@@ -118,8 +118,12 @@ describe('harness-quality.yml pins every scan to the resolved CLI (#1248)', () =
     expect(resolve.run).toMatch(
       /npx --yes -p "\$HARNESS_CLI" harness --version/,
     );
+    // built once, prewarmed through the retry (#1683), then exported
     expect(resolve.run).toMatch(
-      /echo "HARNESS_CLI_EXACT=\$\{HARNESS_CLI%@\*\}@\$resolved" >> "\$GITHUB_ENV"/,
+      /HARNESS_CLI_EXACT="\$\{HARNESS_CLI%@\*\}@\$resolved"/,
+    );
+    expect(resolve.run).toMatch(
+      /echo "HARNESS_CLI_EXACT=\$HARNESS_CLI_EXACT" >> "\$GITHUB_ENV"/,
     );
   });
 
@@ -228,8 +232,12 @@ describe('harness-security.yml pins every scan to the resolved CLI (#1401)', () 
     expect(resolve.run).toMatch(
       /npx --yes -p "\$HARNESS_CLI" harness --version/,
     );
+    // built once, prewarmed through the retry (#1683), then exported
     expect(resolve.run).toMatch(
-      /echo "HARNESS_CLI_EXACT=\$\{HARNESS_CLI%@\*\}@\$resolved" >> "\$GITHUB_ENV"/,
+      /HARNESS_CLI_EXACT="\$\{HARNESS_CLI%@\*\}@\$resolved"/,
+    );
+    expect(resolve.run).toMatch(
+      /echo "HARNESS_CLI_EXACT=\$HARNESS_CLI_EXACT" >> "\$GITHUB_ENV"/,
     );
   });
 
