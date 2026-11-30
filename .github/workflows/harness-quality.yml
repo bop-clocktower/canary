@@ -83,7 +83,13 @@ jobs:
           fi
           echo "Resolved $HARNESS_CLI to $resolved"
           echo "version=$resolved" >> "$GITHUB_OUTPUT"
-          echo "HARNESS_CLI_EXACT=${HARNESS_CLI%@*}@$resolved" >> "$GITHUB_ENV"
+          HARNESS_CLI_EXACT="${HARNESS_CLI%@*}@$resolved"
+          # #1683: the call above warmed npx for the RANGE spec; every scan
+          # below asks for the EXACT one, which npx may fetch again. Warm it
+          # here, through the retry, so a registry blip is retried as the
+          # fetch it is. Only the fetch retries; the scans below never do.
+          node scripts/retry-fetch.mjs -- npx --yes -p "$HARNESS_CLI_EXACT" harness --version >/dev/null
+          echo "HARNESS_CLI_EXACT=$HARNESS_CLI_EXACT" >> "$GITHUB_ENV"
 
       # EVERY step below runs `if: !cancelled()`. A step with no `if:` runs
       # only on success, so one red gate silently skipped the measurements of

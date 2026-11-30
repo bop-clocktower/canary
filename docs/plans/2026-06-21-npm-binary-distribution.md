@@ -1,43 +1,42 @@
 # npm Binary Distribution (Volta-compatible) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use `harness:tdd`
-> (recommended) or `harness:execution` to implement this plan
-> task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `harness:tdd` (recommended)
+> or `harness:execution` to implement this plan task-by-task. Steps use checkbox
+> (`- [ ]`) syntax for tracking.
 
 **Goal:** Publish `@harness-engineering/cli` to npm so
 `volta install @harness-engineering/cli` installs a self-contained `canary`
 binary — no Python or pipx required.
 
-**Architecture:** PyInstaller compiles the Python CLI into
-platform-specific native binaries (linux-x64, darwin-arm64, win32-x64)
-uploaded as GitHub Release assets. An npm package
-`@harness-engineering/cli` ships a Node.js `bin` shim + a `postinstall`
-script that detects the current platform and downloads the right binary
-from GitHub Releases. Volta installs the shim, which `execFileSync`s the
+**Architecture:** PyInstaller compiles the Python CLI into platform-specific
+native binaries (linux-x64, darwin-arm64, win32-x64) uploaded as GitHub Release
+assets. An npm package `@harness-engineering/cli` ships a Node.js `bin` shim + a
+`postinstall` script that detects the current platform and downloads the right
+binary from GitHub Releases. Volta installs the shim, which `execFileSync`s the
 native binary at runtime.
 
-**Tech Stack:** PyInstaller 6.x, Node.js 22 (npm package), GitHub Actions
-matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
+**Tech Stack:** PyInstaller 6.x, Node.js 22 (npm package), GitHub Actions matrix
+(3 runners), `node:https` (zero extra npm deps in the shim package)
 
 ---
 
 ## File Map
 
-| Path | Status | Purpose |
-| ------ | -------- | --------- |
-| `npm/package.json` | Create | npm package manifest (`@harness-engineering/cli`) |
-| `npm/.npmignore` | Create | Exclude dev files from published tarball |
-| `npm/scripts/install.js` | Create | postinstall — detects platform, downloads binary from GH Releases |
-| `npm/bin/canary.js` | Create | Runtime shim — `execFileSync`s the native binary |
-| `npm/scripts/__tests__/install.test.js` | Create | Unit tests for install.js (platform detection + download logic) |
-| `npm/scripts/__tests__/canary.test.js` | Create | Unit tests for bin wrapper (spawn logic) |
-| `canary.spec` | Create | PyInstaller spec — bundles agent + frameworks/*.json |
-| `.github/workflows/release.yml` | Create | Build matrix → GH Release → npm publish |
-| `scripts/check_version_sync.py` | Create | CI guard: pyproject.toml version == npm/package.json version |
-| `.github/workflows/docs-lint.yml` | Modify | Add version-sync job |
-| `pyproject.toml` | Modify | Add `[project.optional-dependencies] dev = ["pyinstaller>=6"]` |
-| `README.md` | Modify | Add Volta install as primary method |
-| `CHANGELOG.md` | Modify | Document new distribution |
+| Path                                    | Status | Purpose                                                           |
+| --------------------------------------- | ------ | ----------------------------------------------------------------- |
+| `npm/package.json`                      | Create | npm package manifest (`@harness-engineering/cli`)                 |
+| `npm/.npmignore`                        | Create | Exclude dev files from published tarball                          |
+| `npm/scripts/install.js`                | Create | postinstall — detects platform, downloads binary from GH Releases |
+| `npm/bin/canary.js`                     | Create | Runtime shim — `execFileSync`s the native binary                  |
+| `npm/scripts/__tests__/install.test.js` | Create | Unit tests for install.js (platform detection + download logic)   |
+| `npm/scripts/__tests__/canary.test.js`  | Create | Unit tests for bin wrapper (spawn logic)                          |
+| `canary.spec`                           | Create | PyInstaller spec — bundles agent + frameworks/*.json              |
+| `.github/workflows/release.yml`         | Create | Build matrix → GH Release → npm publish                           |
+| `scripts/check_version_sync.py`         | Create | CI guard: pyproject.toml version == npm/package.json version      |
+| `.github/workflows/docs-lint.yml`       | Modify | Add version-sync job                                              |
+| `pyproject.toml`                        | Modify | Add `[project.optional-dependencies] dev = ["pyinstaller>=6"]`    |
+| `README.md`                             | Modify | Add Volta install as primary method                               |
+| `CHANGELOG.md`                          | Modify | Document new distribution                                         |
 
 ---
 
@@ -147,11 +146,11 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
   ./dist/canary recommend "a login form"
   ```
 
-  Expected: version banner prints; recommend command runs without Python
-  import errors.
+  Expected: version banner prints; recommend command runs without Python import
+  errors.
 
-  > **If you see `ModuleNotFoundError` for a hidden import:** add the
-  > missing module to `hiddenimports` in `canary.spec` and repeat Step 4.
+  > **If you see `ModuleNotFoundError` for a hidden import:** add the missing
+  > module to `hiddenimports` in `canary.spec` and repeat Step 4.
 
 - [ ] **Step 6: Add dist/ to gitignore**
 
@@ -177,7 +176,8 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
 - Create: `npm/package.json`
 - Create: `npm/.npmignore`
 
-- [ ] **Step 1: Write the failing test** (there is no logic yet — skip to scaffold)
+- [ ] **Step 1: Write the failing test** (there is no logic yet — skip to
+      scaffold)
 
   Create the directory:
 
@@ -207,15 +207,12 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
     "engines": {
       "node": ">=18"
     },
-    "files": [
-      "bin/",
-      "scripts/install.js"
-    ]
+    "files": ["bin/", "scripts/install.js"]
   }
   ```
 
-  > **Version note:** Keep this in sync with `pyproject.toml`. Task 6
-  > adds a CI guard that fails if they diverge.
+  > **Version note:** Keep this in sync with `pyproject.toml`. Task 6 adds a CI
+  > guard that fails if they diverge.
 
 - [ ] **Step 3: Write `npm/.npmignore`**
 
@@ -245,45 +242,49 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
 
   ```js
   // Uses Node.js built-in test runner (node --test), no extra deps.
-  const { describe, it, mock, beforeEach } = require("node:test");
-  const assert = require("node:assert/strict");
+  const { describe, it, mock, beforeEach } = require('node:test');
+  const assert = require('node:assert/strict');
 
   // We test the pure functions extracted from install.js
-  const { getPlatformKey, getBinaryName, getDownloadUrl } = require("../install.js");
+  const {
+    getPlatformKey,
+    getBinaryName,
+    getDownloadUrl,
+  } = require('../install.js');
 
-  describe("getPlatformKey", () => {
-    it("returns linux-x64 on linux x64", () => {
-      assert.equal(getPlatformKey("linux", "x64"), "linux-x64");
+  describe('getPlatformKey', () => {
+    it('returns linux-x64 on linux x64', () => {
+      assert.equal(getPlatformKey('linux', 'x64'), 'linux-x64');
     });
-    it("returns darwin-arm64 on macOS arm64", () => {
-      assert.equal(getPlatformKey("darwin", "arm64"), "darwin-arm64");
+    it('returns darwin-arm64 on macOS arm64', () => {
+      assert.equal(getPlatformKey('darwin', 'arm64'), 'darwin-arm64');
     });
-    it("returns win32-x64 on Windows x64", () => {
-      assert.equal(getPlatformKey("win32", "x64"), "win32-x64");
+    it('returns win32-x64 on Windows x64', () => {
+      assert.equal(getPlatformKey('win32', 'x64'), 'win32-x64');
     });
-    it("throws on unsupported platform", () => {
+    it('throws on unsupported platform', () => {
       assert.throws(
-        () => getPlatformKey("freebsd", "x64"),
-        /Unsupported platform/
+        () => getPlatformKey('freebsd', 'x64'),
+        /Unsupported platform/,
       );
     });
   });
 
-  describe("getBinaryName", () => {
-    it("appends .exe on windows", () => {
-      assert.equal(getBinaryName("win32-x64"), "canary-win32-x64.exe");
+  describe('getBinaryName', () => {
+    it('appends .exe on windows', () => {
+      assert.equal(getBinaryName('win32-x64'), 'canary-win32-x64.exe');
     });
-    it("no extension on unix", () => {
-      assert.equal(getBinaryName("linux-x64"), "canary-linux-x64");
+    it('no extension on unix', () => {
+      assert.equal(getBinaryName('linux-x64'), 'canary-linux-x64');
     });
   });
 
-  describe("getDownloadUrl", () => {
-    it("builds the correct GitHub release asset URL", () => {
-      const url = getDownloadUrl("5.0.0", "canary-linux-x64");
+  describe('getDownloadUrl', () => {
+    it('builds the correct GitHub release asset URL', () => {
+      const url = getDownloadUrl('5.0.0', 'canary-linux-x64');
       assert.equal(
         url,
-        "https://github.com/bop-clocktower/canary/releases/download/v5.0.0/canary-linux-x64"
+        'https://github.com/bop-clocktower/canary/releases/download/v5.0.0/canary-linux-x64',
       );
     });
   });
@@ -301,30 +302,30 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
 
   ```js
   #!/usr/bin/env node
-  "use strict";
+  'use strict';
 
-  const https = require("node:https");
-  const fs = require("node:fs");
-  const path = require("node:path");
+  const https = require('node:https');
+  const fs = require('node:fs');
+  const path = require('node:path');
 
   const SUPPORTED = {
-    "linux-x64": true,
-    "darwin-arm64": true,
-    "win32-x64": true,
+    'linux-x64': true,
+    'darwin-arm64': true,
+    'win32-x64': true,
   };
 
   function getPlatformKey(platform, arch) {
     const key = `${platform}-${arch}`;
     if (!SUPPORTED[key]) {
       throw new Error(
-        `Unsupported platform: ${key}. Supported: ${Object.keys(SUPPORTED).join(", ")}`
+        `Unsupported platform: ${key}. Supported: ${Object.keys(SUPPORTED).join(', ')}`,
       );
     }
     return key;
   }
 
   function getBinaryName(platformKey) {
-    return platformKey.startsWith("win32")
+    return platformKey.startsWith('win32')
       ? `canary-${platformKey}.exe`
       : `canary-${platformKey}`;
   }
@@ -335,35 +336,41 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
 
   function download(url, destPath, redirectsLeft = 5) {
     return new Promise((resolve, reject) => {
-      if (redirectsLeft === 0) return reject(new Error("Too many redirects"));
-      https.get(url, (res) => {
-        if (res.statusCode === 301 || res.statusCode === 302) {
-          return resolve(download(res.headers.location, destPath, redirectsLeft - 1));
-        }
-        if (res.statusCode !== 200) {
-          return reject(new Error(`HTTP ${res.statusCode} fetching ${url}`));
-        }
-        const file = fs.createWriteStream(destPath);
-        res.pipe(file);
-        file.on("finish", () => file.close(resolve));
-        file.on("error", reject);
-      }).on("error", reject);
+      if (redirectsLeft === 0) return reject(new Error('Too many redirects'));
+      https
+        .get(url, (res) => {
+          if (res.statusCode === 301 || res.statusCode === 302) {
+            return resolve(
+              download(res.headers.location, destPath, redirectsLeft - 1),
+            );
+          }
+          if (res.statusCode !== 200) {
+            return reject(new Error(`HTTP ${res.statusCode} fetching ${url}`));
+          }
+          const file = fs.createWriteStream(destPath);
+          res.pipe(file);
+          file.on('finish', () => file.close(resolve));
+          file.on('error', reject);
+        })
+        .on('error', reject);
     });
   }
 
   async function main() {
-    const pkg = require("../package.json");
+    const pkg = require('../package.json');
     const version = pkg.version;
     const platformKey = getPlatformKey(process.platform, process.arch);
     const binaryName = getBinaryName(platformKey);
     const url = getDownloadUrl(version, binaryName);
-    const destDir = path.join(__dirname, "..", "bin");
-    const destName = process.platform === "win32" ? "canary.exe" : "canary";
+    const destDir = path.join(__dirname, '..', 'bin');
+    const destName = process.platform === 'win32' ? 'canary.exe' : 'canary';
     const destPath = path.join(destDir, destName);
 
     fs.mkdirSync(destDir, { recursive: true });
 
-    process.stdout.write(`Downloading canary ${version} for ${platformKey}...\n`);
+    process.stdout.write(
+      `Downloading canary ${version} for ${platformKey}...\n`,
+    );
     await download(url, destPath);
     fs.chmodSync(destPath, 0o755);
     process.stdout.write(`Done. Binary at: ${destPath}\n`);
@@ -371,7 +378,11 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
 
   // Export pure functions for testing; run main() only when executed directly.
   module.exports = { getPlatformKey, getBinaryName, getDownloadUrl };
-  if (require.main === module) main().catch((e) => { process.stderr.write(e.message + "\n"); process.exit(1); });
+  if (require.main === module)
+    main().catch((e) => {
+      process.stderr.write(e.message + '\n');
+      process.exit(1);
+    });
   ```
 
 - [ ] **Step 4: Run tests to confirm they pass**
@@ -403,22 +414,25 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
   Create `npm/scripts/__tests__/canary.test.js`:
 
   ```js
-  const { describe, it } = require("node:test");
-  const assert = require("node:assert/strict");
-  const path = require("node:path");
-  const { getBinaryPath } = require("../../bin/canary.js");
+  const { describe, it } = require('node:test');
+  const assert = require('node:assert/strict');
+  const path = require('node:path');
+  const { getBinaryPath } = require('../../bin/canary.js');
 
-  describe("getBinaryPath", () => {
-    it("returns path ending in canary on unix", () => {
-      const p = getBinaryPath("linux");
-      assert.ok(p.endsWith("canary"), `expected path to end with 'canary', got ${p}`);
+  describe('getBinaryPath', () => {
+    it('returns path ending in canary on unix', () => {
+      const p = getBinaryPath('linux');
+      assert.ok(
+        p.endsWith('canary'),
+        `expected path to end with 'canary', got ${p}`,
+      );
     });
-    it("returns path ending in canary.exe on windows", () => {
-      const p = getBinaryPath("win32");
-      assert.ok(p.endsWith("canary.exe"), `expected 'canary.exe', got ${p}`);
+    it('returns path ending in canary.exe on windows', () => {
+      const p = getBinaryPath('win32');
+      assert.ok(p.endsWith('canary.exe'), `expected 'canary.exe', got ${p}`);
     });
-    it("returned path is inside the bin/ directory", () => {
-      const p = getBinaryPath("linux");
+    it('returned path is inside the bin/ directory', () => {
+      const p = getBinaryPath('linux');
       assert.ok(p.includes(`${path.sep}bin${path.sep}`));
     });
   });
@@ -436,14 +450,14 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
 
   ```js
   #!/usr/bin/env node
-  "use strict";
+  'use strict';
 
-  const { execFileSync } = require("node:child_process");
-  const path = require("node:path");
-  const fs = require("node:fs");
+  const { execFileSync } = require('node:child_process');
+  const path = require('node:path');
+  const fs = require('node:fs');
 
   function getBinaryPath(platform) {
-    const name = platform === "win32" ? "canary.exe" : "canary";
+    const name = platform === 'win32' ? 'canary.exe' : 'canary';
     return path.join(__dirname, name);
   }
 
@@ -452,12 +466,12 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
     if (!fs.existsSync(binaryPath)) {
       process.stderr.write(
         `canary binary not found at ${binaryPath}.\n` +
-        `Try reinstalling: volta install @harness-engineering/cli\n`
+          `Try reinstalling: volta install @harness-engineering/cli\n`,
       );
       process.exit(1);
     }
     try {
-      execFileSync(binaryPath, process.argv.slice(2), { stdio: "inherit" });
+      execFileSync(binaryPath, process.argv.slice(2), { stdio: 'inherit' });
     } catch (err) {
       process.exit(err.status ?? 1);
     }
@@ -504,9 +518,8 @@ matrix (3 runners), `node:https` (zero extra npm deps in the shim package)
 
 - Create: `.github/workflows/release.yml`
 
-This workflow triggers on a version tag (`v*`), builds 3 platform binaries
-in a matrix, uploads them to the GitHub Release, then publishes the npm
-package.
+This workflow triggers on a version tag (`v*`), builds 3 platform binaries in a
+matrix, uploads them to the GitHub Release, then publishes the npm package.
 
 - [ ] **Step 1: Write `.github/workflows/release.yml`**
 
@@ -516,11 +529,11 @@ package.
   on:
     push:
       tags:
-        - "v*"
+        - 'v*'
 
   permissions:
-    contents: write   # needed to create/upload release assets
-    id-token: write   # needed for npm provenance
+    contents: write # needed to create/upload release assets
+    id-token: write # needed for npm provenance
 
   jobs:
     build-binaries:
@@ -544,7 +557,7 @@ package.
 
         - uses: actions/setup-python@v6
           with:
-            python-version: "3.12"
+            python-version: '3.12'
 
         - name: Install dependencies + PyInstaller
           run: pip install -e ".[dev]"
@@ -588,8 +601,8 @@ package.
 
         - uses: actions/setup-node@v6
           with:
-            node-version: "22"
-            registry-url: "https://registry.npmjs.org"
+            node-version: '22'
+            registry-url: 'https://registry.npmjs.org'
 
         - name: Publish npm package
           working-directory: npm
@@ -598,9 +611,9 @@ package.
             NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
   ```
 
-  > **Secrets needed:** Add `NPM_TOKEN` (an npm automation token scoped
-  > to `@harness-engineering`) to the repo's GitHub Secrets before running
-  > this workflow.
+  > **Secrets needed:** Add `NPM_TOKEN` (an npm automation token scoped to
+  > `@harness-engineering`) to the repo's GitHub Secrets before running this
+  > workflow.
 
 - [ ] **Step 2: Validate workflow YAML syntax**
 
@@ -699,16 +712,16 @@ between releases.
   Append this job to the existing jobs in `docs-lint.yml`:
 
   ```yaml
-    version-sync:
-      name: npm/pyproject version parity
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v6
-        - uses: actions/setup-python@v6
-          with:
-            python-version: "3.12"
-        - name: Check version sync
-          run: python3 scripts/check_version_sync.py
+  version-sync:
+    name: npm/pyproject version parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check version sync
+        run: python3 scripts/check_version_sync.py
   ```
 
 - [ ] **Step 5: Commit**
@@ -732,6 +745,9 @@ between releases.
   Find the `## 🛠 Installation` section in `README.md`. Replace the entire
   section with:
 
+  > Historical note: the pipx install path below was retired with the Python
+  > engine in v6. Install from npm instead (`npm i -g canary-test-cli`).
+
   ````markdown
   ## 🛠 Installation
 
@@ -741,8 +757,8 @@ between releases.
   volta install @harness-engineering/cli
   ```
 
-  Installs a self-contained `canary` binary — no Python or pipx required.
-  Volta handles version pinning and per-project switching automatically.
+  Installs a self-contained `canary` binary — no Python or pipx required. Volta
+  handles version pinning and per-project switching automatically.
 
   ### npm / npx
 
@@ -765,11 +781,10 @@ between releases.
   cd canary
   pip install -e .
   ```
-
   ````
 
-  > Keep the Claude Code plugin section that follows — only replace the
-  > install block above it.
+  > Keep the Claude Code plugin section that follows — only replace the install
+  > block above it.
 
 - [ ] **Step 2: Add CHANGELOG entry**
 
@@ -777,8 +792,10 @@ between releases.
 
   ```markdown
   ### Added
-  - `volta install @harness-engineering/cli` — self-contained native binary distribution
-    via npm. No Python required. Binaries built for linux-x64, darwin-arm64, win32-x64.
+
+  - `volta install @harness-engineering/cli` — self-contained native binary
+    distribution via npm. No Python required. Binaries built for linux-x64,
+    darwin-arm64, win32-x64.
   ```
 
 - [ ] **Step 3: Commit**
@@ -810,7 +827,8 @@ Validates the full postinstall → shim → binary chain locally before pushing.
   node npm/bin/canary.js recommend "a login page"
   ```
 
-  Expected: version banner prints; recommend output appears. No Python import errors.
+  Expected: version banner prints; recommend output appears. No Python import
+  errors.
 
 - [ ] **Step 3: Simulate `volta install` by linking the package locally**
 
@@ -820,7 +838,8 @@ Validates the full postinstall → shim → binary chain locally before pushing.
   canary recommend "a checkout flow"
   ```
 
-  Expected: `canary` resolves to the Node shim, which calls the local native binary.
+  Expected: `canary` resolves to the Node shim, which calls the local native
+  binary.
 
 - [ ] **Step 4: Run full npm test suite one final time**
 
@@ -872,8 +891,8 @@ npx markdownlint README.md CHANGELOG.md
 1. Create npm org `@harness-engineering` at npmjs.com (if not done)
 2. Generate an npm **Automation token** (bypasses 2FA for CI)
 3. Add it as GitHub repo secret: `Settings → Secrets → NPM_TOKEN`
-4. Ensure the GitHub Actions `GITHUB_TOKEN` has `contents: write` —
-   already set in `release.yml` permissions block
+4. Ensure the GitHub Actions `GITHUB_TOKEN` has `contents: write` — already set
+   in `release.yml` permissions block
 
 To trigger the first release:
 
