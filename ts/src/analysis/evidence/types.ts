@@ -37,7 +37,6 @@ export interface Scope {
   batwoman?: string | undefined;
 }
 
-/** What the command prints and exits with: stdout on 0, stderr otherwise. */
 export type Outcome = { exit: 0 | 1 | 2; lines: string[] };
 
 export interface CatalogueRow {

@@ -6,7 +6,6 @@ import { exportPack } from '../analysis/evidence/pack.js';
 import { ciReadyReportFor } from '../ci-ready-cli.js';
 import { CliExitError, normalizeUsageExit } from '../cli-common.js';
 
-/** The seams this command uses; `MainDeps` satisfies it. */
 interface Deps {
   out(s: string): void;
   err(s: string): void;

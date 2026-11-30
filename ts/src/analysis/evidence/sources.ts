@@ -1,6 +1,12 @@
 /** File readers for the evidence pack (#855). A bad source is reported with its reason, never skipped. */
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+} from 'node:fs';
 
 import { errnoCode } from '../../core/gate-result.js';
 import {
@@ -24,14 +30,10 @@ type Loaded = (Raw | string)[] | SourceReport;
 const REPO_SLUG = /^[\w.-]+\/[\w.-]+$/;
 const FULL_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 /** Mirrors CAUSES in canary-katana's ledger.mjs; evidence-injection.test.ts fails if they drift. */
-export const CAUSES = [
-  'flaky',
-  'product-defect',
-  'blocked-data',
-  'pending-feature',
-  'obsolete',
-  'env-gated',
-];
+export const CAUSES =
+  'flaky product-defect blocked-data pending-feature obsolete env-gated'.split(
+    ' ',
+  );
 const ZERO = { read: 0, inWindow: 0, undated: 0, items: [] };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -48,14 +50,15 @@ export function noItems(src: Src, state: Dark, reason: string): SourceReport {
   return { id: src.id, path: src.path, state, reason, ...ZERO };
 }
 
+const theirs = (repo: unknown): string =>
+  REPO_SLUG.test(String(repo))
+    ? `the report names ${String(repo)}`
+    : 'the report names another repository';
+
 const shaOf = (ref: Ref): string =>
   ref.kind === 'commit' ? ref.id : (ref.commit ?? '');
 
-/**
- * A commit URL is built only from the repository the caller gave and a full
- * SHA (D13). A `repo` inside a data file is never linked to; one that differs
- * from the caller's is said to be unverified.
- */
+/** A commit URL uses only the caller's repository and a full SHA (D13); a data file's `repo` is never linked. */
 function toItem(src: Src, raw: Raw, ms: number): EvidenceItem {
   const repo = src.scope.repo ?? '';
   const sha = shaOf(raw.ref);
@@ -64,9 +67,7 @@ function toItem(src: Src, raw: Raw, ms: number): EvidenceItem {
   const ok = !foreign && REPO_SLUG.test(repo) && FULL_SHA.test(sha);
   const url = `https://github.com/${repo}/commit/${sha}`;
   const ref = ok ? { ...raw.ref, url } : raw.ref;
-  const note = foreign
-    ? ` [unverified: the report names ${String(raw.repo)}, not ${repo}]`
-    : '';
+  const note = foreign ? ` [unverified: ${theirs(raw.repo)}, not ${repo}]` : '';
   const at = new Date(ms).toISOString();
   return { source: src.id, at, summary: raw.summary + note, ref };
 }
@@ -100,9 +101,11 @@ function windowed(src: Src, loaded: (Raw | string)[]): SourceReport {
 }
 
 /** Why a read failed ('' for ENOENT). Any other kind of error is a bug and still throws. */
-function problemOf(err: unknown, path: string): string {
+function problemOf(err: unknown): string {
   if (err instanceof SyntaxError) return 'not valid JSON';
-  if (err instanceof HistoryContentError) return err.reasonFor(path);
+  // Position and kind only: an error message can quote file content (#1780).
+  if (err instanceof HistoryContentError)
+    return `could not be parsed (line ${err.line}: ${err.problem})`;
   const code = errnoCode(err);
   if (code === null) throw err;
   return code === 'ENOENT' ? '' : `could not be read (${code})`;
@@ -111,15 +114,24 @@ function problemOf(err: unknown, path: string): string {
 type Loader = (file: string) => Loaded;
 
 /** Sources live under the root; only a typed --batwoman directory is read where it was typed. */
+const inside = (real: string, home: string): boolean =>
+  real === home ||
+  (real.startsWith(home) && /[\\/]/.test(real.charAt(home.length)));
+
 function read(src: Src, hint: string, load: Loader, typed?: string) {
   try {
     const file = typed ?? `${src.scope.root}/${src.path}`;
-    // A missing path is absent for every source: readAll() alone reads it as empty.
-    statSync(file);
+    // A missing path throws ENOENT here, so it is absent for every source.
+    const linked = lstatSync(file).isSymbolicLink();
+    const real = realpathSync(file);
+    const home = typed === undefined ? realpathSync(src.scope.root) : real;
+    // #1780: a link must not pull a file from outside the root into the pack.
+    if (linked || !inside(real, home))
+      return noItems(src, 'unreadable', 'symlink');
     const loaded = load(file);
     return Array.isArray(loaded) ? windowed(src, loaded) : loaded;
   } catch (err) {
-    const why = problemOf(err, src.path);
+    const why = problemOf(err);
     if (why !== '') return noItems(src, 'unreadable', why);
     return noItems(src, 'absent', `nothing at ${src.path}; ${hint}`);
   }
@@ -196,9 +208,10 @@ function statusTally(files: unknown[]): string {
 function reportRaw(dir: string, name: string): Raw | string {
   let doc: unknown;
   try {
+    if (lstatSync(`${dir}/${name}`).isSymbolicLink()) return `${name}: symlink`;
     doc = JSON.parse(readFileSync(`${dir}/${name}`, 'utf-8'));
   } catch (err) {
-    return `${name}: ${problemOf(err, name) || 'gone before it was read'}`;
+    return `${name}: ${problemOf(err) || 'gone before it was read'}`;
   }
   const r = isRecord(doc) ? doc : {};
   const { issue, mergeSha, mergedAt, files, pullRequest, repo } = r;

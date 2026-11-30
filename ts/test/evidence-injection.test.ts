@@ -4,7 +4,7 @@
  * out as inert text: no table break, no markup, no link, no terminal control.
  * Fixtures are synthetic.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -15,6 +15,7 @@ import { renderMarkdown, writePack } from '../src/analysis/evidence/render.js';
 import {
   CAUSES,
   readBatwoman,
+  readHistory,
   readLedger,
 } from '../src/analysis/evidence/sources.js';
 import type {
@@ -112,13 +113,30 @@ describe('untrusted text in the Markdown pack', () => {
     expect(md).not.toContain('_c_');
   });
 
-  it('leaves no bare URL, www host or e-mail address for a viewer to autolink', () => {
-    const md = render([
-      item('see https://evil.example www.evil.example a@b.example', {}),
-    ]);
-    expect(md).not.toContain('://evil');
-    expect(md).not.toContain('www.evil');
-    expect(md).not.toContain('a@b');
+  // #1780: GFM autolinks need no metacharacter, and a viewer decodes entities
+  // before it looks for them, so each trigger is broken with brackets.
+  it.each([
+    [
+      'a scheme URL',
+      'see https://evil.example/x',
+      'https&#91;:&#93;//evil.example/x',
+    ],
+    ['a www host', 'see www.evil.example', 'www&#91;.&#93;evil.example'],
+    [
+      'a WWW host in capitals',
+      'see WWW.evil.example',
+      'WWW&#91;.&#93;evil.example',
+    ],
+    ['a bare e-mail address', 'ask a@b.example', 'a&#91;@&#93;b.example'],
+    ['a mailto link', 'mailto:a@b.example', 'mailto:a&#91;@&#93;b.example'],
+  ])('defangs %s so no viewer autolinks it', (_name, summary, shown) => {
+    const md = render([item(summary, {})]);
+    expect(md).toContain(shown);
+    expect(md).not.toContain('://');
+    expect(md).not.toMatch(/www\.evil/i);
+    expect(md.replaceAll('&#91;@&#93;', '')).not.toContain('@');
+    expect(md).not.toContain('&#64;');
+    expect(md).not.toContain('&#58;//');
   });
 
   it('keeps a backtick in a ledger id or a commit inside its code span', () => {
@@ -412,5 +430,143 @@ describe('ledger author is a handle, never an address (maintainer decision, 2026
   it('prints the reason alone when the row has no cause', () => {
     const [json] = exported({ author: 'Sam Example', cause: '' });
     expect(json).toContain('by Sam Example: skip the adder test');
+  });
+});
+
+describe('#1780: a symlink never pulls an outside file into the pack', () => {
+  let root: string;
+  let outside: string;
+  beforeEach(() => {
+    root = mkTmp();
+    outside = mkTmp();
+  });
+  afterEach(() => {
+    rmTmp(root);
+    rmTmp(outside);
+  });
+
+  const REPORT = JSON.stringify({
+    issue: 12,
+    pullRequest: 34,
+    mergeSha: SHA,
+    mergedAt: '2026-03-01T00:00:00Z',
+    files: [{ file: 'OUTSIDE_SECRET.yml', status: 'exercised' }],
+  });
+
+  function put(file: string, text: string): string {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    return file;
+  }
+
+  it('refuses a symlinked report, names it, and still reads the real one', () => {
+    const dir = join(root, '.canary', 'batwoman');
+    put(join(dir, '11.json'), REPORT.replace('12', '11'));
+    symlinkSync(put(join(outside, 'x.json'), REPORT), join(dir, '12.json'));
+    const report = readBatwoman({ ...SCOPE, root });
+    expect(report.state).toBe('partial');
+    expect(report.reason).toContain('12.json: symlink');
+    expect(report.items.map((i) => i.summary).join(' ')).not.toContain('#12');
+    expect(report.items).toHaveLength(1);
+  });
+
+  it('reports a symlinked ledger as unreadable with the reason symlink', () => {
+    const ledger = { schema_version: 2, entries: [{ test: 'OUTSIDE_SECRET' }] };
+    mkdirSync(join(root, '.canary'), { recursive: true });
+    symlinkSync(
+      put(join(outside, 'q.json'), JSON.stringify(ledger)),
+      join(root, '.canary', 'quarantine.json'),
+    );
+    const report = readLedger({ ...SCOPE, root });
+    expect(report).toMatchObject({ state: 'unreadable', reason: 'symlink' });
+    expect(report.read).toBe(0);
+  });
+
+  it('reports a symlinked history store as unreadable with the reason symlink', () => {
+    const store = join(root, 'test-results', 'reports', 'history-v2.jsonl');
+    mkdirSync(dirname(store), { recursive: true });
+    symlinkSync(put(join(outside, 'h.jsonl'), ''), store);
+    const report = readHistory({ ...SCOPE, root });
+    expect(report).toMatchObject({ state: 'unreadable', reason: 'symlink' });
+  });
+
+  it('refuses a source whose parent directory is a symlink out of the root', () => {
+    put(join(outside, 'batwoman', '12.json'), REPORT);
+    put(join(outside, 'quarantine.json'), '{"schema_version":2,"entries":[]}');
+    symlinkSync(outside, join(root, '.canary'));
+    for (const report of [
+      readBatwoman({ ...SCOPE, root }),
+      readLedger({ ...SCOPE, root }),
+    ]) {
+      expect(report).toMatchObject({ state: 'unreadable', reason: 'symlink' });
+      expect(report.items).toHaveLength(0);
+    }
+  });
+
+  it('refuses a symlinked directory given with --batwoman', () => {
+    put(join(outside, 'reports', '12.json'), REPORT);
+    const typed = join(root, 'saved');
+    symlinkSync(join(outside, 'reports'), typed);
+    const report = readBatwoman({ ...SCOPE, root, batwoman: typed });
+    expect(report).toMatchObject({ state: 'unreadable', reason: 'symlink' });
+  });
+});
+
+describe('#1780: a read or parse error never quotes file content', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkTmp();
+  });
+  afterEach(() => rmTmp(root));
+
+  it('keeps a marker from three malformed sources out of both files and stdout', () => {
+    const MARKER = 'MARKER_9f3c_secret';
+    const put = (rel: string, text: string): void => {
+      mkdirSync(dirname(join(root, rel)), { recursive: true });
+      writeFileSync(join(root, rel), text);
+    };
+    put('.canary/quarantine.json', `{"schema_version": 2, ${MARKER}`);
+    put('.canary/batwoman/12.json', `{"issue": "${MARKER}" oops`);
+    put('.canary/batwoman/13.json', JSON.stringify({ issue: MARKER }));
+    put(
+      'test-results/reports/history-v2.jsonl',
+      `${JSON.stringify({ run_id: 'r1', suite: 'api', schema_version: MARKER })}\n`,
+    );
+    const out = join(root, 'out');
+    const done = exportPack(
+      { ...SCOPE, root, out, repo: 'acme/widgets' },
+      () => ({
+        verdict: 'abstained',
+        checked: 0,
+        checks: [],
+        retirement: null,
+      }),
+    );
+    expect(done.exit).toBe(0);
+    const json = readFileSync(join(out, 'evidence-pack.json'), 'utf-8');
+    const text = readFileSync(join(out, 'evidence-pack.md'), 'utf-8');
+    for (const shown of [json, text, done.lines.join('\n')]) {
+      expect(shown).not.toContain('MARKER');
+    }
+    // Each is still reported, by position or by name.
+    expect(json).toContain('not valid JSON');
+    expect(json).toContain('unsupported schema');
+    expect(json).toContain('13.json: lacks issue');
+  });
+
+  it('does not quote a foreign repository value that is not a slug', () => {
+    const file = join(root, '.canary', 'batwoman', '12.json');
+    mkdirSync(dirname(file), { recursive: true });
+    const report = {
+      issue: 12,
+      repo: 'MARKER <b>not a slug</b>',
+      mergeSha: SHA,
+      mergedAt: '2026-03-01T00:00:00Z',
+      files: [],
+    };
+    writeFileSync(file, JSON.stringify(report));
+    const [got] = readBatwoman({ ...SCOPE, root, repo: 'acme/widgets' }).items;
+    expect(got?.summary).toContain('unverified');
+    expect(got?.summary).not.toContain('MARKER');
   });
 });

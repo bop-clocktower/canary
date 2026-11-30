@@ -134,6 +134,9 @@ from a source is printed as inert text:
   become a space, and ids and commits sit in code spans a backtick cannot close.
   A viewer shows the original text; nothing becomes a heading, a link, an image
   or an extra table cell.
+- A scheme URL, a `www.` host and an e-mail address are broken with brackets
+  (`https[:]//`, `www[.]`, `a[@]b`), because a viewer links those with no
+  Markdown syntax at all.
 - A commit link is written only for the exact
   `https://github.com/<owner>/<name>/commit/<sha>` form.
 - On stdout and stderr, each message stays on one line, with control and ANSI
@@ -143,6 +146,12 @@ from a source is printed as inert text:
   error.
 
 The JSON file holds the values as recorded. JSON encoding keeps them as data.
+
+A source that is a symbolic link, or that resolves outside `--root`, is not
+read: it is listed as `unreadable` with the reason `symlink`. A symlinked report
+in the batwoman directory is named in the reason and the other reports are still
+read. A file that cannot be parsed is reported by position and kind only, so an
+error never quotes the file's content.
 
 ## Exit codes
 

@@ -204,6 +204,11 @@ interface EvidencePack {
   window, export time, item time or commit that is not an ISO 8601 instant or a
   hex SHA, and `exportPack` turns that into exit 2. A ledger `cause` outside
   canary-katana's list is printed as `unrecognised cause`.
+- **A7 (#1780 hardening).** `md` breaks GFM autolink triggers with brackets
+  (`https[:]//`, `www[.]`, `[@]`). A source that is a symbolic link or resolves
+  outside the root is `unreadable` with the reason `symlink`; a symlinked report
+  makes the batwoman source `partial` and is named. Read and parse errors are
+  reported by position and kind, never with file content.
 - **A6 (D12, D15).** The open question on the ledger author and reason was
   decided by the maintainer on 2026-11-30. See D15.
 - **A3 (D6, D10).** When every `ci-ready` check skipped, the source is `absent`

@@ -5,29 +5,30 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { errnoCode, gateOutcome } from '../../core/gate-result.js';
 import type { EvidencePack, Outcome } from './types.js';
 
-/** Items listed per source (D11); the JSON carries all of them. */
 const ITEM_CAP = 25;
 
 const ANSI =
   /\u001B(\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(\u0007|\u001B\\)?|.)/g;
-const SYNTAX = /[&<>\\`*_[\]|!~@]|:(?=\/\/)|(?<=www)\./gi;
+const SYNTAX = /[&<>\\`*_[\]|!~]/g;
 const COMMIT_URL =
   /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/commit\/[0-9a-f]{40}([0-9a-f]{24})?$/;
 
-/**
- * Source text is untrusted, and auditors and agents read the pack. Every value
- * a source supplied goes through one of these three: `plain` for a terminal
- * (one line, no control or ANSI sequence, clamped), `md` for Markdown text
- * (syntax characters become entities, so nothing is markup, a link or a cell
- * break), `code` for a code span (a backtick cannot close it).
- */
+/** Source text is untrusted: every source value goes through `plain` (terminal), `md` (Markdown) or `code`. */
 export const plain = (text: string, max = 400): string =>
   text
     .replace(ANSI, '')
-    .replace(/[\u0000-\u001F\u007F-\u009F]+/g, ' ')
+    .replace(
+      /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u2028-\u202E\u2066-\u2069]+/g,
+      ' ',
+    )
     .slice(0, max);
+/** Autolinks need no metacharacter and survive entities, so each trigger is broken with brackets (#1780). */
 const md = (text: string): string =>
-  plain(text).replace(SYNTAX, (c) => `&#${c.charCodeAt(0)};`);
+  plain(text)
+    .replace(/:\/\//g, '[:]//')
+    .replace(/\b(www)\./gi, '$1[.]')
+    .replace(/@/g, '[@]')
+    .replace(SYNTAX, (c) => `&#${c.charCodeAt(0)};`);
 const code = (text: string): string => `\`${plain(text).replace(/`/g, "'")}\``;
 
 function table(head: string[], rows: string[][]): string[] {
