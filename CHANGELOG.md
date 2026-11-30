@@ -16,6 +16,18 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **canary-batgirl: team quality scorecard** (#619).
+  `canary skills run canary-batgirl -- [--cassandra PATH] [--batwoman PATH]`
+  scores a repository on six dimensions read from evidence other canary tools
+  record: escaped-defect ratio, coverage-verified share of changed units,
+  closure exercise share, unexplained switch-offs, vacuous tests and red
+  mainline commits. Each was admitted because adding green or assertion-free
+  tests cannot raise it, and a planted test that adds 200 assertion-free and 50
+  vacuous passing tests asserts no dimension improves. Team-level only (nothing
+  per person, nothing grouped by author), no composite score, report only. A
+  dimension with no input prints as not assessed; none assessed abstains with
+  exit 3. The escape log gains an optional `caught` array, which the release
+  dossier ignores.
 - **`canary-harley`: property tests from confirmed invariants (#616).**
   `canary skills run canary-harley -- propose FILE` reads the function
   signatures in one TypeScript or Python file and prints a ranked, heuristic
