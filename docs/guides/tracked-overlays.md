@@ -134,10 +134,11 @@ checks, per skill under `<overlay>/.canary/skills/<name>/SKILL.md`:
 1. **Frontmatter floor** — `name` and a non-empty `description` are present.
 2. **`deploy_to` targets** — every value is a shape canary itself can emit (the
    list in `ts/src/core/test-shapes.ts`: `api`, `e2e_ui`, `frontend_unit`,
-   `unit`, `load`, `performance`, `mobile`, `accessibility`, `visual`, `contract`,
-   `mutation`, `integration`, `synthetic_data`, and the rest) or the `all`
-   sentinel. Any other value is a **warning**, not an error: it is fine when it
-   matches a consuming repo's custom `canary_shape`, and a typo otherwise.
+   `unit`, `load`, `performance`, `mobile`, `accessibility`, `visual`,
+   `contract`, `mutation`, `integration`, `synthetic_data`, and the rest) or the
+   `all` sentinel. Any other value is a **warning**, not an error: it is fine
+   when it matches a consuming repo's custom `canary_shape`, and a typo
+   otherwise.
 3. **`cli:` paths** — the script exists and resolves _inside_ the skill
    directory (a path that escapes is rejected).
 
@@ -492,11 +493,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
-      # PyPI (`canary-test-ai`) is not published yet — install from git.
-      - run: pipx install git+https://github.com/bop-clocktower/canary@latest
+          node-version: '22'
+      - run: npm i -g canary-test-cli
       - name: Check overlay freshness
         id: check
         run: |

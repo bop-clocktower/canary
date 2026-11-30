@@ -114,6 +114,16 @@ signature; a first-run pass is flagged as vacuous.
 **Best for:** Converting an escaped defect into a regression test that was
 watched failing for the right reason.
 
+### [Property Test Generation Guide](./property-test-generation.md)
+
+`canary-harley` — proposes ranked, heuristic candidate invariants from the
+function signatures in one TypeScript or Python file. It writes a seeded
+fast-check or Hypothesis test only for a candidate a human confirmed with
+`--confirm`.
+
+**Best for:** Getting a first property test for a parser, serializer, encoder or
+validator without writing an unconfirmed invariant into the suite.
+
 ### [Rewind Guide](./rewind.md)
 
 `canary rewind` — reruns one failed test from run history at its recorded
@@ -132,6 +142,16 @@ missing or empty store. Covers the status rule, the consumer table and the known
 gap list.
 
 **Best for:** Asking "why is this history-backed report empty or one bucket?"
+
+### [Audit Evidence Export Guide](./audit-evidence-export.md)
+
+`canary evidence export` — writes one evidence pack for a time window from saved
+batwoman reports, the katana ledger, run history and the `ci-ready` score, with
+each item mapped to the controls it supports. Covers the window, the five source
+states, the control catalogue and why an empty control still prints.
+
+**Best for:** Handing an auditor or a procurement reviewer the record of what
+ran, without claiming a control is met.
 
 ### [LLM Providers Guide](./llm-providers.md)
 

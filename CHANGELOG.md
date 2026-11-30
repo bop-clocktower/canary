@@ -16,6 +16,46 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **canary-hawk-dove: outcome labels for past gate findings** (#618, slice).
+  `canary skills run canary-hawk-dove -- record --gate guardian --from run.json`
+  takes a gate run's JSON into an append-only ledger. Each finding gets a stable
+  line-free id, and the ADR 0025 guardian labels are derived from it: an `fp:`
+  suppression is noise, any other reasoned suppression is intentional, and a
+  coverage-verified finding covered later in the same PR is real. Anything else
+  is one `label <id>` or `escape --gate` command with `--by` and `--evidence`,
+  never a reaction. An unknown id is rejected. `report` prints the real, noise,
+  intentional and escape counts per gate, and abstains with exit 3 until a gate
+  has 30 adjudicated labels. It never tunes or proposes a threshold; the tuner
+  is still to come under #618.
+
+- **`canary evidence export --since <date>` writes a control-mapped audit
+  evidence pack (#855).** It reads saved `canary batwoman --json` reports, the
+  katana ledger, the run-history store and the `ci-ready` score for a time
+  window, and writes `evidence-pack.json` and `evidence-pack.md`. Each item is
+  mapped to the NIST SP 800-40, ISO/IEC 27001, CIS and SOC 2 controls it
+  supports and names the commit, run or ledger entry it came from. A control
+  with no evidence prints `NO EVIDENCE`, and a source that is missing or cannot
+  be read is listed with the reason. The pack is an aid, not an attestation: it
+  counts evidence and never grades it. See the
+  [guide](docs/guides/audit-evidence-export.md).
+- **canary-batgirl: team quality scorecard** (#619).
+  `canary skills run canary-batgirl -- [--cassandra PATH] [--batwoman PATH]`
+  scores a repository on six dimensions read from evidence other canary tools
+  record: escaped-defect ratio, coverage-verified share of changed units,
+  closure exercise share, unexplained switch-offs, vacuous tests and red
+  mainline commits. Each was admitted because adding green or assertion-free
+  tests cannot raise it, and a planted test that adds 200 assertion-free and 50
+  vacuous passing tests asserts no dimension improves. Team-level only (nothing
+  per person, nothing grouped by author), no composite score, report only. A
+  dimension with no input prints as not assessed; none assessed abstains with
+  exit 3. The escape log gains an optional `caught` array, which the release
+  dossier ignores.
+- **`canary-harley`: property tests from confirmed invariants (#616).**
+  `canary skills run canary-harley -- propose FILE` reads the function
+  signatures in one TypeScript or Python file and prints a ranked, heuristic
+  list of candidate invariants. `emit FILE --confirm ID` writes one fast-check
+  or Hypothesis test per confirmed id and nothing for any other; without
+  `--confirm` it exits 2. Every generated test carries a fixed, recorded seed.
 - **canary-ivy: suite overgrowth report** (#615).
   `canary skills run canary-ivy -- tests --coverage coverage.json --history <jsonl>`
   reports setup bodies repeated across files, tests whose covered lines are
@@ -28,6 +68,24 @@ under the project's former name) are documented in the
   is never a gate. A section with no input prints as not assessed; no input at
   all abstains with exit 3. A planted test scans every output against a
   deletion-vocabulary denylist.
+- **`canary-dev-pipeline`, advisory test guidance for the change in front of you
+  (#666).** Run `canary skills run canary-dev-pipeline` with no arguments. It
+  reads the working diff and, within a 5-second budget, reports critical-areas
+  risk and which changed source files no test ties to. It also runs
+  canary-savant and canary-blackhawk over changed tests and suggests which agent
+  skill to run next. It composes existing skills and runs no test. Findings
+  never change the exit code; an empty diff abstains with exit 3.
+
+### Security
+
+- **canary-ivy hardening parity (#1780).** Markdown output now defangs GFM
+  autolinks (`https[:]//`, `www[.]`, `a[@]b`), so a test name or path can no
+  longer render as a live link. Symlinks are never followed: a symlinked test
+  file or directory in a scanned tree, or named directly, is listed as not read
+  with reason `symlink`, and a symlinked `--coverage` or `--history` file is
+  refused. Errors no longer quote what was read: a JSON parse failure is named
+  by error and position, an `--out` or read failure by its code, and a bad
+  `schema_version` or coverage line list by type or position, never by value.
 
 ## [10.0.0] - 2026-11-26
 

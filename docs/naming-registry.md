@@ -73,7 +73,7 @@ Status is one of `shipped` (a directory exists under
 | ---------------------------- | -------- | ----- | -------------------------------------------------------------------------- |
 | `canary-add-framework`       | shipped  | —     | Add a testing framework to the registry end-to-end                         |
 | `canary-barda`               | shipped  | 1151  | QA site builder (static site from a validated canary.site/1 feed)          |
-| `canary-batgirl`             | reserved | 619   | Developer and team quality scorecard                                       |
+| `canary-batgirl`             | shipped  | 619   | Team quality scorecard (team-level only, no composite)                     |
 | `canary-batwoman`            | shipped  | 749   | Closure-verification detector (renamed out of the 2026-08-23 collision)    |
 | `canary-blackalice`          | reserved | 1524  | QA tool review from six personas' seats (job catalog, Q1–Q4, ledger-first) |
 | `canary-blackhawk`           | shipped  | —     | Temporal-dependency linter for test files                                  |
@@ -83,13 +83,14 @@ Status is one of `shipped` (a directory exists under
 | `canary-company-knowledge`   | shipped  | —     | Scaffold the org-specific `.canary/company.json` pointer file              |
 | `canary-critical-areas`      | shipped  | —     | Risk-based test prioritisation                                             |
 | `canary-cry`                 | shipped  | 608   | Pre-launch exploratory "try to break it" sweep                             |
+| `canary-dev-pipeline`        | shipped  | 666   | Advisory dev-time brief over the working diff (never a gate)               |
 | `canary-edge-case-discovery` | shipped  | —     | Edge-case surfacing across six categories                                  |
 | `canary-fail-fast`           | shipped  | —     | Loud, early failure surfacing for Playwright runs                          |
 | `canary-failure-impact`      | shipped  | —     | Downstream blast radius of an undetected failure                           |
 | `canary-fleet-health`        | shipped  | —     | Fleet-wide test health summary across suites                               |
 | `canary-generate-test`       | shipped  | —     | Batch test generation through the classify → recommend → generate pipeline |
-| `canary-harley`              | reserved | 616   | Property-based and fuzz test generation                                    |
-| `canary-hawk-dove`           | reserved | 618   | Gate threshold auto-tuner                                                  |
+| `canary-harley`              | shipped  | 616   | Invariants proposed from a signature; seeded property tests on confirm     |
+| `canary-hawk-dove`           | shipped  | 618   | slice: outcome labels and report; tuner deferred, #618                     |
 | `canary-huntress`            | reserved | 617   | Targeted regression pursuit                                                |
 | `canary-instrument`          | shipped  | —     | OpenTelemetry instrumentation of a Playwright run                          |
 | `canary-ivy`                 | shipped  | 615   | Suite overgrowth report (never a deletion list, ADR 0039)                  |

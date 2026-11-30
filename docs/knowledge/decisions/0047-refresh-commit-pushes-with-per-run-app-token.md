@@ -14,8 +14,11 @@ source: https://github.com/bop-clocktower/canary/issues/1616
 **Status:** accepted **Date:** 2026-11-25 **Deciders:** Bri Stevenski
 (maintainer) **Related:**
 [#1616](https://github.com/bop-clocktower/canary/issues/1616) (this decision);
-issue #1591 (the refresh commit starts no required check); #1463 (CWE-250, the
-read-only `measure` / write-only `push` split); PR #1615 (the
+issue [#1591](https://github.com/bop-clocktower/canary/issues/1591) (the refresh
+commit starts no required check);
+[#1463](https://github.com/bop-clocktower/canary/issues/1463) (CWE-250, the
+read-only `measure` / write-only `push` split); PR
+[#1615](https://github.com/bop-clocktower/canary/pull/1615) (the
 `ci-remedy-comment` mitigation); ADR 0011 (required status checks)
 
 ## Context
@@ -58,8 +61,8 @@ So the label is presented as a one-step fix for a stale arch floor, but every
 refresh needs a second, human push. An agent waiting on CI for the refreshed
 head waits until it times out unless it knows to make that push. Issue #1616
 asked how the refresh commit should start the required checks. The maintainer
-chose at the fleet CONFIRM gate (fleet-command run fc1125); this record writes
-that choice down for sign-off.
+chose at the fleet CONFIRM gate (fleet-command run fc1125); this record wrote
+that choice down, and it was accepted at sign-off.
 
 ## Decision
 
@@ -102,8 +105,9 @@ The shape:
 This record decides the approach. It changes no workflow. Building it is
 follow-up work under #1616.
 
-**Assumptions made** (routine defaults taken from the recommended option; each
-is open to change at sign-off):
+### Assumptions made
+
+Routine defaults taken from the recommended option, recorded at sign-off:
 
 - A1. The token is minted with GitHub's own `actions/create-github-app-token`,
   pinned like the repo's other actions, with its inputs narrowing the token to
@@ -116,9 +120,10 @@ is open to change at sign-off):
   is [UNVERIFIED] which secret store a run reads when a human applies the label
   to a Dependabot PR: GitHub picks the store by the run's triggering actor, and
   a re-run keeps the original actor. The implementation stores the key in the
-  Dependabot store too, unless the maintainer decides at sign-off that
-  Dependabot PRs keep the #1615 remedy. Either outcome is acceptable under this
-  decision; both are covered by the fallback in point 7.
+  Dependabot store too, unless the maintainer chooses that Dependabot PRs keep
+  the #1615 remedy. Either outcome is acceptable under this decision; both are
+  covered by the fallback in point 7. A3's outcome was not decided at sign-off;
+  it is left to the implementation under #1616.
 - A4. A missing or unusable key degrades to today's behaviour loudly (point 7)
   rather than failing the run. The refreshed baseline is still worth pushing;
   the cost of the fallback is the human push this record exists to remove, and
@@ -193,6 +198,10 @@ that will merge.
 setup. A Dependabot gap remains if the key is kept out of the Dependabot store.
 
 ## Alternatives Considered
+
+Option B, pushing with a GitHub App token (option 2 in issue
+[#1616](https://github.com/bop-clocktower/canary/issues/1616)), is the chosen
+option and is described under Decision; B′ is a variant of it.
 
 ### A: Dispatch the required workflows on the PR head
 

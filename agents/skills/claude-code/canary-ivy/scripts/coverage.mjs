@@ -15,6 +15,8 @@
 
 import fs from 'node:fs';
 
+import { InputError, isSymlink, jsonErrorReason } from './safe-read.mjs';
+
 /** Stated in every overlap finding (ADR 0039, Decision 2). */
 export const CAVEAT =
   'Shared line coverage does not show that these tests check the same ' +
@@ -27,11 +29,20 @@ const isPlainObject = (v) =>
 const isLine = (n) => Number.isInteger(n) && n > 0;
 
 function readJson(file) {
-  if (!fs.existsSync(file)) throw new Error(`coverage file not found: ${file}`);
+  if (isSymlink(file)) {
+    throw new InputError(`coverage file not read (symlink): ${file}`);
+  }
+  if (!fs.existsSync(file)) {
+    throw new InputError(`coverage file not found: ${file}`);
+  }
+  const text = fs.readFileSync(file, 'utf8');
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return JSON.parse(text);
   } catch (exc) {
-    throw new Error(`malformed coverage file ${file}: ${exc.message}`);
+    // The parser's message quotes the bytes it failed on: name and position only.
+    throw new InputError(
+      `malformed coverage file ${file}: ${jsonErrorReason(exc)}`,
+    );
   }
 }
 
@@ -44,18 +55,19 @@ function addLines(tests, test, file, lines) {
 
 function fromNeutral(data, file) {
   const tests = new Map();
-  for (const [test, files] of Object.entries(data.tests)) {
+  Object.entries(data.tests).forEach(([test, files], i) => {
     const entries = isPlainObject(files) ? Object.entries(files) : null;
     for (const [src, lines] of entries ?? [[null, null]]) {
       if (!Array.isArray(lines) || !lines.every(isLine)) {
-        throw new Error(
-          `malformed coverage file ${file}: lines for test ${test} must be ` +
-            'arrays of positive integers keyed by file',
+        // By position, not by id: a test id is file content.
+        throw new InputError(
+          `malformed coverage file ${file}: lines for test ${i + 1} in file ` +
+            'order must be arrays of positive integers keyed by file',
         );
       }
       if (lines.length) addLines(tests, test, src, lines);
     }
-  }
+  });
   return { tests, note: null };
 }
 
@@ -97,7 +109,7 @@ export function loadCoverage(file) {
   } else if (isPlainObject(data) && isPlainObject(data.files)) {
     return fromCoveragePy(data);
   }
-  throw new Error(
+  throw new InputError(
     `unrecognized coverage format in ${file}: expected coverage.py JSON ` +
       'with contexts, or {"schema_version": 1, "tests": {...}}',
   );

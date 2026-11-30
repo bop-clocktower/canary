@@ -58,7 +58,13 @@ jobs:
             exit 1
           fi
           echo "Resolved $HARNESS_CLI to $resolved"
-          echo "HARNESS_CLI_EXACT=${HARNESS_CLI%@*}@$resolved" >> "$GITHUB_ENV"
+          HARNESS_CLI_EXACT="${HARNESS_CLI%@*}@$resolved"
+          # #1683: the call above warmed npx for the RANGE spec; every step
+          # below asks for the EXACT one, which npx may fetch again. Warm it
+          # here, through the retry, so a registry blip is retried as the
+          # fetch it is. Only the fetch retries; the checks below never do.
+          node scripts/retry-fetch.mjs -- npx --yes -p "$HARNESS_CLI_EXACT" harness --version >/dev/null
+          echo "HARNESS_CLI_EXACT=$HARNESS_CLI_EXACT" >> "$GITHUB_ENV"
 
       # #1401: a red validate must explain itself. `--json` gives a result to
       # print. On failure the log gets the exit code, the CLI version and the

@@ -531,6 +531,29 @@ describe('#1237 workflow YAML is under the prettier gate', () => {
   });
 });
 
+describe('#1777 AGENTS.md is under the prettier gate', () => {
+  // AGENTS.md drifted out of prettier format with CI green, because no CI
+  // step checked repo-root markdown. The scope is AGENTS.md alone on
+  // purpose: a root `*.md` glob would reformat unrelated files.
+  const pkg = JSON.parse(
+    readFileSync(join(REPO_ROOT, 'ts', 'package.json'), 'utf-8'),
+  ) as { scripts: Record<string, string> };
+
+  it('format:check covers ../AGENTS.md', () => {
+    expect(pkg.scripts['format:check']).toContain('"../AGENTS.md"');
+  });
+
+  // The script only gates if CI runs it from `ts/`, where `../AGENTS.md`
+  // resolves to the repo-root file.
+  it('the TS engine job runs format:check from ts/', () => {
+    const steps = (workflow('harness-quality.yml').jobs?.['ts-validate']
+      ?.steps ?? []) as (Step & { 'working-directory'?: string })[];
+    const step = steps.find((s) => s.run === 'npm run format:check');
+    expect(step, 'no format:check step in ts-validate').toBeDefined();
+    expect(step!['working-directory']).toBe('ts');
+  });
+});
+
 describe('#1238 actionlint runs in CI', () => {
   const wf = workflow('workflow-lint.yml');
   const job = wf.jobs?.actionlint;

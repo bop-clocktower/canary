@@ -13,9 +13,10 @@ it), see [Guides](../../docs/guides/index.md).
 
 ```text
 agents/skills/
-├── claude-code/                    # Claude Code skills (38)
+├── claude-code/                    # Claude Code skills (43)
 │   ├── canary-add-framework/
 │   ├── canary-barda/
+│   ├── canary-batgirl/
 │   ├── canary-batwoman/
 │   ├── canary-blackhawk/
 │   ├── canary-cassandra/
@@ -24,11 +25,14 @@ agents/skills/
 │   ├── canary-company-knowledge/
 │   ├── canary-critical-areas/
 │   ├── canary-cry/
+│   ├── canary-dev-pipeline/
 │   ├── canary-edge-case-discovery/
 │   ├── canary-fail-fast/
 │   ├── canary-failure-impact/
 │   ├── canary-fleet-health/
 │   ├── canary-generate-test/
+│   ├── canary-harley/
+│   ├── canary-hawk-dove/
 │   ├── canary-instrument/
 │   ├── canary-ivy/
 │   ├── canary-judomaster/
@@ -96,6 +100,12 @@ slash-command entry points.
   — Surface edge cases worth testing across six categories, for a feature
   description, function signature, or existing test suite. Invoked by
   `/canary-edge-cases`; also Phase 2 of `canary-test-pipeline`.
+- [`canary-harley`](./claude-code/canary-harley/SKILL.md) — Bundled executable
+  skill (`scripts/cli.mjs`). `propose` reads the function signatures in one
+  TypeScript or Python file and prints a ranked, heuristic list of candidate
+  invariants (round-trip, idempotence, commutativity and four more). `emit`
+  writes one seeded fast-check or Hypothesis test per candidate a human
+  confirmed with `--confirm`, and nothing for any other.
 - [`canary-failure-impact`](./claude-code/canary-failure-impact/SKILL.md) —
   Trace the downstream blast radius of a test, function, or code path failing
   undetected; produces a severity label. Invoked by `/canary-failure-impact`;
@@ -140,6 +150,13 @@ slash-command entry points.
   block of what testing caught in a window. Every number carries its
   denominator; an empty window abstains and a one- or two-run window carries a
   THIN SAMPLE banner. Emits only, never posts.
+- [`canary-batgirl`](./claude-code/canary-batgirl/SKILL.md) — Bundled executable
+  skill (`scripts/cli.mjs`). Team quality scorecard: six dimensions read from
+  evidence other canary tools record (escaped defects, coverage-verified share,
+  closure exercise, unexplained switch-offs, vacuous tests, red mainline
+  commits), each admitted because adding green or assertion-free tests cannot
+  raise it. Team-level only, no composite, never a gate; no dimension assessed
+  abstains with exit 3.
 - [`canary-barda`](./claude-code/canary-barda/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). QA site builder: validates a `canary.site/1` feed
   and writes a self-contained static site (index.html, site.json, the
@@ -233,6 +250,12 @@ slash-command entry points.
   grew over the run-history store, with the run where each grew. Report only
   (ADR 0039): it never says which test should go and is never a gate; no input
   at all abstains with exit 3.
+- [`canary-hawk-dove`](./claude-code/canary-hawk-dove/SKILL.md) — Bundled
+  executable skill (#618, slice). Outcome labels for past gate findings (real,
+  noise, intentional, or an escape the gate missed) in an append-only ledger
+  with provenance, and a per-gate count report. Derives the ADR 0025 guardian
+  labels; anything else is one `label` or `escape` command. Abstains with exit 3
+  below 30 adjudicated labels per gate and never proposes a threshold.
 
 ### Orchestration
 
@@ -241,6 +264,14 @@ slash-command entry points.
   `canary-edge-case-discovery`, `canary-failure-impact`, and test generation
   into a sequential pipeline with a convergence loop, looping until CI-ready or
   the user stops. Invoked by `/canary-test-pipeline`.
+- [`canary-dev-pipeline`](./claude-code/canary-dev-pipeline/SKILL.md) — Bundled
+  executable skill (#666). The dev-time sibling of `canary-test-pipeline`: with
+  no arguments it reads the working diff and prints an advisory brief within a
+  5-second budget. The brief covers critical-areas risk, which changed source
+  files no test ties to (katana's tie rules), savant and blackhawk smells on
+  changed tests, and which agent skill to run next. Findings never change the
+  exit code; nothing to analyse exits 3. It is not a gate (that is
+  `canary-pr-guardian`) and runs no test.
 
 ### Integration & shipping
 
@@ -334,8 +365,9 @@ Use the canary-generate-test skill to write a load test for /v1/search.
 Most skills here are documentation, not executable artifacts — they describe
 _how an agent should behave_, not a function to call. Several are bundled
 executable skills with their own CLI entry point (`cli:` in frontmatter).
-`canary-barda`, `canary-blackhawk`, `canary-cassandra`, `canary-cry`,
-`canary-fail-fast`, `canary-instrument`, `canary-ivy`, `canary-katana`,
+`canary-barda`, `canary-batgirl`, `canary-blackhawk`, `canary-cassandra`,
+`canary-cry`, `canary-dev-pipeline`, `canary-fail-fast`, `canary-harley`,
+`canary-hawk-dove`, `canary-instrument`, `canary-ivy`, `canary-katana`,
 `canary-misfit`, `canary-question`, `canary-savant`, `canary-screech`,
 `canary-shadow`, `canary-signal`, `canary-starling`, `canary-strix`,
 `canary-sweep`, `canary-test-reporter`, and `canary-unquarantine` all ship a
