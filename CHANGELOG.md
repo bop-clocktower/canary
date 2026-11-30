@@ -57,6 +57,17 @@ under the project's former name) are documented in the
   all abstains with exit 3. A planted test scans every output against a
   deletion-vocabulary denylist.
 
+### Security
+
+- **canary-ivy hardening parity (#1780).** Markdown output now defangs GFM
+  autolinks (`https[:]//`, `www[.]`, `a[@]b`), so a test name or path can no
+  longer render as a live link. Symlinks are never followed: a symlinked test
+  file or directory in a scanned tree, or named directly, is listed as not read
+  with reason `symlink`, and a symlinked `--coverage` or `--history` file is
+  refused. Errors no longer quote what was read: a JSON parse failure is named
+  by error and position, an `--out` or read failure by its code, and a bad
+  `schema_version` or coverage line list by type or position, never by value.
+
 ## [10.0.0] - 2026-11-26
 
 A major release. It comes from a cross-dimensional audit of the repo: several
