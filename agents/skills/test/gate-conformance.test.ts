@@ -39,6 +39,7 @@ import { main as unquarantineMain } from '../claude-code/canary-unquarantine/scr
 import { main as cryMainAny } from '../claude-code/canary-cry/scripts/cli.mjs';
 import { main as devPipelineMain } from '../claude-code/canary-dev-pipeline/scripts/cli.mjs';
 import { main as ivyMain } from '../claude-code/canary-ivy/scripts/cli.mjs';
+import { main as hawkDoveMain } from '../claude-code/canary-hawk-dove/scripts/cli.mjs';
 
 // Only a confirmed `run` returns a Promise; these argv never confirm.
 const cryMain = (argv: string[]) => cryMainAny(argv) as number;
@@ -90,9 +91,10 @@ interface SkillGateRow {
   /**
    * The exit code of `run`. Advisory skills exit 0 (D3) unless they have no
    * `--strict` to carry the contract, in which case the default run itself
-   * exits 3: canary-dev-pipeline (#666) and canary-ivy (#615), where nothing
-   * analysed abstains with exit 3 while findings never fail a run. One
-   * definition for every such skill; set `advisoryCode` and omit `strict`.
+   * exits 3: canary-hawk-dove's `report` (#618), below its label floor;
+   * canary-dev-pipeline (#666) and canary-ivy (#615), where nothing analysed
+   * abstains with exit 3 while findings never fail a run. One definition for
+   * every such skill: set `advisoryCode` and omit `strict`.
    */
   advisoryCode?: number;
   /** The same fixture under `--strict`, which must inherit exit 3. */
@@ -100,6 +102,38 @@ interface SkillGateRow {
 }
 
 const ROWS: SkillGateRow[] = [
+  {
+    // No --strict: the report's abstention exit is its default (#618). No
+    // ledger means no label was read, so nothing was verified.
+    command: 'canary-hawk-dove report (no ledger)',
+    forbid: ['at floor'],
+    require: ['no ledger at'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) => run(hawkDoveMain, ['report', '--repo', base]),
+  },
+  {
+    // A ledger with findings but not one label: the denominator is labels.
+    command: 'canary-hawk-dove report (findings, zero labels)',
+    forbid: ['at floor'],
+    require: ['no labels in the ledger'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) => {
+      fs.writeFileSync(
+        path.join(base, 's.json'),
+        JSON.stringify({ findings: [{ file: 'a.ts', rule: 'r', anchor: '' }] }),
+      );
+      run(hawkDoveMain, [
+        'record',
+        '--repo',
+        base,
+        '--gate',
+        'savant',
+        '--from',
+        's.json',
+      ]);
+      return run(hawkDoveMain, ['report', '--repo', base]);
+    },
+  },
   {
     command: 'canary-blackhawk (zero scanned files)',
     forbid: ['No temporal-dependency findings'],

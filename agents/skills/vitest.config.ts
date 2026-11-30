@@ -112,6 +112,7 @@ export default defineConfig({
         'claude-code/canary-sweep/scripts/**/*.mjs',
         'claude-code/canary-harley/scripts/**/*.mjs',
         'claude-code/canary-ivy/scripts/**/*.mjs',
+        'claude-code/canary-hawk-dove/scripts/*.mjs',
         'claude-code/canary-batgirl/scripts/**/*.mjs',
       ],
       exclude: ['**/*.test.*'],
