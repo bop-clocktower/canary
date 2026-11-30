@@ -233,8 +233,15 @@ covers only the merge-base delta, not the absolute ceiling.
 - No regular expression is built from input text. If one is ever needed, it is
   built with the module's `escapeRegExp`. A test checks that the scripts contain
   no `new RegExp(` outside that helper.
-- `--out` failures print `cannot write artifact: <reason>` and exit 1, with no
+- `--out` failures print `cannot write artifact: <code>` and exit 1, with no
   stack trace.
+- (#1780) Markdown values also defang GFM autolinks (`https[:]//`, `www[.]`,
+  `a[@]b`, canary-batgirl's convention) and flatten bidi controls.
+- (#1780) Every file read is resolved first (`containedIn` in `target.mjs`): a
+  changed file, named path or map that resolves outside the realpath'd root is
+  skipped with a note and never handed to a member.
+- (#1780) Errors are forwarded by name, code and position only; a parse message,
+  which quotes file bytes, never reaches any output.
 
 ## Integration points
 

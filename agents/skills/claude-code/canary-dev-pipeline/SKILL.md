@@ -120,8 +120,16 @@ The script is the deterministic half. When an agent runs this skill:
 ## Output safety
 
 Every value taken from git, a file name or a member's finding passes through
-`scripts/escape.mjs` before it is printed. ANSI and control characters are
+`scripts/escape.mjs` before it is printed. ANSI, control and bidi characters are
 stripped, newlines are flattened, the length is clamped, and Markdown
-metacharacters are escaped. A file name cannot forge a row, a heading or a link.
-Git runs with an argv array, never a shell, and with `GIT_DIR` removed from its
-environment, so `--repo` decides the repository.
+metacharacters are escaped. URLs, `www.` hosts and emails are defanged
+(`https[:]//`, `www[.]`, `a[@]b`), so nothing autolinks. A file name cannot
+forge a row, a heading or a link. Git runs with an argv array, never a shell,
+and with `GIT_DIR` removed from its environment, so `--repo` decides the
+repository.
+
+Every file the pipeline reads is resolved first. A changed file, a named path or
+the critical-areas map that is a symlink (or sits under a symlinked directory)
+leading out of the repository is skipped and noted, never read. Errors are
+reported by name, code and position only, never by message, so no file's bytes
+reach stdout, stderr or `--out` (#1780).
