@@ -342,19 +342,21 @@ function isReexportOnly(addedLines: string[]): boolean {
     if (isNeutralLine(stripped)) continue;
     if (REEXPORT_PATTERNS.some((pat) => pat.test(stripped))) {
       hasReexport = true;
-      // An `__all__ = [` that does not close on the same line opens a list.
-      if (
-        stripped.startsWith('__all__') &&
-        stripped.includes('[') &&
-        !stripped.includes(']')
-      ) {
-        inAllList = true;
-      }
+      if (opensAllList(stripped)) inAllList = true;
       continue;
     }
     return false; // a real declaration / logic line → not a barrel
   }
   return hasReexport;
+}
+
+/** An `__all__ = [` that does not close on the same line opens a list. */
+function opensAllList(stripped: string): boolean {
+  return (
+    stripped.startsWith('__all__') &&
+    stripped.includes('[') &&
+    !stripped.includes(']')
+  );
 }
 
 /**
