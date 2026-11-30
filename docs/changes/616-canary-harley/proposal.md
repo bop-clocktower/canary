@@ -183,6 +183,11 @@ these places. The decisions above are kept as first written.
 - **A9 (D13).** The generated tests were executed once by hand, outside CI, in a
   scratch project with `fast-check`, `vitest`, `hypothesis` and `pytest`
   installed. CI still checks syntax only.
+- **A11 (maintainer decision, 2026-11-30).** A source FILE the operator names
+  that lies outside `--root` to begin with is still read, the same as
+  `--json-out`: the operator typed that path, so reading it crosses no boundary.
+  What A10 refuses is a path that looks inside the root but resolves outside it
+  through a symlink, because that one surprises the operator.
 
 ## Technical design
 
