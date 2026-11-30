@@ -73,7 +73,7 @@ Status is one of `shipped` (a directory exists under
 | ---------------------------- | -------- | ----- | -------------------------------------------------------------------------- |
 | `canary-add-framework`       | shipped  | —     | Add a testing framework to the registry end-to-end                         |
 | `canary-barda`               | shipped  | 1151  | QA site builder (static site from a validated canary.site/1 feed)          |
-| `canary-batgirl`             | reserved | 619   | Developer and team quality scorecard                                       |
+| `canary-batgirl`             | shipped  | 619   | Team quality scorecard (team-level only, no composite)                     |
 | `canary-batwoman`            | shipped  | 749   | Closure-verification detector (renamed out of the 2026-08-23 collision)    |
 | `canary-blackalice`          | reserved | 1524  | QA tool review from six personas' seats (job catalog, Q1–Q4, ledger-first) |
 | `canary-blackhawk`           | shipped  | —     | Temporal-dependency linter for test files                                  |
@@ -93,7 +93,7 @@ Status is one of `shipped` (a directory exists under
 | `canary-hawk-dove`           | reserved | 618   | Gate threshold auto-tuner                                                  |
 | `canary-huntress`            | reserved | 617   | Targeted regression pursuit                                                |
 | `canary-instrument`          | shipped  | —     | OpenTelemetry instrumentation of a Playwright run                          |
-| `canary-ivy`                 | reserved | 615   | Suite overgrowth and pruning                                               |
+| `canary-ivy`                 | shipped  | 615   | Suite overgrowth report (never a deletion list, ADR 0039)                  |
 | `canary-judomaster`          | shipped  | 614   | Incident to regression test                                                |
 | `canary-katana`              | shipped  | —     | Quarantine ledger for deleted and newly-skipped tests                      |
 | `canary-manhunter`           | shipped  | 611   | Release quality dossier                                                    |

@@ -110,6 +110,8 @@ export default defineConfig({
         'claude-code/canary-question/scripts/**/*.mjs',
         'claude-code/canary-dev-pipeline/scripts/*.mjs',
         'claude-code/canary-sweep/scripts/**/*.mjs',
+        'claude-code/canary-ivy/scripts/**/*.mjs',
+        'claude-code/canary-batgirl/scripts/**/*.mjs',
       ],
       exclude: ['**/*.test.*'],
       // Fresh-code floor, matching the ts/ engine port. Ratchets up over time.

@@ -15,6 +15,7 @@
   ],
   "skills": [
     "./agents/skills/claude-code/canary-barda",
+    "./agents/skills/claude-code/canary-batgirl",
     "./agents/skills/claude-code/canary-batwoman",
     "./agents/skills/claude-code/canary-blackhawk",
     "./agents/skills/claude-code/canary-cassandra",
@@ -30,6 +31,7 @@
     "./agents/skills/claude-code/canary-fleet-health",
     "./agents/skills/claude-code/canary-generate-test",
     "./agents/skills/claude-code/canary-instrument",
+    "./agents/skills/claude-code/canary-ivy",
     "./agents/skills/claude-code/canary-judomaster",
     "./agents/skills/claude-code/canary-katana",
     "./agents/skills/claude-code/canary-manhunter",
