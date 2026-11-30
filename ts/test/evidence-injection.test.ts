@@ -4,7 +4,7 @@
  * out as inert text: no table break, no markup, no link, no terminal control.
  * Fixtures are synthetic.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -318,5 +318,99 @@ describe('ledger cause', () => {
       CAUSES: string[];
     };
     expect([...CAUSES].sort()).toEqual([...katanaLedger.CAUSES].sort());
+  });
+});
+
+describe('ledger author is a handle, never an address (maintainer decision, 2026-11-30)', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkTmp();
+  });
+  afterEach(() => rmTmp(root));
+
+  const ADDRESS = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
+
+  /** Export a one-row ledger and return both output files, JSON first. */
+  function exported(row: Record<string, unknown>): [string, string] {
+    const file = join(root, '.canary', 'quarantine.json');
+    mkdirSync(dirname(file), { recursive: true });
+    const entry = {
+      test: 'adds',
+      file: 'a.test.ts',
+      kind: 'skipped',
+      commit: SHA,
+      date: '2026-03-01T00:00:00Z',
+      reason: 'skip the adder test',
+      cause: 'flaky',
+      ...row,
+    };
+    writeFileSync(
+      file,
+      JSON.stringify({ schema_version: 2, entries: [entry] }),
+    );
+    const out = join(root, 'out');
+    const done = exportPack({ ...SCOPE, root, out }, () => ({
+      verdict: 'abstained',
+      checked: 0,
+      checks: [],
+      retirement: null,
+    }));
+    expect(done.exit).toBe(0);
+    return [
+      readFileSync(join(out, 'evidence-pack.json'), 'utf-8'),
+      readFileSync(join(out, 'evidence-pack.md'), 'utf-8'),
+    ];
+  }
+
+  it('uses the local part of the e-mail for a full name and address, in both files', () => {
+    const files = exported({
+      author: 'Sam Example <sam.example@example.test>',
+    });
+    for (const text of files) {
+      expect(text).not.toMatch(ADDRESS);
+      expect(text).not.toContain('example.test');
+      expect(text).toContain('by sam.example:');
+    }
+  });
+
+  it('uses the local part of a separate email field', () => {
+    const files = exported({
+      author: 'Sam Example',
+      email: 'sam@example.test',
+    });
+    for (const text of files) {
+      expect(text).not.toMatch(ADDRESS);
+      expect(text).toContain('by sam:');
+    }
+  });
+
+  it('uses the login when the row carries one', () => {
+    const files = exported({
+      author: 'Sam Example <sam.example@example.test>',
+      login: 'sam-ex',
+    });
+    for (const text of files) {
+      expect(text).not.toMatch(ADDRESS);
+      expect(text).toContain('by sam-ex:');
+    }
+  });
+
+  it('keeps the recorded name when there is no login and no e-mail', () => {
+    for (const text of exported({ author: 'Sam Example' })) {
+      expect(text).toContain('by Sam Example:');
+    }
+  });
+
+  it('shows the cause first and keeps the reason, without an address in it', () => {
+    const reason = 'skip the adder test, ask pat@example.test';
+    const [json, md] = exported({ author: 'Sam Example', reason });
+    expect(json).toContain(': flaky; skip the adder test, ask pat');
+    expect(json).not.toMatch(ADDRESS);
+    expect(md).not.toMatch(ADDRESS);
+  });
+
+  it('prints the reason alone when the row has no cause', () => {
+    const [json] = exported({ author: 'Sam Example', cause: '' });
+    expect(json).toContain('by Sam Example: skip the adder test');
   });
 });

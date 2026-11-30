@@ -103,11 +103,12 @@ handed to.
 
 - `at`: the time it is dated at.
 - `summary`: what the source recorded. A run carries its counts and never its
-  failure text, which can hold secrets. A ledger row carries the author the
-  ledger recorded and its cause, when the cause is one canary-katana defines; a
-  cause it does not define is printed as `unrecognised cause`. A row with no
-  cause carries the reason the ledger derived from the commit subject. A
-  batwoman report carries its per-file statuses, including `not-exercised`.
+  failure text, which can hold secrets. A ledger row names its owner by a
+  handle: the row's `login` when it has one, else the local part of its e-mail,
+  else the recorded name. An e-mail address is never printed. Then comes the
+  cause, when it is one canary-katana defines (any other is printed as
+  `unrecognised cause`), followed by the reason the ledger recorded. A batwoman
+  report carries its per-file statuses, including `not-exercised`.
 - `ref`: a run id, a ledger key `file::test`, or a commit SHA, so the item can
   be found again in its source. A commit gets a GitHub URL only from the
   repository you gave (`--repo`, else `GITHUB_REPOSITORY`) and a full SHA. A

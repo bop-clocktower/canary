@@ -146,6 +146,15 @@ export function readHistory(scope: Scope): SourceReport {
   );
 }
 
+const ADDRESS = /<?([\w.+-]+)@[\w-]+(\.[\w-]+)+>?/g;
+const noAddress = (value: string): string => value.replace(ADDRESS, '$1');
+
+/** The owner as a handle: the login, else the e-mail's local part, else the recorded name. Never an address. */
+function handle(login: string, email: string, author: string): string {
+  const local = [...`${email} ${author}`.matchAll(ADDRESS)][0]?.[1];
+  return noAddress(login || local || author) || 'unknown author';
+}
+
 function ledgerRaw(entry: unknown): Raw {
   const row = isRecord(entry) ? entry : {};
   const text = (key: string, fallback = ''): string => {
@@ -155,11 +164,14 @@ function ledgerRaw(entry: unknown): Raw {
   const [file, test, commit] = [text('file'), text('test'), text('commit')];
   const cause = text('cause');
   const known = CAUSES.includes(cause) ? cause : 'unrecognised cause';
-  const why = cause === '' ? text('reason', 'no reason recorded') : known;
+  // The cause first, then the ledger's own reason with any address reduced.
+  const said = [cause === '' ? '' : known, noAddress(text('reason'))];
+  const why = said.filter(Boolean).join('; ') || 'no reason recorded';
+  const who = handle(text('login'), text('email'), text('author'));
   const id = file && test ? `${file}::${test}` : '';
   return {
     date: row.date,
-    summary: `${text('kind', 'recorded')} ${test} in ${file} by ${text('author', 'unknown author')}: ${why}`,
+    summary: `${text('kind', 'recorded')} ${test} in ${file} by ${who}: ${why}`,
     ref: { kind: 'ledger-entry', id, ...(commit ? { commit } : {}) },
   };
 }

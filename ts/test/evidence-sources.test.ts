@@ -259,7 +259,7 @@ describe('readLedger', () => {
       commit: 'b'.repeat(40),
     });
     expect(report.items[0]?.summary).toBe(
-      'skipped adds a widget in tests/widgets.test.ts by Sam Example: blocked-data',
+      'skipped adds a widget in tests/widgets.test.ts by Sam Example: blocked-data; chore: skip the widget test',
     );
   });
 
