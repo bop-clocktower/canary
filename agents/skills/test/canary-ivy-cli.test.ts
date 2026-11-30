@@ -289,7 +289,7 @@ describe('SC10: hostile input is cleaned on every surface', () => {
     expect(out.stdout).not.toContain('\u202e');
     expect(out.stdout).not.toMatch(/^# Forged/m);
     expect(out.stdout).not.toContain('[click](http://e)');
-    expect(out.stdout).toContain('\\[click\\]\\(http://e\\)\\|cell\\|');
+    expect(out.stdout).toContain('\\[click\\]\\(http\\[:\\]//e\\)\\|cell\\|');
     for (const line of out.stdout.split('\n'))
       expect(line.length).toBeLessThan(2000);
   });

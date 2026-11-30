@@ -11,6 +11,8 @@
 
 import fs from 'node:fs';
 
+import { InputError, isSymlink, jsonErrorReason } from './safe-read.mjs';
+
 /** Where `canary history record` writes, relative to the working directory. */
 export const DEFAULT_HISTORY = 'test-results/reports/history-v2.jsonl';
 
@@ -40,7 +42,9 @@ function recordProblem(record) {
   if (!isPlainObject(record)) return 'not an object';
   const version = record.schema_version ?? 2;
   if (!SUPPORTED_SCHEMA_VERSIONS.includes(version)) {
-    return `unsupported schema_version ${JSON.stringify(version)}`;
+    // The value itself is file content: only an integer is printed back.
+    const shown = Number.isInteger(version) ? version : `(a ${typeof version})`;
+    return `unsupported schema_version ${shown}`;
   }
   if (record.tests !== undefined && !Array.isArray(record.tests)) {
     return 'tests is not an array';
@@ -53,13 +57,16 @@ function parseRecord(line, lineNo) {
   try {
     record = JSON.parse(line);
   } catch (exc) {
-    throw new Error(
-      `malformed history record at line ${lineNo}: ${exc.message}`,
+    // The parser's message quotes the line: name and position only.
+    throw new InputError(
+      `malformed history record at line ${lineNo}: ${jsonErrorReason(exc)}`,
     );
   }
   const problem = recordProblem(record);
   if (problem) {
-    throw new Error(`malformed history record at line ${lineNo}: ${problem}`);
+    throw new InputError(
+      `malformed history record at line ${lineNo}: ${problem}`,
+    );
   }
   return record;
 }
@@ -69,7 +76,12 @@ function parseRecord(line, lineNo) {
  * @returns {Array<Record<string, any>>} one record per non-blank line
  */
 export function loadRuns(file) {
-  if (!fs.existsSync(file)) throw new Error(`history store not found: ${file}`);
+  if (isSymlink(file)) {
+    throw new InputError(`history store not read (symlink): ${file}`);
+  }
+  if (!fs.existsSync(file)) {
+    throw new InputError(`history store not found: ${file}`);
+  }
   const runs = [];
   fs.readFileSync(file, 'utf8')
     .split(/\r\n|\r|\n/)
@@ -82,11 +94,15 @@ export function loadRuns(file) {
 
 /**
  * A named store must exist; the default one may be absent (a dark source).
+ * Neither is followed through a symlink.
  *
  * @param {string} file
  * @param {boolean} explicit true when the caller passed --history
  */
 export function readStore(file, explicit) {
+  if (!explicit && isSymlink(file)) {
+    return { runs: [], dark: `history store at ${file} not read: symlink` };
+  }
   if (fs.existsSync(file) || explicit)
     return { runs: loadRuns(file), dark: null };
   return { runs: [], dark: `no history store at ${file}` };

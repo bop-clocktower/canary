@@ -11,8 +11,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   extractBlocks,
   scanFixtures,
-  walkTestFiles,
 } from '../claude-code/canary-ivy/scripts/fixtures.mjs';
+import { walkTestFiles } from '../claude-code/canary-ivy/scripts/walk.mjs';
 
 const tmps: string[] = [];
 function tmp(files: Record<string, string>): string {
@@ -142,7 +142,7 @@ describe('walkTestFiles', () => {
       'node_modules/x/b.test.js': '',
       'php/FooTest.php': '',
     });
-    const rel = walkTestFiles([dir]).map((f: string) =>
+    const rel = walkTestFiles([dir]).files.map((f: string) =>
       path.relative(dir, f).split(path.sep).join('/'),
     );
     expect(rel).toEqual([
@@ -155,7 +155,7 @@ describe('walkTestFiles', () => {
 
   it('always includes a file named explicitly', () => {
     const dir = tmp({ 'helper.py': '' });
-    expect(walkTestFiles([path.join(dir, 'helper.py')])).toHaveLength(1);
+    expect(walkTestFiles([path.join(dir, 'helper.py')]).files).toHaveLength(1);
   });
 
   it('throws on a path that does not exist', () => {

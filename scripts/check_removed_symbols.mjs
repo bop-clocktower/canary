@@ -70,12 +70,25 @@ const REMOVED_SYMBOLS = [
     '\\bhooks/[\\w-]+\\.py\\b',
     'the plugin hooks were ported to Node ESM in v6.1.0 (hooks/*.mjs) and guardian_precommit.py was deleted as dead code (#449) — reference the .mjs hook, or .githooks/pre-commit for the repo git hook',
   ],
+  // #1441 / #1554. Historical surfaces (docs/plans/, docs/changes/, the
+  // changelog, the roadmap archive) keep this text: they are not in
+  // INCLUDE_PATHS, which is this half's exemption mechanism.
+  [
+    '\\bpipx install git\\+',
+    'the pipx git install was retired with the Python engine in v6 — install from npm: `npm i -g canary-test-cli` (or `npx canary-test-cli`)',
+  ],
+  [
+    '\\bsecurity_ledger\\.py\\b',
+    'scripts/security_ledger.py was ported to Node in #448 — run `node scripts/security_ledger.mjs`',
+  ],
 ];
 
 const INCLUDE_PATHS = [
   'README.md',
   'AGENTS.md',
   'CLAUDE.md',
+  // The removed-action stub prints install advice to every pinned consumer.
+  'action.yml',
   'docs/wiki',
   'docs/guides',
   'examples',
