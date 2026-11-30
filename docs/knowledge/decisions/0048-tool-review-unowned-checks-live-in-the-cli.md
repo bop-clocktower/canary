@@ -190,10 +190,13 @@ to confirm or override.
 
 - [ ] Phase 3 spec: add the three CLI refusals to the CLI table and acceptance
       criteria, pin the `file:line` grammar and the overlay lookup — owner:
-      phase 3 author — by: phase 3 planning.
+      phase 3 author — by: phase 3 planning (tracked in
+      [#1524](https://github.com/bop-clocktower/canary/issues/1524)).
 - [ ] Phase 3: implement the checks in `record` / `report build` and
       `validateToolReviewText`, test first — owner: phase 3 author — by: phase 3
-      merge.
+      merge (tracked in
+      [#1524](https://github.com/bop-clocktower/canary/issues/1524)).
 - [ ] Phase 3: rewrite the contract doc's "Not checked by the validator" section
       to point to where each check lives — owner: phase 3 author — by: phase 3
-      merge.
+      merge (tracked in
+      [#1524](https://github.com/bop-clocktower/canary/issues/1524)).
