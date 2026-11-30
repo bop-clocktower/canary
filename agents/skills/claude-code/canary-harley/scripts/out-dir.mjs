@@ -31,6 +31,22 @@ function realTarget(target) {
 }
 
 /**
+ * A source file that sits inside the root by path and outside it by real
+ * path was reached through a symlink. Reading it would print text from
+ * outside the project the operator pointed at. A path the operator typed
+ * that is outside the root to begin with is their choice and is not refused.
+ *
+ * @param {string} root the absolute project root
+ * @param {string} file the source path as given
+ * @returns {boolean}
+ */
+export function leavesRootBySymlink(root, file) {
+  const target = path.resolve(file);
+  if (!isInside(root, target) || !fs.existsSync(target)) return false;
+  return !isInside(fs.realpathSync(root), fs.realpathSync(target));
+}
+
+/**
  * @param {string} root the absolute project root
  * @param {string | null} outDir the `--out-dir` value, if any
  * @returns {{ dir?: string, error: object | null }} the absolute output

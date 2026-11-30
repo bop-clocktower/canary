@@ -20,6 +20,7 @@ import path from 'node:path';
 import { createParser, EXIT_USAGE } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { planEmit } from './emit.mjs';
+import { leavesRootBySymlink } from './out-dir.mjs';
 import { engineCandidates, loadEngine } from './engine.mjs';
 import { buildProposal, renderJson, renderMarkdown } from './proposal.mjs';
 import { safe } from './safe.mjs';
@@ -105,7 +106,8 @@ function readSource(file) {
   try {
     return { source: fs.readFileSync(file, 'utf8'), error: null };
   } catch (exc) {
-    return { source: '', error: exc.code ?? exc.message };
+    // The code or the name only: a message can quote a path or file bytes.
+    return { source: '', error: exc.code ?? exc.name };
   }
 }
 
@@ -123,11 +125,16 @@ function displayPath(file, root) {
 async function loadProposal(opts, file, ctx) {
   const engine = await loadEngine(ctx.engineDirs ?? engineCandidates());
   if (!engine.ok) return { reason: engine.error };
+  const root = path.resolve(opts.root);
+  if (leavesRootBySymlink(root, file)) {
+    return {
+      reason: `${file} leaves the root through a symlink; nothing was read`,
+    };
+  }
   const read = readSource(file);
   if (read.error !== null) {
     return { reason: `cannot read ${file} (${read.error})` };
   }
-  const root = path.resolve(opts.root);
   const proposal = buildProposal({
     path: displayPath(file, root),
     source: read.source,
@@ -143,7 +150,7 @@ function writeFailed(target, write) {
     write();
     return false;
   } catch (exc) {
-    report(`cannot write ${target}: ${exc.message}`);
+    report(`cannot write ${target} (${exc.code ?? exc.name})`);
     return true;
   }
 }
@@ -270,7 +277,12 @@ export function main(argv = [], deps = {}) {
   }
   const [command, file] = parsed.positionals;
   const ctx = { engineDirs: deps.engineDirs ?? null };
-  return COMMANDS[command](parsed.opts, file, ctx);
+  // Anything a command did not expect is reported by name only: the
+  // message of a foreign error can quote the file that caused it.
+  return COMMANDS[command](parsed.opts, file, ctx).catch((exc) => {
+    report(`internal error (${exc?.name ?? 'Error'})`);
+    return EXIT_FAILED;
+  });
 }
 
 // `process.exitCode`, not `process.exit()`: a large `--json` payload must

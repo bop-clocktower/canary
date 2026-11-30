@@ -22,6 +22,27 @@ const MARKER = /^(?:[#>|*+-]|~~~)/;
 // `12.` or `3)` followed by a space opens a numbered list.
 const NUMBERED = /^(\d+)([.)])(?=\s|$)/;
 
+// GFM extended autolinks need no markup at all: a scheme URL, a `www.` host
+// or a bare email becomes a live link on its own. Each trigger is defanged
+// the way security reports write them (https[:]//, www[.], a[@]b), so the
+// value still reads and no longer links. An @ already inside brackets is
+// left alone, which keeps `safe` idempotent.
+const AUTOLINKS = [
+  [/:\/\//g, '[:]//'],
+  [/\b(www)\./gi, '$1[.]'],
+  [/(?<!\[)@(?!\])/g, '[@]'],
+];
+
+const defang = (text) =>
+  AUTOLINKS.reduce(
+    (out, [trigger, inert]) => out.replace(trigger, inert),
+    text,
+  );
+
+// Characters that open a link, an image, a tag, an entity, emphasis or a
+// table cell in the middle of a line. Escaped for markdown only.
+const MD_META = /[\\*[\]<>|~&]/g;
+
 const DEFAULT_MAX = 200;
 const TRUNCATED = ' ...[truncated]';
 
@@ -31,21 +52,36 @@ const TRUNCATED = ' ...[truncated]';
  * @returns {string} the value on one line, with no markup of its own
  */
 export function safe(text, max = DEFAULT_MAX) {
-  const flat = String(text)
-    .replace(BREAK, ' ')
-    .trim()
-    .replace(/`/g, "'")
-    .replace(MARKER, '\\$&')
-    .replace(NUMBERED, '$1\\$2');
-  return flat.length > max ? `${flat.slice(0, max)}${TRUNCATED}` : flat;
+  return clamp(lead(flatten(text)), max);
 }
+
+/** One line, no backticks, no autolink trigger. */
+const flatten = (text) =>
+  defang(String(text).replace(BREAK, ' ').trim().replace(/`/g, "'"));
+
+/** A value can never open a block, even when it starts the line. */
+const lead = (flat) => flat.replace(MARKER, '\\$&').replace(NUMBERED, '$1\\$2');
+
+const clamp = (flat, max) =>
+  flat.length > max ? `${flat.slice(0, max)}${TRUNCATED}` : flat;
+
+/**
+ * `safe`, with the characters that open inline markdown escaped as well, for
+ * a value that is printed into markdown.
+ *
+ * @param {string} text
+ * @param {number} [max]
+ * @returns {string}
+ */
+const inert = (text, max = DEFAULT_MAX) =>
+  clamp(lead(flatten(text).replace(MD_META, '\\$&')), max);
 
 /**
  * @param {unknown} value a proposal, or any part of one
- * @returns {unknown} the same shape with every string passed through `safe`
+ * @returns {unknown} the same shape with every string made inert markdown
  */
 export function safeView(value) {
-  if (typeof value === 'string') return safe(value);
+  if (typeof value === 'string') return inert(value);
   if (Array.isArray(value)) return value.map(safeView);
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(

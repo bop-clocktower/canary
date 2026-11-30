@@ -174,6 +174,12 @@ these places. The decisions above are kept as first written.
 - **A8 (`determinism`).** The generated test compares outcomes (the value, or
   the error thrown), not return values. Run against a parser that throws on bad
   input, the first version failed for a reason unrelated to the invariant.
+- **A10 (#1780 parity).** Three classes found on a sibling skill were checked
+  here. Autolinks: `safe()` now defangs `://`, `www.` and `@`, and the markdown
+  view escapes the characters that open inline markup. Symlinks: a source file
+  inside the root by path and outside it by real path is refused (exit 3). Error
+  text: read and write failures print the error code, and an unexpected error
+  prints its name only (exit 1); no `message` is forwarded.
 - **A9 (D13).** The generated tests were executed once by hand, outside CI, in a
   scratch project with `fast-check`, `vitest`, `hypothesis` and `pytest`
   installed. CI still checks syntax only.

@@ -309,8 +309,9 @@ describe('canary-harley proposal: renderMarkdown', () => {
     const first = proposal.candidates[0];
     expect(text).toContain(`   - id: ${first.id}\n`);
     expect(text).toContain(
-      '   - evidence: shape: encodeToken(string) -> bytes; ' +
-        'decodeToken(bytes) -> string; name cue: encode/decode\n',
+      // The arrow's > is escaped: no value may open a tag or a quote (#1780).
+      '   - evidence: shape: encodeToken(string) -\\> bytes; ' +
+        'decodeToken(bytes) -\\> string; name cue: encode/decode\n',
     );
     expect(text).toContain(`   - fails when: ${first.failsWhen}\n`);
     expect(text).toContain('   - emittable: yes\n');

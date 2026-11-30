@@ -189,7 +189,9 @@ describe('canary-harley hardening: writePlan is all-or-nothing', () => {
     vi.mocked(fs.renameSync).mockRestore();
     expect(r.code).toBe(1);
     expect(r.stderr).toMatch(/^canary-harley: cannot write /);
-    expect(r.stderr).toContain('disk says no');
+    // The error's name, never its message: a message can quote file bytes.
+    expect(r.stderr).not.toContain('disk says no');
+    expect(r.stderr).toMatch(/\(Error\)\n$/);
     expect(r.stdout).toBe('');
     expect(listing(path.join(root, 'tests'))).toEqual([]);
   });
