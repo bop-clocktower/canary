@@ -6,7 +6,6 @@ import path from 'node:path';
 
 import { assembleReport, renderJson } from './report.mjs';
 import { renderMarkdown } from './render.mjs';
-import { systemErrorReason } from './safe-read.mjs';
 
 /**
  * @param {object} raw what inputs.gather read
@@ -31,7 +30,8 @@ export function writeArtifact(out, text) {
     fs.writeFileSync(out, text, 'utf8');
     return null;
   } catch (exc) {
-    // By code only (EISDIR, EACCES): the message is not ivy's to forward.
-    return `cannot write artifact: ${systemErrorReason(exc)}`;
+    // By code only (EISDIR, EACCES), never the message. Written inline, not via
+    // safe-read.mjs, to keep this module inside the perf coupling rule.
+    return `cannot write artifact: ${exc?.code ?? exc?.name}`;
   }
 }
