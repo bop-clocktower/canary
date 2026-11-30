@@ -122,7 +122,8 @@ Routine defaults taken from the recommended option, recorded at sign-off:
   a re-run keeps the original actor. The implementation stores the key in the
   Dependabot store too, unless the maintainer chooses that Dependabot PRs keep
   the #1615 remedy. Either outcome is acceptable under this decision; both are
-  covered by the fallback in point 7.
+  covered by the fallback in point 7. A3's outcome was not decided at sign-off;
+  it is left to the implementation under #1616.
 - A4. A missing or unusable key degrades to today's behaviour loudly (point 7)
   rather than failing the run. The refreshed baseline is still worth pushing;
   the cost of the fallback is the human push this record exists to remove, and
