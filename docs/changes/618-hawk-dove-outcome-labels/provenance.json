@@ -2,8 +2,8 @@
   "issues": [618],
   "route": "feature",
   "runId": "roadmap-fleet-2026-11-27",
-  "status": "parked",
-  "parkedReason": "The perf ratchet cannot be satisfied without an allowance or ceiling edit, which the lane brief forbids. Measured in clean detached worktrees: 200 findings at the merge base a04953ef, 202 at the head (ceiling 201), delta +2. Both new findings are fan-in on shared skill libraries: agents/skills/lib/parse-args.mjs and agents/skills/lib/is-main.mjs are each imported by 21 files against a threshold of 20. canary-ivy (#1778) took each to exactly 20, so any new cli skill that uses the shared parser and entry guard now adds these two findings. The four complexity findings the first cut added were fixed. Unblocking it takes a maintainer decision: a reviewed deltaAllowances entry for the two lib fan-in findings plus one finding of ceiling headroom, or paying down existing findings and accepting the lib fan-in as structural.",
+  "status": "pr-open",
+  "parkHistory": "Parked once on the perf ratchet: against a04953ef the head measured 202 against a ceiling of 201, delta +2, both fan-in on agents/skills/lib/parse-args.mjs and is-main.mjs (21 importers, threshold 20) after canary-ivy (#1778) took each to 20. The maintainer approved and merged #1786 (f815a64a), a deltaAllowances entry for fan-in under agents/skills/lib/*.mjs paid for by two paydowns. origin/main was merged into this branch (merge, no rebase) and perf re-measured: see ratchets.",
   "stages": [
     "brainstorming (inline: spike of the labeling question, spec)",
     "autopilot (inline)",
@@ -39,10 +39,11 @@
     "GFM autolinks are broken by inserting U+200B into every ://, www. and @ in Markdown output."
   ],
   "ratchets": {
-    "base": "a04953ef",
-    "head": "d10a8378",
-    "perf": "200 -> 202 (ceiling 201), delta +2: lib fan-in on parse-args.mjs and is-main.mjs (21 importers, threshold 20). FAIL.",
-    "entropy": "100 -> 100 (+0), baseline 116. OK.",
+    "base": "f815a64a (perf, entropy); a04953ef (arch, docs)",
+    "head": "merge of origin/main f815a64a into the branch",
+    "perf": "198 -> 200 (ceiling 201, 1 of headroom); 2 new findings, both allowed by the #1786 fan-in allowance (parse-args.mjs, is-main.mjs), 0 blocking. OK. #1775 and #1782 land against the same ceiling; fan-in is flagged once per file, so a later lander pays +0 for it.",
+    "perfBeforeAllowance": "against a04953ef: 200 -> 202 (ceiling 201), delta +2, blocking",
+    "entropy": "100 -> 100 (+0) against f815a64a, baseline 116. OK.",
     "archModuleSize": "agents/skills 122 -> 123 (+1, the vitest.config.ts coverage include); newViolations 0; project complexity 22 -> 22, coupling 69 -> 69.",
     "docs": "143/526 -> 145/536, floor 26.73%, head 27.05%. OK."
   }
