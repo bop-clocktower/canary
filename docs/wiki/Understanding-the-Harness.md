@@ -24,10 +24,10 @@ bigger problems.
 
 ### Architecture Enforcer
 
-**What it checks:** That the code's layer structure is intact. Canary is built
-in three layers — LLM, Core, and CLI — and they must only communicate in one
-direction (CLI depends on Core, Core depends on LLM, LLM depends on nothing
-else). This check also validates that markdown links in docs point to files that
+**What it checks:** That the code's layer structure is intact. The check
+enforces the layer model declared in `harness.config.json` — see
+[Configuration & Data in AGENTS.md](https://github.com/bop-clocktower/canary/blob/main/AGENTS.md#configuration--data).
+This check also validates that markdown links in docs point to files that
 actually exist.
 
 **When it fails:**
