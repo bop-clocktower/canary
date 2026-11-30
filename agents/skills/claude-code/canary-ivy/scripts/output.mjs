@@ -30,6 +30,8 @@ export function writeArtifact(out, text) {
     fs.writeFileSync(out, text, 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write artifact: ${exc.message}`;
+    // By code only (EISDIR, EACCES), never the message. Written inline, not via
+    // safe-read.mjs, to keep this module inside the perf coupling rule.
+    return `cannot write artifact: ${exc?.code ?? exc?.name}`;
   }
 }

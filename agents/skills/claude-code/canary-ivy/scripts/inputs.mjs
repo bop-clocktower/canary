@@ -8,6 +8,7 @@
 import { scanFixtures } from './fixtures.mjs';
 import { groupOverlaps, loadCoverage } from './coverage.mjs';
 import { DEFAULT_HISTORY, analyzeRuntime, readStore } from './runtime.mjs';
+import { InputError, systemErrorReason } from './safe-read.mjs';
 
 export { DEFAULT_HISTORY };
 
@@ -39,6 +40,10 @@ export function gather(args, paths) {
       },
     };
   } catch (exc) {
-    return { error: exc.message };
+    // Only ivy's own messages (paths and its own words) are printed; any
+    // other error is named by its code, never by a message that may quote
+    // what was read.
+    if (exc instanceof InputError) return { error: exc.message };
+    return { error: `cannot read input: ${systemErrorReason(exc)}` };
   }
 }

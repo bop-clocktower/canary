@@ -167,8 +167,20 @@ branch controls. Every one passes through one helper (`scripts/text.mjs`) before
 it is printed: ANSI and other escape sequences are stripped, newlines, control
 and bidi characters become a space, length is clamped (160 code points, 400 for
 reasons and line ranges), and Markdown metacharacters are escaped in Markdown
-output. A value cannot add a report line, forge a link or table cell, or move
-the terminal cursor.
+output. GFM autolink triggers are defanged there too (`https[:]//`, `www[.]`,
+`a[@]b`), because a bare URL or email links without any metacharacter. A value
+cannot add a report line, forge a link or table cell, or move the terminal
+cursor.
+
+No symlink is followed. A symlinked test file or directory in a scanned tree, or
+a symlink named as a path, is listed under "Not read" with reason `symlink`, and
+every file read must resolve inside the realpath of the root it was found under.
+A symlinked `--coverage` or `--history` file is refused with exit 1; a symlinked
+default history store is reported as not assessed.
+
+Errors never quote what was read. A JSON parse failure is named by error and
+position only, a filesystem failure (including `--out`) by its code, and a bad
+`schema_version` or coverage line list by its type or position in the file.
 
 The fixture scan is bounded: a block longer than 400 lines is abandoned, a
 fixture decorator looks at most 20 lines ahead for its def, and a test file over

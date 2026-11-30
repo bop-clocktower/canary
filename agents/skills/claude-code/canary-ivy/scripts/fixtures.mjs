@@ -13,6 +13,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { walkTestFiles } from './walk.mjs';
+
 /** A body shorter than this is never reported. */
 const MIN_BODY_LINES = 2;
 
@@ -31,56 +33,6 @@ const MAX_DECORATOR_RUN = 20;
  */
 export const MAX_FILE_BYTES = 1_000_000;
 export const MAX_FILE_LINES = 20_000;
-
-const SKIP_DIRS = new Set([
-  'node_modules',
-  '.git',
-  'vendor',
-  '.venv',
-  'venv',
-  'dist',
-  'build',
-  'coverage',
-  '__pycache__',
-]);
-
-const TEST_FILE = [
-  /\.(test|spec)\.[cm]?[jt]sx?$/,
-  /^test_.*\.py$/,
-  /_test\.py$/,
-  /^conftest\.py$/,
-  /Test\.php$/,
-  /^test-.*\.php$/,
-];
-
-const isTestFile = (name) => TEST_FILE.some((re) => re.test(name));
-
-function walkDir(dir, out) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) walkDir(full, out);
-    } else if (entry.isFile() && isTestFile(entry.name)) {
-      out.push(full);
-    }
-  }
-}
-
-/**
- * Every test file under `paths`. A file named explicitly is always included.
- *
- * @param {string[]} paths
- * @returns {string[]} sorted absolute paths
- */
-export function walkTestFiles(paths) {
-  const out = [];
-  for (const p of paths) {
-    if (!fs.existsSync(p)) throw new Error(`path not found: ${p}`);
-    if (fs.statSync(p).isDirectory()) walkDir(path.resolve(p), out);
-    else out.push(path.resolve(p));
-  }
-  return [...new Set(out)].sort();
-}
 
 const indentOf = (line) => line.length - line.trimStart().length;
 const squash = (line) => line.trim().replace(/\s+/g, ' ');
@@ -248,17 +200,22 @@ function readWithinLimits(abs) {
 }
 
 /**
- * Walk `paths`, extract every setup block and group identical bodies. Files
- * over the size limits are listed in `unread` with the reason.
+ * Walk `paths`, extract every setup block and group identical bodies. A
+ * refused symlink, or a file over the size limits, is listed in `unread`
+ * with the reason (`symlink`, or the limit it is over).
  *
  * @param {string[]} paths
  * @param {string} root locations are reported relative to this directory
  */
 export function scanFixtures(paths, root) {
-  const files = walkTestFiles(paths);
+  const { files, refused } = walkTestFiles(paths);
   const byBody = new Map();
-  const unread = [];
+  const unread = refused.map((abs) => ({
+    file: toPosix(path.relative(root, abs)),
+    reason: 'symlink',
+  }));
   let setupBlocks = 0;
+  let scanned = 0;
   for (const abs of files) {
     const file = toPosix(path.relative(root, abs));
     const { text, reason } = readWithinLimits(abs);
@@ -266,6 +223,7 @@ export function scanFixtures(paths, root) {
       unread.push({ file, reason });
       continue;
     }
+    scanned += 1;
     for (const block of extractBlocks(text, abs)) {
       setupBlocks += 1;
       const key = `${block.kind}\n${block.body.join('\n')}`;
@@ -278,7 +236,7 @@ export function scanFixtures(paths, root) {
     .map(toGroup)
     .sort(byGroupOrder);
   return {
-    filesScanned: files.length - unread.length,
+    filesScanned: scanned,
     setupBlocks,
     groups,
     unread,

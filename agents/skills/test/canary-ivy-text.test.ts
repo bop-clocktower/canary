@@ -54,7 +54,7 @@ describe('plain', () => {
 
 describe('md', () => {
   it('escapes Markdown metacharacters so a value cannot forge a link or table cell', () => {
-    expect(md('[x](http://evil)')).toBe('\\[x\\]\\(http://evil\\)');
+    expect(md('[x](http://evil)')).toBe('\\[x\\]\\(http\\[:\\]//evil\\)');
     expect(md('a|b')).toBe('a\\|b');
     expect(md('*_`#<>~{}!+&\\')).toBe(
       '\\*\\_\\`\\#\\<\\>\\~\\{\\}\\!\\+\\&\\\\',
@@ -67,6 +67,23 @@ describe('md', () => {
     expect(out).not.toContain(ESC);
     expect(out.startsWith('\\# heading \\[link\\]\\(x\\)')).toBe(true);
     expect(out.endsWith('...')).toBe(true);
+  });
+
+  // GFM extended autolinks need no metacharacter, so each trigger is
+  // defanged the batgirl way (#1780): the value still reads, but never links.
+  it('defangs a scheme URL so it cannot autolink', () => {
+    expect(md('see https://evil.example/x')).toBe(
+      'see https\\[:\\]//evil.example/x',
+    );
+  });
+
+  it('defangs a www. host so it cannot autolink', () => {
+    expect(md('see www.evil.example')).toBe('see www\\[.\\]evil.example');
+    expect(md('WWW.evil.example')).toBe('WWW\\[.\\]evil.example');
+  });
+
+  it('defangs a bare email so it cannot autolink', () => {
+    expect(md('mail a@b.example')).toBe('mail a\\[@\\]b.example');
   });
 
   it('leaves dots and hyphens in paths alone', () => {
