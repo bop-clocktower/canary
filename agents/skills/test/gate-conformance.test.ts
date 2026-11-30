@@ -38,6 +38,7 @@ import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
 import { main as unquarantineMain } from '../claude-code/canary-unquarantine/scripts/cli.mjs';
 import { main as cryMainAny } from '../claude-code/canary-cry/scripts/cli.mjs';
 import { main as devPipelineMain } from '../claude-code/canary-dev-pipeline/scripts/cli.mjs';
+import { main as ivyMain } from '../claude-code/canary-ivy/scripts/cli.mjs';
 
 // Only a confirmed `run` returns a Promise; these argv never confirm.
 const cryMain = (argv: string[]) => cryMainAny(argv) as number;
@@ -89,8 +90,9 @@ interface SkillGateRow {
   /**
    * The exit code of `run`. Advisory skills exit 0 (D3) unless they have no
    * `--strict` to carry the contract, in which case the default run itself
-   * exits 3 -- canary-dev-pipeline (#666), whose maintainer decision is that
-   * nothing analysed abstains with exit 3 while findings never fail a run.
+   * exits 3: canary-dev-pipeline (#666) and canary-ivy (#615), where nothing
+   * analysed abstains with exit 3 while findings never fail a run. One
+   * definition for every such skill; set `advisoryCode` and omit `strict`.
    */
   advisoryCode?: number;
   /** The same fixture under `--strict`, which must inherit exit 3. */
@@ -215,6 +217,20 @@ const ROWS: SkillGateRow[] = [
     forbid: ['7 panels,'],
     run: (base) => run(bardaMain, bardaArgs(base)),
     strict: (base) => run(bardaMain, [...bardaArgs(base), '--strict']),
+  },
+  {
+    // Left out of #1778 because the old row shape could not say "the default
+    // run itself exits 3". ivy has no --strict either: no test file, no
+    // coverage and an empty history store is no input at all.
+    command: 'canary-ivy (no test file, no coverage, empty history)',
+    forbid: ['**Status:** assessed'],
+    require: ['not assessed: no test file found'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) => {
+      const history = path.join(base, 'history.jsonl');
+      fs.writeFileSync(history, '');
+      return run(ivyMain, [base, '--history', history]);
+    },
   },
   {
     // No --strict: the skill is never a gate, so the abstention exit is the
