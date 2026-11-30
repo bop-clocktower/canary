@@ -5,7 +5,15 @@
 // commit and push paths run for real; `gh` and `curl` are faked, so no
 // network and no real pull request.
 
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  afterAll,
+  afterEach,
+  beforeEach,
+} from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,9 +71,36 @@ const mkTmp = () => {
   return d;
 };
 
+/**
+ * The fixture git's whole global config: no background work (#1772).
+ *
+ * Every commit, fetch and push here otherwise ends in `git maintenance run
+ * --auto --detach` (571 of them per run of this file), and a push runs it on
+ * the bare origin, from receive-pack. The detached process outlives the git
+ * that started it and holds `objects/maintenance.lock`, so it can still be
+ * working in a fixture repository while `afterEach` deletes it. It has to be
+ * GLOBAL config, not `-c` or `GIT_CONFIG_COUNT`: git clears both for a local
+ * origin's receive-pack, the side that runs it on `origin.git`.
+ */
+const QUIET_GIT_CONFIG = [
+  '[gc]',
+  '\tauto = 0',
+  '\tautoDetach = false',
+  '[maintenance]',
+  '\tauto = false',
+  '[receive]',
+  '\tautogc = false',
+  '',
+].join('\n');
+const quietDir = fs.mkdtempSync(path.join(os.tmpdir(), 'unq-trial-cfg-'));
+const QUIET_GLOBAL = path.join(quietDir, 'global.gitconfig');
+fs.writeFileSync(QUIET_GLOBAL, QUIET_GIT_CONFIG);
+afterAll(() => fs.rmSync(quietDir, { recursive: true, force: true }));
+
 beforeEach(() => {
-  // Real git, isolated from the developer's own config (signing, hooks).
-  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
+  // Real git, isolated from the developer's own config (signing, hooks), and
+  // with nothing left running in the background (#1772).
+  vi.stubEnv('GIT_CONFIG_GLOBAL', QUIET_GLOBAL);
   vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
   vi.stubEnv('GIT_AUTHOR_NAME', 'Ada Lovelace');
   vi.stubEnv('GIT_AUTHOR_EMAIL', 'ada@example.com');
@@ -107,6 +142,36 @@ function makeSuite() {
   git(repo, 'push', '-q', 'origin', 'main');
   return { repo, origin };
 }
+
+// #1772: a fixture repository is deleted the moment its test ends, so no git
+// here may leave a process behind to write into it. Trace2 records every git
+// that starts, the detached maintenance a push spawns on origin included.
+describe('fixture git leaves nothing running behind it (#1772)', () => {
+  it('a commit, push and fetch start no background maintenance, here or on origin', () => {
+    const traceDir = mkTmp();
+    vi.stubEnv('GIT_TRACE2_EVENT', traceDir);
+    const { repo } = makeSuite();
+    fs.appendFileSync(path.join(repo, 'notes.txt'), 'more\n');
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'more');
+    git(repo, 'push', '-q', 'origin', 'main');
+    git(repo, 'fetch', '-q', 'origin');
+
+    const commands = fs
+      .readdirSync(traceDir)
+      .flatMap((f) =>
+        fs.readFileSync(path.join(traceDir, f), 'utf8').trim().split('\n'),
+      )
+      .map((line) => JSON.parse(line))
+      .filter((e) => e.event === 'cmd_name')
+      .map((e) => e.hierarchy as string);
+    // Plant a positive: the trace saw the push reach origin's receive-pack.
+    expect(commands).toContain('push/receive-pack');
+    expect(commands.filter((h) => /(^|\/)(maintenance|gc)$/.test(h))).toEqual(
+      [],
+    );
+  });
+});
 
 /**
  * Real git; a fake gh/curl that answers the tracker from tracker.json and
@@ -1766,7 +1831,7 @@ describe('verdict --apply acts only on what the default branch vouches for', () 
           const marker = path.join(dir, 'fired');
           const repo = path.join(dir, 'r');
           fs.mkdirSync(repo);
-          const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' };
+          const env = { ...process.env, GIT_CONFIG_GLOBAL: QUIET_GLOBAL };
           const g = (...a: string[]) =>
             spawnSync(
               'git',
@@ -1818,7 +1883,8 @@ describe('verdict --apply acts only on what the default branch vouches for', () 
           () => {
             const marker = path.join(mkTmp(), 'ran');
             const global = path.join(mkTmp(), 'global.gitconfig');
-            fs.writeFileSync(global, '');
+            // Replaces the quiet global config, so it carries it (#1772).
+            fs.writeFileSync(global, QUIET_GIT_CONFIG);
             const t = settle(ALL_PASS, {
               after: () => {
                 hookIn(['--file', global], marker);
