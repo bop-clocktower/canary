@@ -27,6 +27,7 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -53,9 +54,10 @@ type Workflow = { jobs: Record<string, { steps?: Step[] }> };
 /** The workflows that fetch the harness CLI, and how many fetches each has. */
 const FETCHES: Record<string, number> = {
   'harness.yml': 1,
-  'harness-quality.yml': 1,
-  'harness-security.yml': 1,
-  // resolve the float, then warm the npx cache for the exact version.
+  // each: resolve the float, then warm the npx cache for the exact version
+  // (#1683 — the later steps ask npx for that exact spec, not the float).
+  'harness-quality.yml': 2,
+  'harness-security.yml': 2,
   'harness-architecture.yml': 2,
   // checks out the PR HEAD, so it retries inline instead (see below).
   'refresh-arch-baseline.yml': 0,
@@ -146,6 +148,36 @@ function violations(wf: Workflow): string[] {
     .filter((v): v is string => v !== undefined);
 }
 
+/** The one prewarm shape: the exact spec's `--version`, through the helper. */
+const EXACT_PREWARM = 'npx --yes -p "$HARNESS_CLI_EXACT" harness --version';
+const USES_EXACT = /-p "\$HARNESS_CLI_EXACT"/;
+
+/**
+ * #1683: the resolve step warms the npx cache for the RANGE `$HARNESS_CLI`,
+ * but every later step asks npx for `$HARNESS_CLI_EXACT`, a different spec,
+ * so npx can fetch again with no retry and a registry blip turns a required
+ * check red. Each job (its own runner, its own npx cache) that runs the exact
+ * spec must first prewarm it through `scripts/retry-fetch.mjs`. Returns one
+ * entry per use with no prewarm earlier in its job; empty means correct.
+ */
+function unwarmedExactUses(wf: Workflow): string[] {
+  const problems: string[] = [];
+  for (const [job, { steps = [] }] of Object.entries(wf.jobs)) {
+    let warmed = false;
+    for (const { where, line } of lines({ jobs: { [job]: { steps } } })) {
+      if (WRAPPED.test(line) && wrappedCommand(line) === EXACT_PREWARM) {
+        warmed = true;
+      } else if (USES_EXACT.test(line) && !warmed) {
+        problems.push(`${where}: runs "$HARNESS_CLI_EXACT" unwarmed: ${line}`);
+      }
+    }
+  }
+  return problems;
+}
+
+const workflowFiles = (): string[] =>
+  readdirSync(WORKFLOW_DIR).filter((f) => /\.ya?ml$/.test(f));
+
 function fetchCount(wf: Workflow): number {
   return lines(wf).filter(({ line }) => WRAPPED.test(line)).length;
 }
@@ -159,6 +191,19 @@ describe('every harness CLI fetch goes through the bounded retry (#1533)', () =>
       expect(violations(wf)).toEqual([]);
     },
   );
+
+  it('every workflow prewarms "$HARNESS_CLI_EXACT" through the retry before its first use (#1683)', () => {
+    const users = workflowFiles().filter((f) => USES_EXACT.test(read(f)));
+    // denominator: architecture, quality and security all run the exact spec
+    expect(users).toEqual(
+      expect.arrayContaining([
+        'harness-architecture.yml',
+        'harness-quality.yml',
+        'harness-security.yml',
+      ]),
+    );
+    expect(users.flatMap((f) => unwarmedExactUses(load(read(f))))).toEqual([]);
+  });
 
   it('no check, validate or test line is ever retried', () => {
     const checks = Object.keys(FETCHES).flatMap((file) =>
@@ -185,6 +230,18 @@ describe('every harness CLI fetch goes through the bounded retry (#1533)', () =>
   });
 
   describe('the checker catches a planted regression', () => {
+    it('a prewarm of the exact spec removed (#1683)', () => {
+      const planted = read('harness-architecture.yml').replace(
+        /^\s*node scripts\/retry-fetch\.mjs -- npx --yes -p "\$HARNESS_CLI_EXACT" harness --version >\/dev\/null\n/m,
+        '',
+      );
+      expect(planted).not.toBe(read('harness-architecture.yml'));
+      expect(unwarmedExactUses(load(planted))).toEqual([
+        expect.stringMatching(/deps-and-validate .*check-deps/),
+        expect.stringMatching(/deps-and-validate .*validate/),
+      ]);
+    });
+
     it('a bare npm install -g', () => {
       const planted = read('harness.yml').replace(
         'node scripts/retry-fetch.mjs -- npm install -g',
@@ -315,52 +372,93 @@ describe('scripts/retry-fetch.mjs (#1533)', () => {
   });
 });
 
-describe('the architecture resolve step, run for real with a stub npx', () => {
-  function runResolve(failures: number) {
-    dir = mkdtempSync(join(tmpdir(), 'arch-resolve-'));
-    const counter = join(dir, 'n');
-    writeFileSync(counter, '0');
-    const stub = join(dir, 'npx');
-    writeFileSync(
-      stub,
-      `#!/bin/bash\nn=$(( $(cat "${counter}") + 1 ))\necho $n > "${counter}"\n` +
-        `if [ $n -le ${failures} ]; then echo "npm error code E404" >&2; exit 1; fi\n` +
-        `echo 14.1.1\n`,
-    );
-    chmodSync(stub, 0o755);
-    const env = join(dir, 'env');
-    writeFileSync(env, '');
-    const step = load(read('harness-architecture.yml')).jobs[
-      'deps-and-validate'
-    ]!.steps!.find((s) => s.id === 'harness-cli')!;
-    const r = spawnSync('bash', ['-e', '-c', step.run!], {
-      cwd: REPO_ROOT,
-      encoding: 'utf8',
-      env: {
-        PATH: `${dir}:${process.env.PATH}`,
-        HARNESS_CLI: '@harness-engineering/cli@14',
-        GITHUB_ENV: env,
-        RETRY_FETCH_BACKOFF_MS: '0,0',
-      },
+/** Each workflow's resolve step, by the job that holds it. */
+const RESOLVE_JOBS: [file: string, job: string][] = [
+  ['harness-architecture.yml', 'deps-and-validate'],
+  ['harness-quality.yml', 'validate'],
+  ['harness-security.yml', 'security'],
+];
+
+describe.each(RESOLVE_JOBS)(
+  'the %s resolve step, run for real with a stub npx',
+  (file, job) => {
+    /**
+     * The stub fails the calls numbered in `failOn` with an E404, otherwise
+     * prints a version, and logs every `-p` spec it was asked for.
+     */
+    function runResolve(failOn: number[]) {
+      dir = mkdtempSync(join(tmpdir(), 'resolve-'));
+      const counter = join(dir, 'n');
+      const specs = join(dir, 'specs');
+      writeFileSync(counter, '0');
+      writeFileSync(specs, '');
+      const stub = join(dir, 'npx');
+      writeFileSync(
+        stub,
+        `#!/bin/bash\nn=$(( $(cat "${counter}") + 1 ))\necho $n > "${counter}"\n` +
+          `echo "$3" >> "${specs}"\n` +
+          `case " ${failOn.join(' ')} " in *" $n "*) echo "npm error code E404" >&2; exit 1;; esac\n` +
+          `echo 14.1.1\n`,
+      );
+      chmodSync(stub, 0o755);
+      const env = join(dir, 'env');
+      writeFileSync(env, '');
+      const step = load(read(file)).jobs[job]!.steps!.find(
+        (s) => s.id === 'harness-cli',
+      )!;
+      const r = spawnSync('bash', ['-e', '-c', step.run!], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        env: {
+          PATH: `${dir}:${process.env.PATH}`,
+          HARNESS_CLI: '@harness-engineering/cli@14',
+          GITHUB_ENV: env,
+          GITHUB_OUTPUT: join(dir, 'out'),
+          RETRY_FETCH_BACKOFF_MS: '0,0',
+        },
+      });
+      return {
+        ...r,
+        env: readFileSync(env, 'utf8'),
+        attempts: attempts(),
+        specs: readFileSync(specs, 'utf8').trim().split('\n'),
+      };
+    }
+
+    it('rides out one registry failure, prewarms the exact spec, and exports it', () => {
+      const r = runResolve([1]);
+      expect(r.status).toBe(0);
+      expect(r.env).toBe('HARNESS_CLI_EXACT=@harness-engineering/cli@14.1.1\n');
+      expect(warnings(r.stderr)).toHaveLength(1);
+      // failed range fetch, retried range fetch, then the exact prewarm (#1683)
+      expect(r.specs).toEqual([
+        '@harness-engineering/cli@14',
+        '@harness-engineering/cli@14',
+        '@harness-engineering/cli@14.1.1',
+      ]);
     });
-    return { ...r, env: readFileSync(env, 'utf8'), attempts: attempts() };
-  }
 
-  it('rides out one registry failure and exports the exact version', () => {
-    const r = runResolve(1);
-    expect(r.status).toBe(0);
-    expect(r.env).toBe('HARNESS_CLI_EXACT=@harness-engineering/cli@14.1.1\n');
-    expect(warnings(r.stderr)).toHaveLength(1);
-  });
+    it('retries a registry failure on the exact-spec prewarm itself (#1683)', () => {
+      const r = runResolve([2]); // the range resolves; the prewarm blips once
+      expect(r.status).toBe(0);
+      expect(r.env).toBe('HARNESS_CLI_EXACT=@harness-engineering/cli@14.1.1\n');
+      expect(warnings(r.stderr)).toHaveLength(1);
+      expect(r.specs).toEqual([
+        '@harness-engineering/cli@14',
+        '@harness-engineering/cli@14.1.1',
+        '@harness-engineering/cli@14.1.1',
+      ]);
+    });
 
-  it('goes red when the registry never answers, and names the cause', () => {
-    const r = runResolve(99);
-    expect(r.status).not.toBe(0);
-    expect(r.attempts).toBe(3);
-    expect(r.env).toBe('');
-    expect(warnings(r.stderr).every((w) => /E404/.test(w))).toBe(true);
-  });
-});
+    it('goes red when the registry never answers, and names the cause', () => {
+      const r = runResolve([1, 2, 3]);
+      expect(r.status).not.toBe(0);
+      expect(r.attempts).toBe(3);
+      expect(r.env).toBe('');
+      expect(warnings(r.stderr).every((w) => /E404/.test(w))).toBe(true);
+    });
+  },
+);
 
 /**
  * VERIFY must-fix on #1650. `refresh-arch-baseline.yml` runs on
