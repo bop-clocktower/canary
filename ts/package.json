@@ -11,7 +11,7 @@
   "scripts": {
     "build": "tsc -p . && node scripts/copy-data.mjs",
     "typecheck": "tsc -p tsconfig.check.json --noEmit",
-    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"*.ts\" \"../.github/workflows/*.yml\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"*.ts\" \"../.github/workflows/*.yml\" \"../AGENTS.md\"",
     "test": "vitest run --coverage"
   },
   "engines": {
