@@ -81,6 +81,18 @@ describe('wiki first-run path', () => {
     expect(text).not.toMatch(/\bpipx? install\b/);
     expect(text).not.toMatch(/\bpython3? scripts\/\S+\.py\b/);
   });
+
+  // The LLM/Core/CLI three-layer model was deleted in v3.0 (#1758), but two
+  // wiki pages kept teaching it. The live model is harness.config.json's, which
+  // the wiki links to rather than restates. Narrow on purpose: "LLM" alone is
+  // legitimate ("makes no LLM call", the removed-provider history page); only
+  // naming an `llm` *layer* or a dependency on one is the retired model.
+  it.each(wikiPages)('%s names no retired LLM layer', (page) => {
+    const text = read(page);
+    expect(text).not.toMatch(/\bLLM\s+layer\b/i);
+    expect(text).not.toMatch(/\bLLM,\s+Core,?\s+and\s+CLI\b/i);
+    expect(text).not.toMatch(/\bdepends\s+on\s+`?llm\b/i);
+  });
 });
 
 describe('slash commands in public docs exist', () => {
