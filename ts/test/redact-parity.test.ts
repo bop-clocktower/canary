@@ -31,27 +31,90 @@ const NAMED_ENV: Env = {
   MEMBER_PASSWORD: NAMED_VALUE,
 };
 
-/** [label, text, env] -- the npm suite's rule-level inputs, plus edge shapes. */
-const CASES: Array<[string, string, Env]> = [
+// #1741 fixtures: synthetic, assembled at runtime so no literal here has a
+// live credential's shape for a scanner to trip on.
+const AKIA_ID = ['AKIA', 'FIXTURE0EXAMPLE0'].join('');
+const AWS_SECRET = ['fixtureSecret0', 'Key0NotReal', 'Example0Fake0'].join('/');
+const PEM_BEGIN = ['-----BEGIN', 'RSA PRIVATE', 'KEY-----'].join(' ');
+const PEM_END = ['-----END', 'RSA PRIVATE', 'KEY-----'].join(' ');
+const PEM_BODY =
+  'MIIEfixture0body0not0a0real0key0AAAA\nQUJDREVGfixture0line0two==';
+
+/** [label, text, the parts that must not survive either redactor]. */
+const SHAPES: Array<[string, string, string[]]> = [
+  ['bearer token', 'Authorization: Bearer fx0tok9 sent', ['fx0tok9']],
+  ['AWS access key id', `key ${AKIA_ID} denied`, [AKIA_ID]],
+  [
+    'AWS secret key with a slash',
+    `secret ${AWS_SECRET} rejected`,
+    AWS_SECRET.split('/'),
+  ],
+  [
+    'userinfo URL with no TLD',
+    'connect postgres://fixture-user:fx-pw-1@localhost:5432/app',
+    ['fixture-user', 'fx-pw-1'],
+  ],
+  [
+    'userinfo URL with an empty user',
+    'connect redis://:fx-pw-2@cache:6379 refused',
+    ['fx-pw-2'],
+  ],
+  [
+    'userinfo URL on a TLD host keeps no user name',
+    'connect postgres://fixture-user:fx-pw-3@db.example.test/app',
+    ['fixture-user', 'fx-pw-3'],
+  ],
+  [
+    'access_token query parameter',
+    'GET /cb?code=1&access_token=fx0qtok&state=2 failed',
+    ['fx0qtok'],
+  ],
+  ['password pair', 'login password=fx-pw-4 rejected', ['fx-pw-4']],
+  [
+    'PEM private key body',
+    `key ${PEM_BEGIN}\n${PEM_BODY}\n${PEM_END} bad`,
+    ['fixture0body', 'line0two'],
+  ],
+  [
+    'PEM private key body cut before its END line',
+    `key ${PEM_BEGIN}\n${PEM_BODY}`,
+    ['fixture0body', 'line0two'],
+  ],
+];
+
+/**
+ * [label, text, env, redacts] -- the npm suite's rule-level inputs, plus edge
+ * shapes. `redacts` says the output must differ from the input, so two sides
+ * that both became no-ops can no longer agree their way to green (#1741).
+ */
+const CASES: Array<[string, string, Env, boolean]> = [
   [
     'all four rules',
     `login as ${EMAIL} failed; header Bearer ${JWT}; api key ${BARE}; typed ${NAMED_VALUE}`,
     NAMED_ENV,
+    true,
   ],
   [
     'long identifier survives',
     'expected ActivityCompletionDefinitionSchemaValidator',
     {},
+    false,
   ],
-  ['long number survives', `count ${'1234567890'.repeat(4)}`, {}],
-  ['31 chars is under the threshold', 'Fx7'.repeat(10) + 'F', {}],
+  ['long number survives', `count ${'1234567890'.repeat(4)}`, {}, false],
+  ['31 chars is under the threshold', 'Fx7'.repeat(10) + 'F', {}, false],
   [
     'stack frame path is not swallowed',
     '    at Object.<anonymous> (/home/runner/work/canary/canary/tests/e2e/checkout-flow-2fa.spec.ts:42:7)',
     {},
+    false,
   ],
-  ['opt-out 0', `login as ${EMAIL}`, { CANARY_INGEST_REDACT: '0' }],
-  ['opt-out false', `login as ${EMAIL}`, { CANARY_INGEST_REDACT: 'false' }],
+  ['opt-out 0', `login as ${EMAIL}`, { CANARY_INGEST_REDACT: '0' }, false],
+  [
+    'opt-out false',
+    `login as ${EMAIL}`,
+    { CANARY_INGEST_REDACT: 'false' },
+    false,
+  ],
   [
     'short named values are skipped',
     `pin a1 then ${NAMED_VALUE}`,
@@ -60,22 +123,27 @@ const CASES: Array<[string, string, Env]> = [
       PIN: 'a1',
       MEMBER_PASSWORD: NAMED_VALUE,
     },
+    true,
   ],
   [
     'placeholder is not re-redacted',
     `TOK=<secret:MEMBER_PASSWORD> then ${NAMED_VALUE}`,
     NAMED_ENV,
+    true,
   ],
   [
     'a value running past a placeholder still wins',
-    `<secret:MEMBER_PASSWORD${NAMED_VALUE}`,
+    // The guard below caught this case vacuous: without the `>` the value
+    // never occurred, so both sides returned the input unchanged.
+    `<secret:MEMBER_PASSWORD>${NAMED_VALUE}`,
     {
       CANARY_INGEST_REDACT_ENV: 'MEMBER_PASSWORD',
       MEMBER_PASSWORD: `>${NAMED_VALUE}`,
     },
+    true,
   ],
-  ['jwt after a dash', `id-${JWT}.tail`, {}],
-  ['email-like without tld', 'user@localhost here', {}],
+  ['jwt after a dash', `id-${JWT}.tail`, {}, true],
+  ['email-like without tld', 'user@localhost here', {}, false],
   [
     'overlapping values of two names merge, one name per value',
     `typed ${NAMED_VALUE}-extra and ${NAMED_VALUE}`,
@@ -85,12 +153,36 @@ const CASES: Array<[string, string, Env]> = [
       B: `${NAMED_VALUE}-extra`,
       C: NAMED_VALUE,
     },
+    true,
   ],
   [
     'overlapping occurrences of one value merge',
     'abcabcabcabc',
     { CANARY_INGEST_REDACT_ENV: 'R', R: 'abcabc' },
+    true,
   ],
+  // #1741: shapes neither redactor caught. Each secret part is SECRET_PART.
+  ...SHAPES.map(([label, text]): [string, string, Env, boolean] => [
+    label,
+    text,
+    {},
+    true,
+  ]),
+  ['a bearer placeholder is left alone', 'Bearer <token> sent', {}, false],
+  ['"Bearer undefined" is diagnostic, kept', 'got Bearer undefined', {}, false],
+  [
+    'a URL with only a user name keeps it',
+    'clone ssh://git@localhost/repo.git failed',
+    {},
+    false,
+  ],
+  [
+    'a 40-char path run without upper case survives',
+    'see src/util/history/formats/a1b2c3d4e5f6g7h',
+    {},
+    false,
+  ],
+  ['prose about passwords survives', 'the password field is empty', {}, false],
 ];
 
 /** Placeholder while no npm redactor is loaded: any call is a test bug. */
@@ -119,8 +211,41 @@ afterAll(() => {
 });
 
 describe('history redactor parity with the TestTracker redactor (#1354)', () => {
-  it.each(CASES)('%s', (_label, text, env) => {
-    expect(redactCredentials(text, env)).toBe(npmRedactText(text, env));
+  it.each(CASES)('%s', (_label, text, env, redacts) => {
+    const out = redactCredentials(text, env);
+    expect(out).toBe(npmRedactText(text, env));
+    if (redacts) expect(out).not.toBe(text);
+    else expect(out).toBe(text);
+  });
+
+  it.each(SHAPES)('#1741 both redactors remove a %s', (_label, text, parts) => {
+    for (const out of [redactCredentials(text, {}), npmRedactText(text, {})]) {
+      expect(parts.filter((p) => out.includes(p))).toEqual([]);
+      expect(out).toContain('<token>');
+      expect(redactCredentials(out, {})).toBe(out);
+      expect(npmRedactText(out, {})).toBe(out);
+    }
+  });
+
+  it('#1741 strips bidi, zero-width, C1 and separator code points, keeps \\n and \\t', () => {
+    const text = 'a‮b⁦c​d\u0085e f g﻿h\r\n\ti\u0000j';
+    expect(redactFailureText(text, {}, '/repo')).toBe('abcdefgh\n\tij');
+  });
+
+  it('#1741 C1 CSI and OSC introducers take their parameters with them', () => {
+    const csi = 'x\u009B31;1my';
+    const oscBel = 'x\u009D0;fixture-title\u0007y';
+    const oscSt = 'x\u009D8;;https://example.test/\u009Cy';
+    const escOscSt = 'x\u001B]0;fixture-title\u009Cy';
+    for (const text of [csi, oscBel, oscSt, escOscSt])
+      expect(redactFailureText(text, {}, '/repo')).toBe('xy');
+  });
+
+  it('#1741 a zero-width split no longer hides a bare token', () => {
+    const half = 'Fx7'.repeat(6);
+    expect(redactFailureText(`k ${half}​${half}`, {}, '/repo')).toBe(
+      'k <token>',
+    );
   });
 
   it('both are idempotent on their own output', () => {
@@ -164,10 +289,27 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
   });
 
   it('stays linear on long runs with no match', () => {
-    const shapes = ['a'.repeat(8000), 'a.'.repeat(4000), '/a'.repeat(4000)];
+    const shapes = [
+      'a'.repeat(8000),
+      'a.'.repeat(4000),
+      '/a'.repeat(4000),
+      // #1741 rules: unterminated starts of every new shape.
+      `x://${'a:'.repeat(4000)}`,
+      'a://'.repeat(2000),
+      'Bearer '.repeat(1200),
+      'password='.repeat(900),
+      `${'-----BEGIN '.repeat(700)}A PRIVATE KEY-----`,
+      `-----BEGIN ${'A '.repeat(4000)}`,
+      'aB1/'.repeat(2000),
+      '\u009B'.repeat(8000),
+      '\u009D'.repeat(8000),
+    ];
     const start = process.hrtime.bigint();
     for (let i = 0; i < 20; i++)
-      for (const s of shapes) redactFailureText(s, {}, '/repo');
+      for (const s of shapes) {
+        redactFailureText(s, {}, '/repo');
+        npmRedactText(s, {});
+      }
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
     expect(ms).toBeLessThan(500);
   });

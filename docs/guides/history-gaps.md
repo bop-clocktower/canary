@@ -124,13 +124,22 @@ the recorder (`ts/src/history` has no arch headroom, #1074).
 - **`error_text`** is redacted before it is stored or pushed (#1566), with the
   same rules the ingest reporter applies to failure text (emails, JWTs, named
   secrets from `CANARY_INGEST_REDACT_ENV`, bare credentials; see
-  [Ingest Reporter](../wiki/Ingest-Reporter.md#redaction)). ANSI escapes are
-  stripped, and an absolute path is rewritten repo-relative when it lies under
-  the working directory, or to `<path>/<file name>` when it does not. Redaction
-  runs before the 2,000-character cut, and `history push` re-applies it, so rows
-  recorded before the fix are redacted on their way to the remote store.
-  `CANARY_INGEST_REDACT=0` turns it off. `failure_category` is computed from the
-  redacted text.
+  [Ingest Reporter](../wiki/Ingest-Reporter.md#redaction)), including PEM
+  private keys, URL userinfo, secret `key=` parameters, bearer tokens and AWS
+  keys (#1741). ANSI escapes (7- and 8-bit) and other invisible code points
+  (bidi overrides, zero-width and C1 controls, line separators) are stripped,
+  keeping newlines and tabs, and an absolute path is rewritten repo-relative
+  when it lies under the working directory, or to `<path>/<file name>` when it
+  does not. Redaction runs before the 2,000-character cut, and `history push`
+  re-applies it, so rows recorded before the fix are redacted on their way to
+  the remote store. `CANARY_INGEST_REDACT=0` turns it off. `failure_category` is
+  computed from the redacted text.
+- **Legacy rows are only partly protected.** Rows recorded before #1566 were cut
+  raw at 2,000 characters. A secret that straddled that old cut is now a leading
+  fragment too short for any rule, so `history push` still sends it. Those rows
+  also stay raw on disk in `history-v2.jsonl`, and local readers (`analyze`,
+  `rewind`, clocktower, MCP) show them as stored. Delete or re-record a store
+  that may hold such rows before pushing it.
 - **`tags`** has no automatic writer. It stays in the schema for callers of the
   store API, and nothing reads it yet.
 

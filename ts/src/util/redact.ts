@@ -4,10 +4,14 @@
  * The credential rules are a port of the TestTracker reporter's
  * `npm/src/reporters/ingest/redact.ts` (#1354, #1400): emails, JWTs, the
  * values of env vars named in `CANARY_INGEST_REDACT_ENV`, and bare 32+
- * token-character runs holding a digit and a letter. `test/redact-parity.test.ts`
- * runs both on the same inputs, so a rule changed on one side alone fails.
- * History adds two rules the dashboard path does not need: raw ANSI is
- * stripped, and an absolute path outside the repo becomes `<path>/<basename>`
+ * token-character runs holding a digit and a letter, plus the #1741 shapes
+ * (PEM keys, URL userinfo, secret `key=` params, bearer tokens, AWS keys).
+ * `test/redact-parity.test.ts` runs both on the same inputs, so a rule
+ * changed on one side alone fails. History adds rules the dashboard path
+ * does not apply: raw ANSI (7- and 8-bit) and every other invisible code
+ * point are stripped -- the reporter sends structured fields to a web
+ * dashboard, never to a terminal, and has no ANSI rule to extend -- and an
+ * absolute path outside the repo becomes `<path>/<basename>`
  * (one inside it becomes repo-relative), because a checkout or home
  * directory names the machine's user (CWE-359).
  *
@@ -51,6 +55,52 @@ const BARE =
   /(?<![A-Za-z0-9_+=-]|<secret:)[A-Za-z0-9_+=-]{32,}(?![A-Za-z0-9_+=-])/g;
 const HAS_DIGIT = /[0-9]/;
 const HAS_LETTER = /[A-Za-z]/;
+
+/*
+ * #1741: structured shapes the run rules miss -- a secret too short for BARE,
+ * split below its threshold by a `/`, or read as an email. Byte-for-byte with
+ * the npm reporter. Each starts at a fixed literal or behind a lookbehind and
+ * its classes do not overlap, so every pattern stays linear.
+ */
+/** A PEM private key, END line optional: a cut can drop it (body is no `-`). */
+const PEM =
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[A-Za-z0-9+/=\s\\]*(?:-----END [A-Z0-9 ]*PRIVATE KEY-----)?/g;
+/** `scheme://user:pw@`, either side possibly empty; host and port are kept. */
+const USERINFO =
+  /(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^\s/?#@:]*:[^\s/?#@]*@/g;
+/** `key=value` for a key that only ever carries a secret. */
+const SECRET_PARAM =
+  /(?<![A-Za-z0-9])((?:access|refresh|id)_token|client_secret|api_?key|passw(?:or)?d)=(["']?)[^\s&#;,'"<>]+/gi;
+const BEARER = /(?<![A-Za-z0-9_-])(Bearer\s+)([A-Za-z0-9._~+/-]+=*)/gi;
+const AWS_KEY_ID = /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}(?![A-Za-z0-9])/g;
+/** Exactly 40 base64 characters: an AWS secret access key. */
+const AWS_SECRET = /(?<![A-Za-z0-9/+=])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+=])/g;
+const MIXED_CASE_DIGIT = /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])/;
+
+/** `Bearer undefined` stays readable; anything with a digit, or long, goes. */
+const bearer = (m: string, head: string, tok: string): string =>
+  HAS_DIGIT.test(tok) || tok.length >= 20 ? `${head}<token>` : m;
+
+/** Only a `/`-split run: one without `/` is BARE's, a path has no mix. */
+const awsSecret = (m: string): string =>
+  m.includes('/') &&
+  !m.startsWith('/') &&
+  !m.endsWith('/') &&
+  !m.includes('//') &&
+  MIXED_CASE_DIGIT.test(m)
+    ? '<token>'
+    : m;
+
+function redactShapes(text: string): string {
+  return text
+    .replace(PEM, '<token>')
+    .replace(USERINFO, '$1<token>@')
+    .replace(SECRET_PARAM, '$1=$2<token>')
+    .replace(BEARER, bearer)
+    .replace(AWS_KEY_ID, '<token>')
+    .replace(AWS_SECRET, awsSecret);
+}
+
 /** Shorter named values would shred the text, and are not protectable anyway. */
 const MIN_NAMED_SECRET_LENGTH = 6;
 
@@ -160,16 +210,26 @@ export function redactCredentials(
   env: Env = process.env,
 ): string {
   if (!enabled(env)) return text;
-  return redactJwts(replaceNamed(text, env))
+  return redactShapes(redactJwts(replaceNamed(text, env)))
     .replace(EMAIL, '<email>')
     .replace(BARE, (run) =>
       HAS_DIGIT.test(run) && HAS_LETTER.test(run) ? '<token>' : run,
     );
 }
 
-// CSI (`ESC [ … final`) and OSC (`ESC ] … BEL|ST`) sequences, then any lone ESC.
+// CSI (`ESC [` or 8-bit U+009B, `… final`) and OSC (`ESC ]` or U+009D,
+// `… BEL|ST`) sequences, then any lone ESC (#1741). An OSC body stops at the
+// next introducer, so a run of unterminated ones stays linear.
 const ANSI =
-  /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b/g;
+  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c\u009d]*(?:\u0007|\u001b\\|\u009c)|\u001b/g;
+/**
+ * Every other control, format, private-use, unassigned or lone-surrogate code
+ * point, and U+2028/U+2029, as `critical-areas/show-path.ts` treats them
+ * (#1741): a bidi override or zero-width character could reorder or hide
+ * stored text, or split a secret below a rule. `\n` and `\t` are kept.
+ */
+const INVISIBLE = /[\p{C}\p{Zl}\p{Zp}]/gu;
+const keepLayout = (c: string): string => (c === '\n' || c === '\t' ? c : '');
 
 /**
  * An absolute path of two or more segments, optionally as a `file://` URL:
@@ -204,7 +264,8 @@ export function redactFailureText(
   root: string = process.cwd(),
 ): string {
   if (!enabled(env)) return text;
-  return rewritePaths(redactCredentials(text.replace(ANSI, ''), env), root);
+  const visible = text.replace(ANSI, '').replace(INVISIBLE, keepLayout);
+  return rewritePaths(redactCredentials(visible, env), root);
 }
 
 /** Redact, then cut to `limit`: the order every history reader needs. */
