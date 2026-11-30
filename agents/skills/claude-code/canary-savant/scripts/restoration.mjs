@@ -36,8 +36,7 @@
 //   so their presence must not launder a direct mutation. (Mutations made
 //   THROUGH them never match SV003's assign patterns in the first place.)
 // - `addCleanup(os.environ.pop, 'K')` (function-reference form) is not
-//   recognized; only idioms where the restore call is spelled out are. A
-//   missed restore is a false flag, the safe direction.
+//   recognized (a spelled-out restore call is): a safe false flag.
 
 import {
   SINGLETON_FAMILIES,
