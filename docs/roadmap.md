@@ -4,7 +4,7 @@ version: 1
 created: 2026-05-11
 updated: 2026-08-02
 last_synced: 2026-06-29
-last_manual_edit: 2026-11-24T20:33:52.210Z
+last_manual_edit: 2026-11-30T19:33:40.198Z
 ---
 
 # Roadmap
@@ -978,6 +978,105 @@ last_manual_edit: 2026-11-24T20:33:52.210Z
 - **Assignee:** —
 - **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1713
+
+### permission-matrix: reject own-tenant/probe cells on placeholder-free paths; per-placeholder ids; request bodies
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** permission-matrix accepts own-tenant and existence-probe cells on placeholder-free paths, which can never fail or never pass (a false green). Reject them, and add per-placeholder ids and request bodies for non-GET cells. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1791
+
+### history redaction: an in-repo path is hidden as `<token>` when the checkout directory name looks like a token
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** The token redactor rewrites a token-like checkout directory name before in-repo paths are made repo-relative, so stored error_text paths are mangled and the #1566 test depends on the checkout path. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1793
+
+### heal-test --pattern: a multi-line sleep/wait is skipped silently and the CLI reports nothing to fix
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** A sleep/wait call that spans lines gets 0 changes and 0 skipped notes, and the CLI prints "No auto-fixable patterns found". Report it as skipped, and also fix the stale golden-fixture header and a provenance wording nit. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1743
+
+### fix(canary-ivy): 'no series grew' is shown when nothing was assessed, plus reader gaps (#1778 follow-ups)
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** canary-ivy prints "no series grew" when no series had enough runs to assess, which reports an abstention as a negative. Print a not-assessed line instead, and close the reader and test gaps that came out of the #1778 review. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1781
+
+### session siren check 6: fires in non-canary repos under a canary headline; wrong 'uncommitted hook code' claim; untested branch; stale hook comment
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Session siren check 6 (hooksPath / pre-commit drift) alarms in non-canary repos, makes a false claim about uncommitted hook code, and has an untested branch. Work it as one unit with #1700 (deep siren, also under hooks/); the clump was agreed at the fc1130 intake. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1745
+
+### ci-ready coverage-depth: credit areas reached only through a testkit or measured coverage
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** ci-ready scores an area at depth 0 when tests reach it only through a testkit, even at 99.8% measured line coverage. Credit a minimum depth from lcov coverage (lane's pick of the three options), or from declared testkit reach. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1764
+
+### cassandra VAC-001: identical pure-call comparisons are no longer reported; track an advisory channel
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Since PR #1737, VAC-001 skips call expressions on both sides, so true positives over pure calls are lost. Add an advisory channel for identical call-expression comparisons, and fix the keyword-parenthesised nit. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1746
+
+### canary-katana map freshness: round-trip date validation, stale-aware dogfood notice, raw generated in --json, release-note callout
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Four review nits from PR #1739: strict ISO dates should round-trip (2026-02-30 is accepted today), the dogfood notice should know about stale maps, --json should emit the parsed generated instant, and the release notes need a --strict exit-3 callout. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1747
+
+### Drop the canary- prefix from plugin slash commands (/canary:ivy) by renaming skill folders
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Rename the 35 plugin skill folders to drop the canary- prefix, so the commands read /canary:ivy, and keep name: canary-x as the alias. This touches about 588 path references, and ratchet identities need a deliberate restamp. Sequence it after the roadmap-fleet-2026-11-27 lanes land. Intake fc1130.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1773
 
 ## Engine and Platform
 
