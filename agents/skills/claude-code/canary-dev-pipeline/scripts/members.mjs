@@ -28,17 +28,46 @@ const notChecked = (reason) => ({
 const sourcesOf = ({ files }) =>
   files.filter((f) => f.kind === 'source').map((f) => f.path);
 
-/** The critical-areas map, or why it is unavailable. Never throws. */
-export function loadMap(root) {
-  let found = false;
-  const map = loadMapFor(root, null, () => {
-    found = true;
-  });
-  if (found)
-    return map.available ? map : { available: false, reason: map.reason };
+// Katana's loader quotes the parser's message, and a JSON parse message quotes
+// the file's bytes. Only the error's class and position are forwarded (#1780).
+const POSITION = /\bposition (\d+)/;
+
+function contentFreeReason(reason) {
+  const at = POSITION.exec(reason);
+  if (at) return `is malformed JSON at position ${at[1]}`;
+  return /\bJSON\b/.test(reason) ? 'is malformed JSON' : 'fails its contract';
+}
+
+const regenerate = (what) =>
+  `map at ${MAP_REL} ${what}; regenerate it with canary critical-areas`;
+
+/**
+ * The critical-areas map, or why it is unavailable. Never throws on a bad map.
+ * `contained` is target.mjs's containedIn(root): a map reached through a
+ * symlink that leaves the repository is refused before it is read (#1780).
+ *
+ * @param {string} root
+ * @param {(rel: string) => 'inside' | 'outside' | 'missing'} contained
+ */
+export function loadMap(root, contained) {
+  if (typeof contained !== 'function') {
+    throw new TypeError('loadMap needs a contained(rel) check');
+  }
+  const where = contained(MAP_REL);
+  if (where === 'missing') {
+    return {
+      available: false,
+      reason: `no map at ${MAP_REL}; run canary critical-areas to create it`,
+    };
+  }
+  if (where === 'outside') {
+    return { available: false, reason: regenerate('leaves the repository') };
+  }
+  const map = loadMapFor(root, null, () => {});
+  if (map.available) return map;
   return {
     available: false,
-    reason: `no map at ${MAP_REL}; run canary critical-areas to create it`,
+    reason: regenerate(contentFreeReason(map.reason)),
   };
 }
 
@@ -53,7 +82,7 @@ function areasByPath(map) {
 
 /** The map, loaded once per run and shared by both members. */
 function mapOf(ctx) {
-  ctx.map ??= loadMap(ctx.root);
+  ctx.map ??= loadMap(ctx.root, ctx.contained);
   return ctx.map;
 }
 

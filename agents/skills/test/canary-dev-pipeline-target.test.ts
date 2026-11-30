@@ -207,6 +207,36 @@ describe('resolveTarget -- the working diff (default)', () => {
     }
   });
 
+  it('refuses a changed file that is a symlink leaving the repository (#1780)', () => {
+    const dir = repoWithBranch();
+    const outside = tmp();
+    write(outside, 'secret.test.ts', 'it("x", () => {});\n');
+    fs.symlinkSync(
+      path.join(outside, 'secret.test.ts'),
+      path.join(dir, 'tests-evil.test.ts'),
+    );
+    fs.symlinkSync(outside, path.join(dir, 'linked'));
+    write(dir, 'src/real.ts');
+    const t = resolveTarget({ repo: dir, paths: [] });
+    expect(paths(t)).toEqual(['src/real.ts']);
+    const notes = t.notes.join('\n');
+    expect(notes).toMatch(
+      /tests-evil\.test\.ts resolves outside the repository/,
+    );
+    expect(notes).toMatch(/linked resolves outside the repository/);
+  });
+
+  it('keeps a symlink that stays inside the repository', () => {
+    const dir = repoWithBranch();
+    fs.symlinkSync(
+      path.join(dir, 'src/base.ts'),
+      path.join(dir, 'src/alias.ts'),
+    );
+    expect(paths(resolveTarget({ repo: dir, paths: [] }))).toEqual([
+      'src/alias.ts',
+    ]);
+  });
+
   it(`clamps the target at ${MAX_TARGETS} files and counts the rest`, () => {
     const dir = repoWithBranch();
     for (let i = 0; i < MAX_TARGETS + 7; i += 1) {

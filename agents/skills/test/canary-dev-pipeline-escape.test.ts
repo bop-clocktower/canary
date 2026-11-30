@@ -63,6 +63,28 @@ describe('md', () => {
     expect(out).not.toMatch(/(^|[^\\])\|/);
   });
 
+  // #1780: GFM extended autolinks need no metacharacter at all. Each trigger
+  // is defanged the batgirl way, so the value still reads but never links.
+  it('defangs a scheme URL (https://) so it cannot autolink', () => {
+    expect(md('see https://evil.example/x')).toBe(
+      'see https\\[:\\]//evil.example/x',
+    );
+    expect(md('ftp://h')).toBe('ftp\\[:\\]//h');
+  });
+
+  it('defangs a www. host so it cannot autolink', () => {
+    expect(md('go to www.evil.example')).toBe('go to www\\[.\\]evil.example');
+    expect(md('WWW.Evil.example')).toBe('WWW\\[.\\]Evil.example');
+  });
+
+  it('defangs a bare email so it cannot autolink', () => {
+    expect(md('mail a.b@evil.example')).toBe('mail a.b\\[@\\]evil.example');
+  });
+
+  it('flattens bidi controls, which can reorder a rendered row', () => {
+    expect(clean('a\u202eb\u2066c\u200fd')).toBe('a b c d');
+  });
+
   it('clamps before escaping, so escaping never cuts a value mid-escape', () => {
     expect(md('*'.repeat(10), 6)).toBe('\\*\\*\\*...');
   });

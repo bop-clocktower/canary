@@ -3,7 +3,7 @@
 // so each module imports only a handful of others (the perf ratchet's
 // coupling rule).
 
-import { resolveTarget } from './target.mjs';
+import { containedIn, resolveTarget } from './target.mjs';
 import { runMembers } from './budget.mjs';
 import { MEMBERS } from './members.mjs';
 import {
@@ -22,7 +22,11 @@ import {
 export function produce(opts, { clock, cwd }) {
   const start = clock();
   const target = resolveTarget({ repo: opts.repo, paths: opts.paths, cwd });
-  const ctx = { root: target.root, files: target.files };
+  const ctx = {
+    root: target.root,
+    files: target.files,
+    contained: containedIn(target.root),
+  };
   const members = target.abstain
     ? []
     : runMembers(ctx, MEMBERS, { clock, budgetMs: opts.budgetMs, start });

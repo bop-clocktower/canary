@@ -20,7 +20,8 @@ function writeArtifact(out, text) {
     fs.writeFileSync(out, `${text}\n`, 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write artifact: ${exc.message}`;
+    // The code only (ENOTDIR, EACCES): never the message (#1780).
+    return `cannot write artifact: ${exc.code ?? exc.name}`;
   }
 }
 

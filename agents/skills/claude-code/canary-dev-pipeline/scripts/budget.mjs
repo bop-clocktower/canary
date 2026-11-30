@@ -15,7 +15,10 @@ function runOne(member, ctx) {
   try {
     return member.run(ctx);
   } catch (exc) {
-    return skipped('error', `member failed: ${exc?.message ?? exc}`);
+    // Name and code only: a message can quote the bytes of a file (#1780).
+    const name = exc?.name ?? 'Error';
+    const code = exc?.code ? ` (${exc.code})` : '';
+    return skipped('error', `member failed: ${name}${code}`);
   }
 }
 

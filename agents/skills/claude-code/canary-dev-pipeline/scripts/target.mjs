@@ -138,22 +138,67 @@ function diffPaths(root, base) {
   return [...nulList(tracked), ...nulList(git(root, untracked))];
 }
 
+function realOrNull(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where a root-relative path really lives (#1780): `inside` the realpath'd
+ * root, `outside` it (a symlink, or a symlinked directory on the way, that
+ * leaves the repository; a dangling link counts as outside), or `missing`.
+ * Every file the pipeline reads is checked with this first, so no member is
+ * ever handed a path that leads out of the repository.
+ *
+ * @param {string} root
+ * @returns {(rel: string) => 'inside' | 'outside' | 'missing'}
+ */
+export function containedIn(root) {
+  const realRoot = realOrNull(root);
+  return (rel) => {
+    const abs = path.join(root, rel);
+    try {
+      fs.lstatSync(abs);
+    } catch {
+      return 'missing';
+    }
+    const real = realOrNull(abs);
+    return real && realRoot && insideRoot(realRoot, real)
+      ? 'inside'
+      : 'outside';
+  };
+}
+
 function finish(root, all, extra) {
   const unique = [...new Set(all)].sort();
-  const existing = unique.filter((rel) => fs.existsSync(path.join(root, rel)));
-  const kept = existing.slice(0, MAX_TARGETS);
+  const where = containedIn(root);
+  const located = unique.map((rel) => [rel, where(rel)]);
+  const inside = located.filter(([, w]) => w === 'inside').map(([r]) => r);
+  const escaped = located.filter(([, w]) => w === 'outside').map(([r]) => r);
+  const kept = inside.slice(0, MAX_TARGETS);
   return {
     root,
-    files: kept.map((rel) => ({ path: rel, kind: classify(rel) })),
-    deleted: unique.length - existing.length,
-    clamped: existing.length - kept.length,
-    abstain: null,
     ...extra,
+    files: kept.map((rel) => ({ path: rel, kind: classify(rel) })),
+    deleted: unique.length - inside.length - escaped.length,
+    clamped: inside.length - kept.length,
+    escaped: escaped.length,
+    abstain: null,
+    notes: [
+      ...(extra.notes ?? []),
+      ...escaped.map(
+        (rel) => `${rel} resolves outside the repository (or nowhere); skipped`,
+      ),
+    ],
   };
 }
 
 function fromDiff(repo) {
-  const root = git(repo, ['rev-parse', '--show-toplevel'])?.trim();
+  const top = git(repo, ['rev-parse', '--show-toplevel'])?.trim();
+  const root = top ? realOrNull(top) : null;
   if (!root) {
     return {
       ...finish(path.resolve(repo), [], { mode: 'diff' }),
@@ -170,7 +215,9 @@ function fromDiff(repo) {
     baseRef,
     notes,
   });
-  if (target.files.length === 0 && target.deleted === 0) {
+  if (target.files.length === 0 && target.escaped > 0) {
+    target.abstain = 'every changed file resolves outside the repository';
+  } else if (target.files.length === 0 && target.deleted === 0) {
     target.abstain = `the working diff is empty (no change against ${baseRef ?? 'an empty repository'})`;
   }
   return target;

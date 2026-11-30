@@ -18,9 +18,11 @@ const MAX_JSON_TEXT = 1000;
 const ANSI =
   /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[ -~]?/g;
 
-// C0 and C1 controls, DEL, and the Unicode line and paragraph separators. Any
-// of them can end a line or move the cursor, so each becomes a single space.
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
+// C0 and C1 controls, DEL, the Unicode line and paragraph separators, and the
+// bidi controls (which can visually reorder a rendered row, #1780). Any of them
+// can end a line, move the cursor or disguise text, so each becomes a space.
+const CONTROL =
+  /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 // Markdown metacharacters that can open emphasis, code, a link, an image, raw
 // HTML, a heading, a table cell or an entity. Parentheses are left alone: they
@@ -44,16 +46,31 @@ export function clean(value, max = MAX_TEXT) {
   return `${points.slice(0, Math.max(0, max - 3)).join('')}...`;
 }
 
+// GFM extended autolinks need no Markdown metacharacter: a scheme URL
+// (`https://`), a `www.` host or a bare email links on its own (#1780). Each
+// trigger is defanged with escaped brackets, as canary-batgirl's text.mjs does
+// (`https[:]//`, `www[.]`, `a[@]b`), so the value still reads but never links.
+// They run after MD_META, so the brackets they add are not escaped twice.
+const AUTOLINKS = [
+  [/:\/\//g, '\\[:\\]//'],
+  [/\b(www)\./gi, '$1\\[.\\]'],
+  [/@/g, '\\[@\\]'],
+];
+
 /**
- * `clean`, then escape Markdown metacharacters. Clamping happens first, so an
- * escape is never cut in half.
+ * `clean`, then escape Markdown metacharacters and defang autolinks. Clamping
+ * happens first, so an escape is never cut in half.
  *
  * @param {unknown} value
  * @param {number} [max]
  * @returns {string}
  */
 export function md(value, max = MAX_TEXT) {
-  return clean(value, max).replace(MD_META, '\\$&');
+  let text = clean(value, max).replace(MD_META, '\\$&');
+  for (const [trigger, defanged] of AUTOLINKS) {
+    text = text.replace(trigger, defanged);
+  }
+  return text;
 }
 
 /**

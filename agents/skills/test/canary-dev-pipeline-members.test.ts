@@ -23,6 +23,7 @@ import {
   temporalMember,
 } from '../claude-code/canary-dev-pipeline/scripts/scans.mjs';
 import { runMembers } from '../claude-code/canary-dev-pipeline/scripts/budget.mjs';
+import { containedIn } from '../claude-code/canary-dev-pipeline/scripts/target.mjs';
 
 const tmps: string[] = [];
 function tmp(): string {
@@ -49,8 +50,11 @@ type Kind = 'source' | 'test' | 'other';
 const file = (p: string, kind: Kind) => ({ path: p, kind });
 
 function ctxFor(root: string, files: { path: string; kind: Kind }[]) {
-  return { root, files };
+  return { root, files, contained: containedIn(root) };
 }
+
+/** A marker that must never reach any output (#1780). */
+const MARKER = 'CANARY-MARKER-1780';
 
 function writeMap(root: string, areas: unknown[]): void {
   write(root, MAP_REL, [
@@ -64,7 +68,8 @@ function writeMap(root: string, areas: unknown[]): void {
 
 describe('loadMap', () => {
   it('names the command that creates a missing map', () => {
-    const m = loadMap(tmp());
+    const root = tmp();
+    const m = loadMap(root, containedIn(root));
     expect(m.available).toBe(false);
     expect(m.reason).toMatch(/canary critical-areas/);
   });
@@ -72,9 +77,51 @@ describe('loadMap', () => {
   it('is unavailable, not throwing, on a malformed map', () => {
     const root = tmp();
     write(root, MAP_REL, ['{ nope']);
-    const m = loadMap(root);
+    const m = loadMap(root, containedIn(root));
     expect(m.available).toBe(false);
-    expect(m.reason).toMatch(/malformed/);
+    expect(m.reason).toMatch(/malformed JSON at position 2/);
+  });
+
+  it('never quotes the map bytes in its reason (#1780)', () => {
+    const root = tmp();
+    write(root, MAP_REL, [`{ "${MARKER}": nope`]);
+    const m = loadMap(root, containedIn(root));
+    expect(m.available).toBe(false);
+    expect(m.reason).not.toContain(MARKER);
+    // V8 gives a position for some parse errors and only a quoted excerpt for
+    // others; the excerpt is dropped and the position kept when there is one.
+    expect(m.reason).toBe(
+      'map at .canary/critical-areas.json is malformed JSON; regenerate it with canary critical-areas',
+    );
+  });
+
+  it('names the contract failure without quoting values (#1780)', () => {
+    const root = tmp();
+    write(root, MAP_REL, [JSON.stringify({ version: MARKER, areas: MARKER })]);
+    const m = loadMap(root, containedIn(root));
+    expect(m.available).toBe(false);
+    expect(m.reason).not.toContain(MARKER);
+    expect(m.reason).toMatch(/fails its contract/);
+  });
+
+  it('refuses a map reached through a symlink that leaves the repository (#1780)', () => {
+    const root = tmp();
+    const outside = tmp();
+    write(outside, 'critical-areas.json', [
+      JSON.stringify({
+        version: 1,
+        generated: '2026-11-01T00:00:00Z',
+        areas: [{ path: 'src/a.ts', risk_score: 0.9 }],
+      }),
+    ]);
+    fs.symlinkSync(outside, path.join(root, '.canary'));
+    const m = loadMap(root, containedIn(root));
+    expect(m.available).toBe(false);
+    expect(m.reason).toMatch(/leaves the repository/);
+  });
+
+  it('requires a containment check rather than defaulting to trust', () => {
+    expect(() => loadMap(tmp(), undefined as never)).toThrow(/contained/);
   });
 });
 
@@ -252,7 +299,7 @@ describe('runMembers (time budget)', () => {
     const boom = {
       ...member('boom'),
       run: () => {
-        throw new Error('kaput\nline two');
+        throw Object.assign(new Error(`kaput ${MARKER}`), { code: 'EBOOM' });
       },
     };
     const out = runMembers({}, [boom, member('ok')], {
@@ -260,7 +307,8 @@ describe('runMembers (time budget)', () => {
       budgetMs: 100,
     });
     expect(out[0]).toMatchObject({ status: 'error', checked: 0 });
-    expect(out[0].reason).toMatch(/kaput/);
+    expect(out[0].reason).toBe('member failed: Error (EBOOM)');
+    expect(out[0].reason).not.toContain(MARKER);
     expect(out[1].status).toBe('ran');
   });
 });

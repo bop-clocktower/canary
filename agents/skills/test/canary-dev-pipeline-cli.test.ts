@@ -320,8 +320,35 @@ describe('--out (SC8)', () => {
     fs.writeFileSync(blocker, 'x');
     const r = run(['--repo', busyRepo(), '--out', path.join(blocker, 'b.md')]);
     expect(r.code).toBe(1);
-    expect(r.stderr).toMatch(/^canary-dev-pipeline: cannot write artifact: /);
+    expect(r.stderr).toBe('canary-dev-pipeline: cannot write artifact: EEXIST');
     expect(r.stderr).not.toMatch(/\n\s+at /);
+  });
+});
+
+describe('no file bytes reach any output (#1780)', () => {
+  it('a marker in a symlinked outside test and a malformed map never prints', () => {
+    const MARKER = 'CANARY-MARKER-1780';
+    const dir = busyRepo();
+    const outside = tmp();
+    write(outside, 'leak.test.ts', [
+      `// ${MARKER}`,
+      `it('${MARKER}', () => { const t = Date.now(); });`,
+    ]);
+    fs.symlinkSync(
+      path.join(outside, 'leak.test.ts'),
+      path.join(dir, 'tests', 'leak.test.ts'),
+    );
+    write(dir, '.canary/critical-areas.json', [`{ "${MARKER}": nope`]);
+    for (const json of [false, true]) {
+      const out = path.join(tmp(), 'brief.out');
+      const argv = ['--repo', dir, '--out', out, ...(json ? ['--json'] : [])];
+      const r = run(argv);
+      expect(r.code).toBe(0);
+      expect(r.stdout).not.toContain(MARKER);
+      expect(r.stderr).not.toContain(MARKER);
+      expect(fs.readFileSync(out, 'utf8')).not.toContain(MARKER);
+      expect(r.stdout).toMatch(/resolves outside the repository/);
+    }
   });
 });
 
