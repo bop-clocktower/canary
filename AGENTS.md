@@ -1325,7 +1325,7 @@ Two related facts worth not rediscovering:
   _optional extended field_ serialized beside
   `Assignee`/`Priority`/`Updated-At`. It is not one of the five documented
   fields (`Status`, `Spec`, `Summary`, `Blockers`, `Plan`), so it is easy to
-  conclude no link field exists. All 88 rows carry one — 47 as of #628, plus the
+  conclude no link field exists. All 97 rows carry one — 47 as of #628, plus the
   three added for #626/#590/#629, then #481/#544/#590 archived and
   #633/#634/#638 filed in their place, then 27 shipped rows archived by the
   2026-09-14 `roadmap-groom --check-issues` reconciliation, then 11 more
@@ -1345,10 +1345,11 @@ Two related facts worth not rediscovering:
   Intake rows linked to #1685/#1686/#1691/#1692/#1693 by issue-fleet on
   2026-11-24, then the shipped ingest-reporter row (#603) archived on
   2026-11-24, then six Intake rows linked to #1716/#1718/#1704/#1703/#1700/#1713
-  by issue-fleet on 2026-11-25. The count is of LINKED rows, and every row in
-  the roadmap is linked, so `--check-issues` abstains on none of them — and
-  `Priority`, serialized in that same extended group, is populated on every one
-  of them.
+  by issue-fleet on 2026-11-25, then nine Intake rows linked to
+  #1791/#1793/#1743/#1781/#1745/#1764/#1746/#1747/#1773 by issue-fleet on
+  2026-11-30. The count is of LINKED rows, and every row in the roadmap is
+  linked, so `--check-issues` abstains on none of them — and `Priority`,
+  serialized in that same extended group, is populated on every one of them.
 - **The `route:*` label vocabulary is canary's half of the `issue-fleet`
   contract (#1071, ADR 0034).** `issue-fleet` computes a route per triaged issue
   and has nowhere to put it; the skill is vendored under
@@ -1377,7 +1378,7 @@ Two related facts worth not rediscovering:
   auto-resolved.
 - `tracker.labels` in `harness.config.json` filters sync to `harness-managed`.
   Before the linked issues were labelled it examined **2 of 30** — an
-  effectively blind gate that reported a real number nobody read. All 88 rows
+  effectively blind gate that reported a real number nobody read. All 97 rows
   now carry an `External-ID` (#596, #601–#619, #628, #626/#590/#629) and sync
   reports `would create 0`. `scripts/roadmap-denominator-check.mjs` now keeps it
   that way: the wrapper runs it before every sync, and it exits 3 unless
@@ -1573,10 +1574,10 @@ refreshed as an artifact. The push job (`ledger`, `push`) holds
 standing-branch push above. `security` is still the required check. `ledger` is
 skipped on PRs, so `.github/required-checks.json` lists it as advisory.
 `ts/test/workflow-hygiene.test.ts` fails on a top-level `contents: write`
-outside its allowlist (`wiki-sync.yml` only; `release.yml` came off it in
-PR #1439, when `contents: write` moved down to its publishing jobs), and on
-`npx` in a write job of either workflow. `ts/test/ledger-push-jobs.test.ts`
-runs the push jobs' own scripts against a local bare remote.
+outside its allowlist (`wiki-sync.yml` only; #1439 took `release.yml` off it by
+moving `contents: write` down to its publishing jobs), and on `npx` in a write
+job of either workflow. `ts/test/ledger-push-jobs.test.ts` runs the push jobs'
+own scripts against a local bare remote.
 
 `refresh-arch-baseline.yml` has the same split, with no standing branch (#1463).
 `measure` runs the CLI and the PR-head `scripts/refresh-arch-baseline.mjs` at
