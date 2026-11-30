@@ -16,6 +16,16 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **`canary evidence export --since <date>` writes a control-mapped audit
+  evidence pack (#855).** It reads saved `canary batwoman --json` reports, the
+  katana ledger, the run-history store and the `ci-ready` score for a time
+  window, and writes `evidence-pack.json` and `evidence-pack.md`. Each item is
+  mapped to the NIST SP 800-40, ISO/IEC 27001, CIS and SOC 2 controls it
+  supports and names the commit, run or ledger entry it came from. A control
+  with no evidence prints `NO EVIDENCE`, and a source that is missing or cannot
+  be read is listed with the reason. The pack is an aid, not an attestation: it
+  counts evidence and never grades it. See the
+  [guide](docs/guides/audit-evidence-export.md).
 - **canary-batgirl: team quality scorecard** (#619).
   `canary skills run canary-batgirl -- [--cassandra PATH] [--batwoman PATH]`
   scores a repository on six dimensions read from evidence other canary tools
@@ -28,6 +38,12 @@ under the project's former name) are documented in the
   dimension with no input prints as not assessed; none assessed abstains with
   exit 3. The escape log gains an optional `caught` array, which the release
   dossier ignores.
+- **`canary-harley`: property tests from confirmed invariants (#616).**
+  `canary skills run canary-harley -- propose FILE` reads the function
+  signatures in one TypeScript or Python file and prints a ranked, heuristic
+  list of candidate invariants. `emit FILE --confirm ID` writes one fast-check
+  or Hypothesis test per confirmed id and nothing for any other; without
+  `--confirm` it exits 2. Every generated test carries a fixed, recorded seed.
 - **canary-ivy: suite overgrowth report** (#615).
   `canary skills run canary-ivy -- tests --coverage coverage.json --history <jsonl>`
   reports setup bodies repeated across files, tests whose covered lines are
