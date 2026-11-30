@@ -16,6 +16,16 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **`canary evidence export --since <date>` writes a control-mapped audit
+  evidence pack (#855).** It reads saved `canary batwoman --json` reports, the
+  katana ledger, the run-history store and the `ci-ready` score for a time
+  window, and writes `evidence-pack.json` and `evidence-pack.md`. Each item is
+  mapped to the NIST SP 800-40, ISO/IEC 27001, CIS and SOC 2 controls it
+  supports and names the commit, run or ledger entry it came from. A control
+  with no evidence prints `NO EVIDENCE`, and a source that is missing or cannot
+  be read is listed with the reason. The pack is an aid, not an attestation: it
+  counts evidence and never grades it. See the
+  [guide](docs/guides/audit-evidence-export.md).
 - **canary-batgirl: team quality scorecard** (#619).
   `canary skills run canary-batgirl -- [--cassandra PATH] [--batwoman PATH]`
   scores a repository on six dimensions read from evidence other canary tools
