@@ -14,6 +14,9 @@ import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { readJunitReport } from '../src/history/formats/junit-report.js';
+import { errorRows } from '../src/history/formats/playwright-errors.js';
+import { buildRunFromPlaywrightReport } from '../src/history/formats/playwright-report.js';
 import { readVitestReport } from '../src/history/formats/vitest-report.js';
 import { NdjsonHistoryStore } from '../src/history/ndjson-store.js';
 import {
@@ -160,6 +163,74 @@ describe('history write boundary redacts error_text (#1566)', () => {
         nowMs: 0,
       });
       const text = String(results[0]?.error_text);
+      expect(text).not.toContain(JWT.slice(0, 12));
+      expect(text).toContain('<token>');
+    });
+
+    // #1741: the other three readers share clipFailureText; each gets the
+    // same straddle, so a reader that went back to cutting first fails here.
+    const STRADDLE = `${'x '.repeat(990)} ${JWT}`;
+    const ctx = {
+      suite: 'api',
+      repo: 'acme/app',
+      branch: 'main',
+      commitSha: 'abc12345',
+      nowMs: 0,
+    };
+    const ids = { runId: 'r', suite: 'api', repo: 'acme/app' };
+
+    it.each([
+      [
+        'junit',
+        () =>
+          readJunitReport(
+            `<testsuites><testsuite name="s"><testcase classname="c" name="n"><failure>${STRADDLE}</failure></testcase></testsuite></testsuites>`,
+            ctx,
+          ).results,
+      ],
+      [
+        'playwright-report',
+        () =>
+          buildRunFromPlaywrightReport(
+            {
+              suites: [
+                {
+                  title: 'a.spec.ts',
+                  file: 'a.spec.ts',
+                  specs: [
+                    {
+                      title: 'logs in',
+                      file: 'a.spec.ts',
+                      tests: [
+                        {
+                          status: 'unexpected',
+                          results: [
+                            { status: 'failed', error: { message: STRADDLE } },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            ctx,
+          ).results,
+      ],
+      [
+        'playwright-errors',
+        () =>
+          errorRows(
+            {
+              errors: [{ message: STRADDLE, location: { file: 'a.spec.ts' } }],
+            },
+            ids,
+          ),
+      ],
+    ])('%s: a straddling secret leaves no leading fragment', (_r, read) => {
+      const rows = read();
+      expect(rows).toHaveLength(1);
+      const text = String(rows[0]?.error_text);
       expect(text).not.toContain(JWT.slice(0, 12));
       expect(text).toContain('<token>');
     });

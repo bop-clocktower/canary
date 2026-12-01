@@ -211,10 +211,10 @@ what a step typed or saw. The dashboard must not receive any of it. The same
 pass covers the Playwright reporter, `canary testtracker push`, and the
 `canary.run/1` file.
 
-| Field                                                | Rules applied                                             |
-| ---------------------------------------------------- | --------------------------------------------------------- |
-| `error_message`, `error_stack`, `reason:<text>` tags | emails, JWTs, named secrets, bare credentials             |
-| `full_title` (results and `collected`)               | emails, JWTs, named secrets only (never bare credentials) |
+| Field                                                | Rules applied                                                    |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
+| `error_message`, `error_stack`, `reason:<text>` tags | emails, JWTs, named secrets, credential shapes, bare credentials |
+| `full_title` (results and `collected`)               | emails, JWTs, named secrets only (never bare credentials)        |
 
 - **Emails** become `<email>`, and **JWTs** (`eyJ….….…`) become `<token>`.
 - **Named secrets.** Set `CANARY_INGEST_REDACT_ENV=MEMBER_PASSWORD,API_KEY` and
@@ -226,6 +226,14 @@ pass covers the Playwright reporter, `canary testtracker push`, and the
   `<secret:NAME>`. A value that overlaps a placeholder and runs past it is still
   redacted, even though that breaks the placeholder: no part of a value is left
   in the text to keep a placeholder whole.
+- **Credential shapes** (#1741) become `<token>`: a PEM private key (its END
+  line optional, so a cut key still goes), the userinfo of a `scheme://user:pw@`
+  URL (host and port kept), the value of an `access_token`, `refresh_token`,
+  `id_token`, `client_secret`, `api_key`/`apikey`, `password` or `passwd`
+  `key=value` pair, a `Bearer` token holding a digit or 20+ characters (so
+  `Bearer undefined` stays readable), an AWS access key ID (`AKIA`/`ASIA` + 16),
+  and a 40-character `/`-split AWS secret key mixing upper case, lower case and
+  digits. Titles never get these rules.
 - **Bare credentials.** A run of 32 or more of `A-Z a-z 0-9 _ - + =` that
   contains both a digit and a letter becomes `<token>`. A long CamelCase
   identifier or a long number survives. A 40-hex git SHA does **not**, because
@@ -239,8 +247,9 @@ pass covers the Playwright reporter, `canary testtracker push`, and the
 - `CANARY_INGEST_REDACT=0` (or `false`) turns redaction off. The same switch
   also governs run history (#1566): `canary history record` and
   `canary history push` apply these failure-text rules to `error_text`, and
-  additionally strip ANSI escapes and rewrite absolute paths outside the working
-  directory to `<path>/<file name>`.
+  additionally strip ANSI escapes (7- and 8-bit) and invisible code points
+  (bidi, zero-width, C1 and other controls except newline and tab) and rewrite
+  absolute paths outside the working directory to `<path>/<file name>`.
 
 ## What it sends besides results
 

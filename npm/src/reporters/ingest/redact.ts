@@ -5,6 +5,7 @@
 // is a management dashboard, so none of that may reach it. Redaction is ON by
 // default; `CANARY_INGEST_REDACT=0` (or `false`) turns it off.
 import { mergeCatalogEntry } from './entry/features.js';
+import { redactShapes } from './redact-shapes.js';
 import type { CollectedEntry, ResultEntry } from './types.js';
 
 /**
@@ -217,9 +218,13 @@ export function redactText(
   env: NodeJS.ProcessEnv = process.env,
 ): string {
   if (!enabled(env)) return text;
-  return titleRules(text, env).replace(BARE, (run) =>
-    HAS_DIGIT.test(run) && HAS_LETTER.test(run) ? '<token>' : run,
-  );
+  // The #1741 shapes run before the email rule, which would otherwise take
+  // `pw@host` from `user:pw@host` and leave the user name behind.
+  return redactShapes(redactJwts(replaceNamed(text, env)))
+    .replace(EMAIL, '<email>')
+    .replace(BARE, (run) =>
+      HAS_DIGIT.test(run) && HAS_LETTER.test(run) ? '<token>' : run,
+    );
 }
 
 /**
