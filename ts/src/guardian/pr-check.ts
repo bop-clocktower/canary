@@ -1602,12 +1602,7 @@ export function renderFindings(
       const omitted = active.length - shown;
       if (omitted > 0) lines.push('', overflowNote(omitted));
 
-      if (suppressed.length) {
-        lines.push(
-          '',
-          `<sub>${suppressed.length} finding(s) suppressed as intentional and not counted above.</sub>`,
-        );
-      }
+      if (suppressedNote) lines.push('', suppressedNote.trimStart());
     }
 
     // Directly above the confidence footer: provenance and confidence are the
