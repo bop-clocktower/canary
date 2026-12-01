@@ -251,10 +251,15 @@ const UNDER_HOMES = /(?:^|\/)(?:home|users)\/[^/]+$/i;
  * Outside `root`, only a file's name survives (#1742, CWE-359): a path ending
  * at a directory names nothing useful, and at a home directory names the
  * account. So the home directory and its prefixes, anything directly under
- * `home`/`Users`, and any path of two segments become a bare `<path>`.
+ * `home`/`Users`, and any path of two segments become a bare `<path>`. The
+ * account name (HOME's last segment, USER, USERNAME) is bare at any depth.
+ * All of it comes from `env`, so a caller or test injects it (os.homedir()
+ * reads the same HOME / USERPROFILE).
  */
-function rewritePaths(text: string, root: string, home: string): string {
+function rewritePaths(text: string, root: string, env: Env): string {
   const base = slashed(root);
+  const home = slashed(env['HOME'] || env['USERPROFILE'] || '');
+  const users = [env['USER'], env['USERNAME'], home.split('/').pop()];
   return text.replace(ABS_PATH, (raw) => {
     const p = slashed(raw.replace(/^file:\/\/(?:\/(?=[A-Za-z]:))?/, ''));
     if (base.length > 0 && p.startsWith(`${base}/`))
@@ -263,6 +268,7 @@ function rewritePaths(text: string, root: string, home: string): string {
     const atHome = home.length > 0 && `${home}/`.startsWith(`${p}/`);
     const segments = p.replace(/^[A-Za-z]:/, '').split('/').length - 1;
     return atHome ||
+      users.includes(name) ||
       segments <= 2 ||
       UNDER_HOMES.test(p) ||
       !FILE_NAME.test(name)
@@ -284,10 +290,7 @@ export function redactFailureText(
 ): string {
   if (!enabled(env)) return text;
   const visible = text.replace(ANSI, '').replace(INVISIBLE, keepLayout);
-  // The home directory comes from `env` (os.homedir() reads the same HOME /
-  // USERPROFILE), so a caller or test injects it rather than this machine's.
-  const home = slashed(env['HOME'] || env['USERPROFILE'] || '');
-  return rewritePaths(redactCredentials(visible, env), root, home);
+  return rewritePaths(redactCredentials(visible, env), root, env);
 }
 
 /** Redact, then cut to `limit`: the order every history reader needs. */

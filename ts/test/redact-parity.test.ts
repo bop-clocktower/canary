@@ -334,6 +334,29 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
       ).toBe('at <path>');
     });
 
+    it('the account name is bare anywhere, not only under a home root', () => {
+      // Post-push review of #1809: a dotted account name outside any home
+      // root looked like a file and survived. The account is known from
+      // HOME's last segment or USER / USERNAME, all injected through env.
+      const home = { HOME: '/srv/accounts/fixture.user' };
+      expect(
+        redactFailureText('in /mnt/build/fixture.user', home, '/repo'),
+      ).toBe('in <path>');
+      for (const key of ['USER', 'USERNAME']) {
+        expect(
+          redactFailureText(
+            'in /tmp/ws/fixture.user',
+            { [key]: 'fixture.user' },
+            '/repo',
+          ),
+        ).toBe('in <path>');
+      }
+      // A file beneath that directory still keeps only its own name.
+      expect(
+        redactFailureText('at /mnt/build/fixture.user/log.txt', home, '/repo'),
+      ).toBe('at <path>/log.txt');
+    });
+
     it('is idempotent', () => {
       const once = redactFailureText(`cd ${LINUX_HOME}`, {}, '/repo');
       expect(redactFailureText(once, {}, '/repo')).toBe(once);
