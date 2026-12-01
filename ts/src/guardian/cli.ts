@@ -131,6 +131,7 @@ import {
   isCoverageAbstention,
   loadGuardianConfig,
   coverageExemptMatcher,
+  escapeControls,
   renderFindings,
   scopeDiff,
   unverifiedCodeAnnouncement,
@@ -463,15 +464,12 @@ export function identityFromEnv(env: NodeJS.ProcessEnv): GuardianIdentity {
   return { ...(login ? { login } : {}), ...(appSlug ? { appSlug } : {}) };
 }
 
-/** Append `notice` to the `$GITHUB_STEP_SUMMARY` file when set (no-op else). */
+/**
+ * Append `notice` to `$GITHUB_STEP_SUMMARY` (no-op unset) as one quoted line:
+ * a CR/LF in it cannot leave the blockquote (#1756).
+ */
 function appendStepSummary(env: NodeJS.ProcessEnv, notice: string): void {
-  const summaryPath = env['GITHUB_STEP_SUMMARY'];
-  if (!summaryPath) return;
-  try {
-    appendFileSync(summaryPath, `\n> ${notice}\n`, 'utf-8');
-  } catch {
-    // best-effort
-  }
+  appendStepSummaryBlock(env, `> ${escapeControls(notice)}`);
 }
 
 /** Append a markdown block verbatim to `$GITHUB_STEP_SUMMARY` (no-op unset). */
@@ -481,7 +479,7 @@ function appendStepSummaryBlock(env: NodeJS.ProcessEnv, block: string): void {
   try {
     appendFileSync(summaryPath, `\n${block}\n`, 'utf-8');
   } catch {
-    // best-effort, like appendStepSummary
+    // best-effort
   }
 }
 

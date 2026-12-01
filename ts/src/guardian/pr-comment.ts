@@ -198,9 +198,14 @@ export async function upsertStickyComment(
   }
 }
 
-/** Return a GitHub Actions `::warning::` annotation line for `notice`. */
+/** Encode a workflow-command data part the way `@actions/core` does (#1756). */
+export function workflowCommandData(text: string): string {
+  return text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+}
+
+/** A `::warning::` line for `notice`; a CR/LF in it cannot start a command. */
 export function degradationAnnotation(notice: string): string {
-  return `::warning::${notice}`;
+  return `::warning::${workflowCommandData(notice)}`;
 }
 
 /**
