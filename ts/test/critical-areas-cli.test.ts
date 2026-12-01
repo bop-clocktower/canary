@@ -968,7 +968,8 @@ describe('canary critical-areas', () => {
 
       it('escapes bidi, zero-width, BOM and line-separator code points', async () => {
         ranked(root);
-        const sneaky = 'gone/‮evil⁦x⁩​‏﻿ y .ts';
+        const sneaky =
+          'gone/\u202Eevil\u2066x\u2069\u200B\u200F\uFEFF\u2028y\u2029.ts';
         plant([{ path: sneaky, symbols: ['charge'] }]);
         const res = await run();
         expect(rawLines(res.stdout)).toEqual([]);
