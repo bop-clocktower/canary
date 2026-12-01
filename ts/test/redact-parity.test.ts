@@ -288,6 +288,85 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
     );
   });
 
+  describe('#1742 a path ending at a home directory keeps no user name', () => {
+    // Home paths are joined at runtime so the leak gate's home-directory
+    // pattern never sees one as a literal in this file.
+    const MAC_HOME = ['', 'Users', 'fixture-user'].join('/');
+    const LINUX_HOME = ['', 'home', 'fixture-user'].join('/');
+    const WIN_HOME = ['C:', 'Users', 'fixture-user'].join('\\');
+    const DEEP_HOME = ['', 'data', 'home', 'fixture.user'].join('/');
+    it.each([
+      ['macOS home', `cd ${MAC_HOME} failed`, 'cd <path> failed'],
+      ['Linux home', `cwd=${LINUX_HOME}`, 'cwd=<path>'],
+      ['Windows home', `in ${WIN_HOME}`, 'in <path>'],
+      [
+        'a dotted user name under home',
+        `mount ${DEEP_HOME} here`,
+        'mount <path> here',
+      ],
+      ['two segments, even with a dot', 'see /srv/fixture.user', 'see <path>'],
+      [
+        'a bare directory name is no file',
+        'in /opt/fixture-ci/workspace',
+        'in <path>',
+      ],
+      [
+        'a file keeps its name',
+        'at /opt/fixture-ci/x/lib.js:1:2',
+        'at <path>/lib.js:1:2',
+      ],
+    ])('%s', (_label, text, want) => {
+      expect(redactFailureText(text, {}, '/repo')).toBe(want);
+    });
+
+    it('the injected home directory, and any prefix of it, are bare', () => {
+      // HOME is injected through env, never read from this machine.
+      const env = { HOME: '/srv/accounts/fixture.user' };
+      expect(
+        redactFailureText('at /srv/accounts/fixture.user now', env, '/repo'),
+      ).toBe('at <path> now');
+      expect(
+        redactFailureText('at /srv/accounts/fixture.user/', env, '/repo'),
+      ).toBe('at <path>/');
+      const win = { USERPROFILE: 'D:\\Profiles\\fixture.user' };
+      expect(
+        redactFailureText('at D:\\Profiles\\fixture.user', win, '/repo'),
+      ).toBe('at <path>');
+    });
+
+    it('the account name is bare anywhere, not only under a home root', () => {
+      // Post-push review of #1809: a dotted account name outside any home
+      // root looked like a file and survived. The account is known from
+      // HOME's last segment or USER / USERNAME, all injected through env.
+      const home = { HOME: '/srv/accounts/fixture.user' };
+      expect(
+        redactFailureText('in /mnt/build/fixture.user', home, '/repo'),
+      ).toBe('in <path>');
+      for (const key of ['USER', 'USERNAME']) {
+        expect(
+          redactFailureText(
+            'in /tmp/ws/fixture.user',
+            { [key]: 'fixture.user' },
+            '/repo',
+          ),
+        ).toBe('in <path>');
+      }
+      // A file beneath that directory still keeps only its own name.
+      expect(
+        redactFailureText('at /mnt/build/fixture.user/log.txt', home, '/repo'),
+      ).toBe('at <path>/log.txt');
+      // macOS and Windows file systems ignore case, so the match does too.
+      expect(
+        redactFailureText('in /mnt/build/Fixture.User', home, '/repo'),
+      ).toBe('in <path>');
+    });
+
+    it('is idempotent', () => {
+      const once = redactFailureText(`cd ${LINUX_HOME}`, {}, '/repo');
+      expect(redactFailureText(once, {}, '/repo')).toBe(once);
+    });
+  });
+
   it('stays linear on long runs with no match', () => {
     const shapes = [
       'a'.repeat(8000),

@@ -249,7 +249,9 @@ pass covers the Playwright reporter, `canary testtracker push`, and the
   `canary history push` apply these failure-text rules to `error_text`, and
   additionally strip ANSI escapes (7- and 8-bit) and invisible code points
   (bidi, zero-width, C1 and other controls except newline and tab) and rewrite
-  absolute paths outside the working directory to `<path>/<file name>`.
+  absolute paths outside the working directory to `<path>/<file name>`, or to a
+  bare `<path>` when the path ends at a directory such as a home directory
+  (#1742).
 
 ## What it sends besides results
 

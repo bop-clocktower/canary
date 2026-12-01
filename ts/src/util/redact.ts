@@ -11,7 +11,7 @@
  * does not apply: raw ANSI (7- and 8-bit) and every other invisible code
  * point are stripped -- the reporter sends structured fields to a web
  * dashboard, never to a terminal, and has no ANSI rule to extend -- and an
- * absolute path outside the repo becomes `<path>/<basename>`
+ * absolute path outside the repo becomes `<path>/<file name>`, or `<path>`
  * (one inside it becomes repo-relative), because a checkout or home
  * directory names the machine's user (CWE-359).
  *
@@ -240,15 +240,40 @@ const keepLayout = (c: string): string => (c === '\n' || c === '\t' ? c : '');
 const ABS_PATH =
   /(?<=^|[\s([{<'"`=,])(?:file:\/\/\/(?=[A-Za-z]:)|file:\/\/)?(?:\/|[A-Za-z]:[\\/])[^\s\\/:'"`()<>[\]{},;]+(?:[\\/][^\s\\/:'"`()<>[\]{},;]+)+/g;
 
-function rewritePaths(text: string, root: string): string {
-  const base = root.replace(/\\/g, '/').replace(/\/+$/, '');
+const slashed = (p: string): string =>
+  p.replace(/\\/g, '/').replace(/\/+$/, '');
+/** A name with an extension; `fixture.user` passes, hence the home rules. */
+const FILE_NAME = /.\.[A-Za-z0-9]{1,10}$/;
+/** The account directory itself: `/home/<name>`, `/Users/<name>`, `C:/Users/<name>`. */
+const UNDER_HOMES = /(?:^|\/)(?:home|users)\/[^/]+$/i;
+
+/**
+ * Whether a path outside `root` loses its name too (#1742, CWE-359): it is the
+ * home directory or a prefix of it, ends at the account name (case-blind, any
+ * depth), has two segments, sits directly under `home`/`Users`, or names no
+ * file. HOME / USER come from `env`, so callers and tests inject them.
+ */
+function bare(p: string, home: string, users: string[]): boolean {
+  const name = p.slice(p.lastIndexOf('/') + 1);
+  return (
+    (home.length > 0 && `${home}/`.startsWith(`${p}/`)) ||
+    users.includes(name.toLowerCase()) ||
+    p.replace(/^[A-Za-z]:/, '').split('/').length <= 3 ||
+    UNDER_HOMES.test(p) ||
+    !FILE_NAME.test(name)
+  );
+}
+
+function rewritePaths(text: string, root: string, env: Env): string {
+  const base = slashed(root);
+  const home = slashed(env['HOME'] || env['USERPROFILE'] || '');
+  const who = [env['USER'], env['USERNAME'], home.split('/').pop()];
+  const users = who.map((u) => (u ?? '').toLowerCase());
   return text.replace(ABS_PATH, (raw) => {
-    const p = raw
-      .replace(/^file:\/\/(?:\/(?=[A-Za-z]:))?/, '')
-      .replace(/\\/g, '/');
+    const p = slashed(raw.replace(/^file:\/\/(?:\/(?=[A-Za-z]:))?/, ''));
     if (base.length > 0 && p.startsWith(`${base}/`))
       return p.slice(base.length + 1);
-    return `<path>/${p.slice(p.lastIndexOf('/') + 1)}`;
+    return bare(p, home, users) ? '<path>' : `<path>/${p.split('/').pop()}`;
   });
 }
 
@@ -265,7 +290,7 @@ export function redactFailureText(
 ): string {
   if (!enabled(env)) return text;
   const visible = text.replace(ANSI, '').replace(INVISIBLE, keepLayout);
-  return rewritePaths(redactCredentials(visible, env), root);
+  return rewritePaths(redactCredentials(visible, env), root, env);
 }
 
 /** Redact, then cut to `limit`: the order every history reader needs. */
