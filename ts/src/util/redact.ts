@@ -11,7 +11,7 @@
  * does not apply: raw ANSI (7- and 8-bit) and every other invisible code
  * point are stripped -- the reporter sends structured fields to a web
  * dashboard, never to a terminal, and has no ANSI rule to extend -- and an
- * absolute path outside the repo becomes `<path>/<basename>`
+ * absolute path outside the repo becomes `<path>/<file name>`, or `<path>`
  * (one inside it becomes repo-relative), because a checkout or home
  * directory names the machine's user (CWE-359).
  *
@@ -240,15 +240,34 @@ const keepLayout = (c: string): string => (c === '\n' || c === '\t' ? c : '');
 const ABS_PATH =
   /(?<=^|[\s([{<'"`=,])(?:file:\/\/\/(?=[A-Za-z]:)|file:\/\/)?(?:\/|[A-Za-z]:[\\/])[^\s\\/:'"`()<>[\]{},;]+(?:[\\/][^\s\\/:'"`()<>[\]{},;]+)+/g;
 
-function rewritePaths(text: string, root: string): string {
-  const base = root.replace(/\\/g, '/').replace(/\/+$/, '');
+const slashed = (p: string): string =>
+  p.replace(/\\/g, '/').replace(/\/+$/, '');
+/** A name with an extension; `fixture.user` passes, hence the home rules. */
+const FILE_NAME = /.\.[A-Za-z0-9]{1,10}$/;
+/** The account directory itself: `/home/<name>`, `/Users/<name>`, `C:/Users/<name>`. */
+const UNDER_HOMES = /(?:^|\/)(?:home|users)\/[^/]+$/i;
+
+/**
+ * Outside `root`, only a file's name survives (#1742, CWE-359): a path ending
+ * at a directory names nothing useful, and at a home directory names the
+ * account. So the home directory and its prefixes, anything directly under
+ * `home`/`Users`, and any path of two segments become a bare `<path>`.
+ */
+function rewritePaths(text: string, root: string, home: string): string {
+  const base = slashed(root);
   return text.replace(ABS_PATH, (raw) => {
-    const p = raw
-      .replace(/^file:\/\/(?:\/(?=[A-Za-z]:))?/, '')
-      .replace(/\\/g, '/');
+    const p = slashed(raw.replace(/^file:\/\/(?:\/(?=[A-Za-z]:))?/, ''));
     if (base.length > 0 && p.startsWith(`${base}/`))
       return p.slice(base.length + 1);
-    return `<path>/${p.slice(p.lastIndexOf('/') + 1)}`;
+    const name = p.slice(p.lastIndexOf('/') + 1);
+    const atHome = home.length > 0 && `${home}/`.startsWith(`${p}/`);
+    const segments = p.replace(/^[A-Za-z]:/, '').split('/').length - 1;
+    return atHome ||
+      segments <= 2 ||
+      UNDER_HOMES.test(p) ||
+      !FILE_NAME.test(name)
+      ? '<path>'
+      : `<path>/${name}`;
   });
 }
 
@@ -265,7 +284,10 @@ export function redactFailureText(
 ): string {
   if (!enabled(env)) return text;
   const visible = text.replace(ANSI, '').replace(INVISIBLE, keepLayout);
-  return rewritePaths(redactCredentials(visible, env), root);
+  // The home directory comes from `env` (os.homedir() reads the same HOME /
+  // USERPROFILE), so a caller or test injects it rather than this machine's.
+  const home = slashed(env['HOME'] || env['USERPROFILE'] || '');
+  return rewritePaths(redactCredentials(visible, env), root, home);
 }
 
 /** Redact, then cut to `limit`: the order every history reader needs. */

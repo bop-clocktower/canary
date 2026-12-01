@@ -130,7 +130,10 @@ the recorder (`ts/src/history` has no arch headroom, #1074).
   (bidi overrides, zero-width and C1 controls, line separators) are stripped,
   keeping newlines and tabs, and an absolute path is rewritten repo-relative
   when it lies under the working directory, or to `<path>/<file name>` when it
-  does not. Redaction runs before the 2,000-character cut, and `history push`
+  does not. A path that ends at a directory -- the home directory or a prefix of
+  it, anything directly under `home`/`Users`, any two-segment path, or a name
+  with no extension -- becomes a bare `<path>`, so no account name is kept
+  (#1742). Redaction runs before the 2,000-character cut, and `history push`
   re-applies it, so rows recorded before the fix are redacted on their way to
   the remote store. `CANARY_INGEST_REDACT=0` turns it off. `failure_category` is
   computed from the redacted text.
