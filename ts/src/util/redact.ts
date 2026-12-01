@@ -248,18 +248,18 @@ const FILE_NAME = /.\.[A-Za-z0-9]{1,10}$/;
 const UNDER_HOMES = /(?:^|\/)(?:home|users)\/[^/]+$/i;
 
 /**
- * Outside `root`, only a file's name survives (#1742, CWE-359): a path ending
- * at a directory names nothing useful, and at a home directory names the
- * account. So the home directory and its prefixes, anything directly under
- * `home`/`Users`, and any path of two segments become a bare `<path>`. The
- * account name (HOME's last segment, USER, USERNAME) is bare at any depth.
- * All of it comes from `env`, so a caller or test injects it (os.homedir()
- * reads the same HOME / USERPROFILE).
+ * Outside `root`, only a file's name survives (#1742, CWE-359). The home
+ * directory and its prefixes, anything directly under `home`/`Users`, any
+ * two-segment path, and the account name (HOME's last segment, USER or
+ * USERNAME, case-blind) at any depth become a bare `<path>`. All of it comes
+ * from `env`, so callers and tests inject it (os.homedir() reads the same).
  */
 function rewritePaths(text: string, root: string, env: Env): string {
   const base = slashed(root);
   const home = slashed(env['HOME'] || env['USERPROFILE'] || '');
-  const users = [env['USER'], env['USERNAME'], home.split('/').pop()];
+  const users = [env['USER'], env['USERNAME'], home.split('/').pop()].map((u) =>
+    u?.toLowerCase(),
+  );
   return text.replace(ABS_PATH, (raw) => {
     const p = slashed(raw.replace(/^file:\/\/(?:\/(?=[A-Za-z]:))?/, ''));
     if (base.length > 0 && p.startsWith(`${base}/`))
@@ -268,7 +268,7 @@ function rewritePaths(text: string, root: string, env: Env): string {
     const atHome = home.length > 0 && `${home}/`.startsWith(`${p}/`);
     const segments = p.replace(/^[A-Za-z]:/, '').split('/').length - 1;
     return atHome ||
-      users.includes(name) ||
+      users.includes(name.toLowerCase()) ||
       segments <= 2 ||
       UNDER_HOMES.test(p) ||
       !FILE_NAME.test(name)

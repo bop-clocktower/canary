@@ -355,6 +355,10 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
       expect(
         redactFailureText('at /mnt/build/fixture.user/log.txt', home, '/repo'),
       ).toBe('at <path>/log.txt');
+      // macOS and Windows file systems ignore case, so the match does too.
+      expect(
+        redactFailureText('in /mnt/build/Fixture.User', home, '/repo'),
+      ).toBe('in <path>');
     });
 
     it('is idempotent', () => {
