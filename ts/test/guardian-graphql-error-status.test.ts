@@ -29,6 +29,8 @@ describe('GitHubAdjudicationSource default GraphQL seam', () => {
     );
     const source = new GitHubAdjudicationSource('owner/repo', 'tok', {
       read: async () => ({ body: [], linkHeader: null }),
+      // The 502 is retried (#1467) before it surfaces; never wait in real time.
+      sleep: async () => {},
     });
     await expect(source.mergedPrs('2026-01-01')).rejects.toThrow(
       /GitHub GraphQL 502/,
