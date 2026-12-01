@@ -47,6 +47,24 @@ const untrustedMapAbstainLine =
   '\u{26A0} Abstained \u{2014} katana scored this diff against a map it ' +
   'cannot vouch is current, so 0 alarms is not a pass.';
 
+/** `\xHH` up to U+00FF, `\u{H...}` above: the code point, not its UTF-16 units. */
+const escapeCodePoint = (c) => {
+  const cp = c.codePointAt(0) ?? 0;
+  const hex = cp.toString(16);
+  return cp <= 0xff ? `\\x${hex.padStart(2, '0')}` : `\\u{${hex}}`;
+};
+
+/**
+ * A text line made terminal-safe (#1740, CWE-150). Area paths come from
+ * critical-areas.json, generated from tracked file names, and git allows ESC,
+ * C1 controls and bidi overrides in those. Every \p{C} and line/paragraph
+ * separator is shown as a visible escape, never stripped, so the operator
+ * still sees the path was odd. Ported from ts/src/critical-areas/show-path.ts
+ * (skills stay self-contained), without its quoting: this escapes whole lines.
+ */
+const visible = (line) =>
+  line.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, escapeCodePoint);
+
 const atStakeCount = (verdict) =>
   verdict.notAssessed.filter((n) => n.atStake).length;
 
@@ -129,5 +147,5 @@ export function renderText(run) {
   if (!findings.length && atStake) lines.push(notAssessedLine(atStake));
   else if (!findings.length && untrustedMap(run))
     lines.push(untrustedMapAbstainLine);
-  return lines.join('\n');
+  return lines.map(visible).join('\n');
 }
