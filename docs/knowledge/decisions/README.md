@@ -105,3 +105,4 @@ Not every PR needs an ADR. Day-to-day refactors and bug fixes don't.
 | [0046](0046-live-target-skills-confirmed-manifest-no-replay-no-finding.md) | Live-target skills run behind a confirmed manifest; no replay, no finding             | accepted |
 | [0047](0047-refresh-commit-pushes-with-per-run-app-token.md)               | The refresh commit pushes with a per-run GitHub App token                             | accepted |
 | [0048](0048-tool-review-unowned-checks-live-in-the-cli.md)                 | Unowned tool-review checks live in the CLI; the contract stays `canary.tool-review/1` | accepted |
+| [0049](0049-guardian-abstention-stays-green-and-loud.md)                   | The required guardian check stays green, and loud, when it abstains                   | proposed |
