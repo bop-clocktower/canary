@@ -54,6 +54,22 @@ describe('GitHubAdjudicationSource default GraphQL seam', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('throws on a non-2xx even when its JSON body carries data', async () => {
+    const data = { search: { issueCount: 1, nodes: [{ number: 5 }] } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response(JSON.stringify({ data }), { status: 403 }),
+      ),
+    );
+    const source = new GitHubAdjudicationSource('owner/repo', 'tok', {
+      sleep: async () => {},
+    });
+    await expect(source.mergedPrs('2026-01-01')).rejects.toThrow(
+      /GitHub GraphQL 403/,
+    );
+  });
+
   it('quotes at most 200 characters of a non-JSON error body', async () => {
     const body = `<html>${'x'.repeat(400)}</html>`;
     vi.stubGlobal(
