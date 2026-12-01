@@ -50,6 +50,7 @@ import {
   isTypeOnlyModule,
 } from './coverage.js';
 import { Severity, severitySortKey } from './impact-mapper.js';
+import { workflowCommandData } from './pr-comment.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
 
 const HUNK_RE = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -468,8 +469,9 @@ export const UNVERIFIED_CODE_MARKER = 'guardian: abstained on unverified code';
  * Render control characters visibly (`\n` -> `\x0a`). These paths come from
  * the PR diff and git allows CR/LF in a file name, so an unescaped one could
  * start its own `::error::` workflow command or break the summary markdown.
+ * The one escaper for every guardian line that can carry a diff path (#1756).
  */
-function escapeControls(text: string): string {
+export function escapeControls(text: string): string {
   return text.replace(
     /[\u0000-\u001f\u007f]/g,
     (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`,
@@ -485,11 +487,6 @@ export function unverifiedCodePaths(skipped: readonly SkipEntry[]): string[] {
   return skipped
     .filter((s) => s.reason === 'non-source' && isScriptPath(s.name))
     .map((s) => escapeControls(s.name));
-}
-
-/** Encode a workflow-command data part the way `@actions/core` does. */
-function workflowCommandData(text: string): string {
-  return text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 }
 
 /** The plain line and its `::notice` for {@link unverifiedCodePaths}. */
@@ -1592,7 +1589,10 @@ export function renderFindings(
       let used = lines.join('\n').length;
       let shown = 0;
       for (const f of active) {
-        const row = `| ${SEVERITY_ICON[f.severity] ?? ''} ${f.severity} | ${cell(fileLabel(f))} | ${whatCell(f)} | ${f.fidelity} |`;
+        // #1756: a row is one line, whatever control bytes its path carried.
+        const row = escapeControls(
+          `| ${SEVERITY_ICON[f.severity] ?? ''} ${f.severity} | ${cell(fileLabel(f))} | ${whatCell(f)} | ${f.fidelity} |`,
+        );
         if (used + row.length + 1 + reserve > COMMENT_CHAR_BUDGET) break;
         lines.push(row);
         used += row.length + 1;
@@ -1602,19 +1602,15 @@ export function renderFindings(
       const omitted = active.length - shown;
       if (omitted > 0) lines.push('', overflowNote(omitted));
 
-      if (suppressed.length) {
-        lines.push(
-          '',
-          `<sub>${suppressed.length} finding(s) suppressed as intentional and not counted above.</sub>`,
-        );
-      }
+      if (suppressedNote) lines.push('', suppressedNote.trimStart());
     }
 
     // Directly above the confidence footer: provenance and confidence are the
     // two "how much should I trust this" facts, so they read as one block.
     if (provLine) lines.push('', provLine);
     lines.push('', footerLine);
-    return lines.join('\n');
+    // #1756: every line may carry a diff path or config text; none may split.
+    return lines.map(escapeControls).join('\n');
   }
 
   // fmt == "text" (default fallback): plain, no markdown/HTML.
@@ -1652,7 +1648,7 @@ export function renderFindings(
   let footer = `tier ${tier}: deterministic check, no LLM`;
   if (notice) footer += ` - ${notice}`;
   lines.push(footer);
-  return lines.join('\n');
+  return lines.map(escapeControls).join('\n');
 }
 
 // SC-2 canonical skip set: files no coverage gate should ever fire on. Docs and
