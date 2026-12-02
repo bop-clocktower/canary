@@ -104,7 +104,7 @@ _Not produced — 6 tasks, below the standard-rigor threshold of 8._
 
 ## Conventions for every task
 
-- Work only in `/Users/bs/Github/canary-fc1202b-roadmap-1217` (branch
+- Work only in `<repo>` (branch
   `chore/1217-retire-bundled-slash-skills`). Use absolute paths or `git -C`.
 - Before each commit, from the worktree root:
   `ts/node_modules/.bin/prettier --write <changed files>`. For a Markdown file,
@@ -281,7 +281,7 @@ _Not produced — 6 tasks, below the standard-rigor threshold of 8._
 1. Delete the files:
 
    ```bash
-   git -C /Users/bs/Github/canary-fc1202b-roadmap-1217 rm \
+   git -C <repo> rm \
      'agents/skills/canary:generate.md' \
      'agents/skills/canary:init.md' \
      'agents/skills/canary:migrate.md'
@@ -321,7 +321,7 @@ _Not produced — 6 tasks, below the standard-rigor threshold of 8._
 3. Confirm nothing else referenced them; this must print nothing:
 
    ```bash
-   git -C /Users/bs/Github/canary-fc1202b-roadmap-1217 grep -n \
+   git -C <repo> grep -n \
      -e bundledSlashSkills -e parseFlat -e 'isFile(' -e basename -e extname \
      -- ts/src/core/skill-registry.ts
    ```
@@ -412,7 +412,7 @@ _Not produced — 6 tasks, below the standard-rigor threshold of 8._
 6. Verify; this must print only lines of the new retirement paragraph:
 
    ```bash
-   git -C /Users/bs/Github/canary-fc1202b-roadmap-1217 grep -n \
+   git -C <repo> grep -n \
      -e 'canary:\*' -e '/canary:init' -e '/canary:migrate' \
      -e 'slash-command skills' -- docs/specs/skill-discovery.md
    ```
@@ -545,7 +545,7 @@ exactly from the file at `16be14b9`.
    remaining `/canary:*` mentions are all in historical or retired context):
 
    ```bash
-   git -C /Users/bs/Github/canary-fc1202b-roadmap-1217 grep -n \
+   git -C <repo> grep -n \
      -e 'skills (`/canary:init`' -e 'skills (`canary:init`' \
      -e 'Each is a short markdown' -- docs/specs/oracle-plugin.md
    ```
