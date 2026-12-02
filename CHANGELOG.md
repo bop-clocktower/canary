@@ -76,6 +76,15 @@ under the project's former name) are documented in the
   skill to run next. It composes existing skills and runs no test. Findings
   never change the exit code; an empty diff abstains with exit 3.
 
+### Changed
+
+- **`.harness/learnings.md` is wrapped to 80 columns and linted in CI (#1447).**
+  32 of its 51 lines ran past the `MD013` limit, so the pre-commit markdownlint
+  hook rejected any commit touching the file. It is rewrapped with no wording
+  changed and gains a `# Learnings` title for `MD041`. The required `docs-lint`
+  check now names the file explicitly, because its `**/*.md` glob skips
+  dot-directories and never linted it. Future appends must wrap at 80.
+
 ### Security
 
 - **canary-ivy hardening parity (#1780).** Markdown output now defangs GFM
