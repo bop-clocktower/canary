@@ -354,6 +354,40 @@ describe('baseline keys do not depend on the caller cwd (#1801)', () => {
     expect(text).toMatch(/NEW\s+web\/tests\/b\.spec\.ts/);
     expect(text).not.toMatch(/NEW\s+packages\//);
   });
+
+  it('finds the root from a .git FILE (a worktree or submodule)', () => {
+    fs.rmSync(path.join(tmp, '.git'), { recursive: true, force: true });
+    fs.writeFileSync(path.join(tmp, '.git'), 'gitdir: /elsewhere/.git\n');
+    savant([TESTS, '--update-baseline', BL]);
+    expect(keysOf(BL)).toContain(`${TESTS}/a.spec.ts`);
+    process.chdir(path.join(tmp, PKG));
+    expect(savant(['web/tests', '--baseline', '.canary/bl.json'])).toBe(0);
+  });
+
+  // Security review of #1801: a finding reached through a symlink from outside
+  // the key root must never be remapped onto an in-root baseline key. Only the
+  // root's own spelling is resolved, never a finding path.
+  it('reports a finding reached through an outside symlink as NEW', () => {
+    savant([TESTS, '--update-baseline', BL]);
+    const outside = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'scan-baseline-out-')),
+    );
+    try {
+      const link = path.join(outside, 'tests');
+      fs.symlinkSync(path.join(tmp, TESTS), link, 'dir');
+      out = [];
+      expect(savant([link, '--baseline', path.join(tmp, BL), '--json'])).toBe(
+        1,
+      );
+      const b = lastJson().baseline;
+      expect(b.baselined).toBe(0);
+      expect(
+        b.entries.new.every((e: { file: string }) => e.file.startsWith('../')),
+      ).toBe(true);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
 });
 
 it('blackhawk counts two identical findings as a multiset', () => {

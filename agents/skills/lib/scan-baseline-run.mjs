@@ -12,16 +12,23 @@
 //
 // ## Key base (#1801)
 //
-// A finding's `file` key is relative to the git top-level of the baseline
+// A finding's `file` key is relative to the repository root of the baseline
 // file, or to the baseline file's own directory outside a repository -- never
 // to the caller's cwd, or a baseline written from the repo root would read as
 // all-NEW plus all-FIXED from a workspace script run inside a package. A
 // baseline written from the root keeps exactly the keys it had. Only the key
 // moves: a NEW line prints the path as the scanner reported it.
 //
+// The root is the nearest ancestor holding a `.git` entry, found with fs
+// alone: no git subprocess, so no `git` binary from PATH or from the scanned
+// tree runs and no repository config is read (CWE-427, #1729). A finding path
+// is never symlink-resolved, so a path from outside the root cannot be
+// remapped onto an in-root key; only the root's own spelling is (macOS `/var`
+// vs `/private/var`). A path outside the root keys as `../...` (or absolute),
+// which no in-root key can equal.
+//
 // Standard library only, every Node global imported (lib-portability.test.ts).
 
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -109,29 +116,35 @@ function real(p) {
   }
 }
 
-/** The directory every `file` key in `file` is relative to (#1801). */
+/**
+ * The directory every `file` key in `file` is relative to (#1801): the
+ * nearest ancestor with a `.git` directory (a repository) or `.git` file (a
+ * worktree or submodule), else the baseline file's own directory.
+ */
 function keyRoot(file) {
   const dir = path.dirname(path.resolve(file));
-  try {
-    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-      cwd: dir,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return real(top || dir);
-  } catch {
-    return real(dir);
+  for (let d = dir; ; d = path.dirname(d)) {
+    if (fs.existsSync(path.join(d, '.git'))) return d;
+    if (path.dirname(d) === d) return dir;
   }
+}
+
+/** Whether `abs` lies strictly inside `root`. */
+function isInside(root, abs) {
+  const rel = path.relative(root, abs);
+  const escapes = rel === '..' || rel.startsWith(`..${path.sep}`);
+  return rel !== '' && !escapes && !path.isAbsolute(rel);
 }
 
 /** Key each raw finding against `root`; remember how each file was reported. */
 function keyFindings(findings, root) {
+  const realRoot = real(root);
   const shown = new Map();
   const identities = findings.map((f) => {
-    const id = identityOf(
-      { ...f, file: real(path.resolve(String(f.file))) },
-      root,
-    );
+    const abs = path.resolve(String(f.file));
+    const base =
+      !isInside(root, abs) && isInside(realRoot, abs) ? realRoot : root;
+    const id = identityOf({ ...f, file: abs }, base);
     shown.set(id.file, String(f.file));
     return id;
   });

@@ -9,14 +9,16 @@
  *   2  usage error, or a baseline file that is missing, unreadable or malformed
  *   3  the scan checked zero items -- an abstention, never a pass (#508)
  *
- * A `file` key is relative to the git top-level of the baseline file, or to
+ * A `file` key is relative to the repository root of the baseline file, or to
  * its directory outside a repository -- never to the caller's cwd (#1801).
  * Only the key moves: a NEW line prints the path as the scanner reported it.
+ * The root is found with fs alone, never a git subprocess (CWE-427, #1729),
+ * and a finding path is never symlink-resolved, so a path from outside the
+ * root cannot be remapped onto an in-root key; see the skills lib header.
  */
 
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { EXIT_ABSTAINED } from './gate-result.js';
 import {
@@ -116,21 +118,24 @@ function real(path: string): string {
 }
 
 /**
- * The directory every `file` key in `file` is relative to (#1801). Core-local
- * on purpose: core must not import the history module's git helpers.
+ * The directory every `file` key in `file` is relative to (#1801): the
+ * nearest ancestor with a `.git` directory (a repository) or `.git` file (a
+ * worktree or submodule), else the baseline file's own directory. Core-local
+ * on purpose: core must not import the history module's helpers.
  */
 function keyRoot(file: string): string {
   const dir = dirname(resolve(file));
-  try {
-    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-      cwd: dir,
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return real(top || dir);
-  } catch {
-    return real(dir);
+  for (let d = dir; ; d = dirname(d)) {
+    if (existsSync(join(d, '.git'))) return d;
+    if (dirname(d) === d) return dir;
   }
+}
+
+/** Whether `abs` lies strictly inside `root`. */
+function isInside(root: string, abs: string): boolean {
+  const rel = relative(root, abs);
+  const escapes = rel === '..' || rel.startsWith(`..${sep}`);
+  return rel !== '' && !escapes && !isAbsolute(rel);
 }
 
 /** Key each raw finding against `root`; remember how each file was reported. */
@@ -138,10 +143,13 @@ function keyFindings(
   findings: FindingIdentity[],
   root: string,
 ): { identities: FindingIdentity[]; shown: Map<string, string> } {
+  const realRoot = real(root);
   const shown = new Map<string, string>();
   const identities = findings.map((f) => {
-    const absolute = real(resolve(String(f.file)));
-    const id = identityOf({ ...f, file: absolute }, root);
+    const abs = resolve(String(f.file));
+    const base =
+      !isInside(root, abs) && isInside(realRoot, abs) ? realRoot : root;
+    const id = identityOf({ ...f, file: abs }, base);
     shown.set(id.file, String(f.file));
     return id;
   });

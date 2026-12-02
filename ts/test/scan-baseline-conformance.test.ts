@@ -10,11 +10,22 @@
  * than a property. So a shared corpus runs through both and must produce the
  * same bytes, the same comparison and the same verdict on every malformed file.
  */
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { runBaseline } from '../src/core/scan-baseline-run.js';
 import * as engine from '../src/core/scan-baseline.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -105,5 +116,83 @@ describe('scan-baseline: engine port vs skills lib', () => {
     expect(engine.parseBaseline(text, 't')).toEqual(
       skill.parseBaseline(text, 't'),
     );
+  });
+});
+
+// The run modules key a finding's file against a root found from the baseline
+// file (#1801), and the two ports must find the same root and the same key.
+type SkillRun = {
+  skillBaseline: (
+    tool: string,
+    opts: { updateBaseline: string },
+    result: {
+      filesScanned: number;
+      findings: Array<{ file: string; ruleId: string; snippet: string }>;
+    },
+  ) => unknown;
+};
+const skillRun = (await import(
+  pathToFileURL(join(REPO_ROOT, 'agents/skills/lib/scan-baseline-run.mjs')).href
+)) as SkillRun;
+
+describe('scan-baseline-run: engine port vs skills lib keying', () => {
+  let tmp = '';
+  beforeEach(() => {
+    tmp = realpathSync(mkdtempSync(join(tmpdir(), 'bl-parity-')));
+    mkdirSync(join(tmp, 'pkg', 'tests'), { recursive: true });
+    mkdirSync(join(tmp, 'pkg', '.canary'), { recursive: true });
+  });
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const keysBoth = (files: string[]): [string[], string[]] => {
+    const e = join(tmp, 'pkg', '.canary', 'engine.json');
+    const s = join(tmp, 'pkg', '.canary', 'skill.json');
+    const raw = files.map((file) => ({ file, rule: 'R', anchor: 'x' }));
+    runBaseline('t', { updateBaseline: e }, files.length, raw);
+    skillRun.skillBaseline(
+      't',
+      { updateBaseline: s },
+      {
+        filesScanned: files.length,
+        findings: raw.map((f) => ({ ...f, ruleId: f.rule, snippet: f.anchor })),
+      },
+    );
+    const keys = (p: string) =>
+      (
+        JSON.parse(readFileSync(p, 'utf-8')) as {
+          findings: Array<{ file: string }>;
+        }
+      ).findings.map((f) => f.file);
+    return [keys(e), keys(s)];
+  };
+
+  it.each([
+    ['a .git directory', () => mkdirSync(join(tmp, '.git')), 'pkg/tests/a.ts'],
+    [
+      'a .git file (worktree)',
+      () => writeFileSync(join(tmp, '.git'), 'gitdir: /elsewhere\n'),
+      'pkg/tests/a.ts',
+    ],
+    ['no repository', () => undefined, '../tests/a.ts'],
+  ])('keys the same from %s', (_name, setup, key) => {
+    setup();
+    const [e, s] = keysBoth([join(tmp, 'pkg', 'tests', 'a.ts')]);
+    expect(e).toEqual([key]);
+    expect(s).toEqual(e);
+  });
+
+  it('keys a path through an outside symlink outside the root, in both', () => {
+    mkdirSync(join(tmp, '.git'));
+    writeFileSync(join(tmp, 'pkg', 'tests', 'a.ts'), '');
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'bl-out-')));
+    try {
+      symlinkSync(join(tmp, 'pkg', 'tests'), join(outside, 'link'), 'dir');
+      const [e, s] = keysBoth([join(outside, 'link', 'a.ts')]);
+      // Keyed by the path as given, never remapped onto pkg/tests/a.ts.
+      expect(e[0]).toMatch(/^\.\.\/.*\/link\/a\.ts$/);
+      expect(s).toEqual(e);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
