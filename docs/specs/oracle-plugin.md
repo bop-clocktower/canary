@@ -11,6 +11,13 @@
 > remain active. `/canary:generate` was removed with the keyed path;
 > test generation is now handled directly by the host LLM session.
 >
+> **Status (v6.0.0):** the Python distribution described below is
+> discontinued — `agent/` was removed and `canary-test-ai` is no longer
+> published. The only supported install is
+> `npm install -g canary-test-cli`. The Python mechanics below are kept
+> as the historical record of how the plugin was built, not as
+> instructions.
+>
 > **Status (#1217):** the flat `agents/skills/canary:init.md` and
 > `canary:migrate.md` skill files were removed too. The plugin never
 > loaded them; the live entry points are the `/canary-init` and
@@ -18,13 +25,6 @@
 > `commands/canary-migrate.md`) and, for generation, the
 > `canary-generate-test` skill (`/canary-write-test`). The goals,
 > scope, diagram and Skills section below are the historical design.
->
-> **Status (v6.0.0):** the Python distribution described below is
-> discontinued — `agent/` was removed and `canary-test-ai` is no longer
-> published. The only supported install is
-> `npm install -g canary-test-cli`. The Python mechanics below are kept
-> as the historical record of how the plugin was built, not as
-> instructions.
 
 Canary is a Claude Code plugin: an MCP server exposing analysis and
 execution tools, slash commands (`/canary-init`, `/canary-migrate`),

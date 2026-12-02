@@ -182,7 +182,7 @@ export class SkillRegistry {
     const skills = new Map<string, SkillInfo>();
 
     for (const info of this.bundledHarnessSkills()) {
-      if (!skills.has(info.name)) skills.set(info.name, info); // setdefault (first source, so a plain insert)
+      if (!skills.has(info.name)) skills.set(info.name, info); // setdefault: first-wins among same-named nested skills
     }
 
     for (const info of this.overlaySkills()) {

@@ -6,8 +6,8 @@
  * `SkillRegistry` read every flat `agents/skills/*.md` as a bundled skill.
  * So `canary skills list` advertised three names no plugin surface backed,
  * and `canary skills run` resolved them. These cases run against the REAL
- * bundled tree, so re-adding a flat file or reviving the flat tier fails
- * here, not just in an injected fixture.
+ * bundled tree, so reviving the flat tier together with the three files fails
+ * here; the injected fixture in skill-registry.test.ts pins the tier alone.
  */
 
 import { mkdirSync } from 'node:fs';
