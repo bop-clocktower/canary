@@ -4,7 +4,7 @@ version: 1
 created: 2026-05-11
 updated: 2026-08-02
 last_synced: 2026-06-29
-last_manual_edit: 2026-11-30T19:33:40.198Z
+last_manual_edit: 2026-12-02T00:10:33.000Z
 ---
 
 # Roadmap
@@ -1093,7 +1093,7 @@ last_manual_edit: 2026-11-30T19:33:40.198Z
 
 - **Status:** backlog
 - **Spec:** —
-- **Summary:** canary-setup-harness SKILL.md BASELINE step regenerates the security ledger without first running scripts/supply_chain_audit.mjs and committing the .harness/security/supply-chain.json sidecar, so the ledger's supply-chain field reads "not measured". Add the step (human-authored; docs-fleet parked it). Related: #1718 (same skill, workflow-copy gap). Intake fc1201.
+- **Summary:** canary-setup-harness SKILL.md BASELINE step regenerates the security ledger without first running scripts/supply_chain_audit.mjs and committing the .harness/security/supply-chain.json sidecar, so the ledger's supply-chain field reads "not measured". Add the step (human-authored; docs-fleet parked it from PR #1797). Intake fc1201.
 - **Blockers:** —
 - **Plan:** —
 - **Assignee:** —
