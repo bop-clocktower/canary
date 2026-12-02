@@ -2,7 +2,7 @@
 number: 0051
 title: One shared skill hardening module, held to ts/src by one corpus
 date: 2026-12-01
-status: proposed
+status: accepted
 tier: medium
 source: https://github.com/bop-clocktower/canary/issues/1780
 ---
@@ -11,8 +11,8 @@ source: https://github.com/bop-clocktower/canary/issues/1780
 
 # ADR 0051 — One shared skill hardening module, held to `ts/src` by one corpus
 
-**Status:** proposed **Date:** 2026-12-01 **Deciders:** Bri Stevenski
-(maintainer), pending sign-off **Related:**
+**Status:** accepted **Date:** 2026-12-01 **Deciders:** Bri Stevenski
+(maintainer), signed off 2026-12-02 **Related:**
 [#1780](https://github.com/bop-clocktower/canary/issues/1780) (this decision);
 [#1782](https://github.com/bop-clocktower/canary/pull/1782) (canary-batgirl,
 issue 619, the canonical fixes); PRs #1775, #1776, #1779, #1787, #1790 (the
