@@ -40,7 +40,14 @@ function main(argv) {
       ? '.harness/learnings.md'
       : argv[flag + 1];
 
-  const staged = git(['diff', '--cached', '--name-only', '--diff-filter=AM', '--', file]);
+  const staged = git([
+    'diff',
+    '--cached',
+    '--name-only',
+    '--diff-filter=AM',
+    '--',
+    file,
+  ]);
   if (staged.trim() === '') {
     process.stdout.write(`${TAG} ${file} is not staged — nothing checked\n`);
     return 0;
