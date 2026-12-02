@@ -77,9 +77,9 @@ directly, is listed as refused and never read. The parent segments of a named
 path are not checked. `canary-dev-pipeline/scripts/target.mjs` (`containedIn`)
 is the only one that follows a link, as long as its realpath stays inside the
 realpath'd root. Containment tests differ too: batgirl, hawk-dove and ivy
-(`within`) test `rel === '..' || rel.startsWith('..' + sep)`, while
-dev-pipeline (`insideRoot`) and `canary-harley/scripts/out-dir.mjs` (`isInside`)
-test `rel.startsWith('..')`, which also refuses a child named `..foo`.
+(`within`) test `rel === '..' || rel.startsWith('..' + sep)`, while dev-pipeline
+(`insideRoot`) and `canary-harley/scripts/out-dir.mjs` (`isInside`) test
+`rel.startsWith('..')`, which also refuses a child named `..foo`.
 
 **Content-free errors** are per-skill as well: `canary-batgirl/scripts/read.mjs`
 and `canary-ivy/scripts/safe-read.mjs` each keep their own `POSITION` regex that
