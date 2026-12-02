@@ -55,8 +55,6 @@ import { SkillRegistry } from './skill-registry.js';
 export enum SurfaceKind {
   /** `agents/skills/<host>/<dir>/SKILL.md` — the skill itself. */
   Skill = 'skill',
-  /** `agents/skills/*.md` — a flat slash-command skill. */
-  FlatSkill = 'flat-skill',
   /** `commands/*.md` — the plugin slash command fronting a skill. */
   PluginCommand = 'plugin-command',
   /** `agents/*.md` — the plugin agent definition. */
@@ -264,7 +262,6 @@ function hostSurfaces(
 export function collectSurfaces(root: string): SurfaceDeclaration[] {
   return [
     ...nestedSkills(root),
-    ...flatSurfaces(join(root, 'agents', 'skills'), SurfaceKind.FlatSkill),
     ...flatSurfaces(join(root, 'commands'), SurfaceKind.PluginCommand),
     ...flatSurfaces(join(root, 'agents'), SurfaceKind.PluginAgent),
     ...hostSurfaces(root, 'commands', SurfaceKind.HarnessCommand),
@@ -393,9 +390,7 @@ export function checkSurfaces(
   const surfaces = collectSurfaces(root);
   const known = new Set(
     surfaces
-      .filter(
-        (s) => s.kind === SurfaceKind.Skill || s.kind === SurfaceKind.FlatSkill,
-      )
+      .filter((s) => s.kind === SurfaceKind.Skill)
       .flatMap((s) => (s.dirName ? [s.name, s.dirName] : [s.name])),
   );
   const findings: SurfaceFinding[] = [];
