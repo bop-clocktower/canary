@@ -1111,11 +1111,11 @@ last_manual_edit: 2026-12-02T00:10:33.000Z
 - **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1616
 
-### supply-chain audit: pin npm config so a .npmrc or missing manifest cannot read as a false 0
+### supply-chain audit: remaining false-0 routes and hygiene after #1621
 
 - **Status:** backlog
 - **Spec:** —
-- **Summary:** scripts/supply_chain_audit.mjs runs `npm audit` under ambient npm config, so `offline=true` in a .npmrc (or a missing manifest) yields a "measured" 0 in the security ledger's supply-chain line. Pin the npm config the audit runs under and treat an unreadable manifest as not measured. Rerouted from security to roadmap on 2026-11-25. Intake fc1202b.
+- **Summary:** #1621 (c269994f) pinned the npm config the audit runs under (`--no-offline --include=dev --no-workspaces`) and marks a lockfile with no sibling manifest as not measured. Still open: a registry answering 200 `{}` reads as a measured 0 (catching it needs a known-vulnerable probe, which may not be worth it); the "never writes audit results into the harness timeline" test runs only the renderer; canary-setup-harness tells adopters to copy harness-security.yml without scripts/supply_chain_audit.mjs; precommit-ledger-scope.test.ts still says "exactly one data input"; security_ledger.mjs accepts negative counts and a mismatched total; bun.lockb and deno.lock are not in the lockfile list. Rerouted from security to roadmap on 2026-11-25. Intake fc1202b.
 - **Blockers:** —
 - **Plan:** —
 - **Assignee:** —
