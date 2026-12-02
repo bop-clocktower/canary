@@ -2,7 +2,7 @@
 number: 0050
 title: Sub-branding ADRs 0027 and 0028 are parked until a revival trigger
 date: 2026-12-01
-status: proposed
+status: accepted
 tier: medium
 source: https://github.com/bop-clocktower/canary/issues/1763
 ---
@@ -11,8 +11,8 @@ source: https://github.com/bop-clocktower/canary/issues/1763
 
 # ADR 0050 — Sub-branding ADRs 0027 and 0028 are parked until a revival trigger
 
-**Status:** proposed **Date:** 2026-12-01 **Deciders:** Bri Stevenski
-(maintainer), pending sign-off **Related:**
+**Status:** accepted **Date:** 2026-12-01 **Deciders:** Bri Stevenski
+(maintainer), signed off 2026-12-02 **Related:**
 [#1763](https://github.com/bop-clocktower/canary/issues/1763) (this decision);
 [#1753](https://github.com/bop-clocktower/canary/issues/1753) (the 2026-11-26
 harness-audit that found the gap); ADR 0027 (brand registry with codegen
