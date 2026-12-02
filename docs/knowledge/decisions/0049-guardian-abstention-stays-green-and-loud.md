@@ -2,7 +2,7 @@
 number: 0049
 title: The required guardian check stays green, and loud, when it abstains
 date: 2026-12-01
-status: proposed
+status: accepted
 tier: medium
 source: https://github.com/bop-clocktower/canary/issues/1757
 ---
@@ -11,8 +11,8 @@ source: https://github.com/bop-clocktower/canary/issues/1757
 
 # ADR 0049 — The required guardian check stays green, and loud, when it abstains
 
-**Status:** proposed **Date:** 2026-12-01 **Deciders:** Bri Stevenski
-(maintainer), pending sign-off **Related:**
+**Status:** accepted **Date:** 2026-12-01 **Deciders:** Bri Stevenski
+(maintainer), signed off 2026-12-02 **Related:**
 [#1757](https://github.com/bop-clocktower/canary/issues/1757) (this decision);
 [#1748](https://github.com/bop-clocktower/canary/issues/1748) (the audit that
 raised it); #1755 (made the case loud); #1738 (the hook change it would have
@@ -244,9 +244,9 @@ or override at sign-off.
 
 ## Action Items
 
-- [ ] Maintainer sign-off on this record, including the assumptions above —
+- [x] Maintainer sign-off on this record, including the assumptions above —
       owner: maintainer — by: next ADR review.
-- [ ] On acceptance, repoint the "Guardian pr-check" step comment in
+- [x] On acceptance, repoint the "Guardian pr-check" step comment in
       `.github/workflows/guardian.yml` from #1748 to ADR 0049 — owner: whoever
       lands the acceptance — by: the acceptance PR.
 - [ ] First trigger evaluation, counts posted on
