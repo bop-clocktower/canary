@@ -251,10 +251,14 @@ function scalingRatio(
 /**
  * scalingRatio, measured a second time only when the first reading is at or
  * over the bound; the lower reading is returned. This is a confirmatory
- * re-measurement inside one assertion, NOT a test retry: noise only adds
- * time, so one clean reading under the bound is proof the work is linear,
- * while a real quadratic (~16) reads over the bound both times and still
- * fails. Nothing is re-run on any other failure.
+ * re-measurement inside one assertion, NOT a test retry. Noise does not only
+ * push a ratio up: noise on the n samples pulls it down (under 10 busy loops a
+ * linear case read as low as 1.79 and the planted quadratic as low as 9.59), so
+ * a low reading is not proof of linear work. Taking the lower of two readings
+ * is still cheap: a real quadratic reads well over the bound on both, and in
+ * review probes it hid 0 of 60 pure and 0 of 60 mixed quadratics. The cost is
+ * a borderline quadratic (about 1/3 to 0.45 of the cost at n), whose miss
+ * rate roughly doubles (#1827). Nothing is re-run on any other failure.
  */
 function confirmedScalingRatio(
   fn: (input: string) => unknown,
@@ -450,6 +454,9 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
   describe('confirmedScalingRatio (#1813)', () => {
     it('reads a quadratic backtracking regex above the bound', () => {
       // Planted positive: `/a*b/` on a run of `a` retries from every start.
+      // This relies on V8's backtracking regex engine. If Node turns on the
+      // linear (non-backtracking) engine by default, this case reads ~4 and
+      // fails loudly here; it never passes silently (#1827).
       const ratio = confirmedScalingRatio(
         (s) => /a*b/.test(s),
         (m) => 'a'.repeat(1500 * m),
@@ -466,7 +473,15 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
     });
   });
 
-  /** Long runs with no match; `m` scales the run, m = 1 is the base size. */
+  /**
+   * Long runs with no match; `m` scales the run, m = 1 is the base size.
+   *
+   * Failure mode these cases cannot report: an EXPONENTIAL (catastrophic
+   * backtracking) regression hangs the worker instead of failing. Each redactor
+   * call is synchronous, so vitest's 30s `testTimeout`, a timer on the same
+   * thread, never gets to fire; the job runs until the CI job timeout. A hang
+   * in this file is that regression, not a slow runner (#1827).
+   */
   const RUNS: Array<[string, (m: number) => string]> = [
     ['a', (m) => 'a'.repeat(8000 * m)],
     ['a.', (m) => 'a.'.repeat(4000 * m)],
