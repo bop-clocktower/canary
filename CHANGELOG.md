@@ -76,6 +76,15 @@ under the project's former name) are documented in the
   skill to run next. It composes existing skills and runs no test. Findings
   never change the exit code; an empty diff abstains with exit 3.
 
+### Changed
+
+- **`.harness/learnings.md` is wrapped to 80 columns and linted in CI (#1447).**
+  32 of its 51 lines ran past the `MD013` limit, so the pre-commit markdownlint
+  hook rejected any commit touching the file. It is rewrapped with no wording
+  changed and gains a `# Learnings` title for `MD041`. The required `docs-lint`
+  check now names the file explicitly, because its `**/*.md` glob skips
+  dot-directories and never linted it. Future appends must wrap at 80.
+
 ### Security
 
 - **canary-ivy hardening parity (#1780).** Markdown output now defangs GFM
@@ -113,6 +122,15 @@ advisory CHANGELOG check, and `skills run` for canary-subcommand skills.
   text exactly needs updating.
 
 ### Fixed
+
+- **`canary guardian precision` retries a transient GitHub network failure.**
+  The adjudication source called `fetch` bare for its GraphQL queries and its
+  REST paging, so one `SocketError: other side closed` failed the weekly
+  precision run. Both now go through the guardian's bounded retry (#1467): up to
+  3 tries with a 1s/2s backoff on a network error, a 5xx or a rate limit. A
+  GraphQL query is read-only, so its POST opts in with
+  `readWithRetry(..., { idempotent: true })`. Every other POST, including the
+  sticky-comment create, is still never re-sent after a network error.
 
 - **`canary skills verify` accepts a `cli: canary <subcmd>` target when
   `<subcmd>` is a real canary command (#1753).** It checks the target against

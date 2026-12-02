@@ -4,7 +4,7 @@ version: 1
 created: 2026-05-11
 updated: 2026-08-02
 last_synced: 2026-06-29
-last_manual_edit: 2026-11-30T19:33:40.198Z
+last_manual_edit: 2026-12-02T00:10:33.000Z
 ---
 
 # Roadmap
@@ -1077,6 +1077,28 @@ last_manual_edit: 2026-11-30T19:33:40.198Z
 - **Assignee:** —
 - **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1773
+
+### baseline mode: file keys are cwd-relative, so a baseline breaks when run from another directory
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** canary-savant/blackhawk baseline file keys are relative to the caller's cwd (ts/src/core/scan-baseline.ts normalizeFile), so a baseline written from the repo root reads all-NEW + all-FIXED from a workspace dir and --update-baseline refuses the fix as growth. Key files relative to the git top-level (as history record does per ADR 0029), falling back to the baseline file's directory. Intake fc1201.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1801
+
+### docs(skills): canary-setup-harness BASELINE step omits the supply-chain audit sidecar the ledger now reads
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** canary-setup-harness SKILL.md BASELINE step regenerates the security ledger without first running scripts/supply_chain_audit.mjs and committing the .harness/security/supply-chain.json sidecar, so the ledger's supply-chain field reads "not measured". Add the step (human-authored; docs-fleet parked it from PR #1797). Intake fc1201.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1800
 
 ## Engine and Platform
 
