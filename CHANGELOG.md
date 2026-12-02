@@ -123,6 +123,15 @@ advisory CHANGELOG check, and `skills run` for canary-subcommand skills.
 
 ### Fixed
 
+- **`canary guardian precision` retries a transient GitHub network failure.**
+  The adjudication source called `fetch` bare for its GraphQL queries and its
+  REST paging, so one `SocketError: other side closed` failed the weekly
+  precision run. Both now go through the guardian's bounded retry (#1467): up to
+  3 tries with a 1s/2s backoff on a network error, a 5xx or a rate limit. A
+  GraphQL query is read-only, so its POST opts in with
+  `readWithRetry(..., { idempotent: true })`. Every other POST, including the
+  sticky-comment create, is still never re-sent after a network error.
+
 - **`canary skills verify` accepts a `cli: canary <subcmd>` target when
   `<subcmd>` is a real canary command (#1753).** It checks the target against
   the CLI's own command list, nested commands included. Unknown subcommands are

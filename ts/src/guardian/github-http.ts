@@ -161,27 +161,32 @@ export class GitHubNetworkError extends Error {
  * can surface later, inside `consume` (#1503): that one is retried on a GET
  * only, since a write already reached GitHub. A final network failure throws
  * a {@link GitHubNetworkError}; any other error is rethrown as-is.
+ *
+ * `idempotent: true` declares a read-only POST (a GraphQL query): it then
+ * retries exactly like a GET. Never pass it for a write.
  */
 export async function readWithRetry<T>(
   url: string,
   init: RequestInit,
   sleep: Sleep,
   consume: (resp: Response) => Promise<T>,
+  { idempotent = false }: { idempotent?: boolean } = {},
 ): Promise<T> {
   const method = init.method ?? 'GET';
+  const retryAs = idempotent ? 'GET' : method;
   for (let attempt = 1; ; attempt += 1) {
     let resp: Response;
     try {
       resp = await fetch(url, init);
     } catch (err) {
-      retryOrThrow(err, method !== 'POST', { method, url, attempt });
+      retryOrThrow(err, retryAs !== 'POST', { method, url, attempt });
       await sleep(BASE_BACKOFF_MS * 2 ** (attempt - 1));
       continue;
     }
     if (
       !resp.ok &&
       attempt < MAX_ATTEMPTS &&
-      isRetryable(method, resp.status, resp.headers)
+      isRetryable(retryAs, resp.status, resp.headers)
     ) {
       // Release the discarded body so the connection is reusable.
       await resp.body?.cancel();
@@ -191,7 +196,7 @@ export async function readWithRetry<T>(
     try {
       return await consume(resp);
     } catch (err) {
-      retryOrThrow(err, method === 'GET', { method, url, attempt });
+      retryOrThrow(err, retryAs === 'GET', { method, url, attempt });
       await sleep(BASE_BACKOFF_MS * 2 ** (attempt - 1));
     }
   }

@@ -7,10 +7,12 @@
  * with the author-aware {@link findSticky} (#931), never by marker substring.
  *
  * Network lives ONLY in {@link GitHubAdjudicationSource}'s default seams;
- * tests use {@link FakeAdjudicationSource} or inject `read` / `graphql`.
+ * tests use {@link FakeAdjudicationSource} or inject `read` / `graphql` /
+ * `sleep`. Both default seams go through the #1467 bounded retry.
  */
 
 import { PrEvidence, PrFile } from './adjudication.js';
+import { Sleep, readWithRetry, realSleep } from './github-http.js';
 import { PageReader, readAllPages, restPageReader } from './github-paging.js';
 import { Comment, GuardianIdentity, findSticky } from './pr-comment.js';
 
@@ -97,30 +99,40 @@ const SEARCH_QUERY = `query($q: String!, $after: String) {
 const EDITS_QUERY = `query($id: ID!) { node(id: $id) { ... on IssueComment {
   userContentEdits(first: 100) { totalCount nodes { diff } } } } }`;
 
-function defaultGraphql(token: string): GraphqlPost {
+/**
+ * GraphQL over the #1467 bounded retry. Every query here is read-only, so the
+ * POST opts into `idempotent`: one socket close used to fail the weekly
+ * precision run (run 46496082341).
+ */
+function defaultGraphql(token: string, sleep: Sleep): GraphqlPost {
   return async (query, variables) => {
-    const resp = await fetch(`${API}/graphql`, {
+    const init: RequestInit = {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
         'User-Agent': 'canary-pr-guardian',
       },
       body: JSON.stringify({ query, variables }),
+    };
+    const consume = async (resp: Response) => {
+      // Read text first: a gateway error (502/503) has an HTML body, and
+      // parsing it as JSON threw a SyntaxError that hid the status.
+      const text = await resp.text();
+      let json: { data?: Record<string, unknown>; errors?: unknown } | null;
+      try {
+        json = JSON.parse(text) as typeof json;
+      } catch {
+        json = null;
+      }
+      if (!resp.ok || !json || json.errors || !json.data) {
+        const detail = json ? JSON.stringify(json) : text.slice(0, 200);
+        throw new Error(`GitHub GraphQL ${resp.status}: ${detail}`);
+      }
+      return json.data;
+    };
+    return readWithRetry(`${API}/graphql`, init, sleep, consume, {
+      idempotent: true,
     });
-    // Read text first: a gateway error (502/503) has an HTML body, and parsing
-    // it as JSON threw a SyntaxError that hid the status this error reports.
-    const text = await resp.text();
-    let json: { data?: Record<string, unknown>; errors?: unknown } | null;
-    try {
-      json = JSON.parse(text) as typeof json;
-    } catch {
-      json = null;
-    }
-    if (!resp.ok || !json || json.errors || !json.data) {
-      const detail = json ? JSON.stringify(json) : text.slice(0, 200);
-      throw new Error(`GitHub GraphQL ${resp.status}: ${detail}`);
-    }
-    return json.data;
   };
 }
 
@@ -132,10 +144,12 @@ export class GitHubAdjudicationSource implements AdjudicationSource {
   constructor(
     private readonly repo: string,
     token: string,
-    seams: { read?: PageReader; graphql?: GraphqlPost } = {},
+    // `sleep` is injected so retry tests never wait in real time.
+    seams: { read?: PageReader; graphql?: GraphqlPost; sleep?: Sleep } = {},
     // #1352: who posted the sticky; undefined keeps findSticky's default.
     private readonly identity?: GuardianIdentity,
   ) {
+    const sleep = seams.sleep ?? realSleep;
     this.read =
       seams.read ??
       restPageReader(
@@ -145,8 +159,9 @@ export class GitHubAdjudicationSource implements AdjudicationSource {
           'User-Agent': 'canary-pr-guardian',
         },
         (status, url) => new Error(`GitHub API ${status}: ${url}`),
+        (url, init, consume) => readWithRetry(url, init, sleep, consume),
       );
-    this.graphql = seams.graphql ?? defaultGraphql(token);
+    this.graphql = seams.graphql ?? defaultGraphql(token, sleep);
   }
 
   /** Pages the search; refuses a window past {@link MERGED_PR_LIMIT} rather than truncating. */
