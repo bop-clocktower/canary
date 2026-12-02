@@ -42,8 +42,8 @@ What exists on `main` was checked against `origin/main` at 02f8ab56 with
 | 0028 | `ts/src/core/flair.ts` with `resolveFlair(sources)`            | no        |
 | 0028 | any `flair` reference under `ts/src` or `agents`               | no (0)    |
 
-`git grep generate-brand` finds the string only in the proposal and the two
-ADRs. The issue's "nothing is built" table holds.
+`git grep generate-brand` finds the string only in the proposal and ADR 0027.
+The issue's "nothing is built" table holds.
 
 The need the two ADRs answer has not appeared either. ADR 0027 solves "shared
 brand data inside self-contained skills drifts". Today, of the 43 skill
@@ -126,9 +126,9 @@ consumer issue).
 
 1. The proposal's Success Criteria and Implementation Order
    (`docs/changes/bop-subbranding/proposal.md`) get the review they are still
-   waiting for, along with its other deferred steps: the soundness review and
-   human sign-off. Its Overview is corrected against what is on `main` at that
-   time.
+   waiting for, along with its other deferred steps: the soundness review, the
+   `advise_skills` scan and human sign-off. Its Overview is corrected against
+   what is on `main` at that time.
 2. ADR 0027 lands before ADR 0028, or with it. The generator stamps the flair
    resolver into each skill's `brand.mjs` (ADR 0027 Decision, ADR 0028 Context),
    so a resolver with no generator to embed it has no way into the skills.
