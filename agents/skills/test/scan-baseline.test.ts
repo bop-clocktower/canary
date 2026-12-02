@@ -6,6 +6,7 @@
 // Every comparison test plants a REAL finding through the real scanner, so a
 // baseline that silently matched everything (or nothing) cannot pass here.
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -280,6 +281,80 @@ describe.each([
     });
   },
 );
+
+// #1801: the key's base is the git top-level (the baseline file's directory
+// outside a repo), never the caller's cwd -- a workspace npm script runs from
+// a package directory, CI from the root, and both must read one baseline.
+describe('baseline keys do not depend on the caller cwd (#1801)', () => {
+  const PKG = 'packages/web';
+  const TESTS = `${PKG}/web/tests`;
+  const BL = `${PKG}/.canary/bl.json`;
+  const keysOf = (file: string) =>
+    JSON.parse(fs.readFileSync(file, 'utf8')).findings.map(
+      (f: { file: string }) => f.file,
+    );
+
+  beforeEach(() => {
+    execFileSync('git', ['init', '-q'], { cwd: tmp });
+    write(`${TESTS}/a.spec.ts`, SV_TEST());
+    fs.mkdirSync(path.dirname(BL), { recursive: true });
+  });
+
+  it('reads a root-written baseline from a package directory', () => {
+    expect(
+      savant([path.join(tmp, TESTS), '--update-baseline', path.join(tmp, BL)]),
+    ).toBe(0);
+    process.chdir(path.join(tmp, PKG));
+    out = [];
+    expect(
+      savant([
+        path.join(tmp, TESTS),
+        '--baseline',
+        path.join(tmp, BL),
+        '--json',
+      ]),
+    ).toBe(0);
+    expect(lastJson().baseline).toMatchObject({ new: 0, fixed: 0 });
+    expect(lastJson().baseline.baselined).toBeGreaterThan(0);
+  });
+
+  it('keys a root-run baseline exactly as before: repo-root relative', () => {
+    savant([TESTS, '--update-baseline', BL]);
+    expect(keysOf(BL)).toContain(`${TESTS}/a.spec.ts`);
+  });
+
+  it('writes the same keys from the root, a package and outside the repo', () => {
+    savant([TESTS, '--update-baseline', BL]);
+    const fromRoot = fs.readFileSync(BL, 'utf8');
+    fs.rmSync(BL);
+    process.chdir(path.join(tmp, PKG));
+    savant(['web/tests', '--update-baseline', '.canary/bl.json']);
+    expect(fs.readFileSync(path.join(tmp, BL), 'utf8')).toBe(fromRoot);
+    fs.rmSync(path.join(tmp, BL));
+    process.chdir(os.tmpdir());
+    savant([path.join(tmp, TESTS), '--update-baseline', path.join(tmp, BL)]);
+    expect(fs.readFileSync(path.join(tmp, BL), 'utf8')).toBe(fromRoot);
+  });
+
+  it('falls back to the baseline file directory outside a repo', () => {
+    fs.rmSync(path.join(tmp, '.git'), { recursive: true, force: true });
+    savant([TESTS, '--update-baseline', BL]);
+    expect(keysOf(BL)).toContain('../web/tests/a.spec.ts');
+    process.chdir(path.join(tmp, PKG));
+    expect(savant(['web/tests', '--baseline', '.canary/bl.json'])).toBe(0);
+  });
+
+  it('prints a NEW finding by the path the scanner reported', () => {
+    savant([TESTS, '--update-baseline', BL]);
+    write(`${TESTS}/b.spec.ts`, SV_TEST());
+    process.chdir(path.join(tmp, PKG));
+    out = [];
+    expect(savant(['web/tests', '--baseline', '.canary/bl.json'])).toBe(1);
+    const text = out.join('\n');
+    expect(text).toMatch(/NEW\s+web\/tests\/b\.spec\.ts/);
+    expect(text).not.toMatch(/NEW\s+packages\//);
+  });
+});
 
 it('blackhawk counts two identical findings as a multiset', () => {
   write('tests/a.spec.ts', BH_TEST() + BH_SECOND);
