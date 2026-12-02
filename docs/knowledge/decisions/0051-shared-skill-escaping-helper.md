@@ -67,15 +67,19 @@ layer may), the two sides cannot import each other.
   and `ts/src/history/flake/render.ts` contain **no escaping helper at all**.
   Whether untrusted text reaches them unescaped was not audited here.
 
-**Symlink-safe reads** are also per-skill, with two policies.
-`canary-batgirl/scripts/read.mjs` and `canary-hawk-dove/scripts/files.mjs`
-`lstat` every segment from the root down and refuse any symlink, then confirm
-realpath containment. `canary-dev-pipeline/scripts/target.mjs` (`containedIn`)
-and `canary-ivy/scripts/walk.mjs` follow a link whose realpath stays inside the
-realpath'd root. Containment tests differ too: batgirl and hawk-dove test
-`rel === '..' || rel.startsWith('..' + sep)`, while dev-pipeline (`insideRoot`)
-and `canary-harley/scripts/out-dir.mjs` (`isInside`) test
-`rel.startsWith('..')`, which also refuses a child named `..foo`.
+**Symlink-safe reads** are also per-skill, with two policies and three
+implementations. `canary-batgirl/scripts/read.mjs` and
+`canary-hawk-dove/scripts/files.mjs` `lstat` every segment from the root down
+and refuse any symlink, then confirm realpath containment.
+`canary-ivy/scripts/walk.mjs` also refuses symlinks, but checks only each entry:
+a symlinked test file or directory found in the tree, or a symlinked path named
+directly, is listed as refused and never read. The parent segments of a named
+path are not checked. `canary-dev-pipeline/scripts/target.mjs` (`containedIn`)
+is the only one that follows a link, as long as its realpath stays inside the
+realpath'd root. Containment tests differ too: batgirl, hawk-dove and ivy
+(`within`) test `rel === '..' || rel.startsWith('..' + sep)`, while
+dev-pipeline (`insideRoot`) and `canary-harley/scripts/out-dir.mjs` (`isInside`)
+test `rel.startsWith('..')`, which also refuses a child named `..foo`.
 
 **Content-free errors** are per-skill as well: `canary-batgirl/scripts/read.mjs`
 and `canary-ivy/scripts/safe-read.mjs` each keep their own `POSITION` regex that
@@ -149,8 +153,10 @@ override.
   It sits under `test/`, so it is not shipped.
 - **Default symlink policy is the strict one** (refuse any symlink segment),
   with an explicit opt-in to follow a link that resolves inside the root. That
-  opt-in keeps dev-pipeline's and ivy's current behaviour without a silent
-  change.
+  opt-in keeps dev-pipeline's current behaviour without a silent change. ivy
+  already refuses symlinks, so it takes the strict default. The one change for
+  ivy is that the default also checks the parent segments of a named path. The
+  ivy migration PR adds a test for that and records it in the CHANGELOG.
 - **Autolink defang style is batgirl's** escaped brackets. hawk-dove's U+200B
   form is retired with its copy.
 - **`#N` and `@user`**: whether a backslash before `#` stops GitHub issue
