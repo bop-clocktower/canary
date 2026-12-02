@@ -1155,6 +1155,28 @@ last_manual_edit: 2026-12-02T00:10:33.000Z
 - **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1820
 
+### scan-config: INJ-ENC-001 false positives on AGENTS.md prose (upstream scanner)
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Re-measured on CLI 14.1.1 at 28887f5b, the 37 INJ-SUS-001/002 hits and the SEC-PTH-001 hit this issue was filed for now report 0, but `harness scan-config` raises 3 high INJ-ENC-001 false positives on ordinary AGENTS.md prose (lines 471, 492, 1364). This tracks an upstream scanner false positive, not a canary vulnerability; the canary-side work is to report it upstream and keep the AGENTS.md scan readable without suppressing the rule. Rerouted from security to roadmap on 2026-12-02. Intake fc1202b.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1060
+
+### critical-areas: non-blocking findings from the #1550 review
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Remaining correctness and docs items from the #1550 review, now that its security items have landed (#1622, showPath) or split out (#1729): declared symbols are lost silently when the existing map cannot be read, `--root` on a bare repo or inside `.git` gives a misleading message, the symlink-to-file and 0444-to-0644 replacement is undocumented, and partial-clone lazy fetch could be disabled with `GIT_NO_LAZY_FETCH=1` as hardening. Rerouted from security to roadmap on 2026-12-02. Intake fc1202b.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1575
+
 ## Engine and Platform
 
 ## Product Surface Gaps
