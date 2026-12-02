@@ -56,7 +56,7 @@ describe('rewrapNewLines (#1820)', () => {
     expect(longest(text)).toBeLessThanOrEqual(80);
     const added = text.slice(HISTORY.length).trimEnd().split('\n');
     expect(added.length).toBeGreaterThan(1);
-    expect(added[0].startsWith('- [skill:harness-execution]')).toBe(true);
+    expect(added[0]).toMatch(/^- \[skill:harness-execution\]/);
     for (const line of added.slice(1)) expect(line).toMatch(/^ {2}\S/);
     // Same words, same order: wrapping only moves line breaks.
     expect(added.join(' ').replace(/\s+/g, ' ')).toBe(LONG_BULLET);
@@ -126,7 +126,7 @@ describe('rewrapNewLines (#1820)', () => {
     const added = text.slice(HISTORY.length).trimEnd().split('\n');
 
     expect(longest(text)).toBeLessThanOrEqual(80);
-    expect(added[0].startsWith('  - nested')).toBe(true);
+    expect(added[0]).toMatch(/^  - nested/);
     expect(added[1]).toMatch(/^ {4}\S/);
     const contLines = added.filter((l) => l.includes('continued'));
     expect(contLines.length).toBeGreaterThan(1);
