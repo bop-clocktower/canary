@@ -204,7 +204,30 @@ function timeMs(run: () => unknown, reps: number): number {
   return Number(process.hrtime.bigint() - start) / 1e6;
 }
 
-/** time(make(GROWTH)) / time(make(1)), each the fastest of SAMPLES samples. */
+/**
+ * Warms `run` up, then returns how many calls make one MIN_SAMPLE_MS sample.
+ * A full sample is spent as warm-up so no timed sample pays for JIT or regex
+ * tier-up: without it, a one-call warm-up read up to 11.25 on a linear shape.
+ */
+function calibrate(run: () => unknown): number {
+  run();
+  let once = Infinity;
+  for (let i = 0; i < 3; i++) once = Math.min(once, timeMs(run, 1));
+  const reps = Math.max(1, Math.ceil(MIN_SAMPLE_MS / Math.max(once, 0.001)));
+  timeMs(run, reps);
+  return reps;
+}
+
+/**
+ * Per-call time at make(GROWTH) over per-call time at make(1), each the
+ * fastest of SAMPLES samples. Each size gets its own repetition count, so
+ * samples at both sizes last about MIN_SAMPLE_MS. With one count for both, a
+ * 4n sample ran 4x longer, so it was preempted more often on a busy CPU and
+ * read high: 3 failures in 9 runs (8.02–9.00) under 10 busy loops.
+ *
+ * Catches a quadratic only when it is at least ~1/3 of the cost at n: with a
+ * share q, the ratio is 4(1 - q) + 16q = 4 + 12q, which passes 8 at q = 1/3.
+ */
 function scalingRatio(
   fn: (input: string) => unknown,
   make: (multiplier: number) => string,
@@ -213,23 +236,33 @@ function scalingRatio(
   const large = make(GROWTH);
   const runSmall = () => fn(small);
   const runLarge = () => fn(large);
-  // Calibrate on the fastest of a few single calls, then spend one full
-  // sample at each size as warm-up so neither pays for JIT or regex tier-up.
-  // Without that warm-up sample, k = 5 at 2ms read up to 11.25 on a linear
-  // shape (1 failure in 10 local runs); with it, 3.77–4.46 over 10 runs.
-  let once = Infinity;
-  for (let i = 0; i < 3; i++) once = Math.min(once, timeMs(runSmall, 1));
-  const reps = Math.max(1, Math.ceil(MIN_SAMPLE_MS / Math.max(once, 0.001)));
-  timeMs(runSmall, reps);
-  timeMs(runLarge, reps);
+  const repsSmall = calibrate(runSmall);
+  const repsLarge = calibrate(runLarge);
   let bestSmall = Infinity;
   let bestLarge = Infinity;
   // Interleaved, so slow drift (thermal, a neighbour job) hits both sizes.
   for (let i = 0; i < SAMPLES; i++) {
-    bestSmall = Math.min(bestSmall, timeMs(runSmall, reps));
-    bestLarge = Math.min(bestLarge, timeMs(runLarge, reps));
+    bestSmall = Math.min(bestSmall, timeMs(runSmall, repsSmall) / repsSmall);
+    bestLarge = Math.min(bestLarge, timeMs(runLarge, repsLarge) / repsLarge);
   }
   return bestLarge / bestSmall;
+}
+
+/**
+ * scalingRatio, measured a second time only when the first reading is at or
+ * over the bound; the lower reading is returned. This is a confirmatory
+ * re-measurement inside one assertion, NOT a test retry: noise only adds
+ * time, so one clean reading under the bound is proof the work is linear,
+ * while a real quadratic (~16) reads over the bound both times and still
+ * fails. Nothing is re-run on any other failure.
+ */
+function confirmedScalingRatio(
+  fn: (input: string) => unknown,
+  make: (multiplier: number) => string,
+): number {
+  const first = scalingRatio(fn, make);
+  if (first < MAX_SCALING_RATIO) return first;
+  return Math.min(first, scalingRatio(fn, make));
 }
 
 /** Placeholder while no npm redactor is loaded: any call is a test bug. */
@@ -414,10 +447,10 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
     });
   });
 
-  describe('scalingRatio (#1813)', () => {
+  describe('confirmedScalingRatio (#1813)', () => {
     it('reads a quadratic backtracking regex above the bound', () => {
       // Planted positive: `/a*b/` on a run of `a` retries from every start.
-      const ratio = scalingRatio(
+      const ratio = confirmedScalingRatio(
         (s) => /a*b/.test(s),
         (m) => 'a'.repeat(1500 * m),
       );
@@ -425,7 +458,7 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
     });
 
     it('reads a linear scan below the bound', () => {
-      const ratio = scalingRatio(
+      const ratio = confirmedScalingRatio(
         (s) => /b/.test(s),
         (m) => 'a'.repeat(100_000 * m),
       );
@@ -462,7 +495,7 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
   )(
     '%s redactor stays linear on a long %s run with no match',
     (_who, _run, fn, make) => {
-      expect(scalingRatio(fn, make)).toBeLessThan(MAX_SCALING_RATIO);
+      expect(confirmedScalingRatio(fn, make)).toBeLessThan(MAX_SCALING_RATIO);
     },
   );
 });
