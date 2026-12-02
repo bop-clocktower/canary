@@ -147,8 +147,8 @@ jobs:
         # diff that changed code no coverage rung can reach (a shell hook, #1738)
         # makes pr-check print its `guardian: abstained on unverified code` line
         # naming the files, and gets its own title here so the rate is
-        # countable. Both still exit 0: whether the second should FAIL the
-        # required check is a merge-policy decision, open on #1748.
+        # countable. Both still exit 0: ADR 0049 decided the required check
+        # stays green, and loud, here; its revisit trigger counts that line.
         run: |
           base_args=()
           if [ -n "$BASE_COVERAGE" ]; then
