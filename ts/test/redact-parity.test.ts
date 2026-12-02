@@ -185,6 +185,86 @@ const CASES: Array<[string, string, Env, boolean]> = [
   ['prose about passwords survives', 'the password field is empty', {}, false],
 ];
 
+/**
+ * #1813: complexity is asserted as a ratio, not a wall-clock budget. An
+ * absolute bound measures the runner (370–584ms for the same SHA under CI
+ * coverage); a ratio cancels the runner out. Growing the input 4x reads ~4 for
+ * linear work and ~16 for quadratic, so 8 sits a factor of 2 from each.
+ */
+const GROWTH = 4;
+const MAX_SCALING_RATIO = 8;
+/** Samples per size; the minimum is kept, since GC and preemption only add. */
+const SAMPLES = 7;
+/** Each sample repeats the call until it lasts this long: no sub-ms timing. */
+const MIN_SAMPLE_MS = 4;
+
+function timeMs(run: () => unknown, reps: number): number {
+  const start = process.hrtime.bigint();
+  for (let i = 0; i < reps; i++) run();
+  return Number(process.hrtime.bigint() - start) / 1e6;
+}
+
+/**
+ * Warms `run` up, then returns how many calls make one MIN_SAMPLE_MS sample.
+ * A full sample is spent as warm-up so no timed sample pays for JIT or regex
+ * tier-up: without it, a one-call warm-up read up to 11.25 on a linear shape.
+ */
+function calibrate(run: () => unknown): number {
+  run();
+  let once = Infinity;
+  for (let i = 0; i < 3; i++) once = Math.min(once, timeMs(run, 1));
+  const reps = Math.max(1, Math.ceil(MIN_SAMPLE_MS / Math.max(once, 0.001)));
+  timeMs(run, reps);
+  return reps;
+}
+
+/**
+ * Per-call time at make(GROWTH) over per-call time at make(1), each the
+ * fastest of SAMPLES samples. Each size gets its own repetition count, so
+ * samples at both sizes last about MIN_SAMPLE_MS. With one count for both, a
+ * 4n sample ran 4x longer, so it was preempted more often on a busy CPU and
+ * read high: 3 failures in 9 runs (8.02–9.00) under 10 busy loops.
+ *
+ * Catches a quadratic only when it is at least ~1/3 of the cost at n: with a
+ * share q, the ratio is 4(1 - q) + 16q = 4 + 12q, which passes 8 at q = 1/3.
+ */
+function scalingRatio(
+  fn: (input: string) => unknown,
+  make: (multiplier: number) => string,
+): number {
+  const small = make(1);
+  const large = make(GROWTH);
+  const runSmall = () => fn(small);
+  const runLarge = () => fn(large);
+  const repsSmall = calibrate(runSmall);
+  const repsLarge = calibrate(runLarge);
+  let bestSmall = Infinity;
+  let bestLarge = Infinity;
+  // Interleaved, so slow drift (thermal, a neighbour job) hits both sizes.
+  for (let i = 0; i < SAMPLES; i++) {
+    bestSmall = Math.min(bestSmall, timeMs(runSmall, repsSmall) / repsSmall);
+    bestLarge = Math.min(bestLarge, timeMs(runLarge, repsLarge) / repsLarge);
+  }
+  return bestLarge / bestSmall;
+}
+
+/**
+ * scalingRatio, measured a second time only when the first reading is at or
+ * over the bound; the lower reading is returned. This is a confirmatory
+ * re-measurement inside one assertion, NOT a test retry: noise only adds
+ * time, so one clean reading under the bound is proof the work is linear,
+ * while a real quadratic (~16) reads over the bound both times and still
+ * fails. Nothing is re-run on any other failure.
+ */
+function confirmedScalingRatio(
+  fn: (input: string) => unknown,
+  make: (multiplier: number) => string,
+): number {
+  const first = scalingRatio(fn, make);
+  if (first < MAX_SCALING_RATIO) return first;
+  return Math.min(first, scalingRatio(fn, make));
+}
+
 /** Placeholder while no npm redactor is loaded: any call is a test bug. */
 const UNLOADED: RedactText = () => {
   throw new Error('npm redactor not loaded');
@@ -367,29 +447,55 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
     });
   });
 
-  it('stays linear on long runs with no match', () => {
-    const shapes = [
-      'a'.repeat(8000),
-      'a.'.repeat(4000),
-      '/a'.repeat(4000),
-      // #1741 rules: unterminated starts of every new shape.
-      `x://${'a:'.repeat(4000)}`,
-      'a://'.repeat(2000),
-      'Bearer '.repeat(1200),
-      'password='.repeat(900),
-      `${'-----BEGIN '.repeat(700)}A PRIVATE KEY-----`,
-      `-----BEGIN ${'A '.repeat(4000)}`,
-      'aB1/'.repeat(2000),
-      '\u009B'.repeat(8000),
-      '\u009D'.repeat(8000),
-    ];
-    const start = process.hrtime.bigint();
-    for (let i = 0; i < 20; i++)
-      for (const s of shapes) {
-        redactFailureText(s, {}, '/repo');
-        npmRedactText(s, {});
-      }
-    const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    expect(ms).toBeLessThan(500);
+  describe('confirmedScalingRatio (#1813)', () => {
+    it('reads a quadratic backtracking regex above the bound', () => {
+      // Planted positive: `/a*b/` on a run of `a` retries from every start.
+      const ratio = confirmedScalingRatio(
+        (s) => /a*b/.test(s),
+        (m) => 'a'.repeat(1500 * m),
+      );
+      expect(ratio).toBeGreaterThan(MAX_SCALING_RATIO);
+    });
+
+    it('reads a linear scan below the bound', () => {
+      const ratio = confirmedScalingRatio(
+        (s) => /b/.test(s),
+        (m) => 'a'.repeat(100_000 * m),
+      );
+      expect(ratio).toBeLessThan(MAX_SCALING_RATIO);
+    });
   });
+
+  /** Long runs with no match; `m` scales the run, m = 1 is the base size. */
+  const RUNS: Array<[string, (m: number) => string]> = [
+    ['a', (m) => 'a'.repeat(8000 * m)],
+    ['a.', (m) => 'a.'.repeat(4000 * m)],
+    ['/a', (m) => '/a'.repeat(4000 * m)],
+    // #1741 rules: unterminated starts of every new shape.
+    ['x://a:', (m) => `x://${'a:'.repeat(4000 * m)}`],
+    ['a://', (m) => 'a://'.repeat(2000 * m)],
+    ['Bearer', (m) => 'Bearer '.repeat(1200 * m)],
+    ['password=', (m) => 'password='.repeat(900 * m)],
+    ['BEGIN', (m) => `${'-----BEGIN '.repeat(700 * m)}A PRIVATE KEY-----`],
+    ['BEGIN A', (m) => `-----BEGIN ${'A '.repeat(4000 * m)}`],
+    ['aB1/', (m) => 'aB1/'.repeat(2000 * m)],
+    ['U+009B', (m) => '\u009B'.repeat(8000 * m)],
+    ['U+009D', (m) => '\u009D'.repeat(8000 * m)],
+  ];
+  // Each redactor alone: one side's quadratic would hide behind the other's
+  // larger linear cost if they were timed together.
+  const REDACTORS: Array<[string, (s: string) => string]> = [
+    ['history', (s) => redactFailureText(s, {}, '/repo')],
+    ['npm', (s) => npmRedactText(s, {})],
+  ];
+  it.each(
+    REDACTORS.flatMap(([who, fn]) =>
+      RUNS.map(([run, make]) => [who, run, fn, make] as const),
+    ),
+  )(
+    '%s redactor stays linear on a long %s run with no match',
+    (_who, _run, fn, make) => {
+      expect(confirmedScalingRatio(fn, make)).toBeLessThan(MAX_SCALING_RATIO);
+    },
+  );
 });
