@@ -603,7 +603,7 @@ describe('refresh-arch-baseline.yml consume-label job', () => {
 
 /**
  * #1591: the required checks never really run on a commit pushed with
- * `github.token`. GitHub creates runs for it that end red with zero jobs
+ * `github.token`. GitHub creates runs for it with zero jobs and no check-runs
  * (#1811). The comment tells the PR how to start real ones.
  * `workflow-hygiene.test.ts` pins the job's gate and scope.
  */
@@ -640,10 +640,14 @@ describe('refresh-arch-baseline.yml ci-remedy-comment job', () => {
     const text = readFileSync(body, 'utf8');
     expect(text).toContain(BRANCH);
     expect(text).toMatch(/will \*\*not\*\* really run/);
-    // #1811: the runs GitHub does create end red with zero jobs.
+    // #1811: the runs GitHub does create have zero jobs and no check-runs, so
+    // the required contexts sit at "Expected — waiting"; nothing reads red.
     expect(text).toMatch(/zero jobs/);
+    expect(text).toMatch(/no check-runs/);
+    expect(text).toContain('Expected — waiting');
     expect(text).toMatch(/not a failure of this PR's diff/);
     expect(text).not.toMatch(/starts? no workflow/i);
+    expect(text).not.toMatch(/\breads? red\b|\bred checks?\b/i);
     expect(text).toContain(
       'git commit --allow-empty -m "ci: re-run checks after baseline refresh" && git push',
     );

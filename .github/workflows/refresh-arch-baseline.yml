@@ -10,11 +10,14 @@ name: Refresh Arch Baseline
 # silently; the ratchet stays intact.
 #
 # The refresh commit does NOT really run the PR's required checks (#1591): it
-# is pushed with GITHUB_TOKEN. GitHub does create runs for it (#1811), about
-# ten, the required `validate` and `harness` among them, but each one ends as
-# `failure` with zero jobs. Those zero-job reds are an artifact of the bot push,
+# is pushed with GITHUB_TOKEN. GitHub does create workflow runs for it (#1811),
+# about ten, and each one shows in the Actions list as `failure` with
+# zero jobs. Those runs create no check-runs, so the PR shows a green rollup
+# with the required `validate` and `harness` contexts missing
+# ("Expected — waiting").
+# That missing-context state is the tell; it is an artifact of the bot push,
 # not a failure of the PR's diff. `ci-remedy-comment` says so on the PR. A
-# human push replaces them with real runs, for example
+# human push starts real runs, for example
 #   git commit --allow-empty -m "ci: re-run checks after baseline refresh" && git push
 # or run `gh pr update-branch <N>` when the PR is behind main.
 
@@ -400,12 +403,13 @@ jobs:
             || echo "::warning::could not remove the refresh-baseline label from #$PR_NUMBER; remove it by hand."
 
   # #1591: the commit `push` made does not really run the required checks. For
-  # a push made with `github.token`, GitHub creates the PR's runs but each one
-  # ends as `failure` with zero jobs (#1811), so under strict required checks
-  # the PR reads red and stays BLOCKED for a cause unrelated to its diff. A
-  # token that would trigger them (an App token or a PAT) is exactly what
-  # #1463 took out of this workflow, so the PR
-  # is told what to do instead, and a human push starts the checks.
+  # a push made with `github.token`, GitHub creates workflow runs that end as
+  # `failure` with zero jobs (#1811). They create no check-runs, so the rollup
+  # stays green with the required contexts at "Expected — waiting", and under
+  # strict required checks the PR stays BLOCKED for a cause unrelated to its
+  # diff. A token that would trigger them (an App token or a PAT) is exactly
+  # what #1463 took out of this workflow, so the PR is told what to do
+  # instead, and a human push starts the checks.
   #
   # Its own job for the reason `consume-label` is one: it needs
   # `pull-requests: write`, which `push` must not hold. It needs no checkout.
@@ -431,7 +435,7 @@ jobs:
           {
             printf '%s\n' "The \`refresh-baseline\` label pushed a refreshed arch baseline to \`$BRANCH\` as \`github-actions[bot]\`."
             printf '\n'
-            printf '%s\n' "The required checks will **not** really run on that commit. For a push made with \`GITHUB_TOKEN\`, GitHub creates the runs, but each one ends as \`failure\` with zero jobs. Those red checks are an artifact of the bot push, not a failure of this PR's diff, and the PR stays blocked until a new commit replaces them with real runs."
+            printf '%s\n' "The required checks will **not** really run on that commit. For a push made with \`GITHUB_TOKEN\`, GitHub creates workflow runs that show in the Actions list as \`failure\` with zero jobs. Those runs create no check-runs, so this PR shows a green rollup with its required checks missing (\"Expected — waiting\"). That is an artifact of the bot push, not a failure of this PR's diff, and the PR stays blocked until a new commit starts real runs."
             printf '\n'
             printf '%s\n' "To start real runs, push an empty commit to \`$BRANCH\`:"
             printf '\n'
