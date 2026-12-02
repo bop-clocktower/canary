@@ -238,3 +238,26 @@ and an agent waiting on CI has to know about the remedy or it waits until it
 times out. Under strict required checks that cost recurs on every refresh. This
 decision keeps C as the fallback (Decision, point 7), so its behaviour is still
 what happens when the key is not available.
+
+## Addendum (2026-12-02): the push starts zero-job runs, not no runs
+
+The Context section says GitHub starts no `push` or `pull_request` workflow for
+a push made with `GITHUB_TOKEN`. That is not quite what happens.
+[#1811](https://github.com/bop-clocktower/canary/issues/1811) found that the bot
+commit does start workflow runs, but each one has zero jobs. On bot commit
+`5bd915bd` (PR #1806), GitHub recorded 11 workflow runs and only 4 check-runs,
+all of them CodeQL and all green.
+
+The consequence for this decision is unchanged: the required checks still never
+run on the refreshed head, and the PR still needs a second push. What changes is
+how that state looks. Zero-job runs create no check-runs, so the PR does not
+read red. Its status rollup reads green, and each required context sits at
+"Expected — waiting". An agent that looks for a red check to tell that a refresh
+needs the second push will not find one. The waiting contexts are the sign.
+
+PR [#1825](https://github.com/bop-clocktower/canary/pull/1825) corrected the
+same claim in the workflow header, the `ci-remedy-comment` job and its posted
+text, and `AGENTS.md`. `ts/test/workflow-hygiene.test.ts` guards those passages.
+This record is left as accepted. The addendum corrects one fact in its Context
+and does not change the Decision. The fact rests on one observed bot commit so
+far.
