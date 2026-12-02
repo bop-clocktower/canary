@@ -1100,6 +1100,61 @@ last_manual_edit: 2026-12-02T00:10:33.000Z
 - **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1800
 
+### ci(refresh-arch-baseline): decide how the refresh commit should start the required checks
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Build ADR 0047: the refresh-arch-baseline `push` job pushes the refresh commit with a per-run GitHub App installation token so the required checks start on the refreshed head without a second human push; the #1615 remedy comment stays as the fallback. Build tracker since adr-fleet fc1201 moved the route from adr to roadmap. Intake fc1202b.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1616
+
+### supply-chain audit: pin npm config so a .npmrc or missing manifest cannot read as a false 0
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** scripts/supply_chain_audit.mjs runs `npm audit` under ambient npm config, so `offline=true` in a .npmrc (or a missing manifest) yields a "measured" 0 in the security ledger's supply-chain line. Pin the npm config the audit runs under and treat an unreadable manifest as not measured. Rerouted from security to roadmap on 2026-11-25. Intake fc1202b.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1567
+
+### security ledger: supply-chain line does not say Python dependencies are unaudited
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** The security ledger's supply-chain line covers npm lockfiles only (requirements-dev.txt is not a lockfile), but reads as covering the whole supply chain. Either audit Python too or have the line name what it covered. Rerouted from security to roadmap on 2026-11-25. Intake fc1202b.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1555
+
+### chore(plugin): agents/skills/canary:*.md slash-command files are loaded by nothing
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** agents/skills/canary:generate.md, canary:init.md and canary:migrate.md are flat files that neither the plugin's commands/ scan nor the claude-code skills path loads since #1204, so they are dead. Delete or relocate them so the plugin surface matches what loads. Rerouted from cleanup to roadmap on 2026-12-01. Intake fc1202b.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1217
+
+### chore(harness): harness skill appends to .harness/learnings.md must wrap at 80 columns once docs-lint covers the file
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** Since #1815 the required docs-lint check runs MD013 on .harness/learnings.md, but harness skills append each learning as one unwrapped bullet, so the next long append turns docs-lint red on an unrelated PR. Build the canary-side guard (rewrap only newly appended lines before commit, with a test), the human's pick at the fc1202b CONFIRM gate; making the upstream harness writer wrap is out of this row's scope. Intake fc1202b.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1820
+
 ## Engine and Platform
 
 ## Product Surface Gaps
