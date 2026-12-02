@@ -33,40 +33,28 @@ function git(args, input) {
   });
 }
 
-function main(argv) {
+/** `--file <path>`, else the repo's learnings file. */
+function targetFile(argv) {
   const flag = argv.indexOf('--file');
-  const file =
-    flag === -1 || flag === argv.length - 1
-      ? '.harness/learnings.md'
-      : argv[flag + 1];
+  return flag === -1 || flag === argv.length - 1
+    ? '.harness/learnings.md'
+    : argv[flag + 1];
+}
 
-  const staged = git([
-    'diff',
-    '--cached',
-    '--name-only',
-    '--diff-filter=AM',
-    '--',
-    file,
-  ]);
-  if (staged.trim() === '') {
-    process.stdout.write(`${TAG} ${file} is not staged — nothing checked\n`);
-    return 0;
-  }
-
-  const before = git(['show', `:${file}`]);
-  let head = '';
+/** The file's HEAD content; '' when it has none (new file, first commit). */
+function headContent(file) {
   try {
-    head = git(['show', `HEAD:${file}`]);
+    return git(['show', `HEAD:${file}`]);
   } catch {
-    // No HEAD version (a new file or the first commit): every line is new.
+    return '';
   }
+}
 
-  const { text, wrapped } = rewrapNewLines(before, head);
-  if (wrapped === 0) {
-    process.stdout.write(`${TAG} ${file}: no new line past 80 columns\n`);
-    return 0;
-  }
-
+/**
+ * Stage `text` as `file`'s content without touching other hunks, then mirror
+ * it to the working tree only when that still held exactly `before`.
+ */
+function writeBack(file, before, text, wrapped) {
   const [mode] = git(['ls-files', '--stage', '--', file]).split(' ');
   const sha = git(['hash-object', '-w', '--stdin'], text).trim();
   git(['update-index', '--cacheinfo', `${mode},${sha},${file}`]);
@@ -80,12 +68,29 @@ function main(argv) {
   if (worktree === before) {
     writeFileSync(file, text);
     process.stdout.write(`${TAG} ${file}: rewrapped ${wrapped} new line(s)\n`);
-  } else {
-    process.stdout.write(
-      `${TAG} ${file}: rewrapped ${wrapped} new line(s) in the index only; ` +
-        'the working tree has unstaged edits and was left as is\n',
-    );
+    return;
   }
+  process.stdout.write(
+    `${TAG} ${file}: rewrapped ${wrapped} new line(s) in the index only; ` +
+      'the working tree has unstaged edits and was left as is\n',
+  );
+}
+
+function main(argv) {
+  const file = targetFile(argv);
+  const staged = git(['diff', '--cached', '--name-only', '--diff-filter=AM']);
+  if (!staged.split('\n').includes(file)) {
+    process.stdout.write(`${TAG} ${file} is not staged — nothing checked\n`);
+    return 0;
+  }
+
+  const before = git(['show', `:${file}`]);
+  const { text, wrapped } = rewrapNewLines(before, headContent(file));
+  if (wrapped === 0) {
+    process.stdout.write(`${TAG} ${file}: no new line past 80 columns\n`);
+    return 0;
+  }
+  writeBack(file, before, text, wrapped);
   return 0;
 }
 
