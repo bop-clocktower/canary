@@ -10,9 +10,20 @@
 //   2  usage error, or a baseline file that is missing, unreadable or malformed
 //   3  the scan checked zero items -- an abstention, never a pass (#508)
 //
+// ## Key base (#1801)
+//
+// A finding's `file` key is relative to the git top-level of the baseline
+// file, or to the baseline file's own directory outside a repository -- never
+// to the caller's cwd, or a baseline written from the repo root would read as
+// all-NEW plus all-FIXED from a workspace script run inside a package. A
+// baseline written from the root keeps exactly the keys it had. Only the key
+// moves: a NEW line prints the path as the scanner reported it.
+//
 // Standard library only, every Node global imported (lib-portability.test.ts).
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 
 import {
   buildBaseline,
@@ -89,6 +100,44 @@ function loadBaseline(file, tool, optional) {
   return parsed;
 }
 
+/** Resolve symlinks (macOS `/var` vs `/private/var`) when the path exists. */
+function real(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
+/** The directory every `file` key in `file` is relative to (#1801). */
+function keyRoot(file) {
+  const dir = path.dirname(path.resolve(file));
+  try {
+    const top = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd: dir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return real(top || dir);
+  } catch {
+    return real(dir);
+  }
+}
+
+/** Key each raw finding against `root`; remember how each file was reported. */
+function keyFindings(findings, root) {
+  const shown = new Map();
+  const identities = findings.map((f) => {
+    const id = identityOf(
+      { ...f, file: real(path.resolve(String(f.file))) },
+      root,
+    );
+    shown.set(id.file, String(f.file));
+    return id;
+  });
+  return { identities, shown };
+}
+
 function verdictFor(mode, existing, cmp, checked, allowGrowth) {
   if (checked === 0) return { verdict: 'abstained', exitCode: EXIT_ABSTAINED };
   if (mode === 'compare') {
@@ -106,24 +155,26 @@ function verdictFor(mode, existing, cmp, checked, allowGrowth) {
  * Run the baseline contract for one scan.
  *
  * `opts` carries the parsed flags `{baseline, updateBaseline, allowGrowth}`,
- * `checked` the scan's denominator, `identities` one entry per finding (from
- * {@link identityOf}). Reads and, in update mode, writes the baseline file.
- * The result's `exitCode` is the command's exit code.
+ * `checked` the scan's denominator, `findings` one raw `{file, rule, anchor}`
+ * per finding, keyed here with {@link identityOf} against {@link keyRoot}.
+ * Reads and, in update mode, writes the baseline file. The result's
+ * `exitCode` is the command's exit code.
  */
-function runBaseline({ tool, opts, checked, identities }) {
+function runBaseline({ tool, opts, checked, findings }) {
   const mode = opts.updateBaseline ? 'update' : 'compare';
   const file = opts.updateBaseline || opts.baseline;
   const loaded = loadBaseline(file, tool, mode === 'update');
   if (loaded.error) {
     return { mode, file, exitCode: EXIT_USAGE, error: loaded.error };
   }
+  const { identities, shown } = keyFindings(findings, keyRoot(file));
   const existing = loaded.baseline;
   const cmp = compareBaseline(existing ?? buildBaseline(tool, []), identities);
   const v = verdictFor(mode, existing, cmp, checked, opts.allowGrowth);
   if (v.verdict === 'written') {
     fs.writeFileSync(file, serializeBaseline(buildBaseline(tool, identities)));
   }
-  return { mode, file, ...v, checked, cmp, initial: !existing };
+  return { mode, file, ...v, checked, cmp, initial: !existing, shown };
 }
 
 /** The JSON block a CLI adds to its payload as `baseline`. */
@@ -141,10 +192,12 @@ export function baselineJson(r) {
   };
 }
 
-function listLines(label, entries) {
-  const lines = entries
-    .slice(0, TEXT_LIST_LIMIT)
-    .map((e) => `  ${label}  ${e.file}  ${e.rule}  ${e.anchor} (x${e.count})`);
+/** Report lines; `shown` maps a key back to the path the scanner reported. */
+function listLines(label, entries, shown = new Map()) {
+  const lines = entries.slice(0, TEXT_LIST_LIMIT).map((e) => {
+    const file = shown.get(e.file) ?? e.file;
+    return `  ${label}  ${file}  ${e.rule}  ${e.anchor} (x${e.count})`;
+  });
   const more = entries.length - TEXT_LIST_LIMIT;
   if (more > 0) lines.push(`  ... and ${more} more (--json lists all)`);
   return lines;
@@ -176,7 +229,7 @@ function renderBaselineText(r) {
   const showNew = !(r.verdict === 'written' && r.initial);
   const lines = [
     head,
-    ...(showNew ? listLines('NEW  ', cmp.new) : []),
+    ...(showNew ? listLines('NEW  ', cmp.new, r.shown) : []),
     ...listLines('FIXED', cmp.fixed),
     VERDICT_LINE[r.verdict](r),
   ];
@@ -195,9 +248,11 @@ export function skillBaseline(tool, opts, result) {
     tool,
     opts,
     checked: result.filesScanned,
-    identities: result.findings.map((f) =>
-      identityOf({ file: f.file, rule: f.ruleId, anchor: f.snippet }),
-    ),
+    findings: result.findings.map((f) => ({
+      file: f.file,
+      rule: f.ruleId,
+      anchor: f.snippet,
+    })),
   });
 }
 

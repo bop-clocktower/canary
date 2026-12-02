@@ -1,0 +1,16 @@
+{
+  "issues": [1801],
+  "route": "bug",
+  "stages": ["debugging"],
+  "reproducingTest": "agents/skills/test/scan-baseline.test.ts::baseline keys do not depend on the caller cwd (#1801) > reads a root-written baseline from a package directory",
+  "closingKeyword": "Closes",
+  "assumptions": [
+    "F1=a (human-confirmed): the baseline file key is relative to the git top-level of the baseline file's directory, falling back to the baseline file's directory outside a repository; a baseline written from the repo root keeps identical keys.",
+    "F2=a (human-confirmed): NEW report lines print the path as the scanner reported it; FIXED lines print the stored key (no scanner path exists for a vanished finding); JSON entries stay keys so they match the baseline file.",
+    "git is located from the baseline file's directory, not the caller's cwd, so a run from outside the repository (issue's third case) still resolves the repo.",
+    "Spawning git with cwd set to the baseline/scan directory follows the repo's existing convention (order-cli.ts, git-signals.ts, test-file-key.ts) and has the same shape as open security issue #1729 (CWE-427, a git.exe in a scanned directory on Windows); this change does not address #1729.",
+    "The git helper is core-local in ts/src/core/scan-baseline-run.ts: core must not import from ts/src/history (layer rule, and history is at its LOC ceiling). No new exports were added."
+  ],
+  "run": "fc1202b",
+  "fleet": "roadmap-fleet"
+}
