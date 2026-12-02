@@ -457,9 +457,9 @@ describe('#1463 refresh-arch-baseline.yml runs no registry or PR-head code under
 });
 
 /**
- * #1591. `push` commits with `github.token`, and GitHub starts no `push` or
- * `pull_request` workflow for a commit pushed with that token. The required
- * checks never run on the refreshed head, so the PR stays BLOCKED. The
+ * #1591. `push` commits with `github.token`, and the required checks never
+ * really run on that commit: GitHub creates its runs, but each ends red with
+ * zero jobs (#1811), so the PR stays BLOCKED. The
  * least-privilege token model stays (no App token, no PAT), so the PR is told
  * what to do instead: a comment from a job that holds `pull-requests: write`,
  * not from `push`, and only when `push` really pushed. It must not post on the
@@ -505,6 +505,69 @@ describe('#1591 refresh-arch-baseline.yml tells the PR how to re-run its require
     expect(script).toContain('git commit --allow-empty');
     expect(script).toContain('ci: re-run checks after baseline refresh');
     expect(script).toContain('gh pr update-branch');
+  });
+});
+
+/**
+ * #1811. The #1591 text said the `GITHUB_TOKEN` push "starts no workflow". It
+ * does start runs: on PR #1806 the bot commit 5bd915bd got ten, run
+ * 46710492341 among them, each `failure` with `jobs total_count: 0`, including
+ * the required `validate` and `harness` checks. A reader told to expect silence
+ * sees a wall of red instead and goes looking for a fault in the diff. The
+ * workflow's header, the `ci-remedy-comment` job comment, the comment it posts,
+ * and AGENTS.md must name those zero-job reds as an artifact of the bot push
+ * that a human push replaces, and must not repeat the old claim.
+ */
+describe('#1811 refresh-baseline docs warn about the zero-job red runs', () => {
+  const ZERO_JOB = /zero[- ]jobs?\b/i;
+  const OLD_CLAIM = /starts? no workflow/i;
+  const raw = readFileSync(
+    join(WORKFLOW_DIR, 'refresh-arch-baseline.yml'),
+    'utf-8',
+  );
+  const header = raw.slice(0, raw.indexOf('\non:'));
+  const jobStart = raw.indexOf('\n  ci-remedy-comment:');
+  const jobComment = raw.slice(raw.lastIndexOf('\n\n', jobStart), jobStart);
+  const remedyScript = (
+    workflow('refresh-arch-baseline.yml').jobs?.['ci-remedy-comment']?.steps ??
+    []
+  )
+    .map((s) => s.run ?? '')
+    .join('\n');
+  const agents = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf-8');
+  const agentsStart = agents.indexOf("The label's refresh commit");
+  const agentsEntry = agents.slice(
+    agentsStart,
+    agents.indexOf('\n\n**', agentsStart),
+  );
+
+  it('finds every passage it guards', () => {
+    expect(header).toMatch(/refresh commit/i);
+    expect(jobComment).toMatch(/#1591/);
+    expect(remedyScript).toMatch(/\bgh pr comment\b/);
+    expect(agentsStart).toBeGreaterThan(-1);
+  });
+
+  it('never claims the bot push starts no workflow', () => {
+    expect(raw).not.toMatch(OLD_CLAIM);
+    expect(agentsEntry).not.toMatch(OLD_CLAIM);
+  });
+
+  it('the workflow header warns about zero-job red runs', () => {
+    expect(header).toMatch(ZERO_JOB);
+  });
+
+  it('the ci-remedy-comment job comment warns about zero-job red runs', () => {
+    expect(jobComment).toMatch(ZERO_JOB);
+  });
+
+  it('the posted remedy warns about zero-job reds and calls them no fault of the diff', () => {
+    expect(remedyScript).toMatch(ZERO_JOB);
+    expect(remedyScript).toMatch(/not a failure of/i);
+  });
+
+  it('AGENTS.md warns about zero-job red runs', () => {
+    expect(agentsEntry).toMatch(ZERO_JOB);
   });
 });
 

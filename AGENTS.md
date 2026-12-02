@@ -1062,11 +1062,15 @@ soon as the gap outgrows the tolerance, so this cannot silently recur.
   config, or would have to invent a value; only **0** means something was
   written.
 
-- **The label's refresh commit does not re-run the required checks (#1591).**
-  The workflow pushes it as `github-actions[bot]` with `GITHUB_TOKEN`, and
-  GitHub starts no workflow for that push. The PR stays BLOCKED on the commit
-  before it. The workflow comments on the PR to say so. To start the checks,
-  push a commit yourself:
+- **The label's refresh commit does not really run the required checks
+  (#1591).** The workflow pushes it as `github-actions[bot]` with
+  `GITHUB_TOKEN`. GitHub does create runs for that push (#1811), about ten, the
+  required `validate` and `harness` among them, but each one ends as `failure`
+  with zero jobs. Those zero-job reds are an artifact of the bot push, not a
+  failure of the PR's diff; rule them out by `jobs total_count: 0` and a
+  `github-actions[bot]` actor. The PR stays BLOCKED until a human push replaces
+  them with real runs. The workflow comments on the PR to say so. To start real
+  runs, push a commit yourself:
 
   ```bash
   git pull --ff-only
@@ -1074,7 +1078,7 @@ soon as the gap outgrows the tolerance, so this cannot silently recur.
   ```
 
   If the PR is behind `main`, `gh pr update-branch <N>` starts them too. An
-  agent waiting on CI for the refreshed head waits forever otherwise.
+  agent reading CI on the refreshed head otherwise sees only the zero-job reds.
 
 **`baselines.json` is the FLOOR; the highest allowance is the effective CEILING
 (#736).** Nothing in the tooling says this, and not knowing it has now cost two
