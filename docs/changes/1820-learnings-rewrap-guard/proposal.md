@@ -81,8 +81,11 @@ the red check, not before. Rejected.
 
 ### Entry points
 
-New script `scripts/learnings_rewrap.mjs` and library
-`scripts/lib/learnings-wrap.mjs`, called from `.githooks/pre-commit`.
+New script
+[`scripts/learnings_rewrap.mjs`](../../../scripts/learnings_rewrap.mjs) and
+library
+[`scripts/lib/learnings-wrap.mjs`](../../../scripts/lib/learnings-wrap.mjs),
+called from `.githooks/pre-commit`.
 
 ### Registrations required
 

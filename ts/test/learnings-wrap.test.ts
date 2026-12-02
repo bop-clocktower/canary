@@ -113,6 +113,9 @@ describe('rewrapNewLines (#1820)', () => {
       for (const line of text.slice(HISTORY.length).split('\n').slice(1)) {
         expect(line).not.toMatch(/^\s*(?:[-*+>]|#+|\d+[.)])(?:\s|$)/);
       }
+      // Carrying a word down, not overflowing the marker onto the row above,
+      // is what keeps this MD013-clean.
+      expect(longest(text)).toBeLessThanOrEqual(80);
     }
   });
 
