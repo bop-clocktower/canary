@@ -20,11 +20,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { EXIT_ABSTAINED } from '../src/core/gate-result.js';
 import { runBaseline } from '../src/core/scan-baseline-run.js';
 import * as engine from '../src/core/scan-baseline.js';
 
@@ -195,4 +196,90 @@ describe('scan-baseline-run: engine port vs skills lib keying', () => {
       rmSync(outside, { recursive: true, force: true });
     }
   });
+});
+
+// The key root may be reached through a symlink (a linked checkout; macOS
+// /var vs /private/var). A finding under the root's REAL path is keyed against
+// that real path; anything else is keyed against the root as given. The real
+// repo sits deeper than the link, so keying against the wrong base yields a
+// different key -- when root and realRoot coincide every choice looks alike.
+describe('scan-baseline-run: a symlinked key root', () => {
+  let tmp = '';
+  let link = '';
+  let repo = '';
+  beforeEach(() => {
+    tmp = realpathSync(mkdtempSync(join(tmpdir(), 'bl-root-')));
+    repo = join(tmp, 'deep', 'er', 'repo');
+    link = join(tmp, 'link');
+    mkdirSync(join(repo, '.git'), { recursive: true });
+    mkdirSync(join(repo, '.canary'));
+    symlinkSync(repo, link, 'junction');
+  });
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const keyOf = (file: string): string => {
+    const bl = join(link, '.canary', 'bl.json');
+    const r = runBaseline('t', { updateBaseline: bl }, 1, [
+      { file, rule: 'R', anchor: 'x' },
+    ]);
+    expect(r?.verdict).toBe('written');
+    return r!.cmp!.new.map((e) => e.file)[0]!;
+  };
+
+  it.each([
+    ['the root as given', () => join(link, 'tests', 'a.ts'), 'tests/a.ts'],
+    ['the real root', () => join(repo, 'tests', 'a.ts'), 'tests/a.ts'],
+    ['a dot-dot-named file', () => join(repo, '..weird.ts'), '..weird.ts'],
+  ])('keys a finding under %s root-relative', (_n, file, key) => {
+    expect(keyOf(file())).toBe(key);
+  });
+
+  it.each([
+    [
+      'a sibling tree',
+      () => join(tmp, 'elsewhere', 'x.ts'),
+      '../elsewhere/x.ts',
+    ],
+    [
+      'a name-prefixed sibling of the real root',
+      () => join(tmp, 'deep', 'er', 'repo-other', 'x.ts'),
+      '../deep/er/repo-other/x.ts',
+    ],
+    [
+      'the parent of the real root',
+      () => join(tmp, 'deep', 'er'),
+      '../deep/er',
+    ],
+    ['the real root itself', () => repo, '../deep/er/repo'],
+  ])('keys %s against the root as given, not the real root', (_n, f, key) => {
+    expect(keyOf(f())).toBe(key);
+  });
+
+  it('keys a finding in a different absolute tree against the root', () => {
+    const other = realpathSync(mkdtempSync(join(tmpdir(), 'bl-other-')));
+    try {
+      const key = keyOf(join(other, 'x.ts'));
+      expect(key).toBe(`../../${basename(other)}/x.ts`);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
+  });
+});
+
+// A key root that does not exist cannot be realpath'd; it is used as given.
+// Only an abstaining update run reaches this: with findings to write, the
+// write itself would fail on the missing directory.
+it('scan-baseline-run: keys against a key root that does not exist', () => {
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'bl-gone-')));
+  try {
+    const bl = join(tmp, 'missing', 'dir', 'bl.json');
+    const outside = join(tmp, 'elsewhere', 'x.ts');
+    const r = runBaseline('t', { updateBaseline: bl }, 0, [
+      { file: outside, rule: 'R', anchor: 'x' },
+    ]);
+    expect(r?.exitCode).toBe(EXIT_ABSTAINED);
+    expect(r?.cmp?.new.map((e) => e.file)).toEqual(['../../elsewhere/x.ts']);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
