@@ -83,6 +83,35 @@ describe('retired install and ledger commands on live surfaces', () => {
   });
 });
 
+// #1803: `--recommend-only` left with `generate` in v3 (ADR 0004); the
+// keyless replacement is `canary recommend`.
+const RECOMMEND_ONLY_LINE = 'Dry-run with `--recommend-only` first.\n';
+
+describe('the removed --recommend-only flag on live surfaces', () => {
+  it.each([
+    ['AGENTS.md', RECOMMEND_ONLY_LINE],
+    ['docs/wiki/Harness-Engineering-Integration.md', RECOMMEND_ONLY_LINE],
+  ])('flags %s', (rel, body) => {
+    const { status, out } = scan(rel, body);
+    expect(status).toBe(1);
+    expect(out).toContain(rel);
+    expect(out).toContain('canary recommend');
+  });
+
+  it('passes the current command', () => {
+    const body = 'Run `canary recommend "smoke test"` first.\n';
+    expect(scan('AGENTS.md', body).status).toBe(0);
+  });
+
+  it.each([
+    ['docs/knowledge/decisions/0004-remove-keyed-paths-at-v3.md'],
+    ['docs/specs/cli-deprecation.md'],
+    ['CHANGELOG.md'],
+  ])('does not flag the historical record in %s', (rel) => {
+    expect(scan(rel, RECOMMEND_ONLY_LINE).status).toBe(0);
+  });
+});
+
 describe('historical surfaces keep the text they had at the time', () => {
   it.each([
     ['docs/plans/2026-06-21-plan.md', PIPX_LINE],
