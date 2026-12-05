@@ -85,6 +85,19 @@ under the project's former name) are documented in the
   check now names the file explicitly, because its `**/*.md` glob skips
   dot-directories and never linted it. Future appends must wrap at 80.
 
+### Removed
+
+- **`/canary:generate`, `/canary:init` and `/canary:migrate` are gone from
+  `canary skills list` and `canary skills run` (#1217).** The Claude Code plugin
+  never loaded the flat `agents/skills/canary:*.md` files, but the CLI's skill
+  registry read every flat `agents/skills/*.md` as a bundled skill, so
+  `canary skills list` advertised three names no plugin surface backed. The
+  files and the flat tier that read them are removed, and
+  `canary skills run canary:init` now exits 1 as an unknown skill. For test
+  generation use the `canary-generate-test` skill (`/canary-write-test`); for
+  the other two use the `/canary-init` and `/canary-migrate` commands
+  (`commands/canary-init.md`, `commands/canary-migrate.md`).
+
 ### Security
 
 - **canary-ivy hardening parity (#1780).** Markdown output now defangs GFM
