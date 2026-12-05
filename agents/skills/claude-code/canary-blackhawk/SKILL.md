@@ -238,8 +238,10 @@ canary skills run canary-blackhawk -- tests \
 - **Identity** is `(file, rule, anchor)`, never the line number. The anchor is
   the offending source line with whitespace runs collapsed, so adding an import
   above a finding or re-indenting it keeps it baselined. Paths are stored
-  relative to the working directory, so run from the same place (normally the
-  repo root) every time.
+  relative to the git top-level of the baseline file (its own directory outside
+  a repository), so the same baseline reads the same from the repo root, a
+  package directory or a workspace script. Report lines print a path as the
+  scanner reported it.
 - **Duplicates count.** Identical identities form a multiset: a file holding one
   baselined line that gains a second copy has one new finding.
 - **Fixed findings never fail.** They are reported as shrinkage; run
