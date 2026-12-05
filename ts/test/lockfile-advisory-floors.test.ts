@@ -44,11 +44,14 @@ describe('lockfile advisory floors', () => {
     expect(atLeast('11.0.10', '11.0.9')).toBe(true);
   });
 
-  it('resolves every minimatch at or above 11.0.1 (GHSA-g3hv-75wg-m249, #1707)', () => {
+  // 11.0.1 cleared GHSA-g3hv-75wg-m249 (#1707). 11.0.7 clears
+  // GHSA-cf2h-pxjq-68xw and 11.0.8 clears GHSA-c859-jr93-m5j4 (#1810), which
+  // has no 10.x backport, so the floor is 11.0.8.
+  it('resolves every minimatch at or above 11.0.8 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, #1810)', () => {
     const found = resolved(lock.packages, 'minimatch');
     // A zero denominator would pass vacuously; Stryker always pulls minimatch.
     expect(found.length).toBeGreaterThan(0);
-    const below = found.filter(([, v]) => !atLeast(v, '11.0.1'));
+    const below = found.filter(([, v]) => !atLeast(v, '11.0.8'));
     expect(below).toEqual([]);
   });
 
