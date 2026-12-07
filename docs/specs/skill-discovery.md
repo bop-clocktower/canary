@@ -69,11 +69,11 @@ overlay repositories to extend Canary's behavior with zero application code.
 
 ## Background
 
-Canary ships bundled skills (slash commands, harness-prescriptive agents) that
-live inside the `canary-test-ai-agent` repository. Teams who need
-company-specific test generation workflows — custom frameworks, internal
-conventions, house-style assertions — should not fork Canary. Instead they place
-skill files in a well-known directory and Canary discovers them at runtime.
+Canary ships bundled skills (harness-prescriptive agents) that live inside the
+`canary-test-ai-agent` repository. Teams who need company-specific test
+generation workflows — custom frameworks, internal conventions, house-style
+assertions — should not fork Canary. Instead they place skill files in a
+well-known directory and Canary discovers them at runtime.
 
 This mirrors the engine ↔ company-overlay relationship (e.g. an `engine` repo
 and a separate `company-overlay` repo): the engine is separate from the overlay.
@@ -275,12 +275,17 @@ that reads like a run that found nothing.
 
 ## Bundled Skills
 
-Canary ships two layers of bundled skills:
+Canary ships one layer of bundled skills:
 
-| Location                                    | Format           | Purpose                                                        |
-| ------------------------------------------- | ---------------- | -------------------------------------------------------------- |
-| `agents/skills/canary:*.md`                 | Flat `.md`       | Claude Code slash commands (`/canary:init`, `/canary:migrate`) |
-| `agents/skills/claude-code/<name>/SKILL.md` | Nested directory | Prescriptive harness skills invoked by harness agents          |
+| Location                                    | Format           | Purpose                                               |
+| ------------------------------------------- | ---------------- | ----------------------------------------------------- |
+| `agents/skills/claude-code/<name>/SKILL.md` | Nested directory | Prescriptive harness skills invoked by harness agents |
+
+A flat `agents/skills/*.md` file is not a skill. The flat slash-command tier
+(`/canary:generate`, `/canary:init`, `/canary:migrate`) was retired in #1217:
+the plugin never loaded those files, and discovery no longer reads them. Use the
+`canary-generate-test` skill (`/canary-write-test`) and the `/canary-init` and
+`/canary-migrate` commands (`commands/*.md`) instead.
 
 The bundled root is resolved **relative to the engine's own compiled location**,
 three directories above its `core/` module — never relative to the working
@@ -344,7 +349,7 @@ Canary discovers skills from four tiers, lowest to highest priority:
 
 | Tier        | Location                                       | Source label | Notes                                                                        |
 | ----------- | ---------------------------------------------- | ------------ | ---------------------------------------------------------------------------- |
-| **Bundled** | Shipped with the canary package                | `bundled`    | Slash commands + harness prescriptive skills                                 |
+| **Bundled** | Shipped with the canary package                | `bundled`    | Harness prescriptive skills                                                  |
 | **Overlay** | `~/.canary/overlays/<overlay>/.canary/skills/` | `overlay`    | Tracked overlays added via `canary overlay add`; each overlay is a git clone |
 | **Global**  | `~/.canary/skills/`                            | `global`     | Available in every session; install here for Claude web extension use        |
 | **Local**   | `.canary/skills/` walking up to git root       | `local`      | Project- or repo-specific; highest priority                                  |
@@ -377,9 +382,6 @@ extension or a scratch directory.
    overrides an earlier one of the same skill name.
 4. Among multiple `.canary/skills/` directories found while walking to the git
    root, the one closest to CWD wins (most-specific wins).
-5. Among bundled skills, slash-command skills (`canary:*.md`) take precedence
-   over harness prescriptive skills with the same name (the slash-command format
-   is the primary Claude Code extension point).
 
 Full precedence, lowest to highest: **bundled < overlay < global < local**.
 
@@ -407,8 +409,6 @@ a glance:
 Bundled skills:
   /canary-add-framework  Add a new testing framework to Canary's registry end-to-end.
   /canary-write-test     Generate a framework-appropriate test from a natural-language requirement.
-  /canary:init           Scaffold a test suite for the active project.
-  /canary:migrate        Migrate a harness-scaffolded test suite to Canary's layout.
 
 Overlay skills (example-org-example-overlay — override bundled):
   /example-api-test      Generate API contract tests for the example service.
