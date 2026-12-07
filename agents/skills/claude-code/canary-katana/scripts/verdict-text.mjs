@@ -61,8 +61,9 @@ const escapeCodePoint = (c) => {
  * separator is shown as a visible escape, never stripped, so the operator
  * still sees the path was odd. Ported from ts/src/critical-areas/show-path.ts
  * (skills stay self-contained), without its quoting: this escapes whole lines.
+ * Exported for the `--check` text path (#1808), so katana keeps one escaper.
  */
-const visible = (line) =>
+export const visible = (line) =>
   line.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, escapeCodePoint);
 
 const atStakeCount = (verdict) =>

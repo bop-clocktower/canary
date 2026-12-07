@@ -133,3 +133,29 @@ tracked in issue #843.
   the same for branch protection. The real fork PR will confirm this.
 - Only the leak job moves. The other `docs-lint.yml` jobs stay on
   `pull_request`, because they need no secrets.
+
+## Addendum (2026-12-07): the trigger now depends on a repo Actions policy
+
+On 2026-12-02 GitHub began enforcing a default policy that blocks
+`pull_request_target` in public repositories that have no applicable Actions
+event policy. This repository had none. From 2026-12-03T12:13:31Z, every
+`pull_request_target` run of `leak-gate.yml` ended in `startup_failure` with
+zero jobs. The required context never reported, and all 14 open PRs were blocked
+([#1840](https://github.com/bop-clocktower/canary/issues/1840)). `push` runs of
+the same file on main stayed green, and no workflow file had changed. The run
+page annotation named the cause: "GitHub restricts `pull_request_target` on
+public repositories by default. To allow the event trigger, configure an Actions
+policy." Action SHA pinning was ruled out, because every `uses:` was already
+pinned and every `pull_request` workflow ran green with the same pins.
+
+The fix is repository Actions policy 25882 (Settings > Actions > Policies). It
+is `active`, scoped by `workflow_path` to `.github/workflows/leak-gate.yml`, and
+allows the events `pull_request_target` and `push`. The other workflows keep the
+platform default. A close and reopen of PR 1829 then produced run 47878575511,
+`pull_request_target`, conclusion `success`.
+
+The Decision is unchanged. What changes is that it now rests on a repository
+setting that no file here can express. The `leak-gate.yml` header records the
+dependency, and `ts/test/leak-gate-workflow.test.ts` checks that the header
+does. That test reads the comment, not the live policy. If PR runs of this
+workflow fail at startup again, check the policy first.
