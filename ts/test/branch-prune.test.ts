@@ -37,6 +37,7 @@ import {
   buildGitTemplate,
   copyGitTemplate,
   removeGitFixture,
+  useQuietFixtureGit,
 } from './git-fixture-testkit.js';
 import { runCapture } from './subprocess-testkit.js';
 
@@ -122,6 +123,9 @@ function localRefs(): string[] {
  * origin and clone; only the clone's absolute origin URL needs re-pointing.
  */
 let template: string;
+
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
 
 beforeAll(() => {
   template = buildGitTemplate('branch-prune-tpl-', (dir) => {

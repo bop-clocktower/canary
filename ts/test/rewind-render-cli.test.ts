@@ -41,6 +41,7 @@ import {
   buildGitTemplate,
   copyGitTemplate,
   removeGitFixture,
+  useQuietFixtureGit,
 } from './git-fixture-testkit.js';
 
 const HOST = { node: 'v22.23.2', os: 'linux', arch: 'x64' };
@@ -80,6 +81,9 @@ const BARE_GREEN: RunRecord = {
 };
 
 const text = (r: RewindReport): string[] => renderRewind(r, false).split('\n');
+
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
 
 describe('renderRewind: text result line', () => {
   it.each([

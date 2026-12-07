@@ -28,6 +28,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  useQuietFixtureGit,
+  writeQuietGitConfig,
+} from './git-fixture-testkit.js';
 import { REPO_ROOT } from './required-checks-testkit.js';
 
 interface Step {
@@ -161,6 +165,9 @@ describe.each(CASES)('$file hands its output to a separate push job', (c) => {
   });
 });
 
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
+
 describe('harness-security.yml ledger job', () => {
   const c = CASES[0]!;
 
@@ -198,6 +205,8 @@ describe.each(CASES)('$file push job, run against a real remote', (c) => {
   /** A clone of a bare origin with the pushed paths committed on main. */
   function setup(): { work: string; origin: string; src: string } {
     dir = mkdtempSync(join(tmpdir(), 'ledger-push-'));
+    // The steps run with HOME=dir, so this is their global config (#1852, #1802).
+    writeQuietGitConfig(join(dir, '.gitconfig'));
     const origin = join(dir, 'origin.git');
     const work = join(dir, 'work');
     const src = join(dir, 'runner-temp', c.artifact);

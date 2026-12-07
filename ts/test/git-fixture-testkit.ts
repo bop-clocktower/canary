@@ -25,9 +25,67 @@
  * Its own tests live in `git-fixture-testkit.test.ts`.
  */
 
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { afterAll, beforeAll } from 'vitest';
+
+/**
+ * A global git config that starts no background work (#1852, #1802; the
+ * same fix #1795 made for #1772).
+ *
+ * Without it every fixture `git commit` ends in a detached
+ * `git maintenance run --auto`, and a push runs one on the bare origin too.
+ * That process outlives the git that started it, so it can still be writing
+ * in a template while `copyGitTemplate` reads it, or in a copy while
+ * `removeGitFixture` deletes it. It has to be GLOBAL config: git drops `-c`
+ * and `GIT_CONFIG_COUNT` for a local origin's receive-pack.
+ */
+export const QUIET_GIT_CONFIG = [
+  '[gc]',
+  '\tauto = 0',
+  '\tautoDetach = false',
+  '[maintenance]',
+  '\tauto = false',
+  '[receive]',
+  '\tautogc = false',
+  '',
+].join('\n');
+
+/**
+ * Write the quiet config to `path` and return it. Suites that run a step with
+ * its own `HOME` write it as `$HOME/.gitconfig`, so a step's
+ * `git config --global` still lands in that test's own file.
+ */
+export function writeQuietGitConfig(path: string): string {
+  writeFileSync(path, QUIET_GIT_CONFIG);
+  return path;
+}
+
+/**
+ * Point `GIT_CONFIG_GLOBAL` at the quiet config for the calling test file,
+ * and put the old value back afterwards. Call it at the top level of the
+ * file, BEFORE the `beforeAll` that builds a template, so the build is quiet
+ * too. Every git the file starts with an inherited environment, including the
+ * CLI under test, picks it up.
+ */
+export function useQuietFixtureGit(): void {
+  let dir: string | undefined;
+  let previous: string | undefined;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'git-fixture-quiet-cfg-'));
+    previous = process.env.GIT_CONFIG_GLOBAL;
+    process.env.GIT_CONFIG_GLOBAL = writeQuietGitConfig(
+      join(dir, 'global.gitconfig'),
+    );
+  });
+  afterAll(() => {
+    if (previous === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = previous;
+    if (dir) removeGitFixture(dir);
+  });
+}
 
 /**
  * Timeout for the one `beforeAll` that calls `buildGitTemplate`.

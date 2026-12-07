@@ -38,6 +38,8 @@ import {
   buildGitTemplate,
   copyGitTemplate,
   removeGitFixture,
+  useQuietFixtureGit,
+  writeQuietGitConfig,
 } from './git-fixture-testkit.js';
 import { REPO_ROOT } from './required-checks-testkit.js';
 
@@ -174,10 +176,15 @@ const tip = () =>
 /** Point the fixture paths at the per-test root `d`. */
 function useRoot(d: string): void {
   dir = d;
+  // The steps run with HOME=dir, so this is their global config (#1852, #1802).
+  writeQuietGitConfig(join(dir, '.gitconfig'));
   origin = join(dir, 'origin.git');
   work = join(dir, 'work');
   src = join(dir, 'runner-temp', 'refreshed-arch-baseline');
 }
+
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
 
 // #1645: built once, because 8 git spawns per test ran past the 10 s
 // hookTimeout under full-suite load. Each test gets a file copy (#1261).

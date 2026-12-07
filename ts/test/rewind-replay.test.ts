@@ -39,6 +39,7 @@ import {
   buildGitTemplate,
   copyGitTemplate,
   removeGitFixture,
+  useQuietFixtureGit,
 } from './git-fixture-testkit.js';
 
 const HOST = { node: 'v22.23.2', os: 'linux', arch: 'x64' };
@@ -68,6 +69,9 @@ let repo: string;
 let shas: string[];
 
 let template: string;
+
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
 
 /**
  * Three first-parent commits; node_modules present so no install runs. Built

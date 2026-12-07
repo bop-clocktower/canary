@@ -25,6 +25,7 @@ import {
   buildGitTemplate,
   copyGitTemplate,
   removeGitFixture,
+  useQuietFixtureGit,
 } from './git-fixture-testkit.js';
 
 let repo: string;
@@ -55,6 +56,9 @@ function write(rel: string, body: string): string {
 const FILES = ['test/a.test.ts', 'test/b.test.ts', 'test/c.test.ts'];
 
 let template: string;
+
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
 
 /**
  * One committed base, built ONCE per file and copied per test — the same fix as

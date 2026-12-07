@@ -1,0 +1,43 @@
+{
+  "item": "fc1207b-git-fixture-quiet-maintenance",
+  "fleet": "cicd-fleet",
+  "issues": [1852, 1802],
+  "forks": {
+    "Q1": "a: dispatch diagnosis-first",
+    "Q2": "a: fold #1852 and #1802 into one item",
+    "Q3": "a: trace both hypotheses, fix only what the trace confirms"
+  },
+  "evidenceRuns": {
+    "#1852 sighting (attempt 1 red, attempt 2 green)": 47894076722
+  },
+  "phase": "VERIFY",
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Trace the detached-maintenance hypothesis across the eight ts/ git-fixture suites (trace2 via a PATH shim)",
+      "status": "done",
+      "result": "confirmed: 183 background maintenance/gc starts before, 0 after"
+    },
+    {
+      "id": 2,
+      "title": "Trace the template-root-removal hypothesis for #1852",
+      "status": "done",
+      "result": "not confirmed: no remover found besides the file's own afterAll; left as a watch item"
+    },
+    {
+      "id": 3,
+      "title": "Write failing tests in git-fixture-testkit.test.ts (positive control, quiet commit, useQuietFixtureGit)",
+      "status": "done"
+    },
+    {
+      "id": 4,
+      "title": "QUIET_GIT_CONFIG, writeQuietGitConfig and useQuietFixtureGit in git-fixture-testkit.ts; wire into the eight suites",
+      "status": "done"
+    },
+    {
+      "id": 5,
+      "title": "Four gates from ts/, then push and open the PR",
+      "status": "in-progress"
+    }
+  ]
+}
