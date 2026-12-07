@@ -13,7 +13,24 @@ if [ -n "$STAGED_ROADMAP" ] && [ -f "scripts/roadmap_comment_guard.mjs" ]; then
   git add docs/roadmap.md
 fi
 
-# 2. Markdownlint — check staged .md files only
+# 2. Learnings rewrap — harness skills append to .harness/learnings.md as one
+#    long bullet, and the required docs-lint check runs MD013 on that file at
+#    80 columns (#1815). Wrap only the NEW overlong lines, before markdownlint
+#    below lints the result (#1820). The script edits the index itself, so a
+#    partially staged file keeps its unstaged hunks out of the commit. It needs
+#    only node, but a missing node or script must not look like a clean run.
+STAGED_LEARNINGS=$(git diff --cached --name-only --diff-filter=AM | grep '^\.harness/learnings\.md$' || true)
+if [ -n "$STAGED_LEARNINGS" ]; then
+  if command -v node >/dev/null 2>&1 && [ -f "scripts/learnings_rewrap.mjs" ]; then
+    echo "[pre-commit] learnings rewrap: wrapping new lines of .harness/learnings.md at 80 columns..."
+    node scripts/learnings_rewrap.mjs
+  else
+    echo "[pre-commit] learnings rewrap: SKIPPED — node or scripts/learnings_rewrap.mjs not found."
+    echo "             .harness/learnings.md was NOT rewrapped. A new line past 80 columns will fail docs-lint."
+  fi
+fi
+
+# 3. Markdownlint — check staged .md files only
 #
 #    Resolution order matters here (#725). All work on this repo happens in a
 #    `git worktree`, and `core.hooksPath` is an absolute path into the MAIN
@@ -63,7 +80,7 @@ if [ -n "$STAGED_MD_FILTERED" ]; then
   fi
 fi
 
-# 3. Prettier — mirror the CI format gates for the packages this commit touches.
+# 4. Prettier — mirror the CI format gates for the packages this commit touches.
 #
 #    Deliberately runs the SAME `format:check` script CI runs rather than a
 #    hand-rolled file list, so the hook can never disagree with CI about what
@@ -104,7 +121,7 @@ if echo "$STAGED_ALL" | grep -q '^agents/skills/'; then
   fmt_gate agents/skills "agents/skills/"
 fi
 
-# 4. Security ledger — refresh ONLY when this commit stages the ledger's own
+# 5. Security ledger — refresh ONLY when this commit stages the ledger's own
 #    inputs (#1446). `scripts/security_ledger.mjs` derives both outputs from
 #    two data inputs, the timeline and the supply-chain sidecar (#1436), plus
 #    its own source; the ledger is listed so a hand edit is re-rendered rather

@@ -99,17 +99,20 @@ describe('collectSurfaces', () => {
       join('agents', 'agents', 'gemini-cli', 'canary-thing.md'),
       '---\ndescription: host agent\n---\n',
     );
+    // A flat agents/skills/*.md is not a skill since #1217: the registry no
+    // longer reads it, so it is not a surface either.
     write(
       join('agents', 'skills', 'canary:flat.md'),
       '---\nname: canary:flat\n---\n',
     );
 
-    const kinds = collectSurfaces(root).map((s) => s.kind);
+    const surfaces = collectSurfaces(root);
+    const kinds = surfaces.map((s) => s.kind);
 
+    expect(surfaces.map((s) => s.name)).not.toContain('canary:flat');
     expect(new Set(kinds)).toEqual(
       new Set([
         SurfaceKind.Skill,
-        SurfaceKind.FlatSkill,
         SurfaceKind.PluginCommand,
         SurfaceKind.PluginAgent,
         SurfaceKind.HarnessCommand,
@@ -350,6 +353,26 @@ describe('checkSurfaces', () => {
     );
 
     expect(finding?.detail).toContain('canary-vanished');
+  });
+
+  it('flags a documented invocation of a flat agents/skills/*.md file (#1217)', () => {
+    // `canary skills run` cannot resolve a flat file, so a doc pointing at one
+    // must not read as reachable.
+    skill(
+      'canary-host',
+      {},
+      '```bash\ncanary skills run canary:flat -- --help\n```\n',
+    );
+    write(
+      join('agents', 'skills', 'canary:flat.md'),
+      '---\nname: canary:flat\n---\n',
+    );
+
+    const finding = checkSurfaces(root).findings.find(
+      (f) => f.kind === SurfaceFindingKind.UnreachableReference,
+    );
+
+    expect(finding?.detail).toContain('canary:flat');
   });
 
   it('accepts a documented invocation that resolves to a skill on another surface', () => {

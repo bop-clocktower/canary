@@ -1,0 +1,25 @@
+{
+  "issues": [1217],
+  "route": "feature",
+  "stages": [
+    "brainstorming",
+    "autopilot",
+    "planning",
+    "execution",
+    "verification",
+    "review"
+  ],
+  "planArtifact": "docs/changes/1217-retire-bundled-slash-skills/plans/2026-12-02-retire-bundled-slash-skills-plan.md",
+  "spec": "docs/changes/1217-retire-bundled-slash-skills/proposal.md",
+  "closingKeyword": "Closes",
+  "assumptions": [
+    "Retire bundledSlashSkills() outright rather than narrow it by name: after the deletion the only flat .md left in agents/skills/ is README.md, which it already skipped, so a name filter would guard nothing.",
+    "No roadmap promote/update: docs/roadmap.md is owned by other PRs in this run and manage_roadmap add is forbidden for this lane.",
+    "Brainstorming EVALUATE/PRIORITIZE questions were answered by the owner's recorded decision A on the issue (fc1201) and the fleet's fork answers (F3=a), so no human questions were asked.",
+    "Historical mentions of /canary:* (older CHANGELOG entries, archived plans/proposals, roadmap-archive) are left as they are; they describe past state.",
+    "agents/skills/README.md does not list the flat files, so it is unchanged.",
+    "AGENTS.md has no stale mention of the three names, so no follow-up is needed there."
+  ],
+  "run": "fc1202b",
+  "fleet": "roadmap-fleet"
+}
