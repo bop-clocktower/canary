@@ -945,31 +945,34 @@ describe('bundled tier with an injected agents/skills dir', () => {
     return makeGitRoot();
   }
 
-  it('reads flat *.md slash skills, skipping README.md and non-file entries', () => {
+  it('ignores flat *.md files: the slash-command tier is retired (#1217)', () => {
     const agents = mkTmp('canary-skreg-agents-');
     writeFileSync(
       join(agents, 'alpha.md'),
       '---\ndescription: flat one\n---\n',
       'utf-8',
     );
+    writeFileSync(
+      join(agents, 'canary:init.md'),
+      '---\nname: canary:init\n---\n',
+    );
     writeFileSync(join(agents, 'README.md'), '---\nname: readme\n---\n');
-    mkdirSync(join(agents, 'dir.md')); // a directory that merely looks like a skill
     const reg = new SkillRegistry(mkTmp('canary-skreg-home-'), agents);
-    const found = reg.discover(emptyRoot());
-    expect(found.map((s) => s.name)).toEqual(['alpha']);
-    expect(found[0]!.source).toBe('bundled');
-    expect(found[0]!.description).toBe('flat one');
+    const root = emptyRoot();
+    expect(reg.discover(root)).toEqual([]);
+    expect(reg.find('alpha', root)).toBeNull();
+    expect(reg.find('canary:init', root)).toBeNull();
   });
 
-  it('a flat slash skill wins over a nested harness skill of the same name', () => {
+  it('a nested harness skill is bundled even beside a same-named flat file', () => {
     const agents = mkTmp('canary-skreg-agents-');
     writeFileSync(join(agents, 'dup.md'), '---\ndescription: flat\n---\n');
     writeSkill(join(agents, 'claude-code'), 'dup', { description: 'nested' });
     mkdirSync(join(agents, 'claude-code', 'no-skill-md'));
     const reg = new SkillRegistry(mkTmp('canary-skreg-home-'), agents);
     const found = reg.discover(emptyRoot());
-    expect(found.map((s) => [s.name, s.description])).toEqual([
-      ['dup', 'flat'],
+    expect(found.map((s) => [s.name, s.source, s.description])).toEqual([
+      ['dup', 'bundled', 'nested'],
     ]);
   });
 

@@ -353,10 +353,7 @@ export function runExamples(
 
 /** A skill declaration that ships code, and can therefore ship broken code. */
 function codeBearing(decl: SurfaceDeclaration): boolean {
-  return (
-    (decl.kind === SurfaceKind.Skill || decl.kind === SurfaceKind.FlatSkill) &&
-    decl.cli !== null
-  );
+  return decl.kind === SurfaceKind.Skill && decl.cli !== null;
 }
 
 /**
@@ -412,12 +409,7 @@ export function checkExamples(
   const tally: ExampleTally = { checked: 0, findings: [], skipped: [] };
 
   for (const decl of surfaces) {
-    if (
-      decl.kind !== SurfaceKind.Skill &&
-      decl.kind !== SurfaceKind.FlatSkill
-    ) {
-      continue;
-    }
+    if (decl.kind !== SurfaceKind.Skill) continue;
     const examples = extractExamples(decl.text, decl.name, decl.path);
     // #487 acceptance: a code-bearing skill with no runnable command in its
     // doc is UNPROVEN, not clean. A markdown-only skill has no command that a
