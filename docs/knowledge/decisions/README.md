@@ -1,3 +1,9 @@
+---
+type: business_rule
+domain: decisions
+source: authored
+---
+
 # Architecture Decision Records
 
 Short, dated decision records for choices that shape Canary's architecture. Each
@@ -21,6 +27,13 @@ the move is the local fix.
   skips the file **silently** when either is missing — no error, no warning, and
   the ADR simply never appears in the graph. `date`, `status`, and `source` are
   optional and carried as metadata.
+- **Keep the `title:` line within 80 columns.** prettier (run on commit) folds a
+  longer value onto a continuation line. That is valid YAML, but the ingestor
+  reads frontmatter one line at a time, so a bare `title:` yields no title and
+  the ADR is skipped silently (#1735; upstream
+  [harness-engineering#2703](https://github.com/Intense-Visions/harness-engineering/issues/2703)).
+  Shorten the title rather than fight the formatter.
+  `ts/test/adr-ingestable.test.ts` fails on a folded title.
 - The `**Status:**` / `**Date:**` bold lines stay. A second parser matches on
   them, and they are what a human reads first.
 
