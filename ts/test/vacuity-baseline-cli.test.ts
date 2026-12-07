@@ -8,6 +8,7 @@
  * everything (or nothing) cannot pass here.
  */
 
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -177,6 +178,29 @@ describe('canary vacuity-check --baseline', () => {
     expect((await run('--allow-growth')).code).toBe(2);
     // An unset CI variable must not quietly mean "no baseline".
     expect((await run('--baseline', '')).code).toBe(2);
+  });
+
+  // #1801: keys are git-top-level relative, so a workspace script run from a
+  // package directory reads the baseline CI wrote from the repo root.
+  it('reads a root-written baseline from a package directory', async () => {
+    execFileSync('git', ['init', '-q'], { cwd: home });
+    mkdirSync(join(home, 'pkg', 'tests'), { recursive: true });
+    put('pkg/tests/a.test.ts', vacuous('proves nothing'));
+    const vac = (cwd: string, ...args: string[]) =>
+      invokeCanary(['vacuity-check', ...args], { cwd });
+    const write = await vac(
+      home,
+      'pkg/tests',
+      '--update-baseline',
+      'pkg/bl.json',
+    );
+    expect(write.code).toBe(0);
+    const keys = JSON.parse(readFileSync(join(home, 'pkg/bl.json'), 'utf-8'))
+      .findings as Array<{ file: string }>;
+    expect(keys.map((k) => k.file)).toEqual(['pkg/tests/a.test.ts']);
+    const res = await vac(join(home, 'pkg'), 'tests', '--baseline', 'bl.json');
+    expect(res.code).toBe(0);
+    expect(res.stdout).not.toMatch(/NEW/);
   });
 
   it('documents the exit-code table in --help', async () => {

@@ -98,9 +98,10 @@ describe('discovery from a directory known to contain skills', () => {
     const skills = new SkillRegistry(EMPTY_HOME, AGENTS_SKILLS).discover(
       REPO_ROOT,
     );
-    // The repo ships 21 nested skills plus the flat slash commands; asserting a
-    // floor rather than an exact count keeps this from breaking on every new
-    // skill while still refusing a zero.
+    // The repo ships only nested claude-code/<name>/SKILL.md skills (the flat
+    // slash-command tier was retired in #1217); asserting a floor rather than an
+    // exact count keeps this from breaking on every new skill while still
+    // refusing a zero.
     expect(skills.length).toBeGreaterThanOrEqual(21);
     expect(skills.some((s) => s.name === 'canary-cassandra')).toBe(true);
   });

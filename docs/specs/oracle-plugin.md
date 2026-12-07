@@ -7,11 +7,9 @@
 > **Status (v5.0.0):** The keyed CLI path (`canary generate`, GitHub
 > Action) described below was removed at v5.0.0 (2026-06-07). See
 > [ADR 0004](../knowledge/decisions/0004-remove-keyed-paths-at-v3.md).
-> The MCP server (`canary-mcp`), skills (`/canary:init`,
-> `/canary:migrate`), and all deterministic CLI commands remain active.
-> `/canary:generate` was removed with the keyed path; test generation
-> is now handled directly by the host LLM session without a dedicated
-> slash command.
+> The MCP server (`canary-mcp`) and all deterministic CLI commands
+> remain active. `/canary:generate` was removed with the keyed path;
+> test generation is now handled directly by the host LLM session.
 >
 > **Status (v6.0.0):** the Python distribution described below is
 > discontinued — `agent/` was removed and `canary-test-ai` is no longer
@@ -19,11 +17,19 @@
 > `npm install -g canary-test-cli`. The Python mechanics below are kept
 > as the historical record of how the plugin was built, not as
 > instructions.
+>
+> **Status (#1217):** the flat `agents/skills/canary:init.md` and
+> `canary:migrate.md` skill files were removed too. The plugin never
+> loaded them; the live entry points are the `/canary-init` and
+> `/canary-migrate` commands (`commands/canary-init.md`,
+> `commands/canary-migrate.md`) and, for generation, the
+> `canary-generate-test` skill (`/canary-write-test`). The goals,
+> scope, diagram and Skills section below are the historical design.
 
 Canary is a Claude Code plugin: an MCP server exposing analysis and
-execution tools, skills (`canary:init`, `canary:migrate`), and thin
-agents. The Claude Code agent handles test generation using its own
-session — no API key required for plugin users.
+execution tools, slash commands (`/canary-init`, `/canary-migrate`),
+and thin agents. The Claude Code agent handles test generation using
+its own session — no API key required for plugin users.
 
 ## Overview
 
@@ -37,7 +43,8 @@ session — no API key required for plugin users.
    compose them without re-implementing Oracle logic.
 3. **Slash-command UX** — Three skills (`/canary:generate`, `/canary:init`,
    `/canary:migrate`) give users single-command access from the Claude Code
-   command bar.
+   command bar. _Retired: `/canary:generate` at v5.0.0, the other
+   two in #1217._
 4. **No logic duplication** — MCP tools delegate directly to existing
    `agent/core/` modules; the plugin path and CLI path share the same
    implementation.
@@ -75,7 +82,7 @@ session — no API key required for plugin users.
 - `.claude-plugin/agents/` — three agent definitions
   (`canary-test-generator`, `canary-initializer`, `canary-migrator`)
 - `agents/skills/canary:generate`, `canary:init`, `canary:migrate` — three
-  slash-command skills
+  slash-command skills (all since removed; see the status notes)
 - CI: JSON Schema validation of `plugin.json` against the Claude Code plugin
   schema
 - `tests/unit/test_mcp_server.py` — unit tests for all six MCP tools
@@ -121,9 +128,9 @@ session — no API key required for plugin users.
 ```text
 Claude Code session
 │
-├── canary:init skill      ──► canary-initializer agent        ◄── user
-├── canary:migrate skill   ──► canary-migrator agent
-│   (canary:generate removed at v5.0.0)
+├── /canary-init command    ──► canary-initializer agent       ◄── user
+├── /canary-migrate command ──► canary-migrator agent
+│   (canary:* skill files removed: generate at v5.0.0, init/migrate in #1217)
 │
 └── Canary MCP server (subprocess, canary-mcp)
     ├── oracle__analyze_file
@@ -314,8 +321,10 @@ Steps:
 
 ## Skills
 
-Three skill files under `agents/skills/`. Each is a short markdown file
-with frontmatter (`name`, `description`) and instructions for the agent.
+Three skill files once lived under `agents/skills/`; all are removed
+(see the status notes at the top). Each was a short markdown file with
+frontmatter (`name`, `description`) and instructions for the agent. The
+subsections below are historical.
 
 ### `canary:generate`
 

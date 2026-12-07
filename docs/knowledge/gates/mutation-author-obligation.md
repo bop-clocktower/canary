@@ -1,3 +1,12 @@
+---
+type: business_rule
+domain: gates
+source: authored
+related:
+  - docs/knowledge/decisions/0037-mutation-report-counts-only-what-stryker-tested.md
+  - docs/knowledge/decisions/0038-mutation-advisory-exit-criterion.md
+---
+
 # The author obligation for a surviving mutant
 
 **Status:** advisory policy, in force from #486.

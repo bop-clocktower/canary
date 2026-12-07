@@ -196,3 +196,12 @@ written down — so the class was rediscovered each time.
   implementation (Task 11, Task 15's markdown notes) pass on first run and prove
   nothing by themselves. Mutation-checking one — deleting `workspaceNotes`' body
   — failed 2 of 3, which is what earned the right to call them guards.
+
+## 2026-12-02 — Learnings rewrap guard (#1820)
+
+- [skill:harness-execution] [outcome:gotcha] A test that asserts only "no
+  continuation line starts with a block marker" survived deleting the
+  carry-a-word-down rule, because the overflow fallback also kept markers off
+  line starts while leaving whitespace past column 80. The guard against that
+  mutation is asserting MD013 itself on the same output, not just the rendering
+  property.

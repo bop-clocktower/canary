@@ -1,0 +1,17 @@
+{
+  "issues": [1801],
+  "route": "bug",
+  "stages": ["debugging"],
+  "reproducingTest": "agents/skills/test/scan-baseline.test.ts::baseline keys do not depend on the caller cwd (#1801) > reads a root-written baseline from a package directory",
+  "closingKeyword": "Closes",
+  "assumptions": [
+    "F1=a (human-confirmed): the baseline file key is relative to the git top-level of the baseline file's directory, falling back to the baseline file's directory outside a repository; a baseline written from the repo root keeps identical keys.",
+    "F2=a (human-confirmed): NEW report lines print the path as the scanner reported it; FIXED lines print the stored key (no scanner path exists for a vanished finding); JSON entries stay keys so they match the baseline file.",
+    "The key root is located from the baseline file's directory, not the caller's cwd, so a run from outside the repository (issue's third case) still resolves the repo.",
+    "Security review (CWE-427, same shape as #1729): no git subprocess is spawned. The root is the nearest ancestor holding a `.git` entry (a directory, or a file in a worktree or submodule), found with fs alone; GIT_DIR / GIT_CEILING_DIRECTORIES and repository config are not consulted. This overrides the earlier reuse-the-git-spawn-convention instruction. #1729 itself is not addressed.",
+    "The key-root helper is core-local in ts/src/core/scan-baseline-run.ts: core must not import from ts/src/history. No new exports or modules were added.",
+    "Security review (gate bypass): finding paths are never symlink-resolved, so a path reached from outside the root keys as `../...` (or absolute) and cannot equal an in-root key. Only the root's own spelling is tried both ways (macOS /var vs /private/var). Known limit: an absolute finding path spelled through a symlinked prefix while the root is spelled through the real one keys as outside the root (it reads as NEW, so it fails closed)."
+  ],
+  "run": "fc1202b",
+  "fleet": "roadmap-fleet"
+}
