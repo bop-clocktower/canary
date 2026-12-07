@@ -16,7 +16,7 @@
     "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "10.16.0",
-    "globals": "17.14.0",
+    "globals": "17.15.0",
     "happy-dom": "^21.0.4",
     "prettier": "^3.10.1",
     "typescript": "^5.6.0",
