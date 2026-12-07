@@ -8,6 +8,11 @@
 // minimatch: GHSA-g3hv-75wg-m249 (DoS through globparts amplification) affects
 // >=7.0.0 <11.0.1. eslint 10.14.0 and @eslint/config-array 0.23.5 require
 // ^10.x, so the patched 11.x line only arrives through the override (alert #65).
+//
+// ws: GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong
+// responses) affects >=8.0.0 <8.23.0. It arrives through happy-dom (^8.21.0),
+// whose range already admits the fix, so no override holds it up: the floor
+// guards the lockfile refresh against a regeneration that resolves lower.
 
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
@@ -21,6 +26,7 @@ const lock = JSON.parse(
 
 const FLOORS: Record<string, string> = {
   minimatch: '11.0.1',
+  ws: '8.23.0',
 };
 
 // Numeric collation compares x.y.z component by component (10.2.6 < 11.0.1).
