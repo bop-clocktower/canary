@@ -681,8 +681,9 @@ Canary integrates with the **Harness Engineering Ecosystem** by:
    `history`), then `core`, over the `ui` and `util` leaves — plus a `skills` →
    `skills-lib` direction for the skill scripts and their shared library —
    enforced by `harness.config.json` and gated by `harness check-deps` in CI
-3. **Mechanical Verification:** Supporting dry-runs via `--recommend-only` for
-   early validation by other harness agents (like `harness-planner`)
+3. **Mechanical Verification:** `canary recommend "<prompt>"` classifies a test
+   prompt and recommends a framework without generating anything, for early
+   validation by other harness agents (like `harness-planner`)
 
 ### Recommended Composition Pattern
 
