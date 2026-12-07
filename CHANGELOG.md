@@ -16,6 +16,17 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **The pre-commit hook wraps new `.harness/learnings.md` lines at 80 columns
+  (#1820).** Harness skills append each learning as one long bullet, and the
+  required `docs-lint` check has run MD013 on this file since #1815. When a
+  commit stages the file, `scripts/learnings_rewrap.mjs` splits only the new
+  lines past 80 columns, with the file's two-space continuation, before
+  markdownlint runs. Lines already in `HEAD` are never touched, a URL too long
+  to break stays on its own line, and a continuation never starts with a list or
+  heading marker. The script edits the index directly, so unstaged hunks of a
+  partially staged file stay out of the commit. If node or the script is
+  missing, the hook prints `SKIPPED` and says the file was not rewrapped.
+
 - **canary-hawk-dove: outcome labels for past gate findings** (#618, slice).
   `canary skills run canary-hawk-dove -- record --gate guardian --from run.json`
   takes a gate run's JSON into an append-only ledger. Each finding gets a stable
