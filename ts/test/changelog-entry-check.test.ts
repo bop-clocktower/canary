@@ -31,6 +31,7 @@ import {
   copyGitTemplate,
   GIT_TEMPLATE_BUILD_TIMEOUT_MS,
   removeGitFixture,
+  useQuietFixtureGit,
 } from './git-fixture-testkit.js';
 import { advisoryEntries, requiredEntries } from './required-checks-testkit.js';
 import { runCapture } from './subprocess-testkit.js';
@@ -119,6 +120,9 @@ const readable = (over: Partial<Inputs> = {}): (() => Inputs) => {
     ...over,
   });
 };
+
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
 
 describe('classifyTitle', () => {
   it.each([

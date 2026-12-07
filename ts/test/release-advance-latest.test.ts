@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
 import { afterEach, describe, expect, it } from 'vitest';
+import { useQuietFixtureGit } from './git-fixture-testkit.js';
 import { REPO_ROOT } from './required-checks-testkit.js';
 
 const SCRIPT = join(REPO_ROOT, 'scripts', 'highest-stable-tag.mjs');
@@ -72,6 +73,9 @@ function pick(stdin: string, args: string[] = []) {
     encoding: 'utf8',
   });
 }
+
+// #1852, #1802: no fixture git leaves background maintenance running.
+useQuietFixtureGit();
 
 describe('scripts/highest-stable-tag.mjs', () => {
   it.each([
