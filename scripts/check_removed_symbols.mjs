@@ -54,6 +54,11 @@ const REMOVED_SYMBOLS = [
     'the LLM provider layer (agent/llm/) was removed in v3.0 — no provider env var exists',
   ],
   ['\\bProviderFactory\\b', 'the LLM provider layer was removed in v3.0'],
+  // #1803. No leading \b: the pattern starts with a non-word character.
+  [
+    '--recommend-only\\b',
+    'the `--recommend-only` flag was removed with `generate` in v3.0 (ADR 0004) — use `canary recommend "<prompt>"`',
+  ],
   [
     '\\bset your API key\\b',
     'no API key is required — LLM work runs through the Claude Code session',
