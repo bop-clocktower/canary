@@ -24,6 +24,14 @@ name: Leak Gate
 #
 # No `paths:` filter, deliberately (#542). A required check behind a path
 # filter never reports, and the PR can never merge.
+#
+# REPO SETTING DEPENDENCY (#1840). Since 2026-12-02 GitHub blocks
+# `pull_request_target` in public repos unless an Actions event policy allows
+# it. Without one, every PR run of this file ends in `startup_failure` with
+# zero jobs, the required context never reports, and every PR is blocked,
+# while `push` runs on main stay green. Repo policy 25882 (Settings > Actions >
+# Policies) allows `pull_request_target` and `push` for this file only. If PR
+# runs start failing at startup again, check that policy before this file.
 on:
   pull_request_target:
     # `edited` re-runs the gate when a PR is retargeted to another base, which
