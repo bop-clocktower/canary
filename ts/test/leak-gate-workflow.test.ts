@@ -237,3 +237,21 @@ describe('leak gate never executes head code under secrets (ADR 0023)', () => {
     expect(withSecrets[0]?.run).toContain('check_removed_symbols.mjs');
   });
 });
+
+describe('leak gate names its Actions event policy dependency (#1840)', () => {
+  // Since 2026-12-02 GitHub blocks `pull_request_target` in public repos
+  // unless a repository Actions event policy allows it. That policy lives in
+  // repo settings, which no file here can express, so the header is the only
+  // in-repo trace. Without it, a startup_failure with zero jobs reads as a
+  // workflow-file bug. This checks the comment, NOT the live policy: green
+  // here does not prove the policy exists.
+  const header = readFileSync(join(WORKFLOW_DIR, WORKFLOW), 'utf-8').split(
+    '\non:',
+  )[0];
+
+  it('says pull_request_target needs an explicit Actions event policy', () => {
+    expect(header).toMatch(/Actions event policy/);
+    expect(header).toMatch(/startup_failure/);
+    expect(header).toContain('#1840');
+  });
+});
