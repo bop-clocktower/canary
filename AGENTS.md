@@ -95,6 +95,12 @@ the code, not just the paths.
   fails — it plants a known offender per suffix rather than trusting the
   verdict. Point the gate at a fixture tree with `CANARY_LEAK_SCAN_ROOT`; such a
   run prints a banner saying it does **not** gate the repository.
+- **That guard's trigger depends on a repo setting.** `leak-gate.yml` runs on
+  `pull_request_target`, which GitHub blocks in public repos by default since
+  2026-12-02. Repo Actions policy 25882 (Settings > Actions > Policies) allows
+  it for that one file (#1840, ADR 0023 addendum). If its PR runs end in
+  `startup_failure` with zero jobs, every PR blocks on the missing required
+  context. Check that policy first. Never `--admin` past the gap.
 
 #### Branch Naming
 
