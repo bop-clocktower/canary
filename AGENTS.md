@@ -95,6 +95,12 @@ the code, not just the paths.
   fails — it plants a known offender per suffix rather than trusting the
   verdict. Point the gate at a fixture tree with `CANARY_LEAK_SCAN_ROOT`; such a
   run prints a banner saying it does **not** gate the repository.
+- **That guard's trigger depends on a repo setting.** `leak-gate.yml` runs on
+  `pull_request_target`, which GitHub blocks in public repos by default since
+  2026-12-02. Repo Actions policy 25882 (Settings > Actions > Policies) allows
+  it for that one file (#1840, ADR 0023 addendum). If its PR runs end in
+  `startup_failure` with zero jobs, every PR blocks on the missing required
+  context. Check that policy first. Never `--admin` past the gap.
 
 #### Branch Naming
 
@@ -675,8 +681,9 @@ Canary integrates with the **Harness Engineering Ecosystem** by:
    `history`), then `core`, over the `ui` and `util` leaves — plus a `skills` →
    `skills-lib` direction for the skill scripts and their shared library —
    enforced by `harness.config.json` and gated by `harness check-deps` in CI
-3. **Mechanical Verification:** Supporting dry-runs via `--recommend-only` for
-   early validation by other harness agents (like `harness-planner`)
+3. **Mechanical Verification:** `canary recommend "<prompt>"` classifies a test
+   prompt and recommends a framework without generating anything, for early
+   validation by other harness agents (like `harness-planner`)
 
 ### Recommended Composition Pattern
 

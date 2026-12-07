@@ -27,7 +27,8 @@ The `AGENTS.md` file serves as the "index" for other AI agents to understand how
 to interact with Canary. It defines:
 
 - **Programmatic Entry Points:** Like the `--json` flag.
-- **Dry-Run Capabilities:** Like the `--recommend-only` flag.
+- **Dry-Run Capabilities:** Like `canary recommend "<prompt>"`, which picks a
+  framework without generating any tests.
 - **Architectural Boundaries:** Ensuring other agents don't violate Canary's
   internal structure.
 
