@@ -34,16 +34,7 @@ import {
   statSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import {
-  basename,
-  dirname,
-  extname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-  sep,
-} from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { registryPrecedence } from './overlays.js';
@@ -190,12 +181,8 @@ export class SkillRegistry {
   discover(root?: string): SkillInfo[] {
     const skills = new Map<string, SkillInfo>();
 
-    for (const info of this.bundledSlashSkills()) {
-      skills.set(info.name, info);
-    }
-
     for (const info of this.bundledHarnessSkills()) {
-      if (!skills.has(info.name)) skills.set(info.name, info); // setdefault
+      if (!skills.has(info.name)) skills.set(info.name, info); // setdefault: first-wins among same-named nested skills
     }
 
     for (const info of this.overlaySkills()) {
@@ -272,23 +259,6 @@ export class SkillRegistry {
   // ------------------------------------------------------------------
   // Bundled skill sources
   // ------------------------------------------------------------------
-
-  /** Flat `*.md` files in `agents/skills/` - Claude Code slash commands. */
-  private bundledSlashSkills(): SkillInfo[] {
-    const results: SkillInfo[] = [];
-    if (!existsSync(this.agentsSkillsDir)) return results;
-    const names = SkillRegistry.listEntries(this.agentsSkillsDir)
-      .filter((n) => n.endsWith('.md'))
-      .sort();
-    for (const name of names) {
-      if (name === 'README.md') continue;
-      const path = join(this.agentsSkillsDir, name);
-      if (!SkillRegistry.isFile(path)) continue;
-      const info = this.parseFlat(path, 'bundled');
-      if (info) results.push(info);
-    }
-    return results;
-  }
 
   /** Nested `claude-code/<name>/SKILL.md` - prescriptive harness skills. */
   private bundledHarnessSkills(): SkillInfo[] {
@@ -426,41 +396,9 @@ export class SkillRegistry {
     }
   }
 
-  private static isFile(path: string): boolean {
-    try {
-      return statSync(path).isFile();
-    } catch {
-      return false;
-    }
-  }
-
   // ------------------------------------------------------------------
   // Parsers
   // ------------------------------------------------------------------
-
-  private parseFlat(path: string, source: string): SkillInfo | null {
-    let text: string;
-    try {
-      text = readFileSync(path, 'utf-8');
-    } catch {
-      return null;
-    }
-    const { frontmatter: fm, errors } =
-      SkillRegistry.parseFrontmatterWithDiagnostics(text);
-    const stem = basename(path, extname(path));
-    const name = isTruthy(fm['name']) ? (fm['name'] as string) : stem;
-    return new SkillInfo({
-      name,
-      path,
-      source,
-      description: (SkillRegistry.get(fm, 'description', '') as string) ?? '',
-      cli: SkillRegistry.scalar(fm['cli']),
-      entry: SkillRegistry.scalar(fm['entry']),
-      deploy_to: SkillRegistry.parseDeployTo(fm),
-      requires: SkillRegistry.parseStrList(fm, 'requires'),
-      error: SkillRegistry.discoveryError(fm, errors),
-    });
-  }
 
   // Public: the migrator parses overlay SKILL.md files directly through this.
   parseNested(path: string, dirName: string, source: string): SkillInfo | null {
