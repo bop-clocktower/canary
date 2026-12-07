@@ -4,7 +4,7 @@ version: 1
 created: 2026-05-11
 updated: 2026-08-02
 last_synced: 2026-06-29
-last_manual_edit: 2026-12-02T00:10:33.000Z
+last_manual_edit: 2026-12-07T22:15:09.117Z
 ---
 
 # Roadmap
@@ -1176,6 +1176,39 @@ last_manual_edit: 2026-12-02T00:10:33.000Z
 - **Assignee:** —
 - **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1575
+
+### fix(blackhawk): BH003 exempts a keyword-named method call like obj.return(5).toLocaleString()
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** BH003's keyword-before-paren exemption also matches a keyword-named method after a dot, so obj.return(5).toLocaleString() is silently exempt; add '.' to the excluded class.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:bop-clocktower/canary#1841
+
+### chore(hooks): learnings-wrap fidelity nits N1–N4
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** learnings-wrap.mjs collapses inline-code space runs, wraps indented code, mishandles CRLF, and leaves --only/-a commit modes untested; one test per shape, then fix or document.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:bop-clocktower/canary#1849
+
+### ci(roadmap): merge-triggered reconciler for Closes #N roadmap rows
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** No workflow reconciles the roadmap on merge, so a PR that closes an issue leaves its External-ID-linked roadmap row stale until a manual groom.
+- **Blockers:** —
+- **Plan:** —
+- **Assignee:** —
+- **Priority:** —
+- **External-ID:** github:bop-clocktower/canary#1836
 
 ## Engine and Platform
 
