@@ -95,7 +95,9 @@ under the project's former name) are documented in the
   as growth. Keys are now relative to the git top-level of the baseline file, or
   to the baseline file's directory outside a repository. A baseline written from
   the repo root keeps identical keys; NEW lines still print the path as the
-  scanner reported it.
+  scanner reported it. Migration: a baseline written from anywhere other than
+  the repo root has its keys move, so regenerate it once with
+  `--update-baseline <file> --allow-growth`.
 
 ### Security
 
