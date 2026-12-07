@@ -1185,7 +1185,7 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 - **Blockers:** —
 - **Plan:** —
 - **Assignee:** —
-- **Priority:** —
+- **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1841
 
 ### chore(hooks): learnings-wrap fidelity nits N1–N4
@@ -1196,7 +1196,7 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 - **Blockers:** —
 - **Plan:** —
 - **Assignee:** —
-- **Priority:** —
+- **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1849
 
 ### ci(roadmap): merge-triggered reconciler for Closes #N roadmap rows
@@ -1207,7 +1207,7 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 - **Blockers:** —
 - **Plan:** —
 - **Assignee:** —
-- **Priority:** —
+- **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1836
 
 ## Engine and Platform
