@@ -8,9 +8,17 @@
  *   1  a finding outside the baseline, or `--update-baseline` refused growth
  *   2  usage error, or a baseline file that is missing, unreadable or malformed
  *   3  the scan checked zero items -- an abstention, never a pass (#508)
+ *
+ * A `file` key is relative to the repository root of the baseline file, or to
+ * its directory outside a repository -- never to the caller's cwd (#1801).
+ * Only the key moves: a NEW line prints the path as the scanner reported it.
+ * The root is found with fs alone, never a git subprocess (CWE-427, #1729),
+ * and a finding path is never symlink-resolved, so a path from outside the
+ * root cannot be remapped onto an in-root key; see the skills lib header.
  */
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { EXIT_ABSTAINED } from './gate-result.js';
 import {
@@ -60,6 +68,8 @@ export interface BaselineRun {
   checked?: number;
   cmp?: BaselineComparison;
   initial?: boolean;
+  /** Each `file` key mapped back to the path the scanner reported. */
+  shown?: Map<string, string>;
 }
 
 /** A usage error for an impossible flag combination, else null. */
@@ -98,6 +108,54 @@ function loadBaseline(
   return parsed;
 }
 
+/** Resolve symlinks (macOS `/var` vs `/private/var`) when the path exists. */
+function real(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * The directory every `file` key in `file` is relative to (#1801): the
+ * nearest ancestor with a `.git` directory (a repository) or `.git` file (a
+ * worktree or submodule), else the baseline file's own directory. Core-local
+ * on purpose: core must not import the history module's helpers.
+ */
+function keyRoot(file: string): string {
+  const dir = dirname(resolve(file));
+  for (let d = dir; ; d = dirname(d)) {
+    if (existsSync(join(d, '.git'))) return d;
+    if (dirname(d) === d) return dir;
+  }
+}
+
+/** Whether `abs` lies strictly inside `root`. */
+function isInside(root: string, abs: string): boolean {
+  const rel = relative(root, abs);
+  const escapes = rel === '..' || rel.startsWith(`..${sep}`);
+  return rel !== '' && !escapes && !isAbsolute(rel);
+}
+
+/** Key each raw finding against `root`; remember how each file was reported. */
+function keyFindings(
+  findings: FindingIdentity[],
+  root: string,
+): { identities: FindingIdentity[]; shown: Map<string, string> } {
+  const realRoot = real(root);
+  const shown = new Map<string, string>();
+  const identities = findings.map((f) => {
+    const abs = resolve(String(f.file));
+    const base =
+      !isInside(root, abs) && isInside(realRoot, abs) ? realRoot : root;
+    const id = identityOf({ ...f, file: abs }, base);
+    shown.set(id.file, String(f.file));
+    return id;
+  });
+  return { identities, shown };
+}
+
 function verdictFor(
   mode: BaselineRun['mode'],
   existing: Baseline | undefined,
@@ -120,8 +178,9 @@ function verdictFor(
 /**
  * Run the baseline contract for one scan, or return null when no baseline
  * flag was given. `findings` are raw identities; each is normalized with
- * {@link identityOf} here. Reads and, in update mode, writes the baseline
- * file; the result's `exitCode` is the command's exit code.
+ * {@link identityOf} here against {@link keyRoot}. Reads and, in update mode,
+ * writes the baseline file; the result's `exitCode` is the command's exit
+ * code.
  */
 export function runBaseline(
   tool: string,
@@ -129,7 +188,6 @@ export function runBaseline(
   checked: number,
   findings: FindingIdentity[],
 ): BaselineRun | null {
-  const identities = findings.map((f) => identityOf(f));
   const file = opts.updateBaseline ?? opts.baseline;
   if (!file) return null;
   const mode = opts.updateBaseline ? 'update' : 'compare';
@@ -137,13 +195,14 @@ export function runBaseline(
   if (loaded.error) {
     return { mode, file, exitCode: EXIT_USAGE, error: loaded.error };
   }
+  const { identities, shown } = keyFindings(findings, keyRoot(file));
   const existing = loaded.baseline;
   const cmp = compareBaseline(existing ?? buildBaseline(tool, []), identities);
   const v = verdictFor(mode, existing, cmp, checked, opts.allowGrowth === true);
   if (v.verdict === 'written') {
     writeFileSync(file, serializeBaseline(buildBaseline(tool, identities)));
   }
-  return { mode, file, ...v, checked, cmp, initial: !existing };
+  return { mode, file, ...v, checked, cmp, initial: !existing, shown };
 }
 
 /** The JSON block a command adds to its payload as `baseline`. */
@@ -161,10 +220,16 @@ export function baselineJson(r: BaselineRun): Record<string, unknown> {
   };
 }
 
-function listLines(label: string, entries: BaselineEntry[]): string[] {
-  const lines = entries
-    .slice(0, TEXT_LIST_LIMIT)
-    .map((e) => `  ${label}  ${e.file}  ${e.rule}  ${e.anchor} (x${e.count})`);
+/** Report lines; `shown` maps a key back to the path the scanner reported. */
+function listLines(
+  label: string,
+  entries: BaselineEntry[],
+  shown: Map<string, string> = new Map(),
+): string[] {
+  const lines = entries.slice(0, TEXT_LIST_LIMIT).map((e) => {
+    const file = shown.get(e.file) ?? e.file;
+    return `  ${label}  ${file}  ${e.rule}  ${e.anchor} (x${e.count})`;
+  });
   const more = entries.length - TEXT_LIST_LIMIT;
   if (more > 0) lines.push(`  ... and ${more} more (--json lists all)`);
   return lines;
@@ -204,7 +269,7 @@ export function renderBaselineText(r: BaselineRun): string {
   const showNew = !(r.verdict === 'written' && r.initial);
   return [
     head,
-    ...(showNew ? listLines('NEW  ', cmp.new) : []),
+    ...(showNew ? listLines('NEW  ', cmp.new, r.shown) : []),
     ...listLines('FIXED', cmp.fixed),
     verdictLine(r, cmp),
   ].join('\n');

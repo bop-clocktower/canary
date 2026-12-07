@@ -109,6 +109,20 @@ under the project's former name) are documented in the
   the other two use the `/canary-init` and `/canary-migrate` commands
   (`commands/canary-init.md`, `commands/canary-migrate.md`).
 
+### Fixed
+
+- **Scanner baselines no longer depend on the caller's directory (#1801).**
+  `--baseline` / `--update-baseline` in canary-savant, canary-blackhawk and
+  `canary vacuity-check` stored each finding's `file` relative to the cwd, so a
+  baseline written from the repo root read as all-NEW plus all-FIXED from a
+  workspace script run inside a package, and `--update-baseline` there refused
+  as growth. Keys are now relative to the git top-level of the baseline file, or
+  to the baseline file's directory outside a repository. A baseline written from
+  the repo root keeps identical keys; NEW lines still print the path as the
+  scanner reported it. Migration: a baseline written from anywhere other than
+  the repo root has its keys move, so regenerate it once with
+  `--update-baseline <file> --allow-growth`.
+
 ### Security
 
 - **canary-ivy hardening parity (#1780).** Markdown output now defangs GFM
