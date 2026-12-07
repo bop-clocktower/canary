@@ -16,6 +16,17 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **The pre-commit hook wraps new `.harness/learnings.md` lines at 80 columns
+  (#1820).** Harness skills append each learning as one long bullet, and the
+  required `docs-lint` check has run MD013 on this file since #1815. When a
+  commit stages the file, `scripts/learnings_rewrap.mjs` splits only the new
+  lines past 80 columns, with the file's two-space continuation, before
+  markdownlint runs. Lines already in `HEAD` are never touched, a URL too long
+  to break stays on its own line, and a continuation never starts with a list or
+  heading marker. The script edits the index directly, so unstaged hunks of a
+  partially staged file stay out of the commit. If node or the script is
+  missing, the hook prints `SKIPPED` and says the file was not rewrapped.
+
 - **canary-hawk-dove: outcome labels for past gate findings** (#618, slice).
   `canary skills run canary-hawk-dove -- record --gate guardian --from run.json`
   takes a gate run's JSON into an append-only ledger. Each finding gets a stable
@@ -84,6 +95,33 @@ under the project's former name) are documented in the
   changed and gains a `# Learnings` title for `MD041`. The required `docs-lint`
   check now names the file explicitly, because its `**/*.md` glob skips
   dot-directories and never linted it. Future appends must wrap at 80.
+
+### Removed
+
+- **`/canary:generate`, `/canary:init` and `/canary:migrate` are gone from
+  `canary skills list` and `canary skills run` (#1217).** The Claude Code plugin
+  never loaded the flat `agents/skills/canary:*.md` files, but the CLI's skill
+  registry read every flat `agents/skills/*.md` as a bundled skill, so
+  `canary skills list` advertised three names no plugin surface backed. The
+  files and the flat tier that read them are removed, and
+  `canary skills run canary:init` now exits 1 as an unknown skill. For test
+  generation use the `canary-generate-test` skill (`/canary-write-test`); for
+  the other two use the `/canary-init` and `/canary-migrate` commands
+  (`commands/canary-init.md`, `commands/canary-migrate.md`).
+
+### Fixed
+
+- **Scanner baselines no longer depend on the caller's directory (#1801).**
+  `--baseline` / `--update-baseline` in canary-savant, canary-blackhawk and
+  `canary vacuity-check` stored each finding's `file` relative to the cwd, so a
+  baseline written from the repo root read as all-NEW plus all-FIXED from a
+  workspace script run inside a package, and `--update-baseline` there refused
+  as growth. Keys are now relative to the git top-level of the baseline file, or
+  to the baseline file's directory outside a repository. A baseline written from
+  the repo root keeps identical keys; NEW lines still print the path as the
+  scanner reported it. Migration: a baseline written from anywhere other than
+  the repo root has its keys move, so regenerate it once with
+  `--update-baseline <file> --allow-growth`.
 
 ### Security
 

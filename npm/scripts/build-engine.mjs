@@ -140,7 +140,8 @@ function buildEngine() {
  * resolve none of them.
  *
  * What is copied is the runnable half: SKILL.md, the skill `scripts/`, the
- * shared `lib/`, and the flat slash-command `*.md`. The skill tree's own vitest
+ * shared `lib/`, and `README.md` (the flat slash-command `*.md` files were
+ * retired in #1217). The skill tree's own vitest
  * package (its `test/`, manifests and config) is development scaffolding and
  * stays behind.
  */
