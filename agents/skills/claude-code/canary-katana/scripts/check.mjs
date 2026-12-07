@@ -24,6 +24,7 @@
 import { runGit, ticketFromMessage } from './diffscan.mjs';
 import * as ledger from './ledger.mjs';
 import { scanSkips } from './skipscan.mjs';
+import { visible } from './verdict-text.mjs';
 
 const PREFIX = 'canary-katana:';
 const EXIT_FINDING = 1;
@@ -186,7 +187,11 @@ function renderText(args, r) {
   if (r.error === null) lines.push(...unledgeredLines(args, r));
   for (const why of abstainReasons(r))
     lines.push(`\u{26A0} Abstained \u{2014} ${why}; this is not a pass.`);
-  return lines.join('\n');
+  // File names and test titles come from the scanned tree, and git allows
+  // ESC, newlines, C1 controls and bidi overrides in a name (#1808, CWE-150).
+  // Escape per line, so a hostile name can neither rewrite the terminal nor
+  // forge or reorder the copy-pasteable `fix:` command.
+  return lines.map(visible).join('\n');
 }
 
 /**
