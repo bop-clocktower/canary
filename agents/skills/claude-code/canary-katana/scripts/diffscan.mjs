@@ -14,6 +14,7 @@
 // otherwise records a deletion of a test that is still in the tree (#783).
 
 import { spawnSync } from 'node:child_process';
+import process from 'node:process';
 
 export const Kind = { REMOVED: 'removed', SKIPPED: 'skipped' };
 
@@ -251,7 +252,7 @@ export function runGit(repo, ...args) {
   return proc.stdout;
 }
 
-const BASE_CANDIDATES = [
+export const BASE_CANDIDATES = [
   'origin/main',
   'origin/master',
   'main',
@@ -259,20 +260,75 @@ const BASE_CANDIDATES = [
   'develop',
 ];
 
+/** Does `ref` name a commit in `repo`? */
+function refExists(repo, ref) {
+  try {
+    runGit(repo, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The remote's default branch (`origin/HEAD`, e.g. `origin/main`), or ''. */
+function originDefault(repo) {
+  try {
+    return runGit(
+      repo,
+      'symbolic-ref',
+      '--quiet',
+      '--short',
+      'refs/remotes/origin/HEAD',
+    ).trim();
+  } catch {
+    return ''; // unset: common on repos created by `git init` + `remote add`
+  }
+}
+
 /**
- * Resolve the comparison base. An explicit `ref` is returned verbatim;
- * otherwise the merge-base of HEAD with the first available mainline branch,
- * falling back to HEAD's parent.
+ * Resolve the comparison base: the merge-base of HEAD with the repo's
+ * mainline. No mainline is assumed, because not every repo integrates on
+ * `main` (develop -> uat -> main is common). Sources, first match wins:
+ *
+ * 1. `ref` -- explicit, returned verbatim.
+ * 2. `BASE_REF` -- the consumer's stated integration branch. A bare name is
+ *    tried as a local branch, then as `origin/<name>`. When set but
+ *    unresolvable this THROWS: quietly diffing against some other branch
+ *    would scan a range the caller did not ask for.
+ * 3. `GITHUB_BASE_REF` -- the PR's own base in GitHub Actions, as
+ *    `origin/<base>`. Skipped when unfetched (shallow checkouts).
+ * 4. `origin/HEAD` -- the remote's default branch, when the clone records it.
+ * 5. BASE_CANDIDATES, then HEAD's parent (the historical behaviour).
  */
-export function resolveBase(repo, ref) {
+export function resolveBase(repo, ref, env = process.env) {
   if (ref) return ref;
-  for (const candidate of BASE_CANDIDATES) {
-    try {
-      runGit(repo, 'rev-parse', '--verify', '--quiet', candidate);
-    } catch {
-      continue;
+  const mergeBase = (r) => runGit(repo, 'merge-base', 'HEAD', r).trim();
+
+  const explicit = (env.BASE_REF ?? '').trim();
+  if (explicit) {
+    // Keyed on the `origin/` prefix, not on any `/`: `release/9` is a bare
+    // branch name too.
+    const tries = explicit.startsWith('origin/')
+      ? [explicit]
+      : [explicit, `origin/${explicit}`];
+    const found = tries.find((r) => refExists(repo, r));
+    if (!found) {
+      throw new Error(
+        `BASE_REF=${explicit} does not resolve (tried ${tries.join(', ')}); ` +
+          'fetch it or unset BASE_REF',
+      );
     }
-    return runGit(repo, 'merge-base', 'HEAD', candidate).trim();
+    return mergeBase(found);
+  }
+
+  const prBase = (env.GITHUB_BASE_REF ?? '').trim();
+  const candidates = [
+    ...(prBase ? [`origin/${prBase}`] : []),
+    originDefault(repo),
+    ...BASE_CANDIDATES,
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (refExists(repo, candidate)) return mergeBase(candidate);
   }
   return runGit(repo, 'rev-parse', 'HEAD~1').trim();
 }
