@@ -252,7 +252,7 @@ export function runGit(repo, ...args) {
   return proc.stdout;
 }
 
-export const BASE_CANDIDATES = [
+const BASE_CANDIDATES = [
   'origin/main',
   'origin/master',
   'main',
@@ -302,35 +302,39 @@ function originDefault(repo) {
  */
 export function resolveBase(repo, ref, env = process.env) {
   if (ref) return ref;
-  const mergeBase = (r) => runGit(repo, 'merge-base', 'HEAD', r).trim();
+  const mainline = explicitMainline(repo, env) || inferredMainline(repo, env);
+  if (mainline) return runGit(repo, 'merge-base', 'HEAD', mainline).trim();
+  return runGit(repo, 'rev-parse', 'HEAD~1').trim();
+}
 
+/** Source 2: the ref `BASE_REF` names, or '' when unset. Throws when set but unresolvable. */
+function explicitMainline(repo, env) {
   const explicit = (env.BASE_REF ?? '').trim();
-  if (explicit) {
-    // Keyed on the `origin/` prefix, not on any `/`: `release/9` is a bare
-    // branch name too.
-    const tries = explicit.startsWith('origin/')
-      ? [explicit]
-      : [explicit, `origin/${explicit}`];
-    const found = tries.find((r) => refExists(repo, r));
-    if (!found) {
-      throw new Error(
-        `BASE_REF=${explicit} does not resolve (tried ${tries.join(', ')}); ` +
-          'fetch it or unset BASE_REF',
-      );
-    }
-    return mergeBase(found);
+  if (!explicit) return '';
+  // Keyed on the `origin/` prefix, not on any `/`: `release/9` is a bare
+  // branch name too.
+  const tries = explicit.startsWith('origin/')
+    ? [explicit]
+    : [explicit, `origin/${explicit}`];
+  const found = tries.find((r) => refExists(repo, r));
+  if (!found) {
+    throw new Error(
+      `BASE_REF=${explicit} does not resolve (tried ${tries.join(', ')}); ` +
+        'fetch it or unset BASE_REF',
+    );
   }
+  return found;
+}
 
+/** Sources 3-5 (bar HEAD's parent): the first of them that exists, or ''. */
+function inferredMainline(repo, env) {
   const prBase = (env.GITHUB_BASE_REF ?? '').trim();
   const candidates = [
     ...(prBase ? [`origin/${prBase}`] : []),
     originDefault(repo),
     ...BASE_CANDIDATES,
   ].filter(Boolean);
-  for (const candidate of candidates) {
-    if (refExists(repo, candidate)) return mergeBase(candidate);
-  }
-  return runGit(repo, 'rev-parse', 'HEAD~1').trim();
+  return candidates.find((r) => refExists(repo, r)) ?? '';
 }
 
 /** Unified diff from `base` to HEAD. */
