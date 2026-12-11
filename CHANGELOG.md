@@ -111,6 +111,14 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **canary-katana no longer assumes `main` is the mainline (#1858).** Its diff
+  base now comes from `BASE_REF`, then `GITHUB_BASE_REF`, then the remote's
+  default branch (`origin/HEAD`), before the old built-in list. A repo that
+  integrates on `develop` gets the right base in PR CI with no setup, and
+  locally with `BASE_REF=develop`, instead of editing its vendored copy. A
+  `BASE_REF` that does not resolve is an error, not a silent fall-back to
+  `main`.
+
 - **Scanner baselines no longer depend on the caller's directory (#1801).**
   `--baseline` / `--update-baseline` in canary-savant, canary-blackhawk and
   `canary vacuity-check` stored each finding's `file` relative to the cwd, so a

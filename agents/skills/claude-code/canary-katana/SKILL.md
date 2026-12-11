@@ -517,6 +517,28 @@ canary skills run canary-katana -- \
 canary skills run canary-katana -- --help
 ```
 
+### Which base the diff is taken from (#1858)
+
+Without `--diff-file`, katana diffs HEAD against its merge-base with the repo's
+mainline. It does not assume the mainline is `main`, because many repos
+integrate elsewhere (develop -> uat -> main). The first source that resolves
+wins:
+
+1. **`BASE_REF`**: your integration branch. A bare name (`develop`) is tried
+   as a local branch, then as `origin/develop`. Set but unresolvable is an
+   error (exit 1, nothing written), never a quiet fall-back to another branch.
+2. **`GITHUB_BASE_REF`**: the PR's base in GitHub Actions, as
+   `origin/<base>`. Skipped when the checkout has not fetched it.
+3. **`origin/HEAD`**: the remote's default branch, when the clone records it.
+4. `origin/main`, `origin/master`, `main`, `master`, `develop`, then HEAD's
+   parent.
+
+A repo that integrates on `develop` needs nothing in PR CI (GitHub sets
+`GITHUB_BASE_REF`). Locally, `export BASE_REF=develop`. Branch-specific rules
+(say, a `hotfix/*` branch that comes off `main`) belong in the caller, which
+sets `BASE_REF` per branch. Never edit the vendored copy: the drift check flags
+it and the next re-sync reverts it.
+
 Value flags (`--repo`, `--diff-file`, `--ledger`, `--critical-areas`,
 `--max-age-days`) accept both `--repo <path>` and `--repo=<path>`, matching
 `canary-instrument` and `canary-fail-fast`. `--max-age-days` takes a whole
