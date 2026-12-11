@@ -101,4 +101,4 @@ canary recommend "load test the search endpoint"
 [install]: https://github.com/bop-clocktower/canary#-installation
 [plugin]: https://github.com/bop-clocktower/canary#claude-code-plugin
 [promote-skill]:
-  https://github.com/bop-clocktower/canary/blob/main/agents/skills/claude-code/canary-promote-test/SKILL.md
+  https://github.com/bop-clocktower/canary/blob/main/agents/skills/claude-code/promote-test/SKILL.md

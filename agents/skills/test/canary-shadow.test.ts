@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-import { main } from '../claude-code/canary-shadow/scripts/cli.mjs';
+import { main } from '../claude-code/shadow/scripts/cli.mjs';
 
 const tmps: string[] = [];
 function tmp(): string {

@@ -11,8 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import * as blackhawkCopy from '../claude-code/canary-blackhawk/scripts/string-literals.mjs';
-import * as savantCopy from '../claude-code/canary-savant/scripts/string-literals.mjs';
+import * as blackhawkCopy from '../claude-code/blackhawk/scripts/string-literals.mjs';
+import * as savantCopy from '../claude-code/savant/scripts/string-literals.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const COPY_PATHS = [
@@ -20,7 +20,7 @@ const COPY_PATHS = [
     HERE,
     '..',
     'claude-code',
-    'canary-blackhawk',
+    'blackhawk',
     'scripts',
     'string-literals.mjs',
   ),
@@ -28,7 +28,7 @@ const COPY_PATHS = [
     HERE,
     '..',
     'claude-code',
-    'canary-savant',
+    'savant',
     'scripts',
     'string-literals.mjs',
   ),

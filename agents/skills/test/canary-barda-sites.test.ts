@@ -6,14 +6,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildSites } from '../claude-code/canary-barda/scripts/build.mjs';
-import { page } from '../claude-code/canary-barda/scripts/page.mjs';
+import { buildSites } from '../claude-code/barda/scripts/build.mjs';
+import { page } from '../claude-code/barda/scripts/page.mjs';
 import { validateText } from '../lib/contracts/document.mjs';
 import { projectShape } from '../lib/contracts/shapes/index.mjs';
 import { standardItems } from '../lib/site-kit/standard.js';
 
 const CLI = fileURLToPath(
-  new URL('../claude-code/canary-barda/scripts/cli.mjs', import.meta.url),
+  new URL('../claude-code/barda/scripts/cli.mjs', import.meta.url),
 );
 const NOW = Date.parse('2026-12-19T06:00:00Z');
 const feedOf = (name: string): any => projectShape(name, { now: NOW }).site;

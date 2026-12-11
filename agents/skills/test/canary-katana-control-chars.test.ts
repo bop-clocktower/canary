@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { main } from '../claude-code/canary-katana/scripts/cli.mjs';
+import { main } from '../claude-code/katana/scripts/cli.mjs';
 
 const now = () => new Date('2026-11-25T00:00:00Z');
 

@@ -24,8 +24,8 @@ mean opposite things:
 
 | Where                                          | What `Tier-1` meant there                   |
 | ---------------------------------------------- | ------------------------------------------- |
-| `agents/skills/claude-code/canary-savant`      | the deterministic, no-network, no-LLM floor |
-| `agents/skills/claude-code/canary-pr-guardian` | the first pass that requires an agent       |
+| `agents/skills/claude-code/savant`      | the deterministic, no-network, no-LLM floor |
+| `agents/skills/claude-code/pr-guardian` | the first pass that requires an agent       |
 
 Savant made the contradiction visible in a single file: it called its static
 scan "Tier 1" and, four lines later, called that same scan "Tier-0 in the real

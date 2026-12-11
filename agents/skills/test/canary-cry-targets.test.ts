@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { validateTargets } from '../claude-code/canary-cry/scripts/schema-targets.mjs';
+import { validateTargets } from '../claude-code/cry/scripts/schema-targets.mjs';
 
 // Split in two so neither factory nests past the arch nestingDepth threshold
 // (4). Each call still returns a fresh copy for the test to mutate.

@@ -20,15 +20,12 @@ import {
   scanPaths,
   toJson,
   SNIPPET_LIMIT,
-} from '../claude-code/canary-savant/scripts/scanner.mjs';
-import {
-  RULES,
-  SEVERITIES,
-} from '../claude-code/canary-savant/scripts/rules.mjs';
-import { main } from '../claude-code/canary-savant/scripts/cli.mjs';
+} from '../claude-code/savant/scripts/scanner.mjs';
+import { RULES, SEVERITIES } from '../claude-code/savant/scripts/rules.mjs';
+import { main } from '../claude-code/savant/scripts/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'canary-savant');
+const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'savant');
 const SCRIPTS = path.join(SKILL_DIR, 'scripts');
 
 const scan = (text: string, name = 'test_a.py') => scanText(text, name);

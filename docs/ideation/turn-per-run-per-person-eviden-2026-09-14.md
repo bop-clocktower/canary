@@ -46,8 +46,8 @@ What the live read found already shipped against this track:
 | `canary history` push/record/flaky/timeline/summary/migrate | `ts/src/history/cli.ts:729`                      |
 | `canary analyze` — 5 report types + `digest`                | `ts/src/analysis/cli.ts:636-754`                 |
 | Markdown report builders (pure)                             | `ts/src/analysis/reports.ts`                     |
-| Cross-run broken-main siren                                 | `agents/skills/claude-code/canary-screech/`      |
-| Fleet-wide health summary skill                             | `agents/skills/claude-code/canary-fleet-health/` |
+| Cross-run broken-main siren                                 | `agents/skills/claude-code/screech/`      |
+| Fleet-wide health summary skill                             | `agents/skills/claude-code/fleet-health/` |
 | Per-PR impact summary comment                               | `ts/src/guardian/summary-emitter.ts`             |
 | Per-test quality score                                      | `ts/src/core/quality-scorer.ts`                  |
 | Structured promotion verdict                                | `ts/src/core/promotion-verdict.ts`               |

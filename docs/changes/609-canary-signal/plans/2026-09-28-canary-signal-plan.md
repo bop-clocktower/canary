@@ -73,13 +73,13 @@ No blocking uncertainties.
 
 ## File Map
 
-- CREATE `agents/skills/claude-code/canary-signal/scripts/sources.mjs`
-- CREATE `agents/skills/claude-code/canary-signal/scripts/window.mjs`
-- CREATE `agents/skills/claude-code/canary-signal/scripts/tally.mjs`
-- CREATE `agents/skills/claude-code/canary-signal/scripts/digest.mjs`
-- CREATE `agents/skills/claude-code/canary-signal/scripts/cli.mjs` (shebang,
+- CREATE `agents/skills/claude-code/signal/scripts/sources.mjs`
+- CREATE `agents/skills/claude-code/signal/scripts/window.mjs`
+- CREATE `agents/skills/claude-code/signal/scripts/tally.mjs`
+- CREATE `agents/skills/claude-code/signal/scripts/digest.mjs`
+- CREATE `agents/skills/claude-code/signal/scripts/cli.mjs` (shebang,
   mode 755)
-- CREATE `agents/skills/claude-code/canary-signal/SKILL.md`
+- CREATE `agents/skills/claude-code/signal/SKILL.md`
 - CREATE `agents/skills/test/canary-signal.test.ts`
 - CREATE `docs/knowledge/gates/denominator-carrying-metric.md` (knowledge impact
   plus the docs-coverage link)
@@ -123,7 +123,7 @@ an earlier task skipped this step.
 ### Task 1: sources.mjs: read the store and the ledger (plus registry flip)
 
 **Depends on:** none | **Files:** `agents/skills/test/canary-signal.test.ts`,
-`agents/skills/claude-code/canary-signal/scripts/sources.mjs`,
+`agents/skills/claude-code/signal/scripts/sources.mjs`,
 `docs/naming-registry.md` | **SC:** 6
 
 1. Create `agents/skills/test/canary-signal.test.ts`:
@@ -146,13 +146,13 @@ an earlier task skipped this step.
      DEFAULT_LEDGER,
      loadLedger,
      loadRuns,
-   } from '../claude-code/canary-signal/scripts/sources.mjs';
+   } from '../claude-code/signal/scripts/sources.mjs';
 
    const SCRIPTS = path.join(
      path.dirname(fileURLToPath(import.meta.url)),
      '..',
      'claude-code',
-     'canary-signal',
+     'signal',
      'scripts',
    );
    const UNTIL = '2026-09-28T00:00:00.000Z';
@@ -273,7 +273,7 @@ an earlier task skipped this step.
 
 2. Run `npx vitest run test/canary-signal.test.ts` and confirm it fails because
    the module cannot be resolved.
-3. Create `agents/skills/claude-code/canary-signal/scripts/sources.mjs`:
+3. Create `agents/skills/claude-code/signal/scripts/sources.mjs`:
 
    ```js
    // sources -- the only module in canary-signal that reads the filesystem.
@@ -383,7 +383,7 @@ an earlier task skipped this step.
 ### Task 2: window.mjs: the digest window and undated accounting
 
 **Depends on:** Task 1 | **Files:** `agents/skills/test/canary-signal.test.ts`,
-`agents/skills/claude-code/canary-signal/scripts/window.mjs` | **SC:** 1, 2 (D6)
+`agents/skills/claude-code/signal/scripts/window.mjs` | **SC:** 1, 2 (D6)
 
 1. Add the import and cases to the test file:
 
@@ -391,7 +391,7 @@ an earlier task skipped this step.
    import {
      partitionByWindow,
      resolveWindow,
-   } from '../claude-code/canary-signal/scripts/window.mjs';
+   } from '../claude-code/signal/scripts/window.mjs';
 
    describe('window', () => {
      it('D6: spans --days ending at --until', () => {
@@ -430,7 +430,7 @@ an earlier task skipped this step.
 
 2. Run `npx vitest run test/canary-signal.test.ts` and confirm the window cases
    fail.
-3. Create `agents/skills/claude-code/canary-signal/scripts/window.mjs`:
+3. Create `agents/skills/claude-code/signal/scripts/window.mjs`:
 
    ```js
    // window -- which records a digest covers (spec D6).
@@ -486,7 +486,7 @@ an earlier task skipped this step.
 ### Task 3: tally.mjs: denominator-carrying metrics
 
 **Depends on:** Task 2 | **Files:** `agents/skills/test/canary-signal.test.ts`,
-`agents/skills/claude-code/canary-signal/scripts/tally.mjs` | **SC:** 1–7 (D4,
+`agents/skills/claude-code/signal/scripts/tally.mjs` | **SC:** 1–7 (D4,
 D5, D7, D8)
 
 1. Add the import and cases:
@@ -498,7 +498,7 @@ D5, D7, D8)
      THIN_SAMPLE_RUNS,
      measured,
      tallyDigest,
-   } from '../claude-code/canary-signal/scripts/tally.mjs';
+   } from '../claude-code/signal/scripts/tally.mjs';
 
    const WINDOW = resolveWindow(7, UNTIL).window!;
    const NO_LEDGER = {
@@ -646,7 +646,7 @@ D5, D7, D8)
 
 2. Run `npx vitest run test/canary-signal.test.ts` and confirm the tally cases
    fail.
-3. Create `agents/skills/claude-code/canary-signal/scripts/tally.mjs`:
+3. Create `agents/skills/claude-code/signal/scripts/tally.mjs`:
 
    ```js
    // tally -- the digest's metrics, each carrying its own denominator (#609).
@@ -814,7 +814,7 @@ D5, D7, D8)
 ### Task 4: digest.mjs: render markdown and the chat block
 
 **Depends on:** Task 3 | **Files:** `agents/skills/test/canary-signal.test.ts`,
-`agents/skills/claude-code/canary-signal/scripts/digest.mjs` | **SC:** 1–7 (D7)
+`agents/skills/claude-code/signal/scripts/digest.mjs` | **SC:** 1–7 (D7)
 
 1. Add the import and cases:
 
@@ -822,7 +822,7 @@ D5, D7, D8)
    import {
      CHAT_MAX_LINES,
      renderDigest,
-   } from '../claude-code/canary-signal/scripts/digest.mjs';
+   } from '../claude-code/signal/scripts/digest.mjs';
 
    const digest = (runs: Run[], ledger?: unknown) =>
      renderDigest(tally(runs, ledger));
@@ -921,7 +921,7 @@ D5, D7, D8)
 
 2. Run `npx vitest run test/canary-signal.test.ts` and confirm the digest cases
    fail.
-3. Create `agents/skills/claude-code/canary-signal/scripts/digest.mjs`:
+3. Create `agents/skills/claude-code/signal/scripts/digest.mjs`:
 
    ````js
    // digest -- render a tally as markdown plus a chat-ready block (#609).
@@ -1065,7 +1065,7 @@ D5, D7, D8)
 ### Task 5: cli.mjs: parsing, orchestration, exit contract
 
 **Depends on:** Task 4 | **Files:** `agents/skills/test/canary-signal.test.ts`,
-`agents/skills/claude-code/canary-signal/scripts/cli.mjs` | **SC:** 1, 2, 6, 8,
+`agents/skills/claude-code/signal/scripts/cli.mjs` | **SC:** 1, 2, 6, 8,
 9 (D9, D10)
 
 1. Add the import and cases:
@@ -1074,7 +1074,7 @@ D5, D7, D8)
    import {
      CLI_SPEC,
      main,
-   } from '../claude-code/canary-signal/scripts/cli.mjs';
+   } from '../claude-code/signal/scripts/cli.mjs';
 
    function runCli(argv: string[]) {
      const out: string[] = [];
@@ -1233,8 +1233,8 @@ D5, D7, D8)
 
 2. Run `npx vitest run test/canary-signal.test.ts` and confirm the cli cases
    fail.
-3. Create `agents/skills/claude-code/canary-signal/scripts/cli.mjs`, then run
-   `chmod 755 agents/skills/claude-code/canary-signal/scripts/cli.mjs` from the
+3. Create `agents/skills/claude-code/signal/scripts/cli.mjs`, then run
+   `chmod 755 agents/skills/claude-code/signal/scripts/cli.mjs` from the
    repo root:
 
    ```js
@@ -1382,7 +1382,7 @@ D5, D7, D8)
 `agents/skills/test/gate-conformance.test.ts` | **SC:** 2 (#508 D5)
 
 1. Add the import beside the other skill imports:
-   `import { main as signalMain } from '../claude-code/canary-signal/scripts/cli.mjs';`
+   `import { main as signalMain } from '../claude-code/signal/scripts/cli.mjs';`
 2. Append this row to `ROWS`, after the `canary-sweep` row:
 
    ```ts
@@ -1411,14 +1411,14 @@ D5, D7, D8)
 `agents/skills/vitest.config.ts`, `harness.config.json`
 
 1. `agents/skills/package.json`: in `format:check`, insert the
-   `claude-code/canary-signal/scripts/**/*.mjs` glob immediately after the
-   `claude-code/canary-screech/scripts/**/*.mjs` glob.
+   `claude-code/signal/scripts/**/*.mjs` glob immediately after the
+   `claude-code/screech/scripts/**/*.mjs` glob.
 2. `agents/skills/vitest.config.ts`: in `coverage.include`, add
-   `'claude-code/canary-signal/scripts/**/*.mjs',` after the `canary-screech`
+   `'claude-code/signal/scripts/**/*.mjs',` after the `canary-screech`
    line.
 3. `harness.config.json`: in **both** `entryPoints` arrays (entropy, about line
    193, and performance, about line 328), insert
-   `"agents/skills/claude-code/canary-signal/scripts/cli.mjs",` between the
+   `"agents/skills/claude-code/signal/scripts/cli.mjs",` between the
    `canary-shadow` and `canary-strix` lines. Never raise `maxFindings`.
 4. Verify: `grep -c 'canary-signal/scripts/cli.mjs' harness.config.json` prints
    `2`.
@@ -1432,12 +1432,12 @@ D5, D7, D8)
 ### Task 8: SKILL.md and the skills README
 
 **Depends on:** Task 5 | **Files:**
-`agents/skills/claude-code/canary-signal/SKILL.md`, `agents/skills/README.md` |
+`agents/skills/claude-code/signal/SKILL.md`, `agents/skills/README.md` |
 **Category:** integration | **SC:** 9
 
 1. Run `npx vitest run test/skill-cli-conformance.test.ts` and record the
    discovered-row count N. canary-signal is not yet among them.
-2. Create `agents/skills/claude-code/canary-signal/SKILL.md`:
+2. Create `agents/skills/claude-code/signal/SKILL.md`:
 
    ````markdown
    ---
@@ -1543,7 +1543,7 @@ D5, D7, D8)
    - After the `canary-screech` bullet, add:
 
      ```markdown
-     - [`canary-signal`](./claude-code/canary-signal/SKILL.md) — Bundled
+     - [`canary-signal`](./claude-code/signal/SKILL.md) — Bundled
        executable skill (`scripts/cli.mjs`). QA impact digest: reads the
        run-history store and the katana quarantine ledger and emits a markdown
        digest plus a chat-ready block of what testing caught in a window. Every
@@ -1555,7 +1555,7 @@ D5, D7, D8)
      `canary-shadow`, and `canary-strix`.
 
 4. Run
-   `npx prettier --write agents/skills/claude-code/canary-signal/SKILL.md agents/skills/README.md`
+   `npx prettier --write agents/skills/claude-code/signal/SKILL.md agents/skills/README.md`
    from the repo root.
 5. Run `npx vitest run test/skill-cli-conformance.test.ts` from `agents/skills/`
    and confirm the discovered count is N+1 and all cases pass. Then run the
@@ -1610,13 +1610,13 @@ D5, D7, D8)
 
    ## Where it is implemented
 
-   - [`tally.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/tally.mjs)
+   - [`tally.mjs`](../../../agents/skills/claude-code/signal/scripts/tally.mjs)
      — `measured()` and every metric.
-   - [`digest.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/digest.mjs)
+   - [`digest.mjs`](../../../agents/skills/claude-code/signal/scripts/digest.mjs)
      — renders abstentions and the dark-sources section.
-   - [`window.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/window.mjs)
+   - [`window.mjs`](../../../agents/skills/claude-code/signal/scripts/window.mjs)
      — counts undated records instead of dropping them.
-   - [`sources.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/sources.mjs)
+   - [`sources.mjs`](../../../agents/skills/claude-code/signal/scripts/sources.mjs)
      — separates a dark optional source from a mistyped path.
    ```
 

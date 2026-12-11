@@ -33,7 +33,7 @@ name: browser-e2e
 on:
   pull_request:
     paths:
-      - 'agents/skills/claude-code/canary-cry/**'
+      - 'agents/skills/claude-code/cry/**'
       - 'agents/skills/test/e2e/**'
       - 'agents/skills/test/fixtures/cry-app/**'
       - 'agents/skills/test/fixtures/case-review-page.csv'
@@ -61,7 +61,7 @@ on:
     branches:
       - main
     paths:
-      - 'agents/skills/claude-code/canary-cry/**'
+      - 'agents/skills/claude-code/cry/**'
       - 'agents/skills/test/e2e/**'
       - 'agents/skills/test/fixtures/cry-app/**'
       - 'agents/skills/test/fixtures/case-review-page.csv'

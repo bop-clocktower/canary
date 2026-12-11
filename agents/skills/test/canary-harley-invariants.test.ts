@@ -9,15 +9,15 @@ import { describe, expect, it } from 'vitest';
 import {
   makeCandidate,
   sortCandidates,
-} from '../claude-code/canary-harley/scripts/candidate.mjs';
+} from '../claude-code/harley/scripts/candidate.mjs';
 import {
   BOUNDARY,
   boundarySkip,
   cueFor,
   pairCue,
-} from '../claude-code/canary-harley/scripts/cues.mjs';
-import { deriveCandidates } from '../claude-code/canary-harley/scripts/invariants.mjs';
-import { readSignatures } from '../claude-code/canary-harley/scripts/signatures.mjs';
+} from '../claude-code/harley/scripts/cues.mjs';
+import { deriveCandidates } from '../claude-code/harley/scripts/invariants.mjs';
+import { readSignatures } from '../claude-code/harley/scripts/signatures.mjs';
 
 describe('canary-harley cues: cueFor', () => {
   it.each([

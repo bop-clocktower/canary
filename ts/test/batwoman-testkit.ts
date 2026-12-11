@@ -171,7 +171,7 @@ export const WIDTH = 78;
  */
 export const LONG_PATHS: ExerciseVerdict[] = [
   v(
-    'agents/skills/claude-code/canary-batwoman/references/' +
+    'agents/skills/claude-code/batwoman/references/' +
       'exercise-probe-authoring-guide.md',
     'not-applicable',
     'A document has nothing to execute, so there is nothing to have run.',

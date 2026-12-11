@@ -25,15 +25,15 @@ import {
   main,
   CLI_SPEC,
   SCHEMA_VERSION,
-} from '../claude-code/canary-cassandra/scripts/cli.mjs';
+} from '../claude-code/cassandra/scripts/cli.mjs';
 import {
   engineCandidates,
   resolveEngineDir,
   loadEngine,
-} from '../claude-code/canary-cassandra/scripts/engine.mjs';
+} from '../claude-code/cassandra/scripts/engine.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'canary-cassandra');
+const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'cassandra');
 
 /** Whether the engine is present in this checkout (`npm --prefix ts run build`). */
 const ENGINE_PRESENT = resolveEngineDir() !== null;

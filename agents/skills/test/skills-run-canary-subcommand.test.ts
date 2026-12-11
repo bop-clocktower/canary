@@ -36,8 +36,11 @@ function canarySubcommandSkills(): { name: string; cli: string }[] {
   for (const dir of fs.readdirSync(SKILLS)) {
     const md = path.join(SKILLS, dir, 'SKILL.md');
     if (!fs.existsSync(md)) continue;
-    const m = /^cli:\s*(canary\s+.+?)\s*$/m.exec(fs.readFileSync(md, 'utf8'));
-    if (m) found.push({ name: dir, cli: m[1]! });
+    const text = fs.readFileSync(md, 'utf8');
+    const m = /^cli:\s*(canary\s+.+?)\s*$/m.exec(text);
+    // `canary skills run` keys on `name:`, not the bare folder (#1773).
+    const name = /^name:\s*(\S+)\s*$/m.exec(text)?.[1] ?? dir;
+    if (m) found.push({ name, cli: m[1]! });
   }
   return found;
 }

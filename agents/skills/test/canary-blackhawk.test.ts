@@ -17,15 +17,12 @@ import {
   frozenClockMarkers,
   toJson,
   SNIPPET_LIMIT,
-} from '../claude-code/canary-blackhawk/scripts/scanner.mjs';
-import {
-  RULES,
-  SEVERITIES,
-} from '../claude-code/canary-blackhawk/scripts/rules.mjs';
-import { main } from '../claude-code/canary-blackhawk/scripts/cli.mjs';
+} from '../claude-code/blackhawk/scripts/scanner.mjs';
+import { RULES, SEVERITIES } from '../claude-code/blackhawk/scripts/rules.mjs';
+import { main } from '../claude-code/blackhawk/scripts/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'canary-blackhawk');
+const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'blackhawk');
 const SCRIPTS = path.join(SKILL_DIR, 'scripts');
 
 const scan = (text: string, name = 'a.spec.ts') => scanText(text, name);

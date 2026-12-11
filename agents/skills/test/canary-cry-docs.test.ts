@@ -21,32 +21,29 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CLI_SPEC as CRY_SPEC,
   main as cryMain,
-} from '../claude-code/canary-cry/scripts/cli.mjs';
-import { ALLOWED_ENVIRONMENTS } from '../claude-code/canary-cry/scripts/gate.mjs';
-import { SERVER_SIDE_LIMIT } from '../claude-code/canary-cry/scripts/manifest.mjs';
-import { USAGE } from '../claude-code/canary-cry/scripts/render.mjs';
-import { CLI_SPEC as REPORTER_SPEC } from '../claude-code/canary-test-reporter/scripts/cli.mjs';
-import { AMPLITUDES } from '../claude-code/canary-cry/scripts/matrix.mjs';
-import { buildFindings } from '../claude-code/canary-cry/scripts/findings.mjs';
+} from '../claude-code/cry/scripts/cli.mjs';
+import { ALLOWED_ENVIRONMENTS } from '../claude-code/cry/scripts/gate.mjs';
+import { SERVER_SIDE_LIMIT } from '../claude-code/cry/scripts/manifest.mjs';
+import { USAGE } from '../claude-code/cry/scripts/render.mjs';
+import { CLI_SPEC as REPORTER_SPEC } from '../claude-code/test-reporter/scripts/cli.mjs';
+import { AMPLITUDES } from '../claude-code/cry/scripts/matrix.mjs';
+import { buildFindings } from '../claude-code/cry/scripts/findings.mjs';
 import {
   CHECKPOINT_FORMAT,
   newCheckpoint,
   partialLine,
   recordResult,
-} from '../claude-code/canary-cry/scripts/checkpoint.mjs';
-import { PATTERNS } from '../claude-code/canary-cry/scripts/patterns.mjs';
-import {
-  runRounds,
-  toResult,
-} from '../claude-code/canary-cry/scripts/rounds.mjs';
+} from '../claude-code/cry/scripts/checkpoint.mjs';
+import { PATTERNS } from '../claude-code/cry/scripts/patterns.mjs';
+import { runRounds, toResult } from '../claude-code/cry/scripts/rounds.mjs';
 import {
   scenarioVerdict,
   summarize,
-} from '../claude-code/canary-cry/scripts/verdict.mjs';
+} from '../claude-code/cry/scripts/verdict.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_MD = fs.readFileSync(
-  path.join(HERE, '..', 'claude-code', 'canary-cry', 'SKILL.md'),
+  path.join(HERE, '..', 'claude-code', 'cry', 'SKILL.md'),
   'utf8',
 );
 
@@ -441,7 +438,10 @@ describe('canary-cry SKILL.md: the agent layer (P5)', () => {
     ]);
     for (const skill of named) {
       expect(
-        fs.existsSync(path.join(SKILLS_DIR, skill, 'SKILL.md')),
+        // Folders carry the bare name (#1773); the doc names the skill.
+        fs.existsSync(
+          path.join(SKILLS_DIR, skill.replace(/^canary-/, ''), 'SKILL.md'),
+        ),
         skill,
       ).toBe(true);
     }

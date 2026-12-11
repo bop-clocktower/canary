@@ -11,12 +11,12 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { LIMITS } from '../claude-code/canary-batgirl/scripts/read.mjs';
+import { LIMITS } from '../claude-code/batgirl/scripts/read.mjs';
 import {
   unexplainedSwitchOffs,
   vacuousTests,
-} from '../claude-code/canary-batgirl/scripts/suite.mjs';
-import { redMainlineCommits } from '../claude-code/canary-batgirl/scripts/suite.mjs';
+} from '../claude-code/batgirl/scripts/suite.mjs';
+import { redMainlineCommits } from '../claude-code/batgirl/scripts/suite.mjs';
 
 const OPTS = { limits: LIMITS, branch: 'main' };
 

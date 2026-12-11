@@ -187,9 +187,9 @@ only**.
 - MODIFY `tests/unit/test_guardian_capability_boundary.py` — assert the engine
   still excludes `agent_tier`/LLM, and ADD a positive scan that `agent_tier.py`
   imports no LLM SDK while permitting the `AgentInvoker` port.
-- CREATE `agents/skills/claude-code/canary-pr-guardian/SKILL.md` — orchestrator
+- CREATE `agents/skills/claude-code/pr-guardian/SKILL.md` — orchestrator
   skill (drives the agents per Option A).
-- CREATE `agents/skills/claude-code/canary-pr-guardian/skill.yaml` — discovery
+- CREATE `agents/skills/claude-code/pr-guardian/skill.yaml` — discovery
   frontmatter (house style:
   `name`/`version`/`description`/`stability`/`triggers`/
   `platforms`/`type`/`tools`/`tier`/`depends_on`).
@@ -762,8 +762,8 @@ def author_plan(
 ### Task 8: Orchestrator skill — `SKILL.md` + `skill.yaml`
 
 **Depends on:** T7 | **Files:**
-`agents/skills/claude-code/canary-pr-guardian/SKILL.md`,
-`agents/skills/claude-code/canary-pr-guardian/skill.yaml`
+`agents/skills/claude-code/pr-guardian/SKILL.md`,
+`agents/skills/claude-code/pr-guardian/skill.yaml`
 
 **Context:** the markdown the host session executes — the actual Option-A
 driver. It composes the deterministic CLI and the two native agents, and

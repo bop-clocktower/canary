@@ -11,16 +11,16 @@ which fixes the order: pin, prove the pins bite, refactor, converge.
 
 | Consumer                                           | Spec features used                                      |
 | -------------------------------------------------- | ------------------------------------------------------- |
-| `claude-code/canary-blackhawk/scripts/cli.mjs`     | booleans, defaults, positionals                         |
-| `claude-code/canary-cassandra/scripts/cli.mjs`     | booleans, defaults, positionals                         |
-| `claude-code/canary-fail-fast/scripts/cli.mjs`     | values                                                  |
-| `claude-code/canary-instrument/scripts/cli.mjs`    | values, defaults, required (2 flags)                    |
-| `claude-code/canary-katana/scripts/cli.mjs`        | booleans, values, defaults (`repo: '.'`)                |
-| `claude-code/canary-savant/scripts/cli.mjs`        | booleans, values, int (`--seed`), defaults, positionals |
-| `claude-code/canary-screech/scripts/cli.mjs`       | booleans, values, defaults, required                    |
-| `claude-code/canary-shadow/scripts/cli.mjs`        | values, booleans, required (`--cases`)                  |
-| `claude-code/canary-strix/scripts/cli.mjs`         | booleans, values                                        |
-| `claude-code/canary-test-reporter/scripts/cli.mjs` | values, required (`--results`)                          |
+| `claude-code/blackhawk/scripts/cli.mjs`     | booleans, defaults, positionals                         |
+| `claude-code/cassandra/scripts/cli.mjs`     | booleans, defaults, positionals                         |
+| `claude-code/fail-fast/scripts/cli.mjs`     | values                                                  |
+| `claude-code/instrument/scripts/cli.mjs`    | values, defaults, required (2 flags)                    |
+| `claude-code/katana/scripts/cli.mjs`        | booleans, values, defaults (`repo: '.'`)                |
+| `claude-code/savant/scripts/cli.mjs`        | booleans, values, int (`--seed`), defaults, positionals |
+| `claude-code/screech/scripts/cli.mjs`       | booleans, values, defaults, required                    |
+| `claude-code/shadow/scripts/cli.mjs`        | values, booleans, required (`--cases`)                  |
+| `claude-code/strix/scripts/cli.mjs`         | booleans, values                                        |
+| `claude-code/test-reporter/scripts/cli.mjs` | values, required (`--results`)                          |
 | `test/parse-args.test.ts`                          | unit contract (extended here)                           |
 | `test/skill-cli-conformance.test.ts` (#663 / #479) | discovery-driven, one row per `cli:` skill              |
 

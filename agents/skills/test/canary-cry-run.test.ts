@@ -18,7 +18,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-cry/scripts/cli.mjs';
+import { main } from '../claude-code/cry/scripts/cli.mjs';
 
 const NOW = () => new Date('2026-11-25T14:33:33.123Z');
 const SECRET = 'pw-planted-5150';

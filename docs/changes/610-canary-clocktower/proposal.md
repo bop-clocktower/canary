@@ -21,7 +21,7 @@ Verified against the tree at `47745970` before designing:
 | Claim in the issue                          | Verified state                                                                                                                                                                                                                                         |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | "nothing currently writes the local store"  | **Closed.** `canary history record` (#538) reads Playwright / Vitest / JUnit reports and appends (`ts/src/history/record/cli.ts:221`).                                                                                                                 |
-| "what does canary-test-reporter NOT push"   | The reporter pushes **nothing** — it renders Markdown/JSON only (`agents/skills/claude-code/canary-test-reporter/SKILL.md`, no history mention). The write path is `history record` over the same Playwright JSON, but the reporter doc never says so. |
+| "what does canary-test-reporter NOT push"   | The reporter pushes **nothing** — it renders Markdown/JSON only (`agents/skills/claude-code/test-reporter/SKILL.md`, no history mention). The write path is `history record` over the same Playwright JSON, but the reporter doc never says so. |
 | "which consumers are not wired to query it" | canary-signal (#609) is not on `main`. Every shipped consumer (`analyze`, `ci-ready`, `order`, `rewind`, canary-screech, `history flaky/timeline`) already reads the store. The real gap is **field-level**: consumers read fields no writer fills.    |
 
 The gap nobody had measured: **three test-level fields are declared in the
@@ -231,7 +231,7 @@ an abstention adds `reason` and `darkByAbstention` (every consumer id).
 
 - New subcommand `canary history gaps`, mounted in
   `ts/src/commands/engine/cli.ts` beside `trim`.
-- New skill `agents/skills/claude-code/canary-clocktower/SKILL.md`
+- New skill `agents/skills/claude-code/clocktower/SKILL.md`
   (`cli: canary history gaps`, `requires: [node>=20]`).
 
 ### Registrations Required
