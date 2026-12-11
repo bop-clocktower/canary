@@ -18,13 +18,13 @@ import {
   parseResults,
   TestResult,
   ReportData,
-} from '../claude-code/canary-test-reporter/scripts/parse.mjs';
-import { renderMarkdown } from '../claude-code/canary-test-reporter/scripts/render.mjs';
-import { renderJson } from '../claude-code/canary-test-reporter/scripts/json_report.mjs';
-import { main } from '../claude-code/canary-test-reporter/scripts/cli.mjs';
+} from '../claude-code/test-reporter/scripts/parse.mjs';
+import { renderMarkdown } from '../claude-code/test-reporter/scripts/render.mjs';
+import { renderJson } from '../claude-code/test-reporter/scripts/json_report.mjs';
+import { main } from '../claude-code/test-reporter/scripts/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'canary-test-reporter');
+const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'test-reporter');
 const SCRIPTS = path.join(SKILL_DIR, 'scripts');
 
 const MIDDOT = '·';

@@ -17,7 +17,7 @@ import {
   loadFlows,
   loadTargets,
   validateFlows,
-} from '../claude-code/canary-cry/scripts/schema.mjs';
+} from '../claude-code/cry/scripts/schema.mjs';
 
 const tmps: string[] = [];
 afterEach(() => {
@@ -301,7 +301,7 @@ describe('the shipped examples', () => {
     path.dirname(fileURLToPath(import.meta.url)),
     '..',
     'claude-code',
-    'canary-cry',
+    'cry',
     'scripts',
   );
 

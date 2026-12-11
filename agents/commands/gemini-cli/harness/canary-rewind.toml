@@ -10,7 +10,7 @@ Replay a failed test from run history at its recorded commit and interpret the f
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-rewind/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/rewind/SKILL.md) ---
 ---
 name: canary-rewind
 description: >
@@ -136,7 +136,7 @@ name from the store (`canary history timeline "<name>"` lists runs of a test).
 - Guide: `docs/guides/rewind.md`
 
 
---- skill.yaml (agents/skills/claude-code/canary-rewind/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/rewind/skill.yaml) ---
 name: canary-rewind
 version: '1.0.0'
 description:

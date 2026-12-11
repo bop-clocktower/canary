@@ -15,7 +15,7 @@ import {
   MAX_FILE_LINES,
   extractBlocks,
   scanFixtures,
-} from '../claude-code/canary-ivy/scripts/fixtures.mjs';
+} from '../claude-code/ivy/scripts/fixtures.mjs';
 
 const tmps: string[] = [];
 function tmp(files: Record<string, string>): string {

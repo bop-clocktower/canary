@@ -14,32 +14,32 @@ import {
   audit,
   resolveRef,
   MAX_HANDOFF_DEPTH,
-} from '../claude-code/canary-unquarantine/scripts/audit.mjs';
+} from '../claude-code/unquarantine/scripts/audit.mjs';
 import {
   jsDeclarations,
   locate,
   maskJs,
   pyDeclarations,
   readSource,
-} from '../claude-code/canary-unquarantine/scripts/markers.mjs';
+} from '../claude-code/unquarantine/scripts/markers.mjs';
 import {
   handoffRefs,
   pickBlocker,
-} from '../claude-code/canary-unquarantine/scripts/refs.mjs';
-import { scanSuite } from '../claude-code/canary-unquarantine/scripts/scan.mjs';
+} from '../claude-code/unquarantine/scripts/refs.mjs';
+import { scanSuite } from '../claude-code/unquarantine/scripts/scan.mjs';
 import {
   jiraCommenter,
   jiraTracker,
-} from '../claude-code/canary-unquarantine/scripts/jira.mjs';
+} from '../claude-code/unquarantine/scripts/jira.mjs';
 import {
   judge,
   junitCases,
-} from '../claude-code/canary-unquarantine/scripts/results.mjs';
-import { githubTracker } from '../claude-code/canary-unquarantine/scripts/trackers.mjs';
+} from '../claude-code/unquarantine/scripts/results.mjs';
+import { githubTracker } from '../claude-code/unquarantine/scripts/trackers.mjs';
 import {
   applyEdits,
   planLift,
-} from '../claude-code/canary-unquarantine/scripts/lift.mjs';
+} from '../claude-code/unquarantine/scripts/lift.mjs';
 
 type Result = { status: number; stdout: string; stderr: string; error: string };
 type Call = { cmd: string; args: string[]; input?: string };
@@ -431,7 +431,7 @@ describe('hand-off chain boundary', () => {
         path.dirname(fileURLToPath(import.meta.url)),
         '..',
         'claude-code',
-        'canary-unquarantine',
+        'unquarantine',
         'SKILL.md',
       ),
       'utf8',

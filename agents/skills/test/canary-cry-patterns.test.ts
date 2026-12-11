@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   INTENSITY_CEILING,
   PATTERNS,
-} from '../claude-code/canary-cry/scripts/patterns.mjs';
+} from '../claude-code/cry/scripts/patterns.mjs';
 
 const ANCHORS = [
   'write',

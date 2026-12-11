@@ -9,9 +9,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import * as diffscan from '../claude-code/canary-katana/scripts/diffscan.mjs';
-import * as alarm from '../claude-code/canary-katana/scripts/alarm.mjs';
-import { main } from '../claude-code/canary-katana/scripts/cli.mjs';
+import * as diffscan from '../claude-code/katana/scripts/diffscan.mjs';
+import * as alarm from '../claude-code/katana/scripts/alarm.mjs';
+import { main } from '../claude-code/katana/scripts/cli.mjs';
 
 // #1325: katana checks the map's `generated` against a clock. The fixtures
 // carry a fresh stamp and every run a frozen clock, so these findings are

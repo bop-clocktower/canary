@@ -23,7 +23,7 @@ const KATANA_LEDGER = join(
   'agents',
   'skills',
   'claude-code',
-  'canary-katana',
+  'katana',
   'scripts',
   'ledger.mjs',
 );

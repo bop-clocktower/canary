@@ -78,7 +78,7 @@ Numbers in brackets are spec success criteria.
 ## Uncertainties
 
 - [ASSUMPTION] **Self-check can import the skill scanners in-process.**
-  `agents/skills/claude-code/canary-blackhawk/scripts/scanner.mjs` and
+  `agents/skills/claude-code/blackhawk/scripts/scanner.mjs` and
   `canary-savant/scripts/scanner.mjs` both export `scanText(text, file)`
   (blackhawk `scanner.mjs:170`, savant `scanner.mjs:300`). They sit outside
   `ts/src` (`rootDir: src`), so a static import does not compile; a **runtime
@@ -1707,7 +1707,7 @@ Task 11 wires it.
 
    Before writing the assertion on `report`, run one skill CLI by hand to read
    its JSON shape and exit code on a clean file:
-   `node ../agents/skills/claude-code/canary-blackhawk/scripts/cli.mjs --json src/core/gen-data/prng.ts`
+   `node ../agents/skills/claude-code/blackhawk/scripts/cli.mjs --json src/core/gen-data/prng.ts`
    and adjust `report.findings` / scanned-file-count assertions to the real
    shape. Also assert the reported scanned-file count is 1 if the JSON carries
    one (a 0-file scan is an abstention, not a pass).

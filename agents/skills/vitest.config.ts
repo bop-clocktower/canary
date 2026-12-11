@@ -83,37 +83,37 @@ export default defineConfig({
         // silently left the contract validator outside the gate.
         // .js too (#1151 phase 3): the site kit is browser ESM under lib/site-kit/.
         'lib/**/*.{mjs,js}',
-        'claude-code/canary-savant/scripts/**/*.mjs',
-        'claude-code/canary-blackhawk/scripts/**/*.mjs',
-        'claude-code/canary-cassandra/scripts/**/*.mjs',
+        'claude-code/savant/scripts/**/*.mjs',
+        'claude-code/blackhawk/scripts/**/*.mjs',
+        'claude-code/cassandra/scripts/**/*.mjs',
         // Top-level only: scripts/runtime/ drives a live browser and is
         // proven by the cry-e2e suite (test/e2e/), like canary-misfit's
         // route fixture below.
-        'claude-code/canary-cry/scripts/*.mjs',
-        'claude-code/canary-katana/scripts/**/*.mjs',
-        'claude-code/canary-unquarantine/scripts/**/*.mjs',
+        'claude-code/cry/scripts/*.mjs',
+        'claude-code/katana/scripts/**/*.mjs',
+        'claude-code/unquarantine/scripts/**/*.mjs',
         // Top-level only (`*.mjs`, not `**`): the ported cli/run_types/
         // span_reader are tested, but otel_bootstrap/instrument.mjs needs a
         // live OTel SDK and stays out of the coverage gate (see the note
         // above about not dragging the gate down with untested JS).
-        'claude-code/canary-instrument/scripts/*.mjs',
+        'claude-code/instrument/scripts/*.mjs',
         // Top-level only, for the same reason as canary-instrument above: the
         // route fixture needs a live Playwright run and stays out of the gate.
-        'claude-code/canary-misfit/scripts/*.mjs',
-        'claude-code/canary-fail-fast/scripts/**/*.mjs',
-        'claude-code/canary-test-reporter/scripts/**/*.mjs',
-        'claude-code/canary-shadow/scripts/*.mjs',
-        'claude-code/canary-screech/scripts/**/*.mjs',
-        'claude-code/canary-signal/scripts/**/*.mjs',
-        'claude-code/canary-starling/scripts/**/*.mjs',
-        'claude-code/canary-barda/scripts/**/*.mjs',
-        'claude-code/canary-question/scripts/**/*.mjs',
-        'claude-code/canary-dev-pipeline/scripts/*.mjs',
-        'claude-code/canary-sweep/scripts/**/*.mjs',
-        'claude-code/canary-harley/scripts/**/*.mjs',
-        'claude-code/canary-ivy/scripts/**/*.mjs',
-        'claude-code/canary-hawk-dove/scripts/*.mjs',
-        'claude-code/canary-batgirl/scripts/**/*.mjs',
+        'claude-code/misfit/scripts/*.mjs',
+        'claude-code/fail-fast/scripts/**/*.mjs',
+        'claude-code/test-reporter/scripts/**/*.mjs',
+        'claude-code/shadow/scripts/*.mjs',
+        'claude-code/screech/scripts/**/*.mjs',
+        'claude-code/signal/scripts/**/*.mjs',
+        'claude-code/starling/scripts/**/*.mjs',
+        'claude-code/barda/scripts/**/*.mjs',
+        'claude-code/question/scripts/**/*.mjs',
+        'claude-code/dev-pipeline/scripts/*.mjs',
+        'claude-code/sweep/scripts/**/*.mjs',
+        'claude-code/harley/scripts/**/*.mjs',
+        'claude-code/ivy/scripts/**/*.mjs',
+        'claude-code/hawk-dove/scripts/*.mjs',
+        'claude-code/batgirl/scripts/**/*.mjs',
       ],
       exclude: ['**/*.test.*'],
       // Fresh-code floor, matching the ts/ engine port. Ratchets up over time.

@@ -12,13 +12,13 @@ import { describe, expect, it } from 'vitest';
 import {
   DIMENSIONS,
   evaluate,
-} from '../claude-code/canary-batgirl/scripts/dimension.mjs';
+} from '../claude-code/batgirl/scripts/dimension.mjs';
 import {
   closureExercise,
   coverageShare,
   escapedDefects,
-} from '../claude-code/canary-batgirl/scripts/evidence.mjs';
-import { LIMITS } from '../claude-code/canary-batgirl/scripts/read.mjs';
+} from '../claude-code/batgirl/scripts/evidence.mjs';
+import { LIMITS } from '../claude-code/batgirl/scripts/read.mjs';
 
 const OPTS = { limits: LIMITS, branch: 'main' };
 

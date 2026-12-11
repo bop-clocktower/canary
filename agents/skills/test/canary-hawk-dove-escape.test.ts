@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { clean, md } from '../claude-code/canary-hawk-dove/scripts/escape.mjs';
+import { clean, md } from '../claude-code/hawk-dove/scripts/escape.mjs';
 
 const ZWSP = '\u200b';
 

@@ -14,11 +14,11 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-cry/scripts/cli.mjs';
+import { main } from '../claude-code/cry/scripts/cli.mjs';
 import {
   buildFindings,
   exitCode,
-} from '../claude-code/canary-cry/scripts/findings.mjs';
+} from '../claude-code/cry/scripts/findings.mjs';
 
 const RUN_ID = '20261125T143333Z-0123abcd';
 const REPLAY = 'npx playwright test -c playwright.config.mjs';

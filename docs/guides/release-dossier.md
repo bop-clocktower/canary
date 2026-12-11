@@ -109,7 +109,7 @@ escapes recorded since 2026-07-01". Without it, the section is dark.
 
 The same log may also hold a `caught` array, the defects found before release,
 in the same `{id, summary, found_at}` shape. The dossier ignores it;
-[canary-batgirl](../../agents/skills/claude-code/canary-batgirl/SKILL.md) needs
+[canary-batgirl](../../agents/skills/claude-code/batgirl/SKILL.md) needs
 it as the denominator of its escaped-defect ratio, and without it that dimension
 is not assessed.
 
@@ -146,4 +146,4 @@ digest.
   through the `readiness` registry
   ([commands/readiness/cli.ts](../../ts/src/commands/readiness/cli.ts))
 - Skill:
-  [canary-manhunter](../../agents/skills/claude-code/canary-manhunter/SKILL.md)
+  [canary-manhunter](../../agents/skills/claude-code/manhunter/SKILL.md)

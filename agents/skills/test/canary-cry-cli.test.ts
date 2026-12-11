@@ -12,10 +12,10 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-cry/scripts/cli.mjs';
+import { main } from '../claude-code/cry/scripts/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SCRIPTS = path.join(HERE, '..', 'claude-code', 'canary-cry', 'scripts');
+const SCRIPTS = path.join(HERE, '..', 'claude-code', 'cry', 'scripts');
 const CLI = path.join(SCRIPTS, 'cli.mjs');
 const FLOWS_EXAMPLE = path.join(SCRIPTS, 'flows.example.json');
 const TARGETS_EXAMPLE = path.join(SCRIPTS, 'targets.example.json');

@@ -16,8 +16,8 @@ Trace the downstream blast radius of an undetected failure for a given test, fun
 </objective>
 
 <execution_context>
-@agents/skills/claude-code/canary-failure-impact/SKILL.md
-@agents/skills/claude-code/canary-failure-impact/skill.yaml
+@agents/skills/claude-code/failure-impact/SKILL.md
+@agents/skills/claude-code/failure-impact/skill.yaml
 </execution_context>
 
 <process>

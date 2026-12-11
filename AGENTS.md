@@ -1311,7 +1311,7 @@ Two consequences worth knowing before reading the number:
 The single warn on `main` is spec drift, not a coverage gap: Success Criterion 2
 of `docs/changes/canary-instrument/proposal.md` names the Python-era
 `span_reader.read_traces()`, while the shipped export is `readTraces()` in
-`agents/skills/claude-code/canary-instrument/scripts/span_reader.mjs`, tested in
+`agents/skills/claude-code/instrument/scripts/span_reader.mjs`, tested in
 `agents/skills/test/canary-instrument.test.ts`. `docs/changes/**` is a **dated
 record** — the same exclusion `ts/test/harness-config-doc-claims.test.ts` makes
 — so it is not rewritten to match today's names. Expect that warning to persist;

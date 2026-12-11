@@ -13,17 +13,11 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { planEmit } from '../claude-code/canary-harley/scripts/emit.mjs';
-import { buildProposal } from '../claude-code/canary-harley/scripts/proposal.mjs';
+import { planEmit } from '../claude-code/harley/scripts/emit.mjs';
+import { buildProposal } from '../claude-code/harley/scripts/proposal.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SCRIPTS = path.join(
-  HERE,
-  '..',
-  'claude-code',
-  'canary-harley',
-  'scripts',
-);
+const SCRIPTS = path.join(HERE, '..', 'claude-code', 'harley', 'scripts');
 const CLI = path.join(SCRIPTS, 'cli.mjs');
 const SCRIPT_COUNT = 22;
 

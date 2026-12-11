@@ -18,35 +18,35 @@ import {
   networkEnvelope,
   NETWORK_ENVELOPES,
   FAULT_KINDS,
-} from '../claude-code/canary-misfit/scripts/profiles.mjs';
+} from '../claude-code/misfit/scripts/profiles.mjs';
 import {
   matchesGlob,
   decide,
   decisionKey,
-} from '../claude-code/canary-misfit/scripts/decision.mjs';
-import { readFlows } from '../claude-code/canary-misfit/scripts/flows.mjs';
+} from '../claude-code/misfit/scripts/decision.mjs';
+import { readFlows } from '../claude-code/misfit/scripts/flows.mjs';
 import {
   readLedger,
   classifyFlow,
   budgetFor,
   assessRun,
-} from '../claude-code/canary-misfit/scripts/verdict.mjs';
+} from '../claude-code/misfit/scripts/verdict.mjs';
 import {
   buildArtifact,
   renderMarkdown,
   annotations,
   reproduceCommand,
   ABSTAINED_LINE,
-} from '../claude-code/canary-misfit/scripts/report.mjs';
-import { main } from '../claude-code/canary-misfit/scripts/cli.mjs';
+} from '../claude-code/misfit/scripts/report.mjs';
+import { main } from '../claude-code/misfit/scripts/cli.mjs';
 import {
   createRouteHandler,
   appendLedger,
   loadProfileFile,
-} from '../claude-code/canary-misfit/scripts/route_fixture/playwright-fixture.mjs';
+} from '../claude-code/misfit/scripts/route_fixture/playwright-fixture.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'canary-misfit');
+const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'misfit');
 
 const tmps: string[] = [];
 const mkTmp = () => {

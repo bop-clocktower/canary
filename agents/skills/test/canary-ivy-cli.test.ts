@@ -11,12 +11,12 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CLI_SPEC, main } from '../claude-code/canary-ivy/scripts/cli.mjs';
-import { CAVEAT } from '../claude-code/canary-ivy/scripts/coverage.mjs';
-import { ABSTAINED_LINE } from '../claude-code/canary-ivy/scripts/render.mjs';
+import { CLI_SPEC, main } from '../claude-code/ivy/scripts/cli.mjs';
+import { CAVEAT } from '../claude-code/ivy/scripts/coverage.mjs';
+import { ABSTAINED_LINE } from '../claude-code/ivy/scripts/render.mjs';
 
 const CLI = fileURLToPath(
-  new URL('../claude-code/canary-ivy/scripts/cli.mjs', import.meta.url),
+  new URL('../claude-code/ivy/scripts/cli.mjs', import.meta.url),
 );
 
 const ESC = String.fromCharCode(27);

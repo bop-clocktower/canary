@@ -37,7 +37,7 @@ No unresolved decisions. Scope, acceptance, and approach are all settled.
 ### #472 — suggested shape
 
 One phase. Add flag parsing to
-`agents/skills/claude-code/canary-blackhawk/scripts/cli.mjs` before the
+`agents/skills/claude-code/blackhawk/scripts/cli.mjs` before the
 positional loop; `--help`/`-h` print usage and exit 0. Acceptance: `--help`
 prints the positional `<path...>`, `--strict`, and the three rule codes
 (`BH001-wall-clock`, `BH002-real-delay`, `BH003-local-timezone`); an unknown

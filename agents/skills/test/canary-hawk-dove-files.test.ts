@@ -11,7 +11,7 @@ import {
   appendInside,
   readInside,
   writeOut,
-} from '../claude-code/canary-hawk-dove/scripts/files.mjs';
+} from '../claude-code/hawk-dove/scripts/files.mjs';
 
 const dirs: string[] = [];
 function tmp(): string {

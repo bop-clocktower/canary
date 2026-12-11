@@ -17,8 +17,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import { main } from '../claude-code/canary-katana/scripts/cli.mjs';
-import { scanSkips } from '../claude-code/canary-katana/scripts/skipscan.mjs';
+import { main } from '../claude-code/katana/scripts/cli.mjs';
+import { scanSkips } from '../claude-code/katana/scripts/skipscan.mjs';
 
 const tmps: string[] = [];
 afterEach(() => {

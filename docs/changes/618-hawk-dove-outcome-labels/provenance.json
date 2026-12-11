@@ -24,7 +24,7 @@
     "Derived labels for gates other than the guardian"
   ],
   "deviations": [
-    "Naming registry: canary-hawk-dove marked shipped, not reserved, because ts/test/bop-name-registry.test.ts requires shipped once agents/skills/claude-code/canary-hawk-dove exists (precedent #1779). Claim note: 'slice: outcome labels and report; tuner deferred, #618'. Coordinator-approved."
+    "Naming registry: canary-hawk-dove marked shipped, not reserved, because ts/test/bop-name-registry.test.ts requires shipped once agents/skills/claude-code/hawk-dove exists (precedent #1779). Claim note: 'slice: outcome labels and report; tuner deferred, #618'. Coordinator-approved."
   ],
   "assumptions": [
     "No human was available; routine questions took the recommended option.",

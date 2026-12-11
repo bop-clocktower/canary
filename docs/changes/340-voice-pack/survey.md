@@ -42,7 +42,7 @@ and shipped `ts/src/core/persona.ts`).
 
 | Surface                  | Human output                                                                        | Machine output (must stay voice-free)                                                                   |
 | ------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `canary-test-reporter`   | Markdown, `agents/skills/claude-code/canary-test-reporter/scripts/render.mjs:56-57` | `--json-out` via `scripts/json_report.mjs`; exit code `scripts/cli.mjs:55-72,97`                        |
+| `canary-test-reporter`   | Markdown, `agents/skills/claude-code/test-reporter/scripts/render.mjs:56-57` | `--json-out` via `scripts/json_report.mjs`; exit code `scripts/cli.mjs:55-72,97`                        |
 | `canary doctor`          | Human report, `npm/src/doctor.ts:284-335`                                           | `--json` contract `npm/src/doctor.ts:82-123`; exit 0/1/3 from `gateOutcome` `npm/src/doctor.ts:222-260` |
 | `canary-screech` (siren) | Markdown blast                                                                      | `::error` annotation                                                                                    |
 

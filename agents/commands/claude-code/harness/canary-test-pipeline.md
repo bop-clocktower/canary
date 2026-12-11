@@ -16,8 +16,8 @@ Multi-phase orchestrator chaining canary-critical-areas, edge-case-discovery, fa
 </objective>
 
 <execution_context>
-@agents/skills/claude-code/canary-test-pipeline/SKILL.md
-@agents/skills/claude-code/canary-test-pipeline/skill.yaml
+@agents/skills/claude-code/test-pipeline/SKILL.md
+@agents/skills/claude-code/test-pipeline/skill.yaml
 </execution_context>
 
 <process>
