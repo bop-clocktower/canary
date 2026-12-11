@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildFindings,
   renderFindings,
-} from '../claude-code/canary-cry/scripts/findings.mjs';
+} from '../claude-code/cry/scripts/findings.mjs';
 
 const RUN = { id: 'r1', target: 'local', amplitude: 'whisper', seed: 0 };
 

@@ -29,7 +29,7 @@ design: nothing is stored; the persona is recomputed per call.
 
 | Consumer                                                                    | Evidence                                                                                                     |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `agents/skills/claude-code/canary-edge-case-discovery/SKILL.md:81-127, 151` | Reads the persona block or `--level`; renders by `depth`; when `reasoning` is true, quotes `persona.reason`. |
+| `agents/skills/claude-code/edge-case-discovery/SKILL.md:81-127, 151` | Reads the persona block or `--level`; renders by `depth`; when `reasoning` is true, quotes `persona.reason`. |
 
 No other skill, agent or CLI command reads `persona`, `depth` or `reasoning`
 (grep across `agents/`, `ts/src/`). Every other skill is audience-blind.
@@ -45,14 +45,14 @@ No other skill, agent or CLI command reads `persona`, `depth` or `reasoning`
 | License demotion note              | `ts/src/core/recommender.ts:71-76`                                | Prepended warning. A real decision factor, already surfaced.                                                                                                                                                         |
 | Classification ("why API not E2E") | `ts/src/core/classifier.ts:171-210`                               | Returns `test_type` and a fixed confidence (for example `0.85` for the api rule at `:186`). The keyword that matched is discarded, so "why API over E2E" is unanswerable today.                                      |
 | Framework advisor agent            | `agents/canary-framework-advisor.md:84`                           | LLM prose "reasoning", no structured input from the engine.                                                                                                                                                          |
-| Registry authoring guidance        | `agents/skills/claude-code/canary-add-framework/SKILL.md:88, 167` | Tells authors that sparse metadata makes the reasoning string sparse: confirms the reasoning is metadata, not trace.                                                                                                 |
+| Registry authoring guidance        | `agents/skills/claude-code/add-framework/SKILL.md:88, 167` | Tells authors that sparse metadata makes the reasoning string sparse: confirms the reasoning is metadata, not trace.                                                                                                 |
 
 ## 4. Items in #342 with no canary surface at all
 
 - **"Why a specific test user was selected."** Canary does not select test
   users. Credential and user lookup is delegated to a consumer-declared
   `user_catalog_skill`
-  (`agents/skills/claude-code/canary-ci-ready/SKILL.md:162-163`). There is no
+  (`agents/skills/claude-code/ci-ready/SKILL.md:162-163`). There is no
   decision in canary to annotate.
 - **"Why a particular coverage skill was chosen."** Skill dispatch exists
   (`ts/src/core/skill-dispatch.ts`) and is named in #342, but it is a different

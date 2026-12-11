@@ -11,7 +11,7 @@ import {
   cleanDeep,
   escapeRegExp,
   md,
-} from '../claude-code/canary-dev-pipeline/scripts/escape.mjs';
+} from '../claude-code/dev-pipeline/scripts/escape.mjs';
 
 describe('clean', () => {
   it('strips ANSI CSI, OSC and two-byte escapes', () => {

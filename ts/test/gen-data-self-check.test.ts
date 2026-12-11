@@ -49,7 +49,12 @@ describe('selfCheck', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bad-skills-'));
     try {
       for (const skill of ['canary-blackhawk', 'canary-savant']) {
-        const scripts = join(dir, 'claude-code', skill, 'scripts');
+        const scripts = join(
+          dir,
+          'claude-code',
+          skill.slice('canary-'.length),
+          'scripts',
+        );
         mkdirSync(scripts, { recursive: true });
         writeFileSync(join(scripts, 'scanner.mjs'), source);
       }

@@ -17,13 +17,13 @@ import {
   loadMap,
   riskMember,
   tiesMember,
-} from '../claude-code/canary-dev-pipeline/scripts/members.mjs';
+} from '../claude-code/dev-pipeline/scripts/members.mjs';
 import {
   isolationMember,
   temporalMember,
-} from '../claude-code/canary-dev-pipeline/scripts/scans.mjs';
-import { runMembers } from '../claude-code/canary-dev-pipeline/scripts/budget.mjs';
-import { containedIn } from '../claude-code/canary-dev-pipeline/scripts/target.mjs';
+} from '../claude-code/dev-pipeline/scripts/scans.mjs';
+import { runMembers } from '../claude-code/dev-pipeline/scripts/budget.mjs';
+import { containedIn } from '../claude-code/dev-pipeline/scripts/target.mjs';
 
 const tmps: string[] = [];
 function tmp(): string {

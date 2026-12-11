@@ -16,8 +16,8 @@ PR/pre-commit test-guardian orchestrator — Tier-0 diff-coverage, Tier-1 qualit
 </objective>
 
 <execution_context>
-@agents/skills/claude-code/canary-pr-guardian/SKILL.md
-@agents/skills/claude-code/canary-pr-guardian/skill.yaml
+@agents/skills/claude-code/pr-guardian/SKILL.md
+@agents/skills/claude-code/pr-guardian/skill.yaml
 </execution_context>
 
 <process>

@@ -10,7 +10,7 @@ Turn a pasted stack trace into a regression brief, have the existing authoring p
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-judomaster/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/judomaster/SKILL.md) ---
 ---
 name: canary-judomaster
 description: >
@@ -130,7 +130,7 @@ test under `tests/generated/`.
 - Guide: `docs/guides/incident-to-regression-test.md`
 
 
---- skill.yaml (agents/skills/claude-code/canary-judomaster/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/judomaster/skill.yaml) ---
 name: canary-judomaster
 version: '1.0.0'
 description:

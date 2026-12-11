@@ -56,7 +56,7 @@ start from it, not from scratch.
 | CI-run flakes                | `canary analyze gh-flaky` (`analysis/cli.ts:744`, `ts/src/analysis/gh-flaky/gh-run-attempts.ts`, #884)                                                      | Same-SHA flips and re-run attempts at workflow level; names verdicts `verified-zero` / `abstained` / `flake-signal-unverifiable`  |
 | CI-readiness flakiness check | `scoreFlakiness` (`ts/src/core/ci-ready.ts:80`)                                                                                                             | Same `flaky`-status rate, 30-run window, fail at 10%                                                                              |
 | Empty-store abstention       | `abstainOnEmptyHistory` (`history/cli.ts:75`)                                                                                                               | Zero runs → advisory abstention, not a pass                                                                                       |
-| Fleet-wide summary skill     | `agents/skills/claude-code/canary-fleet-health/SKILL.md`                                                                                                    | Wraps `canary analyze` into one screen                                                                                            |
+| Fleet-wide summary skill     | `agents/skills/claude-code/fleet-health/SKILL.md`                                                                                                    | Wraps `canary analyze` into one screen                                                                                            |
 | Diagnose one known flake     | `canary-flake-hunter` agent / `canary-debug-flake`                                                                                                          | Root cause for a single suspected test                                                                                            |
 | Quarantine or revert advice  | `canary-screech` skill (broken-main siren)                                                                                                                  | Quarantine-or-revert for a red default branch                                                                                     |
 
@@ -156,7 +156,7 @@ green "No tests above..." line becomes a yellow
   rendering and envelope.
 - `ts/src/core/ci-ready.ts`: `scoreFlakiness` reads the shared computation
   instead of its private `flakeRates`, so the two stop drifting.
-- `agents/skills/claude-code/canary-fleet-health/SKILL.md`: output example and a
+- `agents/skills/claude-code/fleet-health/SKILL.md`: output example and a
   line on reading `UNKNOWN` / insufficient history.
 
 ## Integration points

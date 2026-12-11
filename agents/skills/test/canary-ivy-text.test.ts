@@ -5,11 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  MAX_TEXT,
-  md,
-  plain,
-} from '../claude-code/canary-ivy/scripts/text.mjs';
+import { MAX_TEXT, md, plain } from '../claude-code/ivy/scripts/text.mjs';
 
 const ESC = String.fromCharCode(27);
 const BEL = String.fromCharCode(7);

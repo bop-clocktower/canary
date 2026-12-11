@@ -10,7 +10,7 @@ PR/pre-commit test-guardian orchestrator — Tier-0 diff-coverage, Tier-1 qualit
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-pr-guardian/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/pr-guardian/SKILL.md) ---
 ---
 name: canary-pr-guardian
 description: >
@@ -49,7 +49,7 @@ Do not carry them into other skills.
 - NOT in CI for Tier-2 write-back — that is a NON-GOAL. CI runs Tier-0 only (the
   `CANARY_GUARDIAN_AGENT` env is unset there).
 - NOT for advisory guidance while a change is still being written. Use
-  [`canary-dev-pipeline`](../canary-dev-pipeline/SKILL.md) for that: it never
+  [`canary-dev-pipeline`](../dev-pipeline/SKILL.md) for that: it never
   blocks. Anything that should block stays here.
 
 ## Safety model (non-negotiable)
@@ -187,7 +187,7 @@ re-commit" notice) and **stop**. Do not commit. The human reviews the staged
 tests and re-commits.
 
 
---- skill.yaml (agents/skills/claude-code/canary-pr-guardian/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/pr-guardian/skill.yaml) ---
 name: canary-pr-guardian
 version: '1.0.0'
 description:

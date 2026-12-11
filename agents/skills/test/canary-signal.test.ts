@@ -15,29 +15,29 @@ import {
   DEFAULT_LEDGER,
   loadLedger,
   loadRuns,
-} from '../claude-code/canary-signal/scripts/sources.mjs';
-import { CLI_SPEC, main } from '../claude-code/canary-signal/scripts/cli.mjs';
+} from '../claude-code/signal/scripts/sources.mjs';
+import { CLI_SPEC, main } from '../claude-code/signal/scripts/cli.mjs';
 import {
   CHAT_MAX_LINES,
   renderDigest,
-} from '../claude-code/canary-signal/scripts/digest.mjs';
+} from '../claude-code/signal/scripts/digest.mjs';
 import {
   FLAKY_CAPABLE_FORMATS,
   PRODUCTION_ESCAPES_DARK,
   THIN_SAMPLE_RUNS,
   measured,
   tallyDigest,
-} from '../claude-code/canary-signal/scripts/tally.mjs';
+} from '../claude-code/signal/scripts/tally.mjs';
 import {
   partitionByWindow,
   resolveWindow,
-} from '../claude-code/canary-signal/scripts/window.mjs';
+} from '../claude-code/signal/scripts/window.mjs';
 
 const SCRIPTS = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
   'claude-code',
-  'canary-signal',
+  'signal',
   'scripts',
 );
 const UNTIL = '2026-09-28T00:00:00.000Z';

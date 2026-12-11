@@ -15,7 +15,7 @@ import {
   ALLOWED_ENVIRONMENTS,
   accountEnvErrors,
   gateTarget,
-} from '../claude-code/canary-cry/scripts/gate.mjs';
+} from '../claude-code/cry/scripts/gate.mjs';
 
 function targets(
   over: Record<string, unknown> = {},

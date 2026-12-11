@@ -10,7 +10,7 @@ Risk-rank a codebase or diff by git churn, downstream dependents, business-criti
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-critical-areas/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/critical-areas/SKILL.md) ---
 ---
 name: canary-critical-areas
 description: >
@@ -168,7 +168,7 @@ recorded test file to an area in it (#1125).
 - `/canary-test-pipeline` — Phase 1
 
 
---- skill.yaml (agents/skills/claude-code/canary-critical-areas/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/critical-areas/skill.yaml) ---
 name: canary-critical-areas
 version: '1.0.0'
 description:

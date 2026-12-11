@@ -151,13 +151,13 @@ MODIFY npm/src/reporters/ingest.ts                onEnd writes the run file
 MODIFY npm/scripts/__tests__/ingest-config.test.js
 CREATE npm/scripts/__tests__/ingest-run-record.test.js
 MODIFY docs/wiki/Ingest-Reporter.md
-CREATE agents/skills/claude-code/canary-starling/SKILL.md
-CREATE agents/skills/claude-code/canary-starling/scripts/runs.mjs
-CREATE agents/skills/claude-code/canary-starling/scripts/flaky.mjs
-CREATE agents/skills/claude-code/canary-starling/scripts/register.mjs
-CREATE agents/skills/claude-code/canary-starling/scripts/assess.mjs
-CREATE agents/skills/claude-code/canary-starling/scripts/feed.mjs
-CREATE agents/skills/claude-code/canary-starling/scripts/cli.mjs
+CREATE agents/skills/claude-code/starling/SKILL.md
+CREATE agents/skills/claude-code/starling/scripts/runs.mjs
+CREATE agents/skills/claude-code/starling/scripts/flaky.mjs
+CREATE agents/skills/claude-code/starling/scripts/register.mjs
+CREATE agents/skills/claude-code/starling/scripts/assess.mjs
+CREATE agents/skills/claude-code/starling/scripts/feed.mjs
+CREATE agents/skills/claude-code/starling/scripts/cli.mjs
 CREATE agents/skills/test/canary-starling.test.ts
 MODIFY agents/skills/test/gate-conformance.test.ts
 MODIFY agents/skills/README.md
@@ -1037,15 +1037,15 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
 ### Task 10: starling — one history row as `canary.run/1`
 
 **Depends on:** none | **Files:**
-`agents/skills/claude-code/canary-starling/scripts/runs.mjs`,
+`agents/skills/claude-code/starling/scripts/runs.mjs`,
 `agents/skills/test/canary-starling.test.ts` | **Owns:**
-`agents/skills/claude-code/canary-starling/**`
+`agents/skills/claude-code/starling/**`
 
 1. Create `agents/skills/test/canary-starling.test.ts`:
 
    ```ts
    import { describe, expect, it } from 'vitest';
-   import { historyToRun } from '../claude-code/canary-starling/scripts/runs.mjs';
+   import { historyToRun } from '../claude-code/starling/scripts/runs.mjs';
    import { validateDocument } from '../lib/contracts/validate.mjs';
 
    const SCOPE = { id: 'canary', env: 'ci' };
@@ -1120,7 +1120,7 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
 
 2. Run `cd agents/skills && npx vitest run test/canary-starling.test.ts` —
    observe failure.
-3. Create `agents/skills/claude-code/canary-starling/scripts/runs.mjs`:
+3. Create `agents/skills/claude-code/starling/scripts/runs.mjs`:
 
    ```js
    // runs -- run-history rows and canary.run/1 files as one list of run records.
@@ -1223,7 +1223,7 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
    ```
 
 4. Run the test — observe pass. Run
-   `cd agents/skills && npx prettier --write claude-code/canary-starling test/canary-starling.test.ts`.
+   `cd agents/skills && npx prettier --write claude-code/starling test/canary-starling.test.ts`.
 5. Run: `harness validate`
 6. Commit: `feat(starling): convert a run-history row to canary.run/1`
 
@@ -1361,7 +1361,7 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
    ```
 
    (import `flakyTests` from
-   `../claude-code/canary-starling/scripts/flaky.mjs`).
+   `../claude-code/starling/scripts/flaky.mjs`).
 
 2. Run the test — observe failure.
 3. Create `flaky.mjs`:
@@ -1923,7 +1923,7 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
    `canary-signal.test.ts` does). Add to the file's imports
    `mkdtempSync, writeFileSync, readFileSync, existsSync` from `node:fs`, `join`
    from `node:path`, `tmpdir` from `node:os`, `vi` from `vitest`, and
-   `main as starlingMain` from `../claude-code/canary-starling/scripts/cli.mjs`.
+   `main as starlingMain` from `../claude-code/starling/scripts/cli.mjs`.
 
    ```ts
    describe('canary-starling (end to end)', () => {
@@ -2154,7 +2154,7 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
 
 2. In `gate-conformance.test.ts` (rows need: `stdout` contains `abstained` on a
    zero denominator with exit 0; exit 3 under `--strict`), add the import
-   `import { main as starlingMain } from '../claude-code/canary-starling/scripts/cli.mjs';`,
+   `import { main as starlingMain } from '../claude-code/starling/scripts/cli.mjs';`,
    a helper beside `emptyStore`:
 
    ```ts
@@ -2229,7 +2229,7 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
      loadLedger,
      loadRuns,
      DEFAULT_LEDGER,
-   } from '../../canary-signal/scripts/sources.mjs';
+   } from '../../signal/scripts/sources.mjs';
    import { historyToRun, selectRuns } from './runs.mjs';
    import { flakyTests } from './flaky.mjs';
    import { registerRows } from './register.mjs';
@@ -2395,7 +2395,7 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
 ### Task 18: `SKILL.md` and the skills README
 
 **Depends on:** Task 17 | **Files:**
-`agents/skills/claude-code/canary-starling/SKILL.md`, `agents/skills/README.md`
+`agents/skills/claude-code/starling/SKILL.md`, `agents/skills/README.md`
 | **Category:** integration
 
 1. Create `SKILL.md` with frontmatter (`name: canary-starling`, a `description`
@@ -2424,10 +2424,10 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
 
    ```bash
    cd ts && npx prettier --write \
-     ../agents/skills/claude-code/canary-starling/SKILL.md \
+     ../agents/skills/claude-code/starling/SKILL.md \
      ../agents/skills/README.md
    cd .. && npx markdownlint-cli2 \
-     agents/skills/claude-code/canary-starling/SKILL.md agents/skills/README.md
+     agents/skills/claude-code/starling/SKILL.md agents/skills/README.md
    ```
 
 4. Run `cd agents/skills && npx vitest run test/skill-cli-conformance.test.ts`
@@ -2444,13 +2444,13 @@ test file) and 6→7→8 run alongside 10→11→12→13 (one test file). 9 foll
 1. `docs/naming-registry.md`: the `canary-starling` row (reserved by #1152) →
    `shipped`, issue `1151`.
 2. `harness.config.json`: add
-   `"agents/skills/claude-code/canary-starling/scripts/cli.mjs"` beside the
+   `"agents/skills/claude-code/starling/scripts/cli.mjs"` beside the
    `canary-signal` line in **both** `entryPoints` arrays (entropy and
    performance).
 3. `agents/skills/package.json` `format:check`: add
-   `\"claude-code/canary-starling/scripts/*.mjs\"`.
+   `\"claude-code/starling/scripts/*.mjs\"`.
 4. `agents/skills/vitest.config.ts` coverage include: add
-   `'claude-code/canary-starling/scripts/**/*.mjs',` beside canary-signal's.
+   `'claude-code/starling/scripts/**/*.mjs',` beside canary-signal's.
 5. Run `cd agents/skills && npm run -s format:check && npx vitest run`,
    `cd ts && npx vitest run test/bop-name-registry.test.ts test/harness-config-denominator.test.ts`,
    and from the root `harness check-deps`.

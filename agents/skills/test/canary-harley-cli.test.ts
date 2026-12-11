@@ -9,11 +9,11 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CLI_SPEC, main } from '../claude-code/canary-harley/scripts/cli.mjs';
+import { CLI_SPEC, main } from '../claude-code/harley/scripts/cli.mjs';
 import {
   engineCandidates,
   loadEngine,
-} from '../claude-code/canary-harley/scripts/engine.mjs';
+} from '../claude-code/harley/scripts/engine.mjs';
 
 const CODEC_TS = `export function encodeToken(text: string): Uint8Array {
   return new TextEncoder().encode(text);

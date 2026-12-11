@@ -38,7 +38,7 @@ Canary has three "write a test" entry points; they are not interchangeable:
 - **This agent (`canary-test-author`, wired to `/canary-write-test`)** —
   interactive, session-generated. Use when a human is in the loop to review
   framework choice, fixture reuse, and generated code before it lands.
-- **`agents/skills/claude-code/canary-generate-test/SKILL.md`** — the batch
+- **`agents/skills/claude-code/generate-test/SKILL.md`** — the batch
   generation path (the `/canary-write-test` slash command). Use for
   scripted/CI-driven generation runs where the classify → recommend → generate
   pipeline output under `tests/generated/` is consumed programmatically, not

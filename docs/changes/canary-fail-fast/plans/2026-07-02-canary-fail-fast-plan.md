@@ -10,7 +10,7 @@
 
 **Goal:** Ship `canary-fail-fast`, a self-contained bundled executable skill that audits Playwright fail-fast config and prints a loud, categorized failure digest with GitHub `::error` annotations.
 
-**Architecture:** A skill directory at `agents/skills/claude-code/canary-fail-fast/` with a `scripts/` package of five small, pure-where-possible modules plus a thin `cli.py`. No dependency on any other skill or `agent/` module — a de-id'd port of the private overlay's fail-fast skill, with the shared parser reduced to a failures-only local copy.
+**Architecture:** A skill directory at `agents/skills/claude-code/fail-fast/` with a `scripts/` package of five small, pure-where-possible modules plus a thin `cli.py`. No dependency on any other skill or `agent/` module — a de-id'd port of the private overlay's fail-fast skill, with the shared parser reduced to a failures-only local copy.
 
 **Tech Stack:** Python 3.13/3.14, `argparse`, `re`, `dataclasses`, pytest. Discovered/run by the existing `SkillRegistry` (`cli:` frontmatter + `canary skills run`).
 
@@ -32,8 +32,8 @@
 ### Task 1: `parse.py` — `Failure` + `parse_failures`
 
 **Files:**
-- Create: `agents/skills/claude-code/canary-fail-fast/scripts/__init__.py` (empty)
-- Create: `agents/skills/claude-code/canary-fail-fast/scripts/parse.py`
+- Create: `agents/skills/claude-code/fail-fast/scripts/__init__.py` (empty)
+- Create: `agents/skills/claude-code/fail-fast/scripts/parse.py`
 - Test: `tests/unit/test_canary_fail_fast.py`
 
 **Interfaces:**
@@ -236,8 +236,8 @@ Expected: PASS (6 tests).
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-fail-fast/scripts/__init__.py \
-        agents/skills/claude-code/canary-fail-fast/scripts/parse.py \
+git add agents/skills/claude-code/fail-fast/scripts/__init__.py \
+        agents/skills/claude-code/fail-fast/scripts/parse.py \
         tests/unit/test_canary_fail_fast.py
 git commit -m "feat(canary-fail-fast): minimal Playwright JSON failure parser"
 ```
@@ -247,7 +247,7 @@ git commit -m "feat(canary-fail-fast): minimal Playwright JSON failure parser"
 ### Task 2: `failures.py` — categorizer (verbatim port)
 
 **Files:**
-- Create: `agents/skills/claude-code/canary-fail-fast/scripts/failures.py`
+- Create: `agents/skills/claude-code/fail-fast/scripts/failures.py`
 - Test: `tests/unit/test_canary_fail_fast.py` (append)
 
 **Interfaces:**
@@ -360,7 +360,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-fail-fast/scripts/failures.py tests/unit/test_canary_fail_fast.py
+git add agents/skills/claude-code/fail-fast/scripts/failures.py tests/unit/test_canary_fail_fast.py
 git commit -m "feat(canary-fail-fast): port failure categorizer (verbatim rules)"
 ```
 
@@ -369,7 +369,7 @@ git commit -m "feat(canary-fail-fast): port failure categorizer (verbatim rules)
 ### Task 3: `fastfail_check.py` — config audit (verbatim port)
 
 **Files:**
-- Create: `agents/skills/claude-code/canary-fail-fast/scripts/fastfail_check.py`
+- Create: `agents/skills/claude-code/fail-fast/scripts/fastfail_check.py`
 - Test: `tests/unit/test_canary_fail_fast.py` (append)
 
 **Interfaces:**
@@ -454,7 +454,7 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-fail-fast/scripts/fastfail_check.py tests/unit/test_canary_fail_fast.py
+git add agents/skills/claude-code/fail-fast/scripts/fastfail_check.py tests/unit/test_canary_fail_fast.py
 git commit -m "feat(canary-fail-fast): port fail-fast config audit"
 ```
 
@@ -463,7 +463,7 @@ git commit -m "feat(canary-fail-fast): port fail-fast config audit"
 ### Task 4: `digest.py` — loud categorized digest
 
 **Files:**
-- Create: `agents/skills/claude-code/canary-fail-fast/scripts/digest.py`
+- Create: `agents/skills/claude-code/fail-fast/scripts/digest.py`
 - Test: `tests/unit/test_canary_fail_fast.py` (append)
 
 **Interfaces:**
@@ -593,7 +593,7 @@ Note: the annotation is `::error <loc>title=…` where `<loc>` is empty when no 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-fail-fast/scripts/digest.py tests/unit/test_canary_fail_fast.py
+git add agents/skills/claude-code/fail-fast/scripts/digest.py tests/unit/test_canary_fail_fast.py
 git commit -m "feat(canary-fail-fast): loud categorized digest + ::error annotations"
 ```
 
@@ -602,7 +602,7 @@ git commit -m "feat(canary-fail-fast): loud categorized digest + ::error annotat
 ### Task 5: `cli.py` — orchestration + exit codes
 
 **Files:**
-- Create: `agents/skills/claude-code/canary-fail-fast/scripts/cli.py`
+- Create: `agents/skills/claude-code/fail-fast/scripts/cli.py`
 - Test: `tests/unit/test_canary_fail_fast.py` (append)
 
 **Interfaces:**
@@ -777,7 +777,7 @@ Expected: PASS (all tests across tasks 1–5).
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-fail-fast/scripts/cli.py tests/unit/test_canary_fail_fast.py
+git add agents/skills/claude-code/fail-fast/scripts/cli.py tests/unit/test_canary_fail_fast.py
 git commit -m "feat(canary-fail-fast): CLI wiring + exit-code contract"
 ```
 
@@ -786,7 +786,7 @@ git commit -m "feat(canary-fail-fast): CLI wiring + exit-code contract"
 ### Task 6: `SKILL.md` + discovery/de-id verification
 
 **Files:**
-- Create: `agents/skills/claude-code/canary-fail-fast/SKILL.md`
+- Create: `agents/skills/claude-code/fail-fast/SKILL.md`
 - Test: `tests/unit/test_canary_fail_fast.py` (append)
 
 **Interfaces:**
@@ -823,7 +823,7 @@ Expected: FAIL — `canary-fail-fast` not found (no `SKILL.md` yet).
 
 - [ ] **Step 3: Write `SKILL.md`**
 
-Create `agents/skills/claude-code/canary-fail-fast/SKILL.md`:
+Create `agents/skills/claude-code/fail-fast/SKILL.md`:
 
 ````markdown
 ---
@@ -902,17 +902,17 @@ when the test step already failed:
 
 Run: `python -m pytest tests/unit/test_canary_fail_fast.py -v`
 Expected: PASS (all tests).
-Run: `npx markdownlint-cli2 agents/skills/claude-code/canary-fail-fast/SKILL.md` (or the repo's configured markdownlint command)
+Run: `npx markdownlint-cli2 agents/skills/claude-code/fail-fast/SKILL.md` (or the repo's configured markdownlint command)
 Expected: no errors.
 
 Also confirm the CLI runs end to end:
-Run: `python agents/skills/claude-code/canary-fail-fast/scripts/cli.py --config agents/skills/claude-code/canary-fail-fast/SKILL.md`
+Run: `python agents/skills/claude-code/fail-fast/scripts/cli.py --config agents/skills/claude-code/fail-fast/SKILL.md`
 Expected: prints config recommendations (SKILL.md has the knob names, so likely "OK"); exit 0.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-fail-fast/SKILL.md tests/unit/test_canary_fail_fast.py
+git add agents/skills/claude-code/fail-fast/SKILL.md tests/unit/test_canary_fail_fast.py
 git commit -m "feat(canary-fail-fast): SKILL.md + discovery/de-id tests"
 ```
 

@@ -583,11 +583,11 @@ jobs:
       # Never re-demote this step to advisory to make it pass.
       - name: Temporal-dependency findings (canary-blackhawk, strict)
         run:
-          node agents/skills/claude-code/canary-blackhawk/scripts/cli.mjs
-          ts/test agents/skills/test --strict
+          node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test
+          agents/skills/test --strict
       - name: Order-dependence findings (canary-savant, strict)
         run:
-          node agents/skills/claude-code/canary-savant/scripts/cli.mjs ts/test
+          node agents/skills/claude-code/savant/scripts/cli.mjs ts/test
           agents/skills/test --strict
 
       # Rehearsal (#834, ADR 0018). Every detector and ratchet above reports

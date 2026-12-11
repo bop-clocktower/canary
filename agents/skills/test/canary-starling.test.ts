@@ -11,20 +11,20 @@ import {
   historyToRun,
   RUNS_PER_SUITE,
   selectRuns,
-} from '../claude-code/canary-starling/scripts/runs.mjs';
-import { flakyTests } from '../claude-code/canary-starling/scripts/flaky.mjs';
-import { registerRows } from '../claude-code/canary-starling/scripts/register.mjs';
+} from '../claude-code/starling/scripts/runs.mjs';
+import { flakyTests } from '../claude-code/starling/scripts/flaky.mjs';
+import { registerRows } from '../claude-code/starling/scripts/register.mjs';
 import {
   ciReadyAssessments,
   CI_READY_METRICS,
   latestPerKey,
   withAbstentions,
-} from '../claude-code/canary-starling/scripts/assess.mjs';
+} from '../claude-code/starling/scripts/assess.mjs';
 import {
   composeFeed,
   parseConfig,
-} from '../claude-code/canary-starling/scripts/feed.mjs';
-import { main as starlingMain } from '../claude-code/canary-starling/scripts/cli.mjs';
+} from '../claude-code/starling/scripts/feed.mjs';
+import { main as starlingMain } from '../claude-code/starling/scripts/cli.mjs';
 import { validateDocument } from '../lib/contracts/validate.mjs';
 
 const SCOPE = { id: 'canary', env: 'ci' };

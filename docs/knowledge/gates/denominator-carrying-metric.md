@@ -35,11 +35,11 @@ same false-green shape as "0 tests failed" out of zero tests (#508).
 
 ## Where it is implemented
 
-- [`tally.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/tally.mjs)
+- [`tally.mjs`](../../../agents/skills/claude-code/signal/scripts/tally.mjs)
   — `measured()` and every metric.
-- [`digest.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/digest.mjs)
+- [`digest.mjs`](../../../agents/skills/claude-code/signal/scripts/digest.mjs)
   — renders abstentions and the dark-sources section.
-- [`window.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/window.mjs)
+- [`window.mjs`](../../../agents/skills/claude-code/signal/scripts/window.mjs)
   — counts undated records instead of dropping them.
-- [`sources.mjs`](../../../agents/skills/claude-code/canary-signal/scripts/sources.mjs)
+- [`sources.mjs`](../../../agents/skills/claude-code/signal/scripts/sources.mjs)
   — separates a dark optional source from a mistyped path.

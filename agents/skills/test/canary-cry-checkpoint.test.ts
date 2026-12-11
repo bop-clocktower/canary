@@ -20,11 +20,11 @@ import {
   planResume,
   recordResult,
   wallExpired,
-} from '../claude-code/canary-cry/scripts/checkpoint.mjs';
+} from '../claude-code/cry/scripts/checkpoint.mjs';
 import {
   decideRound,
   planRounds,
-} from '../claude-code/canary-cry/scripts/convergence.mjs';
+} from '../claude-code/cry/scripts/convergence.mjs';
 
 const RUN_ID = '20261125T143333Z-0123abcd';
 const SHA = '0123abcd'.padEnd(64, 'e');

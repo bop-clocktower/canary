@@ -22,14 +22,14 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-sweep/scripts/cli.mjs';
+import { main } from '../claude-code/sweep/scripts/cli.mjs';
 import {
   attributeNode,
   DEFAULT_ATTRS,
-} from '../claude-code/canary-sweep/scripts/component.mjs';
-import { mapWcag, fixFor } from '../claude-code/canary-sweep/scripts/wcag.mjs';
-import { ingest } from '../claude-code/canary-sweep/scripts/ingest.mjs';
-import { buildReport } from '../claude-code/canary-sweep/scripts/report.mjs';
+} from '../claude-code/sweep/scripts/component.mjs';
+import { mapWcag, fixFor } from '../claude-code/sweep/scripts/wcag.mjs';
+import { ingest } from '../claude-code/sweep/scripts/ingest.mjs';
+import { buildReport } from '../claude-code/sweep/scripts/report.mjs';
 
 const EXIT_ABSTAINED = 3;
 

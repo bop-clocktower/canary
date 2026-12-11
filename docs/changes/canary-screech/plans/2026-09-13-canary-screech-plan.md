@@ -16,7 +16,7 @@ blast: culprit commit range, failure cluster, owning area, a
 quarantine-or-revert recommendation, and a chat-ready block.
 
 **Architecture:** A skill directory at
-`agents/skills/claude-code/canary-screech/` following the `canary-fail-fast`
+`agents/skills/claude-code/screech/` following the `canary-fail-fast`
 pattern exactly — a `scripts/` package of small pure modules plus a thin
 `cli.mjs` routed through the shared `lib/parse-args.mjs` parser. No dependency
 on any other skill and no dependency on engine code under `ts/`.
@@ -101,7 +101,7 @@ in `docs/changes/canary-screech/provenance.json`.
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-screech/scripts/history.mjs`
+- Create: `agents/skills/claude-code/screech/scripts/history.mjs`
 - Test: `agents/skills/test/canary-screech.test.ts`
 
 **Interfaces:**
@@ -120,7 +120,7 @@ in `docs/changes/canary-screech/provenance.json`.
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-screech/scripts/redness.mjs`
+- Create: `agents/skills/claude-code/screech/scripts/redness.mjs`
 
 **Interfaces:**
 
@@ -140,7 +140,7 @@ in `docs/changes/canary-screech/provenance.json`.
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-screech/scripts/cluster.mjs`
+- Create: `agents/skills/claude-code/screech/scripts/cluster.mjs`
 
 **Interfaces:**
 
@@ -155,7 +155,7 @@ in `docs/changes/canary-screech/provenance.json`.
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-screech/scripts/blast.mjs`
+- Create: `agents/skills/claude-code/screech/scripts/blast.mjs`
 
 **Interfaces:**
 
@@ -173,8 +173,8 @@ in `docs/changes/canary-screech/provenance.json`.
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-screech/scripts/cli.mjs`
-- Create: `agents/skills/claude-code/canary-screech/SKILL.md`
+- Create: `agents/skills/claude-code/screech/scripts/cli.mjs`
+- Create: `agents/skills/claude-code/screech/SKILL.md`
 
 - [ ] **Step 1: failing tests** — `--help` exits 0 with `usage:`; unknown flag
       exits 2; missing `--history` exits 2; abstention prints `ABSTAINED` and

@@ -182,23 +182,23 @@ never a string from an input.
 
 | File                                                                                       | Role                                                         |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| [cli.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/cli.mjs)               | entry point, flags, exit codes (five imports)                |
-| [inputs.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/inputs.mjs)         | resolves each flag to a bounded read                         |
-| [read.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/read.mjs)             | bounded file, directory and JSON reads                       |
-| [dimension.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/dimension.mjs)   | dimension metadata and constructors                          |
-| [evidence.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/evidence.mjs)     | escaped-defects, coverage-verified-share, closure-exercise   |
-| [suite.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/suite.mjs)           | unexplained-switch-offs, vacuous-tests, red-mainline-commits |
-| [evaluators.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/evaluators.mjs) | dimension id to evaluator (split for the perf coupling rule) |
-| [scorecard.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/scorecard.mjs)   | assembles the report                                         |
-| [render.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/render.mjs)         | Markdown and JSON rendering                                  |
-| [output.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/output.mjs)         | produce the printed text, write `--out`                      |
-| [text.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/text.mjs)             | the one escaping helper (D10)                                |
+| [cli.mjs](../../../agents/skills/claude-code/batgirl/scripts/cli.mjs)               | entry point, flags, exit codes (five imports)                |
+| [inputs.mjs](../../../agents/skills/claude-code/batgirl/scripts/inputs.mjs)         | resolves each flag to a bounded read                         |
+| [read.mjs](../../../agents/skills/claude-code/batgirl/scripts/read.mjs)             | bounded file, directory and JSON reads                       |
+| [dimension.mjs](../../../agents/skills/claude-code/batgirl/scripts/dimension.mjs)   | dimension metadata and constructors                          |
+| [evidence.mjs](../../../agents/skills/claude-code/batgirl/scripts/evidence.mjs)     | escaped-defects, coverage-verified-share, closure-exercise   |
+| [suite.mjs](../../../agents/skills/claude-code/batgirl/scripts/suite.mjs)           | unexplained-switch-offs, vacuous-tests, red-mainline-commits |
+| [evaluators.mjs](../../../agents/skills/claude-code/batgirl/scripts/evaluators.mjs) | dimension id to evaluator (split for the perf coupling rule) |
+| [scorecard.mjs](../../../agents/skills/claude-code/batgirl/scripts/scorecard.mjs)   | assembles the report                                         |
+| [render.mjs](../../../agents/skills/claude-code/batgirl/scripts/render.mjs)         | Markdown and JSON rendering                                  |
+| [output.mjs](../../../agents/skills/claude-code/batgirl/scripts/output.mjs)         | produce the printed text, write `--out`                      |
+| [text.mjs](../../../agents/skills/claude-code/batgirl/scripts/text.mjs)             | the one escaping helper (D10)                                |
 
 ## Integration points
 
 ### Entry points
 
-- New skill `agents/skills/claude-code/canary-batgirl/` (`SKILL.md`,
+- New skill `agents/skills/claude-code/batgirl/` (`SKILL.md`,
   `scripts/*.mjs`), run as `canary skills run canary-batgirl -- [flags]` or
   directly via `scripts/cli.mjs`.
 

@@ -11,8 +11,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   extractBlocks,
   scanFixtures,
-} from '../claude-code/canary-ivy/scripts/fixtures.mjs';
-import { walkTestFiles } from '../claude-code/canary-ivy/scripts/walk.mjs';
+} from '../claude-code/ivy/scripts/fixtures.mjs';
+import { walkTestFiles } from '../claude-code/ivy/scripts/walk.mjs';
 
 const tmps: string[] = [];
 function tmp(files: Record<string, string>): string {

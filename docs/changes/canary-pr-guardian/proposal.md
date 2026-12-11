@@ -213,7 +213,7 @@ The feature is **three artifacts**, split along the agent boundary (D1):
   `hooks/guardian_precommit.py` (pre-commit). Both invoke the engine; neither
   needs an LLM.
 - **Agent orchestrator (LLM tiers, behind the boundary)** —
-  `agents/skills/claude-code/canary-pr-guardian/` (SKILL.md + skill.yaml): runs
+  `agents/skills/claude-code/pr-guardian/` (SKILL.md + skill.yaml): runs
   the engine, then Tier 1 (`canary-review-test` quality audit) and Tier 2/desk
   (`canary-write-test` authoring).
 
@@ -332,7 +332,7 @@ defaulting.
 | `agent/guardian/pr_check.py`                                         | new         | Tier 0 engine                       |
 | `agent/guardian/coverage.py`                                         | new         | tiered coverage resolver + fidelity |
 | `agent/guardian/cli.py`                                              | changed     | register `guardian pr-check`        |
-| `agents/skills/claude-code/canary-pr-guardian/{SKILL.md,skill.yaml}` | new         | orchestrator skill                  |
+| `agents/skills/claude-code/pr-guardian/{SKILL.md,skill.yaml}` | new         | orchestrator skill                  |
 | `.github/workflows/guardian.yml`                                     | new         | PR surface                          |
 | `hooks/guardian_precommit.py`                                        | new         | pre-commit surface                  |
 | `commands/canary-pr-guardian.md`                                     | new         | slash-command entry                 |

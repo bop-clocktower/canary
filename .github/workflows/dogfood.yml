@@ -542,7 +542,7 @@ jobs:
         run: |
           git diff "origin/$BASE...HEAD" > /tmp/pr.diff
           set +e
-          node agents/skills/claude-code/canary-katana/scripts/cli.mjs \
+          node agents/skills/claude-code/katana/scripts/cli.mjs \
             --repo . --diff-file /tmp/pr.diff --no-write --strict
           rc=$?
           set -e
@@ -561,7 +561,7 @@ jobs:
       # fire there is dead, and that one IS an error.
       - name: Check static skips are ledgered (advisory)
         run: |
-          KATANA=agents/skills/claude-code/canary-katana/scripts/cli.mjs
+          KATANA=agents/skills/claude-code/katana/scripts/cli.mjs
           set +e
           node "$KATANA" --check --repo . ts npm rehearsal \
             agents/skills/test/*.test.ts agents/skills/test/e2e

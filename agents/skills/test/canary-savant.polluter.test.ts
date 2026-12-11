@@ -11,8 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import * as runner from '../claude-code/canary-savant/scripts/runner.mjs';
-import { renderConfirm } from '../claude-code/canary-savant/scripts/cli.mjs';
+import * as runner from '../claude-code/savant/scripts/runner.mjs';
+import { renderConfirm } from '../claude-code/savant/scripts/cli.mjs';
 
 // --- isolationConfirms -----------------------------------------------------
 

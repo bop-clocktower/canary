@@ -13,7 +13,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-batgirl/scripts/cli.mjs';
+import { main } from '../claude-code/batgirl/scripts/cli.mjs';
 
 const dirs: string[] = [];
 let cwd = '';

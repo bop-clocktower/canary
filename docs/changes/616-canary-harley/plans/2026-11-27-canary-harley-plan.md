@@ -146,8 +146,8 @@ No human was available. Each fork below took the recommended option.
 
 ## File Map
 
-- CREATE agents/skills/claude-code/canary-harley/SKILL.md
-- CREATE agents/skills/claude-code/canary-harley/scripts/{cli,engine,scan,
+- CREATE agents/skills/claude-code/harley/SKILL.md
+- CREATE agents/skills/claude-code/harley/scripts/{cli,engine,scan,
   types,types-ts,types-py,signatures,cues,candidate,invariants,proposal,
   arbitraries,emit-fast-check,emit-hypothesis,emit}.mjs
 - CREATE agents/skills/test/canary-harley-{types,signatures,invariants,
@@ -255,7 +255,7 @@ again after any `ts/src` change).
 ### Task 1: Scaffold the skill directory and its registrations
 
 **Depends on:** none | **Files:**
-agents/skills/claude-code/canary-harley/SKILL.md, .claude-plugin/plugin.json,
+agents/skills/claude-code/harley/SKILL.md, .claude-plugin/plugin.json,
 docs/naming-registry.md | **Category:** integration
 
 A bare directory under `claude-code/` turns two `ts/` tests red, so the stub and
@@ -268,7 +268,7 @@ both rows land together.
    `cd ts && npx vitest run test/plugin-skills.test.ts test/bop-name-registry.test.ts`
    and see `registers exactly the adopter-facing skills` and
    `marks a shipped directory as shipped` fail.
-3. Add `"./agents/skills/claude-code/canary-harley",` after the
+3. Add `"./agents/skills/claude-code/harley",` after the
    `canary-generate-test` row in `.claude-plugin/plugin.json`. Change the
    `canary-harley` row in `docs/naming-registry.md` from `reserved` to `shipped`
    and set its description to
@@ -283,10 +283,10 @@ both rows land together.
 **Depends on:** Task 1 | **Files:** agents/skills/package.json,
 agents/skills/vitest.config.ts | **Category:** integration
 
-1. Append the JSON-escaped glob `claude-code/canary-harley/scripts/**/*.mjs` to
+1. Append the JSON-escaped glob `claude-code/harley/scripts/**/*.mjs` to
    the `format:check` list in `agents/skills/package.json`, before the
    `test/**/*.ts` glob, quoted and escaped like its neighbours.
-2. Append `'claude-code/canary-harley/scripts/**/*.mjs',` to the coverage
+2. Append `'claude-code/harley/scripts/**/*.mjs',` to the coverage
    `include` array in `agents/skills/vitest.config.ts`, after the `canary-sweep`
    row.
 3. Run `cd agents/skills && npm run format:check` and see it pass (the glob
@@ -299,7 +299,7 @@ agents/skills/vitest.config.ts | **Category:** integration
 ### Task 3: Bracket-aware scanner
 
 **Depends on:** Task 2 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/scan.mjs,
+agents/skills/claude-code/harley/scripts/scan.mjs,
 agents/skills/test/canary-harley-types.test.ts
 
 1. Test `splitTopLevel(text, sep)`: `'a, b'` by `,` gives `['a', 'b']`;
@@ -317,8 +317,8 @@ agents/skills/test/canary-harley-types.test.ts
 ### Task 4: TypeScript type expressions
 
 **Depends on:** Task 3 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/types-ts.mjs,
-agents/skills/claude-code/canary-harley/scripts/types.mjs,
+agents/skills/claude-code/harley/scripts/types-ts.mjs,
+agents/skills/claude-code/harley/scripts/types.mjs,
 agents/skills/test/canary-harley-types.test.ts
 
 Nodes are plain objects: `{ kind: 'string' }`, `{ kind: 'array', item }`,
@@ -373,8 +373,8 @@ Nodes are plain objects: `{ kind: 'string' }`, `{ kind: 'array', item }`,
 ### Task 5: Python type expressions and unresolved collection
 
 **Depends on:** Task 4 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/types-py.mjs,
-agents/skills/claude-code/canary-harley/scripts/types.mjs,
+agents/skills/claude-code/harley/scripts/types-py.mjs,
+agents/skills/claude-code/harley/scripts/types.mjs,
 agents/skills/test/canary-harley-types.test.ts
 
 1. Table test `parseType(text, 'python')`: `str` gives `string`; `int` gives
@@ -400,7 +400,7 @@ agents/skills/test/canary-harley-types.test.ts
 ### Task 6: TypeScript signature reader
 
 **Depends on:** Task 5 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/signatures.mjs,
+agents/skills/claude-code/harley/scripts/signatures.mjs,
 agents/skills/test/canary-harley-signatures.test.ts
 
 1. Test `langOf(file)`: `.ts` and `.tsx` give `typescript`; `.js`, `.jsx`,
@@ -437,7 +437,7 @@ agents/skills/test/canary-harley-signatures.test.ts
 ### Task 7: Python signature reader
 
 **Depends on:** Task 6 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/signatures.mjs,
+agents/skills/claude-code/harley/scripts/signatures.mjs,
 agents/skills/test/canary-harley-signatures.test.ts
 
 1. Test `readSignatures(CODEC_PY, 'python', [...])`: `encode_token` has
@@ -465,7 +465,7 @@ agents/skills/test/canary-harley-signatures.test.ts
 ### Task 8: Name cues and the boundary check
 
 **Depends on:** Task 2 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/cues.mjs,
+agents/skills/claude-code/harley/scripts/cues.mjs,
 agents/skills/test/canary-harley-invariants.test.ts
 
 1. Test `cueFor(kind, name)` returns the matched cue word or `null`:
@@ -497,7 +497,7 @@ agents/skills/test/canary-harley-invariants.test.ts
 ### Task 9: Candidate construction, scoring and ids
 
 **Depends on:** Tasks 5, 8 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/candidate.mjs,
+agents/skills/claude-code/harley/scripts/candidate.mjs,
 agents/skills/test/canary-harley-invariants.test.ts
 
 1. Test `makeCandidate(kind, signatures, cue, statement)` with signatures built
@@ -538,7 +538,7 @@ agents/skills/test/canary-harley-invariants.test.ts
 ### Task 10: Single-function kinds
 
 **Depends on:** Task 9 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/invariants.mjs,
+agents/skills/claude-code/harley/scripts/invariants.mjs,
 agents/skills/test/canary-harley-invariants.test.ts
 
 1. Test `deriveCandidates(signatures)`, one case per kind and per legitimate
@@ -566,7 +566,7 @@ agents/skills/test/canary-harley-invariants.test.ts
 ### Task 11: Pair kinds and ranking
 
 **Depends on:** Task 10 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/invariants.mjs,
+agents/skills/claude-code/harley/scripts/invariants.mjs,
 agents/skills/test/canary-harley-invariants.test.ts
 
 1. Test:
@@ -597,7 +597,7 @@ agents/skills/test/canary-harley-invariants.test.ts
 ### Task 12: Proposal assembly
 
 **Depends on:** Tasks 7, 11 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/proposal.mjs,
+agents/skills/claude-code/harley/scripts/proposal.mjs,
 agents/skills/test/canary-harley-proposal.test.ts
 
 1. Test `buildProposal(input)` with `input = { path, source, names, only }`:
@@ -629,7 +629,7 @@ agents/skills/test/canary-harley-proposal.test.ts
 ### Task 13: Renderers
 
 **Depends on:** Task 12 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/proposal.mjs,
+agents/skills/claude-code/harley/scripts/proposal.mjs,
 agents/skills/test/canary-harley-proposal.test.ts
 
 1. Test `renderJson(proposal)`: parses back to an object deeply equal to the
@@ -653,7 +653,7 @@ agents/skills/test/canary-harley-proposal.test.ts
 ### Task 14: Engine loading
 
 **Depends on:** Task 2 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/engine.mjs,
+agents/skills/claude-code/harley/scripts/engine.mjs,
 agents/skills/test/canary-harley-cli.test.ts
 
 1. Test `engineCandidates(root, env)`: with
@@ -677,8 +677,8 @@ agents/skills/test/canary-harley-cli.test.ts
 ### Task 15: CLI entry, usage contract and entry points
 
 **Depends on:** Tasks 13, 14 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/cli.mjs,
-agents/skills/claude-code/canary-harley/SKILL.md, harness.config.json
+agents/skills/claude-code/harley/scripts/cli.mjs,
+agents/skills/claude-code/harley/SKILL.md, harness.config.json
 
 1. In `canary-harley-cli.test.ts`, with a `run(argv, deps)` helper that spies
    `console.log` and `console.error` and awaits `main`:
@@ -725,9 +725,9 @@ agents/skills/claude-code/canary-harley/SKILL.md, harness.config.json
    `process.exitCode = await main(process.argv.slice(2));` (the conformance
    suite matches that exact assignment).
 
-4. `chmod +x agents/skills/claude-code/canary-harley/scripts/cli.mjs`. Add
+4. `chmod +x agents/skills/claude-code/harley/scripts/cli.mjs`. Add
    `cli: scripts/cli.mjs` to the `SKILL.md` frontmatter. Append
-   `"agents/skills/claude-code/canary-harley/scripts/cli.mjs",` to BOTH
+   `"agents/skills/claude-code/harley/scripts/cli.mjs",` to BOTH
    `entropy.entryPoints` and `performance.entryPoints` in `harness.config.json`,
    after the `canary-question` row in each.
 5. Run
@@ -739,7 +739,7 @@ agents/skills/claude-code/canary-harley/SKILL.md, harness.config.json
 ### Task 16: `propose` subcommand
 
 **Depends on:** Task 15 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/cli.mjs,
+agents/skills/claude-code/harley/scripts/cli.mjs,
 agents/skills/test/canary-harley-cli.test.ts
 
 1. Tests write `CODEC_TS` to `<root>/src/codec.ts` and `CODEC_PY` to
@@ -779,7 +779,7 @@ agents/skills/test/canary-harley-cli.test.ts
 ### Task 17: Arbitrary mapping
 
 **Depends on:** Task 5 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/arbitraries.mjs,
+agents/skills/claude-code/harley/scripts/arbitraries.mjs,
 agents/skills/test/canary-harley-arbitraries.test.ts
 
 1. Table test `toFastCheck(node)` and `toHypothesis(node)` over nodes built with
@@ -817,8 +817,8 @@ agents/skills/test/canary-harley-arbitraries.test.ts
 ### Task 18: fast-check and Hypothesis test text
 
 **Depends on:** Tasks 11, 17 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/emit-fast-check.mjs,
-agents/skills/claude-code/canary-harley/scripts/emit-hypothesis.mjs,
+agents/skills/claude-code/harley/scripts/emit-fast-check.mjs,
+agents/skills/claude-code/harley/scripts/emit-hypothesis.mjs,
 agents/skills/test/canary-harley-arbitraries.test.ts
 
 Both renderers take one argument,
@@ -877,7 +877,7 @@ Both renderers take one argument,
 ### Task 19: Emit planning
 
 **Depends on:** Tasks 12, 18 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/emit.mjs,
+agents/skills/claude-code/harley/scripts/emit.mjs,
 agents/skills/test/canary-harley-emit.test.ts
 
 `planEmit(proposal, opts)` takes
@@ -924,8 +924,8 @@ agents/skills/test/canary-harley-emit.test.ts
 ### Task 20: `emit` subcommand
 
 **Depends on:** Tasks 16, 19 | **Files:**
-agents/skills/claude-code/canary-harley/scripts/emit.mjs,
-agents/skills/claude-code/canary-harley/scripts/cli.mjs,
+agents/skills/claude-code/harley/scripts/emit.mjs,
+agents/skills/claude-code/harley/scripts/cli.mjs,
 agents/skills/test/canary-harley-emit.test.ts
 
 1. Tests drive `main` with `--root <root>`. Each first runs `propose --json` and
@@ -999,7 +999,7 @@ agents/skills/test/canary-harley-syntax.test.ts
 ### Task 22: SKILL.md and the skills README
 
 **Depends on:** Task 20 | **Files:**
-agents/skills/claude-code/canary-harley/SKILL.md, agents/skills/README.md |
+agents/skills/claude-code/harley/SKILL.md, agents/skills/README.md |
 **Category:** integration | **Skills:** `harness-property-test` (reference)
 
 1. Before editing, to have a green starting point, run from `ts/`:
@@ -1060,7 +1060,7 @@ integration
    Boundary and non-goals (offline-sync named as out of scope), and a
    `## Module map` with one markdown link per script, 15 in all, each of the
    form
-   `[types.mjs](../../agents/skills/claude-code/canary-harley/scripts/types.mjs)`
+   `[types.mjs](../../agents/skills/claude-code/harley/scripts/types.mjs)`
    with a one-line role. Link the spec and `harness-property-test` by name.
 3. `docs/guides/index.md`: add
    `### [Property Test Generation Guide](./property-test-generation.md)` with a
@@ -1100,9 +1100,9 @@ integration
    - from the root:
 
      ```bash
-     node agents/skills/claude-code/canary-blackhawk/scripts/cli.mjs \
+     node agents/skills/claude-code/blackhawk/scripts/cli.mjs \
        ts/test agents/skills/test --strict
-     node agents/skills/claude-code/canary-savant/scripts/cli.mjs \
+     node agents/skills/claude-code/savant/scripts/cli.mjs \
        ts/test agents/skills/test --strict
      node scripts/rehearse.mjs
      harness validate

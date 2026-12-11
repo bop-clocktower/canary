@@ -18,7 +18,7 @@ import {
   loadRuns,
   readStore,
   selectTarget,
-} from '../claude-code/canary-question/scripts/history.mjs';
+} from '../claude-code/question/scripts/history.mjs';
 import {
   HYPOTHESES,
   categorizeFailure,
@@ -28,31 +28,31 @@ import {
   isTestPath,
   resolveCategory,
   samePath,
-} from '../claude-code/canary-question/scripts/signals.mjs';
+} from '../claude-code/question/scripts/signals.mjs';
 import {
   diffEvidence,
   diffRows,
   readCulpritDiff,
-} from '../claude-code/canary-question/scripts/diff.mjs';
+} from '../claude-code/question/scripts/diff.mjs';
 import {
   findingsEvidence,
   loadFindings,
-} from '../claude-code/canary-question/scripts/findings.mjs';
+} from '../claude-code/question/scripts/findings.mjs';
 import {
   THIN_OBSERVATIONS,
   abstentionFor,
   assembleBrief,
-} from '../claude-code/canary-question/scripts/brief.mjs';
+} from '../claude-code/question/scripts/brief.mjs';
 import {
   BANNER,
   renderJson,
   renderMarkdown,
-} from '../claude-code/canary-question/scripts/render.mjs';
-import { CLI_SPEC, main } from '../claude-code/canary-question/scripts/cli.mjs';
+} from '../claude-code/question/scripts/render.mjs';
+import { CLI_SPEC, main } from '../claude-code/question/scripts/cli.mjs';
 import {
   FAILURE_CATEGORIES,
   categorizeFailure as failFastCategorize,
-} from '../claude-code/canary-fail-fast/scripts/failures.mjs';
+} from '../claude-code/fail-fast/scripts/failures.mjs';
 
 const tmps: string[] = [];
 function tmp(): string {
@@ -499,7 +499,7 @@ const SKILL_MD = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
   'claude-code',
-  'canary-question',
+  'question',
   'SKILL.md',
 );
 
@@ -1546,7 +1546,7 @@ const CLI = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
   'claude-code',
-  'canary-question',
+  'question',
   'scripts',
   'cli.mjs',
 );

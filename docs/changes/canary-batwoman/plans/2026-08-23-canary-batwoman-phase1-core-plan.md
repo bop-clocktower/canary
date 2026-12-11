@@ -449,7 +449,7 @@ describe('describeArtifact', () => {
   it.each([
     ['ts/test/refresh-arch-baseline.test.ts', 'test file'],
     ['ts/src/analysis/engine.spec.ts', 'test file'],
-    ['agents/skills/claude-code/canary-katana/SKILL.md', 'skill document'],
+    ['agents/skills/claude-code/katana/SKILL.md', 'skill document'],
     ['harness.config.json', 'config'],
     ['mise.toml', 'config'],
     ['ts/src/core/persona.ts', 'source module'],

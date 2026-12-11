@@ -547,7 +547,7 @@ cry report <run-id> [--json] [--strict]
 ### File layout
 
 ```text
-agents/skills/claude-code/canary-cry/
+agents/skills/claude-code/cry/
   SKILL.md
   scripts/cli.mjs
   scripts/{schema,schema-core,schema-targets,patterns,matrix}.mjs   # P1
@@ -564,74 +564,74 @@ agents/skills/test/fixtures/cry-app/          # local fixture app with a planted
 Module map, as shipped:
 
 - Offline, deterministic (Tier-0 closure):
-  - [cli.mjs](../../../agents/skills/claude-code/canary-cry/scripts/cli.mjs):
+  - [cli.mjs](../../../agents/skills/claude-code/cry/scripts/cli.mjs):
     argument parsing and wiring for every command.
-  - [schema.mjs](../../../agents/skills/claude-code/canary-cry/scripts/schema.mjs),
-    [schema-core.mjs](../../../agents/skills/claude-code/canary-cry/scripts/schema-core.mjs),
-    [schema-targets.mjs](../../../agents/skills/claude-code/canary-cry/scripts/schema-targets.mjs):
+  - [schema.mjs](../../../agents/skills/claude-code/cry/scripts/schema.mjs),
+    [schema-core.mjs](../../../agents/skills/claude-code/cry/scripts/schema-core.mjs),
+    [schema-targets.mjs](../../../agents/skills/claude-code/cry/scripts/schema-targets.mjs):
     the flows and targets schemas.
-  - [patterns.mjs](../../../agents/skills/claude-code/canary-cry/scripts/patterns.mjs)
+  - [patterns.mjs](../../../agents/skills/claude-code/cry/scripts/patterns.mjs)
     and
-    [matrix.mjs](../../../agents/skills/claude-code/canary-cry/scripts/matrix.mjs):
+    [matrix.mjs](../../../agents/skills/claude-code/cry/scripts/matrix.mjs):
     the abuse-pattern catalog and the ranked matrix.
-  - [gate.mjs](../../../agents/skills/claude-code/canary-cry/scripts/gate.mjs)
+  - [gate.mjs](../../../agents/skills/claude-code/cry/scripts/gate.mjs)
     and
-    [manifest.mjs](../../../agents/skills/claude-code/canary-cry/scripts/manifest.mjs):
+    [manifest.mjs](../../../agents/skills/claude-code/cry/scripts/manifest.mjs):
     the target refusal, the manifest and its sha.
-  - [render.mjs](../../../agents/skills/claude-code/canary-cry/scripts/render.mjs):
+  - [render.mjs](../../../agents/skills/claude-code/cry/scripts/render.mjs):
     all text output.
-  - [runs.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runs.mjs):
+  - [runs.mjs](../../../agents/skills/claude-code/cry/scripts/runs.mjs):
     `run`'s argument rules, a new run dir, and a run read back for `--resume`
     (P4).
-  - [report.mjs](../../../agents/skills/claude-code/canary-cry/scripts/report.mjs):
+  - [report.mjs](../../../agents/skills/claude-code/cry/scripts/report.mjs):
     `report`, a run's `findings.json` checked and ranked into `report.md` (P5),
     with
-    [report-text.mjs](../../../agents/skills/claude-code/canary-cry/scripts/report-text.mjs):
+    [report-text.mjs](../../../agents/skills/claude-code/cry/scripts/report-text.mjs):
     the report's ranking and text, pure.
 - The executor, loaded by one lazy `import()` after the sha matches:
-  - [execute.mjs](../../../agents/skills/claude-code/canary-cry/scripts/execute.mjs):
+  - [execute.mjs](../../../agents/skills/claude-code/cry/scripts/execute.mjs):
     orchestrates a confirmed run.
-  - [codegen.mjs](../../../agents/skills/claude-code/canary-cry/scripts/codegen.mjs):
+  - [codegen.mjs](../../../agents/skills/claude-code/cry/scripts/codegen.mjs):
     the Playwright config and one spec per scenario.
-  - [rundir.mjs](../../../agents/skills/claude-code/canary-cry/scripts/rundir.mjs):
+  - [rundir.mjs](../../../agents/skills/claude-code/cry/scripts/rundir.mjs):
     run-dir file I/O.
-  - [playwright.mjs](../../../agents/skills/claude-code/canary-cry/scripts/playwright.mjs):
+  - [playwright.mjs](../../../agents/skills/claude-code/cry/scripts/playwright.mjs):
     resolves the target's `@playwright/test`, runs the preflight, and spawns
     Playwright.
-  - [verdict.mjs](../../../agents/skills/claude-code/canary-cry/scripts/verdict.mjs)
+  - [verdict.mjs](../../../agents/skills/claude-code/cry/scripts/verdict.mjs)
     and
-    [findings.mjs](../../../agents/skills/claude-code/canary-cry/scripts/findings.mjs):
+    [findings.mjs](../../../agents/skills/claude-code/cry/scripts/findings.mjs):
     the per-scenario verdicts and `findings.json`. Both are pure, and since P5
     also in the Tier-0 closure: `report` takes its exit code from
     `findings.mjs`, which reads `codegen.mjs`'s `fileStem`.
-  - [rounds.mjs](../../../agents/skills/claude-code/canary-cry/scripts/rounds.mjs):
+  - [rounds.mjs](../../../agents/skills/claude-code/cry/scripts/rounds.mjs):
     the round loop (P4), one scenario at a time, checkpointing after each.
-  - [convergence.mjs](../../../agents/skills/claude-code/canary-cry/scripts/convergence.mjs):
+  - [convergence.mjs](../../../agents/skills/claude-code/cry/scripts/convergence.mjs):
     rounds, barren rounds and convergence, pure (P4).
 - Shared by both halves, pure:
-  - [checkpoint.mjs](../../../agents/skills/claude-code/canary-cry/scripts/checkpoint.mjs):
+  - [checkpoint.mjs](../../../agents/skills/claude-code/cry/scripts/checkpoint.mjs):
     the checkpoint document, `--max-wall` and resume planning (P4).
 - The runtime, copied into every run dir and loaded by the generated specs:
-  - [cry-runtime.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runtime/cry-runtime.mjs):
+  - [cry-runtime.mjs](../../../agents/skills/claude-code/cry/scripts/runtime/cry-runtime.mjs):
     the entry point.
-  - [session.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runtime/session.mjs):
+  - [session.mjs](../../../agents/skills/claude-code/cry/scripts/runtime/session.mjs):
     accounts, sign-in, and the cross-account leak check.
-  - [abuse.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runtime/abuse.mjs):
+  - [abuse.mjs](../../../agents/skills/claude-code/cry/scripts/runtime/abuse.mjs):
     the six patterns, at intensities 1 to 3.
-  - [steps.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runtime/steps.mjs):
+  - [steps.mjs](../../../agents/skills/claude-code/cry/scripts/runtime/steps.mjs):
     flow steps.
-  - [guard.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runtime/guard.mjs):
+  - [guard.mjs](../../../agents/skills/claude-code/cry/scripts/runtime/guard.mjs):
     the egress lockdown and the UI signals.
-  - [probes.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runtime/probes.mjs):
+  - [probes.mjs](../../../agents/skills/claude-code/cry/scripts/runtime/probes.mjs):
     the state probes.
-  - [tamper.mjs](../../../agents/skills/claude-code/canary-cry/scripts/runtime/tamper.mjs):
+  - [tamper.mjs](../../../agents/skills/claude-code/cry/scripts/runtime/tamper.mjs):
     what a pattern does to the network, the history and the session keys (P4).
 
 ## Integration Points
 
 ### Entry Points
 
-- New skill `agents/skills/claude-code/canary-cry/` (`cli: scripts/cli.mjs`,
+- New skill `agents/skills/claude-code/cry/` (`cli: scripts/cli.mjs`,
   `requires: [node>=20]`), listed as `canary:canary-cry`, run via
   `canary skills run canary-cry -- <subcommand>`.
 - No `commands/canary-cry.md` (recent skills such as savant and blackhawk ship
@@ -646,7 +646,7 @@ Module map, as shipped:
   `scripts/runtime/cry-runtime.mjs` to both blocks: the runtime is loaded only
   by generated specs and would otherwise read as dead code.
 - `agents/skills/package.json` `format:check` — add
-  `claude-code/canary-cry/scripts/**/*.{mjs,json}` (the examples are formatted
+  `claude-code/cry/scripts/**/*.{mjs,json}` (the examples are formatted
   too).
 - `agents/skills/package.json` devDependencies — `@playwright/test` (exact pin),
   used only by the `cry-e2e` job.

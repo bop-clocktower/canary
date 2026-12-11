@@ -20,7 +20,7 @@ history is thin**, stating the window size and sample count explicitly.
 `canary-signal` is a self-contained skill CLI that reads data canary already
 persists and emits a markdown digest plus a chat-ready block. It **emits only,
 never posts**, exactly like `canary-screech`
-(`agents/skills/claude-code/canary-screech/SKILL.md` — "emits only, never
+(`agents/skills/claude-code/screech/SKILL.md` — "emits only, never
 posts").
 
 ### Out of scope
@@ -36,7 +36,7 @@ posts").
 | #   | Decision                                                                                                                                                                                | Rationale                                                                                                                                                                                                                                     |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | Emit-only: markdown artifact (`--out`) + chat-ready block on stdout. No posting.                                                                                                        | Human-answered fork. Matches `canary-screech`.                                                                                                                                                                                                |
-| D2  | Self-contained skill CLI (`agents/skills/claude-code/canary-signal/scripts/*.mjs`), reading the JSONL store directly — no engine import.                                                | Every sibling skill does this (`canary-screech/scripts/history.mjs`); `ts/src/history` has zero headroom (#1074).                                                                                                                             |
+| D2  | Self-contained skill CLI (`agents/skills/claude-code/signal/scripts/*.mjs`), reading the JSONL store directly — no engine import.                                                | Every sibling skill does this (`canary-screech/scripts/history.mjs`); `ts/src/history` has zero headroom (#1074).                                                                                                                             |
 | D3  | Sources: the run-history store (`--history`, required) and the katana quarantine ledger (`--ledger`, default `.canary/quarantine.json`). Production escapes are named as a dark source. | These are the two persisted records of "what testing did". No canary store records production escapes, so "escapes avoided" cannot be measured — the digest says so rather than implying zero.                                                |
 | D4  | Every metric carries its own denominator; a metric whose denominator is zero **abstains** instead of printing 0.                                                                        | #508 no-silent-abstention. "0 caught" over zero pre-merge runs is the false-green shape.                                                                                                                                                      |
 | D5  | Zero runs in the window → the whole digest ABSTAINS (exit 3 under `--strict`). 1–2 runs → a loud THIN SAMPLE banner.                                                                    | The ideation objection. Three runs is the smallest sample in which one run is not the whole story; the threshold is a named constant, not a flag (YAGNI).                                                                                     |
@@ -62,7 +62,7 @@ posts").
 ## Technical design
 
 ```text
-agents/skills/claude-code/canary-signal/
+agents/skills/claude-code/signal/
   SKILL.md                name, description, cli: scripts/cli.mjs, requires: [node>=20]
   scripts/cli.mjs         arg parsing (shared parser), orchestration, --out write, exit codes
   scripts/sources.mjs     loadRuns(history), loadLedger(path, explicit) -> {state, rows, reason}
@@ -100,7 +100,7 @@ message must not lose.
 
 ### Entry points
 
-- New skill CLI `agents/skills/claude-code/canary-signal/scripts/cli.mjs`,
+- New skill CLI `agents/skills/claude-code/signal/scripts/cli.mjs`,
   invoked via `canary skills run canary-signal -- --history …`.
 
 ### Registrations required

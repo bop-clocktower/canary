@@ -15,11 +15,11 @@ import { describe, it, expect } from 'vitest';
 import {
   scanText as blackhawkScan,
   scanTextFull as blackhawkScanFull,
-} from '../claude-code/canary-blackhawk/scripts/scanner.mjs';
+} from '../claude-code/blackhawk/scripts/scanner.mjs';
 import {
   scanText as savantScan,
   scanTextFull as savantScanFull,
-} from '../claude-code/canary-savant/scripts/scanner.mjs';
+} from '../claude-code/savant/scripts/scanner.mjs';
 
 type Finding = { ruleId: string; line: number };
 type Scan = (text: string, file: string) => Finding[];

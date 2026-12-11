@@ -2924,8 +2924,8 @@ five new source files are documented.
 **Step 9.** The two strict scanners, from the repo root:
 
 ```bash
-cd <repo> && node agents/skills/claude-code/canary-blackhawk/scripts/cli.mjs ts/test agents/skills/test --strict
-cd <repo> && node agents/skills/claude-code/canary-savant/scripts/cli.mjs ts/test agents/skills/test --strict
+cd <repo> && node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test agents/skills/test --strict
+cd <repo> && node agents/skills/claude-code/savant/scripts/cli.mjs ts/test agents/skills/test --strict
 ```
 
 Expect no finding in the five new test files.
