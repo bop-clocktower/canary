@@ -14,6 +14,8 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+## [10.1.0] - 2026-12-12
+
 ### Added
 
 - **`canary testtracker push` sends a rolled-up JUnit row's test counts
@@ -6240,7 +6242,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.0.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.1.0...HEAD
+[10.1.0]: https://github.com/bop-clocktower/canary/compare/v10.0.0...v10.1.0
 [10.0.0]: https://github.com/bop-clocktower/canary/compare/v9.8.0...v10.0.0
 [9.8.0]: https://github.com/bop-clocktower/canary/compare/v9.7.0...v9.8.0
 [9.7.0]: https://github.com/bop-clocktower/canary/compare/v9.6.0...v9.7.0
