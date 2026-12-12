@@ -346,7 +346,13 @@ jobs:
           github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # The rename listing lets the ratchet re-key base findings to their new
+        # paths (#1773): without it a branch that only moves a file reads as
+        # adding every finding in it. renameLimit=0 so a large move is not
+        # silently left undetected (that would be a false red, never green).
         run: |
+          git -c diff.renameLimit=0 diff -z --name-status -M "$BASE_SHA" HEAD \
+            > perf-renames.txt
           git worktree add --detach "$RUNNER_TEMP/perf-base" "$BASE_SHA"
           cd "$RUNNER_TEMP/perf-base"
           npx --yes -p "$HARNESS_CLI_EXACT" harness check-perf \
@@ -361,10 +367,10 @@ jobs:
           # caught (#1257): the merge base is the one copy the PR cannot rewrite.
           PERF_BASE_FLAG:
             ${{ github.event_name == 'pull_request' && format('--base-report
-            perf-base-report.txt --base-baseline
+            perf-base-report.txt --renames perf-renames.txt --base-baseline
             {0}/perf-base/.harness/perf-baseline.json', runner.temp) || '' }}
         run: |
-          # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or four arguments (#1238)
+          # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or six arguments (#1238)
           node scripts/perf-ratchet.mjs --report perf-report.txt --cli-version "${{ steps.harness-cli.outputs.version }}" --report-root "$GITHUB_WORKSPACE" --base-report-root "$RUNNER_TEMP/perf-base" $PERF_BASE_FLAG
 
       # `check-operational-drift` is deliberately NOT wired here. #717 proposed
