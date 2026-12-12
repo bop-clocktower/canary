@@ -16,6 +16,15 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **`canary testtracker push` sends a rolled-up JUnit row's test counts
+  (#1864).** A testcase that stands for many tests can carry `total`, `passed`,
+  `failed`, `skipped` and `parked` as its own `<property>` values (or as
+  `canary.count.<key>`). The row then goes to TestTracker with one `counts`
+  annotation, such as `312 tests: 300 passed, 2 failed, 10 skipped (1 parked)`.
+  Before this, a green rolled-up row showed only its status, with no
+  denominator. `total` is required, suite-level properties are ignored, and a
+  testcase without counts still sends no `annotations` key.
+
 - **The pre-commit hook wraps new `.harness/learnings.md` lines at 80 columns
   (#1820).** Harness skills append each learning as one long bullet, and the
   required `docs-lint` check has run MD013 on this file since #1815. When a

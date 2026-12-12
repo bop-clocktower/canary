@@ -22,12 +22,16 @@ interface JunitCase {
   error_stack?: string;
   retries: number;
   tags: string[];
+  /** The case's own count properties as one `counts` note (#1864); absent without them. */
+  annotations?: { type: string; description: string }[];
 }
 
 interface OpenCase {
   attrs: Map<string, string>;
   suites: string[];
   outcomes: Map<string, { message?: string; type?: string; body: string }[]>;
+  /** The case's own `<property>` values; a suite's describe the run, not the case. */
+  props: Map<string, string>;
 }
 
 /** Surefire's retry encodings; none of the four target runners writes them. */
@@ -98,9 +102,14 @@ function open(
       attrs,
       suites: scan.suites.filter(Boolean),
       outcomes: new Map(),
+      props: new Map(),
     };
     scan.cases.push(c);
     scan.current = selfClosing ? null : c;
+  } else if (scan.current && name === 'property') {
+    const key = attrs.get('name');
+    if (key && !scan.current.props.has(key))
+      scan.current.props.set(key, attrs.get('value') ?? '');
   } else if (scan.current && OUTCOME_TAGS.has(name)) {
     const entry = {
       message: attrs.get('message'),
@@ -214,6 +223,49 @@ function fileOf(attrs: Map<string, string>): string | undefined {
   return attrs.get('file') ?? (cls && PATH_LIKE.test(cls) ? cls : undefined);
 }
 
+const WHOLE = /^\d+$/;
+
+/** A count property, `canary.count.<key>` before the bare `<key>`; undefined unless a whole number. */
+function countOf(props: Map<string, string>, key: string): number | undefined {
+  const raw = (props.get(`canary.count.${key}`) ?? props.get(key))?.trim();
+  return raw !== undefined && WHOLE.test(raw) ? Number(raw) : undefined;
+}
+
+/**
+ * A rolled-up testcase's counts as one note (#1864): `312 tests: 300 passed,
+ * 2 failed, 10 skipped (1 parked)`. `total` is required, since a row that
+ * stands for many tests must say how many; a count that is not a whole number
+ * is left out rather than guessed. Parked tests are a subset of the skipped.
+ */
+function countsOf(
+  props: Map<string, string>,
+): { annotations?: JunitCase['annotations'] } {
+  const total = countOf(props, 'total');
+  if (total === undefined) return {};
+  const [passed, failed, skipped, parked] = [
+    'passed',
+    'failed',
+    'skipped',
+    'parked',
+  ].map((k) => countOf(props, k));
+  const parts = [
+    passed !== undefined && `${passed} passed`,
+    failed !== undefined && `${failed} failed`,
+    skipped !== undefined &&
+      `${skipped} skipped${parked !== undefined ? ` (${parked} parked)` : ''}`,
+    skipped === undefined && parked !== undefined && `${parked} parked`,
+  ].filter((p): p is string => Boolean(p));
+  const head = `${total} test${total === 1 ? '' : 's'}`;
+  return {
+    annotations: [
+      {
+        type: 'counts',
+        description: parts.length ? `${head}: ${parts.join(', ')}` : head,
+      },
+    ],
+  };
+}
+
 /** JUnit `time` is fractional seconds and may be absent. */
 function durationOf(time: string | undefined): { duration_ms?: number } {
   const seconds = Number(time);
@@ -241,6 +293,7 @@ function toCase(c: OpenCase): JunitCase {
     ...errorOf(c.outcomes),
     retries,
     tags: [...new Set([...inlineTags, ...skipTagsOf(c.outcomes)])],
+    ...countsOf(c.props),
   };
 }
 

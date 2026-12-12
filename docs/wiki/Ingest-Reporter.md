@@ -470,6 +470,18 @@ so the dashboard has the suite's denominator. Pass `--no-collected` (or
 `CANARY_INGEST_COLLECTED=false`) when the reports are a subset of the suite,
 such as a shard or a name filter: JUnit cannot say so itself.
 
+**Rolled-up rows say how many tests they stand for (#1864).** A testcase that
+stands for many tests, such as one row per feature, can carry its counts as its
+own `<property>` values: `total`, `passed`, `failed`, `skipped` and `parked`
+(parked tests are a subset of the skipped), or the same keys namespaced as
+`canary.count.<key>`, which win over the bare names. The row is then sent with
+one `counts` annotation, for example `312 tests: 300 passed, 2 failed, 10
+skipped (1 parked)`, so a green row is never shown without its denominator.
+`total` is required, a value that is not a whole number is left out, and
+properties on a `<testsuite>` are ignored because they describe the run, not
+the case. A testcase without counts sends no `annotations` key, so a plain
+JUnit run still reads on TestTracker as a reporter that sends no notes.
+
 **The size budget.** The body is fitted under 4,000,000 bytes as in the
 reporter: `collected` goes first, then stacks are cut to 1 KB. Dropping the
 catalog lands the run with its suite unmeasured, so with a strict budget the
