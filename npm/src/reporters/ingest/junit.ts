@@ -9,6 +9,7 @@
 // (see scripts/sync-gate-result.mjs).
 import { errorField, MAX_ERROR_MESSAGE, MAX_ERROR_STACK } from './payload.js';
 import { skipTags } from './describe.js';
+import { countsOf, type CountsNote } from './entry/counts.js';
 
 /** One `<testcase>` as read, before it becomes a row. */
 interface JunitCase {
@@ -22,12 +23,16 @@ interface JunitCase {
   error_stack?: string;
   retries: number;
   tags: string[];
+  /** The case's own count properties as one `counts` note (#1864); absent without them. */
+  annotations?: CountsNote[];
 }
 
 interface OpenCase {
   attrs: Map<string, string>;
   suites: string[];
   outcomes: Map<string, { message?: string; type?: string; body: string }[]>;
+  /** The case's own `<property>` values; a suite's describe the run, not the case. */
+  props: Map<string, string>;
 }
 
 /** Surefire's retry encodings; none of the four target runners writes them. */
@@ -98,9 +103,14 @@ function open(
       attrs,
       suites: scan.suites.filter(Boolean),
       outcomes: new Map(),
+      props: new Map(),
     };
     scan.cases.push(c);
     scan.current = selfClosing ? null : c;
+  } else if (scan.current && name === 'property') {
+    const key = attrs.get('name');
+    if (key && !scan.current.props.has(key))
+      scan.current.props.set(key, attrs.get('value') ?? '');
   } else if (scan.current && OUTCOME_TAGS.has(name)) {
     const entry = {
       message: attrs.get('message'),
@@ -241,6 +251,7 @@ function toCase(c: OpenCase): JunitCase {
     ...errorOf(c.outcomes),
     retries,
     tags: [...new Set([...inlineTags, ...skipTagsOf(c.outcomes)])],
+    ...countsOf(c.props),
   };
 }
 
