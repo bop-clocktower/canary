@@ -180,8 +180,8 @@ never a string from an input.
 
 ### File layout
 
-| File                                                                                       | Role                                                         |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| File                                                                                | Role                                                         |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | [cli.mjs](../../../agents/skills/claude-code/batgirl/scripts/cli.mjs)               | entry point, flags, exit codes (five imports)                |
 | [inputs.mjs](../../../agents/skills/claude-code/batgirl/scripts/inputs.mjs)         | resolves each flag to a bounded read                         |
 | [read.mjs](../../../agents/skills/claude-code/batgirl/scripts/read.mjs)             | bounded file, directory and JSON reads                       |
@@ -198,9 +198,9 @@ never a string from an input.
 
 ### Entry points
 
-- New skill `agents/skills/claude-code/batgirl/` (`SKILL.md`,
-  `scripts/*.mjs`), run as `canary skills run canary-batgirl -- [flags]` or
-  directly via `scripts/cli.mjs`.
+- New skill `agents/skills/claude-code/batgirl/` (`SKILL.md`, `scripts/*.mjs`),
+  run as `canary skills run canary-batgirl -- [flags]` or directly via
+  `scripts/cli.mjs`.
 
 ### Registrations required
 

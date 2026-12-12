@@ -22,8 +22,8 @@ Skills across the repo describe their capability level as `Tier-0`, `Tier-1`, or
 `Tier-2`. Nothing defined the scale, and two shipped skills used `Tier-1` to
 mean opposite things:
 
-| Where                                          | What `Tier-1` meant there                   |
-| ---------------------------------------------- | ------------------------------------------- |
+| Where                                   | What `Tier-1` meant there                   |
+| --------------------------------------- | ------------------------------------------- |
 | `agents/skills/claude-code/savant`      | the deterministic, no-network, no-LLM floor |
 | `agents/skills/claude-code/pr-guardian` | the first pass that requires an agent       |
 
