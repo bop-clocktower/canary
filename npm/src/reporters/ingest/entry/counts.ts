@@ -1,5 +1,5 @@
 // Ingest reporter: a rolled-up JUnit testcase's own count properties -> one
-// `counts` note for TestTracker (#1864). A leaf beside junit.ts, which reads
+// `counts` note for TestTracker (#1864). A leaf under entry/; junit.ts reads
 // the properties; this module only judges and words them.
 
 /** The note a counted testcase is sent with. */

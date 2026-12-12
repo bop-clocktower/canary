@@ -9,7 +9,7 @@
 // (see scripts/sync-gate-result.mjs).
 import { errorField, MAX_ERROR_MESSAGE, MAX_ERROR_STACK } from './payload.js';
 import { skipTags } from './describe.js';
-import { countsOf, type CountsNote } from './junit-counts.js';
+import { countsOf, type CountsNote } from './entry/counts.js';
 
 /** One `<testcase>` as read, before it becomes a row. */
 interface JunitCase {
