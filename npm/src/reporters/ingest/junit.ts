@@ -9,6 +9,7 @@
 // (see scripts/sync-gate-result.mjs).
 import { errorField, MAX_ERROR_MESSAGE, MAX_ERROR_STACK } from './payload.js';
 import { skipTags } from './describe.js';
+import { countsOf, type CountsNote } from './junit-counts.js';
 
 /** One `<testcase>` as read, before it becomes a row. */
 interface JunitCase {
@@ -23,7 +24,7 @@ interface JunitCase {
   retries: number;
   tags: string[];
   /** The case's own count properties as one `counts` note (#1864); absent without them. */
-  annotations?: { type: string; description: string }[];
+  annotations?: CountsNote[];
 }
 
 interface OpenCase {
@@ -221,49 +222,6 @@ function skipTagsOf(outcomes: OpenCase['outcomes']): string[] {
 function fileOf(attrs: Map<string, string>): string | undefined {
   const cls = attrs.get('classname');
   return attrs.get('file') ?? (cls && PATH_LIKE.test(cls) ? cls : undefined);
-}
-
-const WHOLE = /^\d+$/;
-
-/** A count property, `canary.count.<key>` before the bare `<key>`; undefined unless a whole number. */
-function countOf(props: Map<string, string>, key: string): number | undefined {
-  const raw = (props.get(`canary.count.${key}`) ?? props.get(key))?.trim();
-  return raw !== undefined && WHOLE.test(raw) ? Number(raw) : undefined;
-}
-
-/**
- * A rolled-up testcase's counts as one note (#1864): `312 tests: 300 passed,
- * 2 failed, 10 skipped (1 parked)`. `total` is required, since a row that
- * stands for many tests must say how many; a count that is not a whole number
- * is left out rather than guessed. Parked tests are a subset of the skipped.
- */
-function countsOf(
-  props: Map<string, string>,
-): { annotations?: JunitCase['annotations'] } {
-  const total = countOf(props, 'total');
-  if (total === undefined) return {};
-  const [passed, failed, skipped, parked] = [
-    'passed',
-    'failed',
-    'skipped',
-    'parked',
-  ].map((k) => countOf(props, k));
-  const parts = [
-    passed !== undefined && `${passed} passed`,
-    failed !== undefined && `${failed} failed`,
-    skipped !== undefined &&
-      `${skipped} skipped${parked !== undefined ? ` (${parked} parked)` : ''}`,
-    skipped === undefined && parked !== undefined && `${parked} parked`,
-  ].filter((p): p is string => Boolean(p));
-  const head = `${total} test${total === 1 ? '' : 's'}`;
-  return {
-    annotations: [
-      {
-        type: 'counts',
-        description: parts.length ? `${head}: ${parts.join(', ')}` : head,
-      },
-    ],
-  };
 }
 
 /** JUnit `time` is fractional seconds and may be absent. */
