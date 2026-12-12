@@ -50,7 +50,8 @@
  *   harness check-perf > report.txt 2>&1 || true
  *   node scripts/perf-ratchet.mjs --report report.txt \
  *     [--base-report base-report.txt] [--cli-version 12.6.0] \
- *     [--base-baseline <base>/.harness/perf-baseline.json]
+ *     [--base-baseline <base>/.harness/perf-baseline.json] \
+ *     [--renames renames.txt]   # `git diff -z --name-status -M <base> HEAD`
  *
  * Exit codes follow the repo's gate convention (#508):
  *   0 = verified — at or under the baseline, and at or under the merge base
@@ -97,6 +98,18 @@ const COLLAPSE_GUARD_MIN_BASELINE = 20;
  */
 const COLLAPSE_RATIO = 0.25;
 
+/** Each flag that takes a value, and the `parseArgs` key it sets. */
+const VALUE_FLAGS = {
+  '--report': 'report',
+  '--base-report': 'baseReport',
+  '--base-baseline': 'baseBaseline',
+  '--baseline': 'baseline',
+  '--cli-version': 'cliVersion',
+  '--report-root': 'reportRoot',
+  '--base-report-root': 'baseReportRoot',
+  '--renames': 'renames',
+};
+
 function parseArgs(argv) {
   const args = {
     report: null,
@@ -106,16 +119,13 @@ function parseArgs(argv) {
     cliVersion: null,
     reportRoot: null,
     baseReportRoot: null,
+    renames: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--report') args.report = argv[i + 1];
-    else if (argv[i] === '--base-report') args.baseReport = argv[i + 1];
-    else if (argv[i] === '--base-baseline') args.baseBaseline = argv[i + 1];
-    else if (argv[i] === '--baseline') args.baseline = argv[i + 1];
-    else if (argv[i] === '--cli-version') args.cliVersion = argv[i + 1];
-    else if (argv[i] === '--report-root') args.reportRoot = argv[i + 1];
-    else if (argv[i] === '--base-report-root')
-      args.baseReportRoot = argv[i + 1];
+    const key = Object.hasOwn(VALUE_FLAGS, argv[i])
+      ? VALUE_FLAGS[argv[i]]
+      : null;
+    if (key) args[key] = argv[i + 1];
   }
   return args;
 }
@@ -216,6 +226,7 @@ function main() {
     cliVersion,
     reportRoot,
     baseReportRoot,
+    renames,
   } = parseArgs(process.argv.slice(2));
   if (!report) fail(2, 'perf-ratchet: --report <file> is required.');
 
@@ -231,6 +242,7 @@ function main() {
       report,
       allowances,
       roots: { head: reportRoot, base: baseReportRoot },
+      renames,
     });
   applyRatchet(violations, maxViolations, baseline);
 }

@@ -667,8 +667,9 @@ describe('#1238 actionlint runs in CI', () => {
 });
 
 describe('#1238 the *_BASE_FLAG expansions stay unquoted', () => {
-  // Each flag holds zero or four arguments. Quoting it would fuse four
-  // arguments into one on a PR, and pass an empty "" argument on push.
+  // Each flag holds zero arguments, or four (six for PERF_BASE_FLAG, which
+  // adds --renames). Quoting it would fuse them into one argument on a PR,
+  // and pass an empty "" argument on push.
   const steps = Object.values(workflow('harness-quality.yml').jobs ?? {})
     .flatMap((j) => j.steps ?? [])
     .filter((s) => s.run);
