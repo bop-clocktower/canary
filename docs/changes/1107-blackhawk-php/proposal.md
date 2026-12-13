@@ -10,7 +10,7 @@ is recorded as an assumption in `provenance.json`).
 ## Overview
 
 `canary-blackhawk` reads only `.py`/JS/TS sources
-(`agents/skills/claude-code/canary-blackhawk/scripts/scanner.mjs:14`), so a PHP
+(`agents/skills/claude-code/blackhawk/scripts/scanner.mjs:14`), so a PHP
 test suite scans zero files. This change makes `.php` a supported suffix and
 gives each of the four rules (BH001-BH004) a PHP token set, plus the PHP
 frozen-clock idioms that suppress the clock-dependent rules.
@@ -100,7 +100,7 @@ arrays are untouched.
 
 ### Documentation Updates
 
-`agents/skills/claude-code/canary-blackhawk/SKILL.md`: the rules table, the
+`agents/skills/claude-code/blackhawk/SKILL.md`: the rules table, the
 suppression marker list, the test-file naming and the supported-suffix list.
 
 ### Architectural Decisions

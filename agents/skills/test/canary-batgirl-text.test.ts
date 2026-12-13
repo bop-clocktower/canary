@@ -15,11 +15,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  MAX_TEXT,
-  md,
-  plain,
-} from '../claude-code/canary-batgirl/scripts/text.mjs';
+import { MAX_TEXT, md, plain } from '../claude-code/batgirl/scripts/text.mjs';
 import {
   LIMITS,
   overEntries,
@@ -27,7 +23,7 @@ import {
   readJson,
   readJsonFiles,
   readText,
-} from '../claude-code/canary-batgirl/scripts/read.mjs';
+} from '../claude-code/batgirl/scripts/read.mjs';
 
 const dirs: string[] = [];
 afterEach(() => {

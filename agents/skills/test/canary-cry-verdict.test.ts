@@ -14,8 +14,8 @@ import {
   checkExpect,
   scenarioVerdict,
   summarize,
-} from '../claude-code/canary-cry/scripts/verdict.mjs';
-import { exitCode } from '../claude-code/canary-cry/scripts/findings.mjs';
+} from '../claude-code/cry/scripts/verdict.mjs';
+import { exitCode } from '../claude-code/cry/scripts/findings.mjs';
 
 const base = { flow: 'checkout', pattern: 'multi-submit', brokenAt: null };
 

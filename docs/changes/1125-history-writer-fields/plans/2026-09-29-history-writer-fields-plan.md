@@ -23,7 +23,7 @@ recorder. Without an areas file it abstains out loud on stderr.
    `categorizeFailure(error_text)` as `failure_category`. If a row has no
    `error_text`, then the system shall not write `failure_category`. (Task 3)
 4. `categorizeFailure` and `FAILURE_CATEGORIES` in the engine agree with
-   `agents/skills/claude-code/canary-fail-fast/scripts/failures.mjs` on a shared
+   `agents/skills/claude-code/fail-fast/scripts/failures.mjs` on a shared
    sample set that produces all seven categories. (Task 1)
 5. When a Playwright test is flaky, the system shall store the error message of
    its last failing attempt as `error_text`. (Task 4)
@@ -61,7 +61,7 @@ recorder. Without an areas file it abstains out loud on stderr.
   It returns `{ ok: true, areas: CriticalArea[] } | { ok: false, reason }`, and
   its reasons already name `.canary/critical-areas.json`.
 - The categoriser to port is
-  `agents/skills/claude-code/canary-fail-fast/scripts/failures.mjs`
+  `agents/skills/claude-code/fail-fast/scripts/failures.mjs`
   (`FAILURE_CATEGORIES`, `RULES`, `categorizeFailure`). The precedent for a
   `ts/test` file that dynamically imports a repo `.mjs` is
   `ts/test/test-duration-ratchet.test.ts:69-86`.
@@ -187,7 +187,7 @@ All commands run from `ts/` unless the step says repo root.
    const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
    const SCRIPT = join(
      REPO_ROOT,
-     'agents/skills/claude-code/canary-fail-fast/scripts/failures.mjs',
+     'agents/skills/claude-code/fail-fast/scripts/failures.mjs',
    );
    const skill = (await import(pathToFileURL(SCRIPT).href)) as SkillFailures;
 

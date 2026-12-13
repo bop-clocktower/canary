@@ -16,8 +16,8 @@ Surface edge cases worth testing across six categories from a feature descriptio
 </objective>
 
 <execution_context>
-@agents/skills/claude-code/canary-edge-case-discovery/SKILL.md
-@agents/skills/claude-code/canary-edge-case-discovery/skill.yaml
+@agents/skills/claude-code/edge-case-discovery/SKILL.md
+@agents/skills/claude-code/edge-case-discovery/skill.yaml
 </execution_context>
 
 <process>

@@ -87,7 +87,7 @@
       "id": "A5",
       "assumption": "No ts/src CLI surface was added; canary-sweep is a self-contained skill CLI.",
       "rationale": "The work is finding triage over an artifact, which is what every sibling skill (canary-blackhawk, canary-screech, canary-strix) does. A new engine subcommand would also have required a perf-complexity paydown that buys nothing here.",
-      "default": "agents/skills/claude-code/canary-sweep/, routed through the shared parser in agents/skills/lib/parse-args.mjs so skill-cli-conformance discovers it automatically."
+      "default": "agents/skills/claude-code/sweep/, routed through the shared parser in agents/skills/lib/parse-args.mjs so skill-cli-conformance discovers it automatically."
     },
     {
       "id": "A6",
@@ -105,7 +105,7 @@
       "id": "A8",
       "assumption": "Both entropy entryPoints arrays were extended; maxFindings was NOT raised.",
       "rationale": "The analyser cannot follow a new skill CLI without a declared entry point, and raising the ceiling instead of declaring the entry is how a ratchet stops ratcheting.",
-      "default": "agents/skills/claude-code/canary-sweep/scripts/cli.mjs added to entropy.entryPoints and performance.entryPoints. Deltas measured against the merge base under one consistent CLI: entropy 144 here vs 144 at the base (+0); perf 221 vs 220 (+1, and that one is the pre-existing structural coupling allowance for */scripts/cli.mjs). The first push did add 1 dead export and 5 perf violations; all six were FIXED, not allowanced (commit e5d48bbf). No baseline and no architecture allowance was moved."
+      "default": "agents/skills/claude-code/sweep/scripts/cli.mjs added to entropy.entryPoints and performance.entryPoints. Deltas measured against the merge base under one consistent CLI: entropy 144 here vs 144 at the base (+0); perf 221 vs 220 (+1, and that one is the pre-existing structural coupling allowance for */scripts/cli.mjs). The first push did add 1 dead export and 5 perf violations; all six were FIXED, not allowanced (commit e5d48bbf). No baseline and no architecture allowance was moved."
     },
     {
       "id": "A9",

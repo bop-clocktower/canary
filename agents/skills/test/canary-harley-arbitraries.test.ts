@@ -9,11 +9,11 @@ import { describe, expect, it } from 'vitest';
 import {
   toFastCheck,
   toHypothesis,
-} from '../claude-code/canary-harley/scripts/arbitraries.mjs';
-import { renderFastCheck } from '../claude-code/canary-harley/scripts/emit-fast-check.mjs';
-import { renderHypothesis } from '../claude-code/canary-harley/scripts/emit-hypothesis.mjs';
-import { buildProposal } from '../claude-code/canary-harley/scripts/proposal.mjs';
-import { parseType } from '../claude-code/canary-harley/scripts/types.mjs';
+} from '../claude-code/harley/scripts/arbitraries.mjs';
+import { renderFastCheck } from '../claude-code/harley/scripts/emit-fast-check.mjs';
+import { renderHypothesis } from '../claude-code/harley/scripts/emit-hypothesis.mjs';
+import { buildProposal } from '../claude-code/harley/scripts/proposal.mjs';
+import { parseType } from '../claude-code/harley/scripts/types.mjs';
 
 type Lang = 'typescript' | 'javascript' | 'python';
 

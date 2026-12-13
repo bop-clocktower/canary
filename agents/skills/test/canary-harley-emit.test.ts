@@ -11,10 +11,10 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-harley/scripts/cli.mjs';
-import { planEmit } from '../claude-code/canary-harley/scripts/emit.mjs';
-import { buildProposal } from '../claude-code/canary-harley/scripts/proposal.mjs';
-import { renderTest } from '../claude-code/canary-harley/scripts/render-test.mjs';
+import { main } from '../claude-code/harley/scripts/cli.mjs';
+import { planEmit } from '../claude-code/harley/scripts/emit.mjs';
+import { buildProposal } from '../claude-code/harley/scripts/proposal.mjs';
+import { renderTest } from '../claude-code/harley/scripts/render-test.mjs';
 
 const CODEC_TS = `export function encodeToken(text: string): Uint8Array {
   return new TextEncoder().encode(text);

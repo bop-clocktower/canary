@@ -245,9 +245,9 @@ agents/skills/lib/contracts/rules.mjs             # named cross-field rules
 agents/skills/lib/site-kit/canary-site.js         # registers all elements
 agents/skills/lib/site-kit/panels/*.js
 agents/skills/lib/site-kit/tokens.css
-agents/skills/claude-code/canary-starling/        # feed: compose + validate site.json
-agents/skills/claude-code/canary-barda/           # build: scaffold a standalone site, add panels, theme
-agents/skills/claude-code/canary-vixen/           # embed: snippet + host token mapping
+agents/skills/claude-code/starling/        # feed: compose + validate site.json
+agents/skills/claude-code/barda/           # build: scaffold a standalone site, add panels, theme
+agents/skills/claude-code/vixen/           # embed: snippet + host token mapping
 npm/src/reporters/ingest.ts                       # emits canary.run/1 (#1148, #1149, #1150)
 .github/workflows/site-deploy.yml                 # main only
 ```

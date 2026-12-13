@@ -106,7 +106,7 @@ test("the catalog carries no quarantine tags: only results do", async () => {
 // directory is copied into a temp layout beside a stub `ledger.mjs` whose
 // row's issue names the copy it came from. The stub is data-free: it reads
 // its row from a sibling row.json, so no value is spliced into generated code.
-const LEDGER_PARTS = ["agents", "skills", "claude-code", "canary-katana", "scripts", "ledger.mjs"];
+const LEDGER_PARTS = ["agents", "skills", "claude-code", "katana", "scripts", "ledger.mjs"];
 const STUB_LEDGER =
   'import { readFileSync } from "node:fs";\n' +
   "export function load() {\n" +

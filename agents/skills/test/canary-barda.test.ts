@@ -2,13 +2,10 @@ import fs, { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  buildSite,
-  outProblem,
-} from '../claude-code/canary-barda/scripts/build.mjs';
-import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
-import { readFeed } from '../claude-code/canary-barda/scripts/feed.mjs';
-import { page, PANEL_TAGS } from '../claude-code/canary-barda/scripts/page.mjs';
+import { buildSite, outProblem } from '../claude-code/barda/scripts/build.mjs';
+import { main as bardaMain } from '../claude-code/barda/scripts/cli.mjs';
+import { readFeed } from '../claude-code/barda/scripts/feed.mjs';
+import { page, PANEL_TAGS } from '../claude-code/barda/scripts/page.mjs';
 import { siteFeed } from './site-feed-builders.js';
 
 describe('canary-barda page', () => {

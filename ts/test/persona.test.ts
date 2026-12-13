@@ -95,7 +95,7 @@ describe('shipped persona registry', () => {
   });
 
   it('keeps the vocabulary the edge-case skill already published', () => {
-    // agents/skills/.../canary-edge-case-discovery/SKILL.md documents
+    // agents/skills/.../edge-case-discovery/SKILL.md documents
     // `--level sdet|junior|manual`. Changing those ids would be a breaking
     // change to a published skill surface, so the registry adopts them.
     expect(ids(SHIPPED)).toEqual(['sdet', 'junior', 'manual']);

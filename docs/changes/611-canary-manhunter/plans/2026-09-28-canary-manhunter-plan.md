@@ -50,7 +50,7 @@ prove the key assertion can fail.
 
 ### Task 5: Skill, docs, registrations, ratchets
 
-- **Files:** `agents/skills/claude-code/canary-manhunter/{SKILL.md,skill.yaml}`,
+- **Files:** `agents/skills/claude-code/manhunter/{SKILL.md,skill.yaml}`,
   `docs/guides/release-dossier.md`, guides index, `agents/skills/README.md`,
   `docs/naming-registry.md`, `docs/roadmap.md`, `CHANGELOG.md`, and
   `harness.config.json` entry points only if entropy requires them.

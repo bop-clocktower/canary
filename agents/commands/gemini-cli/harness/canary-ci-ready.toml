@@ -10,7 +10,7 @@ Analyse a test suite for CI readiness across coverage depth, flakiness, assertio
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-ci-ready/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/ci-ready/SKILL.md) ---
 ---
 name: canary-ci-ready
 description: >
@@ -286,7 +286,7 @@ Score of 5/5 = CI-READY. Any fail = NOT CI-READY. Warns do not block.
   releases them through a trial run of CI
 
 
---- skill.yaml (agents/skills/claude-code/canary-ci-ready/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/ci-ready/skill.yaml) ---
 name: canary-ci-ready
 version: '1.0.0'
 description:

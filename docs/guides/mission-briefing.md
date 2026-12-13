@@ -203,7 +203,7 @@ output gains an additive `judgment` block (`mission`, `verify`, `edge_cases`,
 
 ## Related
 
-- [canary-mission-briefing skill](../../agents/skills/claude-code/canary-mission-briefing/SKILL.md)
+- [canary-mission-briefing skill](../../agents/skills/claude-code/mission-briefing/SKILL.md)
   — writes the judgment file.
 
 - [PR Guardian Guide](./pr-guardian.md) — the gate that shares this scoping.

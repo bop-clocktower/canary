@@ -11,13 +11,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import {
-  scanText,
-  scanPaths,
-} from '../claude-code/canary-savant/scripts/scanner.mjs';
-import { classifyMutation } from '../claude-code/canary-savant/scripts/restoration.mjs';
-import { detectFramework } from '../claude-code/canary-savant/scripts/runner.mjs';
-import { stringLiteralRanges } from '../claude-code/canary-savant/scripts/string-literals.mjs';
+import { scanText, scanPaths } from '../claude-code/savant/scripts/scanner.mjs';
+import { classifyMutation } from '../claude-code/savant/scripts/restoration.mjs';
+import { detectFramework } from '../claude-code/savant/scripts/runner.mjs';
+import { stringLiteralRanges } from '../claude-code/savant/scripts/string-literals.mjs';
 
 // Braced bodies on purpose (see canary-savant.restoration.test.ts, #495).
 const php = (...lines: string[]) => {

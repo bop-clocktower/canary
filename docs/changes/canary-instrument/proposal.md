@@ -77,7 +77,7 @@ test made which request?" — with zero manual bookkeeping in test code.
 **File layout** (mirrors `canary-fail-fast` / `canary-test-reporter`):
 
 ```text
-agents/skills/claude-code/canary-instrument/
+agents/skills/claude-code/instrument/
   SKILL.md
   scripts/
     __init__.py
@@ -161,7 +161,7 @@ failure.
 ### Entry Points
 
 - New bundled skill `canary-instrument` at
-  `agents/skills/claude-code/canary-instrument/`, invoked via
+  `agents/skills/claude-code/instrument/`, invoked via
   `canary skills run canary-instrument -- ...` (CLI entry: `scripts/cli.py`).
 - Two fixture artifacts consumers wire into their own suites (not new canary
   CLI surface): `otel_bootstrap/instrument.mjs` (via

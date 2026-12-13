@@ -36,7 +36,9 @@ async function loadScan(
   skillsDir: string,
   skill: string,
 ): Promise<ScanText | string> {
-  const file = join(skillsDir, 'claude-code', skill, 'scripts', 'scanner.mjs');
+  // Folders carry the bare name (#1773); the detector keeps its canary- label.
+  const folder = skill.replace(/^canary-/, '');
+  const file = join(skillsDir, 'claude-code', folder, 'scripts', 'scanner.mjs');
   if (!existsSync(file)) return `${skill} scanner not found at ${file}`;
   const mod: unknown = await import(pathToFileURL(file).href);
   const fn = (mod as { scanText?: unknown }).scanText;

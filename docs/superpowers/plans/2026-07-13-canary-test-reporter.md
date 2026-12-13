@@ -11,7 +11,7 @@ a Playwright JSON results file and emits a Markdown report (stdout or file) and/
 a JSON artifact (file), exiting non-zero when any test failed.
 
 **Architecture:** Five-file self-contained skill under
-`agents/skills/claude-code/canary-test-reporter/scripts/` — a parser that
+`agents/skills/claude-code/test-reporter/scripts/` — a parser that
 produces a `ReportData` object, a Markdown renderer, a JSON serializer, and a
 CLI that composes them. Mirrors the `canary-fail-fast` pattern exactly. No
 imports outside `scripts/`.
@@ -21,7 +21,7 @@ imports outside `scripts/`.
 
 ## Global Constraints
 
-- Self-contained: zero imports outside `agents/skills/claude-code/canary-test-reporter/scripts/`
+- Self-contained: zero imports outside `agents/skills/claude-code/test-reporter/scripts/`
 - `sys.path.insert(0, str(Path(__file__).resolve().parent))` in `cli.py` makes sibling modules importable
 - De-id: no proprietary client strings anywhere in `scripts/` or `SKILL.md`
 - Skill name: `canary-test-reporter` throughout (prog name, SKILL.md frontmatter, test assertions)
@@ -35,12 +35,12 @@ imports outside `scripts/`.
 
 | File | Role |
 | --- | --- |
-| `agents/skills/claude-code/canary-test-reporter/SKILL.md` | Skill manifest + prose docs |
-| `agents/skills/claude-code/canary-test-reporter/scripts/__init__.py` | Empty package marker |
-| `agents/skills/claude-code/canary-test-reporter/scripts/parse.py` | `TestResult`, `ReportData`, `parse_results()` |
-| `agents/skills/claude-code/canary-test-reporter/scripts/render.py` | `render_markdown()` |
-| `agents/skills/claude-code/canary-test-reporter/scripts/json_report.py` | `render_json()` |
-| `agents/skills/claude-code/canary-test-reporter/scripts/cli.py` | `main()`, argument parsing, exit code |
+| `agents/skills/claude-code/test-reporter/SKILL.md` | Skill manifest + prose docs |
+| `agents/skills/claude-code/test-reporter/scripts/__init__.py` | Empty package marker |
+| `agents/skills/claude-code/test-reporter/scripts/parse.py` | `TestResult`, `ReportData`, `parse_results()` |
+| `agents/skills/claude-code/test-reporter/scripts/render.py` | `render_markdown()` |
+| `agents/skills/claude-code/test-reporter/scripts/json_report.py` | `render_json()` |
+| `agents/skills/claude-code/test-reporter/scripts/cli.py` | `main()`, argument parsing, exit code |
 | `tests/unit/test_canary_test_reporter.py` | All tests (built up across tasks) |
 
 ---
@@ -49,8 +49,8 @@ imports outside `scripts/`.
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-test-reporter/scripts/__init__.py`
-- Create: `agents/skills/claude-code/canary-test-reporter/SKILL.md` (stub)
+- Create: `agents/skills/claude-code/test-reporter/scripts/__init__.py`
+- Create: `agents/skills/claude-code/test-reporter/SKILL.md` (stub)
 - Create: `tests/unit/test_canary_test_reporter.py` (imports + helpers only)
 
 **Interfaces:**
@@ -67,13 +67,13 @@ git checkout -b feat/canary-test-reporter
 - [ ] **Step 2: Scaffold directories and empty init**
 
 ```bash
-mkdir -p agents/skills/claude-code/canary-test-reporter/scripts
-touch agents/skills/claude-code/canary-test-reporter/scripts/__init__.py
+mkdir -p agents/skills/claude-code/test-reporter/scripts
+touch agents/skills/claude-code/test-reporter/scripts/__init__.py
 ```
 
 - [ ] **Step 3: Write SKILL.md stub** (full prose added in Task 6)
 
-Create `agents/skills/claude-code/canary-test-reporter/SKILL.md`:
+Create `agents/skills/claude-code/test-reporter/SKILL.md`:
 
 ```markdown
 ---
@@ -162,7 +162,7 @@ Expected output: `OK`
 - [ ] **Step 6: Commit scaffold**
 
 ```bash
-git add agents/skills/claude-code/canary-test-reporter/ tests/unit/test_canary_test_reporter.py
+git add agents/skills/claude-code/test-reporter/ tests/unit/test_canary_test_reporter.py
 git commit -m "chore(canary-test-reporter): scaffold skill directory + test skeleton"
 ```
 
@@ -172,7 +172,7 @@ git commit -m "chore(canary-test-reporter): scaffold skill directory + test skel
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-test-reporter/scripts/parse.py`
+- Create: `agents/skills/claude-code/test-reporter/scripts/parse.py`
 - Modify: `tests/unit/test_canary_test_reporter.py` (add parse tests)
 
 **Interfaces:**
@@ -330,7 +330,7 @@ Expected: `ModuleNotFoundError: No module named 'parse'`
 
 - [ ] **Step 3: Implement `parse.py`**
 
-Create `agents/skills/claude-code/canary-test-reporter/scripts/parse.py`:
+Create `agents/skills/claude-code/test-reporter/scripts/parse.py`:
 
 ```python
 """Full-fidelity Playwright JSON parser (self-contained).
@@ -480,7 +480,7 @@ Expected: all parse tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-test-reporter/scripts/parse.py \
+git add agents/skills/claude-code/test-reporter/scripts/parse.py \
         tests/unit/test_canary_test_reporter.py
 git commit -m "feat(canary-test-reporter): parse.py — full-fidelity Playwright JSON parser"
 ```
@@ -491,7 +491,7 @@ git commit -m "feat(canary-test-reporter): parse.py — full-fidelity Playwright
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-test-reporter/scripts/render.py`
+- Create: `agents/skills/claude-code/test-reporter/scripts/render.py`
 - Modify: `tests/unit/test_canary_test_reporter.py` (add render tests)
 
 **Interfaces:**
@@ -635,7 +635,7 @@ Expected: `ModuleNotFoundError: No module named 'render'`
 
 - [ ] **Step 3: Implement `render.py`**
 
-Create `agents/skills/claude-code/canary-test-reporter/scripts/render.py`:
+Create `agents/skills/claude-code/test-reporter/scripts/render.py`:
 
 ```python
 """Markdown renderer for Playwright test results (self-contained, pure)."""
@@ -708,7 +708,7 @@ Expected: all render tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-test-reporter/scripts/render.py \
+git add agents/skills/claude-code/test-reporter/scripts/render.py \
         tests/unit/test_canary_test_reporter.py
 git commit -m "feat(canary-test-reporter): render.py — Markdown report renderer"
 ```
@@ -719,7 +719,7 @@ git commit -m "feat(canary-test-reporter): render.py — Markdown report rendere
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-test-reporter/scripts/json_report.py`
+- Create: `agents/skills/claude-code/test-reporter/scripts/json_report.py`
 - Modify: `tests/unit/test_canary_test_reporter.py` (add json_report tests)
 
 **Interfaces:**
@@ -814,7 +814,7 @@ Expected: `ModuleNotFoundError: No module named 'json_report'`
 
 - [ ] **Step 3: Implement `json_report.py`**
 
-Create `agents/skills/claude-code/canary-test-reporter/scripts/json_report.py`:
+Create `agents/skills/claude-code/test-reporter/scripts/json_report.py`:
 
 ```python
 """JSON serializer for Playwright test results (self-contained, pure)."""
@@ -865,7 +865,7 @@ Expected: all JSON tests PASS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-test-reporter/scripts/json_report.py \
+git add agents/skills/claude-code/test-reporter/scripts/json_report.py \
         tests/unit/test_canary_test_reporter.py
 git commit -m "feat(canary-test-reporter): json_report.py — JSON report serializer"
 ```
@@ -876,7 +876,7 @@ git commit -m "feat(canary-test-reporter): json_report.py — JSON report serial
 
 **Files:**
 
-- Create: `agents/skills/claude-code/canary-test-reporter/scripts/cli.py`
+- Create: `agents/skills/claude-code/test-reporter/scripts/cli.py`
 - Modify: `tests/unit/test_canary_test_reporter.py` (add CLI tests)
 
 **Interfaces:**
@@ -1003,7 +1003,7 @@ Expected: `ModuleNotFoundError: No module named 'cli'`
 
 - [ ] **Step 3: Implement `cli.py`**
 
-Create `agents/skills/claude-code/canary-test-reporter/scripts/cli.py`:
+Create `agents/skills/claude-code/test-reporter/scripts/cli.py`:
 
 ```python
 #!/usr/bin/env python3
@@ -1094,7 +1094,7 @@ Expected: all tests PASS, zero failures
 - [ ] **Step 6: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-test-reporter/scripts/cli.py \
+git add agents/skills/claude-code/test-reporter/scripts/cli.py \
         tests/unit/test_canary_test_reporter.py
 git commit -m "feat(canary-test-reporter): cli.py — orchestration + exit code"
 ```
@@ -1105,7 +1105,7 @@ git commit -m "feat(canary-test-reporter): cli.py — orchestration + exit code"
 
 **Files:**
 
-- Modify: `agents/skills/claude-code/canary-test-reporter/SKILL.md` (full prose)
+- Modify: `agents/skills/claude-code/test-reporter/SKILL.md` (full prose)
 - Modify: `tests/unit/test_canary_test_reporter.py` (de-id + discovery tests)
 - Modify: `docs/roadmap.md` (mark Generic test reporter done)
 
@@ -1153,7 +1153,7 @@ Expected: `test_skill_is_discoverable_and_runnable` FAILS (skill not yet in regi
 
 - [ ] **Step 3: Write full SKILL.md**
 
-Overwrite `agents/skills/claude-code/canary-test-reporter/SKILL.md`:
+Overwrite `agents/skills/claude-code/test-reporter/SKILL.md`:
 
 ````markdown
 ---
@@ -1296,7 +1296,7 @@ In `docs/roadmap.md`, find the `### Generic test reporter` entry and update:
 - **Status:** done
 - **Spec:** docs/superpowers/specs/2026-07-13-canary-test-reporter-design.md
 - **Summary:** DONE — shipped as the bundled executable skill
-  `canary-test-reporter` at `agents/skills/claude-code/canary-test-reporter/`.
+  `canary-test-reporter` at `agents/skills/claude-code/test-reporter/`.
   Reads a Playwright JSON results file and emits a Markdown report (stdout or
   file via `--markdown-out`) and/or a JSON artifact (`--json-out`). Classifies
   all tests as passed/failed/flaky/skipped. Exits non-zero on any real failure;
@@ -1319,7 +1319,7 @@ Expected: all ~39 tests PASS, zero failures
 - [ ] **Step 7: Commit + push**
 
 ```bash
-git add agents/skills/claude-code/canary-test-reporter/SKILL.md \
+git add agents/skills/claude-code/test-reporter/SKILL.md \
         tests/unit/test_canary_test_reporter.py \
         docs/roadmap.md
 git commit -m "feat(canary-test-reporter): SKILL.md prose + de-id guard + roadmap update"

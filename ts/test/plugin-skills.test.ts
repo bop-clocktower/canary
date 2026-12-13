@@ -42,9 +42,9 @@ const SKILLS_ROOT = 'agents/skills/claude-code';
  * plugin. Each one is only meaningful inside the canary repository.
  */
 const INTERNAL_SKILLS = [
-  'canary-add-framework', // edits canary's own framework registry + classifier
-  'canary-setup-harness', // wires canary's harness config and CI into a fork
-  'canary-ship', // canary's own review/PR/merge conventions
+  'add-framework', // edits canary's own framework registry + classifier
+  'setup-harness', // wires canary's harness config and CI into a fork
+  'ship', // canary's own review/PR/merge conventions
 ];
 
 const readJson = (rel: string) =>
@@ -59,7 +59,8 @@ const registered: string[] = manifest.skills ?? [];
 
 /**
  * Problems that would stop the skill folder `dir` from loading: no SKILL.md,
- * no frontmatter, a `name` that is not the folder name, or no `description`.
+ * no frontmatter, a `name` that is not canary-<folder> (#1773), or no
+ * `description`.
  */
 function auditSkill(dir: string): string[] {
   const entry = basename(dir);
@@ -73,7 +74,7 @@ function auditSkill(dir: string): string[] {
   if (front === undefined) return [`${entry}: no frontmatter`];
   const problems: string[] = [];
   const name = /^name:\s*(\S+)\s*$/m.exec(front)?.[1];
-  if (name !== entry) problems.push(`${entry}: name is ${name}`);
+  if (name !== `canary-${entry}`) problems.push(`${entry}: name is ${name}`);
   if (!/^description:\s*\S/m.test(front))
     problems.push(`${entry}: no description`);
   return problems;
@@ -110,12 +111,15 @@ describe('auditSkill', () => {
       return auditSkill(join(dir, name));
     };
     expect(
-      skill('good', '---\nname: good\ndescription: >\n  does a thing\n---\n'),
+      skill(
+        'good',
+        '---\nname: canary-good\ndescription: >\n  does a thing\n---\n',
+      ),
     ).toEqual([]);
     expect(skill('renamed', '---\nname: other\ndescription: x\n---\n')).toEqual(
       ['renamed: name is other'],
     );
-    expect(skill('mute', '---\nname: mute\n---\n')).toEqual([
+    expect(skill('mute', '---\nname: canary-mute\n---\n')).toEqual([
       'mute: no description',
     ]);
     expect(skill('bare', '# no frontmatter\n')).toEqual([

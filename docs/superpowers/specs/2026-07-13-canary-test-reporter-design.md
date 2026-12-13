@@ -53,7 +53,7 @@ summary and a structured output for downstream tooling.
 ## Structure
 
 ```text
-agents/skills/claude-code/canary-test-reporter/
+agents/skills/claude-code/test-reporter/
   SKILL.md           <- cli: scripts/cli.py; usage + CI wiring docs
   scripts/
     __init__.py

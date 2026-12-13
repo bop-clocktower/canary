@@ -133,11 +133,11 @@ MAYBE  .harness/arch/allowances/feat-1151-qa-site-kit.json (Task 15 checkpoint)
 ### 3b — `canary-barda` (Tasks 16–23)
 
 ```text
-CREATE agents/skills/claude-code/canary-barda/SKILL.md
-CREATE agents/skills/claude-code/canary-barda/scripts/cli.mjs   (+x)
-CREATE agents/skills/claude-code/canary-barda/scripts/build.mjs
-CREATE agents/skills/claude-code/canary-barda/scripts/feed.mjs
-CREATE agents/skills/claude-code/canary-barda/scripts/page.mjs
+CREATE agents/skills/claude-code/barda/SKILL.md
+CREATE agents/skills/claude-code/barda/scripts/cli.mjs   (+x)
+CREATE agents/skills/claude-code/barda/scripts/build.mjs
+CREATE agents/skills/claude-code/barda/scripts/feed.mjs
+CREATE agents/skills/claude-code/barda/scripts/page.mjs
 CREATE agents/skills/lib/site-kit/page.css
 CREATE agents/skills/test/canary-barda.test.ts
 CREATE agents/skills/test/canary-barda-render.test.ts
@@ -2399,7 +2399,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
 ### Task 16: `page.mjs` and the naming-registry row
 
 **Depends on:** Task 15 | **Files:**
-`agents/skills/claude-code/canary-barda/scripts/page.mjs`,
+`agents/skills/claude-code/barda/scripts/page.mjs`,
 `agents/skills/test/canary-barda.test.ts`, `docs/naming-registry.md`
 
 1. `docs/naming-registry.md`: add the following row alphabetically.
@@ -2418,7 +2418,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
    import {
      page,
      PANEL_TAGS,
-   } from '../claude-code/canary-barda/scripts/page.mjs';
+   } from '../claude-code/barda/scripts/page.mjs';
 
    describe('canary-barda page', () => {
      const html = page({ title: 'QA' });
@@ -2458,7 +2458,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
    ```
 
 3. Run `npx vitest run test/canary-barda.test.ts` and confirm it fails.
-4. Create `agents/skills/claude-code/canary-barda/scripts/page.mjs`:
+4. Create `agents/skills/claude-code/barda/scripts/page.mjs`:
 
    ```js
    // page -- the index.html canary-barda writes (#1151 phase 3b).
@@ -2511,8 +2511,8 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
 ### Task 17: `build.mjs`, `feed.mjs` and `page.css`
 
 **Depends on:** Task 16 | **Files:**
-`agents/skills/claude-code/canary-barda/scripts/build.mjs`,
-`agents/skills/claude-code/canary-barda/scripts/feed.mjs`,
+`agents/skills/claude-code/barda/scripts/build.mjs`,
+`agents/skills/claude-code/barda/scripts/feed.mjs`,
 `agents/skills/lib/site-kit/page.css`, `agents/skills/test/canary-barda.test.ts`
 
 1. Append to `canary-barda.test.ts`. Merge these imports into the top of the
@@ -2525,8 +2525,8 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
    import {
      buildSite,
      outProblem,
-   } from '../claude-code/canary-barda/scripts/build.mjs';
-   import { readFeed } from '../claude-code/canary-barda/scripts/feed.mjs';
+   } from '../claude-code/barda/scripts/build.mjs';
+   import { readFeed } from '../claude-code/barda/scripts/feed.mjs';
    import { siteFeed } from './site-kit-helpers.js';
    ```
 
@@ -2649,7 +2649,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
    }
    ```
 
-4. Create `agents/skills/claude-code/canary-barda/scripts/build.mjs`:
+4. Create `agents/skills/claude-code/barda/scripts/build.mjs`:
 
    ```js
    // build -- a validated canary.site/1 feed into a static site directory
@@ -2698,7 +2698,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
    }
    ```
 
-   Create `agents/skills/claude-code/canary-barda/scripts/feed.mjs`. It is split
+   Create `agents/skills/claude-code/barda/scripts/feed.mjs`. It is split
    from `build.mjs` to keep both under the perf coupling rule
    (`fanIn + fanOut > 5` at a ratio above 0.7). It imports `document.mjs`, not
    `validate.mjs`; see the warning at `document.mjs:5-7` and starling's
@@ -2762,14 +2762,14 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
 ### Task 18: `cli.mjs` and `SKILL.md`
 
 **Depends on:** Task 17 | **Files:**
-`agents/skills/claude-code/canary-barda/scripts/cli.mjs`,
-`agents/skills/claude-code/canary-barda/SKILL.md`,
+`agents/skills/claude-code/barda/scripts/cli.mjs`,
+`agents/skills/claude-code/barda/SKILL.md`,
 `agents/skills/test/canary-barda.test.ts`
 
 1. Append CLI tests to `canary-barda.test.ts`. Add `vi` to the vitest import and
 
    ```text
-   import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
+   import { main as bardaMain } from '../claude-code/barda/scripts/cli.mjs';
    ```
 
    ```ts
@@ -2855,7 +2855,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
 
 2. Run `npx vitest run test/canary-barda.test.ts` and confirm the new cases
    fail.
-3. Create `agents/skills/claude-code/canary-barda/scripts/cli.mjs`:
+3. Create `agents/skills/claude-code/barda/scripts/cli.mjs`:
 
    ```js
    #!/usr/bin/env node
@@ -2957,9 +2957,9 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
    ```
 
 4. Make it executable: `chmod +x` on `cli.mjs`, then
-   `git add --chmod=+x agents/skills/claude-code/canary-barda/scripts/cli.mjs`
+   `git add --chmod=+x agents/skills/claude-code/barda/scripts/cli.mjs`
    (`skill-cli-conformance.test.ts` checks the mode).
-5. Create `agents/skills/claude-code/canary-barda/SKILL.md`:
+5. Create `agents/skills/claude-code/barda/SKILL.md`:
 
    ````markdown
    ---
@@ -3070,7 +3070,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
    import path from 'node:path';
    import { fileURLToPath, pathToFileURL } from 'node:url';
    import { afterAll, expect, it, vi } from 'vitest';
-   import { PANEL_TAGS } from '../claude-code/canary-barda/scripts/page.mjs';
+   import { PANEL_TAGS } from '../claude-code/barda/scripts/page.mjs';
 
    const HERE = path.dirname(fileURLToPath(import.meta.url));
    const ROOT = path.join(process.cwd(), 'node_modules', '.barda-render');
@@ -3084,7 +3084,7 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
      const built = spawnSync(
        process.execPath,
        [
-         path.join(HERE, '../claude-code/canary-barda/scripts/cli.mjs'),
+         path.join(HERE, '../claude-code/barda/scripts/cli.mjs'),
          '--feed',
          path.join(HERE, 'fixtures/contracts/site.valid.json'),
          '--out',
@@ -3149,12 +3149,12 @@ New branch `feat/1151-qa-site-barda` off the post-3a `main`, in a new worktree.
 integration
 
 1. `harness.config.json`: add
-   `"agents/skills/claude-code/canary-barda/scripts/cli.mjs"` after the
+   `"agents/skills/claude-code/barda/scripts/cli.mjs"` after the
    `canary-starling` `cli.mjs` line in **both** `entryPoints` arrays.
 2. `package.json` `format:check`: add
-   `\"claude-code/canary-barda/scripts/*.mjs\"` after the starling glob.
+   `\"claude-code/barda/scripts/*.mjs\"` after the starling glob.
 3. `vitest.config.ts` coverage `include`: add
-   `'claude-code/canary-barda/scripts/**/*.mjs',` after the starling line.
+   `'claude-code/barda/scripts/**/*.mjs',` after the starling line.
 4. Run `npm run -s format:check` and `npm test` (coverage floors hold).
 5. Run `harness validate`, then commit:
 
@@ -3171,7 +3171,7 @@ integration
 1. `gate-conformance.test.ts`: import
 
    ```ts
-   import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
+   import { main as bardaMain } from '../claude-code/barda/scripts/cli.mjs';
    ```
 
    and add a row after starling's:
@@ -3212,7 +3212,7 @@ integration
    alphabetical). Add this bullet before `canary-starling` (~line 131):
 
    ```markdown
-   - [`canary-barda`](./claude-code/canary-barda/SKILL.md) — Bundled executable
+   - [`canary-barda`](./claude-code/barda/SKILL.md) — Bundled executable
      skill (`scripts/cli.mjs`). QA site builder: validates a `canary.site/1`
      feed and writes a self-contained static site (index.html, site.json, the
      six-panel kit) that runs under `script-src 'self'`. An invalid feed builds

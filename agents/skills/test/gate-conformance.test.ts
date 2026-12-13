@@ -25,21 +25,21 @@ import path from 'node:path';
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-import { main as blackhawkMain } from '../claude-code/canary-blackhawk/scripts/cli.mjs';
-import { main as savantMain } from '../claude-code/canary-savant/scripts/cli.mjs';
-import { main as katanaMain } from '../claude-code/canary-katana/scripts/cli.mjs';
-import { main as cassandraMain } from '../claude-code/canary-cassandra/scripts/cli.mjs';
-import { main as screechMain } from '../claude-code/canary-screech/scripts/cli.mjs';
-import { main as misfitMain } from '../claude-code/canary-misfit/scripts/cli.mjs';
-import { main as sweepMain } from '../claude-code/canary-sweep/scripts/cli.mjs';
-import { main as signalMain } from '../claude-code/canary-signal/scripts/cli.mjs';
-import { main as starlingMain } from '../claude-code/canary-starling/scripts/cli.mjs';
-import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
-import { main as unquarantineMain } from '../claude-code/canary-unquarantine/scripts/cli.mjs';
-import { main as cryMainAny } from '../claude-code/canary-cry/scripts/cli.mjs';
-import { main as devPipelineMain } from '../claude-code/canary-dev-pipeline/scripts/cli.mjs';
-import { main as ivyMain } from '../claude-code/canary-ivy/scripts/cli.mjs';
-import { main as hawkDoveMain } from '../claude-code/canary-hawk-dove/scripts/cli.mjs';
+import { main as blackhawkMain } from '../claude-code/blackhawk/scripts/cli.mjs';
+import { main as savantMain } from '../claude-code/savant/scripts/cli.mjs';
+import { main as katanaMain } from '../claude-code/katana/scripts/cli.mjs';
+import { main as cassandraMain } from '../claude-code/cassandra/scripts/cli.mjs';
+import { main as screechMain } from '../claude-code/screech/scripts/cli.mjs';
+import { main as misfitMain } from '../claude-code/misfit/scripts/cli.mjs';
+import { main as sweepMain } from '../claude-code/sweep/scripts/cli.mjs';
+import { main as signalMain } from '../claude-code/signal/scripts/cli.mjs';
+import { main as starlingMain } from '../claude-code/starling/scripts/cli.mjs';
+import { main as bardaMain } from '../claude-code/barda/scripts/cli.mjs';
+import { main as unquarantineMain } from '../claude-code/unquarantine/scripts/cli.mjs';
+import { main as cryMainAny } from '../claude-code/cry/scripts/cli.mjs';
+import { main as devPipelineMain } from '../claude-code/dev-pipeline/scripts/cli.mjs';
+import { main as ivyMain } from '../claude-code/ivy/scripts/cli.mjs';
+import { main as hawkDoveMain } from '../claude-code/hawk-dove/scripts/cli.mjs';
 
 // Only a confirmed `run` returns a Promise; these argv never confirm.
 const cryMain = (argv: string[]) => cryMainAny(argv) as number;

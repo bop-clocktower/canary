@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, expect, it, vi } from 'vitest';
-import { PANEL_TAGS } from '../claude-code/canary-barda/scripts/page.mjs';
+import { PANEL_TAGS } from '../claude-code/barda/scripts/page.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(process.cwd(), 'node_modules', '.barda-render');
@@ -25,7 +25,7 @@ it('renders every panel of a built site from its own kit and feed', async () => 
   const built = spawnSync(
     process.execPath,
     [
-      path.join(HERE, '../claude-code/canary-barda/scripts/cli.mjs'),
+      path.join(HERE, '../claude-code/barda/scripts/cli.mjs'),
       '--feed',
       path.join(HERE, 'fixtures/contracts/site.valid.json'),
       '--out',

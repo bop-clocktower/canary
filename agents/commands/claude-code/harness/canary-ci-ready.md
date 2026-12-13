@@ -16,8 +16,8 @@ Analyse a test suite for CI readiness across coverage depth, flakiness, assertio
 </objective>
 
 <execution_context>
-@agents/skills/claude-code/canary-ci-ready/SKILL.md
-@agents/skills/claude-code/canary-ci-ready/skill.yaml
+@agents/skills/claude-code/ci-ready/SKILL.md
+@agents/skills/claude-code/ci-ready/skill.yaml
 </execution_context>
 
 <process>

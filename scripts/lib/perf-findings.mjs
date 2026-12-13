@@ -30,6 +30,8 @@
  * gate caught its own change, which is the outcome #850 was arguing for.
  */
 
+import { readRenames } from './perf-renames.mjs'; // roots.renames (#1773)
+
 /**
  * The rules `harness check-perf` reports, and how to recognise each one.
  * `fn` and `band` form the subject; `mag` is the magnitude #854 compares.
@@ -283,7 +285,11 @@ export function diffFindings(headText, baseText, headCount, baseCount, roots) {
   if (parsed === null) return null;
   const { head, base } = parsed;
   for (const f of head) f.path = relativize(f.file, roots.head);
-  for (const f of base) f.path = relativize(f.file, roots.base);
+  const moved = readRenames(roots.renames ?? null);
+  for (const f of base) {
+    const path = relativize(f.file, roots.base);
+    f.path = moved.get(path) ?? path;
+  }
   if (!aligned(head, base)) return 'unaligned';
   return {
     head,

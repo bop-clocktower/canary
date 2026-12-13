@@ -44,7 +44,7 @@
  * | --- | --- |
  * | `docs/CANARY_STATE.md` (control, always covered) | 1 |
  * | `AGENTS.md` | 1 |
- * | `agents/skills/claude-code/canary-katana/SKILL.md` | 1 |
+ * | `agents/skills/claude-code/katana/SKILL.md` | 1 |
  * | `STRATEGY.md` | 1 |
  * | `AGENTS.md`, with `AGENTS.md` REMOVED from `docPaths` | **0** |
  *
@@ -197,9 +197,7 @@ describe('#693 — entropy.drift.docPaths covers the operating surfaces', () => 
     // SURFACES, these three still have to be covered by name.
     expect(isCovered('AGENTS.md')).toBe(true);
     expect(isCovered('CHANGELOG.md')).toBe(true);
-    expect(isCovered('agents/skills/claude-code/canary-savant/SKILL.md')).toBe(
-      true,
-    );
+    expect(isCovered('agents/skills/claude-code/savant/SKILL.md')).toBe(true);
   });
 
   it('matches only within a segment for a single star', () => {

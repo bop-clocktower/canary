@@ -32,7 +32,7 @@ for forks. Option 2 was chosen.
 
 ## Technical design
 
-`agents/skills/claude-code/canary-setup-harness/SKILL.md`:
+`agents/skills/claude-code/setup-harness/SKILL.md`:
 
 - Frontmatter description: "five required CI workflows" becomes "six baseline CI
   workflows".

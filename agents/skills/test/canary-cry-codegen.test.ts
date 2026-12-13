@@ -19,14 +19,14 @@ import {
   fileStem,
   runFiles,
   scenarioPayload,
-} from '../claude-code/canary-cry/scripts/codegen.mjs';
-import { planRun } from '../claude-code/canary-cry/scripts/manifest.mjs';
+} from '../claude-code/cry/scripts/codegen.mjs';
+import { planRun } from '../claude-code/cry/scripts/manifest.mjs';
 import {
   preflight,
   resolvePlaywright,
   runPlaywright,
   specFilter,
-} from '../claude-code/canary-cry/scripts/playwright.mjs';
+} from '../claude-code/cry/scripts/playwright.mjs';
 import {
   mergeResults,
   readObservations,
@@ -35,7 +35,7 @@ import {
   scenarioFiles,
   writeCheckpoint,
   writeHarness,
-} from '../claude-code/canary-cry/scripts/rundir.mjs';
+} from '../claude-code/cry/scripts/rundir.mjs';
 
 const tmps: string[] = [];
 afterEach(() => {

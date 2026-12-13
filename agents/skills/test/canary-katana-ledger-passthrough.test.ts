@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import * as ledger from '../claude-code/canary-katana/scripts/ledger.mjs';
+import * as ledger from '../claude-code/katana/scripts/ledger.mjs';
 
 const tmps: string[] = [];
 const mkTmp = () => {

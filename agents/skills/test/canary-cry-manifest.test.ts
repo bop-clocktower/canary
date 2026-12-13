@@ -10,14 +10,14 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { gateTarget } from '../claude-code/canary-cry/scripts/gate.mjs';
+import { gateTarget } from '../claude-code/cry/scripts/gate.mjs';
 import {
   SERVER_SIDE_LIMIT,
   buildManifest,
   canonicalJson,
   manifestSha,
-} from '../claude-code/canary-cry/scripts/manifest.mjs';
-import { buildMatrix } from '../claude-code/canary-cry/scripts/matrix.mjs';
+} from '../claude-code/cry/scripts/manifest.mjs';
+import { buildMatrix } from '../claude-code/cry/scripts/matrix.mjs';
 
 // Factories, never shared constants: the SC9 cases mutate what they are given,
 // and a mutated shared object would make every later case pass vacuously.

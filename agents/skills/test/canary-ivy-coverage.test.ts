@@ -13,7 +13,7 @@ import {
   groupOverlaps,
   loadCoverage,
   ranges,
-} from '../claude-code/canary-ivy/scripts/coverage.mjs';
+} from '../claude-code/ivy/scripts/coverage.mjs';
 
 const tmps: string[] = [];
 function write(value: unknown): string {

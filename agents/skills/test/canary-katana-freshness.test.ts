@@ -16,8 +16,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { mapFreshness } from '../claude-code/canary-katana/scripts/areas.mjs';
-import { main } from '../claude-code/canary-katana/scripts/cli.mjs';
+import { mapFreshness } from '../claude-code/katana/scripts/areas.mjs';
+import { main } from '../claude-code/katana/scripts/cli.mjs';
 
 const NOW = new Date('2026-11-25T00:00:00Z');
 const now = () => NOW;

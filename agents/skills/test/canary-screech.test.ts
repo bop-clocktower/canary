@@ -29,11 +29,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   loadRuns,
   runsForBranch,
-} from '../claude-code/canary-screech/scripts/history.mjs';
-import { assessBranch } from '../claude-code/canary-screech/scripts/redness.mjs';
-import { clusterFailures } from '../claude-code/canary-screech/scripts/cluster.mjs';
-import { renderBlast } from '../claude-code/canary-screech/scripts/blast.mjs';
-import { main } from '../claude-code/canary-screech/scripts/cli.mjs';
+} from '../claude-code/screech/scripts/history.mjs';
+import { assessBranch } from '../claude-code/screech/scripts/redness.mjs';
+import { clusterFailures } from '../claude-code/screech/scripts/cluster.mjs';
+import { renderBlast } from '../claude-code/screech/scripts/blast.mjs';
+import { main } from '../claude-code/screech/scripts/cli.mjs';
 
 /**
  * `assessBranch` returns a discriminated union expressed in JSDoc, which `tsc

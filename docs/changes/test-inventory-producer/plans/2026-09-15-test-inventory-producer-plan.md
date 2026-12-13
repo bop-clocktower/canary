@@ -52,7 +52,7 @@ approval signal fired: 6 tasks, no concerns, no complexity override.
 ### Task 5: docs
 
 **Files:** `docs/guides/test-inventory.md`, `README.md`, `AGENTS.md`,
-`agents/skills/claude-code/canary-ci-ready/SKILL.md`,
+`agents/skills/claude-code/ci-ready/SKILL.md`,
 `agents/commands/gemini-cli/harness/canary-ci-ready.toml`, `STRATEGY.md`,
 `CHANGELOG.md`
 

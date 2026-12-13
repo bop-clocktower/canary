@@ -83,7 +83,7 @@ function skillCli(name) {
     'agents',
     'skills',
     'claude-code',
-    name,
+    name.replace(/^canary-/, ''), // folders are bare (issue 1773)
     'scripts',
     'cli.mjs',
   );

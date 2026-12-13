@@ -32,7 +32,7 @@ export interface QuarantineReport {
   removed: number;
 }
 
-const KATANA_LEDGER = ["agents", "skills", "claude-code", "canary-katana", "scripts", "ledger.mjs"];
+const KATANA_LEDGER = ["agents", "skills", "claude-code", "katana", "scripts", "ledger.mjs"];
 
 /**
  * katana's own reader, never a copy: `load()` is also where a v1 `ticket`
@@ -49,7 +49,7 @@ function katanaLedgerModule(): string {
     const candidate = path.join(root, ...KATANA_LEDGER);
     if (fs.existsSync(candidate)) return candidate;
   }
-  throw new Error("canary-katana's ledger reader (agents/skills/claude-code/canary-katana) is not installed.");
+  throw new Error("canary-katana's ledger reader (agents/skills/claude-code/katana) is not installed.");
 }
 
 /**

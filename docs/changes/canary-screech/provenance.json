@@ -24,7 +24,7 @@
     {
       "stage": "implementation",
       "ran": true,
-      "detail": "Five self-contained ESM modules under agents/skills/claude-code/canary-screech/scripts/ plus SKILL.md, following the canary-fail-fast shape and routing argv through the shared lib/parse-args.mjs."
+      "detail": "Five self-contained ESM modules under agents/skills/claude-code/screech/scripts/ plus SKILL.md, following the canary-fail-fast shape and routing argv through the shared lib/parse-args.mjs."
     },
     {
       "stage": "gate-wiring",

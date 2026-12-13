@@ -72,23 +72,23 @@ slash-command entry points.
 
 ### Generation & lifecycle
 
-- [`canary-generate-test`](./claude-code/canary-generate-test/SKILL.md) —
+- [`canary-generate-test`](./claude-code/generate-test/SKILL.md) —
   Generate a framework-appropriate test from a natural-language requirement.
   Routes through classify → recommend → generate, writes the test under
   `tests/generated/`, and optionally executes it. Invoked by
   `/canary-write-test`.
-- [`canary-promote-test`](./claude-code/canary-promote-test/SKILL.md) — Move a
+- [`canary-promote-test`](./claude-code/promote-test/SKILL.md) — Move a
   generated test from `tests/generated/` into the committed test suite. Reviews,
   relocates, drops generation artifacts, and verifies the test runs in the
   project's normal flow.
 
 ### Discovery & prioritization
 
-- [`canary-critical-areas`](./claude-code/canary-critical-areas/SKILL.md) —
+- [`canary-critical-areas`](./claude-code/critical-areas/SKILL.md) —
   Risk-rank codebase areas by git churn, downstream dependents,
   business-critical signals, and existing coverage depth. Invoked by
   `/canary-critical-areas`; also Phase 1 of `canary-test-pipeline`.
-- [`canary-cry`](./claude-code/canary-cry/SKILL.md) — Bundled executable skill
+- [`canary-cry`](./claude-code/cry/SKILL.md) — Bundled executable skill
   (`scripts/cli.mjs`). Pre-launch "try to break it" sweep of ordinary user
   flows. This phase ships the deterministic half: `validate` checks
   `.canary/cry/flows.json` and `targets.json`, and `matrix` ranks flows × abuse
@@ -96,93 +96,93 @@ slash-command entry points.
   machine, stale optimistic UI) into a whisper/shout/scream budget. A matrix
   with zero scenarios abstains instead of reading as clean. Live runs arrive
   later behind ADR 0046's confirmed-manifest gate.
-- [`canary-edge-case-discovery`](./claude-code/canary-edge-case-discovery/SKILL.md)
+- [`canary-edge-case-discovery`](./claude-code/edge-case-discovery/SKILL.md)
   — Surface edge cases worth testing across six categories, for a feature
   description, function signature, or existing test suite. Invoked by
   `/canary-edge-cases`; also Phase 2 of `canary-test-pipeline`.
-- [`canary-harley`](./claude-code/canary-harley/SKILL.md) — Bundled executable
+- [`canary-harley`](./claude-code/harley/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). `propose` reads the function signatures in one
   TypeScript or Python file and prints a ranked, heuristic list of candidate
   invariants (round-trip, idempotence, commutativity and four more). `emit`
   writes one seeded fast-check or Hypothesis test per candidate a human
   confirmed with `--confirm`, and nothing for any other.
-- [`canary-failure-impact`](./claude-code/canary-failure-impact/SKILL.md) —
+- [`canary-failure-impact`](./claude-code/failure-impact/SKILL.md) —
   Trace the downstream blast radius of a test, function, or code path failing
   undetected; produces a severity label. Invoked by `/canary-failure-impact`;
   also Phase 3 of `canary-test-pipeline`.
-- [`canary-mission-briefing`](./claude-code/canary-mission-briefing/SKILL.md) —
+- [`canary-mission-briefing`](./claude-code/mission-briefing/SKILL.md) —
   Turns a PR diff into a test charter for a human tester (verify by hand, edge
   cases cited to changed lines, existing tests, nothing covers). Advisory, never
   a gate; `cli: canary briefing`.
 
 ### CI gate & reporting
 
-- [`canary-ci-ready`](./claude-code/canary-ci-ready/SKILL.md) — Analyse a suite
+- [`canary-ci-ready`](./claude-code/ci-ready/SKILL.md) — Analyse a suite
   for CI readiness across five checks (coverage depth, flakiness, assertion
   quality, critical-path coverage, runtime). Invoked by `/canary-ci-ready`; also
   the gate/convergence check of `canary-test-pipeline`.
-- [`canary-fail-fast`](./claude-code/canary-fail-fast/SKILL.md) — Bundled
+- [`canary-fail-fast`](./claude-code/fail-fast/SKILL.md) — Bundled
   executable skill (`scripts/cli.mjs`). Audits a Playwright config for fail-fast
   knobs and prints a loud, categorized CI failure digest with GitHub `::error`
   annotations, failing the step so a real failure can't be missed.
-- [`canary-test-reporter`](./claude-code/canary-test-reporter/SKILL.md) —
+- [`canary-test-reporter`](./claude-code/test-reporter/SKILL.md) —
   Bundled executable skill (`scripts/cli.mjs`). Turns Playwright JSON results
   into a Markdown and/or JSON report with pass/fail/flaky/skipped counts.
   Complements `canary-fail-fast` (which aborts early) by summarising the full
   run at the end.
-- [`canary-screech`](./claude-code/canary-screech/SKILL.md) — Bundled executable
+- [`canary-screech`](./claude-code/screech/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). Broken-main siren: reads the cross-run history
   store, decides whether the default branch is red, and emits a one-page blast
   (culprit commit range, failure cluster, owning area, quarantine-or-revert
   recommendation, chat-ready block) as a markdown artifact plus a `::error`
   annotation. The cross-run complement to the two above — neither of them can
   tell that the branch itself went red.
-- [`canary-question`](./claude-code/canary-question/SKILL.md) — Bundled
+- [`canary-question`](./claude-code/question/SKILL.md) — Bundled
   executable skill (`scripts/cli.mjs`). Evidence brief for one failing test:
   reads the run-history store, optionally a git diff of the culprit range and
   one Tier-0 detector envelope, and lists the evidence for and against three
   hypotheses (test defect, product defect, environment) in a fixed order. It is
   built not to pick one. Fidelity and denominator are always printed, thin
   samples are bannered, and unreadable evidence is listed under Not checked.
-- [`canary-signal`](./claude-code/canary-signal/SKILL.md) — Bundled executable
+- [`canary-signal`](./claude-code/signal/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). QA impact digest: reads the run-history store and
   the katana quarantine ledger and emits a markdown digest plus a chat-ready
   block of what testing caught in a window. Every number carries its
   denominator; an empty window abstains and a one- or two-run window carries a
   THIN SAMPLE banner. Emits only, never posts.
-- [`canary-batgirl`](./claude-code/canary-batgirl/SKILL.md) — Bundled executable
+- [`canary-batgirl`](./claude-code/batgirl/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). Team quality scorecard: six dimensions read from
   evidence other canary tools record (escaped defects, coverage-verified share,
   closure exercise, unexplained switch-offs, vacuous tests, red mainline
   commits), each admitted because adding green or assertion-free tests cannot
   raise it. Team-level only, no composite, never a gate; no dimension assessed
   abstains with exit 3.
-- [`canary-barda`](./claude-code/canary-barda/SKILL.md) — Bundled executable
+- [`canary-barda`](./claude-code/barda/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). QA site builder: validates a `canary.site/1` feed
   and writes a self-contained static site (index.html, site.json, the
   seven-panel kit) that runs under `script-src 'self'`. An invalid feed builds
   nothing; zero runs builds but reports ABSTAINED.
-- [`canary-starling`](./claude-code/canary-starling/SKILL.md) — Bundled
+- [`canary-starling`](./claude-code/starling/SKILL.md) — Bundled
   executable skill (`scripts/cli.mjs`). QA site feed composer: reads the
   run-history store, `canary.run/1` files, the katana ledger and a
   `canary ci-ready --json` report and writes one validated `canary.site/1`
   `site.json`. An absent input is a `not-assessed` assessment naming what is
   missing, never an omitted row; a feed that fails validation is never written,
   and a feed with zero runs abstains. Writes only, never deploys.
-- [`canary-sweep`](./claude-code/canary-sweep/SKILL.md) — Bundled executable
+- [`canary-sweep`](./claude-code/sweep/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). Component-level dedup for axe-core accessibility
   findings: ingests axe JSON from any producer, collapses findings by component
   rather than by page, and emits a WCAG-mapped report with fix snippets. A
   post-processor — it never crawls, discovers routes, or runs a browser. Nodes
   it cannot attribute are counted as unattributed, and a results set in which no
   rule was evaluated abstains instead of reading as clean.
-- [`canary-manhunter`](./claude-code/canary-manhunter/SKILL.md) — Release
+- [`canary-manhunter`](./claude-code/manhunter/SKILL.md) — Release
   quality dossier (`canary manhunter`). Assembles run history, guardian coverage
   tiers and findings, ci-ready, the katana ledger, a sweep report and a
   hand-kept escape log into one markdown/JSON report with a Worth-your-eyes list
   and a sha256 content digest. Every dark source is named, and the exit code
   says whether the evidence is complete. Emit-only, no network.
-- [`canary-judomaster`](./claude-code/canary-judomaster/SKILL.md) — Incident to
+- [`canary-judomaster`](./claude-code/judomaster/SKILL.md) — Incident to
   regression test (`canary judomaster`). Turns a pasted V8 or CPython stack
   trace into a regression brief for `/canary-write-test`, then grades the
   generated test by running it: `reproduced` only when it fails with the
@@ -190,12 +190,12 @@ slash-command entry points.
 
 ### Closure auditing
 
-- [`canary-batwoman`](./claude-code/canary-batwoman/SKILL.md) — Reports whether
+- [`canary-batwoman`](./claude-code/batwoman/SKILL.md) — Reports whether
   the files a closed issue's fix changed have actually **executed** since that
   fix merged. GitHub closes an issue on a keyword match, which checks neither
   that the fix works nor that it ever ran. Advisory, and the first skill here
   that required the network (`gh`): deterministic, network, no agent.
-- [`canary-unquarantine`](./claude-code/canary-unquarantine/SKILL.md) — Bundled
+- [`canary-unquarantine`](./claude-code/unquarantine/SKILL.md) — Bundled
   executable skill (`scripts/cli.mjs`). The release half of katana's quarantine:
   finds the ticket each ledger row waits on (following hand-offs, so a closed
   issue "filed upstream" waits on the upstream ticket) and classifies every row
@@ -205,14 +205,14 @@ slash-command entry points.
 
 ### Run-history gap analysis
 
-- [`canary-clocktower`](./claude-code/canary-clocktower/SKILL.md) — Reports
+- [`canary-clocktower`](./claude-code/clocktower/SKILL.md) — Reports
   which run-history consumers the store on disk actually feeds, per required
   field with denominators, and abstains loudly on a missing or empty store.
   Deterministic, no network, no agent.
 
 ### Run replay
 
-- [`canary-rewind`](./claude-code/canary-rewind/SKILL.md) — Replays one failed
+- [`canary-rewind`](./claude-code/rewind/SKILL.md) — Replays one failed
   test from run history at its recorded commit in a scratch worktree, and bounds
   the conclusion by a per-dimension fidelity table (restored / not-restored /
   not-recorded). Hands intermittent results to the flakiness tools rather than
@@ -220,7 +220,7 @@ slash-command entry points.
 
 ### Test ordering
 
-- [`canary-shiva`](./claude-code/canary-shiva/SKILL.md) — Predictive test
+- [`canary-shiva`](./claude-code/shiva/SKILL.md) — Predictive test
   ordering. `canary order` ranks test files likeliest-to-fail first from run
   history and the diff, the vitest sequencer applies the plan, and
   `canary order --report` says whether time to first failure actually dropped
@@ -228,29 +228,29 @@ slash-command entry points.
 
 ### Test hygiene & reliability
 
-- [`canary-savant`](./claude-code/canary-savant/SKILL.md) — Order-dependence &
+- [`canary-savant`](./claude-code/savant/SKILL.md) — Order-dependence &
   isolation detector. A static pass flags shared-state smells that predict
   order-dependent tests; an opt-in confirming pass shuffles the suite under a
   pinned seed and (for pytest) bisects the prefix to name the polluter. The
   first JS/Node skill (`requires: node>=20`).
-- [`canary-katana`](./claude-code/canary-katana/SKILL.md) — Quarantines deleted
+- [`canary-katana`](./claude-code/katana/SKILL.md) — Quarantines deleted
   and newly-skipped tests into an append-only provenance ledger, alarming in
   exactly one case: the deletion dropped the last coverage of a critical-area
   symbol. Silent by default; degrades to recording-only when critical-area data
   is absent.
-- [`canary-blackhawk`](./claude-code/canary-blackhawk/SKILL.md) —
+- [`canary-blackhawk`](./claude-code/blackhawk/SKILL.md) —
   Temporal-dependency linter. Statically flags tests that lean on wall-clock
   time, a real delay, or the local timezone — the ones that pass all day and
   fail at midnight, across a DST boundary, or on Feb 29 — suppressing itself
   when a frozen-clock idiom is already in use.
-- [`canary-ivy`](./claude-code/canary-ivy/SKILL.md) — Bundled executable skill
+- [`canary-ivy`](./claude-code/ivy/SKILL.md) — Bundled executable skill
   (`scripts/cli.mjs`). Suite overgrowth report: setup bodies repeated across
   files, tests whose covered lines are identical (each finding says shared
   coverage does not show shared assertions), and test and file durations that
   grew over the run-history store, with the run where each grew. Report only
   (ADR 0039): it never says which test should go and is never a gate; no input
   at all abstains with exit 3.
-- [`canary-hawk-dove`](./claude-code/canary-hawk-dove/SKILL.md) — Bundled
+- [`canary-hawk-dove`](./claude-code/hawk-dove/SKILL.md) — Bundled
   executable skill (#618, slice). Outcome labels for past gate findings (real,
   noise, intentional, or an escape the gate missed) in an append-only ledger
   with provenance, and a per-gate count report. Derives the ADR 0025 guardian
@@ -259,12 +259,12 @@ slash-command entry points.
 
 ### Orchestration
 
-- [`canary-test-pipeline`](./claude-code/canary-test-pipeline/SKILL.md) —
+- [`canary-test-pipeline`](./claude-code/test-pipeline/SKILL.md) —
   Multi-phase orchestrator composing `canary-ci-ready`, `canary-critical-areas`,
   `canary-edge-case-discovery`, `canary-failure-impact`, and test generation
   into a sequential pipeline with a convergence loop, looping until CI-ready or
   the user stops. Invoked by `/canary-test-pipeline`.
-- [`canary-dev-pipeline`](./claude-code/canary-dev-pipeline/SKILL.md) — Bundled
+- [`canary-dev-pipeline`](./claude-code/dev-pipeline/SKILL.md) — Bundled
   executable skill (#666). The dev-time sibling of `canary-test-pipeline`: with
   no arguments it reads the working diff and prints an advisory brief within a
   5-second budget. The brief covers critical-areas risk, which changed source
@@ -275,12 +275,12 @@ slash-command entry points.
 
 ### Integration & shipping
 
-- [`canary-pr-guardian`](./claude-code/canary-pr-guardian/SKILL.md) — PR /
+- [`canary-pr-guardian`](./claude-code/pr-guardian/SKILL.md) — PR /
   pre-commit test-guardian. Runs a deterministic Tier-0 diff-coverage pass and
   posts fidelity-labeled findings (coverage-verified › graph-verified ›
   heuristic) on a sticky PR comment, with optional at-desk authoring of missing
   tests. Gate defaults to soft. Invoked by `/canary-pr-guardian`.
-- [`canary-ship`](./claude-code/canary-ship/SKILL.md) — The ship gate for a
+- [`canary-ship`](./claude-code/ship/SKILL.md) — The ship gate for a
   finished, locally-green change: parallel adversarial review of the diff,
   resolve confirmed findings with regression tests, then commit, PR, and
   squash-merge while watching CI to green. Bakes in this repo's conventions (no
@@ -289,39 +289,39 @@ slash-command entry points.
 
 ### Maintenance & instrumentation
 
-- [`canary-add-framework`](./claude-code/canary-add-framework/SKILL.md) — Add a
+- [`canary-add-framework`](./claude-code/add-framework/SKILL.md) — Add a
   new testing framework to Canary's registry end-to-end. Enforces the
   classifier↔registry contract, authors the registry entry, validates the
   execution command, and updates docs + state.
-- [`canary-misfit`](./claude-code/canary-misfit/SKILL.md) — Bundled executable
+- [`canary-misfit`](./claude-code/misfit/SKILL.md) — Bundled executable
   skill (`scripts/cli.mjs`). Injects seeded route-layer faults (latency, 5xx
   bursts, aborted responses, named slow-network envelopes) into a Playwright run
   and reports a per-flow verdict — graceful, degraded, or shattered. Advisory,
   never a gate; composes optionally with `canary-instrument`.
-- [`canary-instrument`](./claude-code/canary-instrument/SKILL.md) — Bundled
+- [`canary-instrument`](./claude-code/instrument/SKILL.md) — Bundled
   executable skill (`scripts/cli.mjs`). Instruments a Playwright run with
   OpenTelemetry and emits a `run.json` artifact correlating every test to the
   outbound HTTP requests it made, with zero manual bookkeeping in test code.
 
 ### Setup
 
-- [`canary-setup-harness`](./claude-code/canary-setup-harness/SKILL.md) —
+- [`canary-setup-harness`](./claude-code/setup-harness/SKILL.md) —
   Configure the Harness Engineering guardrails in a new Canary project or fork.
   Installs the harness CLI, initialises the config, wires up CI workflows, and
   verifies all gates pass.
 
-- [`canary-company-knowledge`](./claude-code/canary-company-knowledge/SKILL.md)
+- [`canary-company-knowledge`](./claude-code/company-knowledge/SKILL.md)
   — Scaffold `.canary/company.json`, the org-specific pointer file
   `canary-ci-ready` and `canary-failure-impact` assume already exists; prompts
   for the fields that can't be inferred.
 
 ### Analysis
 
-- [`canary-fleet-health`](./claude-code/canary-fleet-health/SKILL.md) —
+- [`canary-fleet-health`](./claude-code/fleet-health/SKILL.md) —
   Fleet-wide flake/spike/regression health summary across suites from the
   run-history store, condensed to one scannable chat-turn report.
 
-- [`canary-cassandra`](./claude-code/canary-cassandra/SKILL.md) — Vacuous-test
+- [`canary-cassandra`](./claude-code/cassandra/SKILL.md) — Vacuous-test
   detection: tests that pass without proving anything (an assertion identical to
   the value it checks, a target never invoked, an absence observed on a
   bystander). Deterministic and advisory; a zero denominator exits 3 rather than
@@ -374,7 +374,7 @@ executable skills with their own CLI entry point (`cli:` in frontmatter).
 Node entry (`scripts/cli.mjs`). Run those directly, e.g.:
 
 ```bash
-node agents/skills/claude-code/canary-fail-fast/scripts/cli.mjs --help
+node agents/skills/claude-code/fail-fast/scripts/cli.mjs --help
 ```
 
 Seven skills point `cli:` at a `canary` subcommand instead of a script:

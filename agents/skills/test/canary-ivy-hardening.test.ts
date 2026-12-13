@@ -9,13 +9,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-ivy/scripts/cli.mjs';
-import { scanFixtures } from '../claude-code/canary-ivy/scripts/fixtures.mjs';
-import { walkTestFiles } from '../claude-code/canary-ivy/scripts/walk.mjs';
+import { main } from '../claude-code/ivy/scripts/cli.mjs';
+import { scanFixtures } from '../claude-code/ivy/scripts/fixtures.mjs';
+import { walkTestFiles } from '../claude-code/ivy/scripts/walk.mjs';
 import {
   jsonErrorReason,
   systemErrorReason,
-} from '../claude-code/canary-ivy/scripts/safe-read.mjs';
+} from '../claude-code/ivy/scripts/safe-read.mjs';
 
 /** Bytes that must never be echoed back by any output surface. */
 const MARKER = 'IVYMARKER7f3c';

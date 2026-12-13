@@ -16,8 +16,8 @@ import { describe, expect, it } from 'vitest';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SKILLS_DIR = join(REPO, 'agents', 'skills', 'claude-code');
-const CRITICAL_AREAS = join(SKILLS_DIR, 'canary-critical-areas', 'SKILL.md');
-const FAILURE_IMPACT = join(SKILLS_DIR, 'canary-failure-impact', 'SKILL.md');
+const CRITICAL_AREAS = join(SKILLS_DIR, 'critical-areas', 'SKILL.md');
+const FAILURE_IMPACT = join(SKILLS_DIR, 'failure-impact', 'SKILL.md');
 
 function read(path: string): string {
   expect(existsSync(path), `missing skill: ${path}`).toBe(true);

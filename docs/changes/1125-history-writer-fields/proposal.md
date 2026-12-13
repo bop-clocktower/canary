@@ -75,7 +75,7 @@ New module `ts/src/analysis/enrich/`:
 
 - `failure-category.ts`: `FAILURE_CATEGORIES` and `categorizeFailure(text)`,
   ported rule for rule from
-  `agents/skills/claude-code/canary-fail-fast/scripts/failures.mjs`.
+  `agents/skills/claude-code/fail-fast/scripts/failures.mjs`.
 - `area.ts`: `loadAreas(cwd)` reads and parses the critical-areas file once and
   returns the note when it is missing or unusable; `areaFor(testFile, areas)`
   implements D8 over `CriticalArea[]` from `core/inventory-checks.ts`.

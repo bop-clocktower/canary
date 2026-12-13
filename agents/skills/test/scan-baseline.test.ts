@@ -20,8 +20,8 @@ import {
   parseBaseline,
   serializeBaseline,
 } from '../lib/scan-baseline.mjs';
-import { main as blackhawk } from '../claude-code/canary-blackhawk/scripts/cli.mjs';
-import { main as savant } from '../claude-code/canary-savant/scripts/cli.mjs';
+import { main as blackhawk } from '../claude-code/blackhawk/scripts/cli.mjs';
+import { main as savant } from '../claude-code/savant/scripts/cli.mjs';
 
 // One real finding per scanner. Leading lines are a parameter so the same
 // finding can be moved down the file without changing anything else.

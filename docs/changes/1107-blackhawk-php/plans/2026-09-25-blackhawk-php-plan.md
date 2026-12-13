@@ -25,14 +25,14 @@ Run `npx vitest run test/canary-blackhawk.test.ts`; the new block must be red.
 
 ## Task 2: rule variants
 
-**Files:** `claude-code/canary-blackhawk/scripts/rules.mjs`
+**Files:** `claude-code/blackhawk/scripts/rules.mjs`
 
 PHP markers, `php: { pattern, keep }` per rule, `delayIsPositive` over all
 `delay*` groups, `phpNaiveDatetime` keep for BH004.
 
 ## Task 3: scanner
 
-**Files:** `claude-code/canary-blackhawk/scripts/scanner.mjs`
+**Files:** `claude-code/blackhawk/scripts/scanner.mjs`
 
 `.php` suffix, PHP test-file naming, per-language variant selection, PHP
 trailing-comment rejection. Tests go green.
@@ -42,7 +42,7 @@ PHP pattern and confirm the suite goes red, then restore.
 
 ## Task 4: docs and gates
 
-**Files:** `claude-code/canary-blackhawk/SKILL.md`
+**Files:** `claude-code/blackhawk/SKILL.md`
 
 Rules table, markers, file naming, suffix list. Run prettier, then the
 `agents/skills` gates (typecheck, format:check, test) and the `ts/` gates

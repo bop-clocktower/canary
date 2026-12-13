@@ -96,8 +96,8 @@ configured accounts.
 
 ### Skill wiring
 
-Both `agents/skills/claude-code/canary-ci-ready/SKILL.md` and
-`agents/skills/claude-code/canary-failure-impact/SKILL.md` gain an ordered step
+Both `agents/skills/claude-code/ci-ready/SKILL.md` and
+`agents/skills/claude-code/failure-impact/SKILL.md` gain an ordered step
 **before** the existing "which user instead" suggestion: resolve the configured
 accounts, invoke the declared capability to list known accounts, pass both to
 `verifyConfiguredAccounts`, and report the verdict. The existing "check your

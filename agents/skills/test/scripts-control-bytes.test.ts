@@ -35,9 +35,9 @@ describe('shipped skill scripts', () => {
   // A sweep over zero files passes vacuously; prove it saw the tree.
   it('finds the scripts it is meant to check', () => {
     expect(files.length).toBeGreaterThan(50);
-    expect(
-      files.some((f) => f.endsWith('canary-katana/scripts/diffscan.mjs')),
-    ).toBe(true);
+    expect(files.some((f) => f.endsWith('katana/scripts/diffscan.mjs'))).toBe(
+      true,
+    );
   });
 
   it('contain no raw control bytes (git would treat them as binary)', () => {

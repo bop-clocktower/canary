@@ -57,7 +57,7 @@ never reporting a pass as success.
   EXPECTED_COMMANDS)
 - CREATE
   ts/test/judomaster-{parse,resolve,brief,verify,render,cli,cli-stdin}.test.ts
-- CREATE agents/skills/claude-code/canary-judomaster/{SKILL.md,skill.yaml}
+- CREATE agents/skills/claude-code/judomaster/{SKILL.md,skill.yaml}
 - MODIFY agents/skills/README.md, docs/naming-registry.md (line 94)
 - CREATE docs/guides/incident-to-regression-test.md; MODIFY
   docs/guides/index.md, CHANGELOG.md, docs/roadmap.md (line 107 row)
@@ -250,8 +250,8 @@ ts/test/judomaster-cli.test.ts
 ### Task 10: Skill, skills README, naming registry
 
 **Depends on:** Task 9 | **Files:**
-agents/skills/claude-code/canary-judomaster/SKILL.md,
-agents/skills/claude-code/canary-judomaster/skill.yaml, agents/skills/README.md,
+agents/skills/claude-code/judomaster/SKILL.md,
+agents/skills/claude-code/judomaster/skill.yaml, agents/skills/README.md,
 docs/naming-registry.md | **Category:** integration
 
 1. Flip the `canary-judomaster` row at `docs/naming-registry.md:94` to

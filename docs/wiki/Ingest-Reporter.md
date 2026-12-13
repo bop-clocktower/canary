@@ -158,7 +158,7 @@ On top of the test's own Playwright tags (sent once each, without the `@`):
 Set `quarantineLedger` (or `CANARY_INGEST_QUARANTINE_LEDGER`, or
 `--quarantine-ledger <path>` on
 [`canary testtracker push`](#other-runners-junit-xml)) to the
-[canary-katana](../../agents/skills/claude-code/canary-katana/SKILL.md) ledger,
+[canary-katana](../../agents/skills/claude-code/katana/SKILL.md) ledger,
 usually `.canary/quarantine.json`, to publish which skips are quarantines
 (#1321):
 
