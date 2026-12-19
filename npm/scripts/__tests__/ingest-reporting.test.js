@@ -97,3 +97,83 @@ test("crit 4: @case:ABC-1 is the tag case:ABC-1 in the request and the run file"
   assert.ok(payload.results[0].tags.includes("case:ABC-1"));
   assert.ok(JSON.parse(fs.readFileSync(runFile, "utf8")).results[0].tags.includes("case:ABC-1"));
 });
+
+// --- crit 29: one line a run, saying what the suite reports -------------------
+
+const reportingLines = (logs) => logs.flatMap((l) => l.split("\n")).filter((l) => l.includes("reporting: "));
+
+test("crit 29: the reporting line's counts are the request's", async () => {
+  const tests = [
+    fakeTest({ title: "a", annotations: [{ type: "feature", description: "checkout" }, ...describedAs("Pays.")] }),
+    fakeTest({ title: "b", annotations: [{ type: "feature", description: "checkout" }] }),
+    fakeTest({ title: "c" }),
+  ].map((t) => [t, fakeResult("passed")]);
+  const { logs, payload } = await runReporter({ options: { level: "e2e" }, tests });
+  assert.deepEqual(reportingLines(logs), [
+    "canary ingest: reporting: level e2e · features 2/3 · descriptions 1/3 · full test list yes",
+  ]);
+  assert.equal(payload.results.filter((r) => r.features).length, 2);
+  assert.equal(payload.results.filter((r) => r.annotations).length, 1);
+  assert.equal(payload.collected.length, 3);
+});
+
+test("a suite that reports nothing reads as gaps, not as a warning", async () => {
+  const { logs } = await runReporter({ tests: [[fakeTest({ title: "a" }), fakeResult("passed")]] });
+  const [line] = reportingLines(logs);
+  assert.match(line, /level not set · features 0\/1 · descriptions 0\/1 · full test list yes$/);
+  assert.doesNotMatch(logs.join("\n"), /WARNING/);
+});
+
+test("features: [] is an answer, so it counts as reported", async () => {
+  const { logs } = await runReporter({
+    options: { featureMap: { "tests/**": [] } },
+    tests: [[fakeTest({ title: "a" }), fakeResult("passed")]],
+  });
+  assert.match(reportingLines(logs)[0], /features 1\/1/);
+});
+
+test("a run with zero results reads 0/0", async () => {
+  const { logs } = await runReporter({ tests: [] });
+  assert.match(reportingLines(logs)[0], /features 0\/0 · descriptions 0\/0/);
+});
+
+test("a filtered run has no full test list", async () => {
+  const { logs, payload } = await runReporter({
+    config: { shard: null, projects: [], grep: /smoke/ },
+    tests: [[fakeTest({ title: "a" }), fakeResult("passed")]],
+  });
+  assert.equal("collected" in payload, false);
+  assert.match(reportingLines(logs)[0], /full test list no$/);
+});
+
+test("a run that only writes the run file logs the line once too", async () => {
+  const runFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "canary-line-")), "run.json");
+  const { logs, pushes } = await runReporter({
+    options: { url: "", runFile, scopeId: "shop", scopeEnv: "staging" },
+    tests: [[fakeTest({ title: "a" }), fakeResult("passed")]],
+  });
+  assert.equal(pushes.length, 0);
+  assert.equal(reportingLines(logs).length, 1);
+});
+
+/** Runs `fn` with the formatter replaced by one that throws. */
+async function withBrokenLine(fn) {
+  const reporting = require("../../dist/reporters/ingest/entry/reporting.js");
+  const real = reporting.reportingLine;
+  reporting.reportingLine = () => {
+    throw new Error("no line today");
+  };
+  try {
+    return await fn();
+  } finally {
+    reporting.reportingLine = real;
+  }
+}
+
+test("crit 29: a formatter that throws does not stop the push", async () => {
+  const { pushes, logs } = await withBrokenLine(() =>
+    runReporter({ tests: [[fakeTest({ title: "a" }), fakeResult("passed")]] }),
+  );
+  assert.equal(pushes.length, 1);
+  assert.match(logs.join("\n"), /reporting line unavailable — no line today/);
+});

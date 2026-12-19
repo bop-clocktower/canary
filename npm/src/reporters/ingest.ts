@@ -1,5 +1,5 @@
 import { mergeCatalogEntry, resolveFeatures } from "./ingest/entry/features.js";
-import { descriptionNote } from "./ingest/entry/reporting.js";
+import { descriptionNote, writeReporting } from "./ingest/entry/reporting.js";
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from "@playwright/test/reporter";
 import { envVar, resolveConfig, resolveArea, shouldPush } from "./ingest/config.js";
 import { runTiming, buildPayload, fitPayload, resolveTestStatus, errorField, MAX_ERROR_MESSAGE, MAX_ERROR_STACK, mapStatus, runStatus, dedupeByFullTitle } from "./ingest/payload.js";
@@ -222,9 +222,10 @@ export default class IngestReporter implements Reporter {
         { shard: this.shard, collected: this.collected },
       );
       emitRunFile(this.cfg, raw, this.shard, result?.status);
-      if (!pushing) return;
+      if (!pushing) return writeReporting(raw, log);
       const { payload, warnings } = fitPayload(raw);
       for (const w of warnings) warn(w);
+      writeReporting(payload, log);
       await push(this.cfg, payload);
     } catch (err) {
       warn(`push error — ${errText(err)}; run not ingested.`);

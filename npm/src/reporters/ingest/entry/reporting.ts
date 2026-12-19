@@ -1,7 +1,9 @@
-// Ingest reporter: what a suite says about its tests in plain words (#1151).
-// A test's `description` annotation, as the note the dashboard gets and the
-// text `canary.run/1` carries. A leaf: ingest.ts and run-record.ts call it.
+// Ingest reporter: what a suite says about its tests (#1151): a test's
+// `description` annotation, the coverage fields `canary.run/1` carries, and
+// the one line a run logs about what it does and does not report.
 import { redactText } from '../redact.js';
+import { errText } from '../transport.js';
+import type { IngestPayload } from '../payload.js';
 import type { ResultEntry } from '../types.js';
 
 const DESCRIPTION = 'description';
@@ -58,4 +60,35 @@ export function coverageOf(row: ResultEntry): {
     ...(answered ? { features: slugs } : {}),
     ...(description ? { description } : {}),
   };
+}
+
+/**
+ * `reporting: level e2e · features 310/412 · descriptions 0/412 · full test
+ * list yes`: the reporting standard's per-run items, counted from the request
+ * itself, so a project sees its gaps in CI with no site and no setup.
+ */
+export const reportingLine = (payload: IngestPayload): string => {
+  const { results, level, collected } = payload;
+  const of = (says: (r: ResultEntry) => boolean) =>
+    `${results.filter(says).length}/${results.length}`;
+  return [
+    `reporting: level ${level?.trim() || 'not set'}`,
+    `features ${of((r) => coverageOf(r).features !== undefined)}`,
+    `descriptions ${of((r) => descriptionOf(r) !== undefined)}`,
+    `full test list ${collected ? 'yes' : 'no'}`,
+  ].join(' · ');
+};
+
+/** Writes the line. It is information: failing to build it never costs the push. */
+export function writeReporting(
+  payload: IngestPayload,
+  write: (line: string) => void,
+): void {
+  let line: string;
+  try {
+    line = reportingLine(payload);
+  } catch (err) {
+    line = `reporting line unavailable — ${errText(err)}`;
+  }
+  write(line);
 }
