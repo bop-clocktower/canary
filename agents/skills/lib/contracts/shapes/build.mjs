@@ -111,7 +111,7 @@ export const collectedFrom = (results) =>
  * @param {string} metric
  * @param {{status?: string, value?: number, reason?: string}} found
  */
-export function makeMeasure(scope, now, metric, { status, value, reason }) {
+function makeMeasure(scope, now, metric, { status, value, reason }) {
   const assessed = reason === undefined;
   return {
     contract: 'canary.assessment/1',
