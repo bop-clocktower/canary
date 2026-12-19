@@ -49,8 +49,9 @@ const run = (
 };
 const suites = [{ scope: SCOPE, suite: 'ts-engine' }];
 
+type Over = Record<string, unknown>;
 /** Per item: a feed that reports it, one that half does, one that does not. */
-const CASES: Record<string, { all: object; some?: object; none: object }> = {
+const CASES: Record<string, { all: Over; some?: Over; none: Over }> = {
   suites: { all: { suites }, none: { suites: [] } },
   level: {
     all: { runs: [run([result()], { level: 'unit' })] },

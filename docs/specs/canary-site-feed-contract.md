@@ -286,8 +286,10 @@ validator's.
 
 ## Consumers
 
-None yet. Phase 2 adds `canary-starling`, which builds the feed from canary's
-history, and later phases add the site that renders it.
+`canary-starling` writes the feed and `canary-barda` builds a site from it. To
+test another reader, load the made-up projects from
+`canary-test-cli/project-shapes`: each gives a valid feed for one way a project
+can look.
 
 The format is generic: it names scopes, suites, test titles, repo-relative files
 and counts, with no project-, employer- or client-specific content.

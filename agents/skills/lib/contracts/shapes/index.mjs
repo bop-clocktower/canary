@@ -24,7 +24,13 @@ import {
 const scopeOf = (name) => ({ id: `shape-${name}`, env: 'ci' });
 const day = (now, days) => iso(now + days * DAY).slice(0, 10);
 
-/** `count` results; `over(i)` adds what a shape says about test `i`. */
+/**
+ * `count` results; `over(i)` adds what a shape says about test `i`.
+ * @param {number} count
+ * @param {string} dir
+ * @param {string} ext
+ * @param {(i: number) => Record<string, any>} [over]
+ */
 const tests = (count, dir, ext, over = () => ({})) =>
   Array.from({ length: count }, (_, i) =>
     makeResult({
@@ -56,6 +62,7 @@ function full(scope, now) {
     area: features[i % 2],
     tags: i === 0 ? ['case:ABC-1'] : [],
   });
+  /** @type {(name: string, level: string, count: number, extra?: (i: number, age: number) => object) => any[]} */
   const suite = (name, level, count, extra = () => ({})) =>
     daily(
       5,

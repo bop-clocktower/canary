@@ -20,7 +20,10 @@ export function seeded(seed) {
   };
 }
 
-/** One per-test result. An optional field is written only when it is given. */
+/**
+ * One per-test result. An optional field is written only when it is given.
+ * @param {Record<string, any>} fields
+ */
 export function makeResult({ title, file, status = 'passed', ...over }) {
   const failed = status === 'failed' || status === 'timed_out';
   return {
@@ -56,7 +59,10 @@ const totalsOf = (results) => ({
 
 const statusOf = (t) => (t.failed + t.timed_out > 0 ? 'failed' : 'passed');
 
-/** A whole run, or one shard of it; its totals always match its results. */
+/**
+ * A whole run, or one shard of it; its totals always match its results.
+ * @param {Record<string, any>} facts
+ */
 export function makeRun({
   scope,
   suite,
@@ -98,7 +104,13 @@ export function makeRun({
 export const collectedFrom = (results) =>
   results.map(({ title, file, tags }) => ({ title, file, tags }));
 
-/** One assessment; `value: null` with a reason is "not assessed". */
+/**
+ * One assessment; a `reason` instead of a value is "not assessed".
+ * @param {{id: string, env: string}} scope
+ * @param {number} now
+ * @param {string} metric
+ * @param {{status?: string, value?: number, reason?: string}} found
+ */
 export function makeMeasure(scope, now, metric, { status, value, reason }) {
   const assessed = reason === undefined;
   return {

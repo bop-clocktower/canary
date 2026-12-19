@@ -405,11 +405,16 @@ via slash commands.
     `canary ci-ready --json` report, and writes one `canary.site/1` `site.json`,
     validated before it is written (an invalid feed is never written). Absent
     inputs become `not-assessed` assessments; zero runs abstains.
-  - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Six framework-free
-    custom elements (pipeline health, pass rate, failures by area, flaky,
-    pillars, register) loaded by `canary-site.js` from a page's
-    `<meta name="canary-feed">`. Abstentions are text in a live region; styling
-    reads only `tokens.css`; no composite score (ADR 0036).
+  - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
+    custom elements (summary, pipeline health, pass rate, failures by area,
+    flaky, pillars, register, reporting) loaded by `canary-site.js` from a
+    page's `<meta name="canary-feed">`. Abstentions are text in a live region;
+    styling reads only `tokens.css`; no composite score (ADR 0036).
+  - `agents/skills/lib/contracts/shapes/` (#1151, ADR 0053): made-up projects,
+    one per way a project can look, published as
+    `canary-test-cli/project-shapes`. `test/site-kit-shapes.test.ts` runs every
+    registered panel against every shape; add a shape rather than a special
+    case.
   - `canary-barda` (#1151): builds a self-contained static QA site from a
     validated `canary.site/1` feed (index.html + site.json + kit/). An invalid
     feed builds nothing; a non-empty out dir is refused; zero runs reports

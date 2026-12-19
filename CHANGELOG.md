@@ -40,6 +40,16 @@ under the project's former name) are documented in the
   dropped, and a quarantine's `expiry` becomes `expires_on`; one that is not a
   real date is kept with no expiry and named on stderr.
 
+- **The QA site says what a project reports (#1151).** A new
+  `<canary-reporting>` panel lists the seven items of the reporting standard as
+  reported, partly reported, not reported, or not applicable with a reason, and
+  how to add what is missing (ADR 0053).
+
+- **`canary-test-cli/project-shapes`: made-up projects to test a dashboard with
+  (#1151).** `projectShape(name)` returns run records and a site feed for one of
+  seven ways a project can look, from `full` to `empty`. Canary runs every QA
+  site panel against all of them.
+
 ## [10.1.0] - 2026-12-12
 
 ### Added
