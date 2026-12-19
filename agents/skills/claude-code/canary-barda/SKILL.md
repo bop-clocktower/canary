@@ -3,8 +3,8 @@ name: canary-barda
 description:
   QA site builder. Turns a validated canary.site/1 feed (from canary-starling)
   into a self-contained static site — index.html, site.json and the site kit's
-  seven panels — that runs under a strict `script-src 'self'` CSP. An invalid
-  feed builds nothing; a feed with zero runs still builds but reports ABSTAINED.
+  panels — that runs under a strict `script-src 'self'` CSP. An invalid feed
+  builds nothing; a feed with zero runs still builds but reports ABSTAINED.
   Writes only, never deploys.
 cli: scripts/cli.mjs
 requires: [node>=20]
@@ -13,10 +13,10 @@ requires: [node>=20]
 # Canary Barda
 
 `canary-starling` writes the feed; `canary-barda` turns it into a page. The page
-shows seven panels — a summary row of counts, pipeline health, pass rate,
-failures by area, flaky tests, pillars, and the skipped/removed register — and
-every one of them says what it could not show instead of rendering an empty "all
-clear".
+shows eight panels — a summary row of counts, pipeline health, pass rate,
+failures by area, flaky tests, pillars, the skipped/removed register, and what
+the project reports — and every one of them says what it could not show instead
+of rendering an empty "all clear".
 
 ## What this is not
 
@@ -48,9 +48,9 @@ canary skills run canary-barda -- --help
 
 ```text
 site-out/
-  index.html      seven panels, no inline script or style
+  index.html      every panel, no inline script or style
   site.json       the feed, as validated
-  kit/            canary-site.js, model.js, panel.js, panels/, tokens.css, page.css, mark.svg
+  kit/            canary-site.js, model.js, standard.js, panel.js, panels/, tokens.css, page.css, mark.svg
 ```
 
 Serve the directory from any static host. `index.html` declares the feed with

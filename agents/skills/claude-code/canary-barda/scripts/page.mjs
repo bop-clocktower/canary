@@ -13,6 +13,7 @@ export const PANEL_TAGS = [
   'canary-flaky',
   'canary-pillars',
   'canary-register',
+  'canary-reporting',
 ];
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

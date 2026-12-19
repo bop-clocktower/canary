@@ -1,0 +1,51 @@
+// <canary-reporting> -- what this project reports, one row per item of the
+// reporting standard (#1151, S13). A difference between projects is a row with
+// a fix here, instead of a blank panel nobody can explain.
+
+import { CanaryPanel, el } from '../panel.js';
+import { standardItems } from '../standard.js';
+
+const STATE_TEXT = {
+  reported: 'Reported',
+  'partly-reported': 'Partly reported',
+  'not-reported': 'Not reported',
+  'not-applicable': 'Does not apply',
+};
+
+const row = ({ item, label, state, detail, why }) =>
+  el(
+    'tr',
+    { 'data-item': item },
+    el('th', { scope: 'row' }, label),
+    el(
+      'td',
+      {},
+      el('strong', { class: 'pill', 'data-state': state }, STATE_TEXT[state]),
+      ' ',
+      // One cell, so the row fits a phone without a third column.
+      el('span', { class: 'muted' }, [detail, why].filter(Boolean).join('. ')),
+    ),
+  );
+
+export class Reporting extends CanaryPanel {
+  get heading() {
+    return 'What this project reports';
+  }
+
+  build(doc) {
+    const head = ['Item', 'State'].map((h) => el('th', { scope: 'col' }, h));
+    return {
+      nodes: [
+        el(
+          'table',
+          { class: 'facts' },
+          el('thead', {}, el('tr', {}, ...head)),
+          el('tbody', {}, ...standardItems(doc).map(row)),
+        ),
+      ],
+      abstentions: doc.runs.length
+        ? []
+        : ['No runs in the feed, so no test could report anything.'],
+    };
+  }
+}

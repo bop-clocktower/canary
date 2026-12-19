@@ -49,7 +49,9 @@ th {
 }
 th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--canary-border); }
 th:not(:first-child), td:not(:first-child) { text-align: right; }
-tbody tr:last-child td { border-bottom: 0; }
+tbody tr:last-child > * { border-bottom: 0; }
+tbody th { font-size: inherit; letter-spacing: 0; text-transform: none; color: inherit; background: none; }
+.facts tr > :not(:first-child) { text-align: left; }
 code { font-family: var(--canary-mono); font-size: 0.85em; color: var(--canary-muted); }
 .muted { color: var(--canary-muted); }
 .num { font-variant-numeric: tabular-nums; }
@@ -117,10 +119,10 @@ section + section { margin-top: 20px; }
 /* Collapsed, never display:none: a hidden live region may not announce. */
 .abstain:empty { margin: 0; padding: 0; border: 0; }
 p.abstain:not([role]) { margin: var(--canary-space-1) 0 0; padding: 0; border: 0; background: none; font-style: italic; }
-[data-state='passing'], [data-state='healthy'], [data-state='passed'] { --state: var(--canary-ok); --state-tint: var(--canary-ok-tint); }
+[data-state='passing'], [data-state='healthy'], [data-state='passed'], [data-state='reported'] { --state: var(--canary-ok); --state-tint: var(--canary-ok-tint); }
 [data-state='failing'], [data-state='critical'], [data-state='failed'] { --state: var(--canary-fail); --state-tint: var(--canary-fail-tint); }
-[data-state='cancelled'], [data-state='degraded'], [data-state='incomplete'] { --state: var(--canary-warn); --state-tint: var(--canary-warn-tint); }
-[data-state='dark'], [data-state='undated'], [data-state='future'], [data-state='never-reported'], [data-state='not-assessed'] { --state: var(--canary-dark); --state-tint: var(--canary-dark-tint); }
+[data-state='cancelled'], [data-state='degraded'], [data-state='incomplete'], [data-state='partly-reported'] { --state: var(--canary-warn); --state-tint: var(--canary-warn-tint); }
+[data-state='dark'], [data-state='undated'], [data-state='future'], [data-state='never-reported'], [data-state='not-assessed'], [data-state='not-reported'] { --state: var(--canary-dark); --state-tint: var(--canary-dark-tint); }
 `;
 
 let sheet = null;

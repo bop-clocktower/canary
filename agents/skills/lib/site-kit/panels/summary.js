@@ -7,8 +7,14 @@
 // as the panel it summarizes: "—" plus the reason, never a 0 nothing measured.
 
 import { CanaryPanel, el } from '../panel.js';
-import { ABSENT, logicalRuns, rateProblem, registerUnread } from '../model.js';
-import { stateOf, suitesPassing, suiteRows } from './pipeline-health.js';
+import {
+  ABSENT,
+  logicalRuns,
+  rateProblem,
+  registerUnread,
+  suiteRows,
+} from '../model.js';
+import { stateOf, suitesPassing } from './pipeline-health.js';
 
 /** Suite keys to count: declared ones plus any that reported anyway. */
 const suiteKeys = (doc, bySuite) => [...suiteRows(doc, bySuite).keys()];

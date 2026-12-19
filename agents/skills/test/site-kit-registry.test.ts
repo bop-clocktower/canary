@@ -14,6 +14,7 @@ const TAGS = [
   'canary-flaky',
   'canary-pillars',
   'canary-register',
+  'canary-reporting',
 ];
 // Under happy-dom, new URL(rel, import.meta.url) resolves to http://localhost,
 // which readFileSync refuses; build a file path instead.
@@ -32,7 +33,7 @@ beforeEach(() => {
 });
 
 describe('canary-site.js (#1151 phase 3)', () => {
-  it('registers the seven panels, and registering twice is harmless', () => {
+  it('registers every panel, and registering twice is harmless', () => {
     expect(() => define()).not.toThrow();
     for (const t of TAGS) expect(customElements.get(t)).toBeDefined();
   });
