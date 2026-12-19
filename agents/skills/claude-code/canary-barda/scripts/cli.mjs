@@ -19,10 +19,8 @@ import {
   EXIT_USAGE,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
-import { buildSite, buildSites, outProblem } from './build.mjs';
-import { readFeed } from './feed.mjs';
-import { panelsFor } from './page.mjs';
-import { readSites } from './sites.mjs';
+import { outProblem } from './build.mjs';
+import { jobFor } from './jobs.mjs';
 
 const PREFIX = 'canary-barda:';
 const EXIT_ABSTAINED = 3;
@@ -49,31 +47,6 @@ export const CLI_SPEC = {
 };
 
 const parseArgs = createParser(CLI_SPEC);
-
-/** One feed as a job: what to write, and what to say about it. */
-function feedJob({ feed, title }) {
-  const { doc, errors } = readFeed(feed);
-  if (!doc) return { errors };
-  return {
-    errors,
-    write: (out) => buildSite(doc, out, { title: title ?? 'QA site' }),
-    empty: doc.runs.length === 0 ? ['a feed'] : [],
-    built: `${panelsFor(doc).length} panels, ${doc.runs.length} run(s)`,
-  };
-}
-
-/** A list of sites as a job; `empty` names each site with no runs. */
-function sitesJob({ sites: file, title }) {
-  const { sites, index, errors } = readSites(file);
-  if (!sites) return { errors };
-  return {
-    errors,
-    write: (out) =>
-      buildSites({ sites, index }, out, { title: title ?? 'QA sites' }),
-    empty: sites.filter((s) => !s.doc.runs.length).map((s) => s.slug),
-    built: `${sites.length} site(s): ${sites.map((s) => s.slug).join(', ')}`,
-  };
-}
 
 function summarize(args, job, files) {
   if (job.empty.length) {
@@ -119,7 +92,7 @@ export function main(argv = []) {
     console.error(formatUsageError(CLI_SPEC.prog, misuse));
     return EXIT_USAGE;
   }
-  const job = args.sites ? sitesJob(args) : feedJob(args);
+  const job = jobFor(args);
   if (!job.write) {
     for (const e of job.errors) console.error(`${PREFIX} invalid feed: ${e}`);
     console.error(`${PREFIX} nothing built`);
