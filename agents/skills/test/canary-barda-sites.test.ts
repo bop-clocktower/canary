@@ -1,0 +1,166 @@
+// canary-barda --sites: a picker and one complete site per feed (#1151,
+// criteria 17, 18 and 30).
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from '../claude-code/canary-barda/scripts/page.mjs';
+import { validateText } from '../lib/contracts/document.mjs';
+import { projectShape } from '../lib/contracts/shapes/index.mjs';
+import { standardItems } from '../lib/site-kit/standard.js';
+
+const CLI = fileURLToPath(
+  new URL('../claude-code/canary-barda/scripts/cli.mjs', import.meta.url),
+);
+const NOW = Date.parse('2026-12-19T06:00:00Z');
+const feedOf = (name: string): any => projectShape(name, { now: NOW }).site;
+const sample = { ...feedOf('full'), sample: true };
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true });
+});
+
+/** Runs the real CLI over `entries`; a feed given as data gets its own file. */
+function build(entries: unknown, args: string[] = []) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'barda-sites-'));
+  dirs.push(dir);
+  const list = Array.isArray(entries)
+    ? entries.map((e, i) => {
+        if (typeof e?.feed !== 'object') return e;
+        fs.writeFileSync(path.join(dir, `f${i}.json`), JSON.stringify(e.feed));
+        return { ...e, feed: `f${i}.json` };
+      })
+    : entries;
+  fs.writeFileSync(path.join(dir, 'sites.json'), JSON.stringify(list));
+  const out = path.join(dir, 'out');
+  // Another directory: a feed path is relative to the list, not to the shell.
+  const r = spawnSync(
+    process.execPath,
+    [CLI, '--sites', path.join(dir, 'sites.json'), '--out', out, ...args],
+    { encoding: 'utf8', timeout: 20_000, cwd: os.tmpdir() },
+  );
+  const read = (f: string) => fs.readFileSync(path.join(out, f), 'utf8');
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr, out, read };
+}
+
+const two = [
+  { slug: 'web', title: 'Web <shop>', feed: feedOf('sparse') },
+  { slug: 'demo', title: 'Demo shop', feed: sample },
+];
+
+describe('canary-barda --sites (criterion 17)', () => {
+  it('builds a picker and two complete sites, each with its own kit', () => {
+    const { code, stdout, stderr, out, read } = build(two);
+    expect(code, stderr).toBe(0);
+    expect(stdout).toContain('2 site(s): web, demo');
+    expect(fs.readdirSync(out).sort()).toEqual([
+      'demo',
+      'index.html',
+      'kit',
+      'sites.json',
+      'web',
+    ]);
+    for (const { slug, feed } of two) {
+      expect(fs.readdirSync(path.join(out, slug)).sort()).toEqual([
+        'index.html',
+        'kit',
+        'site.json',
+      ]);
+      expect(JSON.parse(read(`${slug}/site.json`))).toEqual(feed);
+      expect(read(`${slug}/index.html`)).toContain(
+        '<a href="../">All sites</a>',
+      );
+    }
+    expect(read('web/index.html')).toContain('<title>Web &#60;shop&#62;');
+    expect(read('index.html')).toContain('src="kit/picker.js"');
+    expect(read('index.html')).toContain(
+      '<meta name="canary-sites" content="sites.json">',
+    );
+  });
+
+  it('writes nothing when one feed is invalid, and names that feed', () => {
+    const { code, stderr, out } = build([two[0], { ...two[1], feed: {} }]);
+    expect(code).toBe(1);
+    expect(stderr).toContain('demo (f1.json)');
+    expect(stderr).not.toContain('web (');
+    expect(stderr).toContain('nothing built');
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  it.each([
+    ['an upper-case slug', [{ ...two[0], slug: 'Web' }], 'slug must be'],
+    ['a path as a slug', [{ ...two[0], slug: '../up' }], 'slug must be'],
+    ['no slug', [{ title: 'x', feed: 'x' }], 'slug must be'],
+    ['the slug kit', [{ ...two[0], slug: 'kit' }], '"kit" is taken'],
+    ['a repeated slug', [two[0], two[0]], 'used twice'],
+    ['no title', [{ ...two[0], title: ' ' }], 'title is missing'],
+    ['no feed', [{ slug: 'a', title: 'A' }], 'feed is missing'],
+    ['an absent feed', [{ ...two[0], feed: 'gone.json' }], 'cannot read'],
+    ['an empty list', [], 'at least one site'],
+    ['not a list', { web: 1 }, 'at least one site'],
+    ['null as an entry', [null], 'slug must be'],
+  ])('refuses %s', (_what, entries, message) => {
+    const { code, stderr, out } = build(entries);
+    expect(code).toBe(1);
+    expect(stderr).toContain(message);
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  it('names a site with no runs, and exits 3 under --strict', () => {
+    const entries = [two[0], { ...two[1], feed: feedOf('empty') }];
+    const soft = build(entries);
+    expect(soft.code).toBe(0);
+    expect(soft.stdout).toMatch(/ABSTAINED: built .* from demo with 0 runs/);
+    expect(build(entries, ['--strict']).code).toBe(3);
+  });
+});
+
+describe('sites.json', () => {
+  const sites = () => JSON.parse(build(two).read('sites.json')).sites;
+
+  it("carries each site's standard as its own panel works it out (criterion 30)", () => {
+    expect(sites().map((s: any) => s.standard)).toEqual(
+      two.map((t) => standardItems(t.feed)),
+    );
+  });
+
+  it('trims each feed to a valid one with the latest run per suite', () => {
+    for (const { latest } of sites()) {
+      const v = validateText(JSON.stringify(latest), { layer: 'site' });
+      expect(v.errors).toEqual([]);
+      expect(latest.runs.every((r: any) => r.results === null)).toBe(true);
+    }
+    const runs = sites()[1].latest.runs;
+    expect(runs.map((r: any) => r.run.suite).sort()).toEqual([
+      'browser',
+      'services',
+      'units',
+    ]);
+  });
+
+  it('keeps every shard of the latest run', () => {
+    const entry = { slug: 'b', title: 'B', feed: feedOf('browser-only') };
+    const { latest } = JSON.parse(build([entry]).read('sites.json')).sites[0];
+    expect(latest.runs).toHaveLength(6);
+  });
+});
+
+describe('sample data (criterion 18)', () => {
+  it('puts the banner on the page and the label on the card, with no flag', () => {
+    const { read } = build(two);
+    expect(read('demo/index.html')).toContain(
+      '<strong>Sample data.</strong> This shop and its tests are invented.',
+    );
+    expect(read('web/index.html')).not.toContain('Sample data');
+    const { sites } = JSON.parse(read('sites.json'));
+    expect(sites.map((s: any) => s.sample)).toEqual([false, true]);
+  });
+
+  it('shows the banner on a single-feed build too', () => {
+    expect(page({ title: 'x', doc: sample })).toContain('Sample data.');
+    expect(page({ title: 'x', doc: sample })).not.toContain('All sites');
+  });
+});

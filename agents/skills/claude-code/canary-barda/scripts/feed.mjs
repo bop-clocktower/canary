@@ -6,14 +6,19 @@ import fs from 'node:fs';
 
 import { validateText } from '../../../lib/contracts/document.mjs';
 
+/** {text, error}: a file's text, or why it cannot be read. */
+export function readText(file) {
+  try {
+    return { text: fs.readFileSync(file, 'utf8'), error: null };
+  } catch (exc) {
+    return { text: '', error: `cannot read ${file}: ${exc.message}` };
+  }
+}
+
 /** {doc, errors}: doc is null when the feed is unreadable or invalid. */
 export function readFeed(file) {
-  let text;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch (exc) {
-    return { doc: null, errors: [`cannot read ${file}: ${exc.message}`] };
-  }
+  const { text, error } = readText(file);
+  if (error) return { doc: null, errors: [error] };
   const v = validateText(text, { layer: 'site' });
   if (!v.valid)
     return {

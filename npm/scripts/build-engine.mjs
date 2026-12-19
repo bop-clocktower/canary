@@ -154,6 +154,10 @@ function stageSkills() {
   rmSync(to, { recursive: true, force: true });
   mkdirSync(to, { recursive: true });
   cpSync(from, to, { recursive: true, filter: shipSkillFile });
+  // The site kit is browser ESM in .js files, and canary-barda imports some of
+  // it under Node. The skills' own package.json is not shipped, so without this
+  // Node before 22.7 would read those files as CommonJS.
+  writeFileSync(resolve(to, 'lib', 'package.json'), '{"type":"module"}\n');
 
   // The whole point of the step is that the tree is present at runtime, so a
   // staging that produced nothing must fail the build rather than publish an

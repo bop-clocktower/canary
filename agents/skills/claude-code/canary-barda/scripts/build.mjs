@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { page, panelsFor } from './page.mjs';
+import { page, pickerPage } from './page.mjs';
+import { sitesDoc } from './sites.mjs';
 
 const KIT_DIR = fileURLToPath(
   new URL('../../../lib/site-kit/', import.meta.url),
@@ -43,32 +44,48 @@ const countFiles = (dir) =>
     .readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((d) => d.isFile()).length;
 
+/** One page: index.html, its data file and its own copy of the kit. */
+function writeDir(dir, dataName, data, html) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.cpSync(KIT_DIR, path.join(dir, 'kit'), { recursive: true });
+  fs.writeFileSync(path.join(dir, dataName), JSON.stringify(data) + '\n');
+  fs.writeFileSync(path.join(dir, 'index.html'), html);
+}
+
+const writeSite = (doc, dir, options) =>
+  writeDir(dir, 'site.json', doc, page({ doc, ...options }));
+
+/** Runs `write`; on failure removes everything it put in `out`. */
+function build(out, write) {
+  const existed = fs.existsSync(out);
+  try {
+    write();
+  } catch (exc) {
+    const ours = existed
+      ? fs.readdirSync(out).map((f) => path.join(out, f))
+      : [out];
+    for (const p of ours) fs.rmSync(p, { recursive: true, force: true });
+    throw exc;
+  }
+  return countFiles(out);
+}
+
 /**
  * Writes index.html, site.json and kit/ into `out`; returns the file count.
  * On failure it removes what it wrote before rethrowing, so a retry is not
  * refused over barda's own half-built output (review S1). `out` was new or
  * empty (outProblem), so everything removed here is barda's.
  */
-export function buildSite(doc, out, { title }) {
-  const ours = fs.existsSync(out)
-    ? ['kit', 'site.json', 'index.html'].map((f) => path.join(out, f))
-    : [out];
-  try {
-    fs.mkdirSync(out, { recursive: true });
-    fs.cpSync(KIT_DIR, path.join(out, 'kit'), { recursive: true });
-    fs.writeFileSync(
-      path.join(out, 'site.json'),
-      JSON.stringify(doc) + '\n',
-      'utf8',
-    );
-    fs.writeFileSync(
-      path.join(out, 'index.html'),
-      page({ title, panels: panelsFor(doc) }),
-      'utf8',
-    );
-  } catch (exc) {
-    for (const p of ours) fs.rmSync(p, { recursive: true, force: true });
-    throw exc;
-  }
-  return countFiles(out);
-}
+export const buildSite = (doc, out, { title }) =>
+  build(out, () => writeSite(doc, out, { title }));
+
+/**
+ * Writes the picker, sites.json and one complete site per entry of `sites`
+ * (readSites) into `out`; returns the file count. Cleans up like buildSite.
+ */
+export const buildSites = (sites, out, { title }) =>
+  build(out, () => {
+    writeDir(out, 'sites.json', sitesDoc(sites), pickerPage({ title }));
+    for (const { slug, title: name, doc } of sites)
+      writeSite(doc, path.join(out, slug), { title: name, inPicker: true });
+  });

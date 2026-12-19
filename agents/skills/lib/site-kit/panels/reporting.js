@@ -3,14 +3,7 @@
 // a fix here, instead of a blank panel nobody can explain.
 
 import { CanaryPanel, el } from '../panel.js';
-import { standardItems } from '../standard.js';
-
-const STATE_TEXT = {
-  reported: 'Reported',
-  'partly-reported': 'Partly reported',
-  'not-reported': 'Not reported',
-  'not-applicable': 'Does not apply',
-};
+import { standardItems, STATE_TEXT } from '../standard.js';
 
 const row = ({ item, label, state, detail, why }) =>
   el(
