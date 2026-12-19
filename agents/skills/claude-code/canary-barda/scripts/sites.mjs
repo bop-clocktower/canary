@@ -38,7 +38,8 @@ function readList(file) {
 }
 
 /**
- * {sites, errors}: every site as `{slug, title, doc}`, or every problem found.
+ * {sites, index, errors}: every site as `{slug, title, doc}` with the picker's
+ * own document, or every problem found.
  * A feed path is relative to the list's own directory.
  */
 export function readSites(file) {
@@ -56,11 +57,13 @@ export function readSites(file) {
     for (const e of found) errors.push(`${entry.slug} (${entry.feed}): ${e}`);
     return sites.push({ slug: entry.slug, title: entry.title, doc });
   });
-  return errors.length ? { sites: null, errors } : { sites, errors };
+  return errors.length
+    ? { sites: null, errors }
+    : { sites, index: sitesDoc(sites), errors };
 }
 
 /** What the picker reads: no test lists, and the panel's own standard items. */
-export const sitesDoc = (sites) => ({
+const sitesDoc = (sites) => ({
   contract: 'canary.sites/1',
   sites: sites.map(({ slug, title, doc }) => ({
     slug,

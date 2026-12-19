@@ -11,7 +11,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { page, pickerPage } from './page.mjs';
-import { sitesDoc } from './sites.mjs';
 
 const KIT_DIR = fileURLToPath(
   new URL('../../../lib/site-kit/', import.meta.url),
@@ -83,9 +82,9 @@ export const buildSite = (doc, out, { title }) =>
  * Writes the picker, sites.json and one complete site per entry of `sites`
  * (readSites) into `out`; returns the file count. Cleans up like buildSite.
  */
-export const buildSites = (sites, out, { title }) =>
+export const buildSites = ({ sites, index }, out, { title }) =>
   build(out, () => {
-    writeDir(out, 'sites.json', sitesDoc(sites), pickerPage({ title }));
+    writeDir(out, 'sites.json', index, pickerPage({ title }));
     for (const { slug, title: name, doc } of sites)
       writeSite(doc, path.join(out, slug), { title: name, inPicker: true });
   });

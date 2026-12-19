@@ -64,11 +64,12 @@ function feedJob({ feed, title }) {
 
 /** A list of sites as a job; `empty` names each site with no runs. */
 function sitesJob({ sites: file, title }) {
-  const { sites, errors } = readSites(file);
+  const { sites, index, errors } = readSites(file);
   if (!sites) return { errors };
   return {
     errors,
-    write: (out) => buildSites(sites, out, { title: title ?? 'QA sites' }),
+    write: (out) =>
+      buildSites({ sites, index }, out, { title: title ?? 'QA sites' }),
     empty: sites.filter((s) => !s.doc.runs.length).map((s) => s.slug),
     built: `${sites.length} site(s): ${sites.map((s) => s.slug).join(', ')}`,
   };

@@ -92,18 +92,22 @@ patterns, which is not a guarantee. Read a feed before you publish it.
 
 ## Where the code is
 
-- `scripts/demo-feed.mjs` and `scripts/lib/demo-shop.mjs`: the demo.
-- `agents/skills/claude-code/canary-barda/scripts/cli.mjs`,
-  `agents/skills/claude-code/canary-barda/scripts/sites.mjs`,
-  `agents/skills/claude-code/canary-barda/scripts/build.mjs` and
-  `agents/skills/claude-code/canary-barda/scripts/page.mjs`: the builder.
-- `agents/skills/lib/site-kit/suites.js`: whether a suite's latest run counts.
-- `agents/skills/lib/site-kit/attention.js`: what needs a person.
-- `agents/skills/lib/site-kit/standard.js`: the reporting standard.
-- `agents/skills/lib/site-kit/tally.js`: counting tests into a cell.
-- `agents/skills/lib/site-kit/lists.js`: the ten-row limit.
-- `agents/skills/lib/site-kit/picker.js` and
-  `agents/skills/lib/site-kit/site-card.js`: the front page.
-- `agents/skills/lib/site-kit/panels/attention.js`,
-  `agents/skills/lib/site-kit/panels/feature-matrix.js` and
-  `agents/skills/lib/site-kit/panels/tag-groups.js`: three of the panels.
+- The demo: [`demo-feed.mjs`](../../scripts/demo-feed.mjs) and
+  [`demo-shop.mjs`](../../scripts/lib/demo-shop.mjs).
+- The builder:
+  [`sites.mjs`](../../agents/skills/claude-code/canary-barda/scripts/sites.mjs),
+  [`build.mjs`](../../agents/skills/claude-code/canary-barda/scripts/build.mjs)
+  and
+  [`page.mjs`](../../agents/skills/claude-code/canary-barda/scripts/page.mjs).
+- Does a suite's latest run count?
+  [`suites.js`](../../agents/skills/lib/site-kit/suites.js). What needs a
+  person? [`attention.js`](../../agents/skills/lib/site-kit/attention.js). What
+  does a project report?
+  [`standard.js`](../../agents/skills/lib/site-kit/standard.js).
+- Counting tests into a cell:
+  [`tally.js`](../../agents/skills/lib/site-kit/tally.js). Ten rows at a time:
+  [`lists.js`](../../agents/skills/lib/site-kit/lists.js).
+- The front page: [`picker.js`](../../agents/skills/lib/site-kit/picker.js) and
+  [`site-card.js`](../../agents/skills/lib/site-kit/site-card.js).
+- The base every panel extends:
+  [`panel.js`](../../agents/skills/lib/site-kit/panel.js).
