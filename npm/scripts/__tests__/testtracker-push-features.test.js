@@ -378,19 +378,3 @@ test('--no-collected reads "full test list no"', async () => {
   const { out } = await push([fixture('vitest.xml')], ['--no-collected']);
   assert.match(out, /full test list no\n/);
 });
-
-test('a reporting line that cannot be built does not stop the push', async () => {
-  const reporting = require('../../dist/reporters/ingest/entry/reporting.js');
-  const real = reporting.reportingLine;
-  reporting.reportingLine = () => {
-    throw new Error('no line today');
-  };
-  try {
-    const { code, pushes, out } = await push([fixture('vitest.xml')]);
-    assert.equal(code, 0);
-    assert.equal(pushes.length, 1);
-    assert.match(out, /reporting line unavailable — no line today/);
-  } finally {
-    reporting.reportingLine = real;
-  }
-});

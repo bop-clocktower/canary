@@ -5,7 +5,6 @@
 // itself is unchanged; this is a second, contract-shaped view of it.
 import fs from "node:fs";
 import path from "node:path";
-import { coverageOf } from "./entry/reporting.js";
 import type { IngestPayload, ResultEntry, Shard } from "./payload.js";
 import { errText, log, warn } from "./transport.js";
 
@@ -42,7 +41,7 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
       ci_url: ciUrl(ctx.env),
       status: contractStatus(payload.status, ctx.fullResultStatus),
       shard,
-      ...(payload.level?.trim() ? { level: payload.level } : {}),
+      ...(isText(payload.level) ? { level: payload.level } : {}),
     },
     totals: {
       passed: count("passed"),
@@ -87,6 +86,23 @@ function toResult(r: ResultEntry) {
     error: resultError(r),
     ...coverageOf(r),
   };
+}
+
+/** Non-blank text. Options come from plain-JS configs too, so the type is checked. */
+const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+
+/**
+ * A row's `features` and `description`, each absent when the suite said
+ * nothing (ADR 0052). The contract refuses a blank slug, which would lose the
+ * whole file, so blanks are dropped; a row left with none said nothing, which
+ * is not the `[]` that says "covers no feature". A `counts` note (#1864) is not
+ * a description.
+ */
+export function coverageOf(r: ResultEntry): { features?: string[]; description?: string } {
+  const slugs = r.features?.filter((f) => f.trim());
+  const answered = slugs && (slugs.length > 0 || r.features?.length === 0);
+  const description = r.annotations?.find((a) => a.type === "description")?.description;
+  return { ...(answered ? { features: slugs } : {}), ...(description ? { description } : {}) };
 }
 
 function resultError(r: ResultEntry): { message: string; stack: string | null } | null {

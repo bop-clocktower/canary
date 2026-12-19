@@ -156,24 +156,17 @@ test("a run that only writes the run file logs the line once too", async () => {
   assert.equal(reportingLines(logs).length, 1);
 });
 
-/** Runs `fn` with the formatter replaced by one that throws. */
-async function withBrokenLine(fn) {
-  const reporting = require("../../dist/reporters/ingest/entry/reporting.js");
-  const real = reporting.reportingLine;
-  reporting.reportingLine = () => {
-    throw new Error("no line today");
+test("crit 29: a line that cannot be built does not stop the push", async () => {
+  // A plain-JS config can put anything in `level`, here something unprintable.
+  const level = {
+    toString() {
+      throw new Error("no line today");
+    },
   };
-  try {
-    return await fn();
-  } finally {
-    reporting.reportingLine = real;
-  }
-}
-
-test("crit 29: a formatter that throws does not stop the push", async () => {
-  const { pushes, logs } = await withBrokenLine(() =>
-    runReporter({ tests: [[fakeTest({ title: "a" }), fakeResult("passed")]] }),
-  );
+  const { pushes, logs } = await runReporter({
+    options: { level },
+    tests: [[fakeTest({ title: "a" }), fakeResult("passed")]],
+  });
   assert.equal(pushes.length, 1);
   assert.match(logs.join("\n"), /reporting line unavailable — no line today/);
 });

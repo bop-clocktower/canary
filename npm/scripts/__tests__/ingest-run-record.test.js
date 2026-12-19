@@ -297,10 +297,13 @@ test("blank feature slugs never make the run file invalid", async () => {
   assert.equal("features" in r.results[1], false);
 });
 
-test("a blank level is not written", async () => {
-  const levelled = resolveConfig({ suite: "web", level: " " }, {});
-  const payload = buildPayload([row("a", "passed")], levelled, T, CI_ENV, "passed");
-  const r = toRunRecord(payload, { scope: SCOPE, shard: null, env: CI_ENV, version: "9.0.0" });
-  assert.deepEqual(await refusals(r), []);
-  assert.equal("level" in r.run, false);
-});
+// A plain-JS config can hold a number; it must not cost the run file.
+for (const level of [" ", 3]) {
+  test(`level ${JSON.stringify(level)} is not written, and the file stays valid`, async () => {
+    const levelled = resolveConfig({ suite: "web", level }, {});
+    const payload = buildPayload([row("a", "passed")], levelled, T, CI_ENV, "passed");
+    const r = toRunRecord(payload, { scope: SCOPE, shard: null, env: CI_ENV, version: "9.0.0" });
+    assert.deepEqual(await refusals(r), []);
+    assert.equal("level" in r.run, false);
+  });
+}
