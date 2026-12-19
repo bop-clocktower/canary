@@ -21,8 +21,10 @@ const row = ({ item, label, state, detail, why }) =>
       'td',
       {},
       el('strong', { class: 'pill', 'data-state': state }, STATE_TEXT[state]),
+      ' ',
+      // One cell, so the row fits a phone without a third column.
+      el('span', { class: 'muted' }, [detail, why].filter(Boolean).join('. ')),
     ),
-    el('td', {}, [detail, why].filter(Boolean).join('. ')),
   );
 
 export class Reporting extends CanaryPanel {
@@ -31,9 +33,7 @@ export class Reporting extends CanaryPanel {
   }
 
   build(doc) {
-    const head = ['Item', 'State', 'Detail'].map((h) =>
-      el('th', { scope: 'col' }, h),
-    );
+    const head = ['Item', 'State'].map((h) => el('th', { scope: 'col' }, h));
     return {
       nodes: [
         el(

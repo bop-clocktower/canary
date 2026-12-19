@@ -167,7 +167,7 @@ describe('canary-barda build', () => {
       JSON.parse(fs.readFileSync(path.join(out, 'site.json'), 'utf8')),
     ).toEqual(doc);
     // index.html + site.json, seven kit files, then the panels.
-    expect(count).toBe(2 + 6 + 7);
+    expect(count).toBe(2 + 7 + PANEL_TAGS.length);
   });
 });
 

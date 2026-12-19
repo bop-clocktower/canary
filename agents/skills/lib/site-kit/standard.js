@@ -11,19 +11,19 @@ import { logicalRuns, registerUnread, suiteRows } from './model.js';
 const ITEMS = {
   suites: [
     'Declared suites',
-    'A suite that never reported cannot be noticed. List `suites` in canary-site.config.json.',
+    'A suite that never reported cannot be noticed. List suites in canary-site.config.json.',
   ],
-  level: ['Level', 'Add `level` to the reporter.'],
+  level: ['Level', 'Add level to the reporter.'],
   features: [
     'Features',
-    'Add a `featureMap`, or `feature` annotations, to the reporter.',
+    'Add a featureMap, or feature annotations, to the reporter.',
   ],
   collected: ['Full test list', 'Tests that did not run cannot be counted.'],
-  descriptions: ['Descriptions', 'Add `description` annotations to the tests.'],
+  descriptions: ['Descriptions', 'Add description annotations to the tests.'],
   quarantine: ['Quarantine list', 'Skipped tests are not tracked.'],
   measures: [
     'Quality measures',
-    'Run `canary ci-ready --json` and pass its report.',
+    'Run canary ci-ready --json and pass its report.',
   ],
 };
 
