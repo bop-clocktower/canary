@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { projectShape } from '../lib/contracts/shapes/index.mjs';
 import { Reporting } from '../lib/site-kit/panels/reporting.js';
 import { loadSites, Sites, Standards } from '../lib/site-kit/picker.js';
-import { trimFeed } from '../lib/site-kit/site-card.js';
+import { hasResults, trimFeed } from '../lib/site-kit/site-card.js';
 import { standardItems } from '../lib/site-kit/standard.js';
 import { DAY, live, mount, NOW } from './site-kit-helpers.js';
 
@@ -14,6 +14,7 @@ const siteOf = (name: string, sample = false) => ({
   title: `Shop ${name}`,
   sample,
   latest: trimFeed(feedOf(name)),
+  has_results: hasResults(feedOf(name)),
   standard: standardItems(feedOf(name)),
 });
 const doc = (...sites: object[]) => ({ contract: 'canary.sites/1', sites });
@@ -56,6 +57,110 @@ describe('<canary-sites>', () => {
     expect(textContent).toContain('(never reported)');
   });
 
+  // The card is all a reader of the front page sees, so it must never look
+  // better than the site behind it.
+  const cardFor = (feed: any, now = NOW) =>
+    mount(
+      Sites,
+      doc({
+        ...siteOf('full'),
+        latest: trimFeed(feed),
+        has_results: hasResults(feed),
+      }) as any,
+      now,
+    ).querySelector('[data-site]')!;
+  const oneSuite = (edit: (feed: any) => void) => {
+    const feed = feedOf('unit-only');
+    feed.suites = feed.suites.slice(0, 1);
+    feed.runs = feed.runs.filter(
+      (r: any) => r.run.suite === feed.suites[0].suite,
+    );
+    edit(feed);
+    return feed;
+  };
+
+  it('shows a failing suite even when no suites are declared', () => {
+    const card = cardOf('browser-only');
+    expect(card.getAttribute('data-state')).toBe('failing');
+    expect(card.textContent).toContain('— suites passing');
+    expect(card.textContent).toMatch(/Failing: .*webkit/);
+  });
+
+  it('is never green with no declared suites, failing or not', () => {
+    expect(cardOf('sparse').getAttribute('data-state')).toBe('dark');
+  });
+
+  it('counts a run that says passed over failed tests as failing', () => {
+    const feed = oneSuite((f) => {
+      for (const r of f.runs) {
+        r.run.status = 'passed';
+        r.totals = { ...r.totals, failed: 1, passed: r.totals.passed - 1 };
+      }
+    });
+    const card = cardFor(feed);
+    expect(card.getAttribute('data-state')).toBe('failing');
+    expect(card.textContent).toContain('0 of 1 suites passing');
+    expect(card.textContent).toContain(`Failing: ${feed.suites[0].suite}`);
+  });
+
+  it('shows failed tests of a run that did not finish', () => {
+    const feed = oneSuite((f) => {
+      for (const r of f.runs) {
+        r.run.status = 'cancelled';
+        r.totals = { ...r.totals, failed: 1, passed: r.totals.passed - 1 };
+      }
+    });
+    expect(cardFor(feed).getAttribute('data-state')).toBe('failing');
+  });
+
+  it('says when measures or per-test results are missing', () => {
+    const feed = oneSuite((f) => {
+      f.assessments = [];
+      f.flaky = [];
+      for (const r of f.runs) r.results = null;
+    });
+    const { textContent } = cardFor(feed);
+    expect(textContent).toContain('quality measures');
+    expect(textContent).toContain('flaky tests');
+    expect(cardOf('full').textContent).not.toContain('flaky tests');
+  });
+
+  it('names the scope of a suite when the feed has more than one', () => {
+    const feed = oneSuite((f) => {
+      const other = structuredClone(f.runs).map((r: any) => ({
+        ...r,
+        scope: { ...r.scope, env: 'other' },
+        run: { ...r.run, finished_at: new Date(NOW - 9 * DAY).toISOString() },
+      }));
+      f.runs.push(...other);
+    });
+    expect(cardFor(feed).textContent).toMatch(/\/other\b.*dark, last run 9d/);
+  });
+
+  it('takes the last run from the newest suite, and never from the future', () => {
+    const at = (feed: any, i: number, ms: number) =>
+      feed.runs
+        .filter((r: any) => r.run.suite === feed.suites[i].suite)
+        .forEach((r: any) => {
+          r.run.finished_at = new Date(ms).toISOString();
+        });
+    const feed = feedOf('full');
+    feed.suites.forEach((_: any, i: number) => at(feed, i, NOW - 5 * DAY));
+    at(feed, 0, NOW - 3 * DAY);
+    expect(cardFor(feed).textContent).toContain('Last run: 3d ago');
+    at(feed, 0, NOW + 3 * DAY);
+    expect(cardFor(feed).textContent).toContain('Last run: 5d ago');
+  });
+
+  it('writes a title as text, not markup', () => {
+    const site = { ...siteOf('full'), title: '<img src=x>' };
+    for (const El of [Sites, Standards]) {
+      const root = mount(El as typeof Sites, doc(site) as any);
+      expect(root.querySelector('img')).toBeNull();
+      expect(root.textContent).toContain('<img src=x>');
+    }
+  });
+
   it('labels a sample site', () => {
     const root = mount(Sites, doc(siteOf('full', true)) as any);
     expect(root.querySelector('.pill')!.textContent).toBe('Sample data');
@@ -85,6 +190,22 @@ describe('<canary-standards> (criterion 30)', () => {
       expect(column(i), name).toEqual([...own].map((p) => p.textContent));
       expect(column(i)).toHaveLength(7);
     });
+  });
+});
+
+describe('<canary-standards> reasons', () => {
+  it('says why an item is only partly reported', () => {
+    const site = siteOf('full');
+    const standard = site.standard.map((i: any) => ({
+      ...i,
+      state: 'partly-reported',
+      detail: '25 of 25 tests',
+      why: '1 suite is missing shards.',
+    }));
+    const root = mount(Standards, doc({ ...site, standard }) as any);
+    expect(root.querySelector('td')!.textContent).toContain(
+      '25 of 25 tests1 suite is missing shards.',
+    );
   });
 });
 

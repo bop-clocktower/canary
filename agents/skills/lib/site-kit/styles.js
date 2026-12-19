@@ -88,7 +88,7 @@ section + section { margin-top: 20px; }
 .tiles > li { border-left: 4px solid var(--state, var(--canary-border)); }
 .tiles strong { display: block; font-size: 2rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .tiles p { margin: var(--canary-space-1) 0 0; }
-.cards .row { flex-wrap: wrap; align-items: baseline; margin-bottom: var(--canary-space-1); }
+.cards .row { overflow-wrap: anywhere; flex-wrap: wrap; align-items: baseline; margin-bottom: var(--canary-space-1); }
 .name { font-weight: 700; }
 .name .muted { font-weight: 400; }
 .stats {

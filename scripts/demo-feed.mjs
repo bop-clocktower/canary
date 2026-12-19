@@ -23,15 +23,26 @@ import { isMain } from './lib/is-main.mjs';
 
 const USAGE = 'usage: node scripts/demo-feed.mjs --out <file> [--now <iso>]';
 
+/** UTC only, so the same --now is the same instant on every machine. */
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z)?$/;
+
+/** The instant `text` names, or NaN; Date.parse rolls 30 February over. */
+function parseNow(text) {
+  const ms = ISO_UTC.test(text) ? Date.parse(text) : NaN;
+  if (!Number.isFinite(ms)) return NaN;
+  return new Date(ms).toISOString().startsWith(text.slice(0, 10)) ? ms : NaN;
+}
+
 function readArgs(argv) {
   try {
     const { values } = parseArgs({
       args: argv,
       options: { out: { type: 'string' }, now: { type: 'string' } },
     });
-    const now = values.now === undefined ? Date.now() : Date.parse(values.now);
+    const now = values.now === undefined ? Date.now() : parseNow(values.now);
     if (!values.out) return { error: '--out is required' };
-    if (!Number.isFinite(now)) return { error: '--now is not a date' };
+    if (!Number.isFinite(now))
+      return { error: '--now is not a UTC date, e.g. 2026-12-19T06:00:00Z' };
     return { out: values.out, now };
   } catch (exc) {
     return { error: exc.message };

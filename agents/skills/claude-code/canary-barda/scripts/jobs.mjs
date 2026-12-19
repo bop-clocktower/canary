@@ -22,12 +22,15 @@ function feedJob({ feed, title }) {
 function sitesJob({ sites: file, title }) {
   const { sites, index, errors } = readSites(file);
   if (!sites) return { errors };
+  const named = (list) => list.map((s) => s.slug).join(', ');
+  const full = sites.filter((s) => s.doc.runs.length);
   return {
     errors,
     write: (out) =>
       buildSites({ sites, index }, out, { title: title ?? 'QA sites' }),
     empty: sites.filter((s) => !s.doc.runs.length).map((s) => s.slug),
-    built: `${sites.length} site(s): ${sites.map((s) => s.slug).join(', ')}`,
+    built: `${sites.length} site(s): ${named(sites)}`,
+    others: full.length ? ` Also built, with runs: ${named(full)}.` : '',
   };
 }
 

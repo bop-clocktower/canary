@@ -27,3 +27,22 @@ the showcase can be opened locally before anything is deployed.
 2. `sites.mjs`, `buildSites`, `--sites`; the banner and the link back.
 3. The demo shop and its command (criteria 19, 20).
 4. Browser check of the picker and both sites (criterion 21); docs.
+
+## After review
+
+An independent review asked for changes. Fixed, each with a test:
+
+- A card could look better than its site. It now turns red and names the suite
+  for any current run with a failure in it: with no declared suites, with a run
+  that says `passed` over failed tests, and with a run that did not finish.
+  "Suites passing" on every page stops counting such a `passed` run.
+- A card says when measures or per-test results are missing, and names the scope
+  when a feed has more than one.
+- A failed build removes only the names it writes, not whatever is in `out`.
+- `demo-feed --now` takes real UTC dates only.
+- The comparison table says why an item is only partly reported.
+- Long titles wrap, a feed with a byte order mark is read, and the zero-runs
+  message names the sites that did build.
+
+Left as it is: a card does not mention a critical quality measure. The spec's
+card (S9) has no measures on it; the site behind the card shows them.

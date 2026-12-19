@@ -52,7 +52,7 @@ function summarize(args, job, files) {
   if (job.empty.length) {
     // A page of abstentions is honest; a "built" line over it reads as done.
     console.log(
-      `${PREFIX} ABSTAINED: built ${args.out} from ${job.empty.join(', ')} with 0 runs; every run panel will abstain.`,
+      `${PREFIX} ABSTAINED: built ${args.out} from ${job.empty.join(', ')} with 0 runs; every run panel will abstain.${job.others ?? ''}`,
     );
     return args.strict ? EXIT_ABSTAINED : 0;
   }

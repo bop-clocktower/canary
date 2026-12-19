@@ -4,7 +4,7 @@
 
 import path from 'node:path';
 
-import { trimFeed } from '../../../lib/site-kit/site-card.js';
+import { hasResults, trimFeed } from '../../../lib/site-kit/site-card.js';
 import { standardItems } from '../../../lib/site-kit/standard.js';
 import { readFeed, readText } from './feed.mjs';
 
@@ -70,6 +70,7 @@ const sitesDoc = (sites) => ({
     title,
     sample: doc.sample === true,
     latest: trimFeed(doc),
+    has_results: hasResults(doc),
     standard: standardItems(doc),
   })),
 });

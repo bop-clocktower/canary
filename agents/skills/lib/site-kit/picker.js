@@ -15,7 +15,7 @@ const CONTRACT = 'canary.sites/1';
 
 /** One site: suites passing, last run, what was not measured. */
 function card(site, now) {
-  const { passing, state, lastRun, missing } = cardFacts(site.latest, now);
+  const { passing, state, lastRun, failed, missing } = cardFacts(site, now);
   return el(
     'li',
     { 'data-site': site.slug, 'data-state': state, class: 'card' },
@@ -32,6 +32,7 @@ function card(site, now) {
         : null,
     ),
     el('p', {}, `${passing} suites passing`),
+    failed.length ? el('p', {}, `Failing: ${failed.join(', ')}`) : null,
     el('p', { class: 'muted' }, `Last run: ${lastRun}`),
     missing.length
       ? el('p', { class: 'muted' }, `Not measured: ${missing.join('; ')}.`)
@@ -63,12 +64,16 @@ export class Standards extends CanaryPanel {
   }
 
   build({ sites }) {
-    const cell = ({ state, detail }) =>
+    const cell = ({ state, detail, why }) =>
       el(
         'td',
         { 'data-cell': state },
         el('span', { class: 'pill', 'data-state': state }, STATE_TEXT[state]),
         detail ? ` ${detail}` : null,
+        // Without it, "Partly reported 25 of 25 tests" reads as a mistake.
+        state === 'partly-reported' && why
+          ? el('div', { class: 'muted' }, why)
+          : null,
       );
     const rows = (sites[0]?.standard ?? []).map(({ item, label }, i) =>
       el(

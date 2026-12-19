@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { buildSites } from '../claude-code/canary-barda/scripts/build.mjs';
 import { page } from '../claude-code/canary-barda/scripts/page.mjs';
 import { validateText } from '../lib/contracts/document.mjs';
 import { projectShape } from '../lib/contracts/shapes/index.mjs';
@@ -114,7 +115,52 @@ describe('canary-barda --sites (criterion 17)', () => {
     const soft = build(entries);
     expect(soft.code).toBe(0);
     expect(soft.stdout).toMatch(/ABSTAINED: built .* from demo with 0 runs/);
+    expect(soft.stdout).toContain('Also built, with runs: web.');
     expect(build(entries, ['--strict']).code).toBe(3);
+  });
+
+  // A null title makes page() throw, here after the picker and the first site
+  // are already written.
+  it('removes what it wrote when a later site fails, and nothing else', () => {
+    const tmp = () => {
+      dirs.push(fs.mkdtempSync(path.join(os.tmpdir(), 'barda-part-')));
+      return dirs.at(-1)!;
+    };
+    const job = (meanwhile = () => {}) => ({
+      index: {},
+      sites: [
+        { slug: 'web', title: 'Web', doc: feedOf('sparse') },
+        {
+          slug: 'demo',
+          doc: sample,
+          get title() {
+            meanwhile();
+            return null as unknown as string;
+          },
+        },
+      ],
+    });
+    const fresh = path.join(tmp(), 'site');
+    expect(() => buildSites(job(), fresh, { title: 'x' })).toThrow();
+    expect(fs.existsSync(fresh)).toBe(false);
+
+    const shared = tmp();
+    const peer = () => fs.writeFileSync(path.join(shared, 'peer.txt'), 'x');
+    expect(() => buildSites(job(peer), shared, { title: 'x' })).toThrow();
+    expect(fs.readdirSync(shared)).toEqual(['peer.txt']);
+  });
+
+  it('reads a feed saved with a byte order mark', () => {
+    const { code, out } = build([two[0]]);
+    expect(code).toBe(0);
+    const file = path.join(path.dirname(out), 'f0.json');
+    fs.writeFileSync(file, `\uFEFF${JSON.stringify(two[0].feed)}`);
+    const again = spawnSync(
+      process.execPath,
+      [CLI, '--feed', file, '--out', path.join(out, '..', 'bom')],
+      { encoding: 'utf8', timeout: 20_000 },
+    );
+    expect(again.status, again.stderr.slice(0, 200)).toBe(0);
   });
 });
 

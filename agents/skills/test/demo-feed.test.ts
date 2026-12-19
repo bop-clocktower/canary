@@ -133,6 +133,23 @@ describe('demo-feed.mjs (criterion 20)', () => {
     expect(main([])).toBe(2);
   });
 
+  // Date.parse rolls 30 February over to March, reads "5" as May 2001, and
+  // reads a time without a zone in the machine's own zone.
+  it.each([
+    '2026-02-30T00:00:00Z',
+    '2026-02-30',
+    '5',
+    '2026-12-19T06:00',
+    '+275760-09-13T00:00:00Z',
+  ])('refuses --now %s', (now) => {
+    expect(build('--now', now)).toMatchObject({ code: 2, text: null });
+  });
+
+  it.each(['2028-02-29', '2026-12-19T06:00Z', '2026-12-19T06:00:00.5Z'])(
+    'takes --now %s',
+    (now) => expect(build('--now', now).code).toBe(0),
+  );
+
   it('says why when it cannot write', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(main(['--out', path.join(tmp(), 'no', 'dir.json')])).toBe(1);

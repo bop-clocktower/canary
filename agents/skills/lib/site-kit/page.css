@@ -39,6 +39,7 @@ main > * {
   min-width: 0;
 }
 .page-head h1 {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 1.75rem;
 }

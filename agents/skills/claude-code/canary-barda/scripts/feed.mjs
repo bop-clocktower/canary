@@ -9,7 +9,9 @@ import { validateText } from '../../../lib/contracts/document.mjs';
 /** {text, error}: a file's text, or why it cannot be read. */
 export function readText(file) {
   try {
-    return { text: fs.readFileSync(file, 'utf8'), error: null };
+    // The validator accepts a byte order mark; JSON.parse does not.
+    const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+    return { text, error: null };
   } catch (exc) {
     return { text: '', error: `cannot read ${file}: ${exc.message}` };
   }

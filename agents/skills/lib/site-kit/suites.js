@@ -48,6 +48,12 @@ export function stateOf(latest, now) {
   return { state, text: state };
 }
 
+export const failedOf = (run) => run.totals.failed + run.totals.timed_out;
+
+/** The contract lets a run say `passed` over failed tests; that still counts. */
+export const hasFailed = ({ latest }, state) =>
+  state === 'failing' || (state === 'passing' && failedOf(latest) > 0);
+
 /** One suite's row: its name, level, and runs newest first. */
 function rowOf(scope, suite, declared, runs = []) {
   const [latest] = runs;
@@ -133,7 +139,10 @@ export function suitesPassing(doc, now) {
       value: ABSENT,
       why: 'No expected suites are declared, so suites passing has no denominator.',
     };
-  const states = suitesOf(doc).map((s) => stateOf(s.latest, now).state);
+  const states = suitesOf(doc).map((s) => {
+    const { state } = stateOf(s.latest, now);
+    return hasFailed(s, state) ? 'failing' : state;
+  });
   const passing = states.filter((s) => s === 'passing').length;
   const state =
     passing === states.length
