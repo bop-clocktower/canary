@@ -236,7 +236,7 @@ the enforcement: the validator does not inspect free-text values, so a producer
 remains responsible for keeping personal identity out of every other field (a
 commit subject in `reason`, a `verified_by` on a nested assessment, which should
 name a role or handle, never an email address). The ledger's `marker` column is
-not carried in v1. `canary-starling` does not fill `expires_on` yet.
+not carried in v1.
 
 ## Conventions (frozen)
 

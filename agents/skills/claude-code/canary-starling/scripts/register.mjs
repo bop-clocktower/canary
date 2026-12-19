@@ -10,6 +10,7 @@ import {
   DEFAULT_LEDGER,
 } from '../../canary-signal/scripts/sources.mjs';
 import {
+  isCalendarDate,
   isRepoPath,
   isTimestamp,
 } from '../../../lib/contracts/field-checks.mjs';
@@ -40,18 +41,27 @@ function toRow(r, scope) {
     cause: r.cause || null,
     // v1 ledgers wrote the tracker link as `ticket` (#781).
     issue: r.issue || r.ticket || null,
+    expires_on: isCalendarDate(r.expiry) ? r.expiry : null,
   };
 }
+
+/** The row stays: a typo in its expiry is no reason to hide a quarantine. */
+const expiryNote = (r) =>
+  `ledger row ${r.file} :: ${r.test}: expiry ${JSON.stringify(r.expiry)} is not a real YYYY-MM-DD date, so it is carried with no expiry`;
 
 export function registerRows(ledgerRows, scope) {
   const rows = [];
   const skipped = [];
+  const unreadable = [];
   for (const r of ledgerRows) {
     const missing = missingFields(r);
     if (missing.length) skipped.push(skipNote(r, missing));
-    else rows.push(toRow(r, scope));
+    else {
+      rows.push(toRow(r, scope));
+      if (r.expiry && !isCalendarDate(r.expiry)) unreadable.push(expiryNote(r));
+    }
   }
-  return { rows, skipped };
+  return { rows, skipped, unreadable };
 }
 
 /**
@@ -67,7 +77,7 @@ export function ledgerRegister(file, scope, notes) {
   const ledger = loadLedger(file ?? DEFAULT_LEDGER, file !== null);
   const unread = ledger.state === 'dark' ? ledger.reason : null;
   if (unread) notes.push(unread);
-  const { rows, skipped } = registerRows(ledger.rows, scope);
-  notes.push(...skipped.map((s) => `left out ${s}`));
+  const { rows, skipped, unreadable } = registerRows(ledger.rows, scope);
+  notes.push(...skipped.map((s) => `left out ${s}`), ...unreadable);
   return { rows, unread };
 }

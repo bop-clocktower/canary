@@ -33,6 +33,13 @@ under the project's former name) are documented in the
   means "not reported", so a document that never used these names stays valid
   (ADR 0052).
 
+- **`canary-starling` fills those fields (#1151).** `canary-site.config.json`
+  takes suite levels, `features`, `featureMap`, `tagGroups` and `notApplicable`,
+  all optional. `featureMap` never overrides what a suite says about its own
+  tests. Tags recorded in the history store now reach the feed instead of being
+  dropped, and a quarantine's `expiry` becomes `expires_on`; one that is not a
+  real date is kept with no expiry and named on stderr.
+
 ## [10.1.0] - 2026-12-12
 
 ### Added

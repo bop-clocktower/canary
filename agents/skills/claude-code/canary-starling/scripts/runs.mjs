@@ -18,6 +18,19 @@ const STATUSES = ['passed', 'failed', 'flaky', 'skipped'];
 
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 
+/**
+ * A history row's tags as the reporter sends them: no leading `@`, each once.
+ * What the contract would refuse (blank, not text) is dropped, because one bad
+ * tag would otherwise cost the whole feed.
+ */
+function toTags(tags) {
+  if (!Array.isArray(tags)) return [];
+  const named = tags
+    .filter((t) => typeof t === 'string')
+    .map((t) => t.trim().replace(/^@/, ''));
+  return [...new Set(named.filter(Boolean))];
+}
+
 function toResult(t) {
   return {
     title: t.test_name,
@@ -26,7 +39,7 @@ function toResult(t) {
     duration_ms: count(t.duration_ms),
     retries: count(t.retry_count),
     area: t.area ?? null,
-    tags: [],
+    tags: toTags(t.tags),
     error: t.error_text ? { message: t.error_text, stack: null } : null,
   };
 }

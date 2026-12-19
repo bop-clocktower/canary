@@ -69,6 +69,30 @@ canary skills run canary-starling -- --help
 `scope.id` and `scope.env` are required. Omit `suites` and the feed says "none
 declared" (`suites: null`); an empty list declares zero suites.
 
+Everything else is optional, and a wrong value is an error that names its key:
+
+```json
+{
+  "scope": { "id": "shop", "env": "ci" },
+  "suites": ["nightly", { "suite": "checkout-e2e", "level": "e2e" }],
+  "features": [{ "slug": "cart", "name": "Cart" }],
+  "featureMap": { "tests/cart/**": ["cart"] },
+  "tagGroups": [{ "prefix": "case", "label": "Manual cases" }],
+  "notApplicable": [{ "item": "quarantine", "reason": "No skipped tests." }]
+}
+```
+
+| Key              | Meaning                                                                          |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `suites[].level` | Used when the suite's run carries no level                                       |
+| `features`       | The declared feature list, so a page can show a feature with no tests            |
+| `featureMap`     | Glob to slug or slugs, first match wins, as in the ingest reporter               |
+| `tagGroups`      | Tag prefixes to group tests by, e.g. `case` for `case:ABC-1`                     |
+| `notApplicable`  | Reporting-standard items that do not apply here, each with a reason a page shows |
+
+`featureMap` fills in only results that carry no `features` key. What a suite
+says about its own tests wins, including `[]` ("covers no feature").
+
 ## What goes into the feed
 
 - **Runs**: history rows and RECORD run files, the newest 30 LOGICAL runs per
@@ -83,7 +107,10 @@ declared" (`suites: null`); an empty list declares zero suites.
   assessment files, keeping only the latest `observed_at` per
   `scope.id + scope.env + source + metric`. Starling's own `not-assessed` rows
   only fill a key no real record holds.
-- **Register**: katana ledger rows, with no author.
+- **Tags**: a history row's tags, without a leading `@`, so they match what the
+  ingest reporter sends.
+- **Register**: katana ledger rows, with no author. A ledger `expiry` becomes
+  `expires_on`.
 
 ## Honest degradation
 
@@ -105,6 +132,8 @@ declared" (`suites: null`); an empty list declares zero suites.
   unread, not empty (#1199). A ledger that was read and is empty gets no marker.
   Ledger rows with no real date, commit or reason, or with a file that is not
   repo-relative, are left out and named.
+- **Unreadable expiry**: a ledger `expiry` that is not a real `YYYY-MM-DD` date
+  becomes `expires_on: null` and is named on stderr. The row itself stays.
 - **Not-assessed metrics**: with no `--ci-ready`, a report with no valid
   `observed_at` (treated as absent, and named on stderr), or a check that
   skipped or measured nothing, each metric is a `not-assessed` assessment whose
