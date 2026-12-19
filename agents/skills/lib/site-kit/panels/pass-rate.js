@@ -3,6 +3,7 @@
 // announced; it is never 0%, and no rate rounds up to 100% (model.js).
 
 import { CanaryPanel, el } from '../panel.js';
+import { limited } from '../lists.js';
 import {
   ABSENT,
   logicalRuns,
@@ -113,7 +114,11 @@ export class PassRate extends CanaryPanel {
           el('h3', {}, `${scopeLabel(runs[0].scope)} · ${runs[0].suite}`),
           el('span', { class: 'big', 'aria-hidden': 'true' }, head),
         ),
-        el('ol', { class: 'trend' }, ...items.map((i) => i.node)),
+        ...limited(
+          items.map((i) => i.node),
+          'runs',
+          (some) => el('ol', { class: 'trend' }, ...some),
+        ),
       );
     });
     const abstentions = announce(all);

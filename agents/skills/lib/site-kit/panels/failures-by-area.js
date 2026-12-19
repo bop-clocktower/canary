@@ -4,6 +4,7 @@
 // as a failure or as a pass. A null area is a visible "(unassigned)" row.
 
 import { CanaryPanel, el } from '../panel.js';
+import { limited, rowsList, table } from '../lists.js';
 import { logicalRuns } from '../model.js';
 
 const FAILED = ['failed', 'timed_out'];
@@ -52,15 +53,33 @@ function tableOf(areas) {
         el('td', {}, String(r.notRun)),
       ),
     );
-  const head = ['Area', 'Failed', 'Quarantined', 'Not run'].map((h) =>
-    el('th', { scope: 'col' }, h),
+  return limited(rows, 'areas', (some) =>
+    table(
+      'Failures by area',
+      ['Area', 'Failed', 'Quarantined', 'Not run'],
+      some,
+    ),
   );
-  return el(
-    'table',
-    {},
-    el('thead', {}, el('tr', {}, ...head)),
-    el('tbody', {}, ...rows),
+}
+
+/** The failed tests themselves, with what each one checks when it says. */
+function failedTests(latest, quarantined) {
+  const items = latest.flatMap((run) =>
+    run.results
+      .filter((t) => bucketOf(t, run.scope, quarantined) === 'failed')
+      .map((t) =>
+        el(
+          'li',
+          {},
+          el('strong', {}, t.title),
+          ' ',
+          el('code', {}, t.file),
+          el('span', { class: 'muted' }, ` · ${run.suite}`),
+          t.description ? el('p', { class: 'about' }, t.description) : null,
+        ),
+      ),
   );
+  return items.length ? limited(items, 'failed tests', rowsList) : [];
 }
 
 export class FailuresByArea extends CanaryPanel {
@@ -92,7 +111,7 @@ export class FailuresByArea extends CanaryPanel {
     );
     const areas = tally(carried, quarantined);
     const nodes = areas.size
-      ? [tableOf(areas)]
+      ? [...tableOf(areas), ...failedTests(carried, quarantined)]
       : [
           el(
             'p',

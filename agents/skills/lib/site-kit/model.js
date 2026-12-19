@@ -70,6 +70,7 @@ function merge(records) {
     results: lists.includes(null) ? null : lists.flat(),
     // What the shards that do carry results say, for counting who reports what.
     carried: lists.filter((l) => l !== null).flat(),
+    ciUrl: records.find((r) => r.run.ci_url)?.run.ci_url ?? null,
     level: records.find((r) => r.run.level)?.run.level ?? null,
     // True when every shard in the feed sent its test list. A run that is
     // `incomplete` lacks whole shards, so check that too.
@@ -102,17 +103,6 @@ export function logicalRuns(runs) {
     );
   }
   return out;
-}
-
-/** Declared suites first, then any suite that reported without being declared. */
-export function suiteRows(doc, bySuite) {
-  const rows = new Map();
-  for (const s of doc.suites ?? [])
-    rows.set(suiteKey(s.scope, s.suite), { scope: s.scope, suite: s.suite });
-  for (const [key, runs] of bySuite)
-    if (!rows.has(key))
-      rows.set(key, { scope: runs[0].scope, suite: runs[0].suite });
-  return rows;
 }
 
 /**
@@ -201,6 +191,10 @@ export function registerUnread(doc) {
   );
   return marker ? marker.reason : null;
 }
+
+/** A quarantine is past its day once that day has ended in UTC. */
+export const isExpired = (row, now) =>
+  Boolean(row.expires_on) && now >= Date.parse(row.expires_on) + DAY_MS;
 
 export const ageDays = (isoTime, now) =>
   Math.floor((now - Date.parse(isoTime)) / DAY_MS);

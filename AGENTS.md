@@ -406,10 +406,13 @@ via slash commands.
     validated before it is written (an invalid feed is never written). Absent
     inputs become `not-assessed` assessments; zero runs abstains.
   - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
-    custom elements (summary, pipeline health, pass rate, failures by area,
-    flaky, pillars, register, reporting) loaded by `canary-site.js` from a
-    page's `<meta name="canary-feed">`. Abstentions are text in a live region;
+    custom elements (needs attention, summary, feature matrix, tag groups,
+    pipeline health, pass rate, failures by area, pillars, flaky, register,
+    reporting) loaded by `canary-site.js` from a page's `<meta name="canary-feed">`. Abstentions are text in a live region;
     styling reads only `tokens.css`; no composite score (ADR 0036).
+    Shared rules live beside the panels: `suites.js` decides whether a suite's
+    latest run counts, `attention.js` what needs a person, `standard.js` what a
+    project reports, `lists.js` the ten-row limit. Use them; do not re-decide.
   - `agents/skills/lib/contracts/shapes/` (#1151, ADR 0053): made-up projects,
     one per way a project can look, published as
     `canary-test-cli/project-shapes`. `test/site-kit-shapes.test.ts` runs every

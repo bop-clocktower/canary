@@ -27,7 +27,7 @@ it('renders every panel of a built site from its own kit and feed', async () => 
     [
       path.join(HERE, '../claude-code/canary-barda/scripts/cli.mjs'),
       '--feed',
-      path.join(HERE, 'fixtures/contracts/site.valid.json'),
+      path.join(HERE, 'fixtures/contracts/site.optional-fields.valid.json'),
       '--out',
       out,
     ],

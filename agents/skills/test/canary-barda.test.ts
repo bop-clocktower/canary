@@ -8,7 +8,11 @@ import {
 } from '../claude-code/canary-barda/scripts/build.mjs';
 import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
 import { readFeed } from '../claude-code/canary-barda/scripts/feed.mjs';
-import { page, PANEL_TAGS } from '../claude-code/canary-barda/scripts/page.mjs';
+import {
+  page,
+  PANEL_TAGS,
+  panelsFor,
+} from '../claude-code/canary-barda/scripts/page.mjs';
 import { siteFeed } from './site-feed-builders.js';
 
 describe('canary-barda page', () => {
@@ -16,7 +20,9 @@ describe('canary-barda page', () => {
 
   it('places each of the registered panels once', () => {
     for (const tag of PANEL_TAGS)
-      expect(html.match(new RegExp(`<${tag}>`, 'g'))).toHaveLength(1);
+      expect(html.match(new RegExp(`<${tag} id="${tag}">`, 'g'))).toHaveLength(
+        1,
+      );
   });
 
   // Review S2: a page opened from file:// (or with kit/ missing) never
@@ -25,8 +31,17 @@ describe('canary-barda page', () => {
   it('says why inside each panel if the kit never runs', () => {
     for (const tag of PANEL_TAGS)
       expect(html).toMatch(
-        new RegExp(`<${tag}><p>This panel did not load: [^<]*</p></${tag}>`),
+        new RegExp(
+          `<${tag} id="${tag}"><p>This panel did not load: [^<]*</p></${tag}>`,
+        ),
       );
+  });
+
+  it('leaves tag groups off a page whose project configures none', () => {
+    const without = PANEL_TAGS.filter((t) => t !== 'canary-tag-groups');
+    expect(panelsFor({})).toEqual(without);
+    expect(panelsFor({ tag_groups: [] })).toEqual(without);
+    expect(panelsFor({ tag_groups: [{ prefix: 'case' }] })).toEqual(PANEL_TAGS);
   });
 
   it('names the same tags the kit registers', () => {
@@ -166,8 +181,8 @@ describe('canary-barda build', () => {
     expect(
       JSON.parse(fs.readFileSync(path.join(out, 'site.json'), 'utf8')),
     ).toEqual(doc);
-    // index.html + site.json, seven kit files, then the panels.
-    expect(count).toBe(2 + 7 + PANEL_TAGS.length);
+    // index.html + site.json, twelve kit files, then the panels.
+    expect(count).toBe(2 + 12 + PANEL_TAGS.length);
   });
 });
 
@@ -197,7 +212,7 @@ describe('canary-barda cli', () => {
       'Canary QA',
     ]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/built .*: 17 file\(s\), 8 panels, 2 run\(s\)/);
+    expect(r.stdout).toMatch(/built .*: 25 file\(s\), 10 panels, 2 run\(s\)/);
     expect(fs.readFileSync(path.join(out, 'index.html'), 'utf8')).toContain(
       '<title>Canary QA</title>',
     );

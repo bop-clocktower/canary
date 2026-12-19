@@ -45,6 +45,17 @@ under the project's former name) are documented in the
   reported, partly reported, not reported, or not applicable with a reason, and
   how to add what is missing (ADR 0053).
 
+- **The QA site answers "what should I worry about?" and "which features are
+  tested, and at what level?" (#1151).** `<canary-attention>` lists failing,
+  dark, missing and partial suites, degraded measures, expired quarantines and
+  flaky tests, most serious first, each linked to its source.
+  `<canary-feature-matrix>` shows features by test level, with unmapped tests
+  always visible. `<canary-tag-groups>` groups tests by a configured tag prefix.
+  Neither counts a suite whose latest run is dark, cancelled or missing shards.
+  The page now follows the reader's questions, long lists stop at ten rows with
+  a control for the rest, the register shows expiry, and flaky and failed tests
+  show what they check.
+
 - **`canary-test-cli/project-shapes`: made-up projects to test a dashboard with
   (#1151).** `projectShape(name)` returns run records and a site feed for one of
   seven ways a project can look, from `full` to `empty`. Canary runs every QA
