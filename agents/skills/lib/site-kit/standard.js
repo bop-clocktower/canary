@@ -8,6 +8,13 @@
 import { registerUnread } from './model.js';
 import { suitesOf } from './suites.js';
 
+export const STATE_TEXT = {
+  reported: 'Reported',
+  'partly-reported': 'Partly reported',
+  'not-reported': 'Not reported',
+  'not-applicable': 'Does not apply',
+};
+
 /** Each item's label, and what is lost (or how to add it) while it is missing. */
 const ITEMS = {
   suites: [

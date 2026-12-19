@@ -45,6 +45,8 @@ existing skills translate directly into great Canary prompts.
   describe tests so Canary gets it right the first time
 - [Understanding the Harness](Understanding-the-Harness.md) —
   what the CI checks mean and what to do when they fail
+- [QA Site](QA-Site.md) — a static page showing what needs
+  attention and which features are tested
 - [Troubleshooting](Troubleshooting.md) — common errors and
   how to fix them
 

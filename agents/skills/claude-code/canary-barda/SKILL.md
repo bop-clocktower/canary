@@ -48,12 +48,13 @@ canary skills run canary-barda -- \
 canary skills run canary-barda -- --help
 ```
 
-| Flag       | Default   | Meaning                                      |
-| ---------- | --------- | -------------------------------------------- |
-| `--feed`   | required  | a `canary.site/1` feed; validated before use |
-| `--out`    | required  | a new or empty directory to build into       |
-| `--title`  | `QA site` | page title and heading                       |
-| `--strict` | off       | exit 3 when the feed carries zero runs       |
+| Flag       | Default                | Meaning                                                 |
+| ---------- | ---------------------- | ------------------------------------------------------- |
+| `--feed`   | this or `--sites`      | a `canary.site/1` feed; validated before use            |
+| `--sites`  | this or `--feed`       | a JSON list of sites; builds a picker and one site each |
+| `--out`    | required               | a new or empty directory to build into                  |
+| `--title`  | `QA site` / `QA sites` | page title and heading                                  |
+| `--strict` | off                    | exit 3 when a feed carries zero runs                    |
 
 ## Output
 
@@ -66,6 +67,25 @@ site-out/
 
 Serve the directory from any static host. `index.html` declares the feed with
 `<meta name="canary-feed" content="site.json">`; `kit/canary-site.js` loads it.
+
+### Several sites
+
+```json
+[
+  { "slug": "shop", "title": "Shop", "feed": "shop.site.json" },
+  { "slug": "demo", "title": "Demo shop", "feed": "demo.site.json" }
+]
+```
+
+`--sites` writes a picker (`index.html`, `sites.json`, `kit/`) and a complete
+site in each `<slug>/`. A slug is lowercase letters, digits and hyphens, unique,
+and not `kit`; a feed path is relative to the list. The picker has a card per
+site (suites passing, last run, what was not measured) and the reporting
+standard with one column per site. One invalid feed builds nothing, and the
+error names it.
+
+A feed with `sample: true` puts a "Sample data" banner on its page and a label
+on its card. The feed carries the flag, so a copy keeps it.
 
 ## Honest degradation
 

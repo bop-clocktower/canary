@@ -420,9 +420,10 @@ via slash commands.
     registered panel against every shape; add a shape rather than a special
     case.
   - `canary-barda` (#1151): builds a self-contained static QA site from a
-    validated `canary.site/1` feed (index.html + site.json + kit/). An invalid
-    feed builds nothing; a non-empty out dir is refused; zero runs reports
-    ABSTAINED.
+    validated `canary.site/1` feed (index.html + site.json + kit/), or with
+    `--sites` a picker and one site per feed. `scripts/demo-feed.mjs` writes the
+    demo feed. Guide: `docs/wiki/QA-Site.md`. An invalid feed builds nothing; a
+    non-empty out dir is refused; zero runs reports ABSTAINED.
   - `canary-katana --check` (#1319): the ledger-coverage gate. It walks the test
     files (`scripts/skipscan.mjs`, using diffscan's own skip patterns) and exits
     1 when a static skip has no ledger row for its `(file, test)`.

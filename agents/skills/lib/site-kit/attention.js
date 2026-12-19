@@ -10,9 +10,14 @@ import {
   scopeLabel,
   suiteKey,
 } from './model.js';
-import { notCounted, stateOf, suitesOf } from './suites.js';
+import {
+  failedOf,
+  hasFailed,
+  notCounted,
+  stateOf,
+  suitesOf,
+} from './suites.js';
 
-const failedOf = (run) => run.totals.failed + run.totals.timed_out;
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** One item per suite `when` holds for, said by `say`. */
@@ -31,10 +36,6 @@ const inState =
   (...states) =>
   (_suite, state) =>
     states.includes(state);
-
-/** The contract lets a run say `passed` over failed tests; that still counts. */
-const hasFailed = ({ latest }, state) =>
-  state === 'failing' || (state === 'passing' && failedOf(latest) > 0);
 
 const measures =
   (status) =>

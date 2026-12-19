@@ -45,6 +45,13 @@ under the project's former name) are documented in the
   reported, partly reported, not reported, or not applicable with a reason, and
   how to add what is missing (ADR 0053).
 
+- **`canary-barda --sites` builds several QA sites with a front page (#1151).**
+  The picker has a card per project and the reporting standard side by side; one
+  invalid feed builds nothing and is named. A feed with `sample: true` gets a
+  "Sample data" banner and label. `scripts/demo-feed.mjs` writes a demo feed for
+  an invented shop that shows every state a panel can. New guide:
+  `docs/wiki/QA-Site.md`.
+
 - **The QA site answers "what should I worry about?" and "which features are
   tested, and at what level?" (#1151).** `<canary-attention>` lists failing,
   dark, missing and partial suites, degraded measures, expired quarantines and

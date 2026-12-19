@@ -62,6 +62,8 @@ function merge(records) {
   const lists = records.map((r) => r.results);
   const shards = shardsOf(records);
   return {
+    // The feed's own run records this logical run was merged from.
+    records,
     scope: records[0].scope,
     suite: records[0].run.suite,
     id: logicalId(records[0]),

@@ -39,6 +39,7 @@ main > * {
   min-width: 0;
 }
 .page-head h1 {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 1.75rem;
 }
@@ -53,4 +54,23 @@ main > * {
   canary-failures-by-area {
     grid-column: span 5;
   }
+}
+.sample {
+  margin: 0;
+  padding: var(--canary-space-2);
+  border: 1px solid var(--canary-warn);
+  border-radius: var(--canary-radius);
+  background: var(--canary-warn-tint);
+}
+.brand nav {
+  margin-left: auto;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.brand a {
+  color: inherit;
+}
+.brand a:focus-visible {
+  outline: 2px solid var(--canary-accent);
+  outline-offset: 4px;
 }
