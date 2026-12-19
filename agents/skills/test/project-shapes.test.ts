@@ -113,7 +113,7 @@ describe('project shapes', () => {
     }
   });
 
-  it.each([new Date() as any, null, NaN])(
+  it.each([new Date(NOW) as any, null, NaN])(
     'refuses a clock that is not milliseconds: %s',
     (now) => {
       expect(() => projectShape('full', { now })).toThrow(/milliseconds/);
