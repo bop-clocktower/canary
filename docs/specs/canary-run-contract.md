@@ -89,8 +89,9 @@ document above is the executable fixture
 
 ## Fields
 
-Every field is **required**. "Nullable" means the key must be present and may be
-`null`; it never means the key may be omitted.
+Every field in this table is **required**. "Nullable" means the key must be
+present and may be `null`; it never means the key may be omitted. The fields a
+record may leave out are under [Optional fields](#optional-fields).
 
 | Field                   | Type     | Nullable | Notes                                                                                     |
 | ----------------------- | -------- | -------- | ----------------------------------------------------------------------------------------- |
@@ -129,6 +130,21 @@ Every field is **required**. "Nullable" means the key must be present and may be
 | `collected`             | array    | yes      | The full collected test list ([#1150]). `null` = not reported; `[]` = none collected.     |
 | `collected[].title`     | string   | no       | Non-empty; same join key as `results[].title`.                                            |
 | `collected[].file`      | string   | no       | Non-empty and repo-relative, as `results[].file`.                                         |
+
+### Optional fields
+
+What the suite says it covers
+([ADR 0052](../knowledge/decisions/0052-the-suite-says-what-it-covers.md)).
+**Absent means "not reported"**, so a record without them is complete.
+
+| Field                   | Type     | Nullable | Notes                                                                                                         |
+| ----------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `run.level`             | string   | yes      | Non-empty when set. The suite's level as the suite wrote it, e.g. `unit`; never checked against a vocabulary. |
+| `results[].features`    | string[] | no       | Feature slugs, each non-empty. Absent = the suite said nothing; `[]` = the test covers no feature.            |
+| `results[].description` | string   | yes      | Non-empty when set. What the test checks, in plain words. No length limit here; the reporter cuts at 500.     |
+
+The executable fixture that carries them is
+[run.optional-fields.valid.json](../../agents/skills/test/fixtures/contracts/run.optional-fields.valid.json).
 
 ## Conventions (frozen)
 
@@ -207,6 +223,9 @@ so those rows already line up.
 | `results[].error_message` / `results[].error_stack`                   | `results[].error.message` / `results[].error.stack` |
 | `results[].area`, omitted when unmapped                               | `results[].area`, `null` when unmapped              |
 | `collected` omitted / `[]` / list ([#1150])                           | `collected: null` / `[]` / list                     |
+| `level`, omitted when unset                                           | `run.level`, omitted when unset                     |
+| `results[].features`, omitted when the suite said nothing             | `results[].features`, omitted the same way          |
+| `results[].annotations` entry of type `description`                   | `results[].description`                             |
 
 ## Validating
 

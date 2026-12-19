@@ -29,6 +29,13 @@ function refused(layer: string, edit: (doc: Doc) => void): string[] {
   return validateDocument(doc, { layer }).errors.map((e) => e.path);
 }
 
+describe('the documented example of every optional field', () => {
+  it.each(['run', 'site'])('%s: is valid', (layer) => {
+    const doc = fixture(`${layer}.optional-fields`);
+    expect(validateDocument(doc, { layer }).errors).toEqual([]);
+  });
+});
+
 describe('run: what a suite says it covers', () => {
   it('still accepts the fixture written before these fields (crit 1)', () => {
     expect(refused('run', () => {})).toEqual([]);

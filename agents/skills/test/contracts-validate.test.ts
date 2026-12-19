@@ -31,7 +31,7 @@ function refusedPaths(doc: unknown, opts = {}): string[] {
 }
 
 describe('valid corpus (planted positives)', () => {
-  it('holds one valid document per layer, plus each standalone contract (a zero denominator is not a pass)', () => {
+  it('holds one valid document per layer, a second with the optional fields, plus each standalone contract (a zero denominator is not a pass)', () => {
     // tool-review.valid.json is canary.tool-review/1, validated by
     // tool-review.mjs (ADR 0045), not by validateDocument.
     const corpus = fs
@@ -40,7 +40,9 @@ describe('valid corpus (planted positives)', () => {
       .sort();
     expect(corpus).toEqual([
       'assessment.valid.json',
+      'run.optional-fields.valid.json',
       'run.valid.json',
+      'site.optional-fields.valid.json',
       'site.valid.json',
       'tool-review.valid.json',
     ]);
