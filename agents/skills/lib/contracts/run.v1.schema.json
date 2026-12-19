@@ -57,6 +57,11 @@
             "index": { "type": "integer", "minimum": 1 },
             "total": { "type": "integer", "minimum": 1 }
           }
+        },
+        "level": {
+          "$comment": "Optional: absent or null = the suite named no level. Opaque, never checked against a vocabulary.",
+          "type": ["string", "null"],
+          "minLength": 1
         }
       }
     },
@@ -158,6 +163,16 @@
             "message": { "type": "string" },
             "stack": { "type": ["string", "null"] }
           }
+        },
+        "features": {
+          "$comment": "Optional: absent = the suite said nothing; [] = the test covers no feature, which is an answer.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "description": {
+          "$comment": "Optional: what the test checks, in plain words. The reporter caps it at 500 characters; this contract does not.",
+          "type": ["string", "null"],
+          "minLength": 1
         }
       }
     }
