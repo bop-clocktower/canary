@@ -130,6 +130,33 @@ export function makeMeasure(scope, now, metric, { status, value, reason }) {
   };
 }
 
+const CI_READY = [
+  'coverage-depth',
+  'flakiness',
+  'assertion-quality',
+  'critical-paths',
+  'suite-runtime',
+];
+
+/**
+ * The five ci-ready measures canary-starling always writes: each one `found`
+ * has, and "not assessed" for the rest.
+ * @param {{id: string, env: string}} scope
+ * @param {number} now
+ * @param {Record<string, {status: string, value: number}>} [found]
+ */
+export const ciReady = (scope, now, found = {}) =>
+  CI_READY.map((metric) =>
+    makeMeasure(
+      scope,
+      now,
+      metric,
+      found[metric] ?? {
+        reason: 'no ci-ready report supplied (run `canary ci-ready --json`)',
+      },
+    ),
+  );
+
 /** What canary-starling adds when no quarantine ledger was read (#1199). */
 export const unreadLedger = (scope, now) => ({
   ...makeMeasure(scope, now, 'register', {
@@ -184,7 +211,7 @@ function carried(runs) {
   return runs.map((r) =>
     Date.parse(r.run.finished_at) === newest.get(r.run.suite)
       ? r
-      : { ...r, results: null, collected: null },
+      : { ...r, results: null },
   );
 }
 

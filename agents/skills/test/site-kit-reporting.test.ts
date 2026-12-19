@@ -154,6 +154,115 @@ describe('standardItems (criterion 27)', () => {
     expect(item(doc, 'features').detail).toBe('1 of 2 tests');
   });
 
+  const three = ['a', 'b', 'c'].map((suite) => ({ scope: SCOPE, suite }));
+
+  it('counts a declared suite that never ran, and does not blame its reporter', () => {
+    const doc = siteFeed({
+      suites: three,
+      runs: [run([result()], { suite: 'a', level: 'unit', collected: [] })],
+    });
+    for (const name of ['level', 'collected'])
+      expect(item(doc, name)).toMatchObject({
+        state: 'partly-reported',
+        detail: '1 of 3 suites',
+        why: '2 suites have never reported.',
+      });
+  });
+
+  it('keeps the advice when a suite that did run lacks the item', () => {
+    const doc = siteFeed({
+      suites: three,
+      runs: [
+        run([result()], { suite: 'a', level: 'unit' }),
+        run([result()], { suite: 'b' }),
+      ],
+    });
+    expect(item(doc, 'level').why).toBe(
+      'Add level to the reporter. 1 suite has never reported.',
+    );
+  });
+
+  it('with no run at all, says that instead of how to fix a reporter', () => {
+    for (const name of ['level', 'features', 'collected', 'descriptions'])
+      expect(item(siteFeed({ suites: three }), name)).toMatchObject({
+        state: 'not-reported',
+        why: 'No suite has reported a run.',
+      });
+  });
+
+  it('a run missing shards is never a full report', () => {
+    const one = {
+      ...run([result({ description: 'x', features: ['a'] })], {
+        level: 'e2e',
+        collected: [],
+      }),
+    };
+    one.run = {
+      ...one.run,
+      id: 'r-s1of3',
+      shard: { index: 1, total: 3 },
+    } as any;
+    const doc = siteFeed({ runs: [one] });
+    expect(item(doc, 'descriptions')).toMatchObject({
+      state: 'partly-reported',
+      detail: '1 of 1 tests',
+      why: '1 suite is missing shards.',
+    });
+    expect(item(doc, 'collected')).toMatchObject({
+      state: 'not-reported',
+      why: expect.stringContaining('1 suite is missing shards.'),
+    });
+    expect(item(doc, 'level').state).toBe('reported');
+  });
+
+  it('counts what each shard says, even beside one that carries no results', () => {
+    const shard = (index: number, over: object) => {
+      const r = run([result({ features: ['a'] })]);
+      return {
+        ...r,
+        run: { ...r.run, id: `r-s${index}of2`, shard: { index, total: 2 } },
+        ...over,
+      };
+    };
+    const doc = siteFeed({
+      runs: [
+        shard(1, { collected: [] }),
+        shard(2, { results: null, run: { ...shard(2, {}).run, level: 'e2e' } }),
+      ],
+    });
+    expect(item(doc, 'features').detail).toBe('1 of 2 tests');
+    // One shard's list is not the whole list; one shard's level is the suite's.
+    expect(item(doc, 'collected').state).toBe('not-reported');
+    expect(item(doc, 'level').state).toBe('reported');
+  });
+
+  it('does not mix up scopes whose parts join to the same text', () => {
+    const doc = siteFeed({
+      suites: [
+        { scope: { id: 'org/web', env: 'ci' }, suite: 's', level: 'unit' },
+      ],
+      runs: [
+        {
+          ...run([result()], { suite: 's' }),
+          scope: { id: 'org', env: 'web/ci' },
+        },
+      ],
+    });
+    expect(item(doc, 'level').detail).toBe('1 of 2 suites');
+  });
+
+  it('a ledger that was read and is empty is reported', () => {
+    expect(item(siteFeed(), 'quarantine')).toMatchObject({
+      state: 'reported',
+      detail: '0 listed',
+    });
+  });
+
+  it('does not count the quarantine marker as a quality measure', () => {
+    const doc = siteFeed({ assessments: [assessment(), unread] });
+    expect(item(doc, 'measures').detail).toBe('1 of 1 assessed');
+  });
+
   it('reads a feed written before these fields existed', () => {
     const { not_applicable: _, ...old } = siteFeed({
       not_applicable: null,
@@ -175,6 +284,16 @@ describe('<canary-reporting>', () => {
     expect(rows[2].textContent).toContain('Does not apply');
     expect(rows[2].textContent).toContain('Work is organized by campaign.');
     expect(rows[4].textContent).toContain('Not reported');
+  });
+
+  it('shows the count, the advice, and partly reported as that', () => {
+    const root = mount(Reporting, projectShape('unit-only', { now: NOW }).site);
+    const text = (name: string) =>
+      root.querySelector(`[data-item="${name}"]`)!.textContent;
+    expect(text('features')).toMatch(
+      /Partly reported.*2000 of 3000 tests\. Add a featureMap/,
+    );
+    expect(text('descriptions')).toMatch(/Not reported.*Add description/);
   });
 
   it('shows no percentage and no total', () => {

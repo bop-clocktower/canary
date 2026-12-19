@@ -5,7 +5,7 @@
 // total across items (ADR 0036). The keys are the contract's `standardItem`
 // enum, held equal by a test.
 
-import { logicalRuns, registerUnread, suiteRows } from './model.js';
+import { logicalRuns, registerUnread, suiteKey, suiteRows } from './model.js';
 
 /** Each item's label, and what is lost (or how to add it) while it is missing. */
 const ITEMS = {
@@ -29,54 +29,113 @@ const ITEMS = {
 
 export const STANDARD_ITEMS = Object.keys(ITEMS);
 
-/** {state, detail}: `have` of `of` things say it; nothing to count is nothing said. */
-function counted(have, of, noun) {
-  if (!have) return { state: 'not-reported', detail: null };
+const NO_RUN = 'No suite has reported a run.';
+
+/** "1 suite <one>." or "3 suites <many>.", or null for none. */
+const suitesThat = (n, one, many) =>
+  n ? `${n} suite${n === 1 ? ` ${one}` : `s ${many}`}.` : null;
+
+const yes = (detail) => ({ state: 'reported', detail, why: null });
+
+/**
+ * `have` of `of` things say it. `notes` are reasons other than the reporter;
+ * `advice` is how to fix the reporter, given only when something that ran is
+ * silent. A part of a suite is never all of it, so any note caps the state.
+ */
+function counted({ have, of, noun, advice, notes }) {
+  const why = [advice, ...notes].filter(Boolean).join(' ') || null;
+  if (!have) return { state: 'not-reported', detail: null, why };
   return {
-    state: have < of ? 'partly-reported' : 'reported',
+    state: have < of || notes.length ? 'partly-reported' : 'reported',
     detail: `${have} of ${of} ${noun}`,
+    why,
   };
 }
 
-const yes = (detail) => ({ state: 'reported', detail });
-const no = { state: 'not-reported', detail: null };
+const partial = (latest) =>
+  suitesThat(
+    latest.filter((r) => r.incomplete).length,
+    'is missing shards',
+    'are missing shards',
+  );
 
-/** Tests of the latest runs for which `says` holds, out of every test run. */
-function perTest(latest, says) {
-  const have = latest.flatMap((r) => r.results ?? []).filter(says).length;
-  // A run carried without results still ran tests, and said nothing of them.
-  const of = latest.reduce((n, r) => n + r.totals.total, 0);
-  return counted(have, of, 'tests');
+/** Suites whose latest run `says` so; a declared suite that never ran cannot. */
+function perSuite({ suites, latest }, says, missing, notes = []) {
+  if (latest.length === 0)
+    return { state: 'not-reported', detail: null, why: NO_RUN };
+  const silent = suitesThat(
+    suites.filter((s) => !s.latest && !says(s)).length,
+    'has never reported',
+    'have never reported',
+  );
+  return counted({
+    have: suites.filter(says).length,
+    of: suites.length,
+    noun: 'suites',
+    advice: suites.some((s) => s.latest && !says(s)) ? missing : null,
+    notes: [silent, ...notes].filter(Boolean),
+  });
 }
 
+/** Tests of the latest runs for which `says` holds, out of every test run. */
+function perTest({ latest }, says, missing) {
+  if (latest.length === 0)
+    return { state: 'not-reported', detail: null, why: NO_RUN };
+  const have = latest.flatMap((r) => r.carried).filter(says).length;
+  // A run carried without results still ran tests, and said nothing of them.
+  const of = latest.reduce((n, r) => n + r.totals.total, 0);
+  return counted({
+    have,
+    of,
+    noun: 'tests',
+    advice: have < of || have === 0 ? missing : null,
+    notes: [partial(latest)].filter(Boolean),
+  });
+}
+
+/** Each item's state from the facts; `missing` is its advice from ITEMS. */
 const FOUND = {
-  suites: ({ doc }) =>
-    doc.suites?.length ? yes(`${doc.suites.length} declared`) : no,
-  level: ({ doc, suites }) => {
-    const declared = new Map(
-      (doc.suites ?? []).map((s) => [
-        `${s.scope.id}/${s.scope.env}/${s.suite}`,
-        s.level,
-      ]),
-    );
-    const has = ({ scope, suite, latest }) =>
-      latest?.level ?? declared.get(`${scope.id}/${scope.env}/${suite}`);
-    return counted(suites.filter(has).length, suites.length, 'suites');
-  },
-  features: ({ latest }) => perTest(latest, (t) => t.features !== undefined),
-  collected: ({ latest }) =>
-    counted(latest.filter((r) => r.collected).length, latest.length, 'suites'),
-  descriptions: ({ latest }) => perTest(latest, (t) => Boolean(t.description)),
-  quarantine: ({ doc }) =>
+  suites: ({ doc }, missing) =>
+    doc.suites?.length
+      ? yes(`${doc.suites.length} declared`)
+      : { state: 'not-reported', detail: null, why: missing },
+  level: (facts, missing) =>
+    perSuite(facts, (s) => s.latest?.level ?? s.level, missing),
+  features: (facts, missing) =>
+    perTest(facts, (t) => t.features !== undefined, missing),
+  collected: (facts, missing) =>
+    perSuite(
+      facts,
+      (s) => s.latest?.collected && !s.latest.incomplete,
+      missing,
+      [partial(facts.latest)],
+    ),
+  descriptions: (facts, missing) =>
+    perTest(facts, (t) => Boolean(t.description), missing),
+  quarantine: ({ doc }, missing) =>
     registerUnread(doc) === null || doc.register.length > 0
       ? yes(`${doc.register.length} listed`)
-      : no,
-  measures: ({ doc }) => {
+      : { state: 'not-reported', detail: null, why: missing },
+  measures: ({ doc }, missing) => {
     const all = doc.assessments.filter((a) => a.source !== 'canary.katana');
     const have = all.filter((a) => a.status !== 'not-assessed').length;
-    return have ? yes(`${have} of ${all.length} assessed`) : no;
+    return have
+      ? yes(`${have} of ${all.length} assessed`)
+      : { state: 'not-reported', detail: null, why: missing };
   },
 };
+
+/** Every suite with its declared level and latest run, if it has either. */
+function suitesWith(doc) {
+  const bySuite = logicalRuns(doc.runs);
+  const declared = new Map(
+    (doc.suites ?? []).map((s) => [suiteKey(s.scope, s.suite), s.level]),
+  );
+  return [...suiteRows(doc, bySuite).keys()].map((key) => ({
+    level: declared.get(key),
+    latest: bySuite.get(key)?.[0],
+  }));
+}
 
 /**
  * Every standard item in order, judged from each suite's latest run:
@@ -84,27 +143,27 @@ const FOUND = {
  * `partly-reported`, `not-reported` or `not-applicable`; `why` is what is
  * missing, or the declared reason. Data beats a declaration: an item that is
  * there is reported even when the project says it does not apply.
+ *
+ * A feed is one project. Two projects in one feed are judged together; give
+ * each its own feed to tell them apart.
  */
 export function standardItems(doc) {
-  const bySuite = logicalRuns(doc.runs);
-  const suites = [...suiteRows(doc, bySuite)].map(([key, s]) => ({
-    ...s,
-    latest: bySuite.get(key)?.[0],
-  }));
-  const facts = {
-    doc,
-    suites,
-    latest: suites.flatMap((s) => (s.latest ? [s.latest] : [])),
-  };
+  const suites = suitesWith(doc);
+  const latest = suites.flatMap((s) => (s.latest ? [s.latest] : []));
   const excused = new Map(
     (doc.not_applicable ?? []).map((n) => [n.item, n.reason]),
   );
   return STANDARD_ITEMS.map((item) => {
     const [label, missing] = ITEMS[item];
-    const { state, detail } = FOUND[item](facts);
-    const base = { item, label, detail };
-    if (state === 'not-reported' && excused.has(item))
-      return { ...base, state: 'not-applicable', why: excused.get(item) };
-    return { ...base, state, why: state === 'reported' ? null : missing };
+    const found = FOUND[item]({ doc, suites, latest }, missing);
+    if (found.state === 'not-reported' && excused.has(item))
+      return {
+        item,
+        label,
+        detail: null,
+        state: 'not-applicable',
+        why: excused.get(item),
+      };
+    return { item, label, ...found };
   });
 }

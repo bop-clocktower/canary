@@ -68,8 +68,11 @@ function merge(records) {
     ),
     // One shard without results makes the run's list unknown, not shorter.
     results: lists.includes(null) ? null : lists.flat(),
+    // What the shards that do carry results say, for counting who reports what.
+    carried: lists.filter((l) => l !== null).flat(),
     level: records.find((r) => r.run.level)?.run.level ?? null,
-    // True when every shard sent its test list, so none is missing from it.
+    // True when every shard in the feed sent its test list. A run that is
+    // `incomplete` lacks whole shards, so check that too.
     collected: records.every((r) => Array.isArray(r.collected)),
   };
 }

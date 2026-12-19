@@ -10,9 +10,9 @@
 import {
   DAY,
   MINUTE,
+  ciReady,
   collectedFrom,
   iso,
-  makeMeasure,
   makeQuarantine,
   makeResult,
   makeRun,
@@ -63,13 +63,13 @@ const fullSite = (scope, now) => ({
     { slug: 'returns', name: 'Returns' },
   ],
   tag_groups: [{ prefix: 'case', label: 'Manual cases' }],
-  assessments: [
-    makeMeasure(scope, now, 'flakiness', { status: 'healthy', value: 0.01 }),
-    makeMeasure(scope, now, 'coverage-depth', {
-      status: 'degraded',
-      value: 0.61,
-    }),
-  ],
+  assessments: ciReady(scope, now, {
+    'coverage-depth': { status: 'degraded', value: 0.61 },
+    flakiness: { status: 'healthy', value: 0.01 },
+    'assertion-quality': { status: 'healthy', value: 0.97 },
+    'critical-paths': { status: 'healthy', value: 0.9 },
+    'suite-runtime': { status: 'healthy', value: 0.4 },
+  }),
   register: [
     makeQuarantine(scope, now - 40 * DAY, {
       title: 'units retired case',
@@ -140,9 +140,8 @@ function unitOnly(scope, now) {
         { item: 'quarantine', reason: 'Skipped tests are deleted, not kept.' },
       ],
       assessments: [
-        makeMeasure(scope, now, 'coverage-depth', {
-          status: 'healthy',
-          value: 0.93,
+        ...ciReady(scope, now, {
+          'coverage-depth': { status: 'healthy', value: 0.93 },
         }),
         unreadLedger(scope, now),
       ],
@@ -175,7 +174,7 @@ function browserOnly(scope, now) {
     runs: ['chromium', 'webkit'].flatMap((s) =>
       [2, 1, 0].flatMap((age) => shards(s, age)),
     ),
-    site: { assessments: [unreadLedger(scope, now)] },
+    site: { assessments: [...ciReady(scope, now), unreadLedger(scope, now)] },
   };
 }
 
@@ -197,7 +196,7 @@ const junit = (scope, now) => ({
   ),
   site: {
     suites: [{ scope, suite: 'pytest' }],
-    assessments: [unreadLedger(scope, now)],
+    assessments: [...ciReady(scope, now), unreadLedger(scope, now)],
   },
 });
 
@@ -217,6 +216,7 @@ function tagDriven(scope, now) {
     site: {
       suites: [{ scope, suite: 'offers', level: 'e2e' }],
       tag_groups: [{ prefix: 'promo', label: 'Promotions' }],
+      assessments: ciReady(scope, now),
       not_applicable: [
         { item: 'features', reason: 'Work is organized by campaign.' },
       ],
@@ -230,19 +230,14 @@ const sparse = (scope, now) => ({
     scope,
     suite: 'smoke',
   }),
-  site: { assessments: [unreadLedger(scope, now)] },
+  site: { assessments: [...ciReady(scope, now), unreadLedger(scope, now)] },
 });
 
 const empty = (scope, now) => ({
   runs: [],
   site: {
     suites: ['api', 'web'].map((suite) => ({ scope, suite })),
-    assessments: [
-      makeMeasure(scope, now, 'flakiness', {
-        reason: 'no ci-ready report supplied (run `canary ci-ready --json`)',
-      }),
-      unreadLedger(scope, now),
-    ],
+    assessments: [...ciReady(scope, now), unreadLedger(scope, now)],
   },
 });
 
@@ -271,6 +266,8 @@ export function projectShape(name, { now = Date.now() } = {}) {
     throw new Error(
       `unknown project shape ${JSON.stringify(name)}; one of ${SHAPE_NAMES.join(', ')}`,
     );
+  if (!Number.isFinite(now))
+    throw new Error('`now` must be milliseconds since the epoch');
   const [about, build] = SHAPES[name];
   const scope = scopeOf(name);
   const { runs, site } = build(scope, now);

@@ -86,6 +86,45 @@ describe('every panel × every project shape (criterion 25)', () => {
   });
 });
 
+/**
+ * FROM_NOTHING cannot see a missing value turned into a plain 0, so for each
+ * input a project may lack, the panels about it must read differently when it
+ * was not read and when it was read and is empty.
+ */
+describe('not read and empty never look the same', () => {
+  const drop = (source: string) => (doc: any) => ({
+    ...doc,
+    assessments: doc.assessments.filter((a: any) => a.source !== source),
+  });
+  const measuredZero = (doc: any) => ({
+    ...doc,
+    assessments: doc.assessments.map((a: any) =>
+      a.source === 'canary.ci-ready'
+        ? { ...a, status: 'healthy', value: 0, unit: 'ratio', reason: null }
+        : a,
+    ),
+  });
+  const noFlakes = (doc: any) => ({
+    ...doc,
+    runs: doc.runs.map((r: any) => ({ ...r, results: null })),
+  });
+  it.each([
+    ['ledger', drop('canary.katana'), ['register', 'summary', 'reporting']],
+    ['measures', measuredZero, ['pillars', 'reporting']],
+    ['test results', noFlakes, ['flaky', 'summary', 'failures-by-area']],
+  ])('%s', (_what, change, names) => {
+    const doc = feedOf('sparse');
+    for (const n of names) {
+      const cls = (PANELS as Record<string, CustomElementConstructor>)[
+        `canary-${n}`
+      ];
+      expect(textOf(mount(cls, change(doc))), n).not.toBe(
+        textOf(mount(cls, doc)),
+      );
+    }
+  });
+});
+
 /** The feed with its scope renamed, everywhere a scope object appears. */
 const renamed = (doc: any, from: string, to: string) =>
   JSON.parse(JSON.stringify(doc), (key, value) =>

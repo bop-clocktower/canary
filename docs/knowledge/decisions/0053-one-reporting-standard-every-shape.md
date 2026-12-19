@@ -50,5 +50,9 @@ rest, and nobody can tell a broken page from a project that never sent the data.
 - The shapes ship as `canary-test-cli/project-shapes`, so another dashboard can
   test its own pages with them. They are therefore a public interface: renaming
   or removing one is a breaking change.
-- The shape test proves a panel says something and invents nothing. It does not
-  prove that what it says is right; each panel's own tests do that.
+- The shape test catches a panel that renders nothing, throws, formats a missing
+  value (`NaN`, `0/0`), or names another project. It also checks that the panels
+  about a quarantine ledger, quality measures or test results read differently
+  when that input is missing and when it is empty. It cannot catch every missing
+  value shown as a plain `0`; each panel's own tests must do that.
+- A feed is judged as one project. Two projects need two feeds.

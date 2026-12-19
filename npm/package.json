@@ -21,7 +21,10 @@
       "import": "./dist/engine/analysis/order/vitest-sequencer.js",
       "default": "./dist/engine/analysis/order/vitest-sequencer.js"
     },
-    "./project-shapes": "./agents/skills/lib/contracts/shapes/index.mjs",
+    "./project-shapes": {
+      "types": "./agents/skills/lib/contracts/shapes/index.d.mts",
+      "default": "./agents/skills/lib/contracts/shapes/index.mjs"
+    },
     "./package.json": "./package.json"
   },
   "peerDependencies": {
