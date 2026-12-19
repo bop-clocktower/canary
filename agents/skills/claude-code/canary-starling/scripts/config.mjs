@@ -37,11 +37,33 @@ function listAt(raw, key) {
 }
 
 function parseSuite(row, i, scope) {
-  const { suite, level } =
+  const { suite, level = null } =
     typeof row === 'string' ? { suite: row } : (row ?? {});
-  if (!text(suite) || (level !== undefined && !text(level)))
+  if (!text(suite) || (level !== null && !text(level)))
     refuse(`suites[${i}] must be a suite name, or {suite, level}`);
-  return { scope, suite, ...(level === undefined ? {} : { level }) };
+  return { scope, suite, ...(level === null ? {} : { level }) };
+}
+
+const KEYS = [
+  'scope',
+  'suites',
+  'features',
+  'featureMap',
+  'tagGroups',
+  'notApplicable',
+];
+
+/** A misspelled key would otherwise leave a page blank with no reason given. */
+function unknownKeys(raw) {
+  const top = Object.keys(raw).filter((k) => !KEYS.includes(k));
+  const inSuites = (raw.suites ?? []).flatMap((row, i) =>
+    typeof row === 'string'
+      ? []
+      : Object.keys(row)
+          .filter((k) => k !== 'suite' && k !== 'level')
+          .map((k) => `suites[${i}].${k}`),
+  );
+  return [...top, ...inSuites];
 }
 
 /** The rows at `key`, each with exactly `fields`, all of them text. */
@@ -73,10 +95,13 @@ function parseFeatureMap(map = {}) {
   });
 }
 
-/** @throws on a config without a full scope -- scope is never inferred (D2). */
-export function parseConfig(raw) {
+/**
+ * Each key it does not know is named in `notes`.
+ * @throws on a config without a full scope -- scope is never inferred (D2).
+ */
+export function parseConfig(raw, notes = []) {
   const scope = parseScope(raw);
-  return {
+  const config = {
     scope,
     suites:
       listAt(raw, 'suites')?.map((s, i) => parseSuite(s, i, scope)) ?? null,
@@ -85,10 +110,17 @@ export function parseConfig(raw) {
     tagGroups: parseRows(raw, 'tagGroups', ['prefix', 'label']),
     notApplicable: parseRows(raw, 'notApplicable', ['item', 'reason']),
   };
+  notes.push(
+    ...unknownKeys(raw).map(
+      (k) => `canary-site.config.json: ignored unknown key ${k}`,
+    ),
+  );
+  return config;
 }
 
 /** @throws on an unreadable or invalid config file */
-export const readConfig = (file) => parseConfig(readJson(file, 'config'));
+export const readConfig = (file, notes) =>
+  parseConfig(readJson(file, 'config'), notes);
 
 /**
  * `run` with features from the first matching glob, only on results that have

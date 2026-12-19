@@ -69,7 +69,9 @@ canary skills run canary-starling -- --help
 `scope.id` and `scope.env` are required. Omit `suites` and the feed says "none
 declared" (`suites: null`); an empty list declares zero suites.
 
-Everything else is optional, and a wrong value is an error that names its key:
+Everything else is optional. A value of the wrong type is an error that names
+its key; a repeated slug or prefix, or an unknown standard item, is refused by
+the feed validator. An unknown key is ignored and named on stderr:
 
 ```json
 {
@@ -107,8 +109,10 @@ says about its own tests wins, including `[]` ("covers no feature").
   assessment files, keeping only the latest `observed_at` per
   `scope.id + scope.env + source + metric`. Starling's own `not-assessed` rows
   only fill a key no real record holds.
-- **Tags**: a history row's tags, without a leading `@`, so they match what the
-  ingest reporter sends.
+- **Tags**: a history row's tags, without a leading `@`, as the ingest reporter
+  writes them. A `reason:<text>` tag is left out, because the history store does
+  not redact it. `canary history record` does not store tags yet, so tag groups
+  need `canary.run/1` files or a history writer that fills `tags`.
 - **Register**: katana ledger rows, with no author. A ledger `expiry` becomes
   `expires_on`.
 

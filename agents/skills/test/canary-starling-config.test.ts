@@ -38,6 +38,42 @@ describe('parseConfig: the showcase keys', () => {
     ]);
   });
 
+  it('reads a null level as none declared', () => {
+    expect(parse({ suites: [{ suite: 'a', level: null }] }).suites).toEqual([
+      { scope: SCOPE, suite: 'a' },
+    ]);
+  });
+
+  it('carries only the contract’s fields: the feed is public, a config may not be', () => {
+    const owner = 'jane';
+    const parsed = parse({
+      owner,
+      suites: [{ suite: 'a', level: 'unit', owner }],
+      features: [{ slug: 'a', name: 'A', owner }],
+      tagGroups: [{ prefix: 'a', label: 'A', owner }],
+      notApplicable: [{ item: 'level', reason: 'A', owner }],
+    });
+    expect(JSON.stringify(parsed)).not.toContain(owner);
+  });
+
+  it('names a key it does not know, at the top and in a suite', () => {
+    const notes: string[] = [];
+    parseConfig(
+      {
+        scope: SCOPE,
+        tag_groups: [],
+        featuremap: {},
+        suites: ['a', { suite: 'b', lvl: 'unit' }],
+      },
+      notes,
+    );
+    expect(notes).toEqual([
+      'canary-site.config.json: ignored unknown key tag_groups',
+      'canary-site.config.json: ignored unknown key featuremap',
+      'canary-site.config.json: ignored unknown key suites[1].lvl',
+    ]);
+  });
+
   it.each([
     ['suites', [{ level: 'unit' }], /suites\[0\]/],
     ['suites', [{ suite: 'a', level: 3 }], /suites\[0\]/],
@@ -52,6 +88,7 @@ describe('parseConfig: the showcase keys', () => {
     ['featureMap', { 'a/**': 3 }, /featureMap\["a\/\*\*"\]/],
     ['featureMap', { 'a/**': [''] }, /featureMap\["a\/\*\*"\]/],
     ['featureMap', { 'a/{b,c}/**': ['x'] }, /unsupported/],
+    ['featureMap', { 'a/[bc]/**': ['x'] }, /unsupported/],
   ])('refuses %s %j, naming the key', (key, value, message) => {
     expect(() => parse({ [key]: value })).toThrow(message);
   });
@@ -91,7 +128,15 @@ describe('fillFeatures (criterion 7)', () => {
 });
 
 describe('the glob rules are the reporter’s', () => {
-  const globs = ['ts/**', '**/a.ts', 'a/*.ts', 'a/?.ts', 'a.b+(c)/**/d', '**'];
+  const globs = [
+    'ts/**',
+    '**/a.ts',
+    'a/*.ts',
+    'a/?.ts',
+    'a.b+(c)/**/d',
+    '**',
+    'r/$id/^x|y/*',
+  ];
   const files = [
     'ts/x/y.ts',
     'a.ts',
@@ -99,6 +144,7 @@ describe('the glob rules are the reporter’s', () => {
     'a/b.ts',
     'a/bb.ts',
     'a/b/c.ts',
+    'r/$id/^x|y/z',
   ];
   it.each(globs)('%s', (glob) => {
     expect(globToRegExp(glob).source).toBe(reporterGlob(glob).source);
@@ -178,6 +224,12 @@ describe('history tags (criterion 8)', () => {
     expect(tagsOf(undefined)).toEqual([]);
     expect(tagsOf('smoke')).toEqual([]);
   });
+
+  it('never carries a free-text reason, which the store does not redact', () => {
+    expect(
+      tagsOf(['reason:see token=planted-credential', '@Reason: x', 'smoke']),
+    ).toEqual(['smoke']);
+  });
 });
 
 describe('quarantine expiry (criterion 9)', () => {
@@ -203,15 +255,19 @@ describe('quarantine expiry (criterion 9)', () => {
     expect(out.unreadable).toEqual([]);
   });
 
-  it.each(['2026-02-30', 'next week', '2026-12-31T00:00:00Z', 20261231])(
-    'keeps a row whose expiry is %j, as null, and names it',
-    (expiry) => {
-      const out = registerRows([row(expiry)], SCOPE);
-      expect(out.skipped).toEqual([]);
-      expect(out.rows[0].expires_on).toBeNull();
-      expect(out.unreadable).toHaveLength(1);
-      expect(out.unreadable[0]).toContain('tests/cart.test.ts :: adds');
-      expect(out.unreadable[0]).toContain(JSON.stringify(expiry));
-    },
-  );
+  it.each([
+    '2026-02-30',
+    'next week',
+    '2026-12-31T00:00:00Z',
+    20261231,
+    0,
+    false,
+  ])('keeps a row whose expiry is %j, as null, and names it', (expiry) => {
+    const out = registerRows([row(expiry)], SCOPE);
+    expect(out.skipped).toEqual([]);
+    expect(out.rows[0].expires_on).toBeNull();
+    expect(out.unreadable).toHaveLength(1);
+    expect(out.unreadable[0]).toContain('tests/cart.test.ts :: adds');
+    expect(out.unreadable[0]).toContain(JSON.stringify(expiry));
+  });
 });

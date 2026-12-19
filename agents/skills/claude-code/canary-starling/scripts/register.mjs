@@ -45,6 +45,9 @@ function toRow(r, scope) {
   };
 }
 
+/** katana writes '' for no expiry. */
+const stated = (v) => v !== undefined && v !== null && v !== '';
+
 /** The row stays: a typo in its expiry is no reason to hide a quarantine. */
 const expiryNote = (r) =>
   `ledger row ${r.file} :: ${r.test}: expiry ${JSON.stringify(r.expiry)} is not a real YYYY-MM-DD date, so it is carried with no expiry`;
@@ -58,7 +61,8 @@ export function registerRows(ledgerRows, scope) {
     if (missing.length) skipped.push(skipNote(r, missing));
     else {
       rows.push(toRow(r, scope));
-      if (r.expiry && !isCalendarDate(r.expiry)) unreadable.push(expiryNote(r));
+      if (stated(r.expiry) && !isCalendarDate(r.expiry))
+        unreadable.push(expiryNote(r));
     }
   }
   return { rows, skipped, unreadable };

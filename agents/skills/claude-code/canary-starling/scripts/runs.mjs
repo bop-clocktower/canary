@@ -21,14 +21,15 @@ const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 /**
  * A history row's tags as the reporter sends them: no leading `@`, each once.
  * What the contract would refuse (blank, not text) is dropped, because one bad
- * tag would otherwise cost the whole feed.
+ * tag would otherwise cost the whole feed. So is `reason:<text>`: it is free
+ * text, which the reporter redacts and the history store does not (#1354).
  */
 function toTags(tags) {
   if (!Array.isArray(tags)) return [];
   const named = tags
     .filter((t) => typeof t === 'string')
     .map((t) => t.trim().replace(/^@/, ''));
-  return [...new Set(named.filter(Boolean))];
+  return [...new Set(named.filter((t) => t && !/^reason:/i.test(t)))];
 }
 
 function toResult(t) {

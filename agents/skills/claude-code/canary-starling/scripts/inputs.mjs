@@ -36,7 +36,7 @@ const isRun = (r) => r.contract === 'canary.run/1';
  * @throws on an unreadable or invalid config, RECORD file, store or report
  */
 export function readInputs(args, notes) {
-  const config = readConfig(args.config);
+  const config = readConfig(args.config, notes);
   const { scope } = config;
   const records = (args.records ?? []).map(readRecord);
   const runs = records.filter(isRun);
