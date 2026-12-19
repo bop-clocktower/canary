@@ -5,6 +5,7 @@
 // itself is unchanged; this is a second, contract-shaped view of it.
 import fs from "node:fs";
 import path from "node:path";
+import { coverageOf } from "./entry/reporting.js";
 import type { IngestPayload, ResultEntry, Shard } from "./payload.js";
 import { errText, log, warn } from "./transport.js";
 
@@ -41,6 +42,7 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
       ci_url: ciUrl(ctx.env),
       status: contractStatus(payload.status, ctx.fullResultStatus),
       shard,
+      ...(payload.level?.trim() ? { level: payload.level } : {}),
     },
     totals: {
       passed: count("passed"),
@@ -83,6 +85,7 @@ function toResult(r: ResultEntry) {
     area: r.area ?? null,
     tags: r.tags,
     error: resultError(r),
+    ...coverageOf(r),
   };
 }
 

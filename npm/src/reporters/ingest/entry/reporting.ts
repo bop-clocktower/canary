@@ -35,3 +35,27 @@ export function descriptionNote(
   }
   return {};
 }
+
+/** The note's text on a row; a `counts` note (#1864) is not a description. */
+function descriptionOf(row: ResultEntry): string | undefined {
+  return row.annotations?.find((a) => a.type === DESCRIPTION)?.description;
+}
+
+/**
+ * A row's `features` and `description` for `canary.run/1`, each absent when
+ * the suite said nothing. The contract refuses a blank slug, which would lose
+ * the whole file, so blanks are dropped; a row left with none said nothing,
+ * which is not the `[]` that says "covers no feature".
+ */
+export function coverageOf(row: ResultEntry): {
+  features?: string[];
+  description?: string;
+} {
+  const slugs = row.features?.filter((f) => f.trim());
+  const answered = slugs && (slugs.length > 0 || row.features?.length === 0);
+  const description = descriptionOf(row);
+  return {
+    ...(answered ? { features: slugs } : {}),
+    ...(description ? { description } : {}),
+  };
+}
