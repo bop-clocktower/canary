@@ -21,6 +21,7 @@ import {
   resolveConfig,
 } from './reporters/ingest/config.js';
 import { resolveFeatures } from './reporters/ingest/entry/features.js';
+import { writeReporting } from './reporters/ingest/entry/reporting.js';
 import type { ResolvedConfig } from './reporters/ingest/config.js';
 import { relativeFile } from './reporters/ingest/describe.js';
 import {
@@ -240,11 +241,15 @@ async function runPush(
     { collected: cfg.collected ? junitCatalog(rows) : null },
   );
   out.write(junitDenominator(reports, dedupeByFullTitle(rows)));
+  const fitted = fitPayload(payload);
+  // From the request as sent: fitting can drop the full test list.
+  writeReporting(opts.dryRun ? payload : fitted.payload, (line) =>
+    out.write(`canary testtracker: ${line}\n`),
+  );
   if (opts.dryRun) {
     out.write(`${JSON.stringify(payload, null, 2)}\n`);
     return 0;
   }
-  const fitted = fitPayload(payload);
   const strict = opts.strictBudget ?? isCi(env);
   const refusal = strict
     ? budgetRefusal(

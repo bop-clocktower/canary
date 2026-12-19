@@ -14,6 +14,25 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Added
+
+- **The ingest reporter sends plain-words test descriptions, and says what a
+  suite reports (#1151).** A Playwright
+  `{ type: 'description', description: '…' }` annotation is sent as one
+  `annotations` entry: redacted, one line, at most 500 characters. **A suite
+  that already uses that annotation starts sending it.** Every run that is
+  pushed or writes a run file also logs one line giving the level, how many
+  tests carry features and descriptions, and whether the full test list was
+  sent; `canary testtracker push` prints it too. The line never changes the exit
+  code, and a suite that uses none of this sends the same request as before.
+
+- **`canary.run/1` and `canary.site/1` gain optional fields (#1151).** A run can
+  carry `level`, `features` and `description`, and the reporter's run file now
+  does. A site feed can declare suite levels, features, tag groups, reporting
+  items that do not apply, sample data, and a quarantine's `expires_on`. Absent
+  means "not reported", so a document that never used these names stays valid
+  (ADR 0052).
+
 ## [10.1.0] - 2026-12-12
 
 ### Added

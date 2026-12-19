@@ -108,6 +108,55 @@ given. The reporter does not validate either value. The dashboard owns the
 vocabulary, and it reports back a slug or level it does not recognise rather
 than refusing the run.
 
+### Descriptions
+
+Say what a test checks in plain words, for readers who do not read test code:
+
+```ts
+test(
+  'redeems points',
+  {
+    annotation: {
+      type: 'description',
+      description: 'A member pays part of an order with points.',
+    },
+  },
+  async ({ page }) => {
+    /* … */
+  },
+);
+```
+
+The result is sent with one `annotations` entry,
+`{ type: 'description', description: '…' }`, and the `canary.run/1` file carries
+the same text as `description`. It is redacted, made one line, then cut to 500
+characters. The first non-blank one wins. A test without one sends nothing new.
+Descriptions go on results only, never on `collected`. JUnit has no field for
+them, so `canary testtracker push` sends none.
+
+### Links to manual test cases
+
+Tag a test `@case:<CODE>`, for example `@case:ABC-1`, to link it to the manual
+case it automates. It is an ordinary Playwright tag, so it arrives as the tag
+`case:ABC-1` in the request and in the `canary.run/1` file. A case is never
+inferred from a title.
+
+### The reporting line
+
+Each run that is pushed, or that writes a run file, logs one line saying what
+the suite does and does not report:
+
+```text
+canary ingest: reporting: level e2e · features 310/412 · descriptions 0/412 · full test list yes
+```
+
+The counts are taken from the request itself. `features: []` counts as reported,
+because it is an answer; a blank level or feature slug does not.
+`full test list` is `no` when `collected` was left out (a shard, a filter) or
+dropped for size. `canary testtracker push` prints the same line after its
+denominator. It is information only: it is never a warning and never changes the
+exit code.
+
 ### Environment variables
 
 Set these in CI (GitHub Actions secrets):
@@ -214,6 +263,7 @@ pass covers the Playwright reporter, `canary testtracker push`, and the
 | Field                                                | Rules applied                                                    |
 | ---------------------------------------------------- | ---------------------------------------------------------------- |
 | `error_message`, `error_stack`, `reason:<text>` tags | emails, JWTs, named secrets, credential shapes, bare credentials |
+| `annotations` text (descriptions, counts)            | the same                                                         |
 | `full_title` (results and `collected`)               | emails, JWTs, named secrets only (never bare credentials)        |
 
 - **Emails** become `<email>`, and **JWTs** (`eyJ….….…`) become `<token>`.
@@ -240,7 +290,7 @@ pass covers the Playwright reporter, `canary testtracker push`, and the
   many API keys are hex. `/` and `.` end a run, so stack-frame paths survive.
   Titles never get this rule, so `full_title` keeps its shape.
 - Text is redacted **before** it is truncated. A credential that straddles the
-  4,000 / 8,000 / 100-character cut never leaves a fragment behind.
+  4,000 / 8,000 / 500 / 100-character cut never leaves a fragment behind.
 - Two titles that redact to the same text, such as one test per member email,
   are sent as **one** row (worst status wins), so the ingest API does not reject
   the run on a duplicate `full_title`.
@@ -475,12 +525,13 @@ stands for many tests, such as one row per feature, can carry its counts as its
 own `<property>` values: `total`, `passed`, `failed`, `skipped` and `parked`
 (parked tests are a subset of the skipped), or the same keys namespaced as
 `canary.count.<key>`, which win over the bare names. The row is then sent with
-one `counts` annotation, for example `312 tests: 300 passed, 2 failed, 10
-skipped (1 parked)`, so a green row is never shown without its denominator.
-`total` is required, a value that is not a whole number is left out, and
-properties on a `<testsuite>` are ignored because they describe the run, not
-the case. A testcase without counts sends no `annotations` key, so a plain
-JUnit run still reads on TestTracker as a reporter that sends no notes.
+one `counts` annotation, for example
+`312 tests: 300 passed, 2 failed, 10 skipped (1 parked)`, so a green row is
+never shown without its denominator. `total` is required, a value that is not a
+whole number is left out, and properties on a `<testsuite>` are ignored because
+they describe the run, not the case. A testcase without counts sends no
+`annotations` key, so a plain JUnit run still reads on TestTracker as a reporter
+that sends no notes.
 
 **The size budget.** The body is fitted under 4,000,000 bytes as in the
 reporter: `collected` goes first, then stacks are cut to 1 KB. Dropping the
@@ -650,6 +701,8 @@ from a public workflow unless failure output is safe to publish.
 | run `flaky`                                         | run `passed`, `totals.flaky > 0`                |
 | run `timedout` / `interrupted`                      | run `cancelled`                                 |
 | `collected` omitted / `[]` / list                   | `collected: null` / `[]` / `{title, file}` list |
+| `level`, `features`                                 | the same, and left out the same way             |
+| an `annotations` entry of type `description`        | `description`                                   |
 
 Validate a file with
 `node agents/skills/lib/contracts/validate.mjs --layer run run.json`.
@@ -662,7 +715,8 @@ Validate a file with
   resolution (with legacy aliases) and area mapping.
 - [`ingest/entry/`](../../npm/src/reporters/ingest/entry/) — the glob rules
   `areaMap` and `featureMap` share (`globs.ts`), feature resolution and the one
-  merge rule for features (`features.ts`), and result dedupe (`merge.ts`).
+  merge rule for features (`features.ts`), result dedupe (`merge.ts`), and
+  descriptions and the reporting line (`reporting.ts`).
 - [`ingest/payload.ts`](../../npm/src/reporters/ingest/payload.ts) — the wire
   payload, status mapping, dedupe and the size budget.
 - [`ingest/describe.ts`](../../npm/src/reporters/ingest/describe.ts) — per-test

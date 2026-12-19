@@ -1,0 +1,109 @@
+{
+  "canary_run_id": "42-1",
+  "suite": "web",
+  "branch": "main",
+  "commit_sha": "0ba2dd6818ee23df211f799ce714cb92983f65b1",
+  "workflow": "nightly",
+  "environment": "staging",
+  "level": "e2e",
+  "status": "failed",
+  "started_at": "2026-10-05T00:00:00.000Z",
+  "finished_at": "2026-10-05T00:01:00.000Z",
+  "totals": {
+    "passed": 1,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "total": 4
+  },
+  "results": [
+    {
+      "full_title": "chromium > tests/a.spec.ts > checkout > buys a birdhouse",
+      "test_file": "tests/a.spec.ts",
+      "tags": [
+        "smoke",
+        "project:chromium"
+      ],
+      "features": [
+        "checkout"
+      ],
+      "status": "passed",
+      "duration_ms": 12,
+      "retries": 0
+    },
+    {
+      "full_title": "chromium > tests/coupon.spec.ts > applies a coupon",
+      "test_file": "tests/coupon.spec.ts",
+      "tags": [
+        "project:chromium"
+      ],
+      "area": "pricing",
+      "status": "failed",
+      "duration_ms": 12,
+      "error_message": "expected 10 to be 9",
+      "error_stack": "at tests/coupon.spec.ts:4:2",
+      "retries": 0
+    },
+    {
+      "full_title": "chromium > tests/search.spec.ts > filters by size",
+      "test_file": "tests/search.spec.ts",
+      "tags": [
+        "project:chromium"
+      ],
+      "status": "flaky",
+      "duration_ms": 12,
+      "error_message": "expected 10 to be 9",
+      "error_stack": "at tests/coupon.spec.ts:4:2",
+      "retries": 1
+    },
+    {
+      "full_title": "chromium > tests/a.spec.ts > ships abroad",
+      "test_file": "tests/a.spec.ts",
+      "tags": [
+        "project:chromium",
+        "fixme",
+        "reason:waiting on rates"
+      ],
+      "status": "skipped",
+      "duration_ms": 12,
+      "retries": 0
+    }
+  ],
+  "collected": [
+    {
+      "full_title": "chromium > tests/a.spec.ts > checkout > buys a birdhouse",
+      "test_file": "tests/a.spec.ts",
+      "tags": [
+        "smoke",
+        "project:chromium"
+      ],
+      "features": [
+        "checkout"
+      ]
+    },
+    {
+      "full_title": "chromium > tests/coupon.spec.ts > applies a coupon",
+      "test_file": "tests/coupon.spec.ts",
+      "tags": [
+        "project:chromium"
+      ],
+      "area": "pricing"
+    },
+    {
+      "full_title": "chromium > tests/search.spec.ts > filters by size",
+      "test_file": "tests/search.spec.ts",
+      "tags": [
+        "project:chromium"
+      ]
+    },
+    {
+      "full_title": "chromium > tests/a.spec.ts > ships abroad",
+      "test_file": "tests/a.spec.ts",
+      "tags": [
+        "project:chromium",
+        "fixme",
+        "reason:waiting on rates"
+      ]
+    }
+  ]
+}

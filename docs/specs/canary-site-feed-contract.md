@@ -151,7 +151,8 @@ the document above is the executable fixture
 
 ## Fields
 
-Every top-level field is **required**.
+Every field in this table is **required**. The ones a feed may leave out are
+under [Optional fields](#optional-fields).
 
 | Field          | Type                    | Nullable | Notes                                                                                                                                                                                                                       |
 | -------------- | ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -168,6 +169,28 @@ Every nested record is validated against its own layer's schema and rules: a run
 inside `runs[]` is a full `canary.run/1` record, and errors name it by position
 (`runs[1].totals.total`, `assessments[0].verified`).
 
+### Optional fields
+
+**Absent and `null` both mean "not declared"**, so a feed without them is
+complete.
+
+| Field                   | Type                | Nullable | Notes                                                                                                                                                      |
+| ----------------------- | ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `suites[].level`        | string              | yes      | Non-empty when set. The declared level, used when the suite's run carries none.                                                                            |
+| `features`              | `{slug, name}[]`    | yes      | The declared feature list, so a page can show a feature that has no tests. Slugs are unique.                                                               |
+| `tag_groups`            | `{prefix, label}[]` | yes      | The tag prefixes to group tests by, e.g. `case` for `case:ABC-1`. Prefixes are unique; what one means belongs to the producer.                             |
+| `not_applicable`        | `{item, reason}[]`  | yes      | Reporting-standard items that do not apply to this project. `item` is one of the seven below; `reason` is required and non-blank, because a page shows it. |
+| `sample`                | boolean             | no       | `true` = the data is invented, and a page must say so. Absent = `false`.                                                                                   |
+| `register[].expires_on` | string              | yes      | `YYYY-MM-DD`: the day to revisit the quarantine, read as the end of that day in UTC. `null` = no date recorded, or one that could not be read.             |
+
+**The reporting standard** is the fixed list of what a project can report:
+`suites`, `level`, `features`, `collected`, `descriptions`, `quarantine` and
+`measures`. The `enum` in the schema (`$defs/standardItem`) is the one copy of
+it.
+
+The executable fixture that carries every optional field is
+[site.optional-fields.valid.json](../../agents/skills/test/fixtures/contracts/site.optional-fields.valid.json).
+
 ## Every scope is `{id, env}`
 
 Every `scope` in the feed, on `scopes[]`, `suites[]`, `runs[]`, `flaky[]`,
@@ -179,8 +202,9 @@ wrong tenant.
 ## The register
 
 A register row mirrors a `canary-katana` ledger row. Every field below is
-required; `cause` and `issue` are `string | null`, where the ledger writes an
-empty string. "Age" is not stored: a page derives it from `recorded_at`.
+required except `expires_on`; `cause` and `issue` are `string | null`, where the
+ledger writes an empty string. "Age" is not stored: a page derives it from
+`recorded_at`.
 
 **An unread ledger is marked, not inferred (#1199).** `register: []` alone
 cannot tell "the ledger was read and is empty" from "no ledger was read". When
@@ -201,6 +225,7 @@ empty; a reader shows "not assessed" with the reason when the marker is present.
 | `commit`      | `commit`       | Non-empty.                                                  |
 | `cause`       | `cause`        | Non-empty or `null`.                                        |
 | `issue`       | `issue`        | Non-empty or `null`.                                        |
+| `expiry`      | `expires_on`   | Optional. A real `YYYY-MM-DD` date, or `null`.              |
 | `author`      | not carried    | Refused if supplied (rule `register-no-author`).            |
 
 **A register row carries no author field.** The ledger records who made each
@@ -210,8 +235,8 @@ otherwise tolerated (D3), rule **`register-no-author`** refuses a `who` or
 the enforcement: the validator does not inspect free-text values, so a producer
 remains responsible for keeping personal identity out of every other field (a
 commit subject in `reason`, a `verified_by` on a nested assessment, which should
-name a role or handle, never an email address). The ledger's `marker` and
-`expiry` columns are not carried in v1.
+name a role or handle, never an email address). The ledger's `marker` column is
+not carried in v1. `canary-starling` does not fill `expires_on` yet.
 
 ## Conventions (frozen)
 
@@ -228,7 +253,10 @@ name a role or handle, never an email address). The ledger's `marker` and
 - **Rule `register-no-author`.** A register row carrying a `who` or `author` key
   is refused, whatever its value.
 - **Rule `real-dates`.** `generated_at` and every register row's `recorded_at`
-  name a real instant, as in the run contract.
+  name a real instant, as in the run contract. `expires_on` names a real day:
+  `2026-02-30` is refused.
+- **Rule `unique-keys`.** A `features[].slug` or `tag_groups[].prefix` is
+  declared once. The error names the repeat and where it was first declared.
 - **Rule `repo-relative`.** Every `flaky[].file` and `register[].file` is
   repo-relative, as in the run contract.
 

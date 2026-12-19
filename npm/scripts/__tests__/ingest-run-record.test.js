@@ -252,3 +252,72 @@ test("end to end: a real interruption is interrupted, an @interrupted-tagged pas
     ],
   );
 });
+
+// --- what the suite says it covers (#1151, qa-site-showcase phase 1) ----------
+
+test("crit 2: level, features and description reach the run file, which stays valid", async () => {
+  const dir = tmp();
+  const t = fakeTest({
+    title: "buys a birdhouse",
+    annotations: [
+      { type: "feature", description: "checkout" },
+      { type: "description", description: "Pays with a saved card." },
+    ],
+  });
+  await runReporter({ options: { ...scopeOpts(dir), level: "e2e" }, tests: [[t, fakeResult("passed")]] });
+  const doc = JSON.parse(fs.readFileSync(path.join(dir, "run.json"), "utf8"));
+  assert.deepEqual(await refusals(doc), []);
+  assert.equal(doc.run.level, "e2e");
+  assert.deepEqual(doc.results[0].features, ["checkout"]);
+  assert.equal(doc.results[0].description, "Pays with a saved card.");
+});
+
+test("crit 5: no features is no key, and [] stays []", () => {
+  const [silent, none] = record([row("a", "passed"), row("b", "passed", { features: [] })]).results;
+  assert.equal("features" in silent, false);
+  assert.deepEqual(none.features, []);
+});
+
+test("a suite that says nothing gets no new keys", () => {
+  const r = record([row("a", "passed")]);
+  assert.equal("level" in r.run, false);
+  assert.equal("description" in r.results[0], false);
+});
+
+test("a counts note is never a description", () => {
+  const annotations = [{ type: "counts", description: "312 tests: 312 passed" }];
+  assert.equal("description" in record([row("a", "passed", { annotations })]).results[0], false);
+});
+
+test("blank feature slugs never make the run file invalid", async () => {
+  const r = record([row("a", "passed", { features: [" ", "cart"] }), row("b", "passed", { features: [""] })]);
+  assert.deepEqual(await refusals(r), []);
+  assert.deepEqual(r.results[0].features, ["cart"]);
+  // Only a blank was given: that is no answer, not "covers no feature".
+  assert.equal("features" in r.results[1], false);
+});
+
+// A plain-JS config can hold a number; it must not cost the run file.
+for (const level of [" ", 3]) {
+  test(`level ${JSON.stringify(level)} is not written, and the file stays valid`, async () => {
+    const levelled = resolveConfig({ suite: "web", level }, {});
+    const payload = buildPayload([row("a", "passed")], levelled, T, CI_ENV, "passed");
+    const r = toRunRecord(payload, { scope: SCOPE, shard: null, env: CI_ENV, version: "9.0.0" });
+    assert.deepEqual(await refusals(r), []);
+    assert.equal("level" in r.run, false);
+  });
+}
+
+test("a feature annotation that is not text does not cost the run file", async () => {
+  const dir = tmp();
+  const bad = fakeTest({ title: "a", annotations: [{ type: "feature", description: 42 }] });
+  const good = fakeTest({ title: "b", annotations: [{ type: "feature", description: "cart" }] });
+  const { logs } = await runReporter({
+    options: scopeOpts(dir),
+    tests: [bad, good].map((t) => [t, fakeResult("passed")]),
+  });
+  const doc = JSON.parse(fs.readFileSync(path.join(dir, "run.json"), "utf8"));
+  assert.deepEqual(await refusals(doc), []);
+  assert.deepEqual(doc.results.map((r) => r.features), [undefined, ["cart"]]);
+  assert.match(logs.join("\n"), /features 1\/2/);
+});

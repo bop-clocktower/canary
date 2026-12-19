@@ -9,6 +9,7 @@
 
 import { isPlainObject } from './schema-check.mjs';
 import { TIMESTAMP_RE, isTimestamp, notRepoRelative } from './field-checks.mjs';
+import { showcaseErrors } from './site-rules.mjs';
 
 const COUNT_KEYS = [
   'passed',
@@ -254,5 +255,6 @@ export function crossFieldErrors(layer, doc) {
     ...nested(doc, 'assessments', ASSESSMENT_RULES),
     ...nested(doc, 'flaky', FLAKY_RULES),
     ...nested(doc, 'register', REGISTER_RULES),
+    ...showcaseErrors(doc),
   ];
 }

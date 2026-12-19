@@ -265,6 +265,12 @@ export function redactEntry(
     ...(r.error_stack !== undefined
       ? { error_stack: redactText(r.error_stack, env) }
       : {}),
+    ...(r.annotations && {
+      annotations: r.annotations.map((a) => ({
+        ...a,
+        description: redactText(a.description, env),
+      })),
+    }),
   };
 }
 

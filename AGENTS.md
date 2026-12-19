@@ -499,12 +499,14 @@ host Claude Code session via `/canary-write-test` — no API key required.
   `canary.assessment/1` and `canary.site/1` as JSON Schemas plus a
   zero-dependency validator, `validate.mjs <file> [--layer L] [--json]` (exit 0
   valid, 1 refused, 2 usage; its API lives in `document.mjs`). A producer
-  imports `field-checks.mjs` for the validator's own timestamp and repo-relative
-  checks rather than a weaker copy (#1225). The ingest reporter writes a
-  `canary.run/1` file when `runFile` is set, and `canary ci-ready --json` checks
-  carry `measure` for assessments. Specs in `docs/specs/canary-*-contract.md`;
-  [ADR 0035][adr-0035]. `canary.tool-review/1` (`canary-blackalice`'s report) is
-  a standalone contract outside the layer family: its schema sits in the same
+  imports `field-checks.mjs` for the validator's own timestamp, calendar-date
+  and repo-relative checks rather than a weaker copy (#1225). The ingest
+  reporter writes a `canary.run/1` file when `runFile` is set; its optional
+  `level`, `features` and `description` come from the suite, and absent means
+  "not reported" ([ADR 0052][adr-0052]). `canary ci-ready --json` checks carry
+  `measure` for assessments. Specs in `docs/specs/canary-*-contract.md`; [ADR
+  0035][adr-0035]. `canary.tool-review/1` (`canary-blackalice`'s report) is a
+  standalone contract outside the layer family: its schema sits in the same
   directory, and it is validated by its own API-only entry point,
   `tool-review.mjs` (`validateToolReview`, five named rules), never by
   `validate.mjs`, which refuses it with a pointer there ([ADR 0045][adr-0045]).
@@ -2077,3 +2079,4 @@ files, or `CHANGELOG.md` has no `## [Unreleased]` heading. The logic is in
 [adr-0035]:
   docs/knowledge/decisions/0035-versioned-two-layer-qa-data-contract.md
 [adr-0045]: docs/knowledge/decisions/0045-tool-review-ledger-first-contract.md
+[adr-0052]: docs/knowledge/decisions/0052-the-suite-says-what-it-covers.md

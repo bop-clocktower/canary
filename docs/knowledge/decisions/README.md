@@ -121,3 +121,4 @@ Not every PR needs an ADR. Day-to-day refactors and bug fixes don't.
 | [0049](0049-guardian-abstention-stays-green-and-loud.md)                   | The required guardian check stays green, and loud, when it abstains                   | accepted |
 | [0050](0050-sub-branding-adrs-parked-with-revival-trigger.md)              | Sub-branding ADRs 0027 and 0028 are parked until a revival trigger                    | accepted |
 | [0051](0051-shared-skill-escaping-helper.md)                               | One shared skill hardening module, held to `ts/src` by one corpus                     | accepted |
+| [0052](0052-the-suite-says-what-it-covers.md)                              | The suite says what it covers; silence and "none" stay different                      | accepted |
