@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "commit": "a7abee0d8ec994523faae70d945af81b30f1e81c",
+  "capturedAt": "2026-12-19T08:53:42.606Z",
+  "lockfiles": [
+    {
+      "path": "agents/skills/package-lock.json",
+      "status": "measured",
+      "dependencies": 163,
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0,
+        "info": 0,
+        "total": 0
+      }
+    },
+    {
+      "path": "npm/package-lock.json",
+      "status": "measured",
+      "dependencies": 112,
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0,
+        "info": 0,
+        "total": 0
+      }
+    },
+    {
+      "path": "ts/package-lock.json",
+      "status": "measured",
+      "dependencies": 361,
+      "vulnerabilities": {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0,
+        "info": 0,
+        "total": 0
+      }
+    }
+  ]
+}
