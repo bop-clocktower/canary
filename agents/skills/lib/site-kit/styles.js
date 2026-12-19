@@ -71,7 +71,7 @@ code { overflow-wrap: anywhere; font-family: var(--canary-mono); font-size: 0.85
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 section + section { margin-top: 20px; }
 .trend > li {
