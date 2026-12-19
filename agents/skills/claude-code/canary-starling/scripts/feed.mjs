@@ -6,8 +6,7 @@
 // reading the files is inputs.mjs's job.
 
 import { validateDocument } from '../../../lib/contracts/document.mjs';
-import { fillFeatures, parseConfig } from './config.mjs';
-import { readInputs, readJson } from './inputs.mjs';
+import { readInputs } from './inputs.mjs';
 import { flakyTests } from './flaky.mjs';
 import {
   ciReadyAssessments,
@@ -39,7 +38,7 @@ export function composeFeed({
     generated_at: now,
     scopes: uniqueScopes([{ scope: config.scope }, ...runs, ...assessments]),
     suites: config.suites,
-    runs: runs.map((r) => fillFeatures(r, config.featureMap)),
+    runs,
     flaky,
     assessments,
     register,
@@ -56,8 +55,8 @@ export function composeFeed({
  * @throws on an unreadable config, record, store or ci-ready report
  */
 export function gatherInputs(args, notes, now) {
-  const config = parseConfig(readJson(args.config, 'config'));
-  const input = readInputs(args, config.scope, notes);
+  const input = readInputs(args, notes);
+  const { config } = input;
   const ci = ciReadyAssessments(input.report, config.scope, {
     now,
     source: args.ciReady ?? null,

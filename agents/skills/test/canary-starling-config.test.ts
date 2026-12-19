@@ -122,7 +122,6 @@ describe('composeFeed with the showcase keys', () => {
     const { doc, errors } = compose({
       suites: [{ suite: 'ts-engine', level: 'unit' }],
       features: [{ slug: 'cart', name: 'Cart', owner: 'not carried' }],
-      featureMap: { '**': 'cart' },
       tagGroups: [{ prefix: 'case', label: 'Manual cases' }],
       notApplicable: [{ item: 'quarantine', reason: 'No skipped tests.' }],
     });
@@ -134,7 +133,6 @@ describe('composeFeed with the showcase keys', () => {
     });
     // Only the contract's fields reach a public feed.
     expect(doc.features).toEqual([{ slug: 'cart', name: 'Cart' }]);
-    expect(doc.runs[0].results![0].features).toEqual(['cart']);
   });
 
   it('writes null for a list nobody declared', () => {
