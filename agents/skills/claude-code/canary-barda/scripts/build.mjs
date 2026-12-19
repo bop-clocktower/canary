@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { page } from './page.mjs';
+import { page, panelsFor } from './page.mjs';
 
 const KIT_DIR = fileURLToPath(
   new URL('../../../lib/site-kit/', import.meta.url),
@@ -61,7 +61,11 @@ export function buildSite(doc, out, { title }) {
       JSON.stringify(doc) + '\n',
       'utf8',
     );
-    fs.writeFileSync(path.join(out, 'index.html'), page({ title }), 'utf8');
+    fs.writeFileSync(
+      path.join(out, 'index.html'),
+      page({ title, panels: panelsFor(doc) }),
+      'utf8',
+    );
   } catch (exc) {
     for (const p of ours) fs.rmSync(p, { recursive: true, force: true });
     throw exc;

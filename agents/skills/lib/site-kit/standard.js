@@ -5,7 +5,8 @@
 // total across items (ADR 0036). The keys are the contract's `standardItem`
 // enum, held equal by a test.
 
-import { logicalRuns, registerUnread, suiteKey, suiteRows } from './model.js';
+import { registerUnread } from './model.js';
+import { suitesOf } from './suites.js';
 
 /** Each item's label, and what is lost (or how to add it) while it is missing. */
 const ITEMS = {
@@ -99,8 +100,7 @@ const FOUND = {
     doc.suites?.length
       ? yes(`${doc.suites.length} declared`)
       : { state: 'not-reported', detail: null, why: missing },
-  level: (facts, missing) =>
-    perSuite(facts, (s) => s.latest?.level ?? s.level, missing),
+  level: (facts, missing) => perSuite(facts, (s) => s.level, missing),
   features: (facts, missing) =>
     perTest(facts, (t) => t.features !== undefined, missing),
   collected: (facts, missing) =>
@@ -125,18 +125,6 @@ const FOUND = {
   },
 };
 
-/** Every suite with its declared level and latest run, if it has either. */
-function suitesWith(doc) {
-  const bySuite = logicalRuns(doc.runs);
-  const declared = new Map(
-    (doc.suites ?? []).map((s) => [suiteKey(s.scope, s.suite), s.level]),
-  );
-  return [...suiteRows(doc, bySuite).keys()].map((key) => ({
-    level: declared.get(key),
-    latest: bySuite.get(key)?.[0],
-  }));
-}
-
 /**
  * Every standard item in order, judged from each suite's latest run:
  * `{item, label, state, detail, why}`. `state` is `reported`,
@@ -148,7 +136,7 @@ function suitesWith(doc) {
  * each its own feed to tell them apart.
  */
 export function standardItems(doc) {
-  const suites = suitesWith(doc);
+  const suites = suitesOf(doc);
   const latest = suites.flatMap((s) => (s.latest ? [s.latest] : []));
   const excused = new Map(
     (doc.not_applicable ?? []).map((n) => [n.item, n.reason]),

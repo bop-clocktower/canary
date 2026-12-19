@@ -4,17 +4,31 @@
 // kit/canary-site.js and kit/*.css from its own origin, so it runs under a
 // `script-src 'self'` CSP. The kit finds the feed through the meta tag.
 
-/** Must match the tags lib/site-kit/canary-site.js registers (tested). */
+/**
+ * Every panel, in the order of a reader's questions: what needs attention,
+ * what is tested, are the suites healthy, what is unreliable or switched off,
+ * and what this project reports. Must match the tags
+ * lib/site-kit/canary-site.js registers (tested).
+ */
 export const PANEL_TAGS = [
+  'canary-attention',
   'canary-summary',
+  'canary-feature-matrix',
+  'canary-tag-groups',
   'canary-pipeline-health',
   'canary-pass-rate',
   'canary-failures-by-area',
-  'canary-flaky',
   'canary-pillars',
+  'canary-flaky',
   'canary-register',
   'canary-reporting',
 ];
+
+/** A panel only a configured project can use is left off everyone else's page. */
+export const panelsFor = (doc) =>
+  PANEL_TAGS.filter(
+    (tag) => tag !== 'canary-tag-groups' || doc.tag_groups?.length > 0,
+  );
 
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -25,7 +39,8 @@ const FALLBACK =
   '<p>This panel did not load: kit/canary-site.js could not run. ' +
   'Serve this directory over http(s); a file:// page cannot load it.</p>';
 
-export function page({ title }) {
+/** Each panel's id is its tag, so the attention list can link to it. */
+export function page({ title, panels = PANEL_TAGS }) {
   const t = escape(title);
   return `<!doctype html>
 <html lang="en">
@@ -50,7 +65,7 @@ export function page({ title }) {
         <h1>${t}</h1>
         <p>Test health across every declared suite, from the canary.site/1 feed.</p>
       </div>
-${PANEL_TAGS.map((tag) => `      <${tag}>${FALLBACK}</${tag}>`).join('\n')}
+${panels.map((tag) => `      <${tag} id="${tag}">${FALLBACK}</${tag}>`).join('\n')}
     </main>
   </body>
 </html>

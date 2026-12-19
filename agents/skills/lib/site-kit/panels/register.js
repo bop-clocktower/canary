@@ -6,7 +6,8 @@
 // panel says "not assessed" with its reason instead (#1199).
 
 import { CanaryPanel, el } from '../panel.js';
-import { ageDays, registerUnread } from '../model.js';
+import { limited, rowsList } from '../lists.js';
+import { ageDays, isExpired, registerUnread } from '../model.js';
 
 /** The row's age as text; a date the reader's clock cannot age says why. */
 function age(r, now) {
@@ -26,16 +27,25 @@ const sortKey = (r) => {
 
 function row(r, now) {
   const extra = [r.cause, r.issue].filter(Boolean).join(' · ');
+  const expired = isExpired(r, now);
   return el(
     'li',
     {},
-    el('strong', {}, r.title),
+    el(
+      'strong',
+      {},
+      r.title,
+      expired ? ' ' : null,
+      expired
+        ? el('span', { class: 'pill', 'data-state': 'degraded' }, 'expired')
+        : null,
+    ),
     ' ',
     el('code', {}, r.file),
     el(
       'span',
       { class: 'muted' },
-      ` · ${r.kind} · ${r.reason} · ${age(r, now)}${extra ? ` · ${extra}` : ''}`,
+      ` · ${r.kind} · ${r.reason} · ${age(r, now)}${extra ? ` · ${extra}` : ''}${r.expires_on ? ` · revisit by ${r.expires_on}` : ''}`,
     ),
   );
 }
@@ -59,7 +69,11 @@ export class Register extends CanaryPanel {
     const rows = [...doc.register].sort((a, b) => sortKey(a) - sortKey(b));
     const skewed = rows.filter((r) => unageable(r, now)).length;
     return {
-      nodes: [el('ul', { class: 'rows' }, ...rows.map((r) => row(r, now)))],
+      nodes: limited(
+        rows.map((r) => row(r, now)),
+        'tests',
+        rowsList,
+      ),
       abstentions: skewed
         ? [
             `${skewed} row(s) have a date this page cannot age (clock skew or no real date).`,

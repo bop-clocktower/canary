@@ -12,11 +12,22 @@ requires: [node>=20]
 
 # Canary Barda
 
-`canary-starling` writes the feed; `canary-barda` turns it into a page. The page
-shows eight panels — a summary row of counts, pipeline health, pass rate,
-failures by area, flaky tests, pillars, the skipped/removed register, and what
-the project reports — and every one of them says what it could not show instead
-of rendering an empty "all clear".
+`canary-starling` writes the feed; `canary-barda` turns it into a page. The
+panels follow a reader's questions:
+
+| Question                            | Panels                                                |
+| ----------------------------------- | ----------------------------------------------------- |
+| What needs attention?               | needs attention, summary                              |
+| What is tested?                     | features tested by level, tests by tag                |
+| Are the suites healthy?             | pipeline health, pass rate, failures by area, pillars |
+| What is unreliable or switched off? | flaky tests, skipped and removed tests                |
+| What does this project report?      | the reporting standard                                |
+
+Every panel says what it could not show instead of rendering an empty "all
+clear". A suite whose latest run is dark, cancelled or missing shards adds
+nothing to the feature and tag counts, and is named. "Tests by tag" is on the
+page only when the project configures `tagGroups`. Lists show ten rows, then a
+control with the full count.
 
 ## What this is not
 
@@ -50,7 +61,7 @@ canary skills run canary-barda -- --help
 site-out/
   index.html      every panel, no inline script or style
   site.json       the feed, as validated
-  kit/            canary-site.js, model.js, standard.js, panel.js, panels/, tokens.css, page.css, mark.svg
+  kit/            canary-site.js, panels/ and the modules they share, tokens.css, page.css, mark.svg
 ```
 
 Serve the directory from any static host. `index.html` declares the feed with
