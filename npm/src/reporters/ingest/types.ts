@@ -18,8 +18,9 @@ export interface ResultEntry {
   /** Dashboard feature slugs; absent = the suite said nothing (see `resolveFeatures`). */
   features?: string[];
   /**
-   * Notes sent as TestTracker `annotations`. Set only on the JUnit path, from
-   * a rolled-up testcase's count properties (#1864); absent = none sent.
+   * Notes sent as TestTracker `annotations`: a `description` from Playwright
+   * (#1151), or `counts` from a rolled-up JUnit testcase (#1864). Absent = none
+   * sent.
    */
   annotations?: { type: string; description: string }[];
 }

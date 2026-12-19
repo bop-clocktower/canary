@@ -1,4 +1,5 @@
 import { mergeCatalogEntry, resolveFeatures } from "./ingest/entry/features.js";
+import { descriptionNote } from "./ingest/entry/reporting.js";
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } from "@playwright/test/reporter";
 import { envVar, resolveConfig, resolveArea, shouldPush } from "./ingest/config.js";
 import { runTiming, buildPayload, fitPayload, resolveTestStatus, errorField, MAX_ERROR_MESSAGE, MAX_ERROR_STACK, mapStatus, runStatus, dedupeByFullTitle } from "./ingest/payload.js";
@@ -251,6 +252,7 @@ function resultEntry(
   const firstError = prior?.error_message ?? attempt.message;
   return {
     ...described,
+    ...descriptionNote(test.annotations),
     tags: [...described.tags, ...statusTags(interrupted, unexpectedPass, prior)],
     status: resolveTestStatus(test.outcome(), result.status),
     // The ingest schema requires a non-negative integer: a float or the -1
