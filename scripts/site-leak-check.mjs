@@ -18,13 +18,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-import { isMain } from './lib/is-main.mjs';
-
-const SCANNER = fileURLToPath(
-  new URL('check_removed_symbols.mjs', import.meta.url),
-);
+const SCANNER = join(import.meta.dirname, 'check_removed_symbols.mjs');
 /** Types the scanner reads. Any other file is copied as `.txt`, which it does. */
 const READ_AS_IS = new Set(['.html', '.js', '.json', '.md', '.svg', '.txt']);
 const ABSTAINED = 3;
@@ -102,4 +97,4 @@ function main([site, ...rest]) {
   return code;
 }
 
-if (isMain(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+process.exitCode = main(process.argv.slice(2));

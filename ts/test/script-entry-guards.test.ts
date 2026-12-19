@@ -89,6 +89,8 @@ const NOT_ENTRY_GUARDED: Record<string, string> = {
   'scripts/roadmap_comment_guard.mjs':
     'runs unconditionally; import.meta finds root',
   'scripts/route-queue.mjs': 'runs unconditionally; import.meta finds roadmap',
+  'scripts/site-leak-check.mjs':
+    'runs unconditionally; import.meta finds the scanner',
   'npm/scripts/engine-runner.mjs':
     'never runs; exports the generated runner as a string',
 };
@@ -148,7 +150,6 @@ const CASES: Record<string, Case> = {
     output: /0 fired of \d+ expected/,
   },
   'scripts/schedule-staleness.mjs': usage,
-  'scripts/site-leak-check.mjs': usage,
   'scripts/source-visibility.mjs': {
     args: ['--print-skip-dirs'],
     status: 0,
