@@ -4,7 +4,18 @@
 // names its key; the reporter only warns. Only the contract's fields are
 // carried from a declared row: the feed is public, the config may not be.
 
+import fs from 'node:fs';
+
 import { globToRegExp, isUnsupportedGlob } from '../../../lib/globs.mjs';
+
+/** @throws naming the file, on one that is unreadable or not JSON */
+export function readJson(file, what) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (exc) {
+    throw new Error(`cannot read ${what} ${file}: ${exc.message}`);
+  }
+}
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0;
 
@@ -75,6 +86,9 @@ export function parseConfig(raw) {
     notApplicable: parseRows(raw, 'notApplicable', ['item', 'reason']),
   };
 }
+
+/** @throws on an unreadable or invalid config file */
+export const readConfig = (file) => parseConfig(readJson(file, 'config'));
 
 /**
  * `run` with features from the first matching glob, only on results that have
