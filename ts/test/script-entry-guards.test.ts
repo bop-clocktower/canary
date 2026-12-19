@@ -148,6 +148,7 @@ const CASES: Record<string, Case> = {
     output: /0 fired of \d+ expected/,
   },
   'scripts/schedule-staleness.mjs': usage,
+  'scripts/site-leak-check.mjs': usage,
   'scripts/source-visibility.mjs': {
     args: ['--print-skip-dirs'],
     status: 0,

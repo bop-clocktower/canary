@@ -77,6 +77,23 @@ Feed paths are relative to the list. One invalid feed builds nothing, and the
 error names it. The sites share no data, but anyone who can open the front page
 can open all of them: do not put two clients in one build.
 
+## Canary's own site
+
+[`site-deploy.yml`](../../.github/workflows/site-deploy.yml) builds canary's
+results and the demo every day and publishes them. It also runs on demand, and
+never on a pull request. Three settings turn it on: the repository secrets
+`VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Without them it builds
+the site, keeps it as the `qa-site` artifact, says NOT DEPLOYED and fails.
+
+A failing suite is published as failing. A feed with no runs is not published,
+and neither is a site that the leak check did not pass.
+
+To copy the pattern:
+[`node-junit-reporter.mjs`](../../scripts/node-junit-reporter.mjs) gives a
+`node --test` suite the file names a feed needs, and
+[`site-leak-check.mjs`](../../scripts/site-leak-check.mjs) is the check before
+publishing.
+
 ## What the page will not do
 
 - **Give a score.** It lists reasons (ADR 0036).

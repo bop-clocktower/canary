@@ -12,7 +12,7 @@
  */
 
 import { accessSync, constants, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
@@ -39,7 +39,7 @@ function skillDirs(): string[] {
   return found;
 }
 
-/** `[skillDir, absolute cli path]` for every skill declaring a `cli:`. */
+/** `[skill dir under agents/skills, absolute cli path]` for every skill declaring a `cli:`. */
 function skillsWithCli(): [string, string][] {
   const rows: [string, string][] = [];
   for (const dir of skillDirs()) {
@@ -50,7 +50,7 @@ function skillsWithCli(): [string, string][] {
       continue; // not a skill directory
     }
     const cli = declaredCli(body);
-    if (cli !== null) rows.push([dir, join(dir, cli)]);
+    if (cli !== null) rows.push([relative(SKILLS_ROOT, dir), join(dir, cli)]);
   }
   return rows;
 }

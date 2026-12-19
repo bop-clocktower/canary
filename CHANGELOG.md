@@ -52,6 +52,10 @@ under the project's former name) are documented in the
   an invented shop that shows every state a panel can. New guide:
   `docs/wiki/QA-Site.md`.
 
+- **A daily workflow publishes canary's own QA site (#1151).**
+  `site-deploy.yml` runs canary's suites, builds its site beside the demo shop,
+  checks the output for leaks and deploys it. It fails, and says NOT DEPLOYED,
+  until the `VERCEL_*` secrets are set.
 - **The QA site answers "what should I worry about?" and "which features are
   tested, and at what level?" (#1151).** `<canary-attention>` lists failing,
   dark, missing and partial suites, degraded measures, expired quarantines and
