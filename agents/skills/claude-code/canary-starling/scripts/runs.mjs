@@ -28,8 +28,8 @@ function toTags(tags) {
   if (!Array.isArray(tags)) return [];
   const named = tags
     .filter((t) => typeof t === 'string')
-    .map((t) => t.trim().replace(/^@/, ''));
-  return [...new Set(named.filter((t) => t && !/^reason:/i.test(t)))];
+    .map((t) => t.replace(/^[@\s]+/, '').trim());
+  return [...new Set(named.filter((t) => t && !/^reason\s*:/i.test(t)))];
 }
 
 function toResult(t) {

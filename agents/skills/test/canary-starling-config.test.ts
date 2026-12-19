@@ -227,7 +227,14 @@ describe('history tags (criterion 8)', () => {
 
   it('never carries a free-text reason, which the store does not redact', () => {
     expect(
-      tagsOf(['reason:see token=planted-credential', '@Reason: x', 'smoke']),
+      tagsOf([
+        'reason:see token=planted-credential',
+        '@Reason: x',
+        '@@reason:x',
+        '@ reason:x',
+        ' @ @reason : x',
+        'smoke',
+      ]),
     ).toEqual(['smoke']);
   });
 });

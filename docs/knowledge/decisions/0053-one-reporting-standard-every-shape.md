@@ -1,7 +1,6 @@
 ---
 number: 0053
-title:
-  One reporting standard, and every panel tested against every project shape
+title: One reporting standard, every panel tested against every shape
 date: 2026-12-19
 status: accepted
 tier: medium

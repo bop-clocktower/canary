@@ -54,14 +54,48 @@ const daily = (count, now, results, run) =>
     });
   });
 
-function full(scope, now) {
-  const features = ['cart', 'search'];
-  const say = (what) => (i) => ({
-    features: [features[i % 2]],
-    description: `Checks ${what} rule ${i + 1}.`,
-    area: features[i % 2],
+/** Everything `full` declares beside its runs. */
+const fullSite = (scope, now) => ({
+  suites: ['units', 'services', 'browser'].map((suite) => ({ scope, suite })),
+  features: [
+    { slug: 'cart', name: 'Cart' },
+    { slug: 'search', name: 'Search' },
+    { slug: 'returns', name: 'Returns' },
+  ],
+  tag_groups: [{ prefix: 'case', label: 'Manual cases' }],
+  assessments: [
+    makeMeasure(scope, now, 'flakiness', { status: 'healthy', value: 0.01 }),
+    makeMeasure(scope, now, 'coverage-depth', {
+      status: 'degraded',
+      value: 0.61,
+    }),
+  ],
+  register: [
+    makeQuarantine(scope, now - 40 * DAY, {
+      title: 'units retired case',
+      file: 'tests/units/9.spec.ts',
+      expires_on: day(now, -3),
+    }),
+    makeQuarantine(scope, now - 2 * DAY, {
+      title: 'browser slow case',
+      file: 'tests/browser/9.spec.ts',
+      expires_on: day(now, 30),
+    }),
+  ],
+});
+
+/** A test of `full`, which says everything the standard asks for. */
+const complete = (suite, i) => {
+  const feature = i % 2 ? 'search' : 'cart';
+  return {
+    features: [feature],
+    description: `Checks ${suite} rule ${i + 1}.`,
+    area: feature,
     tags: i === 0 ? ['case:ABC-1'] : [],
-  });
+  };
+};
+
+function full(scope, now) {
   /** @type {(name: string, level: string, count: number, extra?: (i: number, age: number) => object) => any[]} */
   const suite = (name, level, count, extra = () => ({})) =>
     daily(
@@ -69,56 +103,21 @@ function full(scope, now) {
       now,
       (age) =>
         tests(count, name, 'spec.ts', (i) => ({
-          ...say(name)(i),
+          ...complete(name, i),
           ...extra(i, age),
         })),
       { scope, suite: name, level, collects: true },
     );
-  return {
-    runs: [
-      ...suite('units', 'unit', 40),
-      ...suite('services', 'integration', 12, (i, age) =>
-        i === 1 && age === 0 ? { status: 'failed' } : {},
-      ),
-      ...suite('browser', 'e2e', 8, (i, age) =>
-        i === 2 && age < 2 ? { status: 'flaky' } : {},
-      ),
-    ],
-    site: {
-      suites: ['units', 'services', 'browser'].map((s) => ({
-        scope,
-        suite: s,
-      })),
-      features: [
-        { slug: 'cart', name: 'Cart' },
-        { slug: 'search', name: 'Search' },
-        { slug: 'returns', name: 'Returns' },
-      ],
-      tag_groups: [{ prefix: 'case', label: 'Manual cases' }],
-      assessments: [
-        makeMeasure(scope, now, 'flakiness', {
-          status: 'healthy',
-          value: 0.01,
-        }),
-        makeMeasure(scope, now, 'coverage-depth', {
-          status: 'degraded',
-          value: 0.61,
-        }),
-      ],
-      register: [
-        makeQuarantine(scope, now - 40 * DAY, {
-          title: 'units retired case',
-          file: 'tests/units/9.spec.ts',
-          expires_on: day(now, -3),
-        }),
-        makeQuarantine(scope, now - 2 * DAY, {
-          title: 'browser slow case',
-          file: 'tests/browser/9.spec.ts',
-          expires_on: day(now, 30),
-        }),
-      ],
-    },
-  };
+  const runs = [
+    ...suite('units', 'unit', 40),
+    ...suite('services', 'integration', 12, (i, age) =>
+      i === 1 && age === 0 ? { status: 'failed' } : {},
+    ),
+    ...suite('browser', 'e2e', 8, (i, age) =>
+      i === 2 && age < 2 ? { status: 'flaky' } : {},
+    ),
+  ];
+  return { runs, site: fullSite(scope, now) };
 }
 
 function unitOnly(scope, now) {
