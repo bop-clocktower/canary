@@ -55,7 +55,7 @@ th:not(:first-child), td:not(:first-child) { text-align: right; }
 tbody tr:last-child > * { border-bottom: 0; }
 tbody th { font-size: inherit; letter-spacing: 0; text-transform: none; color: inherit; background: none; }
 .facts tr > :not(:first-child) { text-align: left; }
-code { font-family: var(--canary-mono); font-size: 0.85em; color: var(--canary-muted); }
+code { overflow-wrap: anywhere; font-family: var(--canary-mono); font-size: 0.85em; color: var(--canary-muted); }
 .muted { color: var(--canary-muted); }
 .num { font-variant-numeric: tabular-nums; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--canary-space-2); }

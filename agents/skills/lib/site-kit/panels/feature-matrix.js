@@ -17,6 +17,8 @@ const UNSPECIFIED = 'Unspecified';
 /** Known levels in their usual order, then the rest alphabetically. */
 function byLevel(a, b) {
   const at = (l) => (LEVELS.includes(l) ? LEVELS.indexOf(l) : LEVELS.length);
+  // null, a suite that gives no level, is last of all.
+  if (a === null || b === null) return Number(a === null) - Number(b === null);
   return at(a) - at(b) || a.localeCompare(b);
 }
 
@@ -46,12 +48,11 @@ function collect(doc, suites) {
   const count = { tests: 0, mapped: 0, none: 0, unmapped: 0 };
   for (const { level, latest } of suites)
     for (const test of latest.results) {
-      const column = level ?? UNSPECIFIED;
       const kind = kindOf(test);
       count.tests += 1;
       count[kind] += 1;
-      if (kind === 'unmapped') addTo(unmapped.cells, column, test);
-      else fileUnder(rows, test, column, declared);
+      if (kind === 'unmapped') addTo(unmapped.cells, level, test);
+      else fileUnder(rows, test, level, declared);
     }
   return { rows: [...rows.values()], unmapped, count };
 }
@@ -117,13 +118,14 @@ export class FeatureMatrix extends CanaryPanel {
           ...notes,
         ],
       };
-    const levels = [...new Set(suites.map((s) => s.level ?? UNSPECIFIED))].sort(
-      byLevel,
-    );
+    // Every test says it covers nothing: an answer, with no row to draw.
+    if (rows.length === 0 && count.unmapped === 0)
+      return { nodes: [caption(count)], abstentions: notes };
+    const levels = [...new Set(suites.map((s) => s.level))].sort(byLevel);
     const draw = (some, extra = []) =>
       table(
         this.heading,
-        ['Feature', ...levels, 'Levels'],
+        ['Feature', ...levels.map((l) => l ?? UNSPECIFIED), 'Levels'],
         [
           ...some.map((r) =>
             rowNode(r, levels, `${covered(r)} of ${levels.length}`),

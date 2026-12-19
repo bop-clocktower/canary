@@ -1,9 +1,9 @@
 // suites -- each suite, its latest run, and whether that run counts (#1151).
 //
-// Every panel that counts tests asks `judge` first, so a suite that is dark,
-// cancelled or missing shards is left out everywhere, and named, rather than
-// left out of one number and folded into the next (S5). Old green is not
-// current green.
+// The panels that count tests by feature or tag ask `countable`, and summary
+// and attention ask `notCounted`, so a suite that is dark, cancelled or missing
+// shards is left out of all of them and named, rather than left out of one
+// number and folded into the next (S5). Old green is not current green.
 
 import {
   ABSENT,

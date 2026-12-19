@@ -87,7 +87,7 @@ describe('<canary-attention> (criterion 10)', () => {
       'flaky',
     ]);
     const text = items(root).map((i) => i.textContent);
-    expect(text[0]).toContain('red: latest run failed, 2 of 3 tests');
+    expect(text[0]).toBe('canary/ci · red: latest run failed, 2 of 3 tests');
     expect(text[3]).toContain('dark, last run 12d ago');
     expect(text.slice(4, 6).join()).toMatch(/cancelled.*1 of 3 shards/);
     expect(text[6]).toContain(`late: quarantine expired on ${day(-1)}`);
@@ -129,6 +129,73 @@ describe('<canary-attention> (criterion 10)', () => {
   });
 });
 
+const OTHER = { id: 'other', env: 'ci' };
+const text = (over: object, now = NOW) =>
+  items(mount(Attention, siteFeed(over as any), now)).map((i) => i.textContent);
+
+describe('<canary-attention> never calls a problem clear', () => {
+  it('lists failed tests inside a run that reported passed', () => {
+    const runs = [runRecord({ status: 'passed', results: failed })];
+    expect(text({ runs })[0]).toContain(
+      'latest run reported passed, but 2 of 3 tests failed',
+    );
+  });
+
+  it('lists a flaky test whose suite has no run', () => {
+    const feed = { runs: [passing], flaky: [flakyRow('retired', 'a')] };
+    expect(text(feed).join()).toMatch(/retired: 1 flaky test/);
+  });
+
+  it('says a partial run failed even when no test is marked failed', () => {
+    const shard = { index: 1, total: 2 };
+    const runs = [
+      runRecord({
+        id: 'x-s1of2',
+        shard,
+        status: 'failed',
+        results: [result()],
+      }),
+    ];
+    expect(text({ runs })[0]).toContain(
+      '1 of 2 shards reported, and it failed with no failing test recorded',
+    );
+  });
+
+  it.each([
+    ['2026-13-99T99:99:99Z', 'no real finish time'],
+    [iso(NOW + 3 * DAY), 'dated in the future'],
+  ])('lists a latest run finished at %s', (finished, why) => {
+    const good = runRecord({ results: [result()] });
+    const root = mount(
+      Attention,
+      siteFeed({
+        runs: [{ ...good, run: { ...good.run, finished_at: finished } }],
+      }),
+    );
+    expect(kinds(root)).toEqual(['dark']);
+    expect(root.textContent).toContain(why);
+  });
+
+  it('tells two scopes with the same names apart', () => {
+    const row = (scope: object) => ({ ...flakyRow('good', 'a'), scope });
+    const found = text({
+      runs: [passing, { ...passing, scope: OTHER }],
+      flaky: [row(SCOPE), row(OTHER), row({ ...SCOPE, env: 'night' })],
+      assessments: [SCOPE, OTHER].map((scope) => ({
+        ...assessment({ metric: 'm', status: 'critical' }),
+        scope,
+      })),
+      register: [SCOPE, OTHER].map((scope) => ({
+        ...registerRow({ title: 't', expires_on: day(-1) }),
+        scope,
+      })),
+    });
+    expect(found).toHaveLength(7);
+    expect(new Set(found).size).toBe(7);
+    expect(found.filter((t) => t!.includes('1 flaky test'))).toHaveLength(3);
+  });
+});
+
 describe('<canary-attention> links', () => {
   const links = (root: ShadowRoot) =>
     [...root.querySelectorAll('a')].map((a) => a.getAttribute('href'));
@@ -139,6 +206,33 @@ describe('<canary-attention> links', () => {
       CI,
       '#canary-flaky',
       '#canary-flaky',
+    ]);
+  });
+
+  it('links a sharded run to the shard that failed, and a partial run to CI', () => {
+    const shard = (
+      index: number,
+      status: 'passed' | 'failed',
+      url: string,
+      total = 2,
+    ) =>
+      withCi(
+        runRecord({
+          id: `x-s${index}of${total}`,
+          shard: { index, total },
+          status,
+          results: status === 'failed' ? failed : [result()],
+        }),
+        url,
+      );
+    const runs = [
+      shard(1, 'passed', `${CI}/ok`),
+      shard(2, 'failed', `${CI}/bad`),
+    ];
+    expect(links(mount(Attention, siteFeed({ runs })))).toEqual([`${CI}/bad`]);
+    const part = [shard(1, 'passed', `${CI}/part`, 3)];
+    expect(links(mount(Attention, siteFeed({ runs: part })))).toEqual([
+      `${CI}/part`,
     ]);
   });
 
@@ -167,7 +261,7 @@ describe('<canary-attention> with nothing to list (criterion 11)', () => {
     expect(root.textContent).toContain(
       'Nothing needs attention in 1 suite(s) measured.',
     );
-    expect(live(root)).toBe('1 measure(s) were not assessed.');
+    expect(live(root)).toContain('1 measure(s) were not assessed.');
   });
 
   it.each([
@@ -194,7 +288,39 @@ describe('<canary-attention> with nothing to list (criterion 11)', () => {
       Attention,
       siteFeed({ runs: [passing], assessments: [unread] }),
     );
-    expect(live(root)).toBe('No quarantine ledger was read.');
+    expect(live(root)).toContain('No quarantine ledger was read.');
+    expect(live(root)).not.toContain('were not assessed');
+    // Rows in the register mean a ledger was read after all.
+    const rows = siteFeed({
+      runs: [passing],
+      assessments: [unread],
+      register: [registerRow()],
+    });
+    expect(live(mount(Attention, rows))).not.toContain('No quarantine ledger');
+    // Only its register marker is the ledger; another measure is a measure.
+    const other = { ...unread, metric: 'deleted-tests' };
+    expect(
+      live(
+        mount(Attention, siteFeed({ runs: [passing], assessments: [other] })),
+      ),
+    ).toContain('1 measure(s) were not assessed.');
+  });
+
+  it('says which of its questions the feed gave no answer to', () => {
+    const bare = siteFeed({
+      runs: [{ ...passing, results: null }],
+      suites: null,
+    });
+    const said = live(mount(Attention, bare));
+    expect(said).toContain('No expected suites are declared');
+    expect(said).toContain('flakiness was not measured');
+    expect(said).toContain('No quality measures are in the feed.');
+    const full = siteFeed({
+      runs: [passing],
+      suites: [{ scope: SCOPE, suite: 'good' }],
+      assessments: [assessment()],
+    });
+    expect(live(mount(Attention, full))).toBe('');
   });
 
   it('names how many suites have no run that counts', () => {
@@ -203,6 +329,8 @@ describe('<canary-attention> with nothing to list (criterion 11)', () => {
       totals: { passed: 0, total: 0 },
     });
     const root = mount(Attention, siteFeed({ runs: [passing, none] }));
-    expect(live(root)).toContain('1 of 2 suites have no run that counts.');
+    expect(live(root)).toMatch(
+      /1 of 2 suites have no run that counts\. .*none: no tests counted\./,
+    );
   });
 });

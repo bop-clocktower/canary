@@ -22,6 +22,16 @@ worry about, and which features are tested at what level.
 | P7  | The failures panel lists the failed tests under the area table. It had no test rows for a description to appear on.                                               |
 | P8  | Styles moved out of `panel.js` into `styles.js`, to stay under the file-length limit.                                                                             |
 
+After review:
+
+- A run that reports `passed` over failed tests is listed as failed. The
+  contract does not tie a run's status to its totals.
+- The panel says which of its questions the feed gave no answer to: no declared
+  suites, no per-test results, no quality measures. Without that, a minimal
+  project's page read as "nothing needs attention".
+- Every item carries its scope, and a sharded run links to the shard that
+  failed.
+
 ## Tasks
 
 1. `suites.js`, `lists.js`, `tally.js`; existing panels moved onto them.

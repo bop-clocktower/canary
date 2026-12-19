@@ -5,7 +5,7 @@
 
 import { CanaryPanel, el } from '../panel.js';
 import { limited, rowsList, table } from '../lists.js';
-import { logicalRuns } from '../model.js';
+import { ago, logicalRuns, scopeLabel } from '../model.js';
 
 const FAILED = ['failed', 'timed_out'];
 const NOT_RUN = ['skipped', 'interrupted'];
@@ -63,7 +63,7 @@ function tableOf(areas) {
 }
 
 /** The failed tests themselves, with what each one checks when it says. */
-function failedTests(latest, quarantined) {
+function failedTests(latest, quarantined, now) {
   const items = latest.flatMap((run) =>
     run.results
       .filter((t) => bucketOf(t, run.scope, quarantined) === 'failed')
@@ -74,7 +74,11 @@ function failedTests(latest, quarantined) {
           el('strong', {}, t.title),
           ' ',
           el('code', {}, t.file),
-          el('span', { class: 'muted' }, ` · ${run.suite}`),
+          el(
+            'span',
+            { class: 'muted' },
+            ` · ${scopeLabel(run.scope)} · ${run.suite} · ${ago(run.finished, now)}`,
+          ),
           t.description ? el('p', { class: 'about' }, t.description) : null,
         ),
       ),
@@ -111,7 +115,7 @@ export class FailuresByArea extends CanaryPanel {
     );
     const areas = tally(carried, quarantined);
     const nodes = areas.size
-      ? [...tableOf(areas), ...failedTests(carried, quarantined)]
+      ? [...tableOf(areas), ...failedTests(carried, quarantined, this.now())]
       : [
           el(
             'p',

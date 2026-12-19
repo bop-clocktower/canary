@@ -51,6 +51,13 @@ function shardsOf(records) {
   return { reported, total: shard.total };
 }
 
+/** The CI page worth opening: a failed shard's, else a cancelled one's, else any. */
+function ciUrlOf(records) {
+  const linked = records.filter((r) => r.run.ci_url);
+  const worstOf = worst(linked.map((r) => r.run.status));
+  return linked.find((r) => r.run.status === worstOf)?.run.ci_url ?? null;
+}
+
 function merge(records) {
   const lists = records.map((r) => r.results);
   const shards = shardsOf(records);
@@ -70,7 +77,7 @@ function merge(records) {
     results: lists.includes(null) ? null : lists.flat(),
     // What the shards that do carry results say, for counting who reports what.
     carried: lists.filter((l) => l !== null).flat(),
-    ciUrl: records.find((r) => r.run.ci_url)?.run.ci_url ?? null,
+    ciUrl: ciUrlOf(records),
     level: records.find((r) => r.run.level)?.run.level ?? null,
     // True when every shard in the feed sent its test list. A run that is
     // `incomplete` lacks whole shards, so check that too.

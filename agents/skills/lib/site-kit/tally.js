@@ -3,7 +3,7 @@
 // The pass-rate rule, per test: a recovered flake is a pass, and a skipped or
 // interrupted test did not run, so it is neither for nor against.
 
-import { ABSENT, ago } from './model.js';
+import { ABSENT, ago, suiteKey } from './model.js';
 
 const PASSED = ['passed', 'flaky'];
 const NOT_RUN = ['skipped', 'interrupted'];
@@ -38,26 +38,26 @@ const keysOf = (prefix, test) =>
     test.tags
       .filter((t) => t.startsWith(`${prefix}:`))
       .map((t) => t.slice(prefix.length + 1))
-      .filter(Boolean),
+      .filter((key) => key.trim() !== ''),
   );
 
 /** `{key, cell, suites, last}` per tag key seen in the suites' latest runs. */
 export function byTag(prefix, suites, now) {
   const cells = new Map();
   const seen = new Map();
-  for (const { name, latest } of suites)
+  for (const { scope, suite, latest } of suites)
     for (const test of latest.results)
       for (const key of keysOf(prefix, test)) {
         addTo(cells, key, test);
-        const at = seen.get(key) ?? { names: new Set(), last: 0 };
-        at.names.add(name);
+        const at = seen.get(key) ?? { suites: new Set(), last: 0 };
+        at.suites.add(suiteKey(scope, suite));
         at.last = Math.max(at.last, latest.finished);
         seen.set(key, at);
       }
-  return [...seen].map(([key, { names, last }]) => ({
+  return [...seen].map(([key, at]) => ({
     key,
     cell: cells.get(key),
-    suites: names.size,
-    last: ago(last, now),
+    suites: at.suites.size,
+    last: ago(at.last, now),
   }));
 }

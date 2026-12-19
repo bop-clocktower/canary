@@ -55,7 +55,7 @@ export class TagGroups extends CanaryPanel {
               some.map((g) => row(g)),
             ),
           )
-        : [el('p', {}, `No test in a latest run is tagged ${prefix}:….`)];
+        : [el('p', {}, `No test in a counted run is tagged ${prefix}:….`)];
       return el('section', {}, el('h3', {}, label), ...body);
     };
     return {

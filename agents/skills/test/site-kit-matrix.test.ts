@@ -89,6 +89,51 @@ describe('<canary-feature-matrix>', () => {
     expect(root.textContent).not.toContain('not declared');
   });
 
+  it("lets the run's level win over the declared one", () => {
+    const root = matrix({
+      suites: [{ scope: SCOPE, suite: 'a', level: 'contract' }],
+      runs: [run('a', 'e2e', [of(['x'])])],
+    });
+    expect(grid(root)[0]).toEqual(['Feature', 'e2e', 'Levels']);
+  });
+
+  it('counts an interrupted test neither way', () => {
+    const tests = [of(['x']), of(['x'], 'interrupted')];
+    expect(grid(matrix({ runs: [run('a', 'unit', tests)] }))[1]).toEqual([
+      'x',
+      '1/1 ✓',
+      '1 of 1',
+    ]);
+  });
+
+  it('takes "covers no feature" as an answer, and draws no empty table', () => {
+    const root = matrix({ runs: [run('a', 'unit', [of([])])] });
+    expect(root.textContent).toContain('1 marked as covering no feature');
+    expect(live(root)).toBe('');
+    expect(root.querySelector('table')).toBeNull();
+  });
+
+  it('keeps a level called Unspecified apart from no level', () => {
+    const runs = [
+      run('a', 'Unspecified', [of(['x'])]),
+      run('b', null, [of(['x'])]),
+    ];
+    expect(grid(matrix({ runs }))[1]).toEqual([
+      'x',
+      '1/1 ✓',
+      '1/1 ✓',
+      '2 of 2',
+    ]);
+  });
+
+  it('scrolls wide tables in a region the keyboard can reach', () => {
+    const region = matrix({
+      runs: [run('a', 'unit', [of(['x'])])],
+    }).querySelector('[role="region"]')!;
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(region.getAttribute('aria-label')).toBe('Features tested, by level');
+  });
+
   it('sorts names as a person would: 2 before 10', () => {
     const tests = ['m-10', 'm-2'].map((f) => of([f]));
     const root = matrix({ runs: [run('a', 'unit', tests)] });
@@ -158,10 +203,27 @@ describe('<canary-tag-groups>', () => {
     expect(root.textContent).toContain('a tag with no tests cannot appear');
   });
 
+  it('counts suites by scope, dates a tag by its newest run, skips a blank key', () => {
+    const a = run('same', 'unit', [tag('promo:A', 'promo: ')]);
+    const older = {
+      ...run('same', 'unit', [tag('promo:A')], {
+        finished: iso(NOW - 3 * DAY),
+      }),
+      scope: { id: 'other', env: 'ci' },
+    };
+    for (const runs of [
+      [a, older],
+      [older, a],
+    ]) {
+      const root = mount(TagGroups, siteFeed({ tag_groups: groups, runs }));
+      expect(grid(root).slice(1)).toEqual([['A', '2/2 ✓', '2', '24h ago']]);
+    }
+  });
+
   it('says when a configured group matched nothing, or none is configured', () => {
     const runs = [run('a', 'unit', [tag('x')])];
     const none = mount(TagGroups, siteFeed({ runs, tag_groups: groups }));
-    expect(none.textContent).toContain('No test in a latest run is tagged');
+    expect(none.textContent).toContain('No test in a counted run is tagged');
     expect(live(mount(TagGroups, siteFeed({ runs })))).toContain(
       'No tag groups are configured',
     );
@@ -190,6 +252,11 @@ const LEFT_OUT: [string, object[], RegExp][] = [
       }),
     ],
     /gone \(incomplete: 1 of 2 shards reported\)/,
+  ],
+  [
+    'run without per-test results',
+    [{ ...run('gone', 'unit', [test]), results: null }],
+    /gone \(no per-test results\)/,
   ],
 ];
 
@@ -311,6 +378,48 @@ describe('what the existing panels now say', () => {
     expect(late.textContent).toContain(`revisit by ${day(-2)}`);
     expect(ok.querySelector('.pill')).toBeNull();
     expect(ok.textContent).toContain(`revisit by ${day(9)}`);
+  });
+
+  it('a failed test names its scope and age, and a quarantined one is not listed', () => {
+    const tests = [
+      result({ title: 'broken', status: 'failed' }),
+      result({ title: 'parked', status: 'failed' }),
+    ];
+    const root = mount(
+      FailuresByArea,
+      siteFeed({
+        runs: [run('a', 'unit', tests)],
+        register: [registerRow({ title: 'parked', file: tests[1].file })],
+      }),
+    );
+    const listed = [...root.querySelectorAll('li')].map((l) => l.textContent);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toContain('broken');
+    expect(listed[0]).toContain(`${SCOPE.id}/${SCOPE.env} · a · 24h ago`);
+  });
+
+  it('a description belongs to one test of one suite in one scope', () => {
+    const described = [result({ title: 'y', description: 'Adds an item.' })];
+    const row = (scope: object, suite: string) => ({
+      scope,
+      suite,
+      title: 'y',
+      file: described[0].file,
+      flaky_runs: 1,
+      window_runs: 1,
+    });
+    const root = mount(
+      Flaky,
+      siteFeed({
+        runs: [run('a', 'unit', described)],
+        flaky: [
+          row(SCOPE, 'a'),
+          row(SCOPE, 'b'),
+          row({ ...SCOPE, env: 'night' }, 'a'),
+        ],
+      }),
+    );
+    expect(root.querySelectorAll('.about')).toHaveLength(1);
   });
 
   it('flaky and failed tests show what the test checks', () => {
