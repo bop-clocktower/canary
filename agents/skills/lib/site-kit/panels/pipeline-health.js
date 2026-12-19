@@ -16,7 +16,7 @@ import {
   passCounts,
   rateProblem,
   scopeLabel,
-  suiteKey,
+  suiteRows,
   timeProblem,
 } from '../model.js';
 
@@ -48,17 +48,6 @@ export function stateOf(latest, now) {
     };
   const state = BY_STATUS[latest.status];
   return { state, text: state };
-}
-
-/** Declared suites first, then any suite that reported without being declared. */
-export function suiteRows(doc, bySuite) {
-  const rows = new Map();
-  for (const s of doc.suites ?? [])
-    rows.set(suiteKey(s.scope, s.suite), { scope: s.scope, suite: s.suite });
-  for (const [key, runs] of bySuite)
-    if (!rows.has(key))
-      rows.set(key, { scope: runs[0].scope, suite: runs[0].suite });
-  return rows;
 }
 
 /**

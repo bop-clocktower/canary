@@ -1,4 +1,4 @@
-// canary-site -- registers the seven QA site panels and loads the feed (#1151
+// canary-site -- registers the QA site panels and loads the feed (#1151
 // phase 3). The kit's one entry point.
 //
 // A page opts in with <meta name="canary-feed" content="site.json">; every
@@ -14,11 +14,14 @@ import { FailuresByArea } from './panels/failures-by-area.js';
 import { Flaky } from './panels/flaky.js';
 import { Pillars } from './panels/pillars.js';
 import { Register } from './panels/register.js';
+import { Reporting } from './panels/reporting.js';
 import { Summary } from './panels/summary.js';
 import { pageFeed } from './panel.js';
 
 const CONTRACT = 'canary.site/1';
-const PANELS = {
+
+/** Every panel, by tag. Tests read this, so a new panel is covered at once. */
+export const PANELS = {
   'canary-summary': Summary,
   'canary-pipeline-health': PipelineHealth,
   'canary-pass-rate': PassRate,
@@ -26,6 +29,7 @@ const PANELS = {
   'canary-flaky': Flaky,
   'canary-pillars': Pillars,
   'canary-register': Register,
+  'canary-reporting': Reporting,
 };
 
 export function define(registry = customElements) {

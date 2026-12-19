@@ -68,6 +68,9 @@ function merge(records) {
     ),
     // One shard without results makes the run's list unknown, not shorter.
     results: lists.includes(null) ? null : lists.flat(),
+    level: records.find((r) => r.run.level)?.run.level ?? null,
+    // True when every shard sent its test list, so none is missing from it.
+    collected: records.every((r) => Array.isArray(r.collected)),
   };
 }
 
@@ -96,6 +99,17 @@ export function logicalRuns(runs) {
     );
   }
   return out;
+}
+
+/** Declared suites first, then any suite that reported without being declared. */
+export function suiteRows(doc, bySuite) {
+  const rows = new Map();
+  for (const s of doc.suites ?? [])
+    rows.set(suiteKey(s.scope, s.suite), { scope: s.scope, suite: s.suite });
+  for (const [key, runs] of bySuite)
+    if (!rows.has(key))
+      rows.set(key, { scope: runs[0].scope, suite: runs[0].suite });
+  return rows;
 }
 
 /**
