@@ -35,6 +35,25 @@
     "register": {
       "type": "array",
       "items": { "$ref": "#/$defs/registerEntry" }
+    },
+    "features": {
+      "$comment": "Optional: the declared feature list, so a page can show a feature with no tests. Absent or null = none declared.",
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/feature" }
+    },
+    "tag_groups": {
+      "$comment": "Optional: the tag prefixes to group by. What a prefix means belongs to the producer.",
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/tagGroup" }
+    },
+    "not_applicable": {
+      "$comment": "Optional: reporting-standard items that do not apply here, and why.",
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/notApplicable" }
+    },
+    "sample": {
+      "$comment": "Optional: true = the data is invented. Absent = false.",
+      "type": "boolean"
     }
   },
   "$defs": {
@@ -43,8 +62,49 @@
       "required": ["scope", "suite"],
       "properties": {
         "scope": { "$ref": "run.v1.schema.json#/$defs/scope" },
-        "suite": { "$ref": "run.v1.schema.json#/$defs/text" }
+        "suite": { "$ref": "run.v1.schema.json#/$defs/text" },
+        "level": {
+          "$comment": "Optional: the declared level, used when the suite's run carries none.",
+          "type": ["string", "null"],
+          "minLength": 1
+        }
       }
+    },
+    "feature": {
+      "type": "object",
+      "required": ["slug", "name"],
+      "properties": {
+        "slug": { "$ref": "run.v1.schema.json#/$defs/text" },
+        "name": { "$ref": "run.v1.schema.json#/$defs/text" }
+      }
+    },
+    "tagGroup": {
+      "type": "object",
+      "required": ["prefix", "label"],
+      "properties": {
+        "prefix": { "$ref": "run.v1.schema.json#/$defs/text" },
+        "label": { "$ref": "run.v1.schema.json#/$defs/text" }
+      }
+    },
+    "notApplicable": {
+      "type": "object",
+      "required": ["item", "reason"],
+      "properties": {
+        "item": { "$ref": "#/$defs/standardItem" },
+        "reason": { "$ref": "run.v1.schema.json#/$defs/text" }
+      }
+    },
+    "standardItem": {
+      "$comment": "The reporting standard: the one list of what a project can report.",
+      "enum": [
+        "suites",
+        "level",
+        "features",
+        "collected",
+        "descriptions",
+        "quarantine",
+        "measures"
+      ]
     },
     "flaky": {
       "$comment": "One row per DISTINCT flaky test over the window (D13).",
@@ -89,7 +149,12 @@
         "recorded_at": { "$ref": "run.v1.schema.json#/$defs/timestamp" },
         "commit": { "$ref": "run.v1.schema.json#/$defs/text" },
         "cause": { "type": ["string", "null"], "minLength": 1 },
-        "issue": { "type": ["string", "null"], "minLength": 1 }
+        "issue": { "type": ["string", "null"], "minLength": 1 },
+        "expires_on": {
+          "$comment": "Optional: the day to revisit the quarantine, read as the end of that day in UTC. rules: a real date.",
+          "type": ["string", "null"],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
       }
     }
   }
