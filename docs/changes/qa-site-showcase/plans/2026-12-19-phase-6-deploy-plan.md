@@ -32,3 +32,21 @@ all, a leak, each missing secret and a failed deploy.
 `schedule-watchdog.yml` is red until the first daily run, because a schedule
 with no run on record is an abstention. The daily run is red until the secrets
 exist.
+
+## After review
+
+An independent review asked for changes. Fixed, each with a test:
+
+- A suite that broke before its tests ran was left out, so the last good run
+  stayed on the page as the latest. `scripts/site-record.mjs` now records one
+  failed run whenever a suite exits nonzero and its report does not show a
+  failure, or cannot be read. `canary-starling` keeps a run that took 0 ms.
+- A report cut off by a timeout no longer stops the other suites or the history.
+- Without a denylist under Actions the leak check says so, instead of reporting
+  a match. A scanner that crashes is an abstention too.
+- A run on another branch fails with NOT DEPLOYED; it used to end green.
+- The deploy token is given to two steps, not the job, and not to the step that
+  installs the CLI.
+- Two tests with the same name in one file stay two tests.
+- The steps that need a built engine are tested from `agents/skills`, which has
+  one in CI.

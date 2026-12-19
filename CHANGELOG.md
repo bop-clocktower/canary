@@ -52,6 +52,8 @@ under the project's former name) are documented in the
   an invented shop that shows every state a panel can. New guide:
   `docs/wiki/QA-Site.md`.
 
+- **`canary-starling` keeps a history run that took 0 ms (#1151).** A suite whose
+  setup throws was left out, so its last good run looked like the latest.
 - **A daily workflow publishes canary's own QA site (#1151).**
   `site-deploy.yml` runs canary's suites, builds its site beside the demo shop,
   checks the output for leaks and deploys it. It fails, and says NOT DEPLOYED,

@@ -42,12 +42,24 @@ function stage(site, files, to) {
   execFileSync('git', ['add', '-A', '-f'], { cwd: to });
 }
 
+/**
+ * Without GITHUB_*: under Actions the scanner also judges commit authors, which
+ * a built site has none of, and reports a missing denylist as a failure that
+ * looks like a match.
+ */
+const scannerEnv = (root) => ({
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GITHUB_')),
+  ),
+  CANARY_LEAK_SCAN_ROOT: root,
+});
+
 function scan(root) {
   const r = spawnSync(process.execPath, [SCANNER], {
     encoding: 'utf8',
     // One matched line can be a whole feed.
     maxBuffer: 512 * 1024 * 1024,
-    env: { ...process.env, CANARY_LEAK_SCAN_ROOT: root },
+    env: scannerEnv(root),
   });
   return { status: r.status, out: r.stdout ?? '' };
 }
@@ -55,10 +67,11 @@ function scan(root) {
 /** The verdict as `[exit code, message]`. */
 function verdict(files, { status, out }) {
   const matched = files.filter((f) => out.includes(`  ${f}`));
-  if (status === 1) {
-    const where = matched.length ? matched.join(', ') : 'no file was named';
+  if (status === 1 && matched.length) {
+    const where = matched.join(', ');
     return [1, `match in: ${where} (text withheld: this log may be public)`];
   }
+  // A crash exits 1 too, so a 1 that names no file is not a match.
   if (status !== 0) return [ABSTAINED, 'ABSTAINED: the scanner did not finish'];
   if (out.includes('DEGRADED')) {
     return [

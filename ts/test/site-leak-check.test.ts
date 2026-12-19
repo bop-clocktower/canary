@@ -36,7 +36,7 @@ function site(files: Record<string, string>): string {
   return root;
 }
 
-function check(args: string[], denylist = TERM) {
+function check(args: string[], denylist = TERM, env = {}) {
   const r = spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: 'utf8',
     env: {
@@ -44,6 +44,7 @@ function check(args: string[], denylist = TERM) {
       CANARY_PROPRIETARY_DENYLIST: denylist,
       // Never the private list of the machine running the tests.
       CANARY_DENYLIST_FILE: join(tmpdir(), 'no-such-denylist'),
+      ...env,
     },
   });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
@@ -88,9 +89,21 @@ describe('site-leak-check', () => {
   });
 
   it('abstains when there is no denylist: half the check did not run', () => {
-    const r = check([site({ 'index.html': 'ok' })], '');
-    expect(r.out).toMatch(/CANARY_PROPRIETARY_DENYLIST/);
-    expect(r.status).toBe(3);
+    // Under Actions the scanner reports this as a failure, not a warning.
+    for (const env of [{}, { GITHUB_ACTIONS: 'true' }]) {
+      const r = check([site({ 'index.html': 'ok' })], '', env);
+      expect(r.out).toMatch(/CANARY_PROPRIETARY_DENYLIST/);
+      expect(r.status).toBe(3);
+    }
+  });
+
+  it('abstains, not matches, when the scanner crashes', () => {
+    const r = check([site({ 'index.html': 'ok' })], TERM, {
+      NODE_OPTIONS: '',
+      PATH: '/nonexistent',
+    });
+    expect(r.status).not.toBe(0);
+    expect(r.out).not.toContain('match in');
   });
 
   it('exits 2 with usage when no directory is named', () => {

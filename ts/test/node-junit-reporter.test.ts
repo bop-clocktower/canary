@@ -37,6 +37,9 @@ describe('outer <&"', () => {
   it('todo', { todo: true }, () => {});
 });
 it('top level', () => {});
+it('same', () => { throw new Error('first'); });
+it('same', () => {});
+describe('skipped whole', { skip: true }, () => { it('x', () => {}); });
 `;
 
 describe('node-junit-reporter', () => {
@@ -68,8 +71,8 @@ describe('node-junit-reporter', () => {
 
   it('gives every test a file', () => {
     const cases = xml.match(/<testcase /g) ?? [];
-    expect(cases).toHaveLength(6);
-    expect(xml.match(/<testcase [^>]*file="[^"]+"/g)).toHaveLength(6);
+    expect(cases).toHaveLength(9);
+    expect(xml.match(/<testcase [^>]*file="[^"]+"/g)).toHaveLength(9);
   });
 
   it('reads back through canary with the right names and statuses', () => {
@@ -80,6 +83,21 @@ describe('node-junit-reporter', () => {
     expect(got['outer <&"::skipped']).toBe('skipped');
     expect(got['outer <&"::todo']).toBe('skipped');
     expect(got['top level']).toBe('passed');
+  });
+
+  it('keeps two tests with one name apart, so a failure is not a retry', () => {
+    const { results } = readJunitReport(xml, CTX);
+    const same = results.filter((t) => t.test_name.startsWith('same'));
+    expect(same.map((t) => [t.test_name, t.status])).toEqual([
+      ['same', 'failed'],
+      ['same (2)', 'passed'],
+    ]);
+  });
+
+  it('shows a describe that was skipped whole', () => {
+    const { results } = readJunitReport(xml, CTX);
+    const whole = results.find((t) => t.test_name === 'skipped whole');
+    expect(whole?.status).toBe('skipped');
   });
 
   it('reports a file that does not load as a failure', () => {

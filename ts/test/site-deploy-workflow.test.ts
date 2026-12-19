@@ -2,11 +2,12 @@
  * `site-deploy.yml` publishes to the public web (#1151, criteria 22-24). These
  * run its own step bodies under `bash -e`, the shell Actions gives a step with
  * no `shell:`, because what matters is what the job does when something fails.
+ * The steps that need a built engine are run by
+ * `agents/skills/test/site-deploy-pipeline.test.ts`: this job has no build.
  */
 
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -26,6 +27,8 @@ interface Step {
   name?: string;
   uses?: string;
   run?: string;
+  if?: string;
+  with?: Record<string, unknown>;
   env?: Record<string, string>;
 }
 interface Job {
@@ -102,9 +105,8 @@ describe('site-deploy.yml triggers and secrets', () => {
     expect(deploy.steps.some((s) => s.uses?.includes('checkout'))).toBe(false);
   });
 
-  it('deploys only what the build job finished, and only from main', () => {
+  it('deploys only what the build job finished', () => {
     expect(deploy.needs).toBe('build');
-    expect(deploy.if).toBe("github.ref == 'refs/heads/main'");
   });
 
   it('checks for leaks after building and before uploading', () => {
@@ -117,9 +119,48 @@ describe('site-deploy.yml triggers and secrets', () => {
     expect(bodyOf(build, 'Leak check')).toContain('.vercel/output/static');
   });
 
-  it('pins the Vercel CLI exactly', () => {
-    const step = deploy.steps.find((s) => s.name === 'Deploy')!;
-    expect(step.env!['VERCEL_CLI']).toMatch(/^vercel@\d+\.\d+\.\d+$/);
+  it('pins the Vercel CLI exactly, and installs it without the token', () => {
+    const withToken = deploy.steps
+      .filter((s) => JSON.stringify(s).includes('VERCEL_TOKEN }}'))
+      .map((s) => s.name);
+    expect(withToken).toEqual([
+      'Require main and the Vercel secrets',
+      'Deploy',
+    ]);
+    expect(JSON.stringify(deploy.env ?? {})).toBe('{}');
+    expect(bodyOf(deploy, 'Install the Vercel CLI')).toMatch(
+      / vercel@\d+\.\d+\.\d+$/m,
+    );
+  });
+
+  // Any of these would let an unchecked or empty site through, or turn a run
+  // that published nothing green.
+  it('lets nothing step around a failed check', () => {
+    for (const job of [build, deploy]) {
+      expect(job).not.toHaveProperty('continue-on-error');
+      expect(job.if).toBeUndefined();
+      for (const s of job.steps) {
+        expect(s, s.name).not.toHaveProperty('continue-on-error');
+        expect(s.if, s.name).toBeUndefined();
+      }
+    }
+    const step = (name: string) => build.steps.find((s) => s.name === name)!;
+    expect(step('Leak check').env).toEqual({
+      CANARY_PROPRIETARY_DENYLIST: '${{ secrets.CANARY_PROPRIETARY_DENYLIST }}',
+    });
+    expect(step('Upload the site').with).toMatchObject({
+      path: '.site/.vercel/output',
+      'include-hidden-files': true,
+      'if-no-files-found': 'error',
+    });
+    const site = bodyOf(build, 'Build the site');
+    expect(site).toMatch(/canary-starling\S* --strict/);
+    expect(site).toMatch(/canary-barda\S* --strict/);
+  });
+
+  it('gives each attempt its own history entry, since entries never change', () => {
+    const save = build.steps.find((s) => s.name === 'Save the history')!;
+    expect(save.with!['key']).toContain('github.run_attempt');
   });
 });
 
@@ -128,13 +169,23 @@ describe('the deploy job (criterion 23)', () => {
     VERCEL_TOKEN: 't',
     VERCEL_ORG_ID: 'o',
     VERCEL_PROJECT_ID: 'p',
+    GITHUB_REF: 'refs/heads/main',
   };
-  const body = bodyOf(deploy, 'Require the Vercel secrets');
+  const body = bodyOf(deploy, 'Require main and the Vercel secrets');
 
-  it.each(Object.keys(secrets))('says NOT DEPLOYED without %s', (name) => {
-    const r = runStep(body, { ...secrets, [name]: '' });
+  it.each(['VERCEL_TOKEN', 'VERCEL_ORG_ID', 'VERCEL_PROJECT_ID'])(
+    'says NOT DEPLOYED without %s',
+    (name) => {
+      const r = runStep(body, { ...secrets, [name]: '' });
+      expect(r.status).toBe(1);
+      expect(r.summary).toContain(`NOT DEPLOYED: ${name} is missing.`);
+    },
+  );
+
+  it('says NOT DEPLOYED for a run on another branch, rather than skip', () => {
+    const r = runStep(body, { ...secrets, GITHUB_REF: 'refs/heads/x' });
     expect(r.status).toBe(1);
-    expect(r.summary).toContain(`NOT DEPLOYED: missing ${name}.`);
+    expect(r.summary).toContain('NOT DEPLOYED: refs/heads/x is not main.');
   });
 
   it('goes on when all three are there', () => {
@@ -143,13 +194,22 @@ describe('the deploy job (criterion 23)', () => {
   });
 
   it('fails when the deploy itself fails', () => {
-    const run = (code: number) =>
-      runStep(
+    const run = (code: number) => {
+      const temp = tmp();
+      const bin = join(temp, 'vercel', 'node_modules', '.bin');
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(
+        join(bin, 'vercel'),
+        `#!/bin/bash\necho https://x.example; exit ${code}\n`,
+        { mode: 0o755 },
+      );
+      return runStep(
         bodyOf(deploy, 'Deploy'),
-        { VERCEL_CLI: 'vercel@0.0.0' },
-        { npx: `echo https://x.example; exit ${code}` },
+        { RUNNER_TEMP: temp },
+        {},
         tmp(),
       );
+    };
     expect(run(1).status).toBe(1);
     expect(run(0).summary).toContain('Deployed: https://x.example');
   });
@@ -157,18 +217,19 @@ describe('the deploy job (criterion 23)', () => {
 
 describe('the suites (criterion 22)', () => {
   it.each([
-    ['Run ts-engine', 'npx'],
-    ['Run skills', 'npx'],
-    ['Run reporter', 'node'],
-  ])('%s: a failing suite is warned about, not fatal', (name, tool) => {
+    ['ts-engine', 'npx'],
+    ['skills', 'npx'],
+    ['reporter', 'node'],
+  ])('%s: a failure is kept for the record, not fatal', (suite, tool) => {
+    const reports = tmp();
     const r = runStep(
-      bodyOf(build, name),
-      { REPORTS: tmp() },
+      bodyOf(build, `Run ${suite}`),
+      { REPORTS: reports },
       { timeout: 'shift; exec "$@"', [tool]: 'exit 7' },
       tmp(),
     );
     expect(r.status).toBe(0);
-    expect(r.out).toContain('exited 7');
+    expect(readFileSync(join(reports, `${suite}.exit`), 'utf8')).toBe('7\n');
   });
 
   it('skips a suite whose browser could not be installed, and says so', () => {
@@ -191,78 +252,6 @@ describe('the suites (criterion 22)', () => {
     const recorded = loop.split(' ').map((f) => f.replace(/\.\w+$/, ''));
     expect(recorded).toEqual(declared.map((s) => s.suite));
     for (const file of loop.split(' ')) expect(text).toContain(`/${file}"`);
-  });
-});
-
-const JUNIT = (status: string) =>
-  `<testsuites><testsuite name="s"><testcase name="a" file="a.test.js" time="0.1">${status}</testcase></testsuite></testsuites>`;
-
-describe('recording, building and checking a real site', () => {
-  /** The build job's own steps over one report, with the real commands. */
-  function pipeline(report: string | null) {
-    const root = tmp();
-    const env = {
-      REPORTS: join(root, 'reports'),
-      HISTORY: join(root, 'history', 'history.jsonl'),
-      SITE: join(root, 'site'),
-      CANARY_PROPRIETARY_DENYLIST: 'Zorbatron',
-      CANARY_DENYLIST_FILE: join(root, 'none'),
-    };
-    for (const d of [env.REPORTS, join(root, 'history'), env.SITE])
-      mkdirSync(d, { recursive: true });
-    if (report !== null)
-      writeFileSync(join(env.REPORTS, 'reporter.xml'), report);
-    const step = (name: string) => runStep(bodyOf(build, name), env);
-    return {
-      record: step('Record the runs'),
-      trim: step('Trim the history'),
-      site: step('Build the site'),
-      leaks: step('Leak check'),
-      env,
-      out: join(env.SITE, '.vercel', 'output'),
-    };
-  }
-
-  it('publishes a failing suite as failing', () => {
-    const r = pipeline(JUNIT('<failure/>'));
-    expect(r.record.status, r.record.out).toBe(0);
-    expect(r.record.out).toContain('ts-engine wrote no report');
-    expect(r.trim.status, r.trim.out).toBe(0);
-    expect(r.site.status, r.site.out).toBe(0);
-    const feed = JSON.parse(
-      readFileSync(join(r.out, 'static', 'canary', 'site.json'), 'utf8'),
-    );
-    expect(feed.runs.map((x: any) => [x.run.suite, x.run.status])).toEqual([
-      ['reporter', 'failed'],
-    ]);
-    expect(feed.scopes.map((s: any) => s.id)).toEqual(['canary']);
-    expect(existsSync(join(r.out, 'config.json'))).toBe(true);
-    expect(r.leaks.status, r.leaks.out).toBe(0);
-    expect(r.leaks.summary).toMatch(/clean, \d+ file\(s\) checked/);
-  });
-
-  it('fails the build when no suite has ever reported', () => {
-    const r = pipeline(null);
-    expect(r.record.status).toBe(0);
-    expect(r.site.status).not.toBe(0);
-    expect(existsSync(join(r.out, 'static'))).toBe(false);
-  });
-
-  it('stops on a report it cannot read: that fault is ours, not a suite', () => {
-    expect(pipeline('not a report').record.status).not.toBe(0);
-  });
-
-  it('skips a report with no results, like no report at all', () => {
-    const r = pipeline('<testsuites></testsuites>');
-    expect(r.record.status, r.record.out).toBe(0);
-    expect(r.record.out).toContain('reporter reported no results');
-  });
-
-  it('fails on a leak, though the check is piped to the summary', () => {
-    const r = pipeline(JUNIT('').replace('name="a"', 'name="for Zorbatron"'));
-    expect(r.site.status, r.site.out).toBe(0);
-    expect(r.leaks.status).toBe(1);
-    expect(r.leaks.summary).not.toContain('Zorbatron');
   });
 });
 

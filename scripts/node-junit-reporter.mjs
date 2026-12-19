@@ -32,19 +32,36 @@ function testcase(type, data, parents) {
   return `<testcase ${text.join(' ')}>${outcome(type, data)}</testcase>\n`;
 }
 
+/**
+ * A name seen twice in one file is two tests: node has no retries. Readers of
+ * JUnit take a repeat for a retry, which would hide the first one's failure.
+ */
+function uniqueNames() {
+  const seen = new Map();
+  return ({ file, name }, parents) => {
+    const key = JSON.stringify([file, ...parents, name]);
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n === 1 ? name : `${name} (${n})`;
+  };
+}
+
 /** The reporter itself: node passes the run's events and writes what it yields. */
 export default async function* nodeJunitReporter(events) {
   yield '<?xml version="1.0" encoding="utf-8"?>\n<testsuites>\n';
   // Names of the tests and suites now open, by nesting. A result arrives after
   // its children, so its parents are whatever is still open above it.
   const open = [];
+  const unique = uniqueNames();
   for await (const { type, data } of events) {
     if (type === 'test:start') {
       open.length = data.nesting;
       open.push(data.name);
     } else if (type === 'test:pass' || type === 'test:fail') {
-      if (data.details?.type === 'suite') continue;
-      yield testcase(type, data, open.slice(0, data.nesting));
+      // A suite is the sum of its tests, unless it was skipped whole.
+      if (data.details?.type === 'suite' && data.skip === undefined) continue;
+      const parents = open.slice(0, data.nesting);
+      yield testcase(type, { ...data, name: unique(data, parents) }, parents);
     }
   }
   yield '</testsuites>\n';
