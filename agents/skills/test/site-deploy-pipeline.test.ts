@@ -26,6 +26,9 @@ afterEach(() => {
     fs.rmSync(d, { recursive: true, force: true });
 });
 
+/** Fixed, and before any real clock a broken suite's own run is dated with. */
+const DAY_ONE = Date.parse('2026-12-01T06:00:00Z');
+
 type Reports = Record<string, string>;
 const junit = (body: string) => `<testsuites>${body}</testsuites>`;
 const test = (name: string, body = '') =>
@@ -33,7 +36,7 @@ const test = (name: string, body = '') =>
 const vitest = (assertionResults: object[], success = false) =>
   JSON.stringify({
     success,
-    startTime: Date.now(),
+    startTime: 'DAY',
     testResults: [
       { name: path.join(ROOT, 'agents/skills/test/a.ts'), assertionResults },
     ],
@@ -67,7 +70,10 @@ function pipeline(...days: Reports[]) {
     const REPORTS = path.join(root, `reports-${i}`);
     fs.mkdirSync(REPORTS);
     for (const [name, text] of Object.entries(files))
-      fs.writeFileSync(path.join(REPORTS, name), text);
+      fs.writeFileSync(
+        path.join(REPORTS, name),
+        text.replace('"DAY"', String(DAY_ONE + i * 3_600_000)),
+      );
     return step('Record the runs', { REPORTS, GITHUB_RUN_ID: `${i}` });
   });
   const trim = step('Trim the history');
@@ -109,7 +115,7 @@ describe('site-deploy.yml, the build job', () => {
   });
 
   const good = vitest([{ fullName: 'a', status: 'passed', duration: 5 }], true);
-  // Each would otherwise leave the good run before it on the page as the latest.
+  // Day one is good and day two breaks: the page must show day two.
   it.each([
     ['no file loads', 'skills.json', vitest([])],
     [
