@@ -12,12 +12,14 @@ const DESCRIPTION = 'description';
 const MAX_DESCRIPTION = 500;
 
 /**
- * One line, redacted, then cut, in that order, so a credential across the cut
- * never leaves a fragment (#1354). A cut through a surrogate pair drops the
- * half it would leave.
+ * Redacted, made one line, redacted again, then cut. A named secret is matched
+ * literally, so one holding a newline or two spaces must be found before the
+ * text is collapsed, and one wrapped across lines only after. The cut is last,
+ * so a credential across it never leaves a fragment (#1354); a cut through a
+ * surrogate pair drops the half it would leave.
  */
 function descriptionText(text: string): string {
-  return redactText(text.replace(/\s+/g, ' ').trim())
+  return redactText(redactText(text).replace(/\s+/g, ' ').trim())
     .slice(0, MAX_DESCRIPTION)
     .replace(/[\uD800-\uDBFF]$/, '');
 }

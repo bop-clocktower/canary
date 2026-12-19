@@ -63,6 +63,24 @@ test("crit 2: a credential across character 500 leaves no fragment", async () =>
   assert.match(payload.results[0].annotations[0].description, /<secret:SH/);
 });
 
+for (const secret of ["correct  horse  battery", "line-one\nline-two"]) {
+  test(`crit 2: a named secret holding ${JSON.stringify(secret)} is redacted before the text is made one line`, async () => {
+    const { row } = await sentFor(
+      { annotations: describedAs(`Signs in with\n${secret} now.`) },
+      { CANARY_INGEST_REDACT_ENV: "PW", PW: secret },
+    );
+    assert.equal(row.annotations[0].description, "Signs in with <secret:PW> now.");
+  });
+}
+
+test("crit 2: a secret that only appears once the text is one line is redacted too", async () => {
+  const { row } = await sentFor(
+    { annotations: describedAs("Signs in with correct\n  horse now.") },
+    { CANARY_INGEST_REDACT_ENV: "PW", PW: "correct horse" },
+  );
+  assert.equal(row.annotations[0].description, "Signs in with <secret:PW> now.");
+});
+
 test("the collected catalog carries no description (P5)", async () => {
   const { payload } = await sentFor({ annotations: describedAs("Pays with a saved card.") });
   assert.equal(payload.collected.length, 1);

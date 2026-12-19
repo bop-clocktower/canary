@@ -129,7 +129,7 @@ test(
 
 The result is sent with one `annotations` entry,
 `{ type: 'description', description: '…' }`, and the `canary.run/1` file carries
-the same text as `description`. It is made one line, redacted, then cut to 500
+the same text as `description`. It is redacted, made one line, then cut to 500
 characters. The first non-blank one wins. A test without one sends nothing new.
 Descriptions go on results only, never on `collected`. JUnit has no field for
 them, so `canary testtracker push` sends none.
@@ -143,17 +143,19 @@ inferred from a title.
 
 ### The reporting line
 
-Each run logs one line saying what the suite does and does not report:
+Each run that is pushed, or that writes a run file, logs one line saying what
+the suite does and does not report:
 
 ```text
 canary ingest: reporting: level e2e · features 310/412 · descriptions 0/412 · full test list yes
 ```
 
 The counts are taken from the request itself. `features: []` counts as reported,
-because it is an answer. `full test list` is `no` when `collected` was left out
-(a shard, a filter) or dropped for size. `canary testtracker push` prints the
-same line after its denominator. It is information only: it is never a warning
-and never changes the exit code.
+because it is an answer; a blank level or feature slug does not.
+`full test list` is `no` when `collected` was left out (a shard, a filter) or
+dropped for size. `canary testtracker push` prints the same line after its
+denominator. It is information only: it is never a warning and never changes the
+exit code.
 
 ### Environment variables
 

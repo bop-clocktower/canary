@@ -307,3 +307,17 @@ for (const level of [" ", 3]) {
     assert.equal("level" in r.run, false);
   });
 }
+
+test("a feature annotation that is not text does not cost the run file", async () => {
+  const dir = tmp();
+  const bad = fakeTest({ title: "a", annotations: [{ type: "feature", description: 42 }] });
+  const good = fakeTest({ title: "b", annotations: [{ type: "feature", description: "cart" }] });
+  const { logs } = await runReporter({
+    options: scopeOpts(dir),
+    tests: [bad, good].map((t) => [t, fakeResult("passed")]),
+  });
+  const doc = JSON.parse(fs.readFileSync(path.join(dir, "run.json"), "utf8"));
+  assert.deepEqual(await refusals(doc), []);
+  assert.deepEqual(doc.results.map((r) => r.features), [undefined, ["cart"]]);
+  assert.match(logs.join("\n"), /features 1\/2/);
+});

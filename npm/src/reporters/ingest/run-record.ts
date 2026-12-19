@@ -93,13 +93,13 @@ const isText = (v: unknown): v is string => typeof v === "string" && v.trim() !=
 
 /**
  * A row's `features` and `description`, each absent when the suite said
- * nothing (ADR 0052). The contract refuses a blank slug, which would lose the
- * whole file, so blanks are dropped; a row left with none said nothing, which
+ * nothing (ADR 0052). The contract refuses a slug that is blank or not text,
+ * which would lose the whole file, so those are dropped; a row left with none said nothing, which
  * is not the `[]` that says "covers no feature". A `counts` note (#1864) is not
  * a description.
  */
 export function coverageOf(r: ResultEntry): { features?: string[]; description?: string } {
-  const slugs = r.features?.filter((f) => f.trim());
+  const slugs = r.features?.filter(isText);
   const answered = slugs && (slugs.length > 0 || r.features?.length === 0);
   const description = r.annotations?.find((a) => a.type === "description")?.description;
   return { ...(answered ? { features: slugs } : {}), ...(description ? { description } : {}) };

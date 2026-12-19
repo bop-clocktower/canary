@@ -39,8 +39,8 @@ come from needs a record outside one spec.
    never changes one that says something.
 2. **The fields are optional within v1.** They are added to `canary.run/1` and
    `canary.site/1` and never to a `required` list. Absent means "not reported",
-   so every feed valid before them stays valid, and a suite that uses none of
-   them sends the request it always sent.
+   so a feed that never used these names stays valid, and a suite that uses none
+   of them sends the request it always sent.
 3. **Silence and "none" stay different.** No `features` key means the suite said
    nothing. `features: []` means the test covers no feature. No producer or
    reader may turn one into the other.
@@ -54,7 +54,8 @@ come from needs a record outside one spec.
 
 - The mapping is reviewed in the same pull request as the test it describes.
 - A project adopts the fields one at a time, and its gaps are visible meanwhile:
-  the reporter logs one line a run saying what is and is not reported.
+  the reporter logs one line per delivered run saying what is and is not
+  reported.
 
 ### Negative
 
