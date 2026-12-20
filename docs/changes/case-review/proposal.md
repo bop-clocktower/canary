@@ -270,7 +270,7 @@ The page carries its own policy in a `<meta>` tag:
 
 ```text
 default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
-connect-src 'none'; form-action 'none'; base-uri 'none'
+font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'
 ```
 
 The browser then refuses any request the page's code tries to make. The page

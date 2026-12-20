@@ -145,11 +145,11 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 
 ### Manual case review — advice while you write or upload a case
 
-- **Status:** planned
+- **Status:** in-progress
 - **Spec:** docs/changes/case-review/proposal.md
-- **Summary:** Issue #1884. A "Review cases" page in the canary site, behind `canary-barda --case-review`: someone writes a manual test case or opens a CSV file and sees advice on missing steps, missing or filler expected results, and duplicates. Runs in the browser, saves nothing, advice only. The rules are one shared module exported as `canary-test-cli/case-review`. Four phases, one PR each, merged serially; phase 1 stops and reports if the similarity targets are missed.
+- **Summary:** Issue #1884. A "Review cases" page in the canary site, behind `canary-barda --case-review`: someone writes a manual test case or opens a CSV file and sees advice on missing steps, missing or filler expected results, and repeated cases. Runs in the browser, saves nothing, advice only. The rules are one shared module exported as `canary-test-cli/case-review`. Four phases, one PR each, merged serially. Phase 1 measured similar-wording matching, which missed its targets, so only identical cases and shared titles are flagged; reworded duplicates wait for the AI step.
 - **Blockers:** phase 4 needs #1879 merged and its Vercel secrets set (human).
-- **Plan:** —
+- **Plan:** docs/changes/case-review/plans/2026-12-20-phase-1-rules-plan.md
 - **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1884
 
