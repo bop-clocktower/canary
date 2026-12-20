@@ -184,8 +184,8 @@ describe('canary-barda build', () => {
     expect(
       JSON.parse(fs.readFileSync(path.join(out, 'site.json'), 'utf8')),
     ).toEqual(doc);
-    // index.html + site.json, nineteen kit files (five of them fonts/), then the panels.
-    expect(count).toBe(2 + 19 + PANEL_TAGS.length);
+    // index.html + site.json, 23 kit files (five in fonts/, four in case-review/), then panels.
+    expect(count).toBe(2 + 23 + PANEL_TAGS.length);
   });
 });
 
