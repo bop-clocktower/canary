@@ -129,7 +129,7 @@ const CASES: Record<string, Case> = {
     status: 3,
     output: /ABSTAINED/,
   },
-  'scripts/brand-mascot.mjs': {
+  'scripts/brand-assets.mjs': {
     args: ['--bogus'],
     status: 2,
     output: /usage:/,

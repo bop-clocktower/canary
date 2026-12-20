@@ -65,7 +65,7 @@ describe('canary-barda page', () => {
 
   it('brands the page with the canary mark from its own kit', () => {
     // Decorative: the wordmark beside it already says "canary".
-    expect(html).toContain('<img src="kit/mark.svg" alt=""');
+    expect(html).toContain('<img src="kit/mark.png" alt=""');
   });
 
   it('declares the feed for the kit', () => {
@@ -174,7 +174,7 @@ describe('canary-barda build', () => {
       'panel.js',
       'tokens.css',
       'page.css',
-      'mark.svg',
+      'mark.png',
     ];
     for (const f of ['index.html', 'site.json', ...kit.map((k) => `kit/${k}`)])
       expect(fs.existsSync(path.join(out, f)), f).toBe(true);
