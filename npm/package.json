@@ -25,6 +25,10 @@
       "types": "./agents/skills/lib/contracts/shapes/index.d.mts",
       "default": "./agents/skills/lib/contracts/shapes/index.mjs"
     },
+    "./case-review": {
+      "types": "./agents/skills/lib/site-kit/case-review/review.d.mts",
+      "default": "./agents/skills/lib/site-kit/case-review/review.js"
+    },
     "./package.json": "./package.json"
   },
   "peerDependencies": {

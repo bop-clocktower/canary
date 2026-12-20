@@ -92,6 +92,9 @@ const KNOWN_NODE = [
 
 const KNOWN_BROWSER = [
   'site-kit/canary-site.js',
+  'site-kit/case-review/review.js',
+  'site-kit/case-review/similar.js',
+  'site-kit/case-review/wording.js',
   'site-kit/model.js',
   'site-kit/panel.js',
   'site-kit/panels/failures-by-area.js',
@@ -135,6 +138,20 @@ describe('agents/skills/lib is portable to a consumer lint config', () => {
       expect(lint(src, BROWSER_MODULE, rel)).toEqual([]);
     },
   );
+
+  // Other programs import these rules (#1884), so they get neither browser nor
+  // Node globals.
+  const rules = browserModules.filter((f) => f.includes('case-review'));
+
+  it('finds the case review rules', () => {
+    expect(rules).not.toEqual([]);
+  });
+
+  it.each(rules)('%s lints clean with ES builtins only', (rel) => {
+    const src = fs.readFileSync(path.join(LIB, rel), 'utf8');
+    const strict = [{ ...BROWSER_MODULE[0], languageOptions: base }];
+    expect(lint(src, strict, rel)).toEqual([]);
+  });
 });
 
 // The configs above are only as good as what they refuse. These pin both
