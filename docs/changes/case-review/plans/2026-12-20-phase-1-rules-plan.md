@@ -32,6 +32,25 @@ Eight pairs prove nothing, and one person wrote both the pairs and the code. But
 it is enough reason to measure before building on it. So the measurement is task
 4 of 9, and the work stops there if it misses.
 
+## Outcome of task 4 (2026-12-20)
+
+**Both targets were missed on the tuning half**, so the work stopped and the
+maintainer chose option A: flag only the same case or the same title. The
+numbers are in the spec under "Why not similar wording". The held-out half was
+not scored: no cutoff was worth testing, and it can still judge a later attempt.
+
+What that changed from the text below:
+
+- `similar.js` groups by identical case and by title. The score, the cutoff and
+  the word-overlap tests are gone.
+- The rule is `same-title`, not `similar-case`, and its note starts "Same title
+  as".
+- Truth 7 became: none of the 30 lookalikes gets a duplicate note.
+- The speed question is closed: 5,000 cases take about 0.2 seconds.
+
+The code blocks in tasks 2, 4 and 5 are the plan as approved. The repository has
+the final version.
+
 ## Observable truths
 
 1. When the last step's result is "TBD", "-" or "N/A" and the case has no result

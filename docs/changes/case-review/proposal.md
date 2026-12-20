@@ -56,14 +56,14 @@ the same rules later.
 
 ## What exists already
 
-| Need                       | Today                                                         | Gap                                   |
-| -------------------------- | ------------------------------------------------------------- | ------------------------------------- |
-| A page to put this on      | `canary-barda` writes a static site (`scripts/build.mjs`)     | It writes only result pages           |
-| Safe text, shared styles   | `el()` and the shared stylesheet (`lib/site-kit/panel.js`)    | None                                  |
-| A strict script policy     | Pages have no inline script or style (`scripts/page.mjs`)     | No page declares a policy of its own  |
-| Links to manual cases      | `@case:ABC-1` tags and tag groups                             | Canary has no format for a case       |
-| CSV reading, similar texts | Nothing in `ts/src` or `agents/skills` does either            | Both are new                          |
-| Portable library code      | `lib-portability.test.ts` lints `lib/` for undeclared globals | The kit may use browser globals there |
+| Need                         | Today                                                         | Gap                                   |
+| ---------------------------- | ------------------------------------------------------------- | ------------------------------------- |
+| A page to put this on        | `canary-barda` writes a static site (`scripts/build.mjs`)     | It writes only result pages           |
+| Safe text, shared styles     | `el()` and the shared stylesheet (`lib/site-kit/panel.js`)    | None                                  |
+| A strict script policy       | Pages have no inline script or style (`scripts/page.mjs`)     | No page declares a policy of its own  |
+| Links to manual cases        | `@case:ABC-1` tags and tag groups                             | Canary has no format for a case       |
+| CSV reading, finding repeats | Nothing in `ts/src` or `agents/skills` does either            | Both are new                          |
+| Portable library code        | `lib-portability.test.ts` lints `lib/` for undeclared globals | The kit may use browser globals there |
 
 ## Decisions
 
@@ -71,7 +71,7 @@ the same rules later.
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | C1  | Review happens **in the browser**, and nothing is saved.                                                                                             | It shows advice while someone writes, keeps cases private, and keeps the site static. The cost: it cannot find a duplicate of a case it was not given.        |
 | C2  | **CSV only.**                                                                                                                                        | Every spreadsheet can write it. The kit has no runtime dependencies, so each format is a parser to write and test.                                            |
-| C3  | Duplicates are **exact matches and similar wording**. Similar ones show the words that differ.                                                       | Exact matching misses most real duplicates. Showing the difference makes a wrong note quick to dismiss.                                                       |
+| C3  | Duplicates are **the same case, or the same title**. Same titles show the words that differ. (Changed in phase 1; it was similar wording.)           | Similar wording was measured and does not work: lookalikes share more words than real duplicates. A quiet check that is right beats a noisy one.              |
 | C4  | Only the **last step** needs an expected result.                                                                                                     | Setup steps such as "Open the login page" are often left blank on purpose. The end of the case is where a tester must be able to decide.                      |
 | C5  | The page is part of the canary site, behind `--case-review`.                                                                                         | Same look and same deploy. A site that did not ask for it gains no page and no link.                                                                          |
 | C6  | The rules live in `lib/site-kit/case-review/` and use ES builtins only.                                                                              | `canary-barda` already copies the kit into each site, so there is no second copy step. Without browser or Node globals, any JavaScript program can call them. |
@@ -93,7 +93,7 @@ agents/skills/lib/site-kit/
     columns.js    headers → fields, and the layout guess
     cases.js      rows → cases and unread rows; cases → CSV
     wording.js    tidying, filler, word sets
-    similar.js    exact and similar groups
+    similar.js    groups of the same case or title
     review.js     cases → advice
   case-review-page.js   the page; the only file that touches the browser
 
@@ -115,7 +115,7 @@ agents/skills/claude-code/canary-barda/scripts/
  * }} Case
  * @typedef {{
  *   rule: 'no-steps' | 'blank-step' | 'no-final-expected'
- *       | 'filler-expected' | 'same-case' | 'similar-case',
+ *       | 'filler-expected' | 'same-case' | 'same-title',
  *   cases: number[],     // positions in the input; the first is the reference
  *   step?: number,       // 1-based
  *   message: string,
@@ -140,14 +140,14 @@ Signs and symbols that carry meaning stay: "-5" is not "5", "<10" is not "10",
 and "1.5" is not "15". "Blank" means empty after trimming. The last step is the
 last one with an action or an expected result.
 
-| Rule                | Fires when                                                                                 | Message                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `no-steps`          | No step has an action or an expected result                                                | No steps. Add what the tester should do.                  |
-| `blank-step`        | A step has an expected result but no action                                                | Step 3 has an expected result but no action.              |
-| `no-final-expected` | The last step has no expected result and neither does the whole case                       | Ends without saying what should happen.                   |
-| `filler-expected`   | An expected result is a filler phrase, only punctuation, or only repeats an input action   | Step 2: "works" doesn't say what to look for.             |
-| `same-case`         | Title, actions, step results and whole-case result all match after tidying                 | Same as row 14.                                           |
-| `similar-case`      | Word overlap reaches the cutoff, or the tidied titles match and the cases otherwise differ | Looks similar to row 14. Only difference: admin / viewer. |
+| Rule                | Fires when                                                                               | Message                                                |
+| ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `no-steps`          | No step has an action or an expected result                                              | No steps. Add what the tester should do.               |
+| `blank-step`        | A step has an expected result but no action                                              | Step 3 has an expected result but no action.           |
+| `no-final-expected` | The last step has no expected result and neither does the whole case                     | Ends without saying what should happen.                |
+| `filler-expected`   | An expected result is a filler phrase, only punctuation, or only repeats an input action | Step 2: "works" doesn't say what to look for.          |
+| `same-case`         | Title, actions, step results and whole-case result all match after tidying               | Same as row 14.                                        |
+| `same-title`        | The tidied titles match and the cases otherwise differ                                   | Same title as row 14. Only difference: admin / viewer. |
 
 **One problem, one note.**
 
@@ -157,7 +157,7 @@ last one with an action or an expected result.
 - With `withoutExpected`, `no-final-expected` is off, and the page shows one
   line for the file (C10).
 - A case in a `same-case` group is represented by the group's first case when
-  similar cases are looked for.
+  matching titles are looked for.
 
 **Filler phrases** match the whole tidied text, never part of it: works, works
 as expected, as expected, works fine, ok, okay, pass, passes, passed, success,
@@ -170,28 +170,41 @@ meaningful word that the action lacks. "Click Save" → "Save is clicked" is
 flagged. "Open the login page" → "Login page opens" is not, because a tester can
 see that happen.
 
-### Similarity
+### Same titles
 
-- Each case becomes a set of meaningful words from its title, actions and
-  expected results. Common English words (a, the, is, that, was) are dropped,
-  and simple endings are trimmed so "click", "clicks" and "clicked" match.
-  Numbers count as words, and so do negations (not, no, never, without), because
-  they reverse what a case tests.
-- The score is the number of shared words divided by the number of distinct
-  words in both sets.
-- The starting cutoff is 0.8. Phase 1 settles it and records the result here.
-- A case with fewer than four meaningful words is matched by title only. Below
-  that, one word decides the score.
-- Groups form around a first case: each later case joins the first group whose
-  **first case** it resembles. Chains (A like B, B like C) cannot join unrelated
-  cases.
-- The note lists the differing words, at most five a side, then "and n more".
-  When the words are the same but their order is not, it says so.
+- Two cases with the same tidied title and any other difference get one
+  `same-title` note. A blank title matches nothing.
+- A group gets one note, however many cases are in it.
+- The note for a pair lists the differing words, at most five a side, then "and
+  n more". Common English words (a, the, is) are left out, and simple endings
+  are trimmed so "click" and "clicked" match. Numbers and negations (not, no,
+  never, without) always count. When only the order of the words differs, the
+  note says so.
 
-The labelled set has at least 60 made-up pairs: half real duplicates with
-changed wording (no exact matches, which would flatter the result), half
-lookalikes such as admin / viewer. It is split in two. The cutoff is chosen on
-one half, and the targets are measured on the half it was not chosen on.
+### Why not similar wording
+
+The first design flagged cases that shared at least 80% of their words. Phase 1
+measured it on 60 invented pairs written by an agent that had not seen the code.
+On the tuning half (15 duplicates, 15 lookalikes):
+
+| Pair                                 | Shared words |
+| ------------------------------------ | ------------ |
+| Duplicate, title reworded            | 0.50–0.58    |
+| Duplicate, split into more steps     | 0.29–0.52    |
+| Duplicate, written by someone else   | 0.02–0.09    |
+| Lookalike, different role or data    | 0.40–0.68    |
+| Lookalike, opposite action           | 0.55–0.73    |
+| Lookalike, different number or limit | 0.58–0.81    |
+
+The best cutoff found 9 of 15 duplicates, with 15 of its 24 notes wrong. A rough
+try at synonyms and rules that skip variants found 8 of 15, with 6 of 14 wrong.
+The targets were 80% found and at most 1 in 10 wrong. Variants are made by
+copying a case and changing a word; duplicates are written from scratch by
+someone else.
+
+Finding reworded duplicates needs something that understands the case, so it
+moves to the later AI work, **with the same two targets**. The held-out half of
+the pairs has not been scored, so it can judge that work fairly.
 
 ### Reading a CSV file
 
@@ -277,10 +290,8 @@ nodes through `el()`, never as HTML.
 
 ## Risks
 
-- **Word overlap may miss the accuracy targets.** "Log in as admin" and "Log in
-  as viewer" share more words than many real duplicates do. Phase 1 measures
-  this before any page is built. If both targets cannot be met, work stops and
-  the numbers go to the maintainer. No target is loosened to pass.
+- **Reworded duplicates are not found.** The page says what the check covers, so
+  that silence is not read as "no duplicates".
 - **A made-up set does not prove accuracy on real cases.** The maintainer tries
   the page on a real export after phase 3. That file is never committed: this
   repository is public.
@@ -325,8 +336,8 @@ nodes through `el()`, never as HTML.
 
 ### Knowledge impact
 
-- Concepts: _manual case_, _filler expected result_, _same case_, _similar
-  case_, _case review_.
+- Concepts: _manual case_, _filler expected result_, _same case_, _same title_,
+  _case review_.
 
 ## Success criteria
 
@@ -337,17 +348,15 @@ Rules:
   -5" and "Enter 5" shall never be the same case.
 - **2.** When a last step's expected result is "TBD", the case shall get exactly
   one note about it.
-- **3.** When two cases are noted as similar and differ only in admin and
-  viewer, the note shall read "Only difference: admin / viewer".
-- **4.** When ten cases resemble the first, the review shall give one note, not
-  one per pair.
+- **3.** When two cases share a title and differ only in admin and viewer, the
+  note shall read "Only difference: admin / viewer".
+- **4.** When ten cases share the first one's title, the review shall give one
+  note, not one per pair.
 - **5.** `case-review/` shall lint clean with no browser or Node globals
   declared, and its tests shall run in plain Node. A program that installs the
   packed npm package shall be able to import `canary-test-cli/case-review` and
   call `reviewCases`.
-- **6.** On the held-out half of the labelled set, the review shall find at
-  least 80% of real duplicates, and at most 1 in 10 of its similarity notes
-  shall be wrong.
+- **6.** None of the 30 labelled lookalikes shall get a duplicate note.
 
 Reading files:
 
@@ -384,7 +393,8 @@ Page:
   makes the case match another, the note shall appear without pressing "Add
   case".
 - **20.** With no notes, the page shall state how many cases were reviewed and
-  how many checks ran. With zero cases, it shall say nothing was reviewed.
+  how many checks ran, and that reworded duplicates are not looked for. With
+  zero cases, it shall say nothing was reviewed.
 - **21.** When written cases have not been downloaded, closing the tab shall ask
   first.
 
@@ -393,12 +403,12 @@ Page:
 One pull request per phase, tests first, each reviewed independently and merged
 one at a time.
 
-| Phase | What                                                                     | Criteria     | Useful on its own                         |
-| ----- | ------------------------------------------------------------------------ | ------------ | ----------------------------------------- |
-| 1     | The rules, similarity, the labelled set and its measured cutoff, the ADR | 1–6          | Yes: any program can call them            |
-| 2     | CSV reading, columns, layouts, download, the confirmed limit             | 7–12         | Yes, with phase 1: a file can be reviewed |
-| 3     | The page, `--case-review`, docs                                          | 13–21        | Yes: runs locally                         |
-| 4     | The option turned on in canary's own site workflow                       | Page is live | Needs [#1879] merged and its secrets set  |
+| Phase | What                                                         | Criteria     | Useful on its own                         |
+| ----- | ------------------------------------------------------------ | ------------ | ----------------------------------------- |
+| 1     | The rules, the labelled pairs, the package export, the ADR   | 1–6          | Yes: any program can call them            |
+| 2     | CSV reading, columns, layouts, download, the confirmed limit | 7–12         | Yes, with phase 1: a file can be reviewed |
+| 3     | The page, `--case-review`, docs                              | 13–21        | Yes: runs locally                         |
+| 4     | The option turned on in canary's own site workflow           | Page is live | Needs [#1879] merged and its secrets set  |
 
 Between phases 3 and 4 the maintainer tries a real export. Noisy rules are tuned
 before the page goes public.

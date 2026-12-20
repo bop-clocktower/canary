@@ -1,12 +1,10 @@
-// similar -- which cases are the same, or close enough to look at together.
+// similar -- which cases repeat another, or share its title.
+//
+// Only near-certain repeats. Shared wording was measured and dropped: variants
+// ("as admin", "as viewer") share more words than real duplicates do. See the
+// case review spec, "Why not similar wording", before trying it again.
 
 import { text, tidy, wordSet } from './wording.js';
-
-/** Share of words two cases have in common before they count as similar. */
-export const CUTOFF = 0.8;
-
-/** Below this many words, one word decides the score: compare titles only. */
-const MIN_WORDS = 4;
 
 const parts = (c) => [
   c.title,
@@ -26,50 +24,32 @@ export function profile(c) {
   };
 }
 
-/** Shared words over distinct words, 0 to 1. */
-export function score(a, b) {
-  let shared = 0;
-  for (const w of a.keys()) if (b.has(w)) shared += 1;
-  const distinct = a.size + b.size - shared;
-  return distinct === 0 ? 0 : shared / distinct;
-}
-
-/** True when two profiles are worth showing side by side. */
-export function resembles(a, b, cutoff = CUTOFF) {
-  if (a.title !== '' && a.title === b.title) return true;
-  const [small, large] = [a.words.size, b.words.size].sort((x, y) => x - y);
-  if (small < MIN_WORDS || small / large < cutoff) return false;
-  return score(a.words, b.words) >= cutoff;
+/** Positions grouped by what `keyOf` returns; a blank key is left out. */
+function groupBy(positions, keyOf) {
+  const groups = new Map();
+  for (const i of positions) {
+    const key = keyOf(i);
+    if (key === '') continue;
+    if (groups.has(key)) groups.get(key).push(i);
+    else groups.set(key, [i]);
+  }
+  return [...groups.values()];
 }
 
 /**
- * Groups of positions; each later case joins the first group whose FIRST case
- * it matches, so a chain of likenesses cannot join unrelated cases.
+ * {same, sameTitle}: groups of two or more, first case first. In `sameTitle`
+ * the first of a set of repeats stands for all of them.
  */
-function groupBy(positions, matches) {
-  const groups = [];
-  for (const i of positions) {
-    const home = groups.find(([head]) => matches(head, i));
-    if (home) home.push(i);
-    else groups.push([i]);
-  }
-  return groups;
-}
-
-/** {same, similar}: groups of two or more. A repeat stands behind its first. */
 export function findGroups(profiles) {
-  const byKey = new Map();
-  profiles.forEach((p, i) => {
-    if (p.blank) return;
-    byKey.set(p.key, [...(byKey.get(p.key) ?? []), i]);
-  });
-  const same = [...byKey.values()];
-  const similar = groupBy(
+  const same = groupBy(profiles.keys(), (i) =>
+    profiles[i].blank ? '' : profiles[i].key,
+  );
+  const sameTitle = groupBy(
     same.map(([first]) => first),
-    (a, b) => resembles(profiles[a], profiles[b]),
+    (i) => profiles[i].title,
   );
   const many = (g) => g.length > 1;
-  return { same: same.filter(many), similar: similar.filter(many) };
+  return { same: same.filter(many), sameTitle: sameTitle.filter(many) };
 }
 
 /** True when only the order of the words differs. */
