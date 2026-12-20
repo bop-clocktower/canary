@@ -92,19 +92,18 @@ export function wordSet(...texts) {
   return found;
 }
 
-const INPUT_VERBS = new Set([
-  'click',
-  'press',
-  'tap',
-  'type',
-  'enter',
-  'select',
-]);
+// Not "select": a tester can see that something is selected.
+const INPUT_VERBS = new Set(['click', 'press', 'tap', 'type', 'enter']);
 
-/** "Click Save" -> "Save is clicked": true when the result adds nothing. */
+/**
+ * "Click Save" -> "Save is clicked": true when the result only says the click,
+ * tap or typing happened. "Click Close dialog" -> "Dialog closes" is false: it
+ * names something to see.
+ */
 export function repeatsAction(action, expected) {
-  if (!INPUT_VERBS.has(words(action)[0])) return false;
+  const [verb] = words(action);
+  if (!INPUT_VERBS.has(verb)) return false;
   const did = wordSet(action);
-  const saw = [...wordSet(expected).keys()];
-  return saw.length > 0 && saw.every((s) => did.has(s));
+  const saw = wordSet(expected);
+  return saw.has(stem(verb)) && [...saw.keys()].every((s) => did.has(s));
 }
