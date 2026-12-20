@@ -1,0 +1,104 @@
+// wording -- how case review reads text: tidying, filler and word sets.
+//
+// ES builtins only. Other programs import these rules, so nothing here may
+// assume a browser or Node.
+
+/** A string, trimmed; anything else is blank. */
+export const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+const LEADING = /^(?:[,;:!?"'()[\]{}]|\.(?!\d))+/;
+const TRAILING = /[.,;:!?"'()[\]{}]+$/;
+
+/**
+ * Lower-case words without sentence punctuation at their ends. Signs that
+ * carry meaning stay: "-5" is not "5", "<10" is not "10", ".5" is not "5".
+ */
+const words = (v) =>
+  text(v)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .split(/\s+/)
+    .map((w) => w.replace(LEADING, '').replace(TRAILING, ''))
+    .filter(Boolean);
+
+export const tidy = (v) => words(v).join(' ');
+
+/** Phrases that say a step worked, not what to look for. Whole text only. */
+const FILLER = new Set([
+  'works',
+  'works as expected',
+  'as expected',
+  'works fine',
+  'ok',
+  'okay',
+  'pass',
+  'passes',
+  'passed',
+  'success',
+  'successful',
+  'fine',
+  'good',
+  'correct',
+  'done',
+  'yes',
+  'tbd',
+  'tbc',
+  'todo',
+  'same as above',
+  'see above',
+]);
+
+const NOTHING = new Set(['n/a', 'na', 'none']);
+
+export const isFiller = (v) => FILLER.has(tidy(v));
+
+/** "N/A", "none" or no letter or digit at all: the same as a blank cell. */
+export const isNothing = (v) =>
+  text(v) !== '' && (NOTHING.has(tidy(v)) || !/[\p{L}\p{N}]/u.test(v));
+
+// "on" is not here: "turn on" and "turn off" are different cases. Neither are
+// negations, which reverse what a case tests.
+const STOP = new Set(
+  (
+    'a an and are as at be been by for i in is it its of or that the then ' +
+    'this to was were with you your'
+  ).split(' '),
+);
+
+/** Trims simple English endings, so click, clicks and clicked are one word. */
+function stem(word) {
+  if (!/^[a-z']+$/.test(word)) return word;
+  let s = word.replace(/ies$/, 'y');
+  const cut = s.replace(/(?:ing|(?<!e)ed|es|(?<!s)s)$/, '');
+  if (cut.length >= 3 && /[aeiouy]/.test(cut)) s = cut;
+  return s.replace(/e$/, '').replace(/([^aeiou])\1$/, '$1');
+}
+
+/** The meaningful words of several texts: stem -> the word as first written. */
+export function wordSet(...texts) {
+  const found = new Map();
+  for (const w of texts.flatMap(words)) {
+    const s = stem(w);
+    if (!STOP.has(w) && !found.has(s)) found.set(s, w);
+  }
+  return found;
+}
+
+const INPUT_VERBS = new Set([
+  'click',
+  'press',
+  'tap',
+  'type',
+  'enter',
+  'select',
+]);
+
+/** "Click Save" -> "Save is clicked": true when the result adds nothing. */
+export function repeatsAction(action, expected) {
+  if (!INPUT_VERBS.has(words(action)[0])) return false;
+  const did = wordSet(action);
+  const saw = [...wordSet(expected).keys()];
+  return saw.length > 0 && saw.every((s) => did.has(s));
+}
