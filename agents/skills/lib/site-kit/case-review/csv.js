@@ -41,6 +41,27 @@ const RISKY = /^'*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
 /** A cell as it was before `toCsv` guarded it. */
 export const unguard = (cell) => cell.replace(GUARDED, '');
 
+/** One cell from `at`: its text, where the next starts, what ended it. */
+function readCell(text, at, stop) {
+  const open = text[at] === '"';
+  const cell = open ? quoted(text, at) : { value: '', next: at };
+  if (!cell) return { fault: 'openedOn' };
+  stop.lastIndex = cell.next;
+  const hit = stop.exec(text);
+  const end = hit ? hit.index : text.length;
+  const rest = text.slice(cell.next, end);
+  if (open && rest.trim() !== '') return { fault: 'brokenOn' };
+  const value = open ? cell.value : rest;
+  return { value, next: end + (hit ? hit[0].length : 1), mark: hit?.[0] };
+}
+
+/** The text after any "sep=" line, and the separator. */
+function opening(source) {
+  const [line, declared] = source.match(/^\uFEFF?sep=([,;\t])\r?\n/i) ?? [''];
+  const text = source.slice(line.length).replace(/^\uFEFF/, '');
+  return { text, separator: declared ?? separatorOf(text) };
+}
+
 /**
  * {rows} with each row's cells. Or the row where the quotes go wrong, which
  * would silently join cells: {openedOn} when one never closes, {brokenOn} when
@@ -48,24 +69,16 @@ export const unguard = (cell) => cell.replace(GUARDED, '');
  * spreadsheet. A first line such as "sep=;" names the separator.
  */
 export function parseCsv(source) {
-  const [line, declared] = source.match(/^\uFEFF?sep=([,;\t])\r?\n/i) ?? [''];
-  const text = source.slice(line.length).replace(/^\uFEFF/, '');
-  const separator = declared ?? separatorOf(text);
+  const { text, separator } = opening(source);
   const stop = new RegExp(`${separator}|\\r\\n|\\n|\\r`, 'g');
   const rows = [];
   let cells = [];
   for (let at = 0; at <= text.length;) {
-    const open = text[at] === '"';
-    const cell = open ? quoted(text, at) : { value: '', next: at };
-    if (!cell) return { openedOn: rows.length + 1 };
-    stop.lastIndex = cell.next;
-    const hit = stop.exec(text);
-    const end = hit?.index ?? text.length;
-    const rest = text.slice(cell.next, end);
-    if (open && rest.trim() !== '') return { brokenOn: rows.length + 1 };
-    cells.push(open ? cell.value : rest);
-    at = end + (hit?.[0].length ?? 1);
-    if (hit?.[0] === separator) continue;
+    const cell = readCell(text, at, stop);
+    if (cell.fault) return { [cell.fault]: rows.length + 1 };
+    cells.push(cell.value);
+    at = cell.next;
+    if (cell.mark === separator) continue;
     rows.push(cells);
     cells = [];
     if (at === text.length) break;

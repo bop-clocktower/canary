@@ -122,23 +122,25 @@ function countsCases(rows, { title, number, steps }) {
   );
 }
 
-/** Corrects what the headers alone got wrong, from the rows under them. */
-export function settleColumns(headers, guess, rows) {
-  const columns = { ...guess };
+const isNumber = (cell) => /^\d+(?:\.\d+)?$/.test(cell);
+
+/** A steps column holding only numbers holds step numbers. */
+function numbersAreNotSteps(columns, rows) {
   const filled = rows
     .map((c) => (c[columns.steps] ?? '').trim())
     .filter(Boolean);
-  if (filled.length > 0 && filled.every((s) => /^\d+(?:\.\d+)?$/.test(s))) {
-    if (columns.number === -1) columns.number = columns.steps;
-    columns.steps = -1;
-  }
-  const { number } = columns;
+  if (filled.length === 0 || !filled.every(isNumber)) return columns;
+  const number = columns.number === -1 ? columns.steps : columns.number;
+  return { ...columns, number, steps: -1 };
+}
+
+/** Corrects what the headers alone got wrong, from the rows under them. */
+export function settleColumns(headers, guess, rows) {
+  const columns = numbersAreNotSteps(guess, rows);
+  const { number, id } = columns;
   const unclear = ['#', 'no'].includes(named(headers[number] ?? ''));
-  if (unclear && countsCases(rows, columns)) {
-    if (columns.id === -1) columns.id = number;
-    columns.number = -1;
-  }
-  return columns;
+  if (!unclear || !countsCases(rows, columns)) return columns;
+  return { ...columns, id: id === -1 ? number : id, number: -1 };
 }
 
 /** True when a row carries on the case above it, going by ID, then title. */
@@ -149,6 +151,15 @@ export function carriesOn(row, above) {
   return same('id') && same('title');
 }
 
+/** Rows with a step under a case, with the row above each. */
+function stepRowsUnder(rows) {
+  const named = rows.findIndex((r) => r.id !== '' || r.title !== '');
+  if (named === -1) return [];
+  return rows
+    .map((r, i) => [r, rows[i - 1]])
+    .filter(([r], i) => i > named && r.steps !== '');
+}
+
 /**
  * 'steps' (one row per step) or 'cases' (one row per case). Only a guess: two
  * cases with one title and no ID look like two steps of one case.
@@ -157,13 +168,9 @@ export function guessLayout(rows, columns) {
   if (columns.number !== -1) return 'steps';
   const steps = rows.map((r) => r.steps);
   if (most(steps, (s) => severalItems(s) && NUMBER.test(s))) return 'cases';
-  const named = rows.findIndex((r) => r.id !== '' || r.title !== '');
-  const under = (r, i) => named !== -1 && i > named && r.steps !== '';
-  if (rows.some((r, i) => under(r, i) && r.id === '' && r.title === ''))
-    return 'steps';
+  const under = stepRowsUnder(rows);
+  if (under.some(([r]) => r.id === '' && r.title === '')) return 'steps';
   // Titles that repeat over cells of several steps: the same case, pasted twice.
   if (most(steps, severalItems)) return 'cases';
-  return rows.some((r, i) => under(r, i) && carriesOn(r, rows[i - 1]))
-    ? 'steps'
-    : 'cases';
+  return under.some(([r, above]) => carriesOn(r, above)) ? 'steps' : 'cases';
 }

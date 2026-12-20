@@ -86,6 +86,27 @@ const isNewHeading = (r, current) =>
   !(r.number || r.steps || r.expected || r.caseExpected) &&
   current.steps.length > 0;
 
+/** True when a row starts a new case in one-row-per-step files. */
+function opensCase(r, current, n, last) {
+  if (n <= 1 && (!current || n <= last)) return true;
+  if (r.id === '' && r.title === '') return false;
+  return !carriesOn(r, current) || isNewHeading(r, current);
+}
+
+/** Adds the row's step, and returns the step number to compare with next. */
+function addStep(current, r, n, last) {
+  const empty = !r.steps && !r.expected;
+  if (!empty || n > 0)
+    current.steps.push({ action: r.steps, expected: r.expected });
+  // A row with no number says nothing about where the count is. After a case
+  // with no steps, the next number always starts a case.
+  if (Number.isNaN(n)) return last;
+  return empty && n === 0 ? Infinity : n;
+}
+
+const hasNothing = ({ row, ...cells }) =>
+  Object.values(cells).every((c) => c === '');
+
 /**
  * One row per step. A case starts at a new ID or title, at a title row of its
  * own, or where the number goes back to 1 (or 0). A download writes 0 for a
@@ -100,31 +121,23 @@ function fromStepRows(rows) {
   let current;
   let last = NaN;
   for (const r of rows) {
-    const { row, ...cells } = r;
-    if (Object.values(cells).every((c) => c === '')) {
-      unread.push({ row, reason: 'Nothing in the columns that are read.' });
+    const n = numberIn(r.number);
+    if (hasNothing(r)) {
+      unread.push({
+        row: r.row,
+        reason: 'Nothing in the columns that are read.',
+      });
       continue;
     }
-    const n = numberIn(r.number);
-    const restarts = n <= 1 && (!current || n <= last);
-    const named = r.id !== '' || r.title !== '';
-    if (
-      restarts ||
-      (named && (!carriesOn(r, current) || isNewHeading(r, current)))
-    ) {
+    if (opensCase(r, current, n, last)) {
       current = start(r);
       cases.push(current);
       last = NaN;
     } else if (!current) {
-      unread.push({ row, reason: 'No title or ID, and no case above.' });
+      unread.push({ row: r.row, reason: 'No title or ID, and no case above.' });
       continue;
     } else current.expected ||= r.caseExpected;
-    const empty = !r.steps && !r.expected;
-    if (!empty || n > 0)
-      current.steps.push({ action: r.steps, expected: r.expected });
-    // A row with no number says nothing about where the count is. After a case
-    // with no steps, the next number always starts a case.
-    if (!Number.isNaN(n)) last = empty && n === 0 ? Infinity : n;
+    last = addStep(current, r, n, last);
   }
   return { cases, unread };
 }
@@ -172,6 +185,66 @@ const chosenColumns = (headers, chosen) =>
   );
 
 /**
+ * {rows}, or {problem} when the text cannot be read as a table.
+ *
+ * @returns {{ problem?: string, rows?: string[][] }}
+ */
+function openRows(source) {
+  if (EXCEL.test(source))
+    return problem('This looks like an Excel file. Save it as CSV first.');
+  const { rows, openedOn, brokenOn } = parseCsv(source);
+  if (brokenOn)
+    return problem(`Row ${brokenOn} has text after a closing quote.`);
+  if (!rows)
+    return problem(`A quote that opens on row ${openedOn} never closes.`);
+  return { rows };
+}
+
+/** Rows before the header, as unread rows. */
+const aboveHeader = (rows, head) =>
+  rows
+    .slice(0, head)
+    .flatMap((cells, i) =>
+      isBlank(cells) ? [] : [{ row: i + 1, reason: 'Above the header row.' }],
+    );
+
+/** The person's layout if it is one, else the guess. */
+function layoutOf(filled, columns, choices) {
+  const chosen = choices?.layout ?? '';
+  return ['steps', 'cases'].includes(chosen)
+    ? chosen
+    : guessLayout(filled, columns);
+}
+
+/** The cases under the header, with every row counted. */
+function readBody(rows, head, columns, choices) {
+  const filled = rows
+    .slice(head + 1)
+    .flatMap((cells, i) =>
+      isBlank(cells) ? [] : [byField(cells, head + i + 2, columns)],
+    );
+  if (filled.length === 0)
+    return problem('This file has a header row and nothing under it.');
+  const layout = layoutOf(filled, columns, choices);
+  const { cases, unread } =
+    layout === 'steps' ? fromStepRows(filled) : fromCaseRows(filled);
+  if (cases.length > MAX_CASES)
+    return problem(
+      `This file has ${cases.length} cases, and the limit is ${MAX_CASES}.`,
+    );
+  const above = aboveHeader(rows, head);
+  const total = rows.length - 1;
+  return {
+    cases,
+    unread: [...above, ...unread],
+    layout,
+    rows: total,
+    rowsInCases: filled.length - unread.length,
+    blankRows: total - above.length - filled.length,
+  };
+}
+
+/**
  * Reads a file's text. Returns {problem} when nothing can be read, or
  * {headers, columns, missing} when the person must choose a column, or the
  * cases with every row counted. `choices` replaces the guesses.
@@ -181,59 +254,25 @@ const chosenColumns = (headers, chosen) =>
  * @returns {Read}
  */
 export function readCases(source, choices) {
-  if (EXCEL.test(source))
-    return problem('This looks like an Excel file. Save it as CSV first.');
-  const { rows, openedOn, brokenOn } = parseCsv(source);
-  if (brokenOn)
-    return problem(`Row ${brokenOn} has text after a closing quote.`);
-  if (!rows)
-    return problem(`A quote that opens on row ${openedOn} never closes.`);
-  const head = headerAt(rows);
+  const opened = openRows(source);
+  if (!opened.rows) return { problem: opened.problem };
+  const head = headerAt(opened.rows);
   if (head === -1) return problem('This file is empty.');
-  const headers = rows[head];
+  const headers = opened.rows[head];
+  // Only our own download guards cells, so only it gets unguarded.
   const ours = HEADERS.every((h, i) => headers[i] === h);
-  const below = rows
-    .slice(head + 1)
-    .map((cells) => (ours ? cells.map(unguard) : cells));
+  const rows = ours ? opened.rows.map((r) => r.map(unguard)) : opened.rows;
   const columns = {
-    ...settleColumns(headers, guessColumns(headers), below),
+    ...settleColumns(headers, guessColumns(headers), rows.slice(head + 1)),
     ...chosenColumns(headers, choices?.columns),
   };
   const missing = ['title', 'steps'].filter((f) => columns[f] === -1);
   if (missing.length > 0) return { headers, columns, missing };
-
-  const filled = below.flatMap((cells, i) =>
-    isBlank(cells) ? [] : [byField(cells, head + i + 2, columns)],
-  );
-  if (filled.length === 0)
-    return problem('This file has a header row and nothing under it.');
-  const chosen = choices?.layout ?? '';
-  const layout = ['steps', 'cases'].includes(chosen)
-    ? chosen
-    : guessLayout(filled, columns);
-  const { cases, unread } =
-    layout === 'steps' ? fromStepRows(filled) : fromCaseRows(filled);
-  if (cases.length > MAX_CASES)
-    return problem(
-      `This file has ${cases.length} cases, and the limit is ${MAX_CASES}.`,
-    );
-  const above = rows
-    .slice(0, head)
-    .flatMap((cells, i) =>
-      isBlank(cells) ? [] : [{ row: i + 1, reason: 'Above the header row.' }],
-    );
-  const total = rows.length - 1;
-  return {
-    cases,
-    unread: [...above, ...unread],
-    headers,
-    columns,
-    layout,
-    withoutExpected: columns.expected === -1 && columns.caseExpected === -1,
-    rows: total,
-    rowsInCases: filled.length - unread.length,
-    blankRows: total - above.length - filled.length,
-  };
+  const body = readBody(rows, head, columns, choices);
+  if (body.problem) return body;
+  const withoutExpected =
+    columns.expected === -1 && columns.caseExpected === -1;
+  return { ...body, headers, columns, withoutExpected };
 }
 
 /**
