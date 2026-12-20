@@ -14,6 +14,19 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Changed
+
+- **Canary has a mascot, Dinah, and a refreshed brand kit.** Dinah is a masked
+  canary with seven moods that match what a run is doing (watching, all clear,
+  cry, uh oh, dashing, locked on, napping), drawn by one generator,
+  `scripts/brand-mascot.mjs`. **The QA site built by canary-barda looks
+  different:** Dinah replaces the old mark in the header, the colours follow the
+  new palette (light-theme text shades all at least 4.5:1), and Montserrat and
+  Inter are bundled in the site kit, so a built site holds five more files. The
+  Slack emoji keep their names; `:canary-running:` is now a still PNG instead of
+  a GIF, and `:canary-locked-on:` is new. The CLI version banner uses the new
+  palette. `docs/assets/icon-dark.svg` and `icon-outline.svg` are removed.
+
 ### Added
 
 - **The ingest reporter sends plain-words test descriptions, and says what a
