@@ -7,7 +7,9 @@
 export const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 const LEADING = /^(?:[,;:!?"'()[\]{}]|\.(?!\d))+/;
-const TRAILING = /[.,;:!?"'()[\]{}]+$/;
+// The lookbehind starts a match only at the head of a run. Without it, a long
+// run of dots inside a word is retried from every dot.
+const TRAILING = /(?<![.,;:!?"'()[\]{}])[.,;:!?"'()[\]{}]+$/;
 
 /**
  * Lower-case words without sentence punctuation at their ends. Signs that
@@ -67,13 +69,17 @@ const STOP = new Set(
   ).split(' '),
 );
 
+/** Words no other word may be trimmed to: "noted" is not "not". */
+const KEPT = new Set(['not', 'no', 'on']);
+
 /** Trims simple English endings, so click, clicks and clicked are one word. */
 function stem(word) {
   if (!/^[a-z']+$/.test(word)) return word;
   let s = word.replace(/ies$/, 'y');
-  const cut = s.replace(/(?:ing|(?<!e)ed|es|(?<!s)s)$/, '');
+  const cut = s.replace(/(?:ing|(?<!e)ed|es|s)$/, '');
   if (cut.length >= 3 && /[aeiouy]/.test(cut)) s = cut;
-  return s.replace(/e$/, '').replace(/([^aeiou])\1$/, '$1');
+  s = s.replace(/e$/, '').replace(/([^aeiou])\1$/, '$1');
+  return KEPT.has(s) && s !== word ? `${s}e` : s;
 }
 
 /** The meaningful words of several texts: stem -> the word as first written. */

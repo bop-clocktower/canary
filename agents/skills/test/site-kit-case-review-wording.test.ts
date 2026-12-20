@@ -28,16 +28,39 @@ describe('tidy', () => {
   ])('keeps %j apart from %j', (a, b) => {
     expect(tidy(a)).not.toBe(tidy(b));
   });
+
+  // Matching each start of the run in turn made this take over 20 seconds.
+  it('reads a long run of punctuation quickly', () => {
+    const long = `a${'.'.repeat(100_000)}b`;
+    const start = performance.now();
+    expect(tidy(long)).toBe(long);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe('isFiller', () => {
   it.each([
     'works',
     'Works as expected.',
+    'as expected',
+    'works fine',
     'OK',
+    'okay',
+    'pass',
+    'passes',
+    'passed',
+    'success',
+    'successful',
+    'fine',
+    'good',
+    'correct',
+    'done',
+    'yes',
     'TBD',
-    'Same as above',
+    'tbc',
     'todo',
+    'Same as above',
+    'see above',
   ])('flags %j', (said) => expect(isFiller(said)).toBe(true));
 
   it.each([
@@ -75,6 +98,28 @@ describe('wordSet', () => {
     ]);
   });
 
+  it.each([
+    ['entry entries'],
+    ['stop stopped stopping'],
+    ['save saves saved saving'],
+    ['note notes noted'],
+    ['press presses pressed'],
+    ['proceed proceeds'],
+  ])('reads %j as one word', (forms) => {
+    expect(wordSet(forms).size).toBe(1);
+  });
+
+  it.each([
+    ['not', 'note'],
+    ['not', 'notes'],
+    ['not', 'noted'],
+    ['on', 'one'],
+    ['need', 'ne'],
+    ['bed', 'bing'],
+  ])('keeps %s apart from %s', (a, b) => {
+    expect(wordSet(a, b).size).toBe(2);
+  });
+
   it('keeps on and off apart', () => {
     expect([...wordSet('Turn on').values()]).toContain('on');
   });
@@ -84,6 +129,10 @@ describe('repeatsAction', () => {
   it.each([
     ['Click Save', 'Save is clicked'],
     ['Type the code', 'Code typed'],
+    ['Press Enter', 'Enter is pressed'],
+    ['Tap Save', 'Save tapped'],
+    ['Enter the code', 'Code entered'],
+    ['Select Blue', 'Blue is selected'],
   ])('%j -> %j adds nothing', (action, expected) =>
     expect(repeatsAction(action, expected)).toBe(true),
   );
@@ -91,6 +140,7 @@ describe('repeatsAction', () => {
   it.each([
     ['Open the login page', 'Login page opens'],
     ['Click Save', 'Save is not clicked'],
+    ['Click Delete note', 'Note is not deleted'],
     ['Click Save', 'The saved order shows'],
     ['Click Save', ''],
     ['', 'Save is clicked'],

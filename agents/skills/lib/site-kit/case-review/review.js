@@ -5,23 +5,29 @@
 // and step and says what is missing.
 
 import { isFiller, isNothing, repeatsAction, text } from './wording.js';
-import { difference, findGroups, profile, reordered } from './similar.js';
+import { difference, findGroups, profile, sameWords } from './similar.js';
+
+/** A row with no action and only "N/A" or "-" is a blank row (C9). */
+function completeStep(s) {
+  const action = text(s?.action);
+  const expected = text(s?.expected);
+  return { action, expected: !action && isNothing(expected) ? '' : expected };
+}
 
 /** A case with every field present; only a string counts as text. */
 const complete = (c) => ({
   row: c?.row,
   title: text(c?.title),
   expected: text(c?.expected),
-  steps: (Array.isArray(c?.steps) ? c.steps : []).map((s) => ({
-    action: text(s?.action),
-    expected: text(s?.expected),
-  })),
+  steps: (Array.isArray(c?.steps) ? c.steps : []).map(completeStep),
 });
 
 const vague = (said) => `"${said}" doesn't say what to look for.`;
 
 /** The note an expected result earns on its own, or null. */
 function resultNote(step, n) {
+  // Only the end of the case needs a result, so `endNotes` judges "N/A".
+  if (isNothing(step.expected)) return null;
   if (isFiller(step.expected)) return `Step ${n}: ${vague(step.expected)}`;
   if (repeatsAction(step.action, step.expected))
     return `Step ${n}: "${step.expected}" only repeats the step. Say what the tester should see.`;
@@ -44,16 +50,16 @@ function stepNotes(steps) {
   });
 }
 
+const vagueWhole = (expected) => ({
+  rule: 'filler-expected',
+  message: `Expected result: ${vague(expected)}`,
+});
+
 /** How the case ends: the one place an expected result is needed (C4, C9). */
 function endNotes({ steps, expected }, last, withoutExpected) {
   const end = steps[last].expected;
   if (isFiller(expected) || (isNothing(expected) && !end))
-    return [
-      {
-        rule: 'filler-expected',
-        message: `Expected result: ${vague(expected)}`,
-      },
-    ];
+    return [vagueWhole(expected)];
   if (expected && !isNothing(expected)) return [];
   if (isNothing(end))
     return [
@@ -84,6 +90,7 @@ function caseNotes(c, withoutExpected) {
         rule: 'no-steps',
         message: 'No steps. Add what the tester should do.',
       },
+      ...(isFiller(c.expected) ? [vagueWhole(c.expected)] : []),
     ];
   return [...stepNotes(c.steps), ...endNotes(c, last, withoutExpected)];
 }
@@ -98,8 +105,11 @@ function listed(items) {
   return more > 0 ? `${shown} and ${more} more` : shown;
 }
 
-function differenceText({ first, other }, sameWords) {
-  if (sameWords) return 'Same words in a different order.';
+function differenceText(a, b, { first, other }) {
+  if (sameWords(a, b))
+    return a.spoken === b.spoken
+      ? 'Same words, laid out differently.'
+      : 'Same words in a different order.';
   if (first.length + other.length === 0)
     return 'Only small wording differences.';
   const label =
@@ -127,7 +137,7 @@ function groupNote(rule, group, nameOf, profiles) {
   const head = profiles[first];
   const differs = others.map((i) => difference(head, profiles[i]));
   const how = pair
-    ? ` ${differenceText(differs[0], reordered(head, profiles[others[0]]))}`
+    ? ` ${differenceText(head, profiles[others[0]], differs[0])}`
     : '';
   return { rule, cases: group, differs, message: said + how };
 }
@@ -141,7 +151,7 @@ export function reviewCases(cases, { withoutExpected = false } = {}) {
   const read = cases.map(complete);
   const profiles = read.map(profile);
   const nameOf = (i) =>
-    read[i].row === undefined ? `case ${i + 1}` : `row ${read[i].row}`;
+    read[i].row == null ? `case ${i + 1}` : `row ${read[i].row}`;
   const { same, sameTitle } = findGroups(profiles);
   const grouped = (rule, groups) =>
     groups.map((g) => groupNote(rule, g, nameOf, profiles));

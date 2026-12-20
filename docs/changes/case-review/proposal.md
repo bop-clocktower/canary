@@ -137,23 +137,25 @@ case, then by step.
 "Tidied" means Unicode-normalized (NFKC), lower case, spaces collapsed, and
 sentence punctuation, quotes and brackets removed from the ends of each word.
 Signs and symbols that carry meaning stay: "-5" is not "5", "<10" is not "10",
-and "1.5" is not "15". "Blank" means empty after trimming. The last step is the
-last one with an action or an expected result.
+and "1.5" is not "15". "Blank" means empty after trimming. A row with no action
+whose expected result is "N/A", "none" or only punctuation is blank too. The
+last step is the last one with an action or an expected result.
 
-| Rule                | Fires when                                                                               | Message                                                |
-| ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `no-steps`          | No step has an action or an expected result                                              | No steps. Add what the tester should do.               |
-| `blank-step`        | A step has an expected result but no action                                              | Step 3 has an expected result but no action.           |
-| `no-final-expected` | The last step has no expected result and neither does the whole case                     | Ends without saying what should happen.                |
-| `filler-expected`   | An expected result is a filler phrase, only punctuation, or only repeats an input action | Step 2: "works" doesn't say what to look for.          |
-| `same-case`         | Title, actions, step results and whole-case result all match after tidying               | Same as row 14.                                        |
-| `same-title`        | The tidied titles match and the cases otherwise differ                                   | Same title as row 14. Only difference: admin / viewer. |
+| Rule                | Fires when                                                                                         | Message                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `no-steps`          | No step has an action or an expected result                                                        | No steps. Add what the tester should do.               |
+| `blank-step`        | A step has an expected result but no action                                                        | Step 3 has an expected result but no action.           |
+| `no-final-expected` | The last step has no expected result and neither does the whole case                               | Ends without saying what should happen.                |
+| `filler-expected`   | An expected result is a filler phrase, only punctuation, or only repeats an input action           | Step 2: "works" doesn't say what to look for.          |
+| `same-case`         | Title, actions, step results and whole-case result all match after tidying; blank rows are skipped | Same as row 14.                                        |
+| `same-title`        | The tidied titles match and the cases otherwise differ                                             | Same title as row 14. Only difference: admin / viewer. |
 
 **One problem, one note.**
 
 - A filler result on the last step gets `filler-expected`, not
   `no-final-expected` as well.
-- A case with no steps and no whole-case result gets `no-steps` only.
+- A case with no steps gets `no-steps`, plus `filler-expected` only when its
+  whole-case result is a filler phrase.
 - With `withoutExpected`, `no-final-expected` is off, and the page shows one
   line for the file (C10).
 - A case in a `same-case` group is represented by the group's first case when
@@ -178,8 +180,10 @@ see that happen.
 - The note for a pair lists the differing words, at most five a side, then "and
   n more". Common English words (a, the, is) are left out, and simple endings
   are trimmed so "click" and "clicked" match. Numbers and negations (not, no,
-  never, without) always count. When only the order of the words differs, the
-  note says so.
+  never, without) always count. With more than one word on a side it says
+  "Differences" instead of "Only difference". When the words are the same, the
+  note says whether their order or only their place (another step or field)
+  differs.
 
 ### Why not similar wording
 
@@ -356,7 +360,8 @@ Rules:
   declared, and its tests shall run in plain Node. A program that installs the
   packed npm package shall be able to import `canary-test-cli/case-review` and
   call `reviewCases`.
-- **6.** None of the 30 labelled lookalikes shall get a duplicate note.
+- **6.** None of the 30 labelled lookalikes shall get a duplicate note. Given
+  the same title, each shall get `same-title` and none `same-case`.
 
 Reading files:
 

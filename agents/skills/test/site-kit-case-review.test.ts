@@ -39,6 +39,17 @@ describe('steps', () => {
   });
 });
 
+describe('a row that holds only a placeholder', () => {
+  it.each(['N/A', '-'])('reads %j as a blank row', (nothing) => {
+    const end: Pair = ['Pay', REFUNDED];
+    expect(notes(make('R', ['Open', ['', nothing], end]))).toEqual([]);
+    expect(notes(make('R', ['Open', end, ['', nothing]]))).toEqual([]);
+    expect(notes(make('R', [['', nothing]]))).toEqual([
+      ['no-steps', undefined],
+    ]);
+  });
+});
+
 describe('the final expected result', () => {
   it.each([
     ['blank setup steps', make('R', ['Open', ['Refund', REFUNDED]])],
@@ -57,6 +68,12 @@ describe('the final expected result', () => {
     const c = make('R', [['Open', 'Order shows'], 'Refund']);
     expect(notes(c)).toEqual([['no-final-expected', 2]]);
     expect(said(c)).toEqual(['Ends without saying what should happen.']);
+  });
+
+  it('belongs to the last row, even one with no action', () => {
+    expect(notes(make('R', ['Open', ['', REFUNDED]]))).toEqual([
+      ['blank-step', 2],
+    ]);
   });
 
   it('is not asked for when the source had no such column', () => {
@@ -91,6 +108,38 @@ describe('filler', () => {
     ]);
   });
 
+  it.each([
+    ['Select None', 'None'],
+    ['Select N/A', 'N/A'],
+    ['Press -', '-'],
+  ])('%j -> %j gets one note at the end, none before', (action, result) => {
+    expect(said(make('R', [[action, result]]))).toEqual([
+      `Step 1: "${result}" doesn't say what to look for.`,
+    ]);
+    expect(
+      notes(
+        make('R', [
+          [action, result],
+          ['Pay', REFUNDED],
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('is noted on a whole-case N/A when no step says more', () => {
+    expect(said(make('R', ['Refund'], 'N/A'))).toEqual([
+      'Expected result: "N/A" doesn\'t say what to look for.',
+    ]);
+    expect(notes(make('R', [['Refund', REFUNDED]], 'N/A'))).toEqual([]);
+  });
+
+  it('is noted on the whole case as well as missing steps', () => {
+    expect(notes(make('R', [], 'TBD'))).toEqual([
+      ['no-steps', undefined],
+      ['filler-expected', undefined],
+    ]);
+  });
+
   it('is noted on a result for the whole case', () => {
     expect(said(make('R', ['Refund'], 'works'))).toEqual([
       'Expected result: "works" doesn\'t say what to look for.',
@@ -121,6 +170,78 @@ describe('duplicates', () => {
     ]);
   });
 
+  it('calls a case without a row by its position', () => {
+    const c = make('Refund', [['Refund', REFUNDED]]);
+    const blank = { ...c, row: null } as unknown as Case;
+    expect(said(blank, c)).toEqual(['Same as case 1.']);
+  });
+
+  it('ignores blank rows when it compares cases', () => {
+    const end: Pair = ['Pay', REFUNDED];
+    expect(
+      said(
+        make('R', ['Open', end]),
+        make('R', ['', 'Open', ['', ''], end, ['', '-']]),
+      ),
+    ).toEqual(['Same as case 1.']);
+  });
+
+  it('compares the result for the whole case', () => {
+    expect(
+      said(
+        make('R', ['Pay'], 'Receipt shows'),
+        make('R', ['Pay'], 'Error shows'),
+      ),
+    ).toEqual(['Same title as case 1. Only difference: receipt / error.']);
+  });
+
+  it.each([
+    [
+      'in another place',
+      make('R', [['Pay', REFUNDED]]),
+      make('R', ['Pay'], REFUNDED),
+    ],
+    [
+      'split over two steps',
+      make('R', [['Open cart and pay', REFUNDED]]),
+      make('R', ['Open cart', ['and pay', REFUNDED]]),
+    ],
+  ])('does not say the order differs when text is %s', (_, a, b) => {
+    expect(said(a, b)).toEqual([
+      'Same title as case 1. Same words, laid out differently.',
+    ]);
+  });
+
+  it('says when only small words or endings differ', () => {
+    expect(
+      said(
+        make('R', [['Open the order', REFUNDED]]),
+        make('R', [['Open orders', REFUNDED]]),
+      ),
+    ).toEqual(['Same title as case 1. Only small wording differences.']);
+  });
+
+  it('says nothing for a side with no words of its own', () => {
+    expect(
+      said(
+        make('R', [['Open', REFUNDED]]),
+        make('R', [['Open twice', REFUNDED]]),
+      ),
+    ).toEqual(['Same title as case 1. Only difference: nothing / twice.']);
+  });
+
+  it('gives each later case its own differences', () => {
+    const [a] = reviewCases(
+      ['admin', 'viewer', 'editor'].map((who) =>
+        make('R', [[`Open ${who}`, REFUNDED]]),
+      ),
+    ).advice;
+    expect(a.differs).toEqual([
+      { first: ['admin'], other: ['viewer'] },
+      { first: ['admin'], other: ['editor'] },
+    ]);
+  });
+
   it('says what differs when the titles match', () => {
     const [a] = reviewCases([
       make('Refund', [['Open admin', REFUNDED]]),
@@ -137,7 +258,9 @@ describe('duplicates', () => {
       make('Refund', [['one two three four five six seven', REFUNDED]]),
       make('Refund', [['eight', REFUNDED]]),
     );
-    expect(a).toContain('one, two, three, four, five and 2 more / eight.');
+    expect(a).toContain(
+      'Differences: one, two, three, four, five and 2 more / eight.',
+    );
   });
 
   it('says when only the order differs', () => {

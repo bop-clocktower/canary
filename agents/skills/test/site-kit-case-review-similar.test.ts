@@ -4,7 +4,7 @@ import {
   difference,
   findGroups,
   profile,
-  reordered,
+  sameWords,
 } from '../lib/site-kit/case-review/similar.js';
 
 const step = (action: string, expected = '') => ({ action, expected });
@@ -54,16 +54,16 @@ describe('findGroups', () => {
   });
 });
 
-describe('difference and reordered', () => {
+describe('difference and sameWords', () => {
   it('names the words as they were written', () => {
     const [a, b] = [make('Log in as admins'), make('Log in as viewers')];
     expect(difference(a, b)).toEqual({ first: ['admins'], other: ['viewers'] });
   });
 
   it('knows the same words in another order', () => {
-    expect(reordered(make('Save then close'), make('Close then save'))).toBe(
+    expect(sameWords(make('Save then close'), make('Close then save'))).toBe(
       true,
     );
-    expect(reordered(make('Save'), make('Saves'))).toBe(false);
+    expect(sameWords(make('Save'), make('Saves'))).toBe(false);
   });
 });

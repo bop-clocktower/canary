@@ -6,21 +6,26 @@
 
 import { text, tidy, wordSet } from './wording.js';
 
+/** Every text of a case, in order. A blank row is not a step. */
 const parts = (c) => [
   c.title,
-  ...c.steps.flatMap((s) => [s.action, s.expected]),
+  ...c.steps
+    .filter((s) => text(s.action) || text(s.expected))
+    .flatMap((s) => [s.action, s.expected]),
   c.expected,
 ];
 
 /** One case, read once: `key` is equal only for the same case. */
 export function profile(c) {
   const all = parts(c);
+  const spoken = tidy(all.map(text).join(' '));
   return {
     blank: all.every((t) => text(t) === ''),
     key: JSON.stringify(all.map(tidy)),
     title: tidy(c.title),
     words: wordSet(...all),
-    sorted: tidy(all.map(text).join(' ')).split(' ').sort().join(' '),
+    spoken,
+    sorted: spoken.split(' ').sort().join(' '),
   };
 }
 
@@ -52,8 +57,8 @@ export function findGroups(profiles) {
   return { same: same.filter(many), sameTitle: sameTitle.filter(many) };
 }
 
-/** True when only the order of the words differs. */
-export const reordered = (a, b) => a.sorted === b.sorted;
+/** True when both hold the same words, in whatever order. */
+export const sameWords = (a, b) => a.sorted === b.sorted;
 
 /** The words only one of two profiles has, as they were written. */
 export function difference(a, b) {
