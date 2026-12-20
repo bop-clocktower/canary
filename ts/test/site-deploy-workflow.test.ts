@@ -1,0 +1,273 @@
+/**
+ * `site-deploy.yml` publishes to the public web (#1151, criteria 22-24). These
+ * run its own step bodies under `bash -e`, the shell Actions gives a step with
+ * no `shell:`, because what matters is what the job does when something fails.
+ * The steps that need a built engine are run by
+ * `agents/skills/test/site-deploy-pipeline.test.ts`: this job has no build.
+ */
+
+import { spawnSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { load as loadYaml } from 'js-yaml';
+import { afterEach, describe, expect, it } from 'vitest';
+
+const REPO_ROOT = join(import.meta.dirname, '..', '..');
+const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), 'utf8');
+
+interface Step {
+  name?: string;
+  uses?: string;
+  run?: string;
+  if?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+}
+interface Job {
+  needs?: string;
+  if?: string;
+  env?: Record<string, string>;
+  steps: Step[];
+}
+const text = read('.github/workflows/site-deploy.yml');
+const wf = loadYaml(text) as {
+  on: Record<string, unknown>;
+  jobs: Record<'build' | 'deploy', Job>;
+};
+const { build, deploy } = wf.jobs;
+const bodyOf = (job: Job, name: string) => {
+  const step = job.steps.find((s) => s.name === name);
+  if (!step?.run) throw new Error(`no step "${name}"`);
+  return step.run;
+};
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+function tmp(): string {
+  const d = mkdtempSync(join(tmpdir(), 'site-deploy-'));
+  dirs.push(d);
+  return d;
+}
+
+/** Runs a step body as Actions would; `stubs` go first on PATH. */
+function runStep(
+  body: string,
+  env: Record<string, string>,
+  stubs: Record<string, string> = {},
+  cwd = REPO_ROOT,
+) {
+  const bin = tmp();
+  for (const [name, script] of Object.entries(stubs))
+    writeFileSync(join(bin, name), `#!/bin/bash\n${script}\n`, { mode: 0o755 });
+  const summary = join(bin, 'summary.md');
+  writeFileSync(summary, '');
+  const r = spawnSync('bash', ['-e', '-c', body], {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env['PATH']}`,
+      GITHUB_STEP_SUMMARY: summary,
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_REF_NAME: 'main',
+      GITHUB_SHA: 'a'.repeat(40),
+      ...env,
+    },
+  });
+  return {
+    status: r.status,
+    out: `${r.stdout}${r.stderr}`,
+    summary: readFileSync(summary, 'utf8'),
+  };
+}
+
+describe('site-deploy.yml triggers and secrets', () => {
+  it('runs daily and on dispatch, and on nothing else', () => {
+    expect(Object.keys(wf.on).sort()).toEqual([
+      'schedule',
+      'workflow_dispatch',
+    ]);
+  });
+
+  it('keeps the deploy token away from the job that runs repo code', () => {
+    expect(JSON.stringify(build)).not.toContain('VERCEL_TOKEN');
+    expect(JSON.stringify(deploy)).toContain('secrets.VERCEL_TOKEN');
+    expect(deploy.steps.some((s) => s.uses?.includes('checkout'))).toBe(false);
+  });
+
+  it('deploys only what the build job finished', () => {
+    expect(deploy.needs).toBe('build');
+  });
+
+  it('checks for leaks after building and before uploading', () => {
+    const names = build.steps.map((s) => s.name);
+    const order = ['Build the site', 'Leak check', 'Upload the site'];
+    const at = order.map((n) => names.indexOf(n));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    // It is the directory that was built that is checked and uploaded.
+    expect(bodyOf(build, 'Leak check')).toContain('.vercel/output/static');
+  });
+
+  it('pins the Vercel CLI exactly, and installs it without the token', () => {
+    const withToken = deploy.steps
+      .filter((s) => JSON.stringify(s).includes('VERCEL_TOKEN }}'))
+      .map((s) => s.name);
+    expect(withToken).toEqual([
+      'Require main and the Vercel secrets',
+      'Deploy',
+    ]);
+    expect(JSON.stringify(deploy.env ?? {})).toBe('{}');
+    expect(bodyOf(deploy, 'Install the Vercel CLI')).toMatch(
+      / vercel@\d+\.\d+\.\d+$/m,
+    );
+  });
+
+  // Any of these would let an unchecked or empty site through, or turn a run
+  // that published nothing green.
+  it('lets nothing step around a failed check', () => {
+    for (const job of [build, deploy]) {
+      expect(job).not.toHaveProperty('continue-on-error');
+      expect(job.if).toBeUndefined();
+      for (const s of job.steps) {
+        expect(s, s.name).not.toHaveProperty('continue-on-error');
+        expect(s.if, s.name).toBeUndefined();
+      }
+    }
+    const step = (name: string) => build.steps.find((s) => s.name === name)!;
+    expect(step('Leak check').env).toEqual({
+      CANARY_PROPRIETARY_DENYLIST: '${{ secrets.CANARY_PROPRIETARY_DENYLIST }}',
+    });
+    expect(step('Upload the site').with).toMatchObject({
+      path: '.site/.vercel/output',
+      'include-hidden-files': true,
+      'if-no-files-found': 'error',
+    });
+    const site = bodyOf(build, 'Build the site');
+    expect(site).toMatch(/canary-starling\S* --strict/);
+    expect(site).toMatch(/canary-barda\S* --strict/);
+  });
+
+  it('gives each attempt its own history entry, since entries never change', () => {
+    const save = build.steps.find((s) => s.name === 'Save the history')!;
+    expect(save.with!['key']).toContain('github.run_attempt');
+  });
+});
+
+describe('the deploy job (criterion 23)', () => {
+  const secrets = {
+    VERCEL_TOKEN: 't',
+    VERCEL_ORG_ID: 'o',
+    VERCEL_PROJECT_ID: 'p',
+    GITHUB_REF: 'refs/heads/main',
+  };
+  const body = bodyOf(deploy, 'Require main and the Vercel secrets');
+
+  it.each(['VERCEL_TOKEN', 'VERCEL_ORG_ID', 'VERCEL_PROJECT_ID'])(
+    'says NOT DEPLOYED without %s',
+    (name) => {
+      const r = runStep(body, { ...secrets, [name]: '' });
+      expect(r.status).toBe(1);
+      expect(r.summary).toContain(`NOT DEPLOYED: ${name} is missing.`);
+    },
+  );
+
+  it('says NOT DEPLOYED for a run on another branch, rather than skip', () => {
+    const r = runStep(body, { ...secrets, GITHUB_REF: 'refs/heads/x' });
+    expect(r.status).toBe(1);
+    expect(r.summary).toContain('NOT DEPLOYED: refs/heads/x is not main.');
+  });
+
+  it('goes on when all three are there', () => {
+    const r = runStep(body, secrets);
+    expect([r.status, r.summary]).toEqual([0, '']);
+  });
+
+  it('fails when the deploy itself fails', () => {
+    const run = (code: number) => {
+      const temp = tmp();
+      const bin = join(temp, 'vercel', 'node_modules', '.bin');
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(
+        join(bin, 'vercel'),
+        `#!/bin/bash\necho https://x.example; exit ${code}\n`,
+        { mode: 0o755 },
+      );
+      return runStep(
+        bodyOf(deploy, 'Deploy'),
+        { RUNNER_TEMP: temp },
+        {},
+        tmp(),
+      );
+    };
+    expect(run(1).status).toBe(1);
+    expect(run(0).summary).toContain('Deployed: https://x.example');
+  });
+});
+
+describe('the suites (criterion 22)', () => {
+  it.each([
+    ['ts-engine', 'npx'],
+    ['skills', 'npx'],
+    ['reporter', 'node'],
+  ])('%s: a failure is kept for the record, not fatal', (suite, tool) => {
+    const reports = tmp();
+    const r = runStep(
+      bodyOf(build, `Run ${suite}`),
+      { REPORTS: reports },
+      { timeout: 'shift; exec "$@"', [tool]: 'exit 7' },
+      tmp(),
+    );
+    expect(r.status).toBe(0);
+    expect(readFileSync(join(reports, `${suite}.exit`), 'utf8')).toBe('7\n');
+  });
+
+  it('skips a suite whose browser could not be installed, and says so', () => {
+    const r = runStep(
+      bodyOf(build, 'Run skills-e2e'),
+      { REPORTS: tmp(), CRY_E2E_PROJECT: join(tmp(), 'p') },
+      { node: 'exit 1' },
+      tmp(),
+    );
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('did not run');
+  });
+
+  it('runs every suite the site declares, under the same name', () => {
+    const declared = JSON.parse(read('.github/site/canary-site.config.json'))
+      .suites as { suite: string }[];
+    const loop = /for report in ([^;]+);/.exec(
+      bodyOf(build, 'Record the runs'),
+    )![1]!;
+    const recorded = loop.split(' ').map((f) => f.replace(/\.\w+$/, ''));
+    expect(recorded).toEqual(declared.map((s) => s.suite));
+    for (const file of loop.split(' ')) expect(text).toContain(`/${file}"`);
+  });
+});
+
+describe('the Vercel output config', () => {
+  it('sends a site without its slash to the one with it, and no file', () => {
+    const { version, routes } = JSON.parse(
+      read('.github/site/vercel-output.json'),
+    );
+    expect(version).toBe(3);
+    const to = (path: string) =>
+      new RegExp(routes[0].src).test(path)
+        ? path.replace(new RegExp(routes[0].src), routes[0].headers.Location)
+        : null;
+    expect(to('/demo')).toBe('/demo/');
+    // Relative links on a site's page need the slash; these must be left alone.
+    for (const p of ['/', '/demo/', '/kit/page.css', '/demo/site.json'])
+      expect(to(p), p).toBeNull();
+  });
+});

@@ -1,0 +1,4 @@
+[
+  { "slug": "canary", "title": "Canary", "feed": "canary.site.json" },
+  { "slug": "demo", "title": "Demo shop", "feed": "demo.site.json" }
+]
