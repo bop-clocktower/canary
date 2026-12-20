@@ -214,33 +214,39 @@ the pairs has not been scored, so it can judge that work fairly.
 ### Reading a CSV file
 
 1. **Bytes to text.** The page decodes UTF-8 strictly and falls back to
-   Windows-1252, saying so. Bytes that start like a zip file get "This looks
+   Windows-1252, saying so. Text that starts like an Excel file gets "This looks
    like an Excel file. Save it as CSV first."
 2. **Text to rows.** Comma, semicolon or tab, chosen from the header row. Quoted
    cells may hold separators, doubled quotes and line breaks. A quote that never
    closes is an error naming the row it opened on.
-3. **Headers to fields.** Common names are recognised: title (title, summary,
-   name, test case), steps (steps, step, action, test steps), expected
-   (expected, expected result, expected outcome), ID (id, key, case id), step
-   number (step number, step #, no). Every choice can be changed. Title and
-   steps are required. Expected can be set to "not in this file" (C10).
+3. **Headers to fields.** Common names are recognised for the title, steps,
+   expected result, ID, step number and whole-case result; `columns.js` has the
+   list. "Step" is the steps column only when no better one exists: beside
+   "Action" it is the step number. Every choice can be changed. Title and steps
+   are required. Expected can be set to "not in this file" (C10).
 4. **Layout.** The page guesses, shows the guess with the first three cases as
    read, and lets the person switch:
-   - **One row per step** when there is a step number column, or when some rows
-     with a step have a blank or repeated title or ID. A new case starts at a
-     new ID or title, or where the step number returns to 1.
+   - **One row per step** when there is a step number column. Also when a row
+     with a step has a blank or repeated ID and title, unless most steps cells
+     hold several steps: then it is the same case pasted twice. A new case
+     starts at a new ID or title, or where the step number is 1 or 0 and not
+     higher than the one before.
    - **One row per case** otherwise. The steps cell is split on numbering ("1.",
      "2)") or, without any, on line breaks. The expected cell is split the same
      way. If the two counts match they are paired. Otherwise the whole cell is
-     the result for the whole case.
+     the result for the whole case, so notes about it name the case and not a
+     step.
 5. **Unread rows.** A row that belongs to no case is listed with its number and
    reason. Blank rows are only counted. Rows in cases, unread rows and blank
-   rows add up to the rows in the file.
+   rows add up to the rows in the file, not counting the header.
+
+**Known wrong guess:** two one-step cases in a row with the same title, no ID
+and no step number look like two steps of one case, and are read as one. That is
+why the page shows its guess.
 
 **Limit:** 5,000 cases. A larger file is refused with its count, never partly
-reviewed. Phase 2 confirms the number by timing: a full review of 5,000 cases
-must finish within two seconds on the development machine, or the limit comes
-down. Files over 20 MB are refused before they are read.
+reviewed. Measured in phase 2: 5,000 ten-step cases are read and reviewed in
+about half a second. Files over 20 MB are refused before they are read.
 
 ### The page
 
@@ -264,10 +270,11 @@ The page has three parts: **write a case**, **open a file**, and **advice**.
   not been downloaded.
 
 **Download** writes one row per step: ID, Title, Step, Action, Expected result,
-Case expected result. A case with no steps gets one row. A cell that a
-spreadsheet would run as a formula (it starts with `=`, `+`, `-`, `@`, a tab or
-a carriage return) gets a leading apostrophe, and so does a cell that already
-starts with an apostrophe and one of those. Reading removes exactly one.
+Case expected result. A case with no steps gets one row with step number 0,
+which always starts a new case when read. A cell that a spreadsheet would run as
+a formula (it starts with `=`, `+`, `-`, `@`, a tab or a carriage return) gets a
+leading apostrophe, and so does a cell that already starts with an apostrophe
+and one of those. Reading removes exactly one.
 
 ### Privacy and safety
 
@@ -366,7 +373,8 @@ Rules:
 
 Reading files:
 
-- **7.** The same cases in either layout shall get the same advice.
+- **7.** The same cases in either layout shall get the same advice, when results
+  are numbered like the steps they belong to.
 - **8.** Rows in cases, unread rows and blank rows shall add up to the rows in
   the file.
 - **9.** An empty file, a headers-only file, an `.xlsx`, an unclosed quote and a
