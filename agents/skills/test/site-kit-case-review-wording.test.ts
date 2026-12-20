@@ -132,13 +132,18 @@ describe('repeatsAction', () => {
     ['Press Enter', 'Enter is pressed'],
     ['Tap Save', 'Save tapped'],
     ['Enter the code', 'Code entered'],
-    ['Select Blue', 'Blue is selected'],
+    ['Click Save', 'Click Save'],
   ])('%j -> %j adds nothing', (action, expected) =>
     expect(repeatsAction(action, expected)).toBe(true),
   );
 
   it.each([
     ['Open the login page', 'Login page opens'],
+    // A tester can see each of these happen.
+    ['Click Close dialog', 'Dialog closes'],
+    ['Tap Pause', 'Paused'],
+    ['Enter 5 in the Quantity field', 'Quantity is 5'],
+    ['Select Blue', 'Blue is selected'],
     ['Click Save', 'Save is not clicked'],
     ['Click Delete note', 'Note is not deleted'],
     ['Click Save', 'The saved order shows'],

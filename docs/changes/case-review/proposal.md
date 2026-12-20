@@ -167,10 +167,11 @@ successful, fine, good, correct, done, yes, tbd, tbc, todo, n/a, none, same as
 above, see above. "N/A", "none" and punctuation alone follow C9.
 
 **Repeating the step** applies only when the action starts with an input verb
-(click, press, tap, type, enter, select) and the expected result has no
-meaningful word that the action lacks. "Click Save" → "Save is clicked" is
-flagged. "Open the login page" → "Login page opens" is not, because a tester can
-see that happen.
+(click, press, tap, type, enter), the expected result uses that verb again, and
+it has no meaningful word that the action lacks. "Click Save" → "Save is
+clicked" is flagged. "Click Close dialog" → "Dialog closes" and "Select Blue" →
+"Blue is selected" are not, because a tester can see those happen. (Narrowed
+after phase 1, which flagged both.)
 
 ### Same titles
 
