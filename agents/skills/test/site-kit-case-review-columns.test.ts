@@ -27,6 +27,14 @@ describe('guessColumns', () => {
       ['Owner', 'Notes'],
       [-1, -1, -1, -1, -1],
     ],
+    [
+      ['ID', 'Title', 'Test Step', 'Step Action', 'Step Expected'],
+      [0, 1, 3, 2, 4],
+    ],
+    [
+      ['ＴＩＴＬＥ', 'Test Steps:', 'Expected outcome'],
+      [-1, 0, 1, -1, 2],
+    ],
   ])('%j', (headers, [id, title, steps, number, expected]) => {
     expect(guessColumns(headers)).toMatchObject({
       id,
@@ -55,7 +63,12 @@ describe('splitItems', () => {
     ['1.\n2. Receipt shows', ['', 'Receipt shows']],
     ['Open\n\nPay', ['Open', 'Pay']],
     ['Note\n1. Open\n2. Pay', ['Note', '1. Open', '2. Pay']],
-    ['1. Open\n3. Pay', ['Open\n3. Pay']],
+    ['1. Open\n3. Pay', ['Open', 'Pay']],
+    ['1. Open\n1. Pay\n1. Close', ['Open', 'Pay', 'Close']],
+    ['1. Wait\nfor it\n3. items\n2. Pay', ['Wait\nfor it\n3. items', 'Pay']],
+    ['- Open\n• Pay\n* Close', ['Open', 'Pay', 'Close']],
+    ['Step 1: Open\nStep 2 - Pay', ['Open', 'Pay']],
+    ['-5 shows', ['-5 shows']],
     ['Wait 1.5 seconds', ['Wait 1.5 seconds']],
     ['Open order 7. Pay', ['Open order 7. Pay']],
     ['  ', []],

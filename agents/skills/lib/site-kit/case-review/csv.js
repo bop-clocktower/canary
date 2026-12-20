@@ -17,24 +17,40 @@ function quoted(text, at) {
 
 /** The separator used most in the first row with text, outside quotes. */
 function separatorOf(text) {
-  const [first] = text.trimStart().match(/^(?:"[^"]*"|[^"\r\n])*/) ?? [''];
-  const bare = first.replace(/"[^"]*"/g, '');
-  const uses = SEPARATORS.map((s) => bare.split(s).length);
-  return SEPARATORS[uses.indexOf(Math.max(...uses))];
+  const uses = new Map(SEPARATORS.map((s) => [s, 0]));
+  let quotes = false;
+  let started = false;
+  // A loop, because a regex over one very long line overflows the stack.
+  for (const ch of text) {
+    if (ch === '"') quotes = !quotes;
+    if (quotes) continue;
+    if (started && (ch === '\n' || ch === '\r')) break;
+    const used = uses.get(ch);
+    if (used !== undefined) uses.set(ch, used + 1);
+    started ||= ch.trim() !== '';
+  }
+  const most = Math.max(...uses.values());
+  return SEPARATORS.find((s) => uses.get(s) === most);
 }
 
 // A cell starting with one of these runs as a formula in a spreadsheet, so a
-// downloaded cell gets one apostrophe in front and reading takes one off.
-const GUARDED = /^'(?='*[=+\-@\t\r])/;
-const RISKY = /^'*[=+\-@\t\r]/;
+// downloaded cell gets one apostrophe in front and `unguard` takes it off.
+const GUARDED = /^'(?='*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20])/;
+const RISKY = /^'*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
+
+/** A cell as it was before `toCsv` guarded it. */
+export const unguard = (cell) => cell.replace(GUARDED, '');
 
 /**
- * {rows} with each row's cells, or {openedOn}: the row holding a quote that
- * never closes. A cell with line breaks is still one row, as in a spreadsheet.
+ * {rows} with each row's cells. Or the row where the quotes go wrong, which
+ * would silently join cells: {openedOn} when one never closes, {brokenOn} when
+ * text follows a closing one. A cell with line breaks is still one row, as in a
+ * spreadsheet. A first line such as "sep=;" names the separator.
  */
 export function parseCsv(source) {
-  const text = source.replace(/^\uFEFF/, '');
-  const separator = separatorOf(text);
+  const [line, declared] = source.match(/^\uFEFF?sep=([,;\t])\r?\n/i) ?? [''];
+  const text = source.slice(line.length).replace(/^\uFEFF/, '');
+  const separator = declared ?? separatorOf(text);
   const stop = new RegExp(`${separator}|\\r\\n|\\n|\\r`, 'g');
   const rows = [];
   let cells = [];
@@ -45,8 +61,9 @@ export function parseCsv(source) {
     stop.lastIndex = cell.next;
     const hit = stop.exec(text);
     const end = hit?.index ?? text.length;
-    const value = cell.value + text.slice(cell.next, end);
-    cells.push(value.replace(GUARDED, ''));
+    const rest = text.slice(cell.next, end);
+    if (open && rest.trim() !== '') return { brokenOn: rows.length + 1 };
+    cells.push(open ? cell.value : rest);
     at = end + (hit?.[0].length ?? 1);
     if (hit?.[0] === separator) continue;
     rows.push(cells);

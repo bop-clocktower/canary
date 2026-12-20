@@ -1,6 +1,6 @@
 // CSV text to rows and back (#1884, phase 2).
 import { describe, expect, it } from 'vitest';
-import { parseCsv, toCsv } from '../lib/site-kit/case-review/csv.js';
+import { parseCsv, toCsv, unguard } from '../lib/site-kit/case-review/csv.js';
 
 const rows = (text: string) => parseCsv(text).rows;
 
@@ -50,6 +50,36 @@ describe('parseCsv', () => {
   });
 });
 
+describe('a file that needs care', () => {
+  it('obeys a first line that names the separator', () => {
+    expect(rows('sep=;\r\na,b;c\n1;2')).toEqual([
+      ['a,b', 'c'],
+      ['1', '2'],
+    ]);
+  });
+
+  it('goes by the first row alone, even when it ends in a space', () => {
+    expect(rows('a,b \n;;;;')?.[0]).toEqual(['a', 'b ']);
+  });
+
+  it('names the row where text follows a closing quote', () => {
+    const stray = 'T,S,E\nA,"Open,Shows\nB,In,Shows\nC,"Out",Home';
+    expect(parseCsv(stray)).toEqual({ brokenOn: 2 });
+    expect(rows('a,b\n"1" ,2')).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ]);
+  });
+
+  it.each([
+    ['letters', 'x'],
+    ['commas', ','],
+    ['quotes', '"'],
+  ])('reads 10 million %s on one line', (_, ch) => {
+    expect(() => parseCsv(ch.repeat(10_000_000))).not.toThrow();
+  });
+});
+
 describe('toCsv', () => {
   it.each([
     'plain',
@@ -61,6 +91,9 @@ describe('toCsv', () => {
     '@x',
     '\tx',
     '\rx',
+    '\nx',
+    '＝1',
+
     "'=1",
     "''=1",
     "'quoted'",
@@ -68,18 +101,22 @@ describe('toCsv', () => {
     '',
     '注文',
   ])('gives %j back unchanged', (cell) => {
-    expect(
+    const [, [read, end]] =
       rows(
         toCsv([
           ['x', 'y'],
           [cell, 'end'],
         ]),
-      ),
-    ).toEqual([
-      ['x', 'y'],
-      [cell, 'end'],
-    ]);
+      ) ?? [];
+    expect([unguard(read), end]).toEqual([cell, 'end']);
   });
+
+  it.each(['=1', '+1', '-1', '@x', '\tx', '\rx', '\nx', '＝1', "'=1"])(
+    'puts an apostrophe before %j',
+    (cell) => {
+      expect(rows(toCsv([[cell]]))).toEqual([[`'${cell}`]]);
+    },
+  );
 
   it('never writes a cell a spreadsheet would run', () => {
     expect(toCsv([['=1+1', '-5', '@x']])).toBe("\uFEFF'=1+1,'-5,'@x\r\n");

@@ -216,29 +216,39 @@ the pairs has not been scored, so it can judge that work fairly.
 1. **Bytes to text.** The page decodes UTF-8 strictly and falls back to
    Windows-1252, saying so. Text that starts like an Excel file gets "This looks
    like an Excel file. Save it as CSV first."
-2. **Text to rows.** Comma, semicolon or tab, chosen from the header row. Quoted
-   cells may hold separators, doubled quotes and line breaks. A quote that never
-   closes is an error naming the row it opened on.
+2. **Text to rows.** Comma, semicolon or tab, chosen from the header row. A
+   first line such as `sep=;` names it. Quoted cells may hold separators,
+   doubled quotes and line breaks. A quote that never closes, or text straight
+   after a closing quote, is an error naming the row: either would silently join
+   cells.
 3. **Headers to fields.** Common names are recognised for the title, steps,
    expected result, ID, step number and whole-case result; `columns.js` has the
    list. "Step" is the steps column only when no better one exists: beside
-   "Action" it is the step number. Every choice can be changed. Title and steps
-   are required. Expected can be set to "not in this file" (C10).
+   "Action" it is the step number. A column whose cells are all plain numbers is
+   never the steps. A "No" or "#" column that goes up at each new title numbers
+   the cases, so it is read as the ID. The header row is the first of the top
+   ten rows that names a title and steps; rows above it are listed as unread.
+   Every choice can be changed. Title and steps are required. Expected can be
+   set to "not in this file" (C10).
 4. **Layout.** The page guesses, shows the guess with the first three cases as
    read, and lets the person switch:
-   - **One row per step** when there is a step number column. Also when a row
-     with a step has a blank or repeated ID and title, unless most steps cells
-     hold several steps: then it is the same case pasted twice. A new case
-     starts at a new ID or title, or where the step number is 1 or 0 and not
-     higher than the one before.
-   - **One row per case** otherwise. The steps cell is split on numbering ("1.",
-     "2)") or, without any, on line breaks. The expected cell is split the same
-     way. If the two counts match they are paired. Otherwise the whole cell is
-     the result for the whole case, so notes about it name the case and not a
-     step.
+   - **One row per case** when most steps cells hold steps numbered from 1.
+   - **One row per step** when there is a step number column, or when a row with
+     a step has a blank ID and title under a case. Also when titles repeat,
+     unless most steps cells hold several steps: then it is the same case pasted
+     twice. A new case starts at a new ID or title (ignoring spaces at the
+     ends), at a title row with no step of its own, or where the step number is
+     1 or 0 and not higher than the one before.
+   - **One row per case** otherwise. The steps cell is split one item a line
+     when every line is numbered or bulleted ("1.", "2)", "-", "Step 2:"),
+     whatever the numbers; else on numbering that counts up from 1; else on line
+     breaks. The expected cell is split the same way. If the two counts match
+     they are paired. Otherwise the whole cell is the result for the whole case,
+     so notes about it name the case and not a step.
 5. **Unread rows.** A row that belongs to no case is listed with its number and
-   reason. Blank rows are only counted. Rows in cases, unread rows and blank
-   rows add up to the rows in the file, not counting the header.
+   reason, including a row with text only in columns that are not read. Blank
+   rows are only counted. Rows in cases, unread rows and blank rows add up to
+   the rows in the file, not counting the header.
 
 **Known wrong guess:** two one-step cases in a row with the same title, no ID
 and no step number look like two steps of one case, and are read as one. That is
@@ -272,9 +282,11 @@ The page has three parts: **write a case**, **open a file**, and **advice**.
 **Download** writes one row per step: ID, Title, Step, Action, Expected result,
 Case expected result. A case with no steps gets one row with step number 0,
 which always starts a new case when read. A cell that a spreadsheet would run as
-a formula (it starts with `=`, `+`, `-`, `@`, a tab or a carriage return) gets a
-leading apostrophe, and so does a cell that already starts with an apostrophe
-and one of those. Reading removes exactly one.
+a formula (it starts with `=`, `+`, `-`, `@`, their full-width forms, a tab, a
+carriage return or a line feed) gets a leading apostrophe, and so does a cell
+that already starts with an apostrophe and one of those. Reading a file with the
+download's own header row removes exactly one; other files keep their
+apostrophes.
 
 ### Privacy and safety
 

@@ -11,12 +11,21 @@ const NAMES = {
     'name',
     'test case',
   ],
-  steps: ['action', 'test steps', 'steps', 'test step', 'step'],
-  number: ['step number', 'step #', 'step no', '#', 'no', 'step'],
+  steps: [
+    'action',
+    'step action',
+    'test steps',
+    'steps',
+    'step description',
+    'test step',
+    'step',
+  ],
+  number: ['step number', 'step #', 'step no', 'test step', 'step', '#', 'no'],
   expected: [
     'expected result',
     'expected results',
     'expected outcome',
+    'step expected',
     'expected',
   ],
   caseExpected: ['case expected result'],
@@ -47,6 +56,11 @@ export function guessColumns(headers) {
   );
 }
 
+// "1." or "2)", but not "1.5".
+const NUMBER = /^\s*\d+[.)](?!\d)\s*/;
+// "- ", "* ", or "Step 2:". A lone "-" is a placeholder, not a bullet.
+const LABEL = /^\s*(?:[-*\u2022]\s+(?=\S)|step \d+\s*[:.)-]\s*)/i;
+
 /** Where each numbered item starts and ends, counting 1, 2, 3; else none. */
 function numbered(text, pattern) {
   const found = [];
@@ -57,27 +71,81 @@ function numbered(text, pattern) {
 }
 
 /**
- * The items in one cell: by numbering ("1.", "2)") at line starts, else by
- * numbering within the line, else by line.
+ * The items in one cell. Every line numbered or labelled: one item a line,
+ * whatever the numbers are. Else by numbering that counts up from 1, at line
+ * starts or within the line. Else by line.
  */
 export function splitItems(cell) {
   const text = cell.trim();
-  if (text === '') return [];
-  const lines = numbered(text, /^[^\S\n]*(\d+)[.)](?!\d)[^\S\n]*/gm);
+  const lines = text.split(/[\r\n]+/).filter((l) => l.trim() !== '');
+  if (lines.length > 1 && lines.every((l) => NUMBER.test(l) || LABEL.test(l)))
+    return lines.map((l) => l.replace(NUMBER, '').replace(LABEL, '').trim());
+  const starts = numbered(text, /^[^\S\n]*(\d+)[.)](?!\d)[^\S\n]*/gm);
   const marks =
-    lines.length > 1 ? lines : numbered(text, /(?<!\S)(\d+)[.)](?:\s+|$)/g);
-  if (marks.length === 0)
-    return text
-      .split(/[\r\n]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    starts.length > 1 ? starts : numbered(text, /(?<!\S)(\d+)[.)](?:\s+|$)/g);
+  if (marks.length === 0) return lines.map((l) => l.replace(LABEL, '').trim());
   return marks.map(({ to }, i) => text.slice(to, marks[i + 1]?.from).trim());
+}
+
+/** True when most filled steps cells pass the test. */
+function most(steps, test) {
+  const filled = steps.filter((s) => s.trim() !== '');
+  return filled.filter(test).length * 2 > filled.length;
+}
+
+const severalItems = (cell) => splitItems(cell).length > 1;
+
+/**
+ * True when a "No" or "#" column counts cases: at each new title it goes up.
+ * A step number goes back to 1 there.
+ */
+function countsCases(rows, { title, number, steps }) {
+  let last = NaN;
+  let above = '';
+  let titles = 0;
+  for (const cells of rows) {
+    const name = (cells[title] ?? '').trim();
+    const n = parseFloat(cells[number] ?? '');
+    if (name !== '' && name !== above) {
+      if (titles > 0 && !(n > last)) return false;
+      titles += 1;
+      above = name;
+    }
+    if (!Number.isNaN(n)) last = n;
+  }
+  return (
+    titles > 1 ||
+    most(
+      rows.map((c) => c[steps] ?? ''),
+      severalItems,
+    )
+  );
+}
+
+/** Corrects what the headers alone got wrong, from the rows under them. */
+export function settleColumns(headers, guess, rows) {
+  const columns = { ...guess };
+  const filled = rows
+    .map((c) => (c[columns.steps] ?? '').trim())
+    .filter(Boolean);
+  if (filled.length > 0 && filled.every((s) => /^\d+(?:\.\d+)?$/.test(s))) {
+    if (columns.number === -1) columns.number = columns.steps;
+    columns.steps = -1;
+  }
+  const { number } = columns;
+  const unclear = ['#', 'no'].includes(named(headers[number] ?? ''));
+  if (unclear && countsCases(rows, columns)) {
+    if (columns.id === -1) columns.id = number;
+    columns.number = -1;
+  }
+  return columns;
 }
 
 /** True when a row carries on the case above it, going by ID, then title. */
 export function carriesOn(row, above) {
   if (!above) return false;
-  const same = (field) => row[field] === '' || row[field] === above[field];
+  const same = (field) =>
+    row[field] === '' || row[field].trim() === above[field].trim();
   return same('id') && same('title');
 }
 
@@ -87,14 +155,15 @@ export function carriesOn(row, above) {
  */
 export function guessLayout(rows, columns) {
   if (columns.number !== -1) return 'steps';
-  const withSteps = rows.filter((r) => r.steps !== '');
-  const several = withSteps.filter((r) => splitItems(r.steps).length > 1);
-  if (several.length * 2 > withSteps.length) return 'cases';
-  /** @type {{ id: string, title: string } | undefined} */
-  let above;
-  for (const row of rows) {
-    if (row.steps !== '' && carriesOn(row, above)) return 'steps';
-    above = { id: row.id || above?.id, title: row.title || above?.title };
-  }
-  return 'cases';
+  const steps = rows.map((r) => r.steps);
+  if (most(steps, (s) => severalItems(s) && NUMBER.test(s))) return 'cases';
+  const named = rows.findIndex((r) => r.id !== '' || r.title !== '');
+  const under = (r, i) => named !== -1 && i > named && r.steps !== '';
+  if (rows.some((r, i) => under(r, i) && r.id === '' && r.title === ''))
+    return 'steps';
+  // Titles that repeat over cells of several steps: the same case, pasted twice.
+  if (most(steps, severalItems)) return 'cases';
+  return rows.some((r, i) => under(r, i) && carriesOn(r, rows[i - 1]))
+    ? 'steps'
+    : 'cases';
 }
