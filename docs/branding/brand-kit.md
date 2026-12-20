@@ -21,6 +21,17 @@ NODE_PATH=<a node_modules that has sharp> node scripts/brand-mascot.mjs
 Without `sharp` it writes the SVGs only, lists every PNG it did not refresh and
 exits 2, so a stale raster is never silent.
 
+## Pages and templates
+
+- [`brand-system.html`](brand-system.html): this guide as a page, with every
+  mood, colour and type sample. Open it from a checkout; it needs no network.
+- [`slide-template.html`](slide-template.html): a four-slide starter deck. Arrow
+  keys move, `F` is full screen.
+- [`banner-template.html`](banner-template.html): the source of
+  `banner-ship.png`, `banner-incident.png` and `banner-heads-up.png` (924x540,
+  shot at 2x). Pick one with `?kind=ship|incident|heads-up` and edit the text in
+  the page.
+
 ## Mascot moods
 
 Seven moods that mirror what Canary is doing. Sources and 1024 px PNGs are in

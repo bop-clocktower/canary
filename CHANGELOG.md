@@ -16,6 +16,12 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **The brand pages match the new kit.** `brand-system.html`,
+  `slide-template.html` and the three announcement banners are redesigned around
+  Dinah, the new palette and the bundled fonts, and load nothing from the
+  network. The deck drops claims nobody could check (a "10x" figure, a `pip`
+  install) and uses real commands. A new `banner-template.html` makes the
+  banners, so editing one no longer means redrawing it.
 - **Canary has a mascot, Dinah, and a refreshed brand kit.** Dinah is a masked
   canary with seven moods that match what a run is doing (watching, all clear,
   cry, uh oh, dashing, locked on, napping), drawn by one generator,
