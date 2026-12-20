@@ -62,7 +62,7 @@ canary skills run canary-barda -- --help
 site-out/
   index.html      every panel, no inline script or style
   site.json       the feed, as validated
-  kit/            canary-site.js, panels/ and the modules they share, tokens.css, page.css, mark.svg, fonts/
+  kit/            canary-site.js, panels/ and the modules they share, tokens.css, page.css, mark.png, fonts/
 ```
 
 Serve the directory from any static host. `index.html` declares the feed with

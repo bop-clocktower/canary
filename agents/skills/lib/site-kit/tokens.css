@@ -3,7 +3,7 @@
  * holds a literal color; panels read these through var(--...), so a host
  * re-themes the kit by redefining tokens (canary-vixen, phase 4).
  * Colors follow the Canary brand kit (docs/branding/brand-kit.md). The kit
- * ships the mascot as mark.svg, a fixed brand asset that is not re-themed.
+ * ships the mascot as mark.png, a fixed brand asset that is not re-themed.
  *
  * --canary-page defaults to --canary-bg, so a host that re-themes with only
  * the original token set still moves the page and table-header surface.

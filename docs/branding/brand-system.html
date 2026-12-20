@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Canary brand system</title>
-    <link rel="icon" href="../assets/favicon.svg" />
+    <link rel="icon" href="../assets/favicon.png" />
     <!--
       The Canary brand guide as a page. Source of truth for the facts is
       brand-kit.md; this page shows them. Fonts load from the QA site kit
@@ -44,6 +44,7 @@
         --alert: #e5484d;
         --flaky: #f59e2b;
         --idle: #8c8c94;
+        --working: #4cc9dd;
         --muted: #a9a9b0;
         --ink-muted: #5c5646;
         --display: 'Montserrat', 'Inter', system-ui, sans-serif;
@@ -173,7 +174,6 @@
         width: 100%;
         max-width: 420px;
         justify-self: center;
-        border-radius: 22%;
         box-shadow: 0 30px 80px rgba(247, 195, 37, 0.12);
       }
       .chips {
@@ -227,7 +227,6 @@
       }
       .mood img {
         width: 100%;
-        border-radius: 22%;
       }
       .mood h3 {
         margin-top: 14px;
@@ -245,6 +244,32 @@
       }
       .mood-note {
         align-self: center;
+        color: var(--muted);
+      }
+
+      /* cast */
+      .roster {
+        display: block;
+        width: 100%;
+        margin-top: 40px;
+        border-radius: 20px;
+      }
+      .cast {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 16px;
+        margin-top: 28px;
+      }
+      .cast figure {
+        margin: 0;
+        text-align: center;
+      }
+      .cast img {
+        width: 100%;
+      }
+      .cast figcaption {
+        margin-top: 6px;
+        font: 0.75rem var(--mono);
         color: var(--muted);
       }
 
@@ -269,7 +294,6 @@
       }
       .tile.dark img {
         width: 200px;
-        border-radius: 22%;
       }
       .tile.paper {
         background: #fff;
@@ -422,7 +446,6 @@
       .product figure img {
         width: 100%;
         max-width: 260px;
-        border-radius: 22%;
       }
       .product figcaption {
         margin-top: 14px;
@@ -475,6 +498,9 @@
         .tile.dark {
           grid-row: auto;
         }
+        .cast {
+          grid-template-columns: repeat(4, 1fr);
+        }
         .moods,
         .swatches {
           grid-template-columns: repeat(2, 1fr);
@@ -488,7 +514,7 @@
   <body>
     <header class="bar">
       <div class="wrap">
-        <img src="mascot/canary-watching.svg" alt="" />
+        <img src="../assets/favicon.png" alt="" />
         <strong>Canary</strong>
         <nav aria-label="Sections">
           <a href="#idea">Idea</a>
@@ -497,6 +523,7 @@
           <a href="#colour">Colour</a>
           <a href="#type">Type</a>
           <a href="#voice">Voice</a>
+          <a href="#cast">Cast</a>
           <a href="#product">Product</a>
         </nav>
       </div>
@@ -522,7 +549,7 @@
             </div>
           </div>
           <img
-            src="mascot/canary-watching.svg"
+            src="mascot/canary-watching.png"
             alt="Dinah, the Canary mascot, watching"
           />
         </div>
@@ -556,6 +583,9 @@
                 <i style="color: var(--flaky)"></i> Amber when it's flaky
               </div>
               <div>
+                <i style="color: var(--working)"></i> Cyan while it works fast
+              </div>
+              <div>
                 <i style="color: var(--idle)"></i> Grey when it's resting
               </div>
             </div>
@@ -569,55 +599,55 @@
           <h2>Meet Dinah. Seven moods.</h2>
           <p class="lede">
             Each mood mirrors what Canary is doing. Her mask, crest and round
-            body stay the same; her face, pose and rings carry the news.
+            body stay the same; her face, pose, props and rings carry the news.
           </p>
           <div class="moods">
             <div class="mood">
-              <img src="mascot/canary-watching.svg" alt="" />
+              <img src="mascot/canary-watching.png" alt="" />
               <h3>Watching</h3>
               <p style="color: var(--canary)">Tests running</p>
               <small>:canary:</small>
             </div>
             <div class="mood">
-              <img src="mascot/canary-all-clear.svg" alt="" />
+              <img src="mascot/canary-all-clear.png" alt="" />
               <h3>All clear</h3>
               <p style="color: var(--pass)">Tests passed</p>
               <small>:canary-pass:</small>
             </div>
             <div class="mood">
-              <img src="mascot/canary-cry.svg" alt="" />
+              <img src="mascot/canary-cry.png" alt="" />
               <h3>Cry</h3>
               <p style="color: var(--alert)">Tests failed</p>
               <small>:canary-cry:</small>
             </div>
             <div class="mood">
-              <img src="mascot/canary-uh-oh.svg" alt="" />
+              <img src="mascot/canary-uh-oh.png" alt="" />
               <h3>Uh oh</h3>
               <p style="color: var(--flaky)">Flaky or unstable</p>
               <small>:canary-flaky:</small>
             </div>
             <div class="mood">
-              <img src="mascot/canary-dashing.svg" alt="" />
+              <img src="mascot/canary-dashing.png" alt="" />
               <h3>Dashing</h3>
-              <p style="color: var(--canary)">Running in parallel</p>
+              <p style="color: var(--working)">Running in parallel</p>
               <small>:canary-running:</small>
             </div>
             <div class="mood">
-              <img src="mascot/canary-locked-on.svg" alt="" />
+              <img src="mascot/canary-locked-on.png" alt="" />
               <h3>Locked on</h3>
-              <p style="color: var(--canary)">Targeting a test or fix</p>
+              <p style="color: var(--working)">Targeting a test or fix</p>
               <small>:canary-locked-on:</small>
             </div>
             <div class="mood">
-              <img src="mascot/canary-napping.svg" alt="" />
+              <img src="mascot/canary-napping.png" alt="" />
               <h3>Napping</h3>
               <p style="color: var(--idle)">Paused or idle</p>
               <small>:canary-skip:</small>
             </div>
             <p class="mood-note">
-              All seven come from one generator,
-              <code>scripts/brand-mascot.mjs</code>. Change Dinah there, never
-              in a file it writes.
+              Painted masters live in <code>source/</code>;
+              <code>scripts/brand-assets.mjs</code> cuts every size from them.
+              Replace a master to change a mood, never a file it writes.
             </p>
           </div>
         </div>
@@ -630,7 +660,7 @@
           <div class="logo-grid">
             <figure class="tile dark">
               <div>
-                <img src="mascot/canary-watching.svg" alt="Canary icon" />
+                <img src="mascot/canary-watching.png" alt="Canary icon" />
                 <figcaption>Primary icon, on charcoal</figcaption>
               </div>
             </figure>
@@ -653,9 +683,12 @@
             <li>Keep clear space equal to Dinah's mask width on every side.</li>
             <li>
               Never stretch the icon, recolour the bird, or set it on a busy
-              photo. Napping is grey by design; that is the one exception.
+              photo.
             </li>
-            <li>Smallest size: 32 px.</li>
+            <li>
+              Smallest size: 48 px for the full tile; below that use the head
+              crop (favicon), which holds down to 16 px.
+            </li>
           </ul>
         </div>
       </section>
@@ -706,6 +739,12 @@
               <h3>Flaky</h3>
               <code>#F59E2B</code>
               <p>Flaky or unstable</p>
+            </div>
+            <div class="swatch">
+              <div style="background: var(--working)"></div>
+              <h3>Working</h3>
+              <code>#4CC9DD</code>
+              <p>Dashing and locked-on rings</p>
             </div>
           </div>
           <div class="ratio" aria-hidden="true">
@@ -802,12 +841,62 @@
             </div>
           </div>
           <figure>
-            <img src="mascot/canary-all-clear.svg" alt="" />
+            <img src="mascot/canary-all-clear.png" alt="" />
             <figcaption>
               Status colours carry into output: gold running, green pass, red
               fail.
             </figcaption>
           </figure>
+        </div>
+      </section>
+
+      <section id="cast">
+        <div class="wrap">
+          <span class="eyebrow">The cast</span>
+          <h2>Dinah has backup.</h2>
+          <p class="lede">
+            Some skills get their own bird. Same tile, same dial, their own
+            colour and kit.
+          </p>
+          <img
+            class="roster"
+            src="source/banner-roster.jpg"
+            alt="Dinah and the cast fighting bugs together"
+          />
+          <div class="cast">
+            <figure>
+              <img src="characters/canary-cry.png" alt="" />
+              <figcaption>canary-cry</figcaption>
+            </figure>
+            <figure>
+              <img src="characters/guardian.png" alt="" />
+              <figcaption>canary-pr-guardian</figcaption>
+            </figure>
+            <figure>
+              <img src="characters/cassandra.png" alt="" />
+              <figcaption>canary-cassandra</figcaption>
+            </figure>
+            <figure>
+              <img src="characters/blackhawk.png" alt="" />
+              <figcaption>canary-blackhawk</figcaption>
+            </figure>
+            <figure>
+              <img src="characters/katana.png" alt="" />
+              <figcaption>canary-katana</figcaption>
+            </figure>
+            <figure>
+              <img src="characters/oracle.png" alt="" />
+              <figcaption>Oracle</figcaption>
+            </figure>
+            <figure>
+              <img src="characters/huntress.png" alt="" />
+              <figcaption>Huntress</figcaption>
+            </figure>
+            <figure>
+              <img src="characters/black-alice.png" alt="" />
+              <figcaption>Black Alice</figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 

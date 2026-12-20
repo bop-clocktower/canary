@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Canary README banner</title>
+    <!--
+      Source for docs/assets/readme-banner.jpg (1344x756) and, with
+      ?size=social, docs/assets/social-preview.jpg (1280x640, GitHub's repo
+      social image). The art is source/banner-readme.jpg; the words are real
+      text in the brand fonts, so edit them here and re-shoot the .banner
+      element rather than regenerating the art.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Montserrat';
+        font-weight: 700;
+        src: url('../../agents/skills/lib/site-kit/fonts/montserrat-700.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-400.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 600;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-600.woff2')
+          format('woff2');
+      }
+      body {
+        margin: 0;
+        background: #000;
+      }
+      .banner {
+        position: relative;
+        width: 1344px;
+        height: 756px;
+        overflow: hidden;
+        background: #121214 url('source/banner-readme.jpg') left center / cover
+          no-repeat;
+        color: #f6f3ea;
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+      .banner.social {
+        width: 1280px;
+        height: 640px;
+      }
+      .copy {
+        position: absolute;
+        left: 720px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 560px;
+      }
+      .social .copy {
+        left: 680px;
+      }
+      .repo {
+        display: inline-block;
+        padding: 8px 16px;
+        border: 1px solid rgba(247, 195, 37, 0.45);
+        border-radius: 999px;
+        color: #f7c325;
+        font:
+          600 17px 'Inter',
+          sans-serif;
+        letter-spacing: 0.04em;
+      }
+      h1 {
+        margin: 22px 0 0;
+        color: #f7c325;
+        font:
+          700 132px/0.95 'Montserrat',
+          sans-serif;
+        letter-spacing: -0.04em;
+        text-shadow: 0 0 40px rgba(247, 195, 37, 0.25);
+      }
+      .tag {
+        margin: 18px 0 0;
+        font:
+          700 36px/1.15 'Montserrat',
+          sans-serif;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        margin: 14px 0 0;
+        color: #a9a9b0;
+        font-size: 22px;
+        line-height: 1.4;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 28px;
+      }
+      .chips span {
+        padding: 7px 14px;
+        border: 1px solid #2e2e34;
+        border-radius: 8px;
+        background: rgba(18, 18, 20, 0.7);
+        font:
+          600 17px 'Inter',
+          sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="banner">
+      <div class="copy">
+        <span class="repo">bop-clocktower / canary</span>
+        <h1>Canary</h1>
+        <p class="tag">Describe it. Canary tests it.</p>
+        <p class="sub">
+          A test automation agent for Claude Code and the command line.
+        </p>
+        <div class="chips">
+          <span>Playwright</span><span>Vitest</span><span>Pytest</span
+          ><span>k6</span><span>PHPUnit</span>
+        </div>
+      </div>
+    </div>
+    <script>
+      if (new URLSearchParams(location.search).get('size') === 'social')
+        document.querySelector('.banner').classList.add('social');
+    </script>
+  </body>
+</html>
