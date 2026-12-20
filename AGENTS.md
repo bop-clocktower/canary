@@ -414,6 +414,11 @@ via slash commands.
     beside the panels: `suites.js` decides whether a suite's latest run counts,
     `attention.js` what needs a person, `standard.js` what a project reports,
     `lists.js` the ten-row limit. Use them; do not re-decide.
+  - `agents/skills/lib/site-kit/case-review/` (#1884, ADR 0054): the rules for
+    reviewing manual test cases, published as `canary-test-cli/case-review`.
+    Advice only, ES builtins only. Judge any new way to find duplicates on
+    `test/fixtures/case-review-pairs.json`; its held-out half is for one final
+    measurement, not for tuning.
   - `agents/skills/lib/contracts/shapes/` (#1151, ADR 0053): made-up projects,
     one per way a project can look, published as
     `canary-test-cli/project-shapes`. `test/site-kit-shapes.test.ts` runs every
