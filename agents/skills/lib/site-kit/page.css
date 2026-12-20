@@ -17,14 +17,14 @@ body {
   max-width: 72rem;
   margin: 0 auto;
   padding: var(--canary-space-2) var(--canary-space-3);
+  font-family: var(--canary-display);
   font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .brand img {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
 }
 main {
   display: grid;
@@ -41,7 +41,9 @@ main > * {
 .page-head h1 {
   overflow-wrap: anywhere;
   margin: 0;
+  font-family: var(--canary-display);
   font-size: 1.75rem;
+  letter-spacing: -0.01em;
 }
 .page-head p {
   margin: var(--canary-space-1) 0 0;
@@ -64,6 +66,7 @@ main > * {
 }
 .brand nav {
   margin-left: auto;
+  font-family: var(--canary-font);
   font-size: 1rem;
   font-weight: 400;
 }
