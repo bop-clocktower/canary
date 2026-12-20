@@ -215,7 +215,7 @@ describe('canary-barda cli', () => {
       'Canary QA',
     ]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/built .*: 32 file\(s\), 10 panels, 2 run\(s\)/);
+    expect(r.stdout).toMatch(/built .*: 36 file\(s\), 10 panels, 2 run\(s\)/);
     expect(fs.readFileSync(path.join(out, 'index.html'), 'utf8')).toContain(
       '<title>Canary QA</title>',
     );

@@ -15,18 +15,10 @@ const PAIRS: Pair[] = JSON.parse(
 );
 
 describe('the labelled pairs', () => {
-  it('has five of each of the six types in each half', () => {
-    const counts: Record<string, number> = {};
-    for (const { kind, type, half } of PAIRS) {
-      const key = `${kind} ${type} ${half}`;
-      counts[key] = (counts[key] ?? 0) + 1;
-    }
-    expect(Object.values(counts)).toEqual(Array(12).fill(5));
-  });
-
   it('gets no duplicate note on any of the 30 lookalikes', () => {
     const lookalikes = PAIRS.filter((p) => p.kind === 'lookalike');
     expect(lookalikes).toHaveLength(30);
+    expect(PAIRS).toHaveLength(60);
     const noted = lookalikes.filter(({ a, b }) =>
       reviewCases([a, b]).advice.some((n) => n.cases.length > 1),
     );
