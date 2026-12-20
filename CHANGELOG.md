@@ -36,9 +36,10 @@ under the project's former name) are documented in the
 ### Added
 
 - **`canary-test-cli/case-review`: advice on manual test cases (#1884).**
-  `reviewCases(cases)` notes missing steps, a missing or filler expected result,
-  repeated cases and shared titles. It never scores or blocks, and it does not
-  look for reworded duplicates. The page that uses it comes later.
+  `reviewCases(cases)` notes missing steps, a missing or filler expected result
+  ("works", or one that only says "Save is clicked"), repeated cases and shared
+  titles. It never scores or blocks, and it does not look for reworded
+  duplicates. The page that uses it comes later.
 
 - **The ingest reporter sends plain-words test descriptions, and says what a
   suite reports (#1151).** A Playwright
