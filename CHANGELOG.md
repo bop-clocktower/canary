@@ -16,6 +16,18 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **Dinah is now painted art, and the brand assets are cut from it.** The seven
+  moods, the skill and character icons (Guardian, Cassandra, Blackhawk, Katana
+  and more) and the README and roster banners come from approved painted masters
+  in `docs/branding/source/`. The new `scripts/brand-assets.mjs` cuts each tile
+  out with transparent corners and resizes it; it replaces the vector generator
+  `scripts/brand-mascot.mjs`, which is removed with its SVGs. The QA site's
+  `kit/mark.svg` is now `kit/mark.png`, a head crop that stays readable at 16
+  px, as is the favicon. A new Working colour (`#4CC9DD`) marks the dashing and
+  locked-on rings. The README opens with a banner whose text is set in the brand
+  fonts, and `docs/assets/social-preview.jpg` is ready for the repo's social
+  image. Emoji names are unchanged.
+
 - **The brand pages match the new kit.** `brand-system.html`,
   `slide-template.html` and the three announcement banners are redesigned around
   Dinah, the new palette and the bundled fonts, and load nothing from the

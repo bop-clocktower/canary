@@ -56,7 +56,7 @@ function shell({ title, meta, script, lead, body, back = '' }) {
   <body>
     <header class="brand">
       <div class="brand-inner">
-        <img src="kit/mark.svg" alt="" width="32" height="32">
+        <img src="kit/mark.png" alt="" width="32" height="32">
         <span>Canary</span>${back}
       </div>
     </header>

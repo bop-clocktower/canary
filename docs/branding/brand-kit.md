@@ -7,59 +7,107 @@ is hiding. Our mascot, **Dinah**, is a small bird with a very loud voice: her
 rings are that cry, sent out through your code to find what's broken. The rings
 change colour with the result.
 
-Dinah is an original design (round body, two-point crest, domino mask). Keep her
-that way: no costume, likeness or logo from any comic, game or film.
+Dinah is our own character: a round yellow bird with a feathered crest, a
+knotted black domino mask, eyelashes, a cream chest and feathered wings, always
+on a dark app tile inside a clock-dial ring. Keep her that way: no costume,
+likeness or logo from any comic, game or film.
 
-Every mascot file comes from one generator,
-[`scripts/brand-mascot.mjs`](../../scripts/brand-mascot.mjs). Change the bird
-there and regenerate; never hand-edit a generated SVG or PNG.
+## Source art and the generator
+
+The art is painted, and the masters are the design. They live in
+[`source/`](source/) (JPEG, 1024 px, a rounded tile on white): `mood-*` for
+Dinah's moods, `char-*` for skill and character icons, `banner-*` for the wide
+banners. To change a picture, replace its master with new art; never edit a
+derived file.
+
+Every derived file comes from
+[`scripts/brand-assets.mjs`](../../scripts/brand-assets.mjs). It cuts each tile
+out of its white background, masks the rounded corners to transparent and
+resizes; it never redraws.
 
 ```sh
-NODE_PATH=<a node_modules that has sharp> node scripts/brand-mascot.mjs
+NODE_PATH=<a node_modules that has sharp> node scripts/brand-assets.mjs
 ```
 
-Without `sharp` it writes the SVGs only, lists every PNG it did not refresh and
-exits 2, so a stale raster is never silent.
+Without `sharp` it writes nothing and exits 2.
+
+| Output                         | Size   | From                                   |
+| ------------------------------ | ------ | -------------------------------------- |
+| `mascot/canary-<mood>.png`     | 512 px | `source/mood-<mood>.jpg`               |
+| `mascot/moods.png`             | sheet  | all seven moods in a row               |
+| `characters/<name>.png`        | 512 px | `source/char-<name>.jpg`               |
+| `emoji/<emoji>.png`            | 128 px | the moods (see `emoji/EMOJI.md`)       |
+| `docs/assets/icon.png`         | 512 px | watching: app icon                     |
+| `docs/assets/favicon.png`, kit | 64 px  | a crop of the watching head: the whole |
+| `mark.png`                     |        | tile is unreadable below about 48 px   |
 
 ## Pages and templates
 
 - [`brand-system.html`](brand-system.html): this guide as a page, with every
-  mood, colour and type sample. Open it from a checkout; it needs no network.
+  mood, character, colour and type sample. Open it from a checkout; it needs no
+  network.
 - [`slide-template.html`](slide-template.html): a four-slide starter deck. Arrow
   keys move, `F` is full screen.
 - [`banner-template.html`](banner-template.html): the source of
   `banner-ship.png`, `banner-incident.png` and `banner-heads-up.png` (924x540,
   shot at 2x). Pick one with `?kind=ship|incident|heads-up` and edit the text in
   the page.
+- [`readme-banner-template.html`](readme-banner-template.html): the README
+  header (`docs/assets/readme-banner.jpg`) and the GitHub social preview
+  (`docs/assets/social-preview.jpg`, `?size=social`). The text is set in the
+  brand fonts over `source/banner-readme.jpg`, so it stays accurate and
+  editable.
 
 ## Mascot moods
 
-Seven moods that mirror what Canary is doing. Sources and 1024 px PNGs are in
-[`mascot/`](mascot/); the Slack emoji are in [`emoji/`](emoji/).
+Seven moods that mirror what Canary is doing.
 
-| Mood      | Means                   | Ring colour | Body                               |
-| --------- | ----------------------- | ----------- | ---------------------------------- |
-| Watching  | tests running           | Canary      | head tilted, one wing on her hip   |
-| All clear | tests passed            | Pass        | hops, wings up, sparkles           |
-| Cry       | tests failed            | Alert       | sonic scream; rings leave her beak |
-| Uh oh     | flaky or unstable       | Flaky       | wings to her cheeks, knees knocked |
-| Dashing   | running fast, parallel  | Canary      | flying, speed lines                |
-| Locked on | targeting a test or fix | Canary      | wing pointed at a target           |
-| Napping   | paused or idle          | Idle        | grey, slumped, z's                 |
+| Mood      | Means                   | Ring colour | Source art               |
+| --------- | ----------------------- | ----------- | ------------------------ |
+| Watching  | tests running, the logo | Canary      | wings open, ready        |
+| All clear | tests passed            | Pass        | thumbs up, green shield  |
+| Cry       | tests failed            | Alert       | screeching at red alerts |
+| Uh oh     | flaky or unstable       | Flaky       | sweat drop, hourglass    |
+| Dashing   | running fast, parallel  | Working     | flying, speed trail      |
+| Locked on | targeting a test or fix | Working     | wing on a code target    |
+| Napping   | paused or idle          | Idle        | eyes closed, z's         |
 
-![Dinah's seven moods](mascot/moods.svg)
+![Dinah's seven moods](mascot/moods.png)
+
+At Slack's inline emoji size (about 22 px) only the ring colour survives, so
+Watching and Uh oh look alike, as do Dashing and Locked on. Messages always put
+words next to the emoji; don't rely on the emoji alone.
+
+## Skill and character icons
+
+Some skills have their own icon in [`characters/`](characters/).
+
+| Icon              | Skill                |
+| ----------------- | -------------------- |
+| `canary-cry.png`  | `canary-cry`         |
+| `blackhawk.png`   | `canary-blackhawk`   |
+| `katana.png`      | `canary-katana`      |
+| `guardian.png`    | `canary-pr-guardian` |
+| `cassandra.png`   | `canary-cassandra`   |
+| `oracle.png`      | none yet             |
+| `huntress.png`    | none yet             |
+| `black-alice.png` | none yet             |
+
+The roster banner, [`source/banner-roster.jpg`](source/banner-roster.jpg), puts
+them all together. The supporting cast are birds of our own; keep them clear of
+any comic character's costume or likeness (Guardian dropped a bat cowl for this
+reason).
 
 ## Logo
 
-One bird, one wordmark. The primary icon is Dinah watching, on charcoal
-(`mascot/canary-watching.svg`; also `docs/assets/icon-gold.svg`, the favicon and
-the QA site's `mark.svg`). The wordmark is "Canary" in Montserrat Bold: charcoal
-on Paper, or charcoal on Canary yellow.
+One bird, one wordmark. The primary icon is Dinah watching
+(`mascot/canary-watching.png`, `docs/assets/icon.png`); below 48 px use the head
+crop (`docs/assets/favicon.png`, the QA site's `mark.png`). The wordmark is
+"Canary" in Montserrat Bold: charcoal on Paper, or charcoal on Canary yellow.
 
 - Keep clear space equal to the width of Dinah's mask on every side.
-- Never stretch the icon, recolour the bird, or put it on a busy photo. The one
-  exception is Napping, which is grey by design.
-- Smallest size: 32 px.
+- Never stretch the icon, recolour the bird, or put it on a busy photo.
+- Smallest size: 16 px for the head crop, 48 px for the full tile.
 
 ## Colour
 
@@ -75,10 +123,11 @@ canary 10%, status colours only when something is happening.
 | Alert    | `#E5484D` | tests failed, urgent                            |
 | Flaky    | `#F59E2B` | flaky or unstable                               |
 | Idle     | `#8C8C94` | paused, asleep, secondary text                  |
+| Working  | `#4CC9DD` | in progress: dashing and locked-on rings        |
 
-Pass, Alert and Flaky are fills, rings and text on dark. They are too light for
-text on Paper or white (Pass is 1.98:1), so light surfaces use the darker text
-shades in the QA site's
+Pass, Alert, Flaky and Working are fills, rings and text on dark. They are too
+light for text on Paper or white (Pass is 1.98:1), so light surfaces use the
+darker text shades in the QA site's
 [`tokens.css`](../../agents/skills/lib/site-kit/tokens.css), all at least 4.5:1.
 
 ## Type

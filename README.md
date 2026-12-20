@@ -1,4 +1,6 @@
-# ![Canary](docs/assets/icon-gold.svg) Canary
+# Canary
+
+![Canary: Describe it. Canary tests it.](docs/assets/readme-banner.jpg)
 
 ![version](https://img.shields.io/badge/version-10.1.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
 ![node](https://img.shields.io/badge/node-22+-F5F5F5?style=flat-square&labelColor=1C1C1C&color=2E2E2E)

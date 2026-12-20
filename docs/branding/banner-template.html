@@ -106,7 +106,6 @@
         top: 96px;
         width: 330px;
         height: 330px;
-        border-radius: 22%;
       }
       .foot {
         position: absolute;
@@ -142,9 +141,9 @@
         Replace this with your update: what shipped, what broke, or what the
         team needs to know.
       </p>
-      <img class="bird" id="bird" src="mascot/canary-all-clear.svg" alt="" />
+      <img class="bird" id="bird" src="mascot/canary-all-clear.png" alt="" />
       <div class="foot">
-        <img src="mascot/canary-watching.svg" alt="" /><b>Canary</b>
+        <img src="../assets/favicon.png" alt="" /><b>Canary</b>
         <span>Describe it. Canary tests it.</span>
       </div>
     </div>
@@ -159,7 +158,7 @@
       const [tag, mood, title] = KINDS[kind];
       document.querySelector('.banner').dataset.kind = kind;
       document.getElementById('tag').textContent = tag;
-      document.getElementById('bird').src = `mascot/canary-${mood}.svg`;
+      document.getElementById('bird').src = `mascot/canary-${mood}.png`;
       const t = document.getElementById('title');
       if (q.get('title')) t.textContent = q.get('title');
       else t.innerHTML = title;
