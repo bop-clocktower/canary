@@ -14,7 +14,44 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Changed
+
+- **Dinah is now painted art, and the brand assets are cut from it.** The seven
+  moods, the skill and character icons (Guardian, Cassandra, Blackhawk, Katana
+  and more) and the README and roster banners come from approved painted masters
+  in `docs/branding/source/`. The new `scripts/brand-assets.mjs` cuts each tile
+  out with transparent corners and resizes it; it replaces the vector generator
+  `scripts/brand-mascot.mjs`, which is removed with its SVGs. The QA site's
+  `kit/mark.svg` is now `kit/mark.png`, a head crop that stays readable at 16
+  px, as is the favicon. A new Working colour (`#4CC9DD`) marks the dashing and
+  locked-on rings. The README opens with a banner whose text is set in the brand
+  fonts, and `docs/assets/social-preview.jpg` is ready for the repo's social
+  image. Emoji names are unchanged.
+
+- **The brand pages match the new kit.** `brand-system.html`,
+  `slide-template.html` and the three announcement banners are redesigned around
+  Dinah, the new palette and the bundled fonts, and load nothing from the
+  network. The deck drops claims nobody could check (a "10x" figure, a `pip`
+  install) and uses real commands. A new `banner-template.html` makes the
+  banners, so editing one no longer means redrawing it.
+- **Canary has a mascot, Dinah, and a refreshed brand kit.** Dinah is a masked
+  canary with seven moods that match what a run is doing (watching, all clear,
+  cry, uh oh, dashing, locked on, napping), drawn by one generator,
+  `scripts/brand-mascot.mjs`. **The QA site built by canary-barda looks
+  different:** Dinah replaces the old mark in the header, the colours follow the
+  new palette (light-theme text shades all at least 4.5:1), and Montserrat and
+  Inter are bundled in the site kit, so a built site holds five more files. The
+  Slack emoji keep their names; `:canary-running:` is now a still PNG instead of
+  a GIF, and `:canary-locked-on:` is new. The CLI version banner uses the new
+  palette. `docs/assets/icon-dark.svg` and `icon-outline.svg` are removed.
+
 ### Added
+
+- **`canary-test-cli/case-review`: advice on manual test cases (#1884).**
+  `reviewCases(cases)` notes missing steps, a missing or filler expected result
+  ("works", or one that only says "Save is clicked"), repeated cases and shared
+  titles. It never scores or blocks, and it does not look for reworded
+  duplicates. The page that uses it comes later.
 
 - **The ingest reporter sends plain-words test descriptions, and says what a
   suite reports (#1151).** A Playwright

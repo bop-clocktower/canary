@@ -65,7 +65,7 @@ describe('canary-barda page', () => {
 
   it('brands the page with the canary mark from its own kit', () => {
     // Decorative: the wordmark beside it already says "canary".
-    expect(html).toContain('<img src="kit/mark.svg" alt=""');
+    expect(html).toContain('<img src="kit/mark.png" alt=""');
   });
 
   it('declares the feed for the kit', () => {
@@ -174,7 +174,7 @@ describe('canary-barda build', () => {
       'panel.js',
       'tokens.css',
       'page.css',
-      'mark.svg',
+      'mark.png',
     ];
     for (const f of ['index.html', 'site.json', ...kit.map((k) => `kit/${k}`)])
       expect(fs.existsSync(path.join(out, f)), f).toBe(true);
@@ -184,8 +184,8 @@ describe('canary-barda build', () => {
     expect(
       JSON.parse(fs.readFileSync(path.join(out, 'site.json'), 'utf8')),
     ).toEqual(doc);
-    // index.html + site.json, fourteen kit files, then the panels.
-    expect(count).toBe(2 + 14 + PANEL_TAGS.length);
+    // index.html + site.json, 23 kit files (five in fonts/, four in case-review/), then panels.
+    expect(count).toBe(2 + 23 + PANEL_TAGS.length);
   });
 });
 
@@ -215,7 +215,7 @@ describe('canary-barda cli', () => {
       'Canary QA',
     ]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/built .*: 27 file\(s\), 10 panels, 2 run\(s\)/);
+    expect(r.stdout).toMatch(/built .*: 36 file\(s\), 10 panels, 2 run\(s\)/);
     expect(fs.readFileSync(path.join(out, 'index.html'), 'utf8')).toContain(
       '<title>Canary QA</title>',
     );

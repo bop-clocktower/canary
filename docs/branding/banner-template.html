@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Canary announcement banner</title>
+    <!--
+      Source for banner-ship.png, banner-incident.png and banner-heads-up.png
+      (924x540, screenshot at 2x). Pick the kind with ?kind=ship|incident|
+      heads-up; edit the text in the page (contenteditable) or pass ?title=
+      and ?body=, then screenshot the .banner element.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Montserrat';
+        font-weight: 700;
+        src: url('../../agents/skills/lib/site-kit/fonts/montserrat-700.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-400.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 600;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-600.woff2')
+          format('woff2');
+      }
+      body {
+        margin: 0;
+        background: #000;
+      }
+      .banner {
+        --tone: #2fd27a;
+        position: relative;
+        width: 924px;
+        height: 540px;
+        overflow: hidden;
+        background:
+          radial-gradient(
+            circle at 76% 44%,
+            color-mix(in srgb, var(--tone) 16%, transparent),
+            transparent 46%
+          ),
+          #121214;
+        color: #f6f3ea;
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+      .banner[data-kind='incident'] {
+        --tone: #e5484d;
+      }
+      .banner[data-kind='heads-up'] {
+        --tone: #f59e2b;
+      }
+      .tag {
+        position: absolute;
+        left: 60px;
+        top: 92px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        color: var(--tone);
+        font:
+          600 13px/1 'Inter',
+          sans-serif;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+      .tag::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--tone);
+      }
+      h1 {
+        position: absolute;
+        left: 60px;
+        top: 128px;
+        width: 470px;
+        margin: 0;
+        font:
+          700 52px/1.04 'Montserrat',
+          sans-serif;
+        letter-spacing: -0.03em;
+      }
+      h1 i {
+        font-style: normal;
+        color: var(--tone);
+      }
+      p {
+        position: absolute;
+        left: 60px;
+        top: 268px;
+        width: 400px;
+        margin: 0;
+        color: #a9a9b0;
+        font-size: 18px;
+        line-height: 1.5;
+      }
+      .bird {
+        position: absolute;
+        right: 62px;
+        top: 96px;
+        width: 330px;
+        height: 330px;
+      }
+      .foot {
+        position: absolute;
+        left: 60px;
+        bottom: 60px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #8c8c94;
+        font-size: 13px;
+      }
+      .foot img {
+        width: 26px;
+        height: 26px;
+      }
+      .foot b {
+        color: #f6f3ea;
+        font:
+          700 17px 'Montserrat',
+          sans-serif;
+      }
+      .foot span {
+        padding-left: 12px;
+        border-left: 1px solid #2e2e34;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="banner" data-kind="ship">
+      <div class="tag" id="tag">Shipped</div>
+      <h1 id="title" contenteditable>All clear<i>.</i> It's out.</h1>
+      <p id="body" contenteditable>
+        Replace this with your update: what shipped, what broke, or what the
+        team needs to know.
+      </p>
+      <img class="bird" id="bird" src="mascot/canary-all-clear.png" alt="" />
+      <div class="foot">
+        <img src="../assets/favicon.png" alt="" /><b>Canary</b>
+        <span>Describe it. Canary tests it.</span>
+      </div>
+    </div>
+    <script>
+      const KINDS = {
+        ship: ['Shipped', 'all-clear', "All clear<i>.</i> It's out."],
+        incident: ['Incident', 'cry', 'Something cracked<i>.</i>'],
+        'heads-up': ['Heads up', 'uh-oh', 'Heads up<i>.</i>'],
+      };
+      const q = new URLSearchParams(location.search);
+      const kind = KINDS[q.get('kind')] ? q.get('kind') : 'ship';
+      const [tag, mood, title] = KINDS[kind];
+      document.querySelector('.banner').dataset.kind = kind;
+      document.getElementById('tag').textContent = tag;
+      document.getElementById('bird').src = `mascot/canary-${mood}.png`;
+      const t = document.getElementById('title');
+      if (q.get('title')) t.textContent = q.get('title');
+      else t.innerHTML = title;
+      if (q.get('body'))
+        document.getElementById('body').textContent = q.get('body');
+    </script>
+  </body>
+</html>
