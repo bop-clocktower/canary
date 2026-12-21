@@ -2,6 +2,7 @@
 // The review page's browser files (#1884 phase 3). What happy-dom cannot show
 // -- requests, layout, a closing tab -- is left to test/e2e/.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { adviceArea } from '../lib/site-kit/case-review-advice.js';
 import { choicesForm } from '../lib/site-kit/case-review-choices.js';
 import { fileControl, openFile } from '../lib/site-kit/case-review-file.js';
 import {
@@ -11,6 +12,7 @@ import {
   writtenList,
 } from '../lib/site-kit/case-review-form.js';
 import { readCases } from '../lib/site-kit/case-review/cases.js';
+import { summaryLine } from '../lib/site-kit/case-review/notes.js';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -331,5 +333,116 @@ describe('writtenList', () => {
     remove.click();
     expect(onRemove).toHaveBeenCalledWith(1);
     expect(writtenList([], { onEdit, onRemove }).textContent).toBe('');
+  });
+});
+
+describe('adviceArea', () => {
+  const area = () => {
+    const a = adviceArea();
+    document.body.append(a.node);
+    return a;
+  };
+  const liveOf = (node: Element) =>
+    node.querySelector('[role="status"][aria-live="polite"]')!;
+  const groups = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      at: i,
+      name: `Case ${i + 1}`,
+      notes: [`Note ${i + 1}`],
+    }));
+
+  it('keeps one live region, holding only the summary (criterion 15)', () => {
+    const a = area();
+    const live = liveOf(a.node);
+    a.show({
+      summary: '1 case reviewed.',
+      extra: ['A line'],
+      groups: groups(1),
+    });
+    a.show({ summary: '2 cases reviewed.', extra: [], groups: groups(2) });
+    expect(liveOf(a.node)).toBe(live);
+    expect(live.textContent).toBe('2 cases reviewed.');
+    expect(a.node.textContent).not.toContain('A line');
+    expect(a.node.querySelectorAll('h3')).toHaveLength(2);
+  });
+
+  it('shows extra lines above the notes', () => {
+    const a = area();
+    a.show({
+      summary: '1 case reviewed.',
+      extra: ['old.csv was read as Windows-1252.'],
+      groups: groups(1),
+      unread: [{ row: 4, reason: 'No title, ID or steps.' }],
+    });
+    const text = a.node.textContent!;
+    expect(text.indexOf('Windows-1252')).toBeLessThan(text.indexOf('Note 1'));
+    expect(text).toContain('Row 4: No title, ID or steps.');
+  });
+
+  it('shows ten cases, then the rest behind Show more', () => {
+    const a = area();
+    a.show({ summary: '12 cases reviewed.', extra: [], groups: groups(12) });
+    expect(a.node.querySelector('details summary')!.textContent).toBe(
+      'Show 2 more of 12 cases',
+    );
+    const outside = [...a.node.querySelectorAll('h3')].filter(
+      (h) => !h.closest('details'),
+    );
+    expect(outside).toHaveLength(10);
+  });
+
+  it('keeps an open Show more open', () => {
+    const a = area();
+    const view = {
+      summary: '12 cases reviewed.',
+      extra: [],
+      groups: groups(12),
+    };
+    a.show(view);
+    a.node.querySelector('details')!.open = true;
+    a.show({ ...view, groups: groups(13) });
+    expect(a.node.querySelector('details')!.open).toBe(true);
+    a.node.querySelector('details')!.open = false;
+    a.show(view);
+    expect(a.node.querySelector('details')!.open).toBe(false);
+  });
+
+  it('keeps the Show more of each list apart', () => {
+    const a = area();
+    const unread = Array.from({ length: 11 }, (_, i) => ({
+      row: i + 2,
+      reason: 'No title, ID or steps.',
+    }));
+    const view = { summary: 'x', extra: [], groups: groups(12), unread };
+    a.show(view);
+    const list = (name: string) =>
+      (a.node as Element).querySelector<HTMLDetailsElement>(
+        `[data-list="${name}"] details`,
+      );
+    expect(list('unread')!.querySelector('summary')!.textContent).toBe(
+      'Show 1 more of 11 unread rows',
+    );
+    list('unread')!.open = true;
+    a.show({ ...view, unread: [] });
+    expect(list('unread')).toBeNull();
+    expect(list('cases')!.open).toBe(false);
+  });
+
+  it('shows a note as text, never as HTML (criterion 14)', () => {
+    const a = area();
+    const bad = '<img src=x onerror="window.ran=1">';
+    a.show({
+      summary: bad,
+      extra: [bad],
+      groups: [{ at: 0, name: bad, notes: [bad] }],
+    });
+    expect(a.node.querySelector('img')).toBeNull();
+    expect(a.node.querySelector('li')!.textContent).toBe(bad);
+  });
+
+  it('says nothing was reviewed for zero cases (criterion 20)', () => {
+    const a = area();
+    a.show({ summary: summaryLine(0, 0, 0), extra: [], groups: [] });
+    expect(liveOf(a.node).textContent).toMatch(/^Nothing was reviewed/);
   });
 });

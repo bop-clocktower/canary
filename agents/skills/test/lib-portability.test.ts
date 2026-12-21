@@ -92,6 +92,7 @@ const KNOWN_NODE = [
 
 const KNOWN_BROWSER = [
   'site-kit/canary-site.js',
+  'site-kit/case-review-advice.js',
   'site-kit/case-review-choices.js',
   'site-kit/case-review-file.js',
   'site-kit/case-review-form.js',
