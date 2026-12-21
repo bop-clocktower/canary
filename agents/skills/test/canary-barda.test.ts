@@ -184,8 +184,8 @@ describe('canary-barda build', () => {
     expect(
       JSON.parse(fs.readFileSync(path.join(out, 'site.json'), 'utf8')),
     ).toEqual(doc);
-    // index.html + site.json, 26 kit files (five in fonts/, seven in case-review/), then panels.
-    expect(count).toBe(2 + 26 + PANEL_TAGS.length);
+    // index.html + site.json, 27 kit files (five in fonts/, eight in case-review/), then panels.
+    expect(count).toBe(2 + 27 + PANEL_TAGS.length);
   });
 });
 
@@ -215,7 +215,7 @@ describe('canary-barda cli', () => {
       'Canary QA',
     ]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/built .*: 39 file\(s\), 10 panels, 2 run\(s\)/);
+    expect(r.stdout).toMatch(/built .*: 40 file\(s\), 10 panels, 2 run\(s\)/);
     expect(fs.readFileSync(path.join(out, 'index.html'), 'utf8')).toContain(
       '<title>Canary QA</title>',
     );

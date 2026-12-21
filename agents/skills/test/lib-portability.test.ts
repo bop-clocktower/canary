@@ -95,6 +95,7 @@ const KNOWN_BROWSER = [
   'site-kit/case-review/cases.js',
   'site-kit/case-review/columns.js',
   'site-kit/case-review/csv.js',
+  'site-kit/case-review/notes.js',
   'site-kit/case-review/review.js',
   'site-kit/case-review/similar.js',
   'site-kit/case-review/wording.js',
