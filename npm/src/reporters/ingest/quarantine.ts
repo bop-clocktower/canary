@@ -36,6 +36,8 @@ export interface QuarantineReport {
   rootWhy?: string;
   /** `file › test (n results)` of each unit row that tagged more than one result. */
   wideMatches: string[];
+  /** `file › test in <result file>` of each unit row that tagged a result from a code test file. */
+  suspects: string[];
   /** `removed` rows nothing matched: a deleted test never produces a result. */
   removed: number;
 }
@@ -99,6 +101,13 @@ const isUnit = (row: LedgerRow) => typeof row.unit === "string" && UNITS.include
 const named = (row: LedgerRow) => `${row.file} › ${row.test}`;
 
 /**
+ * A code test file's extension. Newman and Maestro results carry a JUnit
+ * report's path; a unit row tagging a result from one of these was most likely
+ * meant as an ordinary row, so the summary names it (the tag stays).
+ */
+const CODE_TEST_FILE = /\.(?:[cm]?js|jsx|tsx?|py|php)$/;
+
+/**
  * The checkout the ledger belongs to: the nearest directory at or above it
  * holding a `.git`, the same checkout test the reader lookup uses (#1588). Null
  * when there is none; a root is never guessed (D7).
@@ -110,11 +119,32 @@ function repoRootOf(ledger: string): string | null {
   }
 }
 
-/** A row's file is on disk inside `root`; a path that climbs out never is. */
-function parkedOnDisk(root: string, file: string): boolean {
-  const abs = path.resolve(root, file);
+/**
+ * Where a unit row's `file` may be relative to: the directory holding the
+ * ledger's `.canary` first (a monorepo package katana ran in), then the
+ * checkout root. Both bound by the checkout; null when there is none.
+ */
+function unitRootsOf(ledger: string): string[] | null {
+  const root = repoRootOf(ledger);
+  if (root === null) return null;
+  const dir = path.dirname(path.resolve(ledger));
+  const pkg = path.basename(dir) === ".canary" ? path.dirname(dir) : null;
+  return pkg !== null && pkg !== root && inside(root, pkg) ? [pkg, root] : [root];
+}
+
+/** `abs` is strictly inside `root`. `..fixtures` is a name, not a climb. */
+function inside(root: string, abs: string): boolean {
   const rel = path.relative(root, abs);
-  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel) && fs.existsSync(abs);
+  return rel !== "" && rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+/** A row's file is on disk inside one of `roots`; an absolute or climbing path never is. */
+function parkedOnDisk(roots: string[], file: string): boolean {
+  if (path.isAbsolute(file)) return false;
+  return roots.some((root) => {
+    const abs = path.resolve(root, file);
+    return inside(root, abs) && fs.existsSync(abs); // every root is inside the checkout
+  });
 }
 
 const NO_ROOT = "no repository root (a .git) above the ledger, so a unit row's file cannot be checked";
@@ -123,25 +153,27 @@ const NO_ROOT = "no repository root (a .git) above the ledger, so a unit row's f
  * Unit rows nothing matched: "not run" only while the parked file is still on
  * disk; a row whose file is gone stays unmatched, so a stale row stays visible.
  */
-function splitUnmatched(left: LedgerRow[], root: string | null) {
+function splitUnmatched(left: LedgerRow[], roots: string[] | null) {
   const live = left.filter((row) => row.kind !== "removed");
-  const notRun = live.filter((row) => isUnit(row) && root !== null && parkedOnDisk(root, row.file));
-  const rootWhy = root === null && live.some(isUnit) ? NO_ROOT : undefined;
+  const notRun = live.filter((row) => isUnit(row) && roots !== null && parkedOnDisk(roots, row.file));
+  const rootWhy = roots === null && live.some(isUnit) ? NO_ROOT : undefined;
   return { unmatched: live.filter((row) => !notRun.includes(row)).map(named), notRun: notRun.map(named), rootWhy };
 }
 
 function applyQuarantine(
   results: ResultEntry[],
   rows: LedgerRow[],
-  root: string | null,
+  roots: string[] | null,
 ): { results: ResultEntry[]; report: QuarantineReport } {
   const used = new Map<LedgerRow, number>();
+  const suspects = new Set<string>();
   let tagged = 0;
   const out = results.map((r) => {
     if (r.status !== "skipped") return r;
     const hits = rows.filter((row) => matches(r, row));
     if (!hits.length) return r;
     for (const h of hits) used.set(h, (used.get(h) ?? 0) + 1);
+    for (const h of hits) if (isUnit(h) && CODE_TEST_FILE.test(r.test_file)) suspects.add(`${named(h)} in ${r.test_file}`);
     tagged += 1;
     // Capped like `reason:` (#1589): a pasted URL or paragraph rides every match.
     // String(): a hand-edited ledger can hold `"issue": 77`, which katana keeps.
@@ -159,8 +191,9 @@ function applyQuarantine(
     report: {
       tagged,
       rows: rows.length,
-      ...splitUnmatched(left, root),
+      ...splitUnmatched(left, roots),
       wideMatches,
+      suspects: [...suspects],
       removed: left.filter((row) => row.kind === "removed").length,
     },
   };
@@ -181,6 +214,9 @@ function quarantineSummary(report: QuarantineReport): string {
   if (report.wideMatches.length) {
     parts.push(`${plural(report.wideMatches.length, "unit row")} matched more than one result: ${report.wideMatches.join(", ")}`);
   }
+  if (report.suspects.length) {
+    parts.push(`${plural(report.suspects.length, "unit row")} matched a result in a code test file (suspect): ${report.suspects.join(", ")}`);
+  }
   if (report.removed) {
     parts.push(`${plural(report.removed, "removed row")} ${report.removed === 1 ? "has" : "have"} no test to match`);
   }
@@ -199,7 +235,7 @@ export async function quarantineResults(
   results: ResultEntry[],
 ): Promise<{ results: ResultEntry[]; summary?: string }> {
   if (!ledger) return { results };
-  const applied = applyQuarantine(dedupeByFullTitle(results), await loadLedgerRows(ledger), repoRootOf(ledger));
+  const applied = applyQuarantine(dedupeByFullTitle(results), await loadLedgerRows(ledger), unitRootsOf(ledger));
   return { results: applied.results, summary: quarantineSummary(applied.report) };
 }
 

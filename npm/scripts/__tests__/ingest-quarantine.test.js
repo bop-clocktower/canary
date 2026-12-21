@@ -197,6 +197,64 @@ test("#1323 D7: a unit row that tags one result is not a wide match", async () =
   assert.doesNotMatch(logs.join("\n"), /more than one result/);
 });
 
+// Review fix: a unit row that tags a result from a code test file (a .spec.ts,
+// a test_*.py) was probably meant as an ordinary row. The tag stays; the
+// summary names it as a suspect match, with the file.
+test("#1323: a unit row matching a result in a code test file is a suspect match", async () => {
+  const row = { test: "cart > checkout total", file: "api/deferred/c.json", kind: "skipped", unit: "collection" };
+  const { payload, logs } = await runReporter({ options: { quarantineLedger: repoLedger([row]) }, tests: skippedRun() });
+  assert.deepEqual(quarantineTags(byTitle(payload, "tests/a.spec.ts > cart > checkout total")), ["quarantined"]);
+  assert.match(
+    logs.join("\n"),
+    /1 unit row matched a result in a code test file \(suspect\): api\/deferred\/c\.json › cart > checkout total in tests\/a\.spec\.ts/,
+  );
+});
+
+test("#1323: a unit row matching a result from a JUnit report is not suspect", async () => {
+  const row = { test: "checkout total", file: "api/deferred/c.json", kind: "skipped", unit: "collection" };
+  const junit = fakeTest({ title: "checkout total", file: "reports/newman.xml", expectedStatus: "skipped" });
+  const { logs } = await runReporter({ options: { quarantineLedger: repoLedger([row]) }, tests: [[junit, fakeResult("skipped")]] });
+  assert.doesNotMatch(logs.join("\n"), /suspect/);
+});
+
+// Review fix: in a monorepo the ledger sits in a package, and katana writes a
+// unit's `file` relative to that package, not to the checkout root.
+test("#1323: a unit's file is found relative to the ledger's package first, then the checkout", async () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "ingest-mono-"));
+  fs.mkdirSync(path.join(repo, ".git"));
+  const pkg = path.join(repo, "packages", "api");
+  const rows = [
+    { ...LOGIN, test: "in package" },
+    { ...LOGIN, test: "at root", file: "e2e/pending/root.yaml" },
+  ];
+  for (const abs of [path.join(pkg, LOGIN.file), path.join(repo, "e2e/pending/root.yaml")]) {
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, "appId: x\n");
+  }
+  fs.mkdirSync(path.join(pkg, ".canary"));
+  const file = path.join(pkg, ".canary", "quarantine.json");
+  fs.writeFileSync(file, JSON.stringify({ schema_version: 2, entries: rows }));
+  const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  const line = logs.join("\n");
+  assert.match(line, /2 units quarantined, not run: mobile\/pending\/login\.yaml › in package, e2e\/pending\/root\.yaml › at root/);
+  assert.doesNotMatch(line, /matched no skipped result/);
+});
+
+test("#1323: a file whose name starts with `..` is inside the repo, not above it", async () => {
+  const row = { ...LOGIN, file: "..fixtures/login.yaml" };
+  const file = repoLedger([row], [row.file]);
+  const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  assert.match(logs.join("\n"), /1 unit quarantined, not run: \.\.fixtures\/login\.yaml › Login flow/);
+});
+
+test("#1323: an absolute unit file is never on disk, wherever it points", async () => {
+  const outside = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ingest-abs-")), "x.yaml");
+  fs.writeFileSync(outside, "appId: x\n");
+  const file = repoLedger([{ ...LOGIN, file: outside }]);
+  const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  assert.doesNotMatch(logs.join("\n"), /quarantined, not run/);
+});
+
 test("#1323: a unit row never matches a passed result", async () => {
   const file = ledger([{ test: "adds", file: "api/deferred/x.json", kind: "skipped", unit: "collection" }]);
   const { payload } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
