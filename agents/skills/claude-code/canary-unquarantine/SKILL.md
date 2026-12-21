@@ -47,29 +47,36 @@ the reason.
 
 ## The classes
 
-| Class       | Meaning                                                                                                                           |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `candidate` | Every blocker the row waits on is resolved. Ready for a trial release — not a release.                                            |
-| `blocked`   | At least one blocker is open. Its owner (assignee) is named.                                                                      |
-| `stale`     | A ledger row whose marker is not in the code: the test is unskipped, renamed or gone.                                             |
-| `unlinked`  | A row that names no ticket anywhere — no `issue`, no reference in comment/reason/title.                                           |
-| `abstain`   | A blocker's tracker could not be read. **Never reported as clear.**                                                               |
-| `removed`   | A katana `removed` row for a test that really is gone: a deletion record, nothing to lift.                                        |
-| `unit`      | A parked Postman collection or Maestro flow (a row with `unit`, #1323). Listed, never `stale`; actionable only past its `expiry`. |
+| Class       | Meaning                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `candidate` | Every blocker the row waits on is resolved. Ready for a trial release — not a release.                                    |
+| `blocked`   | At least one blocker is open. Its owner (assignee) is named.                                                              |
+| `stale`     | A ledger row whose marker is not in the code: the test is unskipped, renamed or gone.                                     |
+| `unlinked`  | A row that names no ticket anywhere — no `issue`, no reference in comment/reason/title.                                   |
+| `abstain`   | A blocker's tracker could not be read. **Never reported as clear.**                                                       |
+| `removed`   | A katana `removed` row for a test that really is gone: a deletion record, nothing to lift.                                |
+| `unit`      | A parked Postman collection or Maestro flow (a row with `unit` and an `issue`, #1323). Actionable only past its `expiry`. |
 
 A katana `removed` row whose test is still in the file is `stale` (a phantom
 removal, #783), not `removed`.
 
 A `unit` row has no marker in a test file: the suite was moved into a quarantine
-folder (`deferred/`, `pending/`) and runs again when it is moved back. So it is
-never `stale`, no tracker is asked about it, and it is not actionable until its
-`expiry` has passed (a row with no `expiry` never is). Then it is listed with
-the way to lift it. `trial` lists every unit row as refused, and `verdict`
-refuses a manifest lift that is one, or whose row on the default branch is one:
-trying a unit would mean running Newman or Maestro. Lift it by moving it out of
-the quarantine folder, then drop its row. Only `collection` and `flow` count as
-units; a row with any other `unit` value is classed like any other row. A ledger
-with no unit rows has no `unit` count in `--json`, and its output is unchanged.
+folder (`deferred/`, `pending/`) and runs again when it is moved back. No
+tracker is asked about it. A unit row with an `issue` is classed `unit`, and is
+not actionable until its `expiry` has passed (a row with no `expiry` never is).
+Then it is listed with the way to lift it. A unit row with no `issue` is
+`unlinked`, exactly as an ordinary row would be, so it is actionable and fails
+`--strict` (D8). A unit row whose `file` no longer exists in the repo is
+`stale`: the suite was lifted or moved, and the row should be dropped. `trial`
+lists every unit row as refused. `verdict` refuses a manifest lift whose row on
+the default branch's ledger is a unit. That check, in the trust step, is the
+real guard: it reads the default branch, so a forged manifest that leaves `unit`
+out cannot get past it. `verdict` also refuses a lift whose manifest rows carry
+`unit`, as defence in depth. Trying a unit would mean running Newman or Maestro.
+Lift it by moving it out of the quarantine folder, then drop its row. Only
+`collection` and `flow` count as units; a row with any other `unit` value is
+classed like any other row. A ledger with no unit rows has no `unit` count in
+`--json`, and its output is unchanged.
 
 Duplicate rows (same file, test, kind and marker) are each classified and the
 later ones are marked `duplicateOf`.

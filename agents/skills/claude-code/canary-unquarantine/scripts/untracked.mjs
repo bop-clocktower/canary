@@ -40,8 +40,26 @@ function pastExpiry(expiry, now) {
   return Boolean(expiry) && !Number.isNaN(at) && at < now;
 }
 
-/** A row with `unit`: listed, and actionable only once its expiry has passed. */
-export function unitRow(row, base, now) {
+/**
+ * A row with `unit`. Its file gone: `stale`, since it was lifted or moved.
+ * No `issue`: `unlinked`, exactly as an ordinary row would be (D8). Otherwise
+ * `unit`: listed, and actionable only once its expiry has passed (D5).
+ */
+export function unitRow(row, base, now, present) {
+  if (!present)
+    return {
+      ...base,
+      unit: row.unit,
+      class: 'stale',
+      why: `${row.file} no longer exists: the ${row.unit} was lifted or moved; drop its ledger row`,
+    };
+  if (!row.issue)
+    return {
+      ...base,
+      unit: row.unit,
+      class: 'unlinked',
+      why: `a parked ${row.unit} with no issue field: name the issue it waits on`,
+    };
   const expired = pastExpiry(row.expiry, now);
   const parked = `a parked ${row.unit}, not run while it is in ${row.marker || 'its quarantine folder'}`;
   const why = expired

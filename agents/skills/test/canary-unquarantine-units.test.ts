@@ -23,7 +23,7 @@ afterEach(() => {
 const FILE = 'api/deferred/checkout.postman_collection.json';
 const LIFT_BY_MOVING = /move it out of the quarantine folder/;
 
-const unitRow = (expiry = '') => ({
+const unitRow = (expiry = '', issue = '#12') => ({
   test: 'Checkout API',
   file: FILE,
   kind: 'skipped',
@@ -32,7 +32,7 @@ const unitRow = (expiry = '') => ({
   commit: 'abc',
   reason: 'chore: park checkout',
   cause: '',
-  issue: '',
+  issue,
   expiry,
 });
 
@@ -128,6 +128,41 @@ describe('audit: a unit row has its own class', () => {
     });
     expect(result.rows[0].class).toBe('stale');
     expect('unit' in result.counts).toBe(false);
+  });
+
+  it('a unit row with no issue is `unlinked`, as any row is, and fails --strict (D8)', () => {
+    const result = audit({
+      repo: suiteWith([]),
+      rows: [unitRow('2999-01-01', '')],
+      lookup: {},
+      scan: false,
+    });
+    expect(result.rows[0]).toMatchObject({
+      class: 'unlinked',
+      unit: 'collection',
+    });
+    expect(result.verdict).toMatchObject({ status: 'action', actionable: 1 });
+    const dir = suiteWith([unitRow('2999-01-01', '')]);
+    expect(
+      callMain(['audit', '--repo', dir, '--strict', '--no-scan']).code,
+    ).toBe(1);
+  });
+
+  it('a unit row whose file is gone is `stale`: it was lifted or moved', () => {
+    const repo = suiteWith([]);
+    fs.rmSync(path.join(repo, FILE));
+    const result = audit({
+      repo,
+      rows: [unitRow('2999-01-01')],
+      lookup: {},
+      scan: false,
+    });
+    expect(result.rows[0]).toMatchObject({
+      class: 'stale',
+      unit: 'collection',
+    });
+    expect(result.rows[0].why).toMatch(/no longer exists/);
+    expect(result.verdict.actionable).toBe(1);
   });
 
   it('a ledger with no unit rows reports no `unit` count at all', () => {

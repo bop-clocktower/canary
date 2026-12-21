@@ -53,13 +53,15 @@ under the project's former name) are documented in the
   fails while it has no row, and `--record` writes one with the new optional
   `unit` field (`collection` or `flow`) and the unit's name in `test`.
   `--quarantine-dirs` changes the folders. `canary-unquarantine audit` gives
-  such a row its own `unit` class, never `stale`, actionable only past its
-  `expiry`; `trial` and `verdict` refuse it, since it is lifted by moving it
-  back. The ingest publish matches a unit row by title in any file, lists a
-  parked unit with no result as "quarantined, not run" while its file is on
-  disk, and names a unit row that tags more than one result. Only `collection`
-  and `flow` count as units. A ledger with no `unit` rows reads exactly as
-  before. See the canary-katana skill and `docs/wiki/Ingest-Reporter.md`.
+  such a row its own `unit` class, actionable only past its `expiry`; one with
+  no `issue` is `unlinked` and one whose file is gone is `stale`, like any row.
+  `trial` and `verdict` refuse it, since it is lifted by moving it back. The
+  ingest publish matches a unit row by title in any file, lists a parked unit
+  with no result as "quarantined, not run" while its file is on disk, and names
+  a unit row that tags more than one result. Only `collection` and `flow` count
+  as units. A ledger with no `unit` rows reads exactly as before, and `--check`
+  prints the same text; its `--json` gains `units: 0` and `oversize: []`, both
+  additive. See the canary-katana skill and `docs/wiki/Ingest-Reporter.md`.
 - **A "Review cases" page for the QA site: `canary-barda --case-review`
   (#1884).** Someone writes manual test cases or opens a CSV file and sees what
   would stop a tester from running them, using the rules in

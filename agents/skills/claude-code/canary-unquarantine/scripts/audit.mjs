@@ -159,7 +159,8 @@ function auditRow(row, index, ctx) {
     marker: row.marker,
     issue: row.issue ?? '',
   };
-  if (isUnitRow(row)) return unitRow(row, base, ctx.now);
+  if (isUnitRow(row))
+    return unitRow(row, base, ctx.now, ctx.source(row.file) !== null);
   const loc = locate(ctx.source(row.file), row, ctx.tags);
   if (row.kind === 'removed') return removedRow(base, loc, row.file);
   const cls = loc.unsure ? 'abstain' : 'stale'; // unsure: a module-wide skip

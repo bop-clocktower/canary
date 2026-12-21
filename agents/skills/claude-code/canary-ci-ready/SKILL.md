@@ -126,9 +126,11 @@ ledger misses. Count each class:
 - **unledgered** (marker in code, no row) → flag: run
   `canary-unquarantine migrate`
 
-- **unit** (a parked Postman collection or Maestro flow, #1323) → counts as
-  documented while its `expiry` is ahead or unset; flag it once expired. A trial
-  cannot lift it: it runs again when moved out of its quarantine folder
+- **unit** (a parked Postman collection or Maestro flow with an `issue`, #1323)
+  → counts as documented while its `expiry` is ahead or unset; flag it once
+  expired. A trial cannot lift it: it runs again when moved out of its
+  quarantine folder. A parked unit's row with no `issue` is **unlinked**, and
+  one whose file is gone is **stale**, the same as any other row
 
 - **abstained** (tracker unreadable) → not verified. Report it as unknown, never
   as clean. Zero ledger rows read is the same abstention.
