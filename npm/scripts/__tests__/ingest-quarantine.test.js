@@ -287,11 +287,11 @@ function stubReader(root, who) {
 }
 
 async function readerUsed(pkg) {
-  const ingest = path.join(pkg, "dist", "reporters", "ingest");
-  fs.cpSync(path.join(__dirname, "..", "..", "dist", "reporters", "ingest"), ingest, { recursive: true });
+  const reporters = path.join(pkg, "dist", "reporters");
+  fs.cpSync(path.join(__dirname, "..", "..", "dist", "reporters"), reporters, { recursive: true });
   const file = path.join(pkg, "quarantine.json");
   fs.writeFileSync(file, "{}");
-  const { quarantineResults } = require(path.join(ingest, "quarantine.js"));
+  const { quarantineResults } = require(path.join(reporters, "quarantine", "quarantine.js"));
   const skip = { full_title: "a.spec.ts > t", test_file: "a.spec.ts", status: "skipped", retries: 0, tags: [] };
   const { results } = await quarantineResults(file, [skip]);
   return results[0].tags.find((t) => t.startsWith("quarantine:"));

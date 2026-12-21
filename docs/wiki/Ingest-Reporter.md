@@ -765,6 +765,10 @@ Validate a file with
   POST, retry and log output.
 - [`ingest/junit.ts`](../../npm/src/reporters/ingest/junit.ts) — JUnit XML to
   result rows.
+- [`quarantine/quarantine.ts`](../../npm/src/reporters/quarantine/quarantine.ts)
+  — reading the katana ledger and tagging quarantined skips;
+  [`quarantine/units.ts`](../../npm/src/reporters/quarantine/units.ts) — the
+  rules for parked-unit rows (#1323).
 - [`npm/src/testtracker.ts`](../../npm/src/testtracker.ts) —
   `canary testtracker push` (`--features-map` reading in
   [`testtracker-features.ts`](../../npm/src/testtracker-features.ts)).
