@@ -8,11 +8,14 @@
 //            lift it (that would mean running Newman or Maestro). It is listed,
 //            and actionable only once past its `expiry`.
 
+import { isUnit } from '../../canary-katana/scripts/ledger.mjs';
+
 /** How a parked unit is lifted; `trial` and `verdict` refuse with it. */
 export const UNIT_LIFT =
   'lift it by hand: move it out of the quarantine folder, then drop its ledger row';
 
-export const isUnitRow = (row) => Boolean(row?.unit);
+/** katana's allowlist (D7): a typo `unit` is an ordinary row here too. */
+export const isUnitRow = isUnit;
 
 /** A katana `removed` row: a phantom when the test is still there, else a record. */
 export function removedRow(base, loc, file) {

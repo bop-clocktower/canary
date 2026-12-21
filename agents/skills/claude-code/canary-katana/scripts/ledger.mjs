@@ -88,6 +88,13 @@ export const CAUSES_REQUIRING_ISSUE = [
 export const UNITS = ['collection', 'flow'];
 
 /**
+ * Whether a row quarantines a unit. Only the two kinds count (D7): a row with
+ * any other `unit` (a typo, '') is an ordinary test row to every reader. Its
+ * field is still kept on disk as written -- dropping it would be a loss (#1569).
+ */
+export const isUnit = (row) => UNITS.includes(row?.unit);
+
+/**
  * @typedef {{test: string, file: string, kind: string, marker: string,
  *            commit: string, author: string, date: string, reason: string,
  *            cause: string, issue: string, expiry: string,

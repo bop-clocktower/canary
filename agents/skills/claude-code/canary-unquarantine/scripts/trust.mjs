@@ -67,7 +67,8 @@ function trustedRow(d, view) {
   // A parked unit is lifted by moving it, never by a trial (#1323). The
   // trusted copy decides, whatever the manifest says. (untracked.mjs words the
   // same rule for the audit; not imported, to keep this file's fan-out down.)
-  if (row.unit)
+  // The view carries katana's allowlist, so a typo `unit` is an ordinary row.
+  if (view.isUnit(row))
     throw new Error(
       `trial manifest row for "${d.test}" is a parked ${row.unit} on the default branch's ledger: move it out of the quarantine folder to lift it; refusing to settle`,
     );

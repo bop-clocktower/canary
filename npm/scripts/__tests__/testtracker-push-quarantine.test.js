@@ -46,17 +46,21 @@ test('a skipped result with a ledger row is tagged quarantined with its ticket',
 });
 
 test('#1323: a unit row matches by title, whatever file the JUnit result carries', async () => {
-  const { payload, out } = await pushWith(
-    ledger([
-      entry({
-        test: 'skipped one',
-        file: 'flows/pending/cart.yaml',
-        unit: 'flow',
-        issue: '#4',
-      }),
-      entry({ test: 'Login flow', file: 'flows/pending/login.yaml', unit: 'flow' }),
-    ]),
-  );
+  // A checkout (`.git`) holding the parked flow, so it counts as not run (D7).
+  const file = ledger([
+    entry({
+      test: 'skipped one',
+      file: 'flows/pending/cart.yaml',
+      unit: 'flow',
+      issue: '#4',
+    }),
+    entry({ test: 'Login flow', file: 'flows/pending/login.yaml', unit: 'flow' }),
+  ]);
+  const repo = path.dirname(file);
+  fs.mkdirSync(path.join(repo, '.git'));
+  fs.mkdirSync(path.join(repo, 'flows', 'pending'), { recursive: true });
+  fs.writeFileSync(path.join(repo, 'flows', 'pending', 'login.yaml'), 'appId: x\n');
+  const { payload, out } = await pushWith(file);
   assert.deepEqual(quarantineTags(row(payload, SKIPPED)), [
     'quarantined',
     'quarantine:#4',

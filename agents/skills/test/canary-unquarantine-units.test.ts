@@ -119,6 +119,17 @@ describe('audit: a unit row has its own class', () => {
     ).toBe(1);
   });
 
+  it('a typo `unit` is an ordinary row, classed by its marker (D7)', () => {
+    const result = audit({
+      repo: suiteWith([]),
+      rows: [{ ...unitRow('2999-01-01'), unit: 'colection' }],
+      lookup: {},
+      scan: false,
+    });
+    expect(result.rows[0].class).toBe('stale');
+    expect('unit' in result.counts).toBe(false);
+  });
+
   it('a ledger with no unit rows reports no `unit` count at all', () => {
     const result = audit({
       repo: suiteWith([]),

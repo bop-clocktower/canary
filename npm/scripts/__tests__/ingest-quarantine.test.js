@@ -111,15 +111,90 @@ test("#1323: a unit row tags a skip whose title ends with its test, in any file"
   assert.ok(!logs.some((l) => /matched no skipped result/.test(l)), logs.join("\n"));
 });
 
+/**
+ * A ledger at `<repo>/.canary/quarantine.json` in a git checkout holding
+ * `files`, as katana writes it; `git: false` leaves the `.git` out.
+ */
+function repoLedger(entries, files = [], { git = true } = {}) {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "ingest-repo-"));
+  if (git) fs.mkdirSync(path.join(repo, ".git"));
+  for (const rel of files) {
+    fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+    fs.writeFileSync(path.join(repo, rel), "{}");
+  }
+  fs.mkdirSync(path.join(repo, ".canary"));
+  const file = path.join(repo, ".canary", "quarantine.json");
+  fs.writeFileSync(file, JSON.stringify({ schema_version: 2, entries }));
+  return file;
+}
+
+const LOGIN = { test: "Login flow", file: "mobile/pending/login.yaml", kind: "skipped", unit: "flow" };
+const VANISHED = { test: "vanished", file: "tests/a.spec.ts", kind: "skipped" };
+
 test("#1323: a unit row that matches nothing is reported as quarantined, not run", async () => {
-  const file = ledger([
-    { test: "Login flow", file: "mobile/pending/login.yaml", kind: "skipped", unit: "flow" },
-    { test: "vanished", file: "tests/a.spec.ts", kind: "skipped" },
-  ]);
+  const file = repoLedger([LOGIN, VANISHED], [LOGIN.file]);
   const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
   const line = logs.join("\n");
   assert.match(line, /1 ledger row matched no skipped result: tests\/a\.spec\.ts › vanished/);
   assert.match(line, /1 unit quarantined, not run: mobile\/pending\/login\.yaml › Login flow/);
+});
+
+// D7 (security review): a unit row is "not run" only while its parked file is
+// on disk, so a stale row whose file is gone stays visible as unmatched.
+test("#1323 D7: a unit row whose file is gone stays unmatched", async () => {
+  const file = repoLedger([LOGIN]);
+  const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  const line = logs.join("\n");
+  assert.match(line, /1 ledger row matched no skipped result: mobile\/pending\/login\.yaml › Login flow/);
+  assert.doesNotMatch(line, /quarantined, not run/);
+});
+
+test("#1323 D7: a unit row whose file climbs out of the repo is never on disk", async () => {
+  const file = repoLedger([{ ...LOGIN, file: "../outside.yaml" }]);
+  const outside = path.join(path.dirname(file), "..", "..", "outside.yaml");
+  fs.writeFileSync(outside, "appId: x\n");
+  const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() }).finally(() => fs.rmSync(outside));
+  assert.match(logs.join("\n"), /1 ledger row matched no skipped result: \.\.\/outside\.yaml › Login flow/);
+});
+
+test("#1323 D7: with no repo root to resolve, a unit row stays unmatched and says why", async () => {
+  const file = repoLedger([LOGIN], [LOGIN.file], { git: false });
+  const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  const line = logs.join("\n");
+  assert.match(line, /1 ledger row matched no skipped result: mobile\/pending\/login\.yaml › Login flow/);
+  assert.match(line, /no repository root \(a \.git\) above the ledger, so a unit row's file cannot be checked/);
+  assert.doesNotMatch(line, /quarantined, not run/);
+});
+
+// D7: only `collection` and `flow` are units. A typo is an ordinary row: it
+// needs its file to match, and lands in unmatched, never in "not run".
+for (const unit of ["colection", ""]) {
+  test(`#1323 D7: unit ${JSON.stringify(unit)} is not a unit: the file must match`, async () => {
+    const row = { test: "checkout total", file: "api/deferred/cart.json", kind: "skipped", unit };
+    const file = repoLedger([row], [row.file]);
+    const { payload, logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+    assert.deepEqual(quarantineTags(byTitle(payload, "tests/a.spec.ts > cart > checkout total")), []);
+    const line = logs.join("\n");
+    assert.match(line, /1 ledger row matched no skipped result: api\/deferred\/cart\.json › checkout total/);
+    assert.doesNotMatch(line, /quarantined, not run/);
+  });
+}
+
+// D7: D4 matches a unit row by title in any file, so an over-broad name can tag
+// many results. It still does, and the summary names the row and the count.
+test("#1323 D7: a unit row that tags more than one result is reported as a wide match", async () => {
+  const row = { test: "checkout total", file: "api/deferred/cart.postman_collection.json", kind: "skipped", unit: "collection" };
+  const { logs } = await runReporter({ options: { quarantineLedger: repoLedger([row]) }, tests: skippedRun() });
+  assert.match(
+    logs.join("\n"),
+    /1 unit row matched more than one result: api\/deferred\/cart\.postman_collection\.json › checkout total \(2 results\)/,
+  );
+});
+
+test("#1323 D7: a unit row that tags one result is not a wide match", async () => {
+  const row = { test: "cart > checkout total", file: "api/deferred/c.json", kind: "skipped", unit: "collection" };
+  const { logs } = await runReporter({ options: { quarantineLedger: repoLedger([row]) }, tests: skippedRun() });
+  assert.doesNotMatch(logs.join("\n"), /more than one result/);
 });
 
 test("#1323: a unit row never matches a passed result", async () => {

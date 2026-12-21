@@ -42,6 +42,29 @@ describe('ledger: the optional `unit` field (#1323)', () => {
     expect(ledger.UNITS).toEqual(['collection', 'flow']);
   });
 
+  // D7: only the two kinds are units; a typo is an ordinary row everywhere.
+  it('isUnit accepts only collection and flow', () => {
+    expect(ledger.isUnit({ unit: 'collection' })).toBe(true);
+    expect(ledger.isUnit({ unit: 'flow' })).toBe(true);
+    for (const unit of ['colection', '', 'Flow', undefined, 7])
+      expect(ledger.isUnit({ unit })).toBe(false);
+  });
+
+  it('a typo `unit` read from disk is kept as written, and is not a unit', () => {
+    const p = ledgerPath();
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(
+      p,
+      JSON.stringify({
+        schema_version: 2,
+        entries: [unitRow('a', { unit: 'colection' })],
+      }),
+    );
+    const [row] = ledger.load(p).entries;
+    expect(row.unit).toBe('colection');
+    expect(ledger.isUnit(row)).toBe(false);
+  });
+
   it('a row with `unit` keeps it through append, load and a second append', () => {
     const p = ledgerPath();
     ledger.appendEntries(p, [unitRow('login')]);
