@@ -96,6 +96,38 @@ test("#1589: a numeric issue in a hand-edited ledger is still tagged", async () 
   assert.deepEqual(quarantineTags(byTitle(payload, "tests/a.spec.ts > cart > checkout total")), ["quarantined", "quarantine:77"]);
 });
 
+// #1323: a row with `unit` quarantines a Postman collection or Maestro flow.
+// Their JUnit results carry the report's path as their file, so a unit row
+// matches by title alone; and a unit parked in a quarantine folder never runs,
+// so a unit row that matches nothing is "quarantined, not run", not unmatched.
+test("#1323: a unit row tags a skip whose title ends with its test, in any file", async () => {
+  const file = ledger([
+    { test: "checkout total", file: "api/deferred/cart.postman_collection.json", kind: "skipped", issue: "#5", unit: "collection" },
+  ]);
+  const { payload, logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  assert.deepEqual(quarantineTags(byTitle(payload, "tests/a.spec.ts > cart > checkout total")), ["quarantined", "quarantine:#5"]);
+  assert.deepEqual(quarantineTags(byTitle(payload, "tests/b.spec.ts > checkout total")), ["quarantined", "quarantine:#5"]);
+  assert.deepEqual(quarantineTags(byTitle(payload, "adds")), []);
+  assert.ok(!logs.some((l) => /matched no skipped result/.test(l)), logs.join("\n"));
+});
+
+test("#1323: a unit row that matches nothing is reported as quarantined, not run", async () => {
+  const file = ledger([
+    { test: "Login flow", file: "mobile/pending/login.yaml", kind: "skipped", unit: "flow" },
+    { test: "vanished", file: "tests/a.spec.ts", kind: "skipped" },
+  ]);
+  const { logs } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  const line = logs.join("\n");
+  assert.match(line, /1 ledger row matched no skipped result: tests\/a\.spec\.ts › vanished/);
+  assert.match(line, /1 unit quarantined, not run: mobile\/pending\/login\.yaml › Login flow/);
+});
+
+test("#1323: a unit row never matches a passed result", async () => {
+  const file = ledger([{ test: "adds", file: "api/deferred/x.json", kind: "skipped", unit: "collection" }]);
+  const { payload } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });
+  assert.deepEqual(quarantineTags(byTitle(payload, "adds")), []);
+});
+
 test("the catalog carries no quarantine tags: only results do", async () => {
   const file = ledger([{ test: "checkout total", file: "tests/a.spec.ts", kind: "skipped", issue: "#77" }]);
   const { payload } = await runReporter({ options: { quarantineLedger: file }, tests: skippedRun() });

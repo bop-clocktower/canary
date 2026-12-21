@@ -20,14 +20,18 @@ export interface LedgerRow {
   file: string;
   kind: string;
   issue: string;
+  /** `collection` or `flow` when the row quarantines a parked suite (#1323). */
+  unit?: string;
 }
 
 export interface QuarantineReport {
   /** Skipped results that got the quarantine tags. */
   tagged: number;
   rows: number;
-  /** `file › test` of each non-removed row no skipped result matched. */
+  /** `file › test` of each non-removed, non-unit row no skipped result matched. */
   unmatched: string[];
+  /** `file › test` of each unit row nothing matched: parked, so it never ran. */
+  notRun: string[];
   /** `removed` rows nothing matched: a deleted test never produces a result. */
   removed: number;
 }
@@ -70,11 +74,17 @@ async function loadLedgerRows(file: string): Promise<LedgerRow[]> {
   }
 }
 
-/** katana's `(file, test)` identity: `test` is the leaf title, `full_title` ends with it. */
+/**
+ * katana's `(file, test)` identity: `test` is the leaf title, `full_title` ends
+ * with it. A unit row (#1323) matches on the title alone: Newman and Maestro
+ * results carry the JUnit report's path as their file, never the suite's.
+ */
 function matches(result: ResultEntry, row: LedgerRow): boolean {
-  if (!row.test || result.test_file !== row.file) return false;
+  if (!row.test || (!row.unit && result.test_file !== row.file)) return false;
   return result.full_title === row.test || result.full_title.endsWith(` > ${row.test}`);
 }
+
+const named = (row: LedgerRow) => `${row.file} › ${row.test}`;
 
 function applyQuarantine(
   results: ResultEntry[],
@@ -99,7 +109,8 @@ function applyQuarantine(
     report: {
       tagged,
       rows: rows.length,
-      unmatched: left.filter((row) => row.kind !== "removed").map((row) => `${row.file} › ${row.test}`),
+      unmatched: left.filter((row) => row.kind !== "removed" && !row.unit).map(named),
+      notRun: left.filter((row) => row.kind !== "removed" && row.unit).map(named),
       removed: left.filter((row) => row.kind === "removed").length,
     },
   };
@@ -112,6 +123,9 @@ function quarantineSummary(report: QuarantineReport): string {
   const parts = [`quarantine: ${plural(report.tagged, "skipped result")} tagged from ${plural(report.rows, "ledger row")}`];
   if (report.unmatched.length) {
     parts.push(`${plural(report.unmatched.length, "ledger row")} matched no skipped result: ${report.unmatched.join(", ")}`);
+  }
+  if (report.notRun.length) {
+    parts.push(`${plural(report.notRun.length, "unit")} quarantined, not run: ${report.notRun.join(", ")}`);
   }
   if (report.removed) {
     parts.push(`${plural(report.removed, "removed row")} ${report.removed === 1 ? "has" : "have"} no test to match`);
