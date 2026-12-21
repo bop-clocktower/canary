@@ -85,7 +85,7 @@ export const CAUSES_REQUIRING_ISSUE = [
  * existing ledger on its next append -- a whole-file diff that hides a real
  * loss (#1569) -- and claim a schema change v2 readers never asked for.
  */
-export const UNITS = ['collection', 'flow'];
+const UNITS = ['collection', 'flow'];
 
 /**
  * Whether a row quarantines a unit. Only the two kinds count (D7): a row with

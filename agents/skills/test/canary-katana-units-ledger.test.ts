@@ -38,10 +38,6 @@ const unitRow = (test: string, extra: Record<string, string> = {}) => ({
 });
 
 describe('ledger: the optional `unit` field (#1323)', () => {
-  it('exports the two unit kinds', () => {
-    expect(ledger.UNITS).toEqual(['collection', 'flow']);
-  });
-
   // D7: only the two kinds are units; a typo is an ordinary row everywhere.
   it('isUnit accepts only collection and flow', () => {
     expect(ledger.isUnit({ unit: 'collection' })).toBe(true);
