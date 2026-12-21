@@ -78,13 +78,12 @@ Default threshold: depth ≥ 2 for all endpoints in critical areas. Override wit
 
 ### 2. Flakiness
 
-Read `test-results/quarantine-ledger.json` (or the path in
-`.canary/company.json` under `quarantine_ledger_path` if set).
-
-No tool writes a quarantine ledger yet, so `canary ci-ready` scores flakiness
-from the run-history store instead: the last 30 runs in
-`test-results/reports/history-v2.jsonl`. Any test flaking in 10% or more of its
-runs fails the check, and any lower flake rate warns.
+The quarantine ledger is canary-katana's `.canary/quarantine.json`, which katana
+and `canary-unquarantine quarantine` write. It decides which quarantines are
+acceptable (classified with `canary-unquarantine`, below), not the flake score.
+`canary ci-ready` scores flakiness from the run-history store: the last 30 runs
+in `test-results/reports/history-v2.jsonl`. Any test flaking in 10% or more of
+its runs fails the check, and any lower flake rate warns.
 
 Since #604 Phase 2 the threshold is applied to **`max(flake_rate, flip_rate)`**,
 not the flake rate alone. The flip rate is cross-run pass/fail alternation — the
@@ -139,6 +138,10 @@ ledger misses. Count each class:
 
 - **unledgered** (marker in code, no row) → flag: run
   `canary-unquarantine migrate`
+
+- **unit** (a parked Postman collection or Maestro flow, #1323) → counts as
+  documented while its `expiry` is ahead or unset; flag it once expired. A trial
+  cannot lift it: it runs again when moved out of its quarantine folder
 
 - **abstained** (tracker unreadable) → not verified. Report it as unknown, never
   as clean. Zero ledger rows read is the same abstention.
