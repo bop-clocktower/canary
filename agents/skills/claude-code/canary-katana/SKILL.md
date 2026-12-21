@@ -286,6 +286,48 @@ row carries full provenance so a vanished test leaves a trail:
 Re-running on the same change adds nothing (entries de-duplicate); a corrupt
 ledger is a hard error, never silently overwritten.
 
+### `unit`: suites that are not test files (#1323)
+
+Some suites are not functions in a test file: a Postman/Newman collection
+(JSON), a Maestro flow (YAML), or a flow that a data-driven test file reads from
+a manifest. A row for one carries an optional `unit` field, `collection` or
+`flow`, and keeps the unit's **name** in `test`:
+
+```json
+{
+  "test": "Checkout API",
+  "file": "api/deferred/checkout.postman_collection.json",
+  "kind": "skipped",
+  "marker": "deferred/",
+  "unit": "collection",
+  "…": "the provenance and v2 fields as above"
+}
+```
+
+`kind` keeps its meaning (`removed` or `skipped`), and the ticket goes in
+`issue`, as for any row. Because the name is in `test`, the readers keyed on
+`(test, file)` work unchanged: starling's register, the site's register panel,
+manhunter's tally and the supersede rule below. `unit` is part of a row's
+identity, so two units in one file stay apart. Only `collection` and `flow` make
+a row a unit: any other value (a typo, an empty string) is kept as written but
+read as an ordinary test row, by katana, `canary-unquarantine` and the ingest
+publish alike. The field is **optional**: a row without it is written, read and
+rewritten with no `unit` key at all, so a ledger with no units reads exactly as
+before.
+
+The unit's name is the collection's `info.name`, the flow's `name` from its
+config section, or else the file name without `.postman_collection.json`,
+`.json`, `.yaml` or `.yml`.
+
+`--check` finds a collection or flow parked in a quarantine folder and records
+its row (see [Parked units](#parked-units-collections-and-flows-1323)). A flow
+that a **data-driven** runner skips because of a `quarantine` field in its own
+manifest is not read: every runner's manifest has its own format. Write its row
+by hand, with `unit: "flow"`, `test` set to the flow's name and `file` set to
+the runner's test file. The runner should report such a flow as a visible skip
+(a skipped result titled with the flow's name), never drop it: a dropped flow is
+the invisible skip this ledger exists to prevent.
+
 ### Schema v2: why a row is out, not just how it left (#771)
 
 `cause`, `issue` and `expiry` are written by the quarantine producer, not by
@@ -392,11 +434,11 @@ canary skills run canary-katana -- --check tests/e2e  # narrowed to PATHs
 canary skills run canary-katana -- --check --json
 ```
 
-| Exit | Meaning                                                                                                                 |
-| ---- | ----------------------------------------------------------------------------------------------------------------------- |
-| `0`  | every static skip has a ledger row, and nothing is focused                                                              |
-| `1`  | a static skip has no row (listed as `file:line`, title, marker, and the fix), or a focus marker is committed            |
-| `3`  | abstained: zero test files read, a PATH that selected no test file, or a ledger that is not valid JSON or not an object |
+| Exit | Meaning                                                                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | every static skip has a ledger row, and nothing is focused                                                                               |
+| `1`  | a static skip has no row (listed as `file:line`, title, marker, and the fix), or a focus marker is committed                             |
+| `3`  | abstained: zero test files and zero parked units read, a PATH that selected neither, or a ledger that is not valid JSON or not an object |
 
 **What counts as static.** The patterns are the ones diffscan uses when it
 records a skip, so the check and the recorder agree on what a skip is:
@@ -467,6 +509,7 @@ mode alike.
 {
   "checked": 14,
   "skips": 2,
+  "units": 0,
   "ledgered": 1,
   "exempt": 3,
   "unledgered": [
@@ -486,12 +529,63 @@ mode alike.
 }
 ```
 
+`units` counts the parked units read (below); `checked` is test files plus
+units, and `ledgered` counts both skips and units.
+
 `focused` entries have the same shape as `unledgered` ones, without `fix`.
 `unmatched` lists the PATHs that selected no test file. An abstained run adds
 `"error"` when the ledger could not be read. Limits: a module-level `pytestmark`
 and titles built at run time are not seen, and the title must be a string
 literal on a single line. The enclosing test of an untitled skip is the nearest
 declaration before it, which is a heuristic and not a parse.
+
+### Parked units: collections and flows (#1323)
+
+A consumer quarantines a Postman collection or a Maestro flow by moving it into
+a folder its runner does not read. The runner never sees it, so nothing reported
+the skip. `--check` now finds such a **unit** and holds it to a ledger row like
+any static skip. A file is a unit when **both** hold:
+
+- **The folder.** A directory in its path is a quarantine folder: any segment
+  named `deferred` or `pending`, at any depth (`api/deferred/…`,
+  `mobile/flows/pending/…`).
+- **The content.** It is a Postman collection (JSON whose `info.schema` names
+  `getpostman.com`, or that has `info._postman_id`) or a Maestro flow (YAML with
+  a top-level `appId` in its first document, the config section before `---`).
+
+Reading the content keeps fixture folders that happen to be called `pending/`
+out: a non-unit JSON or YAML file inside one is ignored, and so is a collection
+or flow outside a quarantine folder. The walk skips the same directories as the
+test-file scan (`node_modules`, `.git`, `dist`, …).
+
+An unledgered unit fails the check (exit `1`), named by file and unit:
+
+```text
+✗ api/deferred/checkout.postman_collection.json  "Checkout API"  (collection in deferred/) has no ledger row
+  fix: canary skills run canary-katana -- --check --record api/deferred/checkout.postman_collection.json
+```
+
+`--record` writes its row: `unit`, `test` (the unit's name), `file`,
+`kind: "skipped"`, and a `marker` naming the folder (`deferred/`). Provenance is
+the commit that **added the file at that path**, usually the move into the
+quarantine folder, rather than blame, which would follow the move back to
+whoever first wrote the suite. The units read count toward the denominator, so a
+repository whose only quarantine is a parked collection is checked, not
+abstained. A PATH that selects only a parked unit is matched.
+
+**Changing the folders.** `--quarantine-dirs` takes the folder names,
+comma-separated, and replaces the defaults:
+
+```bash
+canary skills run canary-katana -- --check --quarantine-dirs parked,on-hold
+```
+
+Each name is one path segment: a name with a `/`, `.`, `..` or an empty list is
+a usage error (exit `2`), and so is the flag without `--check`. The printed
+`fix:` command carries the flag, so it records against the same folders.
+
+Recording a `git mv` into a quarantine folder in diff mode is not done yet; the
+check already fails CI for an unledgered unit.
 
 ## Invocation
 
@@ -518,9 +612,10 @@ canary skills run canary-katana -- --help
 ```
 
 Value flags (`--repo`, `--diff-file`, `--ledger`, `--critical-areas`,
-`--max-age-days`) accept both `--repo <path>` and `--repo=<path>`, matching
-`canary-instrument` and `canary-fail-fast`. `--max-age-days` takes a whole
-number of at least `1`; anything else is a usage error (exit 2).
+`--max-age-days`, `--quarantine-dirs`) accept both `--repo <path>` and
+`--repo=<path>`, matching `canary-instrument` and `canary-fail-fast`.
+`--max-age-days` takes a whole number of at least `1`; anything else is a usage
+error (exit 2).
 
 An unknown flag is rejected with `unrecognized arguments: <flag>` and exit 2,
 and a value flag left without a usable value is

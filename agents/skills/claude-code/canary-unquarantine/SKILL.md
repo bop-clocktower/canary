@@ -47,17 +47,29 @@ the reason.
 
 ## The classes
 
-| Class       | Meaning                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| `candidate` | Every blocker the row waits on is resolved. Ready for a trial release — not a release.     |
-| `blocked`   | At least one blocker is open. Its owner (assignee) is named.                               |
-| `stale`     | A ledger row whose marker is not in the code: the test is unskipped, renamed or gone.      |
-| `unlinked`  | A row that names no ticket anywhere — no `issue`, no reference in comment/reason/title.    |
-| `abstain`   | A blocker's tracker could not be read. **Never reported as clear.**                        |
-| `removed`   | A katana `removed` row for a test that really is gone: a deletion record, nothing to lift. |
+| Class       | Meaning                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `candidate` | Every blocker the row waits on is resolved. Ready for a trial release — not a release.                                            |
+| `blocked`   | At least one blocker is open. Its owner (assignee) is named.                                                                      |
+| `stale`     | A ledger row whose marker is not in the code: the test is unskipped, renamed or gone.                                             |
+| `unlinked`  | A row that names no ticket anywhere — no `issue`, no reference in comment/reason/title.                                           |
+| `abstain`   | A blocker's tracker could not be read. **Never reported as clear.**                                                               |
+| `removed`   | A katana `removed` row for a test that really is gone: a deletion record, nothing to lift.                                        |
+| `unit`      | A parked Postman collection or Maestro flow (a row with `unit`, #1323). Listed, never `stale`; actionable only past its `expiry`. |
 
 A katana `removed` row whose test is still in the file is `stale` (a phantom
 removal, #783), not `removed`.
+
+A `unit` row has no marker in a test file: the suite was moved into a quarantine
+folder (`deferred/`, `pending/`) and runs again when it is moved back. So it is
+never `stale`, no tracker is asked about it, and it is not actionable until its
+`expiry` has passed (a row with no `expiry` never is). Then it is listed with
+the way to lift it. `trial` lists every unit row as refused, and `verdict`
+refuses a manifest lift that is one, or whose row on the default branch is one:
+trying a unit would mean running Newman or Maestro. Lift it by moving it out of
+the quarantine folder, then drop its row. Only `collection` and `flow` count as
+units; a row with any other `unit` value is classed like any other row. A ledger
+with no unit rows has no `unit` count in `--json`, and its output is unchanged.
 
 Duplicate rows (same file, test, kind and marker) are each classified and the
 later ones are marked `duplicateOf`.
@@ -190,6 +202,10 @@ Denominator: 36 ledger row(s) read · 19 resolved by a tracker · 14 abstained �
 "Nothing to release" is only ever printed when rows were read, none abstained,
 and every one is blocked on an open ticket. Zero rows read prints
 `⚠ Abstained — verified zero items; this is not a pass.`
+
+With unit rows, the label reads `(stale/unlinked/removed/unit)`, unit rows are
+counted among those answered from the code alone, and `denominator` adds
+`units_expired`.
 
 `--json` carries `checked` (rows read), `abstained`, `verdict`, `denominator`,
 `counts`, `rows` (each with `class`, `why`, `blockers` and the `via` chain) and
