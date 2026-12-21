@@ -256,23 +256,35 @@ usually `.canary/quarantine.json`, to publish which skips are quarantines
   an over-broad name can tag several results. It still tags them all, and the
   summary lists the row and its count, as in
   `1 unit row matched more than one result: <file> › <test> (2 results)`.
+- **A unit row that tags a code test file is a suspect match.** When a unit row
+  tags a result whose file is a code test file (`.js`, `.ts`, `.mjs`, `.cjs`,
+  `.jsx`, `.tsx`, `.py`, `.php`), the row was most likely meant as an ordinary
+  row. The tag stays, and the summary names it with the result's file, as in
+  `… in a code test file (suspect): <file> › <test> in tests/a.spec.ts`.
 - **A parked unit that matches nothing is "quarantined, not run".** A unit in a
   quarantine folder never runs, so producing no result is expected. Such a row
   is listed apart from the unmatched rows, as
   `1 unit quarantined, not run: mobile/pending/login.yaml › Login flow`, but
-  only while its `file` is on disk. The file is looked up in the ledger's
+  only while its `file` is on disk. The file is looked up first relative to the
+  directory holding the ledger's `.canary` (a monorepo package, as in
+  `packages/api/.canary/quarantine.json`), then relative to the ledger's
   checkout: the nearest directory at or above the ledger that holds a `.git`,
   the same checkout test the ledger reader's lookup uses (#1588). A unit row
   whose file is gone stays in the unmatched list, so a stale row stays visible.
   When no checkout can be found, unit rows stay unmatched too, and the summary
   says so: `no repository root (a .git) above the ledger, …`. A `file` that
-  climbs out of the checkout (`../…`) is never on disk.
+  climbs out of the checkout (`../…`) or is absolute is never on disk; a name
+  that only starts with `..` (`..fixtures/x.json`) is inside it.
 - **A data-driven runner reports a quarantined flow as a skip.** katana does not
   read a runner's own manifest, so a flow that a data-driven test file skips
   because of a `quarantine` field takes a hand-written row with `unit: "flow"`.
   For that row to publish, the runner must report the flow as a **visible
   skip**: a skipped result titled with the flow's name. A runner that silently
-  drops the flow produces nothing to tag, and the skip is invisible again.
+  drops the flow produces nothing to tag, and the skip is invisible again. Such
+  a row's `file` is the runner's test file, which is always on disk. So once the
+  flow runs again, its result is no skip, the row matches nothing, and it is
+  listed as "quarantined, not run" until it is removed. Remove the row when you
+  lift the flow from the manifest.
 
 **The dashboard has to read the tag.** The ingest schema has no quarantine
 field, and the dashboard's quarantine entries key on `full_title`. These are

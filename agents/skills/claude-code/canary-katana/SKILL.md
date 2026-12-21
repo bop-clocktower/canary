@@ -584,6 +584,28 @@ Each name is one path segment: a name with a `/`, `.`, `..` or an empty list is
 a usage error (exit `2`), and so is the flag without `--check`. The printed
 `fix:` command carries the flag, so it records against the same folders.
 
+**Edge cases.**
+
+- Folder names match **whatever their case**: `Deferred/` is a quarantine
+  folder, and the `marker` keeps the case as written.
+- A byte-order mark at the start of the file is ignored when the content is
+  read.
+- A Maestro `name` that is quoted keeps a `#` inside the quotes
+  (`name: "Login #2"` is `Login #2`); only an unquoted value loses a trailing
+  `# comment`.
+- A candidate over **5 MB** is skipped unread. It is named in a
+  `note: … skipped unread (over 5 MB): <file>` line and in the `oversize` list
+  in `--json`, so it does not vanish.
+- In a **shallow clone**, the commit that added a file may be the clone's
+  boundary, which "adds" every file. `--record` then writes the row with empty
+  `commit`, `author` and `date` rather than wrong ones, and prints a `note:`
+  saying why.
+- **Renaming a collection** (its `info.name`) or a flow (its `name`) changes the
+  unit's `test`. The next `--check` finds a unit with no row and records it
+  under the new name; the old row stays and should be removed by hand.
+- With **no parked unit** read, the text summary and abstain lines are exactly
+  what they were before units existed. `--json` still carries `units: 0`.
+
 Recording a `git mv` into a quarantine folder in diff mode is not done yet; the
 check already fails CI for an unledgered unit.
 
