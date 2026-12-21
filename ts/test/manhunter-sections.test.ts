@@ -564,6 +564,41 @@ describe('quarantine section', () => {
     expect(s.denominator).toBe('1 ledger row');
     expect(s.eyes).toEqual([]);
   });
+
+  it("tallies a parked unit's row and names it by the unit's name (#1323)", () => {
+    const s = ledgerSection(
+      write('q.json', {
+        schema_version: 2,
+        entries: [
+          {
+            test: 'Checkout API',
+            file: 'api/deferred/checkout.postman_collection.json',
+            kind: 'skipped',
+            marker: 'deferred/',
+            unit: 'collection',
+            commit: 'c',
+            author: 'Ada',
+            date: '2026-09-01',
+            reason: 'r',
+            cause: 'product-defect',
+            issue: '',
+            expiry: '2026-09-02',
+          },
+        ],
+      }),
+      now,
+    );
+    expect(s.status).toBe('fed');
+    expect(s.denominator).toBe('1 ledger row');
+    expect(s.facts).toEqual([
+      'by kind: skipped: 1',
+      'by cause: product-defect: 1',
+    ]);
+    expect(s.eyes).toEqual([
+      'Checkout API (api/deferred/checkout.postman_collection.json): out as product-defect with no linked issue',
+      'Checkout API (api/deferred/checkout.postman_collection.json): quarantine expired 2026-09-02',
+    ]);
+  });
 });
 
 describe('sweep section', () => {

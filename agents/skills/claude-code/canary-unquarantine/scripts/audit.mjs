@@ -10,6 +10,8 @@
 //   abstain    the tracker could not be read; NEVER reported as clear
 //   removed    a deletion record (katana `removed`): the test is gone, there
 //              is no marker to lift, so it is listed and not released
+//   unit       a parked Postman collection or Maestro flow (#1323): listed,
+//              actionable only past its expiry (untracked.mjs)
 //
 // "Resolved" is deliberately narrow. A closed issue whose thread says the
 // finding was filed elsewhere ("Filed as UP-123") resolves to that upstream
@@ -19,6 +21,7 @@
 import { extractRefs, idTokens, jiraReach, pickBlocker } from './refs.mjs';
 import { locate, readSource, runtimeCallee } from './markers.mjs';
 import { scanSuite } from './scan.mjs';
+import { isUnitRow, removedRow, unitRow, unitTally } from './untracked.mjs';
 
 const CLASSES = 'candidate blocked stale unlinked abstain removed'.split(' ');
 
@@ -115,23 +118,6 @@ export function combine(leaves) {
 
 const pairKey = (file, test) => `${file}\u0000${test}`;
 
-/** A katana `removed` row: a phantom when the test is still there, else a record. */
-function removedRow(base, loc, file) {
-  if (loc.found) {
-    return {
-      ...base,
-      class: 'stale',
-      line: loc.line,
-      why: `recorded as removed, but the test is still in ${file} (a phantom removal)`,
-    };
-  }
-  return {
-    ...base,
-    class: 'removed',
-    why: 'a deletion record: the test is gone, so there is no marker to lift',
-  };
-}
-
 /** A marked row: find what it waits on, ask the trackers, combine. */
 function trackedRow(row, base, loc, ctx) {
   const where = {
@@ -173,6 +159,8 @@ function auditRow(row, index, ctx) {
     marker: row.marker,
     issue: row.issue ?? '',
   };
+  if (isUnitRow(row))
+    return unitRow(row, base, ctx.now, ctx.source(row.file) !== null);
   const loc = locate(ctx.source(row.file), row, ctx.tags);
   if (row.kind === 'removed') return removedRow(base, loc, row.file);
   const cls = loc.unsure ? 'abstain' : 'stale'; // unsure: a module-wide skip
@@ -210,13 +198,14 @@ export function audit({
   jiraProjects = [],
   tags,
   scan = true,
+  now = Date.now(),
 }) {
   const sources = new Map();
   const source = (file) => {
     if (!sources.has(file)) sources.set(file, readSource(repo, file));
     return sources.get(file);
   };
-  const ctx = { source, lookup, jiraProjects, tags };
+  const ctx = { source, lookup, jiraProjects, tags, now };
   const results = rows.map((row, i) => auditRow(row, i, ctx));
 
   const seen = new Map();
@@ -228,13 +217,17 @@ export function audit({
 
   const suite = scan ? scanSuite(repo, tags) : { files: null, markers: [] };
   const unledgered = findUnledgered(suite.markers, rows, results, jiraProjects);
+  // `unit` is counted only when a row has it, so a ledger without one reads
+  // exactly as before (#1323).
   const counts = Object.fromEntries(CLASSES.map((c) => [c, 0]));
-  for (const r of results) counts[r.class] += 1;
+  for (const r of results) counts[r.class] = (counts[r.class] ?? 0) + 1;
   const denominator = {
     rows_read: rows.length,
     resolved: counts.candidate + counts.blocked,
     abstained: counts.abstain,
-    not_tracker_questions: counts.stale + counts.unlinked + counts.removed,
+    not_tracker_questions:
+      counts.stale + counts.unlinked + counts.removed + (counts.unit ?? 0),
+    ...unitTally(results),
   };
   return {
     rows: results,
@@ -276,7 +269,11 @@ function findUnledgered(markers, rows, results, jiraProjects) {
  */
 export function verdictOf(den, counts, unledgered, files = null) {
   const actionable =
-    counts.candidate + counts.stale + counts.unlinked + unledgered.length;
+    counts.candidate +
+    counts.stale +
+    counts.unlinked +
+    unledgered.length +
+    (den.units_expired ?? 0);
   if (den.rows_read === 0)
     return { status: 'abstained', actionable, reason: 'zero ledger rows read' };
   if (files === 0)

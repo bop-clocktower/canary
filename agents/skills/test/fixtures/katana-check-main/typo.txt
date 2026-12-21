@@ -1,0 +1,3 @@
+canary-katana --check: 0 static skip(s) in 0 test file(s); 0 ledgered, 0 unledgered; 0 focused; 0 runtime-conditional skip(s) exempt.
+⚠ Abstained — no test file matched 'nope'; this is not a pass.
+⚠ Abstained — 0 test file(s) scanned; this is not a pass.

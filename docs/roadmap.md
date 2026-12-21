@@ -332,12 +332,12 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 
 ### quarantine for suites that are not test files
 
-- **Status:** backlog
-- **Spec:** —
+- **Status:** in-progress
+- **Spec:** docs/changes/1323-quarantine-non-test-units/proposal.md
 - **Summary:** Katana's ledger and skip detectors assume a test is a function in a test file; support quarantining API collections, mobile flows and data-driven flows so those skips stop being invisible.
 - **Blockers:** —
-- **Plan:** —
-- **Assignee:** —
+- **Plan:** docs/changes/1323-quarantine-non-test-units/plans/2026-12-21-plan.md
+- **Assignee:** @ahhrealmonster
 - **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1323
 

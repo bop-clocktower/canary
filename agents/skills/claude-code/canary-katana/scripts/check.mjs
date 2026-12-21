@@ -21,9 +21,9 @@
 // exactly as a diff-mode capture would have. Why the test is out (`cause`,
 // `issue`) stays the quarantine producer's call, as everywhere in katana.
 
-import { runGit, ticketFromMessage } from './diffscan.mjs';
 import * as ledger from './ledger.mjs';
-import { scanSkips } from './skipscan.mjs';
+import { provenance } from './provenance.mjs';
+import { DEFAULT_QUARANTINE_DIRS, scanSkips } from './skipscan.mjs';
 import { visible } from './verdict-text.mjs';
 
 const PREFIX = 'canary-katana:';
@@ -44,45 +44,36 @@ function ledgeredPairs(entries) {
 const SAFE_TOKEN = /^[\w@%+=:,./-]+$/;
 const quote = (t) => (SAFE_TOKEN.test(t) ? t : `'${t.replace(/'/g, `'\\''`)}'`);
 
+/**
+ * The folders `--quarantine-dirs` names (comma-separated), or the defaults.
+ * Each is one path segment, matched against any directory in a file's path.
+ */
+function quarantineDirs(args) {
+  if (args.quarantineDirs == null) return DEFAULT_QUARANTINE_DIRS;
+  return args.quarantineDirs
+    .split(',')
+    .map((d) => d.trim())
+    .filter(Boolean);
+}
+
 /** The exact command that records the skips in `file`. */
 function fixCommand(args, file) {
   const argv = ['--check', '--record'];
   if (args.repo !== '.') argv.push('--repo', args.repo);
   if (args.ledger != null) argv.push('--ledger', args.ledger);
+  if (args.quarantineDirs != null)
+    argv.push('--quarantine-dirs', quarantineDirs(args).join(','));
   argv.push(file);
   return `canary skills run canary-katana -- ${argv.map(quote).join(' ')}`;
 }
 
-/** Who added line `line` of `file`, from blame; null outside git or uncommitted. */
-function blameLine(repo, file, line) {
-  try {
-    const out = runGit(
-      repo,
-      'blame',
-      '--porcelain',
-      '-L',
-      `${line},${line}`,
-      '--',
-      file,
-    );
-    const sha = out.split(' ', 1)[0];
-    if (/^0+$/.test(sha)) return null;
-    const message = runGit(repo, 'show', '-s', '--format=%an%n%aI%n%B', sha);
-    const [author, date, subject, ...body] = message.split('\n');
-    const ticket = ticketFromMessage([subject, ...body].join('\n'));
-    return { sha, author, date, subject, ticket };
-  } catch {
-    return null; // missing history is unknown, not fatal
-  }
-}
-
-function toEntry(repo, skip) {
-  const c = blameLine(repo, skip.file, skip.line);
+function toEntry(skip, c) {
   return ledger.LedgerEntry({
     test: skip.test,
     file: skip.file,
     kind: 'skipped',
     marker: skip.marker,
+    unit: skip.unit,
     commit: c ? c.sha : '',
     author: c ? c.author : 'unknown',
     date: c ? c.date : '',
@@ -102,17 +93,21 @@ function readLedger(ledgerPath) {
 
 /** Scan, match, and (with --record) append. Pure of output. */
 function evaluate(args, positionals, ledgerPath) {
-  const scan = scanSkips(args.repo, positionals);
+  const scan = scanSkips(args.repo, positionals, quarantineDirs(args));
   const read = readLedger(ledgerPath);
   const known = read.error ? new Set() : ledgeredPairs(read.entries);
-  const unledgered = scan.skips.filter((s) => !known.has(pair(s.file, s.test)));
+  const unledgered = [...scan.skips, ...scan.units].filter(
+    (s) => !known.has(pair(s.file, s.test)),
+  );
   const result = { scan, unledgered, error: read.error ?? null, recorded: 0 };
   if (args.record && !result.error && unledgered.length) {
+    const found = unledgered.map((s) => provenance(args.repo, s));
     ledger.appendEntries(
       ledgerPath,
-      unledgered.map((s) => toEntry(args.repo, s)),
+      unledgered.map((s, i) => toEntry(s, found[i])),
     );
     result.recorded = unledgered.length;
+    result.shallow = found.filter((c) => c?.shallow).length;
   }
   return result;
 }
@@ -126,7 +121,8 @@ function abstainReasons(r) {
     why.push(
       `no test file matched ${r.scan.unmatched.map((p) => `'${p}'`).join(', ')}`,
     );
-  if (r.scan.files === 0) why.push('0 test file(s) scanned');
+  if (r.scan.files + r.scan.units.length === 0)
+    why.push('0 test file(s) scanned');
   return why;
 }
 
@@ -144,9 +140,11 @@ function exitCode(r) {
 
 function jsonDoc(args, r, ledgerPath) {
   return {
-    checked: r.scan.files,
+    checked: r.scan.files + r.scan.units.length,
     skips: r.scan.skips.length,
-    ledgered: r.scan.skips.length - r.unledgered.length,
+    units: r.scan.units.length,
+    oversize: r.scan.oversize,
+    ledgered: r.scan.skips.length + r.scan.units.length - r.unledgered.length,
     exempt: r.scan.exempt,
     unledgered: r.unledgered.map((s) => ({
       ...s,
@@ -161,30 +159,65 @@ function jsonDoc(args, r, ledgerPath) {
   };
 }
 
-function summary(r) {
-  const { files, skips, exempt, focused } = r.scan;
+/**
+ * The parked-unit phrase, only when units were read: with none, the summary is
+ * exactly what it was before units existed (#1323 criterion 8).
+ */
+function unitsPhrase(args, units) {
+  if (!units.length) return '';
+  const dirs = quarantineDirs(args)
+    .map((d) => `${d}/`)
+    .join(', ');
+  return `, ${units.length} parked unit(s) under ${dirs}`;
+}
+
+function summary(args, r) {
+  const { files, skips, exempt, focused, units } = r.scan;
   return (
-    `canary-katana --check: ${skips.length} static skip(s) in ${files} test file(s); ` +
-    `${skips.length - r.unledgered.length} ledgered, ${r.unledgered.length} unledgered; ` +
+    `canary-katana --check: ${skips.length} static skip(s) in ${files} test file(s)` +
+    `${unitsPhrase(args, units)}; ` +
+    `${skips.length + units.length - r.unledgered.length} ledgered, ${r.unledgered.length} unledgered; ` +
     `${focused.length} focused; ${exempt} runtime-conditional skip(s) exempt.`
   );
 }
+
+/** Where an unledgered item is: a skip's line, or a unit's file and kind. */
+const unledgeredHead = (s) =>
+  s.unit
+    ? `\u{2717} ${s.file}  "${s.test}"  (${s.unit} in ${s.marker}) has no ledger row`
+    : `\u{2717} ${s.file}:${s.line}  "${s.test}"  (${s.marker}) has no ledger row`;
 
 const focusLine = (f) =>
   `\u{2717} ${f.file}:${f.line}  "${f.test}"  (${f.marker}) focuses a test, ` +
   'muting every other test in its scope; remove it (a ledger row cannot excuse it)';
 
+/** Why some recorded rows have no commit, author or date (a shallow clone). */
+const shallowNote = (r) =>
+  r.shallow
+    ? [
+        `note: ${r.shallow} row(s) recorded without provenance: their commit is the boundary of a shallow clone, so its author and date are not the quarantine's.`,
+      ]
+    : [];
+
 function unledgeredLines(args, r) {
-  if (r.recorded) return [`recorded ${r.recorded} skip(s) into the ledger.`];
+  if (r.recorded)
+    return [
+      `recorded ${r.recorded} skip(s) into the ledger.`,
+      ...shallowNote(r),
+    ];
   return r.unledgered.flatMap((s) => [
-    `\u{2717} ${s.file}:${s.line}  "${s.test}"  (${s.marker}) has no ledger row`,
+    unledgeredHead(s),
     `  fix: ${fixCommand(args, s.file)}`,
   ]);
 }
 
 function renderText(args, r) {
-  const lines = [summary(r), ...r.scan.focused.map(focusLine)];
+  const lines = [summary(args, r), ...r.scan.focused.map(focusLine)];
   if (r.error === null) lines.push(...unledgeredLines(args, r));
+  if (r.scan.oversize.length)
+    lines.push(
+      `note: ${r.scan.oversize.length} file(s) in a quarantine folder skipped unread (over 5 MB): ${r.scan.oversize.join(', ')}`,
+    );
   for (const why of abstainReasons(r))
     lines.push(`\u{26A0} Abstained \u{2014} ${why}; this is not a pass.`);
   // File names and test titles come from the scanned tree, and git allows
@@ -202,6 +235,8 @@ function renderText(args, r) {
 export function checkUsageError(args, positionals) {
   if (!args.check) {
     if (args.record) return '--record requires --check';
+    if (args.quarantineDirs != null)
+      return '--quarantine-dirs requires --check';
     return positionals.length
       ? `unrecognized arguments: ${positionals.join(' ')}`
       : null;
@@ -210,7 +245,19 @@ export function checkUsageError(args, positionals) {
     return '--check reads the tree, not a diff: drop --diff-file/--critical-areas';
   if (args.record && args.noWrite)
     return '--record and --no-write contradict each other';
-  return null;
+  return quarantineDirsError(args);
+}
+
+/** Folder names, not paths: a segment with a slash could never match one. */
+function quarantineDirsError(args) {
+  if (args.quarantineDirs == null) return null;
+  const dirs = quarantineDirs(args);
+  if (!dirs.length)
+    return 'argument --quarantine-dirs: expected one or more folder names';
+  const bad = dirs.find((d) => /[\\/]/.test(d) || d === '.' || d === '..');
+  return bad
+    ? `argument --quarantine-dirs: '${bad}' is not a folder name (one path segment each, comma-separated)`
+    : null;
 }
 
 /** Run check mode; returns the exit code. */
