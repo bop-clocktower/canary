@@ -23,7 +23,7 @@ export interface UnitRow {
 const UNITS: readonly string[] = ["collection", "flow"];
 export const isUnit = (row: UnitRow) => typeof row.unit === "string" && UNITS.includes(row.unit);
 
-export const named = (row: UnitRow) => `${row.file} › ${row.test}`;
+const named = (row: UnitRow) => `${row.file} › ${row.test}`;
 
 /**
  * A code test file's extension. Newman and Maestro results carry a JUnit
