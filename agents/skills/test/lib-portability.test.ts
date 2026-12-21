@@ -94,6 +94,7 @@ const KNOWN_BROWSER = [
   'site-kit/canary-site.js',
   'site-kit/case-review-choices.js',
   'site-kit/case-review-file.js',
+  'site-kit/case-review-form.js',
   'site-kit/case-review/cases.js',
   'site-kit/case-review/columns.js',
   'site-kit/case-review/csv.js',

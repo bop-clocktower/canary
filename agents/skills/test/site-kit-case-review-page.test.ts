@@ -4,6 +4,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choicesForm } from '../lib/site-kit/case-review-choices.js';
 import { fileControl, openFile } from '../lib/site-kit/case-review-file.js';
+import {
+  caseForm,
+  isEmpty,
+  readDraft,
+  writtenList,
+} from '../lib/site-kit/case-review-form.js';
 import { readCases } from '../lib/site-kit/case-review/cases.js';
 
 afterEach(() => {
@@ -175,5 +181,155 @@ describe('choicesForm', () => {
     expect(
       [...select(node, 'title').options].map((o) => o.textContent),
     ).toContain('<b>x</b>');
+  });
+});
+
+describe('caseForm', () => {
+  const made = () => {
+    const onAdd = vi.fn();
+    const onLeave = vi.fn();
+    const form = caseForm({ onAdd, onLeave });
+    document.body.append(form.node);
+    return { form, onAdd, onLeave, node: form.node as HTMLElement };
+  };
+  const button = (node: Element, text: string) =>
+    [...node.querySelectorAll('button')].find((b) => b.textContent === text)!;
+  const type = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const named = (node: Element, name: string) =>
+    node.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+
+  it('says what was written when the person leaves a field', () => {
+    const { node, onLeave } = made();
+    type(named(node, 'title'), 'Log in');
+    named(node, 'title').dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true }),
+    );
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onLeave.mock.calls[0][0]).toEqual({
+      id: '',
+      title: 'Log in',
+      steps: [],
+      expected: '',
+    });
+  });
+
+  it('adds and removes step rows', () => {
+    const { node, onLeave } = made();
+    expect(node.querySelectorAll('li.step')).toHaveLength(0);
+    button(node, 'Add step').click();
+    button(node, 'Add step').click();
+    expect(node.querySelectorAll('li.step')).toHaveLength(2);
+    // The new row's action field has the focus, for the keyboard.
+    const rows = node.querySelectorAll('li.step');
+    expect(document.activeElement).toBe(rows[1].querySelector('input'));
+    button(rows[0], 'Remove step').click();
+    expect(node.querySelectorAll('li.step')).toHaveLength(1);
+    expect(document.activeElement).toBe(button(node, 'Add step'));
+    // Removing a step changes the case, so the advice is asked for again.
+    expect(onLeave).toHaveBeenLastCalledWith(readDraft(node));
+  });
+
+  it('reads steps, leaving out a row with nothing in it', () => {
+    const { node } = made();
+    button(node, 'Add step').click();
+    button(node, 'Add step').click();
+    button(node, 'Add step').click();
+    const [first, , third] = node.querySelectorAll('li.step');
+    type(first.querySelectorAll('input')[0], 'Open the page');
+    type(third.querySelectorAll('input')[1], 'The form shows');
+    expect(readDraft(node).steps).toEqual([
+      { action: 'Open the page', expected: '' },
+      { action: '', expected: 'The form shows' },
+    ]);
+  });
+
+  it('adds the case once and empties the form', () => {
+    const { node, onAdd } = made();
+    type(named(node, 'title'), 'Log in');
+    type(named(node, 'id'), 'ABC-1');
+    type(named(node, 'expected'), 'Home shows');
+    button(node, 'Add step').click();
+    button(node, 'Add case').click();
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd).toHaveBeenCalledWith(
+      { id: 'ABC-1', title: 'Log in', steps: [], expected: 'Home shows' },
+      undefined,
+    );
+    expect(named(node, 'title').value).toBe('');
+    expect(node.querySelectorAll('li.step')).toHaveLength(0);
+    expect(isEmpty(readDraft(node))).toBe(true);
+  });
+
+  it('fills the form to edit a case, and says which one on add', () => {
+    const { form, node, onAdd } = made();
+    const c = {
+      id: 'A-1',
+      title: 'Log out',
+      steps: [{ action: 'Press Log out', expected: 'The login page shows' }],
+      expected: '',
+    };
+    form.edit(c, 3);
+    expect(named(node, 'title').value).toBe('Log out');
+    expect(readDraft(node)).toEqual(c);
+    button(node, 'Add case').click();
+    expect(onAdd).toHaveBeenCalledWith(c, 3);
+    button(node, 'Add case').click();
+    expect(onAdd.mock.calls[1][1]).toBeUndefined();
+  });
+
+  it('labels every input, and needs no tabindex of ours', () => {
+    const { node } = made();
+    button(node, 'Add step').click();
+    const inputs = [...node.querySelectorAll('input')];
+    expect(inputs.length).toBeGreaterThan(3);
+    for (const input of inputs)
+      expect(
+        node.querySelector(`label[for="${input.id}"]`),
+        input.name,
+      ).not.toBeNull();
+    expect(node.querySelector('[tabindex]')).toBeNull();
+    for (const b of node.querySelectorAll('button'))
+      expect(b.getAttribute('type')).toBe('button');
+  });
+
+  it('knows a blank form is empty', () => {
+    const { node } = made();
+    expect(isEmpty(readDraft(node))).toBe(true);
+    button(node, 'Add step').click();
+    expect(isEmpty(readDraft(node))).toBe(true);
+    expect(isEmpty({ title: ' ', id: '', steps: [{ action: 'x' }] })).toBe(
+      false,
+    );
+    expect(isEmpty({ title: '', id: 'A', steps: [] })).toBe(false);
+  });
+});
+
+describe('writtenList', () => {
+  it('lists cases by name, each with Edit and Remove', () => {
+    const onEdit = vi.fn();
+    const onRemove = vi.fn();
+    const cases = [
+      { title: 'Log in', steps: [] },
+      { id: 'B-2', title: '<img src=x>', steps: [] },
+    ];
+    const node = writtenList(cases, { onEdit, onRemove });
+    document.body.append(node);
+    const items = node.querySelectorAll('li');
+    expect(items[1].querySelector('span')!.textContent).toBe(
+      'Case 2 · B-2 <img src=x>',
+    );
+    expect(node.querySelector('img')).toBeNull();
+    const [edit, remove] = items[1].querySelectorAll('button');
+    expect(edit.getAttribute('aria-label')).toBe(
+      'Edit Case 2 · B-2 <img src=x>',
+    );
+    edit.click();
+    expect(onEdit).toHaveBeenCalledWith(1);
+    remove.click();
+    expect(onRemove).toHaveBeenCalledWith(1);
+    expect(writtenList([], { onEdit, onRemove }).textContent).toBe('');
   });
 });

@@ -1,0 +1,162 @@
+// case-review-form -- write a case, and the list of cases written so far
+// (#1884 phase 3, spec "The page": writing).
+//
+// Every control is a labelled input or a <button type="button">, in reading
+// order, so the keyboard reaches each one with no tabindex of ours. There is
+// no <form>: the page's policy refuses a form's submission anyway, and Enter
+// in a field should not look like it did something.
+
+import { caseName } from './case-review/notes.js';
+import { el } from './panel.js';
+
+/** @typedef {import('./case-review/review.d.mts').Case} Case */
+
+let made = 0;
+/** An id no other field on the page has. */
+const fresh = (name) => `case-${name}-${(made += 1)}`;
+
+/** A labelled text input, found again by its `name`. */
+function field(label, name, value = '') {
+  const id = fresh(name);
+  const input = /** @type {HTMLInputElement} */ (
+    el('input', { type: 'text', id, name })
+  );
+  input.value = value;
+  return el('p', {}, el('label', { for: id }, label), input);
+}
+
+const button = (label, onClick, attrs = {}) => {
+  const b = el('button', { type: 'button', ...attrs }, label);
+  b.addEventListener('click', onClick);
+  return b;
+};
+
+/** One step: its action, its expected result, and a way to remove it. */
+function stepRow(step, onRemove) {
+  const row = el(
+    'li',
+    { class: 'step' },
+    field('Action', 'action', step.action),
+    field('Expected result', 'step-expected', step.expected ?? ''),
+  );
+  row.append(button('Remove step', () => onRemove(row)));
+  return row;
+}
+
+const valueOf = (node, name) =>
+  /** @type {HTMLInputElement} */ (node.querySelector(`[name="${name}"]`))
+    .value;
+
+/**
+ * The form's fields as a case; a step with both fields blank is left out.
+ *
+ * @param {Element} form
+ * @returns {Case}
+ */
+export function readDraft(form) {
+  const steps = [...form.querySelectorAll('li.step')]
+    .map((row) => ({
+      action: valueOf(row, 'action'),
+      expected: valueOf(row, 'step-expected'),
+    }))
+    .filter((s) => s.action.trim() || s.expected.trim());
+  return {
+    id: valueOf(form, 'id'),
+    title: valueOf(form, 'title'),
+    steps,
+    expected: valueOf(form, 'expected'),
+  };
+}
+
+const blank = (v) => (v ?? '').trim() === '';
+
+/**
+ * No title, no ID and no step text: a form nobody has written in yet.
+ *
+ * @param {Partial<Case>} c
+ */
+export const isEmpty = (c) =>
+  blank(c.title) &&
+  blank(c.id) &&
+  (c.steps ?? []).every((s) => blank(s.action) && blank(s.expected));
+
+/** Sets the field called `name` in `node`. */
+const setValue = (node, name, value = '') => {
+  /** @type {HTMLInputElement} */ (
+    node.querySelector(`[name="${name}"]`)
+  ).value = value;
+};
+
+/**
+ * The form for one case. `onLeave(draft)` runs when focus leaves any field,
+ * `onAdd(case, at)` when "Add case" is pressed; `at` is the written case being
+ * edited, or undefined for a new one. The fields and buttons are made once and
+ * kept, so "Add case" keeps the focus after it empties the form.
+ *
+ * @param {{ onAdd: (c: Case, at?: number) => void, onLeave: (c: Case) => void }} handlers
+ */
+export function caseForm({ onAdd, onLeave }) {
+  const steps = el('ol', { class: 'steps' });
+  const more = button('Add step', () =>
+    addStep().querySelector('input')?.focus(),
+  );
+  // A removed button takes the focus with it and may fire no focusout, so
+  // the focus goes to "Add step" and the advice is asked for here.
+  const removeStep = (row) => {
+    row.remove();
+    more.focus();
+    onLeave(readDraft(node));
+  };
+  const addStep = (step = { action: '' }) =>
+    steps.appendChild(stepRow(step, removeStep));
+  let at;
+  const node = el(
+    'div',
+    { class: 'case-form' },
+    field('Title', 'title'),
+    field('ID (optional)', 'id'),
+    el('h3', {}, 'Steps'),
+    steps,
+    more,
+    field('Result for the whole case (optional)', 'expected'),
+    button('Add case', () => {
+      onAdd(readDraft(node), at);
+      edit();
+    }),
+  );
+  /**
+   * Fills the form from `c`, the written case at `index` (or a new one).
+   *
+   * @param {Partial<Case>} [c]
+   * @param {number} [index]
+   */
+  function edit(c = {}, index = undefined) {
+    at = index;
+    for (const name of ['title', 'id', 'expected'])
+      setValue(node, name, c[name]);
+    steps.replaceChildren();
+    for (const s of c.steps ?? []) addStep(s);
+  }
+  node.addEventListener('focusout', () => onLeave(readDraft(node)));
+  return { node, edit, clear: () => edit() };
+}
+
+/**
+ * The cases written so far, each by its name with Edit and Remove.
+ *
+ * @param {Partial<Case>[]} cases
+ * @param {{ onEdit: (at: number) => void, onRemove: (at: number) => void }} handlers
+ */
+export function writtenList(cases, { onEdit, onRemove }) {
+  const items = cases.map((c, i) => {
+    const name = caseName(c, i);
+    return el(
+      'li',
+      {},
+      el('span', {}, name),
+      button('Edit', () => onEdit(i), { 'aria-label': `Edit ${name}` }),
+      button('Remove', () => onRemove(i), { 'aria-label': `Remove ${name}` }),
+    );
+  });
+  return el('ul', { class: 'written' }, ...items);
+}
