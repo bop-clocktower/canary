@@ -41,11 +41,15 @@ it('renders every panel of a built site from its own kit and feed', async () => 
 
   const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8');
   expect(html).toContain('<script type="module" src="kit/canary-site.js">');
-  // Strip script and stylesheet tags so happy-dom fetches nothing.
-  const parsed = new DOMParser().parseFromString(
-    html.replace(/<script[^>]*><\/script>|<link[^>]*>/g, ''),
-    'text/html',
-  );
+  // Script and stylesheet tags are removed so happy-dom fetches nothing. They
+  // go in an inert <template>, whose content never loads, not by a regex,
+  // which misses tags written in ways it does not expect (CodeQL
+  // js/bad-tag-filter); DOMParser itself would start loading them.
+  const inert = document.createElement('template');
+  inert.innerHTML = html;
+  for (const node of inert.content.querySelectorAll('script, link'))
+    node.remove();
+  const parsed = new DOMParser().parseFromString(inert.innerHTML, 'text/html');
   document.head.innerHTML = parsed.head.innerHTML;
   document.body.innerHTML = parsed.body.innerHTML;
 
