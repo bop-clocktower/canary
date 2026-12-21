@@ -219,6 +219,38 @@ describe('katana --check --record: a unit row', () => {
   });
 });
 
+describe('katana --check --record in a shallow clone', () => {
+  it('writes empty provenance for a shallow boundary commit, and says why', () => {
+    const src = repoWith({ 'api/checkout.postman_collection.json': POSTMAN });
+    const git = (cwd: string, ...a: string[]) =>
+      spawnSync(
+        'git',
+        ['-c', 'user.name=Ada', '-c', 'user.email=a@example.com', ...a],
+        { cwd, encoding: 'utf8' },
+      );
+    git(src, 'init', '-q');
+    git(src, 'add', '.');
+    git(src, 'commit', '-q', '-m', 'feat: checkout collection');
+    fs.mkdirSync(path.join(src, 'api', 'deferred'));
+    git(src, 'mv', 'api/checkout.postman_collection.json', COLLECTION);
+    git(src, 'commit', '-q', '-m', 'chore: park checkout');
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'katana-shallow-'));
+    tmps.push(root);
+    const clone = path.join(root, 'clone');
+    const c = git(root, 'clone', '-q', '--depth', '1', `file://${src}`, clone);
+    expect(c.status).toBe(0);
+    const r = run(['--check', '--record', '--repo', clone]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(
+      'note: 1 row(s) recorded without provenance: their commit is the boundary of a shallow clone',
+    );
+    const [entry] = JSON.parse(
+      fs.readFileSync(ledgerFile(clone), 'utf8'),
+    ).entries;
+    expect(entry).toMatchObject({ commit: '', author: '', date: '' });
+  });
+});
+
 describe('katana --check --quarantine-dirs: the folders can be changed', () => {
   it('reads the named folders instead of deferred/ and pending/', () => {
     const dir = repoWith({

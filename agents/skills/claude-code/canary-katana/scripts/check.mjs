@@ -67,8 +67,7 @@ function fixCommand(args, file) {
   return `canary skills run canary-katana -- ${argv.map(quote).join(' ')}`;
 }
 
-function toEntry(repo, skip) {
-  const c = provenance(repo, skip);
+function toEntry(skip, c) {
   return ledger.LedgerEntry({
     test: skip.test,
     file: skip.file,
@@ -102,11 +101,13 @@ function evaluate(args, positionals, ledgerPath) {
   );
   const result = { scan, unledgered, error: read.error ?? null, recorded: 0 };
   if (args.record && !result.error && unledgered.length) {
+    const found = unledgered.map((s) => provenance(args.repo, s));
     ledger.appendEntries(
       ledgerPath,
-      unledgered.map((s) => toEntry(args.repo, s)),
+      unledgered.map((s, i) => toEntry(s, found[i])),
     );
     result.recorded = unledgered.length;
+    result.shallow = found.filter((c) => c?.shallow).length;
   }
   return result;
 }
@@ -190,8 +191,20 @@ const focusLine = (f) =>
   `\u{2717} ${f.file}:${f.line}  "${f.test}"  (${f.marker}) focuses a test, ` +
   'muting every other test in its scope; remove it (a ledger row cannot excuse it)';
 
+/** Why some recorded rows have no commit, author or date (a shallow clone). */
+const shallowNote = (r) =>
+  r.shallow
+    ? [
+        `note: ${r.shallow} row(s) recorded without provenance: their commit is the boundary of a shallow clone, so its author and date are not the quarantine's.`,
+      ]
+    : [];
+
 function unledgeredLines(args, r) {
-  if (r.recorded) return [`recorded ${r.recorded} skip(s) into the ledger.`];
+  if (r.recorded)
+    return [
+      `recorded ${r.recorded} skip(s) into the ledger.`,
+      ...shallowNote(r),
+    ];
   return r.unledgered.flatMap((s) => [
     unledgeredHead(s),
     `  fix: ${fixCommand(args, s.file)}`,

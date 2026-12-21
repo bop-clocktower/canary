@@ -1,5 +1,8 @@
 // provenance -- where a skip `--check --record` writes came from (#1319, #1323).
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { runGit, ticketFromMessage } from './diffscan.mjs';
 
 /** A commit's author, date, subject and `Ticket:` trailer. */
@@ -42,8 +45,40 @@ function shaFor(repo, skip) {
 export function provenance(repo, skip) {
   try {
     const sha = shaFor(repo, skip);
-    return !sha || /^0+$/.test(sha) ? null : commitInfo(repo, sha);
+    if (!sha || /^0+$/.test(sha)) return null;
+    return isShallowBoundary(repo, sha) ? SHALLOW : commitInfo(repo, sha);
   } catch {
     return null; // missing history is unknown, not fatal
   }
 }
+
+/**
+ * Provenance withheld: in a shallow clone, the boundary commit has no parents,
+ * so it "adds" every file and owns every blamed line. Its author and date
+ * would be recorded as a quarantine's, which they are not.
+ */
+const SHALLOW = Object.freeze({
+  sha: '',
+  author: '',
+  date: '',
+  subject: '',
+  ticket: '',
+  shallow: true,
+});
+
+/** Whether `sha` is a boundary of a shallow clone (listed in its `shallow` file). */
+function isShallowBoundary(repo, sha) {
+  const shallow = runGit(repo, 'rev-parse', '--is-shallow-repository').trim();
+  if (shallow !== 'true') return false;
+  const file = runGit(repo, 'rev-parse', '--git-path', 'shallow').trim();
+  const listed = readLines(path.resolve(String(repo), file));
+  return listed.includes(sha);
+}
+
+const readLines = (file) => {
+  try {
+    return fs.readFileSync(file, 'utf8').split('\n');
+  } catch {
+    return [];
+  }
+};
