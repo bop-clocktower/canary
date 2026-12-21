@@ -50,12 +50,13 @@ under the project's former name) are documented in the
 - **A "Review cases" page for the QA site: `canary-barda --case-review`
   (#1884).** Someone writes manual test cases or opens a CSV file and sees what
   would stop a tester from running them, using the rules in
-  `canary-test-cli/case-review`. The page sends nothing (its own policy refuses
-  every request), saves nothing, shows case text only as text, downloads written
-  cases as CSV and asks before closing with unsaved ones. Every page links to
-  it; with `--sites` the slug `case-review` is reserved. Builds without the
-  option are unchanged. The real-browser suite `cry-e2e` is renamed
-  `browser-e2e` and now also covers this page.
+  `canary-test-cli/case-review`. The page sends nothing: its own policy refuses
+  every connection, and a test keeps out the code that could load or navigate.
+  It saves nothing, shows case text only as text, downloads written cases as CSV
+  and asks before closing with unsaved ones. Every page links to it; with
+  `--sites` the slug `case-review` is reserved. Builds without the option are
+  unchanged. The real-browser suite `cry-e2e` is renamed `browser-e2e` and now
+  also covers this page.
 
 - **`canary-test-cli/case-review`: advice on manual test cases (#1884).**
   `reviewCases(cases)` notes missing steps, a missing or filler expected result

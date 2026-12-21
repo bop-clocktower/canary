@@ -312,7 +312,10 @@ default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
 font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'
 ```
 
-The browser then refuses any request the page's code tries to make. The page
+The browser then refuses any connection the page's code tries to open (fetch,
+XHR, WebSocket, beacon). A load from the page's own host, such as an image or
+`import()`, and a navigation are not connections; the page's code makes none,
+and a test refuses the names that would (`site-kit-rules.test.ts`). The page
 uses no cookies and no browser storage. Case text reaches the page only as text
 nodes through `el()`, never as HTML.
 

@@ -97,8 +97,11 @@ gets advice on missing steps, missing or vague expected results, and repeated
 cases. It is advice only, with no score (ADR 0054).
 
 Nothing typed or opened leaves the computer. The page declares its own policy
-(`connect-src 'none'`, `default-src 'none'`), uses no cookies or storage, and
-shows case text only as text. Download is made in the page.
+(`default-src 'none'`, `connect-src 'none'`), which refuses every connection.
+Loads from the same host and navigation are outside that policy, so the page's
+code makes none, and `site-kit-rules.test.ts` refuses the names that would. It
+uses no cookies or storage, shows case text only as text, and makes the download
+in the page.
 
 With `--sites` there is one review page, at the top, and the slug `case-review`
 is refused. Without the option that slug is an ordinary site, and every page is

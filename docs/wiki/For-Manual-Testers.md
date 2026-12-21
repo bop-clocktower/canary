@@ -170,8 +170,9 @@ extension, no spreadsheet, no guessing.
 A QA site built with `--case-review` has a **Review cases** page. Use it while
 you write a case, or open a CSV file exported from your test case tool. It tells
 you what would stop someone else from running the case. Nothing you type or open
-leaves your computer, and nothing is saved, so download any cases you write
-there before you close the tab. The page asks first if you haven't.
+leaves your computer, and nothing is kept after you close the tab. Press **Add
+case** for each case you write, then download them; the page asks before you
+leave with added cases not downloaded, but not about a case still in the form.
 
 Each note names the case and the step, and says what to add:
 

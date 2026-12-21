@@ -1,6 +1,7 @@
 import fs, { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildSite,
@@ -331,7 +332,9 @@ describe('canary-barda cli', () => {
 // Criterion 17 (#1884): a build that does not ask for the review page writes
 // the pages it wrote before the option existed. The golden copies were written
 // by that build and are kept out of the formatter (.prettierignore).
-const GOLDEN = new URL('./fixtures/barda-golden/', import.meta.url).pathname;
+const GOLDEN = fileURLToPath(
+  new URL('./fixtures/barda-golden/', import.meta.url),
+);
 
 const countFilesIn = (dir: string) =>
   fs

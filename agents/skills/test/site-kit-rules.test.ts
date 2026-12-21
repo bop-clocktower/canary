@@ -52,7 +52,11 @@ describe('site-kit source rules', () => {
   // page's policy refuses requests too; this keeps the code from trying.
   const review = files('.js').filter((f) => f.file.startsWith('case-review'));
   const FORBIDDEN =
-    /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie)\b/;
+    /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie|cookieStore|caches|serviceWorker|Worker|SharedWorker|DOMParser|createContextualFragment|srcdoc|location|src)\b|\bopen\s*\(|\bimport\s*\(|\b(?:globalThis|window|self)\s*\[/;
+  // The page's policy refuses connections (fetch and the like), but not a load
+  // from its own host (an <img src>, an import()) or a navigation, which CSP
+  // does not govern. Those are kept out here, by name. A name built at run
+  // time (globalThis['fe' + 'tch']) is refused by the bracket rule.
 
   it('finds every review page file', () => {
     expect(review.map((f) => f.file).sort()).toEqual(
@@ -79,6 +83,12 @@ describe('site-kit source rules', () => {
       'navigator.sendBeacon(u);',
       'localStorage.setItem(k, v);',
       'document.cookie = c;',
+      "el('img', { src: u });",
+      "import('/x');",
+      'location.href = u;',
+      'window.open(u);',
+      "globalThis['fe' + 'tch'];",
+      'new Worker(u);',
     ])
       expect(bad).toMatch(FORBIDDEN);
     expect('node.textContent = x;').not.toMatch(FORBIDDEN);
