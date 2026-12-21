@@ -133,8 +133,7 @@ patterns, which is not a guarantee. Read a feed before you publish it.
   [`demo-shop.mjs`](../../scripts/lib/demo-shop.mjs).
 - The builder:
   [`sites.mjs`](../../agents/skills/claude-code/barda/scripts/sites.mjs),
-  [`build.mjs`](../../agents/skills/claude-code/barda/scripts/build.mjs)
-  and
+  [`build.mjs`](../../agents/skills/claude-code/barda/scripts/build.mjs) and
   [`page.mjs`](../../agents/skills/claude-code/barda/scripts/page.mjs).
 - Does a suite's latest run count?
   [`suites.js`](../../agents/skills/lib/site-kit/suites.js). What needs a

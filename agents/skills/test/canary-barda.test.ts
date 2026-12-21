@@ -3,10 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  buildSite,
-  outProblem,
-} from '../claude-code/barda/scripts/build.mjs';
+import { buildSite, outProblem } from '../claude-code/barda/scripts/build.mjs';
 import { main as bardaMain } from '../claude-code/barda/scripts/cli.mjs';
 import { readFeed } from '../claude-code/barda/scripts/feed.mjs';
 import {

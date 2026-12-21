@@ -834,21 +834,6 @@ under the project's former name) are documented in the
   check now names the file explicitly, because its `**/*.md` glob skips
   dot-directories and never linted it. Future appends must wrap at 80.
 
-- **Plugin slash commands drop the doubled prefix: `/canary:ivy`, not
-  `/canary:canary-ivy` (#1773).** The 43 skill folders under
-  `agents/skills/claude-code/` now carry bare names (`ivy/`, `shiva/`, …), and
-  each `SKILL.md` keeps `name: canary-<x>`, so the old form still resolves as an
-  alias. `canary skills run canary-ivy` is unchanged. If a script or config
-  points at a skill's files by path, update `claude-code/canary-<x>/` to
-  `claude-code/<x>/`.
-
-### Deprecated
-
-- **`/canary:canary-<x>` slash commands (#1773).** They keep working through
-  10.x. The CLI learns bare names in the next minor, and the old slash form is
-  removed in v11.0.0. The schedule is in
-  `docs/changes/1773-drop-canary-prefix/proposal.md`.
-
 ### Removed
 
 - **`/canary:generate`, `/canary:init` and `/canary:migrate` are gone from
