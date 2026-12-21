@@ -3,7 +3,7 @@
 
 import { buildSite, buildSites } from './build.mjs';
 import { readFeed } from './feed.mjs';
-import { panelsFor } from './page.mjs';
+import { panelsFor, REVIEW_SLUG } from './page.mjs';
 import { readSites } from './sites.mjs';
 
 const reviewed = (caseReview) => (caseReview ? ', a review page' : '');
@@ -23,7 +23,9 @@ function feedJob({ feed, title, caseReview = false }) {
 
 /** A list of sites as a job; `empty` names each site with no runs. */
 function sitesJob({ sites: file, title, caseReview = false }) {
-  const { sites, index, errors } = readSites(file);
+  // The slug is kept only when the page is built (criterion 18).
+  const reserved = caseReview ? { [REVIEW_SLUG]: 'the review page' } : {};
+  const { sites, index, errors } = readSites(file, { reserved });
   if (!sites) return { errors };
   const named = (list) => list.map((s) => s.slug).join(', ');
   const full = sites.filter((s) => s.doc.runs.length);
