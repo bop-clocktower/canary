@@ -76,15 +76,29 @@ export const CAUSES_REQUIRING_ISSUE = [
 ];
 
 /**
+ * What a row quarantines when it is not a test in a test file (#1323): a
+ * Postman `collection` or a Maestro or data-driven `flow`. `test` then holds
+ * the unit's name, so every reader keyed on (test, file) works unchanged.
+ *
+ * `unit` is OPTIONAL, unlike the FIELDS above: a row is written with it only
+ * when it has one. Filling `unit: ''` into every row would rewrite every
+ * existing ledger on its next append -- a whole-file diff that hides a real
+ * loss (#1569) -- and claim a schema change v2 readers never asked for.
+ */
+export const UNITS = ['collection', 'flow'];
+
+/**
  * @typedef {{test: string, file: string, kind: string, marker: string,
  *            commit: string, author: string, date: string, reason: string,
- *            cause: string, issue: string, expiry: string}} LedgerRow
+ *            cause: string, issue: string, expiry: string,
+ *            unit?: string}} LedgerRow
  */
 
 /** Normalize an entry-like object into a row with the canonical field order. */
 export function LedgerEntry(fields) {
   const row = {};
   for (const f of FIELDS) row[f] = fields[f] ?? '';
+  if (fields.unit) row.unit = fields.unit;
   // v1 wrote the tracker link as `ticket` (#781). It is the same fact under a
   // different name, so it migrates onto `issue` rather than being dropped or
   // kept alongside -- two fields answering "what is this waiting on" is how a
@@ -143,7 +157,13 @@ function detectIndent(filePath) {
 // on whether a row states one, so a caused and a causeless row for the same
 // test must remain distinguishable here for that decision to have anything to
 // act on.
-const IDENTITY_FIELDS = FIELDS.filter((f) => f !== 'issue' && f !== 'expiry');
+//
+// `unit` is identity too (#1323): what kind of thing is out. A row without one
+// keys it as '', on disk and in a new batch alike, so no existing row re-keys.
+const IDENTITY_FIELDS = [
+  ...FIELDS.filter((f) => f !== 'issue' && f !== 'expiry'),
+  'unit',
+];
 
 const key = (row) => IDENTITY_FIELDS.map((f) => row[f] ?? '').join('\u0000');
 
