@@ -102,7 +102,7 @@ jobs:
           timeout 5m node --test --test-reporter=../scripts/node-junit-reporter.mjs --test-reporter-destination="$REPORTS/reporter.xml" "scripts/__tests__/*.test.js" || code=$?
           echo "$code" > "$REPORTS/reporter.exit"
 
-      # Same target project as cry-e2e.yml, and the same pin.
+      # Same target project as browser-e2e.yml, and the same pin.
       - name: Run skills-e2e
         env:
           PLAYWRIGHT_VERSION: '1.65.0'

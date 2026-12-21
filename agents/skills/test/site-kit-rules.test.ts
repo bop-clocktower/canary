@@ -22,7 +22,7 @@ const defined = new Set(
 
 describe('site-kit source rules', () => {
   it('reads the whole kit (a zero denominator here is an abstention, not a pass)', () => {
-    expect(files('.js')).toHaveLength(28);
+    expect(files('.js')).toHaveLength(35);
   });
 
   it.each(files('.js'))('$file holds no color literal', ({ text }) => {
@@ -45,6 +45,58 @@ describe('site-kit source rules', () => {
       for (const [, name] of text.matchAll(/var\((--canary-[\w-]+)\)/g))
         expect(defined, name).toContain(name);
     }
+  });
+
+  // The review page (#1884, spec "Privacy and safety"): nothing a person
+  // writes or opens may become HTML, leave the page or be kept by it. The
+  // page's policy refuses requests too; this keeps the code from trying.
+  const review = files('.js').filter((f) => f.file.startsWith('case-review'));
+  const FORBIDDEN =
+    /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie|cookieStore|caches|serviceWorker|Worker|SharedWorker|DOMParser|createContextualFragment|srcdoc|location|src)\b|\bopen\s*\(|\bimport\s*\(|\b(?:globalThis|window|self)\s*\[/;
+  // The page's policy refuses connections (fetch and the like), but not a load
+  // from its own host (an <img src>, an import()) or a navigation, which CSP
+  // does not govern. Those are kept out here, by name. A name built at run
+  // time (globalThis['fe' + 'tch']) is refused by the bracket rule.
+
+  it('finds every review page file', () => {
+    expect(review.map((f) => f.file).sort()).toEqual(
+      expect.arrayContaining([
+        'case-review-page.js',
+        join('case-review', 'notes.js'),
+      ]),
+    );
+    // Six page files beside case-review/, and its seven rule files.
+    expect(review).toHaveLength(13);
+  });
+
+  it.each(review)(
+    '$file writes no HTML, sends nothing and keeps nothing',
+    ({ text }) => {
+      expect(code(text)).not.toMatch(FORBIDDEN);
+    },
+  );
+
+  it('the forbidden list catches what it names', () => {
+    for (const bad of [
+      'node.innerHTML = x;',
+      "fetch('/x');",
+      'navigator.sendBeacon(u);',
+      'localStorage.setItem(k, v);',
+      'document.cookie = c;',
+      "el('img', { src: u });",
+      "import('/x');",
+      'location.href = u;',
+      'window.open(u);',
+      "globalThis['fe' + 'tch'];",
+      'new Worker(u);',
+    ])
+      expect(bad).toMatch(FORBIDDEN);
+    expect('node.textContent = x;').not.toMatch(FORBIDDEN);
+  });
+
+  it('wraps case text anywhere, so a long title cannot widen the page', () => {
+    const css = readFileSync(join(KIT, 'page.css'), 'utf8');
+    expect(css).toMatch(/#case-review[^{]*\{[^}]*overflow-wrap:\s*anywhere/);
   });
 
   it('defines DARK_AFTER_DAYS exactly once, in model.js', () => {

@@ -1,5 +1,5 @@
 /**
- * canary-cry against a real Chromium (#608 P3; the cry-e2e workflow). Runs
+ * canary-cry against a real Chromium (#608 P3; the browser-e2e workflow). Runs
  * only under `CANARY_CRY_E2E=1` (see vitest.config.ts) with
  * `CRY_E2E_PROJECT` naming a directory whose node_modules holds
  * `@playwright/test` and its Chromium -- the "target project" of spec D2.

@@ -39,8 +39,11 @@ const FALLBACK =
   '<p>This panel did not load: the script in kit/ could not run. ' +
   'Serve this directory over http(s); a file:// page cannot load it.</p>';
 
-/** The document around a page's body; `meta` names the data it loads. */
-function shell({ title, meta, script, lead, body, back = '' }) {
+/**
+ * The document around a page's body; `meta` names the data it loads. `kit` is
+ * where the kit is from this page, and `nav` the links after the wordmark.
+ */
+function shell({ title, meta, script, lead, body, kit = 'kit/', nav = '' }) {
   const t = escape(title);
   return `<!doctype html>
 <html lang="en">
@@ -49,15 +52,15 @@ function shell({ title, meta, script, lead, body, back = '' }) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     ${meta}
     <title>${t}</title>
-    <link rel="stylesheet" href="kit/tokens.css">
-    <link rel="stylesheet" href="kit/page.css">
-    <script type="module" src="kit/${script}"></script>
+    <link rel="stylesheet" href="${kit}tokens.css">
+    <link rel="stylesheet" href="${kit}page.css">
+    <script type="module" src="${kit}${script}"></script>
   </head>
   <body>
     <header class="brand">
       <div class="brand-inner">
-        <img src="kit/mark.png" alt="" width="32" height="32">
-        <span>Canary</span>${back}
+        <img src="${kit}mark.png" alt="" width="32" height="32">
+        <span>Canary</span>${nav}
       </div>
     </header>
     <main>
@@ -85,22 +88,55 @@ const BANNER =
  * One site's page. The banner follows from the feed's own `sample` flag, so a
  * page built from a copied demo feed still carries it (S10).
  */
-export const page = ({ title, doc, inPicker = false }) =>
+export const page = ({ title, doc, inPicker = false, review = '' }) =>
   shell({
     title,
     meta: '<meta name="canary-feed" content="site.json">',
     script: 'canary-site.js',
     lead: 'Test health across every declared suite, from the canary.site/1 feed.',
     body: (doc.sample === true ? BANNER : '') + elements(panelsFor(doc)),
-    back: inPicker ? '\n        <nav><a href="../">All sites</a></nav>' : '',
+    nav:
+      (inPicker ? '\n        <nav><a href="../">All sites</a></nav>' : '') +
+      review,
   });
 
 /** The front page of a build with several sites. */
-export const pickerPage = ({ title }) =>
+export const pickerPage = ({ title, review = '' }) =>
   shell({
     title,
     meta: '<meta name="canary-sites" content="sites.json">',
     script: 'picker.js',
     lead: 'Pick a project. Each one is its own site, built from its own feed.',
     body: elements(['canary-sites', 'canary-standards']),
+    nav: review,
+  });
+
+/** The review page's directory, and the slug --sites keeps for it. */
+export const REVIEW_SLUG = 'case-review';
+
+// Nothing a person writes or opens on the review page may leave it (#1884):
+// the browser refuses every request its code could make.
+const POLICY =
+  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+  "font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'";
+
+/** The link every page gets when the build has a review page (P12). */
+export const reviewLink = (up = '') =>
+  `\n        <nav><a href="${up}${REVIEW_SLUG}/">Review cases</a></nav>`;
+
+const REVIEW_FALLBACK =
+  '      <div id="case-review"><p>The review did not load: the script in ' +
+  'kit/ could not run. Serve this directory over http(s); a file:// page ' +
+  'cannot load it.</p></div>';
+
+/** case-review/index.html: its own policy, the top kit, and a way back. */
+export const reviewPage = () =>
+  shell({
+    title: 'Review cases',
+    meta: `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,
+    script: 'case-review-page.js',
+    kit: '../kit/',
+    lead: 'Write a case or open a CSV file. Nothing you write or open leaves this computer.',
+    body: REVIEW_FALLBACK,
+    nav: '\n        <nav><a href="../">Back to the site</a></nav>',
   });
