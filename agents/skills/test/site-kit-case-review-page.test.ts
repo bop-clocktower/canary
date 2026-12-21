@@ -35,6 +35,19 @@ afterEach(() => {
 
 const bytes = (...b: number[]) => new Uint8Array(b);
 
+/**
+ * `html` with its script and stylesheet tags removed, so happy-dom loads
+ * nothing. They are removed in an inert <template>, whose content never
+ * loads, not by a regex, which misses tags written in ways it does not
+ * expect (CodeQL js/bad-tag-filter). DOMParser itself would start loading.
+ */
+function withoutLoads(html: string) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  for (const node of t.content.querySelectorAll('script, link')) node.remove();
+  return t.innerHTML;
+}
+
 describe('openFile', () => {
   it('reads UTF-8, with or without a byte order mark', async () => {
     const utf8 = new TextEncoder().encode('Title\ncafé');
@@ -570,7 +583,7 @@ describe('the review page', () => {
   /** The built page's body, mounted; its scripts and styles are not fetched. */
   function opened() {
     const parsed = new DOMParser().parseFromString(
-      html.replace(/<script[^>]*><\/script>|<link[^>]*>/g, ''),
+      withoutLoads(html),
       'text/html',
     );
     document.body.innerHTML = parsed.body.innerHTML;
