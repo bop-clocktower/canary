@@ -48,13 +48,14 @@ canary skills run canary-barda -- \
 canary skills run canary-barda -- --help
 ```
 
-| Flag       | Default                | Meaning                                                 |
-| ---------- | ---------------------- | ------------------------------------------------------- |
-| `--feed`   | this or `--sites`      | a `canary.site/1` feed; validated before use            |
-| `--sites`  | this or `--feed`       | a JSON list of sites; builds a picker and one site each |
-| `--out`    | required               | a new or empty directory to build into                  |
-| `--title`  | `QA site` / `QA sites` | page title and heading                                  |
-| `--strict` | off                    | exit 3 when a feed carries zero runs                    |
+| Flag            | Default                | Meaning                                                    |
+| --------------- | ---------------------- | ---------------------------------------------------------- |
+| `--feed`        | this or `--sites`      | a `canary.site/1` feed; validated before use               |
+| `--sites`       | this or `--feed`       | a JSON list of sites; builds a picker and one site each    |
+| `--out`         | required               | a new or empty directory to build into                     |
+| `--title`       | `QA site` / `QA sites` | page title and heading                                     |
+| `--strict`      | off                    | exit 3 when a feed carries zero runs                       |
+| `--case-review` | off                    | add a "Review cases" page and a link to it from every page |
 
 ## Output
 
@@ -86,6 +87,22 @@ error names it.
 
 A feed with `sample: true` puts a "Sample data" banner on its page and a label
 on its card. The feed carries the flag, so a copy keeps it.
+
+### The review page
+
+`--case-review` adds `case-review/index.html`, which loads
+`kit/case-review-page.js` from the top of the build, and a "Review cases" link
+on every page. There a person writes manual test cases or opens a CSV file and
+gets advice on missing steps, missing or vague expected results, and repeated
+cases. It is advice only, with no score (ADR 0054).
+
+Nothing typed or opened leaves the computer. The page declares its own policy
+(`connect-src 'none'`, `default-src 'none'`), uses no cookies or storage, and
+shows case text only as text. Download is made in the page.
+
+With `--sites` there is one review page, at the top, and the slug `case-review`
+is refused. Without the option that slug is an ordinary site, and every page is
+exactly what it was before the option existed.
 
 ## Honest degradation
 
