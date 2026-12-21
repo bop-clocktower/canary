@@ -21,8 +21,8 @@
 // exactly as a diff-mode capture would have. Why the test is out (`cause`,
 // `issue`) stays the quarantine producer's call, as everywhere in katana.
 
-import { runGit, ticketFromMessage } from './diffscan.mjs';
 import * as ledger from './ledger.mjs';
+import { provenance } from './provenance.mjs';
 import { DEFAULT_QUARANTINE_DIRS, scanSkips } from './skipscan.mjs';
 import { visible } from './verdict-text.mjs';
 
@@ -65,47 +65,6 @@ function fixCommand(args, file) {
     argv.push('--quarantine-dirs', quarantineDirs(args).join(','));
   argv.push(file);
   return `canary skills run canary-katana -- ${argv.map(quote).join(' ')}`;
-}
-
-/** A commit's author, date, subject and `Ticket:` trailer. */
-function commitInfo(repo, sha) {
-  const message = runGit(repo, 'show', '-s', '--format=%an%n%aI%n%B', sha);
-  const [author, date, subject, ...body] = message.split('\n');
-  const ticket = ticketFromMessage([subject, ...body].join('\n'));
-  return { sha, author, date, subject, ticket };
-}
-
-/**
- * Where a skip came from; null outside git or uncommitted. A marker line's
- * commit is its blame. A parked unit's is the commit that added the file at
- * this path (#1323): blame follows a move back to whoever wrote the suite, but
- * the quarantine is the move.
- */
-function provenance(repo, skip) {
-  try {
-    const sha = skip.unit
-      ? runGit(
-          repo,
-          'log',
-          '-1',
-          '--diff-filter=A',
-          '--format=%H',
-          '--',
-          skip.file,
-        ).trim()
-      : runGit(
-          repo,
-          'blame',
-          '--porcelain',
-          '-L',
-          `${skip.line},${skip.line}`,
-          '--',
-          skip.file,
-        ).split(' ', 1)[0];
-    return !sha || /^0+$/.test(sha) ? null : commitInfo(repo, sha);
-  } catch {
-    return null; // missing history is unknown, not fatal
-  }
 }
 
 function toEntry(repo, skip) {
@@ -159,10 +118,10 @@ function abstainReasons(r) {
     why.push('the ledger cannot be read, so no skip could be matched');
   if (r.scan.unmatched.length)
     why.push(
-      `no test file or parked unit matched ${r.scan.unmatched.map((p) => `'${p}'`).join(', ')}`,
+      `no test file matched ${r.scan.unmatched.map((p) => `'${p}'`).join(', ')}`,
     );
   if (r.scan.files + r.scan.units.length === 0)
-    why.push('0 test file(s) and 0 parked unit(s) scanned');
+    why.push('0 test file(s) scanned');
   return why;
 }
 
@@ -183,6 +142,7 @@ function jsonDoc(args, r, ledgerPath) {
     checked: r.scan.files + r.scan.units.length,
     skips: r.scan.skips.length,
     units: r.scan.units.length,
+    oversize: r.scan.oversize,
     ledgered: r.scan.skips.length + r.scan.units.length - r.unledgered.length,
     exempt: r.scan.exempt,
     unledgered: r.unledgered.map((s) => ({
@@ -198,14 +158,23 @@ function jsonDoc(args, r, ledgerPath) {
   };
 }
 
-function summary(args, r) {
-  const { files, skips, exempt, focused, units } = r.scan;
+/**
+ * The parked-unit phrase, only when units were read: with none, the summary is
+ * exactly what it was before units existed (#1323 criterion 8).
+ */
+function unitsPhrase(args, units) {
+  if (!units.length) return '';
   const dirs = quarantineDirs(args)
     .map((d) => `${d}/`)
     .join(', ');
+  return `, ${units.length} parked unit(s) under ${dirs}`;
+}
+
+function summary(args, r) {
+  const { files, skips, exempt, focused, units } = r.scan;
   return (
-    `canary-katana --check: ${skips.length} static skip(s) in ${files} test file(s), ` +
-    `${units.length} parked unit(s) under ${dirs}; ` +
+    `canary-katana --check: ${skips.length} static skip(s) in ${files} test file(s)` +
+    `${unitsPhrase(args, units)}; ` +
     `${skips.length + units.length - r.unledgered.length} ledgered, ${r.unledgered.length} unledgered; ` +
     `${focused.length} focused; ${exempt} runtime-conditional skip(s) exempt.`
   );
@@ -232,6 +201,10 @@ function unledgeredLines(args, r) {
 function renderText(args, r) {
   const lines = [summary(args, r), ...r.scan.focused.map(focusLine)];
   if (r.error === null) lines.push(...unledgeredLines(args, r));
+  if (r.scan.oversize.length)
+    lines.push(
+      `note: ${r.scan.oversize.length} file(s) in a quarantine folder skipped unread (over 5 MB): ${r.scan.oversize.join(', ')}`,
+    );
   for (const why of abstainReasons(r))
     lines.push(`\u{26A0} Abstained \u{2014} ${why}; this is not a pass.`);
   // File names and test titles come from the scanned tree, and git allows

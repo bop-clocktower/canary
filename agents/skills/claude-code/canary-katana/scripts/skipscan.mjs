@@ -121,7 +121,9 @@ export function scanSkips(repo, paths = [], dirs = DEFAULT_QUARANTINE_DIRS) {
     by.forEach((p) => hits.add(p));
     addFound(scan, lang(rel, text));
   }
-  for (const unit of scanUnits(repo, dirs).units) {
+  const parked = scanUnits(repo, dirs);
+  scan.oversize = parked.oversize;
+  for (const unit of parked.units) {
     const by = selectors(unit.file, paths);
     by.forEach((p) => hits.add(p));
     if (by.length) scan.units.push(unit);

@@ -146,6 +146,26 @@ describe('katana --check: parked units need a ledger row', () => {
     const dir = repoWith({ 'README.md': '# hi\n' });
     expect(run(['--check', '--repo', dir]).code).toBe(3);
   });
+
+  it('names a candidate skipped for size in a note and in --json', () => {
+    const big = `{"pad":"${'x'.repeat(5 * 1024 * 1024 + 1)}"}`;
+    const dir = repoWith({
+      'tests/a.test.ts': CLEAN_TEST,
+      'api/deferred/huge.json': big,
+    });
+    const r = run(['--check', '--repo', dir]);
+    expect(r.out).toContain(
+      'note: 1 file(s) in a quarantine folder skipped unread (over 5 MB): api/deferred/huge.json',
+    );
+    expect(checkJson(dir).doc.oversize).toEqual(['api/deferred/huge.json']);
+  });
+
+  it('prints the parked-unit phrase only when units were read', () => {
+    const dir = repoWith({ [COLLECTION]: POSTMAN });
+    expect(run(['--check', '--repo', dir]).out).toContain(
+      'in 0 test file(s), 1 parked unit(s) under deferred/, pending/;',
+    );
+  });
 });
 
 describe('katana --check --record: a unit row', () => {
