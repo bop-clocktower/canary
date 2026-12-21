@@ -687,6 +687,89 @@ describe('the review page', () => {
     expect(root.querySelectorAll('.written li')).toHaveLength(1);
   });
 
+  /** Writes cases with just these titles, then says what is written. */
+  const names = (root: Element) =>
+    [...root.querySelectorAll('.written li')].map((li) =>
+      li.textContent!.replace(/EditRemove$/, ''),
+    );
+  function writeTitles(root: Element, ...titles: string[]) {
+    for (const t of titles) {
+      write(field(root, 'title'), t);
+      press(root, 'Add case');
+    }
+  }
+  const nth = (root: Element, label: string, n: number) =>
+    [...root.querySelectorAll<HTMLButtonElement>('.written button')]
+      .filter((b) => b.textContent === label)
+      [n].click();
+
+  it('saves an edit to its own case after an earlier case is removed', () => {
+    const root = opened();
+    writeTitles(root, 'A', 'B', 'C');
+    nth(root, 'Edit', 2);
+    nth(root, 'Remove', 0);
+    write(field(root, 'title'), 'C2');
+    press(root, 'Add case');
+    expect(names(root)).toEqual(['Case 1 · B', 'Case 2 · C2']);
+  });
+
+  it('never overwrites a later case when an earlier one is removed mid-edit', () => {
+    const root = opened();
+    writeTitles(root, 'A', 'B', 'C');
+    nth(root, 'Edit', 1);
+    nth(root, 'Remove', 0);
+    write(field(root, 'title'), 'B2');
+    press(root, 'Add case');
+    expect(names(root)).toEqual(['Case 1 · B2', 'Case 2 · C']);
+  });
+
+  it('counts a form with only a whole-case result as written (criterion 19)', () => {
+    const root = opened();
+    write(field(root, 'expected'), 'works as expected');
+    expect(text(root)).toContain("doesn't say what to look for");
+  });
+
+  it('names each step in its labels and its Remove button (criterion 15)', () => {
+    const root = opened();
+    addStep(root, 'Open the page');
+    addStep(root, 'Press Save');
+    const labels = () =>
+      [...root.querySelectorAll('.case-form li.step label')].map(
+        (l) => l.textContent,
+      );
+    expect(labels()).toEqual([
+      'Step 1 action',
+      'Step 1 expected result',
+      'Step 2 action',
+      'Step 2 expected result',
+    ]);
+    const removes = () =>
+      [...root.querySelectorAll('.case-form li.step button')].map((b) =>
+        b.getAttribute('aria-label'),
+      );
+    expect(removes()).toEqual(['Remove step 1', 'Remove step 2']);
+    root.querySelector<HTMLButtonElement>('.case-form li.step button')!.click();
+    expect(labels()).toEqual(['Step 1 action', 'Step 1 expected result']);
+    expect(removes()).toEqual(['Remove step 1']);
+  });
+
+  it('keeps the choices when a choice makes the file unreadable', async () => {
+    const root = opened();
+    const rows = Array.from({ length: 5001 }, (_, i) => `Log in,Step ${i}`);
+    await open(root, 'long.csv', ['Title,Action', ...rows].join('\n'));
+    expect(live(root)).toMatch(/^1 case reviewed/);
+    const cases = root.querySelector<HTMLInputElement>('#layout-cases')!;
+    cases.checked = true;
+    cases.dispatchEvent(new Event('change'));
+    expect(text(root)).toContain('the limit is 5000');
+    // The person can switch back without opening the file again.
+    const steps = root.querySelector<HTMLInputElement>('#layout-steps')!;
+    expect(steps).not.toBeNull();
+    steps.checked = true;
+    steps.dispatchEvent(new Event('change'));
+    expect(live(root)).toMatch(/^1 case reviewed/);
+  });
+
   it('asks before closing while written cases are not downloaded (criterion 21)', () => {
     const root = opened();
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test/1');

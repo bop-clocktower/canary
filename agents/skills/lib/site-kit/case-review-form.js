@@ -31,6 +31,21 @@ const button = (label, onClick, attrs = {}) => {
   return b;
 };
 
+/**
+ * Each step's fields and button say which step they belong to, so a screen
+ * reader hears "Step 2 action", not three steps' worth of "Action".
+ */
+function numberSteps(steps) {
+  [...steps.children].forEach((row, i) => {
+    const [action, expected] = row.querySelectorAll('label');
+    action.textContent = `Step ${i + 1} action`;
+    expected.textContent = `Step ${i + 1} expected result`;
+    row
+      .querySelector('button')
+      ?.setAttribute('aria-label', `Remove step ${i + 1}`);
+  });
+}
+
 /** One step: its action, its expected result, and a way to remove it. */
 function stepRow(step, onRemove) {
   const row = el(
@@ -71,13 +86,14 @@ export function readDraft(form) {
 const blank = (v) => (v ?? '').trim() === '';
 
 /**
- * No title, no ID and no step text: a form nobody has written in yet.
+ * No title, no ID, no result and no step text: a form nobody has written in.
  *
  * @param {Partial<Case>} c
  */
 export const isEmpty = (c) =>
   blank(c.title) &&
   blank(c.id) &&
+  blank(c.expected) &&
   (c.steps ?? []).every((s) => blank(s.action) && blank(s.expected));
 
 /** Sets the field called `name` in `node`. */
@@ -104,11 +120,15 @@ export function caseForm({ onAdd, onLeave }) {
   // the focus goes to "Add step" and the advice is asked for here.
   const removeStep = (row) => {
     row.remove();
+    numberSteps(steps);
     more.focus();
     onLeave(readDraft(node));
   };
-  const addStep = (step = { action: '' }) =>
-    steps.appendChild(stepRow(step, removeStep));
+  const addStep = (step = { action: '' }) => {
+    const row = steps.appendChild(stepRow(step, removeStep));
+    numberSteps(steps);
+    return row;
+  };
   let at;
   const node = el(
     'div',

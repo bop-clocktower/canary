@@ -1,9 +1,10 @@
 // case-review-page -- the review page: write cases, open a CSV file, and see
 // the advice (#1884 phase 3, spec "The page"). The one script the page loads.
 //
-// Nothing leaves the page: there is no request in this code, and the page's
-// own policy refuses any (spec "Privacy and safety"). Text reaches the page
-// only through el(). Each part lives in its own case-review-*.js file; this
+// Nothing leaves the page: there is no request in this code, the page's own
+// policy refuses any connection, and site-kit-rules.test.ts refuses the names
+// that could load or navigate (spec "Privacy and safety"). Text reaches the
+// page only through el(). Each part lives in its own case-review-*.js file; this
 // one holds the state and puts them together.
 
 import { adviceArea, viewOf } from './case-review-advice.js';
@@ -54,7 +55,11 @@ function render(page) {
   page.download.refresh();
 }
 
-/** "Add case": a new case, or the one being edited, replaced. */
+/**
+ * "Add case": a new case, or the one being edited, replaced. It adds whatever
+ * the advice says, even a blank case (spec "The page"); the advice then says
+ * what it lacks.
+ */
 function add(page, c, at) {
   const { state } = page;
   if (at === undefined) state.written.push(c);
@@ -104,7 +109,9 @@ function newPage() {
     onRemove: (at) => remove(page, at),
   };
   page.form = caseForm({
-    onAdd: (c, at) => add(page, c, at),
+    // One index for the case being edited: the page's, which remove() keeps
+    // in step. The form's own copy would go stale when an earlier case goes.
+    onAdd: (c) => add(page, c, state.editing),
     onLeave: (draft) => {
       state.draft = draft;
       render(page);

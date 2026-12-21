@@ -126,9 +126,13 @@ export function filePart(onChange) {
   const opened = { source: null, read: null, problem: null };
   const holder = el('div', { class: 'file-choices' });
   let ticket = 0;
+  // The last read that worked: a choice that makes the file unreadable keeps
+  // its controls, so the person can choose again without reopening the file.
+  let shown = null;
   const reread = (choices) => {
     readSource(opened, choices);
-    showChoices(holder, opened.read, reread);
+    shown = opened.read ?? (choices ? shown : null);
+    showChoices(holder, shown, reread);
     onChange();
   };
   const onFile = async (file) => {
@@ -138,6 +142,7 @@ export function filePart(onChange) {
     opened.source = problem ? null : /** @type {Source} */ (source);
     if (opened.source) return reread();
     Object.assign(opened, { read: null, problem });
+    shown = null;
     showChoices(holder, null, reread);
     return onChange();
   };
