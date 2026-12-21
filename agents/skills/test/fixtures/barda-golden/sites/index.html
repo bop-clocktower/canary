@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="canary-sites" content="sites.json">
+    <title>QA sites</title>
+    <link rel="stylesheet" href="kit/tokens.css">
+    <link rel="stylesheet" href="kit/page.css">
+    <script type="module" src="kit/picker.js"></script>
+  </head>
+  <body>
+    <header class="brand">
+      <div class="brand-inner">
+        <img src="kit/mark.png" alt="" width="32" height="32">
+        <span>Canary</span>
+      </div>
+    </header>
+    <main>
+      <div class="page-head">
+        <h1>QA sites</h1>
+        <p>Pick a project. Each one is its own site, built from its own feed.</p>
+      </div>
+      <canary-sites id="canary-sites"><p>This panel did not load: the script in kit/ could not run. Serve this directory over http(s); a file:// page cannot load it.</p></canary-sites>
+      <canary-standards id="canary-standards"><p>This panel did not load: the script in kit/ could not run. Serve this directory over http(s); a file:// page cannot load it.</p></canary-standards>
+    </main>
+  </body>
+</html>

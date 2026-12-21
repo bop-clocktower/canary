@@ -278,3 +278,50 @@ describe('canary-barda cli', () => {
     expect(run(['--feed', fixture('site.valid.json')]).code).toBe(2);
   });
 });
+
+// Criterion 17 (#1884): a build that does not ask for the review page writes
+// the pages it wrote before the option existed. The golden copies were written
+// by that build and are kept out of the formatter (.prettierignore).
+const GOLDEN = new URL('./fixtures/barda-golden/', import.meta.url).pathname;
+
+/** Every file under `dir` outside a kit/ directory, sorted. */
+const outsideKit = (dir: string) =>
+  fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((d) => d.isFile())
+    .map((d) => path.relative(dir, path.join(d.parentPath, d.name)))
+    .filter((f) => !f.split(path.sep).includes('kit'))
+    .map((f) => f.split(path.sep).join('/'))
+    .sort();
+
+/** Builds the golden feed, or a one-site list over it, with `extra` flags. */
+function goldenBuild(kind: 'feed' | 'sites', extra: string[] = []) {
+  const out = path.join(tmp(), 'out');
+  const feed = fixture('site.optional-fields.valid.json');
+  const source =
+    kind === 'feed'
+      ? feed
+      : write([{ slug: 'demo', title: 'Demo shop', feed }]);
+  const r = run([`--${kind}`, source, '--out', out, ...extra]);
+  expect(r.code, r.stderr).toBe(0);
+  return out;
+}
+
+describe('canary-barda pages without --case-review (criterion 17)', () => {
+  it.each([
+    ['feed', ['index.html', 'site.json']],
+    [
+      'sites',
+      ['demo/index.html', 'demo/site.json', 'index.html', 'sites.json'],
+    ],
+  ] as const)('a --%s build writes the pages main wrote', (kind, files) => {
+    const out = goldenBuild(kind);
+    expect(outsideKit(out)).toEqual(files);
+    const pages = files.filter((f) => f.endsWith('index.html'));
+    for (const f of pages)
+      expect(fs.readFileSync(path.join(out, f), 'utf8'), f).toBe(
+        fs.readFileSync(path.join(GOLDEN, kind, f), 'utf8'),
+      );
+    expect(outsideKit(path.join(GOLDEN, kind))).toEqual(pages);
+  });
+});
