@@ -12,6 +12,10 @@ import {
   page,
   PANEL_TAGS,
   panelsFor,
+  pickerPage,
+  REVIEW_SLUG,
+  reviewLink,
+  reviewPage,
 } from '../claude-code/canary-barda/scripts/page.mjs';
 import { siteFeed } from './site-feed-builders.js';
 
@@ -76,6 +80,51 @@ describe('canary-barda page', () => {
     const out = page({ title: '<b>&"x\'', doc: tagged });
     expect(out).not.toContain('<b>');
     expect(out).toContain('&#60;b&#62;&#38;&#34;x&#39;');
+  });
+});
+
+// The review page (#1884 phase 3, spec "Privacy and safety").
+describe('canary-barda review page', () => {
+  const html = reviewPage();
+  const POLICY =
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+    "font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'";
+
+  it('carries its own policy, exactly as the spec writes it', () => {
+    expect(html).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,
+    );
+  });
+
+  it('loads the kit at the top of the build, and links back', () => {
+    expect(html).toContain(
+      '<script type="module" src="../kit/case-review-page.js"></script>',
+    );
+    expect(html).toContain('<link rel="stylesheet" href="../kit/page.css">');
+    expect(html).toContain('<img src="../kit/mark.png" alt=""');
+    expect(html).not.toMatch(/"kit\//);
+    expect(html).toContain('<a href="../">Back to the site</a>');
+    expect(html).toMatch(/<div id="case-review"><p>The review did not load/);
+  });
+
+  it("has no inline script, style or handler, so script-src 'self' holds", () => {
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    expect(html).not.toMatch(/<style|\sstyle=|\son[a-z]+=/i);
+  });
+
+  it('is linked from a page only when asked', () => {
+    expect(reviewLink()).toContain('<a href="case-review/">Review cases</a>');
+    const linked = page({
+      title: 'QA',
+      doc: tagged,
+      review: reviewLink('../'),
+    });
+    expect(linked).toContain('<a href="../case-review/">Review cases</a>');
+    expect(page({ title: 'QA', doc: tagged })).not.toContain('case-review');
+    expect(pickerPage({ title: 'QA', review: reviewLink() })).toContain(
+      '<a href="case-review/">Review cases</a>',
+    );
+    expect(REVIEW_SLUG).toBe('case-review');
   });
 });
 
