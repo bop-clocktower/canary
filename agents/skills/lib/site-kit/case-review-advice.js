@@ -5,6 +5,12 @@
 // screen reader hears one sentence per change (as panel.js does). Everything
 // else is replaced beside it. Text goes in only through el(), never as HTML.
 
+import {
+  byCase,
+  draftAdvice,
+  reviewAll,
+  summaryLine,
+} from './case-review/notes.js';
 import { limited } from './lists.js';
 import { el } from './panel.js';
 
@@ -17,6 +23,29 @@ import { el } from './panel.js';
  *   unread?: { row: number, reason: string }[],
  * }} View
  */
+
+/**
+ * What to show for `cases` (written, with any draft at `at`) and the opened
+ * file's cases: the counts, the file's own `lines`, and the notes by case.
+ * The draft's notes about what it lacks wait for "Add case" (C12).
+ *
+ * @param {import('./case-review/review.d.mts').Case[]} cases
+ * @param {number | undefined} at
+ * @param {import('./case-review/cases.js').Read | null} file
+ * @param {string[]} lines
+ * @returns {View}
+ */
+export function viewOf(cases, at, file, lines) {
+  const { reviewed, advice } = reviewAll(cases, file);
+  const shown = draftAdvice(advice, at);
+  const unread = file?.unread ?? [];
+  return {
+    summary: summaryLine(reviewed, unread.length, shown.length),
+    extra: lines,
+    groups: byCase([...cases, ...(file?.cases ?? [])], shown),
+    unread,
+  };
+}
 
 /** One case's notes under its name. */
 const group = ({ name, notes }) =>

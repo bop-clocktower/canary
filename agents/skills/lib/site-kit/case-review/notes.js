@@ -11,7 +11,9 @@ import { reviewCases } from './review.js';
 /** How many rules run; a test counts the `Rule` union in review.d.mts. */
 export const CHECKS = 6;
 const SETUP = new Set(['no-steps', 'blank-step', 'no-final-expected']);
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "1 case", "2 cases". */
+export const plural = (n, one, many = `${one}s`) =>
+  `${n} ${n === 1 ? one : many}`;
 
 /**
  * `written` (with any draft already in its place) first, then the file's

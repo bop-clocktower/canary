@@ -1,11 +1,24 @@
 // @vitest-environment happy-dom
 // The review page's browser files (#1884 phase 3). What happy-dom cannot show
 // -- requests, layout, a closing tab -- is left to test/e2e/.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { adviceArea } from '../lib/site-kit/case-review-advice.js';
 import { choicesForm } from '../lib/site-kit/case-review-choices.js';
 import { downloadLink } from '../lib/site-kit/case-review-download.js';
 import { fileControl, openFile } from '../lib/site-kit/case-review-file.js';
+import { mount } from '../lib/site-kit/case-review-page.js';
 import {
   caseForm,
   isEmpty,
@@ -514,5 +527,269 @@ describe('downloadLink', () => {
     list = [];
     refresh();
     expect(node.hidden).toBe(true);
+  });
+});
+
+// The whole page (criteria 16, 19, 20, 21), in the HTML the real CLI writes.
+// The script is the source module, so coverage counts it; the build's own copy
+// is checked to be the same bytes. Built under node_modules/, as in
+// canary-barda-render.test.ts.
+describe('the review page', () => {
+  const HERE = path.dirname(fileURLToPath(import.meta.url));
+  const ROOT = path.join(process.cwd(), 'node_modules', '.barda-review');
+  let out = '';
+  let html = '';
+
+  beforeAll(() => {
+    fs.mkdirSync(ROOT, { recursive: true });
+    out = path.join(fs.mkdtempSync(path.join(ROOT, 'r-')), 'site');
+    const built = spawnSync(
+      process.execPath,
+      [
+        path.join(HERE, '../claude-code/canary-barda/scripts/cli.mjs'),
+        '--feed',
+        path.join(HERE, 'fixtures/contracts/site.optional-fields.valid.json'),
+        '--out',
+        out,
+        '--case-review',
+      ],
+      { encoding: 'utf8', timeout: 20_000 },
+    );
+    expect(built.status, built.stderr).toBe(0);
+    html = fs.readFileSync(path.join(out, 'case-review', 'index.html'), 'utf8');
+  });
+  afterAll(() =>
+    fs.rmSync(path.dirname(out), { recursive: true, force: true }),
+  );
+
+  const leaves: (() => void)[] = [];
+  afterEach(() => {
+    while (leaves.length) leaves.pop()!();
+  });
+
+  /** The built page's body, mounted; its scripts and styles are not fetched. */
+  function opened() {
+    const parsed = new DOMParser().parseFromString(
+      html.replace(/<script[^>]*><\/script>|<link[^>]*>/g, ''),
+      'text/html',
+    );
+    document.body.innerHTML = parsed.body.innerHTML;
+    const root = document.getElementById('case-review')!;
+    leaves.push(mount(root));
+    return root;
+  }
+  const text = (root: Element) => root.querySelector('.advice')!.textContent!;
+  const live = (root: Element) =>
+    root.querySelector('.advice [role="status"]')!.textContent!;
+  const field = (root: Element, name: string) =>
+    root.querySelector<HTMLInputElement>(`.case-form [name="${name}"]`)!;
+  const press = (root: Element, label: string) =>
+    [...root.querySelectorAll('button')]
+      .find((b) => b.textContent === label)!
+      .click();
+  /** Types into a field and leaves it, as Tab would. */
+  function write(input: HTMLInputElement, value: string) {
+    input.value = value;
+    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  }
+  function addStep(root: Element, action: string, expected = '') {
+    press(root, 'Add step');
+    const rows = root.querySelectorAll('.case-form li.step');
+    const [a, e] = rows[rows.length - 1].querySelectorAll('input');
+    write(a, action);
+    write(e, expected);
+  }
+  async function open(root: Element, name: string, body: BlobPart) {
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, 'files', {
+      value: [new File([body], name)],
+      configurable: true,
+    });
+    input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(text(root)).toContain(name));
+  }
+  const unload = () => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+
+  const FILE = [
+    'Title,Step,Action,Expected result',
+    'Log in,1,Open the login page,The form shows',
+    'Log in,2,Press Log in,The home page shows',
+    'Search,1,Type a word,Results show',
+  ].join('\n');
+
+  it('is the kit the build copied', () => {
+    expect(
+      fs.readFileSync(path.join(out, 'kit', 'case-review-page.js'), 'utf8'),
+    ).toBe(
+      fs.readFileSync(
+        path.join(HERE, '../lib/site-kit/case-review-page.js'),
+        'utf8',
+      ),
+    );
+    expect(html).toContain('<div id="case-review">');
+  });
+
+  it('says nothing was reviewed until something is written (criterion 20)', () => {
+    const root = opened();
+    expect(root.textContent).not.toContain('did not load');
+    expect(live(root)).toMatch(/^Nothing was reviewed/);
+    // A form left blank is not a case.
+    write(field(root, 'title'), '  ');
+    expect(live(root)).toMatch(/^Nothing was reviewed/);
+  });
+
+  it('shows a title the file already has on leaving the field (criterion 19)', async () => {
+    const root = opened();
+    await open(root, 'cases.csv', FILE);
+    expect(live(root)).toMatch(/^2 cases reviewed\. No notes/);
+    expect(text(root)).toContain(
+      'cases.csv: 2 cases from 3 rows, one row per step.',
+    );
+    write(field(root, 'title'), 'Search');
+    expect(live(root)).toBe('3 cases reviewed.');
+    expect(text(root)).toContain('Same title as case 1.');
+    expect(text(root)).toContain('Row 4 · Search');
+  });
+
+  it('shows filler on leaving the field, and missing steps only on Add case (16, 19)', () => {
+    const root = opened();
+    write(field(root, 'title'), 'New case');
+    expect(text(root)).not.toContain('No steps.');
+    write(field(root, 'expected'), 'works as expected');
+    expect(text(root)).toContain(
+      'Expected result: "works as expected" doesn\'t say what to look for.',
+    );
+    press(root, 'Add case');
+    expect(text(root)).toContain('No steps.');
+    expect(field(root, 'title').value).toBe('');
+  });
+
+  it('does not compare a case being edited with its own old copy', () => {
+    const root = opened();
+    write(field(root, 'title'), 'Log in');
+    addStep(root, 'Open the page', 'The form shows');
+    press(root, 'Add case');
+    press(root, 'Edit');
+    expect(field(root, 'title').value).toBe('Log in');
+    write(field(root, 'title'), 'Log in');
+    expect(live(root)).toBe(
+      '1 case reviewed. No notes from 6 checks. Cases reworded to say the same thing are not looked for.',
+    );
+    write(field(root, 'title'), 'Log out');
+    press(root, 'Add case');
+    expect(root.querySelector('.written')!.textContent).toContain(
+      'Case 1 · Log out',
+    );
+    expect(root.querySelectorAll('.written li')).toHaveLength(1);
+  });
+
+  it('asks before closing while written cases are not downloaded (criterion 21)', () => {
+    const root = opened();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test/1');
+    expect(unload()).toBe(false);
+    write(field(root, 'title'), 'Log in');
+    press(root, 'Add case');
+    expect(unload()).toBe(true);
+    const link = root.querySelector<HTMLAnchorElement>('a.download')!;
+    expect(link.textContent).toBe('Download 1 written case');
+    const stop = (e: Event) => e.preventDefault();
+    window.addEventListener('click', stop);
+    link.click();
+    window.removeEventListener('click', stop);
+    expect(unload()).toBe(false);
+    write(field(root, 'title'), 'Log out');
+    press(root, 'Add case');
+    expect(unload()).toBe(true);
+    press(root, 'Remove');
+    press(root, 'Remove');
+    expect(root.querySelectorAll('.written li')).toHaveLength(0);
+    expect(link.hidden).toBe(true);
+    expect(unload()).toBe(false);
+  });
+
+  it('says a file was read as Windows-1252', async () => {
+    const root = opened();
+    await open(
+      root,
+      'old.csv',
+      new Uint8Array([
+        ...new TextEncoder().encode('Title,Action\nCaf'),
+        0xe9,
+        ...new TextEncoder().encode(',Open it\n'),
+      ]),
+    );
+    expect(text(root)).toContain(
+      'old.csv is not UTF-8, so it was read as Windows-1252.',
+    );
+    // The preview of the file shows the decoded title.
+    expect(root.querySelector('.preview')!.textContent).toContain(
+      'Row 2 · Café',
+    );
+  });
+
+  it('says once that a file has no expected results, and lists unread rows', async () => {
+    const root = opened();
+    write(field(root, 'title'), 'Written');
+    addStep(root, 'Do a thing');
+    press(root, 'Add case');
+    await open(root, 'plain.csv', 'Title,Action\nA,Open it\nB,Close it\n,\n');
+    const all = text(root);
+    expect(all.split('plain.csv has no expected-result column')).toHaveLength(
+      2,
+    );
+    // The written case keeps its note; the file's cases get none.
+    expect(all.split('Ends without saying what should happen.')).toHaveLength(
+      2,
+    );
+    await open(
+      root,
+      'gaps.csv',
+      'Title,Step,Action\nA,1,Open\n,,\nx,,\n,,,extra\n',
+    );
+    expect(live(root)).toMatch(/couldn't be read\.$/);
+    expect(text(root)).toMatch(/Row \d+: /);
+  });
+
+  it('asks for a column it cannot find, and reviews once it is chosen', async () => {
+    const root = opened();
+    await open(root, 'odd.csv', 'Thing,Action\nLog in,Open it\n');
+    expect(text(root)).toContain('Choose which column holds the title');
+    const select = root.querySelector<HTMLSelectElement>('#column-title')!;
+    select.focus();
+    select.value = '0';
+    select.dispatchEvent(new Event('change'));
+    expect(live(root)).toMatch(/^1 case reviewed\./);
+    expect(text(root)).toContain('odd.csv: 1 case from 1 row');
+    // The person's place is kept for the keyboard.
+    expect(document.activeElement?.id).toBe('column-title');
+    const radio = root.querySelector<HTMLInputElement>('#layout-steps')!;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change'));
+    expect(root.querySelector<HTMLInputElement>('#layout-steps')!.checked).toBe(
+      true,
+    );
+  });
+
+  it("puts a file problem above the written cases' notes", async () => {
+    const root = opened();
+    write(field(root, 'title'), 'Written');
+    press(root, 'Add case');
+    await open(root, 'broken.csv', 'Title,Action\n"Log in,Open it\n');
+    const all = text(root);
+    const problem =
+      'broken.csv: A quote that opens on row 2 never closes. Nothing was reviewed.';
+    expect(all).toContain(problem);
+    expect(all.indexOf(problem)).toBeLessThan(all.indexOf('No steps.'));
+    expect(live(root)).toBe('1 case reviewed.');
+  });
+
+  it('refuses a file over 20 MB', async () => {
+    const root = opened();
+    await open(root, 'big.csv', new Uint8Array(20_000_001));
+    expect(text(root)).toContain('big.csv is over 20 MB.');
   });
 });
