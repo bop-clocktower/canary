@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adviceArea } from '../lib/site-kit/case-review-advice.js';
 import { choicesForm } from '../lib/site-kit/case-review-choices.js';
+import { downloadLink } from '../lib/site-kit/case-review-download.js';
 import { fileControl, openFile } from '../lib/site-kit/case-review-file.js';
 import {
   caseForm,
@@ -11,7 +12,7 @@ import {
   readDraft,
   writtenList,
 } from '../lib/site-kit/case-review-form.js';
-import { readCases } from '../lib/site-kit/case-review/cases.js';
+import { readCases, writeCases } from '../lib/site-kit/case-review/cases.js';
 import { summaryLine } from '../lib/site-kit/case-review/notes.js';
 
 afterEach(() => {
@@ -444,5 +445,74 @@ describe('adviceArea', () => {
     const a = area();
     a.show({ summary: summaryLine(0, 0, 0), extra: [], groups: [] });
     expect(liveOf(a.node).textContent).toMatch(/^Nothing was reviewed/);
+  });
+});
+
+describe('downloadLink', () => {
+  const cases = [
+    {
+      id: 'A-1',
+      title: '=Log in',
+      steps: [{ action: 'Open', expected: 'Opens' }],
+    },
+    { title: 'No steps yet', steps: [] },
+  ];
+  /** Clicks without following the link: happy-dom has nowhere to save to. */
+  const click = (link: HTMLElement) => {
+    const stop = (e: Event) => e.preventDefault();
+    window.addEventListener('click', stop);
+    link.click();
+    window.removeEventListener('click', stop);
+  };
+  const urls = () => {
+    let n = 0;
+    const blobs: Blob[] = [];
+    const create = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation((b) => (blobs.push(b as Blob), `blob:test/${++n}`));
+    const revoke = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {});
+    return { blobs, create, revoke };
+  };
+
+  it('saves the written cases as the CSV readCases reads back', async () => {
+    const { blobs } = urls();
+    const onSaved = vi.fn();
+    const { node } = downloadLink(() => cases, onSaved);
+    document.body.append(node);
+    click(node);
+    expect(blobs).toHaveLength(1);
+    expect(await blobs[0].text()).toBe(writeCases(cases));
+    expect(blobs[0].type).toBe('text/csv');
+    expect(node.getAttribute('href')).toBe('blob:test/1');
+    expect(node.getAttribute('download')).toBe('cases.csv');
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a new address on each click and releases the one before', () => {
+    const { revoke } = urls();
+    const onSaved = vi.fn();
+    const { node } = downloadLink(() => cases, onSaved);
+    click(node);
+    click(node);
+    expect(onSaved).toHaveBeenCalledTimes(2);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(revoke).toHaveBeenCalledWith('blob:test/1');
+    expect(node.getAttribute('href')).toBe('blob:test/2');
+  });
+
+  it('says how many cases it holds, and hides with none', () => {
+    let list = cases.slice(0, 1);
+    const { node, refresh } = downloadLink(() => list, vi.fn());
+    refresh();
+    expect(node.textContent).toBe('Download 1 written case');
+    expect(node.hidden).toBe(false);
+    list = cases;
+    refresh();
+    expect(node.textContent).toBe('Download 2 written cases');
+    list = [];
+    refresh();
+    expect(node.hidden).toBe(true);
   });
 });
