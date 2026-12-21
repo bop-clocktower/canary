@@ -1489,6 +1489,18 @@ describe('verdict --apply acts only on what the default branch vouches for', () 
       expectRefused(t, /not on the default branch/);
     });
 
+    it('a row the default branch records as a parked unit is refused (#1323)', () => {
+      const t = settle(ALL_PASS, {
+        after: (s) =>
+          onMain(s.repo, (entries) =>
+            entries.map((e) =>
+              e.test === CARD ? { ...e, unit: 'collection' } : e,
+            ),
+          ),
+      });
+      expectRefused(t, /move it out of the quarantine folder/);
+    });
+
     it('a default branch gh cannot name is refused', () => {
       const t = settle(ALL_PASS, {
         after: (_s, h) => {

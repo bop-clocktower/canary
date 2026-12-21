@@ -18,6 +18,7 @@
 import { must, notUtf8, readAt, withWorktree, writeLifts } from './git.mjs';
 import { embedManifest, planLift } from './lift.mjs';
 import { jiraReach } from './refs.mjs';
+import { UNIT_LIFT, isUnitRow } from './untracked.mjs';
 
 /**
  * Which audited rows the trial lifts. Candidates always; abstained rows only
@@ -32,8 +33,10 @@ export function selectRows(result, { includeAbstained = false } = {}) {
   ]);
   const byMarker = new Map();
   for (const r of result.rows) {
-    if (!wanted.has(r.class) || !r.markerLine) continue;
-    const k = `${r.file}:${r.markerLine}`;
+    // A parked unit is selected only to be refused by name (#1323).
+    const unit = r.class === 'unit';
+    if (!unit && (!wanted.has(r.class) || !r.markerLine)) continue;
+    const k = unit ? `${r.file}\u0000${r.test}` : `${r.file}:${r.markerLine}`;
     if (!byMarker.has(k)) byMarker.set(k, { ...r, ledgerRows: [] });
     const { index, test, file, kind, marker } = r;
     byMarker.get(k).ledgerRows.push({ index, test, file, kind, marker });
@@ -45,15 +48,22 @@ export function selectRows(result, { includeAbstained = false } = {}) {
 const NOT_UTF8 =
   'not UTF-8 text (encrypted or binary?): lifting its marker would rewrite the rest of the file';
 
+/** One marker's lift against the file at `root`, or `{why}` it cannot be. */
+function liftPlan(root, r, tags) {
+  const text = readAt(root, r.file);
+  return notUtf8(text)
+    ? { why: NOT_UTF8 }
+    : planLift(text.split('\n'), r, tags);
+}
+
 /** Plan every lift against the files at `root`; rows that cannot be lifted are set aside with the reason. */
 export function planTrial(root, rows, tags) {
   const lifts = [];
   const refused = [];
   for (const r of rows) {
-    const text = readAt(root, r.file);
-    const plan = notUtf8(text)
-      ? { why: NOT_UTF8 }
-      : planLift(text.split('\n'), r, tags);
+    const plan = isUnitRow(r)
+      ? { why: `a parked ${r.unit} cannot be trialled: ${UNIT_LIFT}` }
+      : liftPlan(root, r, tags);
     if ('why' in plan)
       refused.push({ test: r.test, file: r.file, why: plan.why });
     else lifts.push({ ...r, edits: plan.edits });
