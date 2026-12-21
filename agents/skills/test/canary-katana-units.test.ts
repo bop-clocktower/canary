@@ -169,4 +169,53 @@ describe('scanUnits: where a unit is quarantined', () => {
     ]);
     expect(scan.units[0].marker).toBe('parked/');
   });
+
+  it('matches folder names whatever their case, and keeps the real case in the marker', () => {
+    const repo = repoWith({ 'api/Deferred/checkout.json': POSTMAN });
+    const scan = scanUnits(repo);
+    expect(scan.units.map((u: { marker: string }) => u.marker)).toEqual([
+      'Deferred/',
+    ]);
+  });
+
+  it('skips a candidate over 5 MB without parsing it, and counts it', () => {
+    const big = `{"info":{"_postman_id":"x"},"pad":"${'x'.repeat(5 * 1024 * 1024)}"}`;
+    const repo = repoWith({ 'api/deferred/big.json': big });
+    const scan = scanUnits(repo);
+    expect(scan.units).toEqual([]);
+    expect(scan.oversize).toEqual(['api/deferred/big.json']);
+  });
+});
+
+describe('unitOf: review fixes', () => {
+  const BOM = '\u{FEFF}';
+
+  it('a BOM-prefixed Postman collection is still a collection', () => {
+    expect(unitOf('a/c.json', BOM + POSTMAN)).toEqual({
+      unit: 'collection',
+      name: 'Checkout API',
+    });
+  });
+
+  it('a BOM-prefixed Maestro flow is still a flow', () => {
+    expect(unitOf('f/login.yaml', BOM + MAESTRO)).toEqual({
+      unit: 'flow',
+      name: 'Login flow',
+    });
+  });
+
+  it('a quoted name keeps a # inside its quotes', () => {
+    expect(unitOf('f/x.yaml', 'appId: a\nname: "Login #2"\n')?.name).toBe(
+      'Login #2',
+    );
+    expect(unitOf('f/x.yaml', "appId: a\nname: 'Cart #3' # note\n")?.name).toBe(
+      'Cart #3',
+    );
+  });
+
+  it('an unquoted name drops a trailing # comment', () => {
+    expect(unitOf('f/x.yaml', 'appId: a\nname: Login # the flow\n')?.name).toBe(
+      'Login',
+    );
+  });
 });

@@ -48,12 +48,16 @@ function postmanName(raw) {
   return { name: text(info.name) };
 }
 
-/** A top-level scalar `key:` of a YAML document, unquoted, comment dropped. */
+/**
+ * A top-level scalar `key:` of a YAML document. A fully quoted value is
+ * unquoted first, so `"Login #2"` keeps its `#`; only an unquoted value loses
+ * a trailing ` # comment`.
+ */
 function topLevel(doc, key) {
   const m = new RegExp(`^${key}[ \\t]*:(.*)$`, 'm').exec(doc);
   if (!m) return null;
-  const value = m[1].replace(/\s+#.*$/, '').trim();
-  return value.replace(/^(['"])(.*)\1$/, '$2');
+  const quoted = /^\s*(['"])(.*?)\1\s*(?:#.*)?$/.exec(m[1]);
+  return quoted ? quoted[2] : m[1].replace(/\s+#.*$/, '').trim();
 }
 
 /** A Maestro flow's name, or null when `raw` has no top-level `appId`. */
@@ -68,7 +72,9 @@ function maestroName(raw) {
  * `{unit, name}` when `raw` (the text of `rel`) is a Postman collection or a
  * Maestro flow, else null. The name is the suite's own, or the file's.
  */
-export function unitOf(rel, raw) {
+export function unitOf(rel, text) {
+  // An editor's byte-order mark would hide `{` and `appId:` from the sniff.
+  const raw = text.replace(/^\u{FEFF}/u, '');
   const kind = JSON_EXT.test(rel)
     ? ['collection', postmanName]
     : YAML_EXT.test(rel)
@@ -79,15 +85,30 @@ export function unitOf(rel, raw) {
   return { unit: kind[0], name: found.name || fileName(rel) };
 }
 
-/** The first directory of `rel` named as a quarantine folder, or null. */
+/**
+ * The first directory of `rel` named as a quarantine folder, or null. Case is
+ * folded (`Deferred/` matches `deferred`); the segment comes back as written.
+ */
 function quarantineFolder(rel, dirs) {
+  const wanted = dirs.map((d) => d.toLowerCase());
   return (
     rel
       .split('/')
       .slice(0, -1)
-      .find((seg) => dirs.includes(seg)) ?? null
+      .find((seg) => wanted.includes(seg.toLowerCase())) ?? null
   );
 }
+
+/** Past this a file is skipped unread: no real collection or flow is so big. */
+const MAX_BYTES = 5 * 1024 * 1024;
+
+const sizeOf = (abs) => {
+  try {
+    return fs.statSync(abs).size;
+  } catch {
+    return 0; // unreadable: readText says so next
+  }
+};
 
 /** A file's text, or null: unreadable is skipped, not fatal. */
 export const readText = (abs) => {
@@ -100,19 +121,25 @@ export const readText = (abs) => {
 
 /**
  * Every unit parked under a quarantine folder in `repo`, as a skip-shaped
- * `{file, test, unit, marker}` whose `marker` names the folder.
+ * `{file, test, unit, marker}` whose `marker` names the folder. `oversize`
+ * lists the candidates skipped unread for size, so none vanishes silently.
  */
 export function scanUnits(repo, dirs = DEFAULT_QUARANTINE_DIRS) {
   const keep = (rel) =>
     (JSON_EXT.test(rel) || YAML_EXT.test(rel)) &&
     quarantineFolder(rel, dirs) !== null;
   const units = [];
+  const oversize = [];
   for (const [rel, abs] of repoFiles(repo, keep)) {
+    if (sizeOf(abs) > MAX_BYTES) {
+      oversize.push(rel);
+      continue;
+    }
     const raw = readText(abs);
     const found = raw === null ? null : unitOf(rel, raw);
     if (!found) continue;
     const marker = `${quarantineFolder(rel, dirs)}/`;
     units.push({ file: rel, test: found.name, unit: found.unit, marker });
   }
-  return { units };
+  return { units, oversize };
 }
