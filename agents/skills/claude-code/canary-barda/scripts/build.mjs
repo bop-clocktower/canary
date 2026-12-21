@@ -10,7 +10,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { page, pickerPage } from './page.mjs';
+import {
+  page,
+  pickerPage,
+  REVIEW_SLUG,
+  reviewLink,
+  reviewPage,
+} from './page.mjs';
 
 const KIT_DIR = fileURLToPath(
   new URL('../../../lib/site-kit/', import.meta.url),
@@ -43,8 +49,22 @@ const countFiles = (dir) =>
     .readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((d) => d.isFile()).length;
 
-/** What writeDir puts in a directory. */
-const pageFiles = (dataName) => ['index.html', 'kit', dataName];
+/** What writeDir puts in a directory, and writeReview beside it. */
+const pageFiles = (dataName, caseReview) => [
+  'index.html',
+  'kit',
+  dataName,
+  ...(caseReview ? [REVIEW_SLUG] : []),
+];
+
+/** case-review/index.html; it uses the kit already at out/kit/ (#1884). */
+function writeReview(out) {
+  fs.mkdirSync(path.join(out, REVIEW_SLUG));
+  fs.writeFileSync(path.join(out, REVIEW_SLUG, 'index.html'), reviewPage());
+}
+
+/** The link to the review page from `up` above a page, or none. */
+const linkFrom = (caseReview, up) => (caseReview ? reviewLink(up) : '');
 
 /** One page: index.html, its data file and its own copy of the kit. */
 function writeDir(dir, dataName, data, html) {
@@ -75,20 +95,39 @@ function build(out, names, write) {
 }
 
 /**
- * Writes index.html, site.json and kit/ into `out`; returns the file count.
- * On failure it removes what it wrote before rethrowing, so a retry is not
- * refused over barda's own half-built output (review S1).
+ * Writes index.html, site.json and kit/ into `out`, and case-review/ when
+ * asked; returns the file count. On failure it removes what it wrote before
+ * rethrowing, so a retry is not refused over barda's own half-built output
+ * (review S1).
  */
-export const buildSite = (doc, out, { title }) =>
-  build(out, pageFiles('site.json'), () => writeSite(doc, out, { title }));
+export const buildSite = (doc, out, { title, caseReview = false }) =>
+  build(out, pageFiles('site.json', caseReview), () => {
+    writeSite(doc, out, { title, review: linkFrom(caseReview, '') });
+    if (caseReview) writeReview(out);
+  });
 
 /**
  * Writes the picker, sites.json and one complete site per entry of `sites`
- * (readSites) into `out`; returns the file count. Cleans up like buildSite.
+ * (readSites) into `out`, and one review page at the top when asked; returns
+ * the file count. Cleans up like buildSite.
  */
-export const buildSites = ({ sites, index }, out, { title }) =>
-  build(out, [...pageFiles('sites.json'), ...sites.map((s) => s.slug)], () => {
-    writeDir(out, 'sites.json', index, pickerPage({ title }));
-    for (const { slug, title: name, doc } of sites)
-      writeSite(doc, path.join(out, slug), { title: name, inPicker: true });
-  });
+export const buildSites = (
+  { sites, index },
+  out,
+  { title, caseReview = false },
+) =>
+  build(
+    out,
+    [...pageFiles('sites.json', caseReview), ...sites.map((s) => s.slug)],
+    () => {
+      const review = linkFrom(caseReview, '');
+      writeDir(out, 'sites.json', index, pickerPage({ title, review }));
+      for (const { slug, title: name, doc } of sites)
+        writeSite(doc, path.join(out, slug), {
+          title: name,
+          inPicker: true,
+          review: linkFrom(caseReview, '../'),
+        });
+      if (caseReview) writeReview(out);
+    },
+  );

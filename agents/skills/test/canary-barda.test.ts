@@ -333,6 +333,11 @@ describe('canary-barda cli', () => {
 // by that build and are kept out of the formatter (.prettierignore).
 const GOLDEN = new URL('./fixtures/barda-golden/', import.meta.url).pathname;
 
+const countFilesIn = (dir: string) =>
+  fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((d) => d.isFile()).length;
+
 /** Every file under `dir` outside a kit/ directory, sorted. */
 const outsideKit = (dir: string) =>
   fs
@@ -353,7 +358,7 @@ function goldenBuild(kind: 'feed' | 'sites', extra: string[] = []) {
       : write([{ slug: 'demo', title: 'Demo shop', feed }]);
   const r = run([`--${kind}`, source, '--out', out, ...extra]);
   expect(r.code, r.stderr).toBe(0);
-  return out;
+  return { out, stdout: r.stdout };
 }
 
 describe('canary-barda pages without --case-review (criterion 17)', () => {
@@ -364,7 +369,7 @@ describe('canary-barda pages without --case-review (criterion 17)', () => {
       ['demo/index.html', 'demo/site.json', 'index.html', 'sites.json'],
     ],
   ] as const)('a --%s build writes the pages main wrote', (kind, files) => {
-    const out = goldenBuild(kind);
+    const { out } = goldenBuild(kind);
     expect(outsideKit(out)).toEqual(files);
     const pages = files.filter((f) => f.endsWith('index.html'));
     for (const f of pages)
@@ -372,5 +377,59 @@ describe('canary-barda pages without --case-review (criterion 17)', () => {
         fs.readFileSync(path.join(GOLDEN, kind, f), 'utf8'),
       );
     expect(outsideKit(path.join(GOLDEN, kind))).toEqual(pages);
+  });
+});
+
+describe('canary-barda --case-review (#1884 phase 3)', () => {
+  const read = (out: string, f: string) =>
+    fs.readFileSync(path.join(out, f), 'utf8');
+
+  it('adds the review page and a link from the top page', () => {
+    const plain = goldenBuild('feed');
+    const { out, stdout } = goldenBuild('feed', ['--case-review']);
+    expect(outsideKit(out)).toEqual([
+      'case-review/index.html',
+      'index.html',
+      'site.json',
+    ]);
+    expect(read(out, 'case-review/index.html')).toBe(reviewPage());
+    expect(read(out, 'index.html')).toBe(
+      read(plain.out, 'index.html').replace(
+        '<span>Canary</span>',
+        `<span>Canary</span>${reviewLink()}`,
+      ),
+    );
+    expect(countFilesIn(out)).toBe(countFilesIn(plain.out) + 1);
+    expect(stdout).toMatch(/2 run\(s\), a review page$/);
+  });
+
+  it('with --sites, adds one review page and links it from every page', () => {
+    const { out, stdout } = goldenBuild('sites', ['--case-review']);
+    expect(outsideKit(out)).toEqual([
+      'case-review/index.html',
+      'demo/index.html',
+      'demo/site.json',
+      'index.html',
+      'sites.json',
+    ]);
+    expect(read(out, 'index.html')).toContain(
+      '<a href="case-review/">Review cases</a>',
+    );
+    expect(read(out, 'demo/index.html')).toContain(
+      '<a href="../">All sites</a></nav>\n        <nav><a href="../case-review/">Review cases</a>',
+    );
+    expect(fs.existsSync(path.join(out, 'case-review', 'kit'))).toBe(false);
+    expect(stdout).toMatch(/1 site\(s\): demo, a review page$/);
+  });
+
+  it('leaves an empty out dir empty when a build with it fails', () => {
+    const empty = tmp();
+    expect(() =>
+      buildSite(siteFeed(), empty, {
+        title: null as unknown as string,
+        caseReview: true,
+      }),
+    ).toThrow();
+    expect(fs.readdirSync(empty)).toEqual([]);
   });
 });
