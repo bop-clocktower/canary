@@ -187,6 +187,33 @@ describe('scanUnits: where a unit is quarantined', () => {
   });
 });
 
+describe('unitOf: the Postman schema is matched by host, not substring', () => {
+  const withSchema = (schema: string, extra = {}) =>
+    JSON.stringify({ info: { name: 'C', schema, ...extra } });
+
+  it('accepts the real schema URL', () => {
+    const real =
+      'https://schema.getpostman.com/json/collection/v2.1.0/collection.json';
+    expect(unitOf('a/c.json', withSchema(real))?.unit).toBe('collection');
+  });
+
+  it.each([
+    'https://evil.example/?getpostman.com',
+    'https://getpostman.com.evil.example/',
+    'ftp://schema.getpostman.com/x',
+    'getpostman.com is not a URL',
+  ])('rejects %s without _postman_id', (schema) => {
+    expect(unitOf('a/c.json', withSchema(schema))).toBeNull();
+  });
+
+  it('still accepts any schema when _postman_id is present', () => {
+    const doc = withSchema('https://evil.example/?getpostman.com', {
+      _postman_id: 'x',
+    });
+    expect(unitOf('a/c.json', doc)?.unit).toBe('collection');
+  });
+});
+
 describe('unitOf: review fixes', () => {
   const BOM = '\u{FEFF}';
 

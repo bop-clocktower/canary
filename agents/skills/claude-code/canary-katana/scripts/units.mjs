@@ -42,10 +42,22 @@ function postmanName(raw) {
   const doc = parseJson(raw);
   const info = isRecord(doc) && isRecord(doc.info) ? doc.info : null;
   if (!info) return null;
-  const schema = typeof info.schema === 'string' ? info.schema : '';
-  if (!schema.includes('getpostman.com') && !('_postman_id' in info))
-    return null;
+  if (!postmanSchema(info.schema) && !('_postman_id' in info)) return null;
   return { name: text(info.name) };
+}
+
+/** `schema` is an http(s) URL on getpostman.com or a subdomain of it. */
+function postmanSchema(schema) {
+  try {
+    const url = new URL(String(schema ?? ''));
+    const host = url.hostname;
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
+      (host === 'getpostman.com' || host.endsWith('.getpostman.com'))
+    );
+  } catch {
+    return false; // not a URL
+  }
 }
 
 /**
