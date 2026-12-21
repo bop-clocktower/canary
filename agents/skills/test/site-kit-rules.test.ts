@@ -47,6 +47,48 @@ describe('site-kit source rules', () => {
     }
   });
 
+  // The review page (#1884, spec "Privacy and safety"): nothing a person
+  // writes or opens may become HTML, leave the page or be kept by it. The
+  // page's policy refuses requests too; this keeps the code from trying.
+  const review = files('.js').filter((f) => f.file.startsWith('case-review'));
+  const FORBIDDEN =
+    /\b(?:innerHTML|outerHTML|insertAdjacentHTML|document\.write|fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|document\.cookie)\b/;
+
+  it('finds every review page file', () => {
+    expect(review.map((f) => f.file).sort()).toEqual(
+      expect.arrayContaining([
+        'case-review-page.js',
+        join('case-review', 'notes.js'),
+      ]),
+    );
+    // Six page files beside case-review/, and its seven rule files.
+    expect(review).toHaveLength(13);
+  });
+
+  it.each(review)(
+    '$file writes no HTML, sends nothing and keeps nothing',
+    ({ text }) => {
+      expect(code(text)).not.toMatch(FORBIDDEN);
+    },
+  );
+
+  it('the forbidden list catches what it names', () => {
+    for (const bad of [
+      'node.innerHTML = x;',
+      "fetch('/x');",
+      'navigator.sendBeacon(u);',
+      'localStorage.setItem(k, v);',
+      'document.cookie = c;',
+    ])
+      expect(bad).toMatch(FORBIDDEN);
+    expect('node.textContent = x;').not.toMatch(FORBIDDEN);
+  });
+
+  it('wraps case text anywhere, so a long title cannot widen the page', () => {
+    const css = readFileSync(join(KIT, 'page.css'), 'utf8');
+    expect(css).toMatch(/#case-review[^{]*\{[^}]*overflow-wrap:\s*anywhere/);
+  });
+
   it('defines DARK_AFTER_DAYS exactly once, in model.js', () => {
     const hits = files('.js').filter(({ text }) =>
       /DARK_AFTER_DAYS\s*=/.test(text),
