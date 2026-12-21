@@ -89,7 +89,8 @@ function quarantineFolder(rel, dirs) {
   );
 }
 
-const readText = (abs) => {
+/** A file's text, or null: unreadable is skipped, not fatal. */
+export const readText = (abs) => {
   try {
     return fs.readFileSync(abs, 'utf8');
   } catch {

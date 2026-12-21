@@ -13,19 +13,21 @@
 // an environment gate (#1638's `env-gated`). Triple-quoted bodies are fixture
 // text, not markers.
 
-import fs from 'node:fs';
-
 import { PY_SKIP_DEC } from './diffscan.mjs';
 import { jsSkips } from './jsskips.mjs';
 import { repoTestFiles } from './testindex.mjs';
+import { DEFAULT_QUARANTINE_DIRS, readText, scanUnits } from './units.mjs';
+
+export { DEFAULT_QUARANTINE_DIRS };
 
 const JS_EXT = /\.(?:[cm]?[jt]sx?)$/;
 const PY_EXT = /\.py$/;
 
 /**
  * @typedef {{file: string, line: number, test: string, marker: string}} Skip
+ * @typedef {{file: string, test: string, unit: string, marker: string}} Unit
  * @typedef {{files: number, skips: Skip[], focused: Skip[], exempt: number,
- *            unmatched: string[]}} Scan
+ *            units: Unit[], unmatched: string[]}} Scan
  */
 
 /**
@@ -78,14 +80,6 @@ function pySkips(file, text) {
   return { skips: state.skips, focused: [], exempt: state.exempt };
 }
 
-const readText = (abs) => {
-  try {
-    return fs.readFileSync(abs, 'utf8');
-  } catch {
-    return null; // unreadable is skipped, as testindex does (#395)
-  }
-};
-
 /** `p` as a repo-relative posix prefix; '' selects everything. */
 const normPath = (p) =>
   p
@@ -109,14 +103,15 @@ function addFound(scan, found) {
 }
 
 /**
- * Every skip marker in `repo`'s test files, optionally narrowed to `paths`
- * (repo-relative files or directories). `files` is the denominator: how many
- * test files were actually read. `unmatched` names each path that selected
- * no readable test file: a typo must abstain, never narrow the run to green.
+ * Every skip marker in `repo`'s test files, and every suite parked under one of
+ * `dirs` (units.mjs, #1323), optionally narrowed to `paths` (repo-relative
+ * files or directories). `files` and `units.length` are the denominator: what
+ * was actually read. `unmatched` names each path that selected neither: a typo
+ * must abstain, never narrow the run to green.
  * @returns {Scan}
  */
-export function scanSkips(repo, paths = []) {
-  const scan = { files: 0, skips: [], focused: [], exempt: 0, unmatched: [] };
+export function scanSkips(repo, paths = [], dirs = DEFAULT_QUARANTINE_DIRS) {
+  const scan = { files: 0, skips: [], focused: [], exempt: 0, units: [] };
   const hits = new Set();
   for (const [rel, abs] of repoTestFiles(repo)) {
     const lang = PY_EXT.test(rel) ? pySkips : JS_EXT.test(rel) ? jsSkips : null;
@@ -125,6 +120,11 @@ export function scanSkips(repo, paths = []) {
     if (text === null) continue;
     by.forEach((p) => hits.add(p));
     addFound(scan, lang(rel, text));
+  }
+  for (const unit of scanUnits(repo, dirs).units) {
+    const by = selectors(unit.file, paths);
+    by.forEach((p) => hits.add(p));
+    if (by.length) scan.units.push(unit);
   }
   scan.unmatched = paths.filter((p) => !hits.has(p));
   return scan;
