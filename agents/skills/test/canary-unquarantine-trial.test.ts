@@ -1501,6 +1501,27 @@ describe('verdict --apply acts only on what the default branch vouches for', () 
       expectRefused(t, /move it out of the quarantine folder/);
     });
 
+    it('a forged manifest that leaves `unit` out cannot drop a unit row: the trusted copy decides (#1323)', () => {
+      // verdict's refuseUnit reads the manifest, so a manifest with no `unit`
+      // gets past it. withTrustedTargets reads the default branch's row.
+      const t = settle(ALL_PASS, {
+        change: (m) => {
+          for (const lift of m.lifts)
+            for (const row of lift.ledgerRows ?? []) delete row.unit;
+        },
+        after: (s) =>
+          onMain(s.repo, (entries) =>
+            entries.map((e) =>
+              e.test === CARD ? { ...e, unit: 'collection' } : e,
+            ),
+          ),
+      });
+      expectRefused(
+        t,
+        /is a parked collection on the default branch's ledger: move it out of the quarantine folder/,
+      );
+    });
+
     it('a default branch gh cannot name is refused', () => {
       const t = settle(ALL_PASS, {
         after: (_s, h) => {
