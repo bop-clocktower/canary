@@ -20,10 +20,8 @@ import {
   latestPerKey,
   withAbstentions,
 } from '../claude-code/canary-starling/scripts/assess.mjs';
-import {
-  composeFeed,
-  parseConfig,
-} from '../claude-code/canary-starling/scripts/feed.mjs';
+import { parseConfig } from '../claude-code/canary-starling/scripts/config.mjs';
+import { composeFeed } from '../claude-code/canary-starling/scripts/feed.mjs';
 import { main as starlingMain } from '../claude-code/canary-starling/scripts/cli.mjs';
 import { validateDocument } from '../lib/contracts/validate.mjs';
 
@@ -90,6 +88,21 @@ describe('historyToRun (assumption C)', () => {
     const out = historyToRun(historyRow(over), SCOPE);
     expect(out.run).toBeNull();
     expect(out.skipped).toMatch(/r1/);
+  });
+
+  // #1151: a suite whose setup throws fails in 0 ms. Leaving it out would show
+  // the last good run as the latest.
+  it('keeps a failed run that took no time', () => {
+    const { run } = historyToRun(
+      historyRow({
+        duration_ms: 0,
+        tests: [{ test_name: 'a', test_file: 'a.ts', status: 'failed' }],
+        ...{ total: 1, passed: 0, failed: 1, flaky: 0, skipped: 0 },
+      }),
+      SCOPE,
+    );
+    expect(run!.run.status).toBe('failed');
+    expect(validateDocument(run, { layer: 'run' }).errors).toEqual([]);
   });
 
   it.each(['2026-13-40T00:00:00Z', '2026-10-06T25:00:00Z'])(
@@ -346,6 +359,7 @@ describe('registerRows (fork C)', () => {
         commit: 'abc1234',
         cause: null,
         issue: null,
+        expires_on: null,
       },
     ]);
   });
@@ -553,7 +567,7 @@ describe('withAbstentions (D4)', () => {
 
 describe('loadConfig and composeFeed', () => {
   it('reads scope and declared suites; refuses a config without a full scope', () => {
-    expect(parseConfig({ scope: SCOPE, suites: ['ts-engine'] })).toEqual({
+    expect(parseConfig({ scope: SCOPE, suites: ['ts-engine'] })).toMatchObject({
       scope: SCOPE,
       suites: [{ scope: SCOPE, suite: 'ts-engine' }],
     });
@@ -752,6 +766,54 @@ describe('canary-starling (end to end)', () => {
     expect(site.runs).toHaveLength(3);
     expect(site.scopes).toEqual([SCOPE, { id: 'web', env: 'prod' }]);
     expect(site.suites).toEqual([{ scope: SCOPE, suite: 'ts-engine' }]);
+  });
+
+  it('carries the declared lists, history tags and a readable expiry; names the unreadable one', () => {
+    const tests = [
+      {
+        test_name: 'a',
+        test_file: 'test/a.test.ts',
+        status: 'passed',
+        tags: ['@case:ABC-1'],
+      },
+    ];
+    const entry = (test: string, expiry: string) => ({
+      test,
+      file: 'test/a.test.ts',
+      kind: 'skipped',
+      commit: 'abc1234',
+      date: '2026-10-01T12:00:00Z',
+      reason: 'chore: skip',
+      expiry,
+    });
+    const dir = fixture({
+      'canary-site.config.json': {
+        scope: SCOPE,
+        suites: [{ suite: 'ts-engine', level: 'unit' }],
+        featureMap: { 'test/**': ['engine'] },
+        tagGroups: [{ prefix: 'case', label: 'Manual cases' }],
+      },
+      'history-v2.jsonl': [historyRow({ tests })],
+      'ledger.json': {
+        schema_version: 2,
+        entries: [entry('a', '2026-12-31'), entry('b', 'soon')],
+      },
+    });
+    const res = capture(() => starlingMain(argv(dir)));
+    expect(res.code).toBe(0);
+    expect(res.stderr).toContain(':: b: expiry "soon" is not a real');
+    const site = JSON.parse(readFileSync(join(dir, 'site.json'), 'utf8'));
+    expect(site.runs[0].results[0]).toMatchObject({
+      tags: ['case:ABC-1'],
+      features: ['engine'],
+    });
+    expect(site.register.map((r: any) => r.expires_on)).toEqual([
+      '2026-12-31',
+      null,
+    ]);
+    expect(site.tag_groups).toEqual([
+      { prefix: 'case', label: 'Manual cases' },
+    ]);
   });
 
   // composeFeed's own refusal is unit-tested in Task 16; this is the CLI's

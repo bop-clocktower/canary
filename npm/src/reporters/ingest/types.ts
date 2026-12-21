@@ -17,6 +17,12 @@ export interface ResultEntry {
   area?: string;
   /** Dashboard feature slugs; absent = the suite said nothing (see `resolveFeatures`). */
   features?: string[];
+  /**
+   * Notes sent as TestTracker `annotations`: a `description` from Playwright
+   * (#1151), or `counts` from a rolled-up JUnit testcase (#1864). Absent = none
+   * sent.
+   */
+  annotations?: { type: string; description: string }[];
 }
 
 /** One test the run collected, whether or not it ran (the suite's denominator). */

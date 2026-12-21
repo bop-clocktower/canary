@@ -1,0 +1,9 @@
+{
+  "scope": { "id": "canary", "env": "ci" },
+  "suites": [
+    { "suite": "ts-engine", "level": "unit" },
+    { "suite": "skills", "level": "unit" },
+    { "suite": "reporter", "level": "unit" },
+    { "suite": "skills-e2e", "level": "e2e" }
+  ]
+}

@@ -7,22 +7,8 @@
 // as the panel it summarizes: "—" plus the reason, never a 0 nothing measured.
 
 import { CanaryPanel, el } from '../panel.js';
-import { ABSENT, logicalRuns, rateProblem, registerUnread } from '../model.js';
-import { stateOf, suitesPassing, suiteRows } from './pipeline-health.js';
-
-/** Suite keys to count: declared ones plus any that reported anyway. */
-const suiteKeys = (doc, bySuite) => [...suiteRows(doc, bySuite).keys()];
-
-/**
- * A suite's latest run counts toward failed tests only when it is recent,
- * dated, complete and actually counted tests: the runs pipeline health calls
- * passing or failing. Anything else measured nothing usable, so summing it in
- * would turn "not measured" into a 0.
- */
-function measured(run, now) {
-  if (!run || rateProblem(run)) return false;
-  return ['passing', 'failing'].includes(stateOf(run, now).state);
-}
+import { ABSENT, rateProblem, registerUnread } from '../model.js';
+import { notCounted, stateOf, suitesOf, suitesPassing } from '../suites.js';
 
 /** Why a suite's latest run is left out of failed tests, in a few words. */
 function leftOut(run, now) {
@@ -32,15 +18,20 @@ function leftOut(run, now) {
   return stateOf(run, now).state;
 }
 
-function failed(doc, bySuite, now) {
-  const latest = suiteKeys(doc, bySuite).map((k) => bySuite.get(k)?.[0]);
-  const runs = latest.filter((r) => measured(r, now));
+/**
+ * Only a run that says something about its suite today is summed: counting
+ * the rest would turn "not measured" into a 0.
+ */
+function failed(doc, now) {
+  const suites = suitesOf(doc);
+  const counts = (s) => notCounted(s, now) === null;
+  const runs = suites.filter(counts).map((s) => s.latest);
   const reasons = new Map();
-  for (const r of latest.filter((r) => !measured(r, now))) {
-    const why = leftOut(r, now);
+  for (const s of suites.filter((s) => !counts(s))) {
+    const why = leftOut(s.latest, now);
     reasons.set(why, (reasons.get(why) ?? 0) + 1);
   }
-  const left = latest.length - runs.length;
+  const left = suites.length - runs.length;
   const detail = [...reasons].map(([why, n]) => `${n} ${why}`).join(', ');
   const why = left
     ? `${left} suite(s) not counted in failed tests (${detail}).`
@@ -94,11 +85,10 @@ export class Summary extends CanaryPanel {
         nodes: [],
         abstentions: ['No runs in the feed, so there is nothing to sum up.'],
       };
-    const bySuite = logicalRuns(doc.runs);
     const now = this.now();
     const found = {
-      suites: suitesPassing(doc, bySuite, now),
-      failed: failed(doc, bySuite, now),
+      suites: suitesPassing(doc, now),
+      failed: failed(doc, now),
       flaky: flaky(doc),
       register: register(doc),
     };

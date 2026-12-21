@@ -3,8 +3,8 @@ name: canary-barda
 description:
   QA site builder. Turns a validated canary.site/1 feed (from canary-starling)
   into a self-contained static site — index.html, site.json and the site kit's
-  seven panels — that runs under a strict `script-src 'self'` CSP. An invalid
-  feed builds nothing; a feed with zero runs still builds but reports ABSTAINED.
+  panels — that runs under a strict `script-src 'self'` CSP. An invalid feed
+  builds nothing; a feed with zero runs still builds but reports ABSTAINED.
   Writes only, never deploys.
 cli: scripts/cli.mjs
 requires: [node>=20]
@@ -12,11 +12,22 @@ requires: [node>=20]
 
 # Canary Barda
 
-`canary-starling` writes the feed; `canary-barda` turns it into a page. The page
-shows seven panels — a summary row of counts, pipeline health, pass rate,
-failures by area, flaky tests, pillars, and the skipped/removed register — and
-every one of them says what it could not show instead of rendering an empty "all
-clear".
+`canary-starling` writes the feed; `canary-barda` turns it into a page. The
+panels follow a reader's questions:
+
+| Question                            | Panels                                                |
+| ----------------------------------- | ----------------------------------------------------- |
+| What needs attention?               | needs attention, summary                              |
+| What is tested?                     | features tested by level, tests by tag                |
+| Are the suites healthy?             | pipeline health, pass rate, failures by area, pillars |
+| What is unreliable or switched off? | flaky tests, skipped and removed tests                |
+| What does this project report?      | the reporting standard                                |
+
+Every panel says what it could not show instead of rendering an empty "all
+clear". A suite whose latest run is dark, cancelled or missing shards adds
+nothing to the feature and tag counts, and is named. "Tests by tag" is on the
+page only when the project configures `tagGroups`. Lists show ten rows, then a
+control with the full count.
 
 ## What this is not
 
@@ -37,24 +48,44 @@ canary skills run canary-barda -- \
 canary skills run canary-barda -- --help
 ```
 
-| Flag       | Default   | Meaning                                      |
-| ---------- | --------- | -------------------------------------------- |
-| `--feed`   | required  | a `canary.site/1` feed; validated before use |
-| `--out`    | required  | a new or empty directory to build into       |
-| `--title`  | `QA site` | page title and heading                       |
-| `--strict` | off       | exit 3 when the feed carries zero runs       |
+| Flag       | Default                | Meaning                                                 |
+| ---------- | ---------------------- | ------------------------------------------------------- |
+| `--feed`   | this or `--sites`      | a `canary.site/1` feed; validated before use            |
+| `--sites`  | this or `--feed`       | a JSON list of sites; builds a picker and one site each |
+| `--out`    | required               | a new or empty directory to build into                  |
+| `--title`  | `QA site` / `QA sites` | page title and heading                                  |
+| `--strict` | off                    | exit 3 when a feed carries zero runs                    |
 
 ## Output
 
 ```text
 site-out/
-  index.html      seven panels, no inline script or style
+  index.html      every panel, no inline script or style
   site.json       the feed, as validated
-  kit/            canary-site.js, model.js, panel.js, panels/, tokens.css, page.css, mark.svg
+  kit/            canary-site.js, panels/ and the modules they share, tokens.css, page.css, mark.png, fonts/
 ```
 
 Serve the directory from any static host. `index.html` declares the feed with
 `<meta name="canary-feed" content="site.json">`; `kit/canary-site.js` loads it.
+
+### Several sites
+
+```json
+[
+  { "slug": "shop", "title": "Shop", "feed": "shop.site.json" },
+  { "slug": "demo", "title": "Demo shop", "feed": "demo.site.json" }
+]
+```
+
+`--sites` writes a picker (`index.html`, `sites.json`, `kit/`) and a complete
+site in each `<slug>/`. A slug is lowercase letters, digits and hyphens, unique,
+and not `kit`; a feed path is relative to the list. The picker has a card per
+site (suites passing, last run, what was not measured) and the reporting
+standard with one column per site. One invalid feed builds nothing, and the
+error names it.
+
+A feed with `sample: true` puts a "Sample data" banner on its page and a label
+on its card. The feed carries the flag, so a copy keeps it.
 
 ## Honest degradation
 

@@ -68,6 +68,7 @@ jobs:
           node scripts/schedule-staleness.mjs \
             --repo "$GITHUB_REPOSITORY" --max-age-days 8 \
             harness-architecture.yml arch-snapshot.yml guardian-precision.yml \
+            site-deploy.yml \
             > report.txt 2>&1
           code=$?
           set -e

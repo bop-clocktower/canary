@@ -3,18 +3,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { define, loadFeed } from '../lib/site-kit/canary-site.js';
+import { PANEL_TAGS } from '../claude-code/canary-barda/scripts/page.mjs';
+import { define, loadFeed, PANELS } from '../lib/site-kit/canary-site.js';
 import { live } from './site-kit-helpers.js';
 
-const TAGS = [
-  'canary-summary',
-  'canary-pipeline-health',
-  'canary-pass-rate',
-  'canary-failures-by-area',
-  'canary-flaky',
-  'canary-pillars',
-  'canary-register',
-];
+const TAGS = Object.keys(PANELS);
 // Under happy-dom, new URL(rel, import.meta.url) resolves to http://localhost,
 // which readFileSync refuses; build a file path instead.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -32,9 +25,13 @@ beforeEach(() => {
 });
 
 describe('canary-site.js (#1151 phase 3)', () => {
-  it('registers the seven panels, and registering twice is harmless', () => {
+  it('registers every panel, and registering twice is harmless', () => {
     expect(() => define()).not.toThrow();
     for (const t of TAGS) expect(customElements.get(t)).toBeDefined();
+  });
+
+  it('registers exactly the panels canary-barda places, in page order', () => {
+    expect(TAGS).toEqual(PANEL_TAGS);
   });
 
   it('loads the declared feed into every panel', async () => {

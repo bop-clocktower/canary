@@ -14,7 +14,115 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Changed
+
+- **Dinah is now painted art, and the brand assets are cut from it.** The seven
+  moods, the skill and character icons (Guardian, Cassandra, Blackhawk, Katana
+  and more) and the README and roster banners come from approved painted masters
+  in `docs/branding/source/`. The new `scripts/brand-assets.mjs` cuts each tile
+  out with transparent corners and resizes it; it replaces the vector generator
+  `scripts/brand-mascot.mjs`, which is removed with its SVGs. The QA site's
+  `kit/mark.svg` is now `kit/mark.png`, a head crop that stays readable at 16
+  px, as is the favicon. A new Working colour (`#4CC9DD`) marks the dashing and
+  locked-on rings. The README opens with a banner whose text is set in the brand
+  fonts, and `docs/assets/social-preview.jpg` is ready for the repo's social
+  image. Emoji names are unchanged.
+
+- **The brand pages match the new kit.** `brand-system.html`,
+  `slide-template.html` and the three announcement banners are redesigned around
+  Dinah, the new palette and the bundled fonts, and load nothing from the
+  network. The deck drops claims nobody could check (a "10x" figure, a `pip`
+  install) and uses real commands. A new `banner-template.html` makes the
+  banners, so editing one no longer means redrawing it.
+- **Canary has a mascot, Dinah, and a refreshed brand kit.** Dinah is a masked
+  canary with seven moods that match what a run is doing (watching, all clear,
+  cry, uh oh, dashing, locked on, napping), drawn by one generator,
+  `scripts/brand-mascot.mjs`. **The QA site built by canary-barda looks
+  different:** Dinah replaces the old mark in the header, the colours follow the
+  new palette (light-theme text shades all at least 4.5:1), and Montserrat and
+  Inter are bundled in the site kit, so a built site holds five more files. The
+  Slack emoji keep their names; `:canary-running:` is now a still PNG instead of
+  a GIF, and `:canary-locked-on:` is new. The CLI version banner uses the new
+  palette. `docs/assets/icon-dark.svg` and `icon-outline.svg` are removed.
+
 ### Added
+
+- **`canary-test-cli/case-review`: advice on manual test cases (#1884).**
+  `reviewCases(cases)` notes missing steps, a missing or filler expected result
+  ("works", or one that only says "Save is clicked"), repeated cases and shared
+  titles. It never scores or blocks, and it does not look for reworded
+  duplicates. The page that uses it comes later.
+
+- **The ingest reporter sends plain-words test descriptions, and says what a
+  suite reports (#1151).** A Playwright
+  `{ type: 'description', description: '…' }` annotation is sent as one
+  `annotations` entry: redacted, one line, at most 500 characters. **A suite
+  that already uses that annotation starts sending it.** Every run that is
+  pushed or writes a run file also logs one line giving the level, how many
+  tests carry features and descriptions, and whether the full test list was
+  sent; `canary testtracker push` prints it too. The line never changes the exit
+  code, and a suite that uses none of this sends the same request as before.
+
+- **`canary.run/1` and `canary.site/1` gain optional fields (#1151).** A run can
+  carry `level`, `features` and `description`, and the reporter's run file now
+  does. A site feed can declare suite levels, features, tag groups, reporting
+  items that do not apply, sample data, and a quarantine's `expires_on`. Absent
+  means "not reported", so a document that never used these names stays valid
+  (ADR 0052).
+
+- **`canary-starling` fills those fields (#1151).** `canary-site.config.json`
+  takes suite levels, `features`, `featureMap`, `tagGroups` and `notApplicable`,
+  all optional. `featureMap` never overrides what a suite says about its own
+  tests. Tags recorded in the history store now reach the feed instead of being
+  dropped, and a quarantine's `expiry` becomes `expires_on`; one that is not a
+  real date is kept with no expiry and named on stderr.
+
+- **The QA site says what a project reports (#1151).** A new
+  `<canary-reporting>` panel lists the seven items of the reporting standard as
+  reported, partly reported, not reported, or not applicable with a reason, and
+  how to add what is missing (ADR 0053).
+
+- **`canary-barda --sites` builds several QA sites with a front page (#1151).**
+  The picker has a card per project and the reporting standard side by side; one
+  invalid feed builds nothing and is named. A feed with `sample: true` gets a
+  "Sample data" banner and label. `scripts/demo-feed.mjs` writes a demo feed for
+  an invented shop that shows every state a panel can. New guide:
+  `docs/wiki/QA-Site.md`.
+
+- **`canary-starling` keeps a history run that took 0 ms (#1151).** A suite whose
+  setup throws was left out, so its last good run looked like the latest.
+- **A daily workflow publishes canary's own QA site (#1151).**
+  `site-deploy.yml` runs canary's suites, builds its site beside the demo shop,
+  checks the output for leaks and deploys it. It fails, and says NOT DEPLOYED,
+  until the `VERCEL_*` secrets are set.
+- **The QA site answers "what should I worry about?" and "which features are
+  tested, and at what level?" (#1151).** `<canary-attention>` lists failing,
+  dark, missing and partial suites, degraded measures, expired quarantines and
+  flaky tests, most serious first, each linked to its source.
+  `<canary-feature-matrix>` shows features by test level, with unmapped tests
+  always visible. `<canary-tag-groups>` groups tests by a configured tag prefix.
+  Neither counts a suite whose latest run is dark, cancelled or missing shards.
+  The page now follows the reader's questions, long lists stop at ten rows with
+  a control for the rest, the register shows expiry, and flaky and failed tests
+  show what they check.
+
+- **`canary-test-cli/project-shapes`: made-up projects to test a dashboard with
+  (#1151).** `projectShape(name)` returns run records and a site feed for one of
+  seven ways a project can look, from `full` to `empty`. Canary runs every QA
+  site panel against all of them.
+
+## [10.1.0] - 2026-12-12
+
+### Added
+
+- **`canary testtracker push` sends a rolled-up JUnit row's test counts
+  (#1864).** A testcase that stands for many tests can carry `total`, `passed`,
+  `failed`, `skipped` and `parked` as its own `<property>` values (or as
+  `canary.count.<key>`). The row then goes to TestTracker with one `counts`
+  annotation, such as `312 tests: 300 passed, 2 failed, 10 skipped (1 parked)`.
+  Before this, a green rolled-up row showed only its status, with no
+  denominator. `total` is required, suite-level properties are ignored, and a
+  testcase without counts still sends no `annotations` key.
 
 - **The pre-commit hook wraps new `.harness/learnings.md` lines at 80 columns
   (#1820).** Harness skills append each learning as one long bullet, and the
@@ -6239,7 +6347,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.0.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.1.0...HEAD
+[10.1.0]: https://github.com/bop-clocktower/canary/compare/v10.0.0...v10.1.0
 [10.0.0]: https://github.com/bop-clocktower/canary/compare/v9.8.0...v10.0.0
 [9.8.0]: https://github.com/bop-clocktower/canary/compare/v9.7.0...v9.8.0
 [9.7.0]: https://github.com/bop-clocktower/canary/compare/v9.6.0...v9.7.0

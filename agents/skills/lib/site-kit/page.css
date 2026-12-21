@@ -17,14 +17,14 @@ body {
   max-width: 72rem;
   margin: 0 auto;
   padding: var(--canary-space-2) var(--canary-space-3);
+  font-family: var(--canary-display);
   font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .brand img {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
 }
 main {
   display: grid;
@@ -39,8 +39,11 @@ main > * {
   min-width: 0;
 }
 .page-head h1 {
+  overflow-wrap: anywhere;
   margin: 0;
+  font-family: var(--canary-display);
   font-size: 1.75rem;
+  letter-spacing: -0.01em;
 }
 .page-head p {
   margin: var(--canary-space-1) 0 0;
@@ -53,4 +56,24 @@ main > * {
   canary-failures-by-area {
     grid-column: span 5;
   }
+}
+.sample {
+  margin: 0;
+  padding: var(--canary-space-2);
+  border: 1px solid var(--canary-warn);
+  border-radius: var(--canary-radius);
+  background: var(--canary-warn-tint);
+}
+.brand nav {
+  margin-left: auto;
+  font-family: var(--canary-font);
+  font-size: 1rem;
+  font-weight: 400;
+}
+.brand a {
+  color: inherit;
+}
+.brand a:focus-visible {
+  outline: 2px solid var(--canary-accent);
+  outline-offset: 4px;
 }

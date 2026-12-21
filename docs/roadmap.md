@@ -127,8 +127,8 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 
 - **Status:** planned
 - **Spec:** docs/changes/canary-qa-site/proposal.md
-- **Summary:** Issue #1151. Two-layer versioned QA data contract (`canary.run/1` per-run/per-test, `canary.assessment/1` per assessed metric) feeding a static `canary.site/1` feed; seven framework-free embeddable panels (a summary count row joined the original six in the visual pass); skills `canary-starling` (feed), `canary-barda` (standalone site), `canary-vixen` (embed). Abstention is a first-class value (null ≠ 0, absent ≠ empty), scope is always explicit, no composite health score. Dogfooded on the Vercel `canary` project via an Actions deploy (Git integration stays off per #787). Five phases, one PR each, merged serially; phase 2 landed the reporter's `canary.run/1` run file, `canary-starling` and ci-ready measures. Phase 3 landed the site kit (six panels, tokens, ADR 0036) and `canary-barda`. Ideation: docs/ideation/a-qa-site-offered-as-an-add-on-2026-10-05.md (#1147).
-- **Blockers:** phase 5 needs repo secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (human).
+- **Summary:** Issue #1151. Two-layer versioned QA data contract (`canary.run/1` per-run/per-test, `canary.assessment/1` per assessed metric) feeding a static `canary.site/1` feed; seven framework-free embeddable panels (a summary count row joined the original six in the visual pass); skills `canary-starling` (feed), `canary-barda` (standalone site), `canary-vixen` (embed). Abstention is a first-class value (null ≠ 0, absent ≠ empty), scope is always explicit, no composite health score. Dogfooded on the Vercel `canary` project via an Actions deploy (Git integration stays off per #787). Five phases, one PR each, merged serially; phase 2 landed the reporter's `canary.run/1` run file, `canary-starling` and ci-ready measures. Phase 3 landed the site kit (six panels, tokens, ADR 0036) and `canary-barda`. Ideation: docs/ideation/a-qa-site-offered-as-an-add-on-2026-10-05.md (#1147). Next: docs/changes/qa-site-showcase/proposal.md (proposed) — one reporting standard across projects, feature matrix, needs attention, a two-site picker (canary and demo) and the deploy; its phase 6 replaces phase 5 here.
+- **Blockers:** the deploy phase needs repo secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (human).
 - **Plan:** —
 - **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1151
@@ -142,6 +142,17 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 - **Plan:** —
 - **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1524
+
+### Manual case review — advice while you write or upload a case
+
+- **Status:** in-progress
+- **Spec:** docs/changes/case-review/proposal.md
+- **Summary:** Issue #1884. A "Review cases" page in the canary site, behind `canary-barda --case-review`: someone writes a manual test case or opens a CSV file and sees advice on missing steps, missing or filler expected results, and repeated cases. Runs in the browser, saves nothing, advice only. The rules are one shared module exported as `canary-test-cli/case-review`. Four phases, one PR each, merged serially. Phase 1 (the rules) is merged; phase 2 reads and writes CSV files. Phase 1 measured similar-wording matching, which missed its targets, so only identical cases and shared titles are flagged; reworded duplicates wait for the AI step.
+- **Blockers:** phase 4 needs #1879 merged and its Vercel secrets set (human).
+- **Plan:** docs/changes/case-review/plans/2026-12-20-phase-2-csv-plan.md
+- **Assignee:** @ahhrealmonster
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1884
 
 ### siren detects its own stale installed hook copy
 

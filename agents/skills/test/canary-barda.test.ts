@@ -8,16 +8,24 @@ import {
 } from '../claude-code/canary-barda/scripts/build.mjs';
 import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
 import { readFeed } from '../claude-code/canary-barda/scripts/feed.mjs';
-import { page, PANEL_TAGS } from '../claude-code/canary-barda/scripts/page.mjs';
+import {
+  page,
+  PANEL_TAGS,
+  panelsFor,
+} from '../claude-code/canary-barda/scripts/page.mjs';
 import { siteFeed } from './site-feed-builders.js';
 
-describe('canary-barda page', () => {
-  const html = page({ title: 'QA' });
+/** A feed that puts every panel on the page. */
+const tagged = siteFeed({ tag_groups: [{ prefix: 'case', label: 'Cases' }] });
 
-  it('places each of the seven panels once', () => {
-    expect(PANEL_TAGS).toHaveLength(7);
+describe('canary-barda page', () => {
+  const html = page({ title: 'QA', doc: tagged });
+
+  it('places each of the registered panels once', () => {
     for (const tag of PANEL_TAGS)
-      expect(html.match(new RegExp(`<${tag}>`, 'g'))).toHaveLength(1);
+      expect(html.match(new RegExp(`<${tag} id="${tag}">`, 'g'))).toHaveLength(
+        1,
+      );
   });
 
   // Review S2: a page opened from file:// (or with kit/ missing) never
@@ -26,8 +34,17 @@ describe('canary-barda page', () => {
   it('says why inside each panel if the kit never runs', () => {
     for (const tag of PANEL_TAGS)
       expect(html).toMatch(
-        new RegExp(`<${tag}><p>This panel did not load: [^<]*</p></${tag}>`),
+        new RegExp(
+          `<${tag} id="${tag}"><p>This panel did not load: [^<]*</p></${tag}>`,
+        ),
       );
+  });
+
+  it('leaves tag groups off a page whose project configures none', () => {
+    const without = PANEL_TAGS.filter((t) => t !== 'canary-tag-groups');
+    expect(panelsFor({})).toEqual(without);
+    expect(panelsFor({ tag_groups: [] })).toEqual(without);
+    expect(panelsFor({ tag_groups: [{ prefix: 'case' }] })).toEqual(PANEL_TAGS);
   });
 
   it('names the same tags the kit registers', () => {
@@ -48,7 +65,7 @@ describe('canary-barda page', () => {
 
   it('brands the page with the canary mark from its own kit', () => {
     // Decorative: the wordmark beside it already says "canary".
-    expect(html).toContain('<img src="kit/mark.svg" alt=""');
+    expect(html).toContain('<img src="kit/mark.png" alt=""');
   });
 
   it('declares the feed for the kit', () => {
@@ -56,7 +73,7 @@ describe('canary-barda page', () => {
   });
 
   it('escapes the title', () => {
-    const out = page({ title: '<b>&"x\'' });
+    const out = page({ title: '<b>&"x\'', doc: tagged });
     expect(out).not.toContain('<b>');
     expect(out).toContain('&#60;b&#62;&#38;&#34;x&#39;');
   });
@@ -157,16 +174,18 @@ describe('canary-barda build', () => {
       'panel.js',
       'tokens.css',
       'page.css',
-      'mark.svg',
+      'mark.png',
     ];
     for (const f of ['index.html', 'site.json', ...kit.map((k) => `kit/${k}`)])
       expect(fs.existsSync(path.join(out, f)), f).toBe(true);
-    expect(fs.readdirSync(path.join(out, 'kit/panels'))).toHaveLength(7);
+    expect(fs.readdirSync(path.join(out, 'kit/panels'))).toHaveLength(
+      PANEL_TAGS.length,
+    );
     expect(
       JSON.parse(fs.readFileSync(path.join(out, 'site.json'), 'utf8')),
     ).toEqual(doc);
-    // index.html + site.json, six kit files, seven panels.
-    expect(count).toBe(2 + 6 + 7);
+    // index.html + site.json, 26 kit files (five in fonts/, seven in case-review/), then panels.
+    expect(count).toBe(2 + 26 + PANEL_TAGS.length);
   });
 });
 
@@ -196,7 +215,7 @@ describe('canary-barda cli', () => {
       'Canary QA',
     ]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/built .*: 15 file\(s\), 7 panels, 2 run\(s\)/);
+    expect(r.stdout).toMatch(/built .*: 39 file\(s\), 10 panels, 2 run\(s\)/);
     expect(fs.readFileSync(path.join(out, 'index.html'), 'utf8')).toContain(
       '<title>Canary QA</title>',
     );
@@ -238,10 +257,21 @@ describe('canary-barda cli', () => {
     const soft = run(['--feed', feed, '--out', path.join(tmp(), 'a')]);
     expect(soft.code).toBe(0);
     expect(soft.stdout).toContain('ABSTAINED');
-    expect(soft.stdout).not.toContain('7 panels,');
+    expect(soft.stdout).not.toContain(' panels,');
     expect(
       run(['--feed', feed, '--out', path.join(tmp(), 'b'), '--strict']).code,
     ).toBe(3);
+  });
+
+  it('is a usage error with both --feed and --sites, or neither (exit 2)', () => {
+    const feed = fixture('site.valid.json');
+    const out = path.join(tmp(), 'site');
+    for (const argv of [[], ['--feed', feed, '--sites', feed]]) {
+      const r = run([...argv, '--out', out]);
+      expect(r.code).toBe(2);
+      expect(r.stderr).toContain('exactly one of --feed and --sites');
+    }
+    expect(fs.existsSync(out)).toBe(false);
   });
 
   it('is a usage error without --out (exit 2)', () => {

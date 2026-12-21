@@ -4,19 +4,22 @@
 // whole: starling once judged timestamps by `Date.parse`, which rolls
 // 2026-02-30 over to 03-02, while the `real-dates` rule refused it.
 //
-// The two patterns are READ from run.v1.schema.json, not copied, so neither
-// check can drift from the schema it adds to.
+// The patterns are READ from the schemas, not copied, so no check can drift
+// from the schema it adds to.
 
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 
-const { $defs } = JSON.parse(
-  readFileSync(new URL('./run.v1.schema.json', import.meta.url), 'utf8'),
-);
+const defsOf = (file) =>
+  JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')).$defs;
+const $defs = defsOf('./run.v1.schema.json');
+const { registerEntry } = defsOf('./site.v1.schema.json');
 
 /** The schema's `timestamp` pattern; it captures no field. */
 export const TIMESTAMP_RE = new RegExp($defs.timestamp.pattern);
 const REPO_PATH_RE = new RegExp($defs.repoPath.pattern);
+/** The schema's `expires_on` pattern: a calendar date, with no time. */
+export const DATE_RE = new RegExp(registerEntry.properties.expires_on.pattern);
 
 /** Hour, minute, second, offset hour, offset minute. A leap second is refused. */
 const CLOCK_MAX = [23, 59, 59, 23, 59];
@@ -43,6 +46,12 @@ export function isTimestamp(value) {
   ].map(Number);
   return isRealDay(y, mo, d) && clock.every((v, i) => v <= CLOCK_MAX[i]);
 }
+
+/** True when `value` is `YYYY-MM-DD` and that day exists (2026-02-30 does not). */
+export const isCalendarDate = (value) =>
+  typeof value === 'string' &&
+  DATE_RE.test(value) &&
+  isRealDay(...value.split('-').map(Number));
 
 const HOME = 'is home-relative (~), not repo-relative (ADR 0029)';
 const ROOTED = 'is absolute (\\), not repo-relative (ADR 0029)';

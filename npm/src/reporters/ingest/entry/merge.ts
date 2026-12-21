@@ -40,5 +40,8 @@ export function mergeEntries(
     retries: Math.max(prior.retries, next.retries),
     tags: [...new Set([...prior.tags, ...next.tags])],
     ...mergedFeatures(prior.features, next.features),
+    ...((prior.annotations ?? next.annotations)
+      ? { annotations: prior.annotations ?? next.annotations }
+      : {}),
   };
 }

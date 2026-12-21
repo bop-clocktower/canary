@@ -1,6 +1,6 @@
 {
   "name": "canary-test-cli",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "description": "Canary \u2014 AI-powered test automation agent",
   "license": "MIT",
   "repository": {
@@ -20,6 +20,14 @@
     "./vitest-sequencer": {
       "import": "./dist/engine/analysis/order/vitest-sequencer.js",
       "default": "./dist/engine/analysis/order/vitest-sequencer.js"
+    },
+    "./project-shapes": {
+      "types": "./agents/skills/lib/contracts/shapes/index.d.mts",
+      "default": "./agents/skills/lib/contracts/shapes/index.mjs"
+    },
+    "./case-review": {
+      "types": "./agents/skills/lib/site-kit/case-review/review.d.mts",
+      "default": "./agents/skills/lib/site-kit/case-review/review.js"
     },
     "./package.json": "./package.json"
   },

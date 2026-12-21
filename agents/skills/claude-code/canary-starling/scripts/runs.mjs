@@ -18,6 +18,20 @@ const STATUSES = ['passed', 'failed', 'flaky', 'skipped'];
 
 const count = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
 
+/**
+ * A history row's tags as the reporter sends them: no leading `@`, each once.
+ * What the contract would refuse (blank, not text) is dropped, because one bad
+ * tag would otherwise cost the whole feed. So is `reason:<text>`: it is free
+ * text, which the reporter redacts and the history store does not (#1354).
+ */
+function toTags(tags) {
+  if (!Array.isArray(tags)) return [];
+  const named = tags
+    .filter((t) => typeof t === 'string')
+    .map((t) => t.replace(/^[@\s]+/, '').trim());
+  return [...new Set(named.filter((t) => t && !/^reason\s*:/i.test(t)))];
+}
+
 function toResult(t) {
   return {
     title: t.test_name,
@@ -26,7 +40,7 @@ function toResult(t) {
     duration_ms: count(t.duration_ms),
     retries: count(t.retry_count),
     area: t.area ?? null,
-    tags: [],
+    tags: toTags(t.tags),
     error: t.error_text ? { message: t.error_text, stack: null } : null,
   };
 }
@@ -94,7 +108,9 @@ export function historyToRun(row, scope) {
   // ISO-shaped is not a date: month 13 throws at toISOString, and 02-30 is
   // what Date.parse silently rolls over to 03-02 (#1225).
   if (!isTimestamp(row.timestamp)) return why('unparseable timestamp');
-  if (!(typeof row.duration_ms === 'number' && row.duration_ms > 0))
+  // 0 is a duration: a suite whose setup throws has only instant failures, and
+  // leaving it out would show the last good run as the latest (#1151).
+  if (!(typeof row.duration_ms === 'number' && row.duration_ms >= 0))
     return why('no duration_ms, so no start time');
   const res = results(row);
   if (res.error) return why(res.error);

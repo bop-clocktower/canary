@@ -405,15 +405,30 @@ via slash commands.
     `canary ci-ready --json` report, and writes one `canary.site/1` `site.json`,
     validated before it is written (an invalid feed is never written). Absent
     inputs become `not-assessed` assessments; zero runs abstains.
-  - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Six framework-free
-    custom elements (pipeline health, pass rate, failures by area, flaky,
-    pillars, register) loaded by `canary-site.js` from a page's
+  - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
+    custom elements (needs attention, summary, feature matrix, tag groups,
+    pipeline health, pass rate, failures by area, pillars, flaky, register,
+    reporting) loaded by `canary-site.js` from a page's
     `<meta name="canary-feed">`. Abstentions are text in a live region; styling
-    reads only `tokens.css`; no composite score (ADR 0036).
+    reads only `tokens.css`; no composite score (ADR 0036). Shared rules live
+    beside the panels: `suites.js` decides whether a suite's latest run counts,
+    `attention.js` what needs a person, `standard.js` what a project reports,
+    `lists.js` the ten-row limit. Use them; do not re-decide.
+  - `agents/skills/lib/site-kit/case-review/` (#1884, ADR 0054): the rules for
+    reviewing manual test cases, published as `canary-test-cli/case-review`.
+    Advice only, ES builtins only. Judge any new way to find duplicates on
+    `test/fixtures/case-review-pairs.json`; its held-out half is for one final
+    measurement, not for tuning.
+  - `agents/skills/lib/contracts/shapes/` (#1151, ADR 0053): made-up projects,
+    one per way a project can look, published as
+    `canary-test-cli/project-shapes`. `test/site-kit-shapes.test.ts` runs every
+    registered panel against every shape; add a shape rather than a special
+    case.
   - `canary-barda` (#1151): builds a self-contained static QA site from a
-    validated `canary.site/1` feed (index.html + site.json + kit/). An invalid
-    feed builds nothing; a non-empty out dir is refused; zero runs reports
-    ABSTAINED.
+    validated `canary.site/1` feed (index.html + site.json + kit/), or with
+    `--sites` a picker and one site per feed. `scripts/demo-feed.mjs` writes the
+    demo feed. Guide: `docs/wiki/QA-Site.md`. An invalid feed builds nothing; a
+    non-empty out dir is refused; zero runs reports ABSTAINED.
   - `canary-katana --check` (#1319): the ledger-coverage gate. It walks the test
     files (`scripts/skipscan.mjs`, using diffscan's own skip patterns) and exits
     1 when a static skip has no ledger row for its `(file, test)`.
@@ -499,12 +514,14 @@ host Claude Code session via `/canary-write-test` — no API key required.
   `canary.assessment/1` and `canary.site/1` as JSON Schemas plus a
   zero-dependency validator, `validate.mjs <file> [--layer L] [--json]` (exit 0
   valid, 1 refused, 2 usage; its API lives in `document.mjs`). A producer
-  imports `field-checks.mjs` for the validator's own timestamp and repo-relative
-  checks rather than a weaker copy (#1225). The ingest reporter writes a
-  `canary.run/1` file when `runFile` is set, and `canary ci-ready --json` checks
-  carry `measure` for assessments. Specs in `docs/specs/canary-*-contract.md`;
-  [ADR 0035][adr-0035]. `canary.tool-review/1` (`canary-blackalice`'s report) is
-  a standalone contract outside the layer family: its schema sits in the same
+  imports `field-checks.mjs` for the validator's own timestamp, calendar-date
+  and repo-relative checks rather than a weaker copy (#1225). The ingest
+  reporter writes a `canary.run/1` file when `runFile` is set; its optional
+  `level`, `features` and `description` come from the suite, and absent means
+  "not reported" ([ADR 0052][adr-0052]). `canary ci-ready --json` checks carry
+  `measure` for assessments. Specs in `docs/specs/canary-*-contract.md`; [ADR
+  0035][adr-0035]. `canary.tool-review/1` (`canary-blackalice`'s report) is a
+  standalone contract outside the layer family: its schema sits in the same
   directory, and it is validated by its own API-only entry point,
   `tool-review.mjs` (`validateToolReview`, five named rules), never by
   `validate.mjs`, which refuses it with a pointer there ([ADR 0045][adr-0045]).
@@ -1339,7 +1356,7 @@ Two related facts worth not rediscovering:
   _optional extended field_ serialized beside
   `Assignee`/`Priority`/`Updated-At`. It is not one of the five documented
   fields (`Status`, `Spec`, `Summary`, `Blockers`, `Plan`), so it is easy to
-  conclude no link field exists. All 109 rows carry one — 47 as of #628, plus
+  conclude no link field exists. All 110 rows carry one — 47 as of #628, plus
   the three added for #626/#590/#629, then #481/#544/#590 archived and
   #633/#634/#638 filed in their place, then 27 shipped rows archived by the
   2026-09-14 `roadmap-groom --check-issues` reconciliation, then 11 more
@@ -1367,10 +1384,11 @@ Two related facts worth not rediscovering:
   other lanes without a row), then two Intake rows linked to #1060/#1575 on
   2026-12-02 after security-fleet rerouted them without a row, then three Intake
   rows linked to #1841/#1849/#1836 by issue-fleet on 2026-12-07 (#1836 a
-  `route:roadmap` issue routed earlier without a row). The count is of LINKED
-  rows, and every row in the roadmap is linked, so `--check-issues` abstains on
-  none of them — and `Priority`, serialized in that same extended group, is
-  populated on every one of them.
+  `route:roadmap` issue routed earlier without a row), then the manual case
+  review row linked to #1884 on 2026-12-20. The count is of LINKED rows, and
+  every row in the roadmap is linked, so `--check-issues` abstains on none of
+  them — and `Priority`, serialized in that same extended group, is populated on
+  every one of them.
 - **The `route:*` label vocabulary is canary's half of the `issue-fleet`
   contract (#1071, ADR 0034).** `issue-fleet` computes a route per triaged issue
   and has nowhere to put it; the skill is vendored under
@@ -1399,7 +1417,7 @@ Two related facts worth not rediscovering:
   auto-resolved.
 - `tracker.labels` in `harness.config.json` filters sync to `harness-managed`.
   Before the linked issues were labelled it examined **2 of 30** — an
-  effectively blind gate that reported a real number nobody read. All 109 rows
+  effectively blind gate that reported a real number nobody read. All 110 rows
   now carry an `External-ID` (#596, #601–#619, #628, #626/#590/#629) and sync
   reports `would create 0`. `scripts/roadmap-denominator-check.mjs` now keeps it
   that way: the wrapper runs it before every sync, and it exits 3 unless
@@ -2077,3 +2095,4 @@ files, or `CHANGELOG.md` has no `## [Unreleased]` heading. The logic is in
 [adr-0035]:
   docs/knowledge/decisions/0035-versioned-two-layer-qa-data-contract.md
 [adr-0045]: docs/knowledge/decisions/0045-tool-review-ledger-first-contract.md
+[adr-0052]: docs/knowledge/decisions/0052-the-suite-says-what-it-covers.md

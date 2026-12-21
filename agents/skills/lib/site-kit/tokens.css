@@ -1,84 +1,115 @@
 /*
  * canary QA site design tokens (#1151 phase 3). The ONLY file in the kit that
- * holds a literal color; panels read these through var(--…), so a host
+ * holds a literal color; panels read these through var(--...), so a host
  * re-themes the kit by redefining tokens (canary-vixen, phase 4).
- * Gold is the canary mark (docs/assets/icon-gold.svg). The kit ships that
- * mark as mark.svg, a fixed brand asset that is not re-themed.
+ * Colors follow the Canary brand kit (docs/branding/brand-kit.md). The kit
+ * ships the mascot as mark.png, a fixed brand asset that is not re-themed.
  *
  * --canary-page defaults to --canary-bg, so a host that re-themes with only
  * the original token set still moves the page and table-header surface.
  *
  * Each state has a strong color (text, borders, the left rule on a card) and
  * a tint (pill and tile backgrounds); the pair must stay readable together.
+ * The brand's own Pass, Alert and Flaky are too light for text on the light
+ * page (Pass is 1.98:1 on white), so the light theme uses darker shades of the
+ * same hues; every strong/tint and strong/surface pair is at least 4.5:1. The
+ * dark theme uses the brand colors as they are.
+ *
+ * Fonts are bundled in fonts/ (SIL OFL 1.1, licences alongside) so a page
+ * needs no network: Montserrat Bold for the wordmark and headings, Inter for
+ * everything else.
  */
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('fonts/montserrat-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('fonts/inter-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url('fonts/inter-600.woff2') format('woff2');
+}
+
 :root {
-  --canary-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --canary-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --canary-display: 'Montserrat', 'Inter', system-ui, sans-serif;
   --canary-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --canary-space-1: 4px;
   --canary-space-2: 12px;
   --canary-space-3: 24px;
   --canary-radius: 8px;
-  --canary-bg: #f6f4ee;
+  --canary-bg: #f6f3ea;
   --canary-page: var(--canary-bg);
   --canary-surface: #ffffff;
-  --canary-text: #1c1a14;
+  --canary-text: #121214;
   --canary-muted: #5c5646;
   --canary-border: #e6e0cc;
   --canary-track: #efe9d6;
-  --canary-shadow: 0 1px 2px rgba(28, 26, 20, 0.06);
-  --canary-brand: #14120c;
-  --canary-on-brand: #f4efdc;
-  --canary-accent: #f0c040;
+  --canary-shadow: 0 1px 2px rgba(18, 18, 20, 0.06);
+  --canary-brand: #121214;
+  --canary-on-brand: #f6f3ea;
+  --canary-accent: #f7c325;
   --canary-accent-tint: #fdf3d3;
-  --canary-ok: #1a7f37;
-  --canary-ok-tint: #e7f4eb;
-  --canary-fail: #b42318;
-  --canary-fail-tint: #fdecea;
-  --canary-warn: #9a6700;
-  --canary-warn-tint: #fff4d6;
-  --canary-dark: #57534e;
-  --canary-dark-tint: #efede7;
+  --canary-ok: #137a44;
+  --canary-ok-tint: #e3f7ec;
+  --canary-fail: #b8262c;
+  --canary-fail-tint: #fdecec;
+  --canary-warn: #985300;
+  --canary-warn-tint: #fef1dd;
+  --canary-dark: #5a5a62;
+  --canary-dark-tint: #efeff1;
   --canary-abstain: #5c5646;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --canary-bg: #0a0a0a;
-    --canary-surface: #17150f;
-    --canary-text: #f4efdc;
+    --canary-bg: #121214;
+    --canary-surface: #1c1c20;
+    --canary-text: #f6f3ea;
     --canary-muted: #b3ab92;
-    --canary-border: #3a3526;
-    --canary-track: #2a2619;
+    --canary-border: #2e2e34;
+    --canary-track: #26262b;
     --canary-shadow: none;
     --canary-accent-tint: #3a2f0e;
-    --canary-ok: #4ac26b;
-    --canary-ok-tint: #12291a;
-    --canary-fail: #ff7b72;
-    --canary-fail-tint: #3a1614;
-    --canary-warn: #e3b341;
-    --canary-warn-tint: #33280c;
-    --canary-dark: #a8a29e;
-    --canary-dark-tint: #26231d;
+    --canary-ok: #2fd27a;
+    --canary-ok-tint: #0f2a1b;
+    --canary-fail: #f06a6e;
+    --canary-fail-tint: #3a1617;
+    --canary-warn: #f59e2b;
+    --canary-warn-tint: #33230c;
+    --canary-dark: #a3a3ab;
+    --canary-dark-tint: #26262b;
     --canary-abstain: #b3ab92;
   }
 }
 
 :root[data-theme='dark'] {
-  --canary-bg: #0a0a0a;
-  --canary-surface: #17150f;
-  --canary-text: #f4efdc;
+  --canary-bg: #121214;
+  --canary-surface: #1c1c20;
+  --canary-text: #f6f3ea;
   --canary-muted: #b3ab92;
-  --canary-border: #3a3526;
-  --canary-track: #2a2619;
+  --canary-border: #2e2e34;
+  --canary-track: #26262b;
   --canary-shadow: none;
   --canary-accent-tint: #3a2f0e;
-  --canary-ok: #4ac26b;
-  --canary-ok-tint: #12291a;
-  --canary-fail: #ff7b72;
-  --canary-fail-tint: #3a1614;
-  --canary-warn: #e3b341;
-  --canary-warn-tint: #33280c;
-  --canary-dark: #a8a29e;
-  --canary-dark-tint: #26231d;
+  --canary-ok: #2fd27a;
+  --canary-ok-tint: #0f2a1b;
+  --canary-fail: #f06a6e;
+  --canary-fail-tint: #3a1617;
+  --canary-warn: #f59e2b;
+  --canary-warn-tint: #33230c;
+  --canary-dark: #a3a3ab;
+  --canary-dark-tint: #26262b;
   --canary-abstain: #b3ab92;
 }
