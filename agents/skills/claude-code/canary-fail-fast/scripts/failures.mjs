@@ -56,10 +56,40 @@ const RULES = [
 // matching; the message, a Playwright call log and any `Caused by:` line stay.
 const STACK_FRAME = /^[ \t]+at .*$/gm;
 
+// Python tracebacks quote function names and source lines, so a plain assert
+// in `fetch_with_timeout`, or under `timeout=self.timeout`, read as `timeout`
+// (#2048). Measured on pytest 9 JUnit output: pytest's own tracebacks (the
+// default) mark the lines that carry the exception with `E   `, so when any is
+// present only those lines are read. Otherwise a CPython frame, `File "...",
+// line N, in ...`, is dropped with the deeper-indented source and caret lines
+// under it; the unindented exception lines stay. Either way pytest's ` +  where`
+// introspection lines go: they quote source expressions, not the exception.
+const PYTEST_E_LINE = /^E {3}/;
+const PYTEST_INTROSPECTION = /^E? +\+ {2,}(?:where|and)\b/;
+const PYTHON_FRAME = /^[ \t]*File "[^"\n]*", line \d+, in /;
+
+function withoutPythonFrames(lines) {
+  if (lines.some((l) => PYTEST_E_LINE.test(l))) {
+    return lines.filter(
+      (l) => /^E(?: |$)/.test(l) && !PYTEST_INTROSPECTION.test(l),
+    );
+  }
+  const kept = [];
+  let frameDepth = -1; // indentation of the open frame line; -1 when none
+  for (const line of lines) {
+    const depth = line.length - line.trimStart().length;
+    if (frameDepth >= 0 && depth > frameDepth) continue; // its source, carets
+    frameDepth = PYTHON_FRAME.test(line) ? depth : -1;
+    if (frameDepth < 0 && !PYTEST_INTROSPECTION.test(line)) kept.push(line);
+  }
+  return kept;
+}
+
 /** Return the category of a failure error message ('other' when unknown). */
 export function categorizeFailure(error) {
   if (!error) return 'other';
-  const message = error.replace(STACK_FRAME, '');
+  const lines = error.replace(STACK_FRAME, '').split('\n');
+  const message = withoutPythonFrames(lines).join('\n');
   for (const [category, pattern] of RULES) {
     if (pattern.test(message)) return category;
   }

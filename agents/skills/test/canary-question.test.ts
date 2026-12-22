@@ -475,6 +475,18 @@ describe('signals: categoriser parity with canary-fail-fast (#1140)', () => {
     'AssertionError: expected 4 to be 5\n    at runWithTimeout (/repo/r.js:1:1)',
     'Error: boom\n    at f (/repo/404.js:1:1)',
     'request timed out\n    at f (/repo/r.js:1:1)',
+    // Python frames and source never classify (#2048): a `File "…"` frame and
+    // the lines quoted under it, and in a pytest longrepr everything but the
+    // `E   ` lines, less the ` +  where` introspection. The exception stays.
+    '  File "/repo/c.py", line 4, in fetch_with_timeout\n    get(url, timeout=t)\n        ^^^\nAssertionError: assert 4 == 5',
+    '  File "/repo/c.py", line 4, in f\n    get(url)\nTimeoutError: timed out',
+    '  File "/repo/404.py", line 4, in f\n    raise Boom()\nBoom: 500 from upstream',
+    '    def fetch_with_timeout(self):\n>       assert 4 == 5\nE       assert 4 == 5\n\nc.py:3: AssertionError',
+    'c.py:3: in fetch_with_timeout\n    get(url, timeout=t)\nE   ZodError: invalid_type',
+    'assert 4 == 5\nE   assert 4 == 5\nE    +  where 4 = fetch_with_timeout(4)',
+    'assert 4 == 5\n +  where 4 = fetch_with_timeout(4)\nAssertionError: assert 4 == 5',
+    'Failed: Timeout >5.0s\n>       time.sleep(9)\nE   Failed: Timeout >5.0s',
+    'E   requests.exceptions.ReadTimeout: Read timed out.',
     // No rule matches.
     'expected 3, got 4',
     '',
@@ -490,6 +502,17 @@ describe('signals: categoriser parity with canary-fail-fast (#1140)', () => {
     const seen = new Set(SAMPLES.map((s) => categorizeFailure(s)));
     expect([...seen].sort()).toEqual([...FAILURE_CATEGORIES].sort());
   });
+
+  it.each([
+    '  File "/repo/c.py", line 4, in fetch_with_timeout\n    get(url, timeout=t)\nAssertionError: assert 4 == 5',
+    '    def fetch_with_timeout(self):\n>       assert 4 == 5\nE       assert 4 == 5',
+    'assert 4 == 5\nE   assert 4 == 5\nE    +  where 4 = fetch_with_timeout(4)',
+  ])(
+    'reads a Python assertion in a timeout-named function as other (#2048): %s',
+    (s) => {
+      expect(categorizeFailure(s)).toBe('other');
+    },
+  );
 
   it('agrees on missing text', () => {
     for (const s of [null, undefined]) {
