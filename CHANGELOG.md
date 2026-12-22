@@ -38,6 +38,14 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **`canary doctor` reports undeclared overlay persona overrides (#2033).** A
+  new `engine:persona-overrides` row warns for each overlay `personas.json`
+  entry that replaces a core persona without `"overrides": true`, and each
+  fallback change without `"overridesFallback": true`, naming the overlay and
+  the id. It is a warning because the engine keeps core and carries on. A file
+  that is not a JSON object is skipped as `cannot verify`; no persona files
+  passes with the count. A parity test holds the npm reading to the engine's
+  rule in `ts/src/core/persona-overlay.ts`.
 - **Leak scan before every commit.** `.githooks/pre-commit` now runs the leak
   gate's own script (`scripts/check_removed_symbols.mjs`) over exactly what the
   commit stages, and blocks the commit on a company identifier or a
