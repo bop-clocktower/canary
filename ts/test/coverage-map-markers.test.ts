@@ -50,4 +50,14 @@ describe('marker table (markers.json is data)', () => {
       }),
     ).toThrow(/unknown kind blimp/);
   });
+
+  it('refuses ** in a rule file, whose depth picks the owner (S12)', () => {
+    expect(
+      refused({
+        schema: 'canary.coverage-markers/1',
+        kinds: [{ kind: 'web', rules: [{ file: 'config/**/next.config.*' }] }],
+        candidates: [],
+      }),
+    ).toThrow(/config\/\*\*\/next\.config\.\*.*\*\*/);
+  });
 });

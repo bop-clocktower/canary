@@ -58,5 +58,15 @@ export function loadMarkers(path: string = defaultMarkersPath()): MarkerTable {
       `${path}: unknown kind ${unknown.map((k) => String(k.kind)).join(', ')}`,
     );
   }
+  // A rule's directory depth is its slash count (discover.ts), which `**`
+  // makes meaningless: the owner would be the wrong ancestor.
+  const spanning = kinds.flatMap((k) =>
+    k.rules.filter((r) => r.file.includes('**')).map((r) => r.file),
+  );
+  if (spanning.length > 0) {
+    throw new Error(
+      `${path}: marker file ${spanning.map((f) => `"${f}"`).join(', ')} uses **; a marker names a fixed depth`,
+    );
+  }
   return { kinds, candidates: raw.candidates ?? [] };
 }
