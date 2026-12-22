@@ -93,6 +93,16 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('abstains with exit 3 and names the root when it does not exist', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const missing = join(tmp, 'no-such-root');
+    const r = await report(['--root', missing]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toBe(
+      `Abstained: root does not exist or is not a directory: ${missing}; nothing was mapped, and this is not a pass.`,
+    );
+  });
+
   it('exits 2 and names the entry when notApplicable lacks a reason (criterion 18)', async () => {
     tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
     mkdirSync(join(tmp, '.canary'));

@@ -1,8 +1,11 @@
 /**
  * Everything `canary coverage-map report` reads, from one root. Validation
  * errors (manifest, templates, runs, journeys) are returned together,
- * never thrown, so the CLI names every one at once.
+ * never thrown, so the CLI names every one at once. A missing root is the
+ * one thing thrown: an empty map from it would read as a zero-denominator
+ * result, not as "nothing was read".
  */
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { readTextOrNull } from '../core/fs-glob.js';
@@ -27,10 +30,20 @@ export interface BuildOptions {
 export type BuildResult =
   { map: CoverageMap; errors: [] } | { map: null; errors: string[] };
 
+/** Thrown by `buildFromRoot` when `root` is not an existing directory. */
+export class MissingRootError extends Error {
+  constructor(readonly root: string) {
+    super(`coverage-map: root does not exist or is not a directory: ${root}`);
+    this.name = 'MissingRootError';
+  }
+}
+
 export function buildFromRoot(
   root: string,
   opts: BuildOptions = {},
 ): BuildResult {
+  if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true)
+    throw new MissingRootError(root);
   const manifest = loadManifest(root, opts.config);
   const templates = loadTemplates(root);
   const runs = readRuns(root, opts.runs ?? []);

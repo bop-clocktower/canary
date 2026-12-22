@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { buildFromRoot } from '../src/coverage-map/build.js';
+import { MissingRootError, buildFromRoot } from '../src/coverage-map/build.js';
 import type { CoverageMap } from '../src/coverage-map/map.js';
 
 const FIXTURE = join(
@@ -66,6 +66,14 @@ describe('buildFromRoot on the monorepo fixture', () => {
       'apps/web GET /api/members',
       'apps/web POST /profile',
     ]);
+  });
+
+  it('throws, naming the root, when the root does not exist', () => {
+    const missing = join(FIXTURE, 'no-such-root');
+    expect(() => buildFromRoot(missing)).toThrow(MissingRootError);
+    expect(() => buildFromRoot(missing)).toThrow(
+      `coverage-map: root does not exist or is not a directory: ${missing}`,
+    );
   });
 
   it('returns every validation error instead of a map', () => {

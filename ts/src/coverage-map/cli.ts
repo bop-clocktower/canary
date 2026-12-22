@@ -8,8 +8,8 @@
  *   - 0: the map was printed.
  *   - 2: the manifest, a template or a `--runs` file is invalid (each
  *     problem is named on stderr).
- *   - 3 (EXIT_ABSTAINED): no journeys and no deployables. Nothing was
- *     mapped, and that is not a pass.
+ *   - 3 (EXIT_ABSTAINED): the root does not exist, or no journeys and no
+ *     deployables. Nothing was mapped, and that is not a pass.
  */
 import { resolve } from 'node:path';
 import { Command } from 'commander';
@@ -21,7 +21,7 @@ import {
 } from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import type { MainDeps } from '../main-deps.js';
-import { buildFromRoot } from './build.js';
+import { MissingRootError, buildFromRoot, type BuildResult } from './build.js';
 import {
   PREVIEW_SCHEMA,
   denominator,
@@ -41,10 +41,19 @@ interface ReportOpts {
 function runReport(opts: ReportOpts, deps: Deps): void {
   const root = resolve(opts.root ?? deps.cwd());
   const runs = (opts.runs ?? []).map((p) => resolve(deps.cwd(), p));
-  const built = buildFromRoot(
-    root,
-    opts.config === undefined ? { runs } : { runs, config: opts.config },
-  );
+  let built: BuildResult;
+  try {
+    built = buildFromRoot(
+      root,
+      opts.config === undefined ? { runs } : { runs, config: opts.config },
+    );
+  } catch (e) {
+    if (!(e instanceof MissingRootError)) throw e;
+    deps.out(
+      `Abstained: root does not exist or is not a directory: ${root}; nothing was mapped, and this is not a pass.`,
+    );
+    throw new CliExitError(EXIT_ABSTAINED);
+  }
   if (built.map === null) {
     for (const e of built.errors) deps.err(`coverage-map: ${e}`);
     throw new CliExitError(2);
