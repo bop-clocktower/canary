@@ -141,3 +141,25 @@ function addSuite(features: readonly string[], book: Book): void {
     else book.set(f, { ...blank(f, f, true, 'suite'), undeclared: true });
   }
 }
+
+/**
+ * A declared deployable must be a discovered id, exactly: `./apps/web` or
+ * `apps/web/` never equals `apps/web`, so the journey would silently own
+ * nothing and its tests would read as unplaced with no hint why.
+ */
+export function unknownDeployables(
+  journeys: readonly Journey[],
+  discovered: readonly string[],
+  manifestPath: string,
+): string[] {
+  const known = new Set(discovered);
+  const list = [...discovered].sort().join(', ');
+  return journeys.flatMap((j) =>
+    j.deployables
+      .filter((d) => !known.has(d))
+      .map(
+        (d) =>
+          `${manifestPath}: journey "${j.id}" names deployable "${d}", which is not a discovered deployable (discovered: ${list || 'none'})`,
+      ),
+  );
+}

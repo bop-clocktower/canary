@@ -105,6 +105,23 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('with --json, abstains on stderr and leaves stdout empty, so JSON consumers never parse prose (S10)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = await report(['--root', tmp, '--json']);
+    expect(empty.code).toBe(EXIT_ABSTAINED);
+    expect(empty.out).toBe('');
+    expect(empty.err).toMatch(
+      /^Abstained: 0 journeys and 0 deployables under .*; this is not a pass\.$/,
+    );
+    const missing = join(tmp, 'no-such-root');
+    const gone = await report(['--root', missing, '--json']);
+    expect(gone.code).toBe(EXIT_ABSTAINED);
+    expect(gone.out).toBe('');
+    expect(gone.err).toBe(
+      `Abstained: root does not exist or is not a directory: ${missing}; nothing was mapped, and this is not a pass.`,
+    );
+  });
+
   it('exits 2 and names the entry when notApplicable lacks a reason (criterion 18)', async () => {
     tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
     mkdirSync(join(tmp, '.canary'));
@@ -167,5 +184,48 @@ describe('canary coverage-map report', () => {
     expect(r.code).toBe(2);
     expect(r.err).toBe('coverage-map: no-such.json: not found');
     expect(r.out).toBe('');
+  });
+
+  describe('an invalid template (S7)', () => {
+    function rootWithBrokenTemplate(extendsIt: boolean): string {
+      tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+      mkdirSync(join(tmp, '.canary', 'coverage-templates', 'acme'), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(tmp, '.canary', 'coverage-templates', 'acme', 'broken.json'),
+        JSON.stringify({
+          schema: 'canary.coverage-template/1',
+          id: 'acme:broken',
+        }),
+      );
+      writeFileSync(
+        join(tmp, '.canary', 'coverage.json'),
+        JSON.stringify({
+          schema: 'canary.coverage-config/1',
+          extends: extendsIt ? ['acme:broken'] : [],
+          journeys: [{ id: 'login' }],
+        }),
+      );
+      return tmp;
+    }
+    const problem =
+      '.canary/coverage-templates/acme/broken.json: "journeys" must be a non-empty array of { "id", "name", "ui" }';
+
+    it('is a warning on stderr, not a failure, when nothing extends it', async () => {
+      const r = await report(['--root', rootWithBrokenTemplate(false)]);
+      expect(r.code).toBe(0);
+      expect(r.err).toBe(
+        `coverage-map: warning: ${problem} (not extended, so skipped)`,
+      );
+      expect(r.out).toContain('login');
+    });
+
+    it('still fails with exit 2 when the manifest extends it', async () => {
+      const r = await report(['--root', rootWithBrokenTemplate(true)]);
+      expect(r.code).toBe(2);
+      expect(r.err).toContain(`coverage-map: ${problem}`);
+      expect(r.out).toBe('');
+    });
   });
 });

@@ -5,6 +5,8 @@
  * `EndpointFinder` shape (overlay registration is P6). P1 lists and counts
  * endpoints; whether a test reaches each is graded in P3. A finder that
  * throws is recorded as a failure, so its endpoints read unknown, not absent.
+ * A finder that reads several files reports a bad one through `fail` and
+ * keeps the rest, so one broken spec does not hide its siblings.
  */
 import { load as loadYaml } from 'js-yaml';
 
@@ -23,6 +25,8 @@ export interface FinderContext {
   files: readonly string[];
   /** Reads a path relative to the deployable's directory. */
   read: ReadFile;
+  /** Records one failure (e.g. one unparseable file) without stopping the finder. */
+  fail(error: string): void;
 }
 
 export type FoundEndpoint = Pick<Endpoint, 'method' | 'path' | 'source'>;
@@ -123,10 +127,17 @@ function openApiPaths(file: string, read: ReadFile): FoundEndpoint[] {
 export const openApiFinder: EndpointFinder = {
   name: 'openapi',
   kinds: ['web', 'service'],
-  find: ({ files, read }) =>
+  find: ({ files, read, fail }) =>
     files
       .filter((f) => OPENAPI_FILE.test(f))
-      .flatMap((f) => openApiPaths(f, read)),
+      .flatMap((f) => {
+        try {
+          return openApiPaths(f, read);
+        } catch (e) {
+          fail(e instanceof Error ? e.message : String(e));
+          return [];
+        }
+      }),
 };
 
 export const CORE_FINDERS: readonly EndpointFinder[] = [
@@ -147,10 +158,14 @@ export function runFinders(
   const failures: FinderFailure[] = [];
   for (const d of deployables) {
     for (const finder of finders.filter((f) => f.kinds.includes(d.kind))) {
+      const fail = (error: string): void => {
+        failures.push({ deployable: d.id, finder: finder.name, error });
+      };
       const ctx: FinderContext = {
         deployable: d,
         files: owned.get(d.id) ?? [],
         read: (rel) => read(under(d.id, rel)),
+        fail,
       };
       try {
         for (const e of finder.find(ctx)) {
@@ -163,11 +178,7 @@ export function runFinders(
           });
         }
       } catch (err) {
-        failures.push({
-          deployable: d.id,
-          finder: finder.name,
-          error: err instanceof Error ? err.message : String(err),
-        });
+        fail(err instanceof Error ? err.message : String(err));
       }
     }
   }

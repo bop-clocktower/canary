@@ -12,6 +12,10 @@ import type { Deployable } from '../src/coverage-map/types.js';
 const WEB: Deployable = { id: 'apps/web', kind: 'web', markers: [] };
 const PKG: Deployable = { id: 'packages/ui', kind: 'package', markers: [] };
 
+const noFail = (error: string): void => {
+  throw new Error(`unexpected finder failure: ${error}`);
+};
+
 function reader(tree: Record<string, string>) {
   return (rel: string): string | null => tree[rel] ?? null;
 }
@@ -33,6 +37,7 @@ describe('Next.js route handlers', () => {
       deployable: WEB,
       files,
       read: (rel) => reader(tree)(`apps/web/${rel}`),
+      fail: noFail,
     });
     expect(found.map((e) => `${e.method} ${e.path}`).sort()).toEqual([
       '* /',
@@ -113,6 +118,7 @@ describe('OpenAPI paths', () => {
       deployable: API,
       files: ['openapi.yaml', 'v2/openapi.json', 'README.md'],
       read: (rel) => tree[`apps/api/${rel}`] ?? null,
+      fail: noFail,
     });
     expect(found).toEqual([
       { method: 'GET', path: '/members', source: 'openapi.yaml' },
@@ -122,18 +128,58 @@ describe('OpenAPI paths', () => {
     ]);
   });
 
-  it('throws, naming the file, for a document without paths or that does not parse', () => {
-    const ctx = (text: string) => ({
-      deployable: API,
-      files: ['openapi.json'],
-      read: () => text,
+  it('reports a document without paths or that does not parse through fail, naming the file', () => {
+    const failed = (text: string): string[] => {
+      const out: string[] = [];
+      const found = openApiFinder.find({
+        deployable: API,
+        files: ['openapi.json'],
+        read: () => text,
+        fail: (e) => out.push(e),
+      });
+      expect(found).toEqual([]);
+      return out;
+    };
+    expect(failed('{"openapi": "3.0.3"}')).toEqual([
+      'openapi.json: no "paths" object',
+    ]);
+    expect(failed('{not json')).toEqual([
+      expect.stringMatching(/^openapi\.json: /),
+    ]);
+  });
+
+  it('keeps the good files when one OpenAPI file is bad, recording that file as a failure (S6)', () => {
+    const tree: Record<string, string> = {
+      'apps/api/openapi.yaml': yaml,
+      'apps/api/v2/openapi.json': '{not json',
+      'apps/api/v3/openapi.json': '{"openapi": "3.0.3"}',
+    };
+    const r = runFinders(
+      [openApiFinder],
+      [API],
+      new Map([
+        ['apps/api', ['openapi.yaml', 'v2/openapi.json', 'v3/openapi.json']],
+      ]),
+      (rel) => tree[rel] ?? null,
+    );
+    expect(r.endpoints.map((e) => `${e.method} ${e.path} ${e.source}`)).toEqual(
+      [
+        'GET /members apps/api/openapi.yaml',
+        'POST /members apps/api/openapi.yaml',
+        'GET /members/{id} apps/api/openapi.yaml',
+      ],
+    );
+    expect(r.failures).toHaveLength(2);
+    expect(r.failures[0]).toMatchObject({
+      deployable: 'apps/api',
+      finder: 'openapi',
     });
-    expect(() => openApiFinder.find(ctx('{"openapi": "3.0.3"}'))).toThrow(
-      /^openapi\.json: no "paths" object$/,
-    );
-    expect(() => openApiFinder.find(ctx('{not json'))).toThrow(
-      /^openapi\.json: /,
-    );
+    expect(r.failures[0]?.error).toMatch(/^v2\/openapi\.json: /);
+    expect(r.failures[1]).toEqual({
+      deployable: 'apps/api',
+      finder: 'openapi',
+      error: 'v3/openapi.json: no "paths" object',
+    });
   });
 
   it('is a core finder', () => {

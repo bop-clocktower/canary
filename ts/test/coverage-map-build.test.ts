@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -81,5 +83,27 @@ describe('buildFromRoot on the monorepo fixture', () => {
       map: null,
       errors: ['nope.json: not a canary.run/1 file'],
     });
+  });
+
+  it('fails validation when a journey names a deployable that was not discovered (S5)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cm-build-'));
+    try {
+      const config = join(dir, 'cov.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          schema: 'canary.coverage-config/1',
+          journeys: [{ id: 'login', deployables: ['./apps/web'] }],
+        }),
+      );
+      expect(buildFromRoot(FIXTURE, { config })).toEqual({
+        map: null,
+        errors: [
+          `${config}: journey "login" names deployable "./apps/web", which is not a discovered deployable (discovered: ., apps/api, apps/web, console/admin, packages/ui)`,
+        ],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

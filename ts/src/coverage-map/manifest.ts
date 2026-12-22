@@ -5,7 +5,7 @@
  * Keys later phases own (`waivers`, `window`, `links`) are tolerated, not
  * read. Every problem is returned, so the CLI can name them all at once.
  */
-import { join } from 'node:path';
+import { resolve } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
 import { globError } from './glob.js';
@@ -60,13 +60,16 @@ const filled = (v: unknown): v is string =>
   typeof v === 'string' && v.trim() !== '';
 
 /**
- * `config` is the path the user named (`--config`). The default manifest
+ * `config` is the path the user named (`--config`). It and `journeys.from`
+ * resolve against `root` when relative and are used as-is when absolute
+ * (`resolve`, not `join`, which would nest an absolute path under root).
+ * The default manifest
  * being absent means "no manifest"; a named one being absent is an error,
  * or a typo would print a believable empty report and exit 0.
  */
 export function loadManifest(root: string, config?: string): ManifestResult {
   const rel = config ?? DEFAULT_MANIFEST;
-  const text = readTextOrNull(join(root, rel));
+  const text = readTextOrNull(resolve(root, rel));
   if (text === null) {
     return config === undefined
       ? { manifest: null, errors: [] }
@@ -172,7 +175,7 @@ function readJourneys(
 }
 
 function fromFile(root: string, from: string, errors: string[]): JourneyDecl[] {
-  const raw = parseJsonOrNull(readTextOrNull(join(root, from)));
+  const raw = parseJsonOrNull(readTextOrNull(resolve(root, from)));
   const list = Array.isArray(raw)
     ? raw
     : isObj(raw) && Array.isArray(raw.journeys)

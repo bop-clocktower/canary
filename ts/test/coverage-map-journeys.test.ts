@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { mergeJourneys } from '../src/coverage-map/journeys.js';
+import {
+  mergeJourneys,
+  unknownDeployables,
+} from '../src/coverage-map/journeys.js';
 import type { Manifest } from '../src/coverage-map/manifest.js';
 import type { Template } from '../src/coverage-map/templates.js';
 
@@ -186,5 +189,63 @@ describe('mergeJourneys (criterion 18)', () => {
       sources: ['suite'],
       template: null,
     });
+  });
+});
+
+describe('unknownDeployables (S5)', () => {
+  it('names the journey and each entry that matches no discovered deployable', () => {
+    const { journeys } = mergeJourneys({
+      extended: [],
+      manifest: manifest({
+        extends: [],
+        journeys: [
+          {
+            id: 'login',
+            name: null,
+            ui: null,
+            deployables: ['./apps/web', 'apps/api'],
+            paths: [],
+          },
+          {
+            id: 'feed',
+            name: null,
+            ui: false,
+            deployables: ['apps/api/'],
+            paths: [],
+          },
+        ],
+      }),
+      features: [],
+    });
+    expect(
+      unknownDeployables(
+        journeys,
+        ['apps/api', 'apps/web'],
+        '.canary/coverage.json',
+      ),
+    ).toEqual([
+      '.canary/coverage.json: journey "login" names deployable "./apps/web", which is not a discovered deployable (discovered: apps/api, apps/web)',
+      '.canary/coverage.json: journey "feed" names deployable "apps/api/", which is not a discovered deployable (discovered: apps/api, apps/web)',
+    ]);
+  });
+
+  it('returns nothing when every entry is a discovered id', () => {
+    const { journeys } = mergeJourneys({
+      extended: [],
+      manifest: manifest({
+        extends: [],
+        journeys: [
+          {
+            id: 'login',
+            name: null,
+            ui: null,
+            deployables: ['apps/web'],
+            paths: [],
+          },
+        ],
+      }),
+      features: [],
+    });
+    expect(unknownDeployables(journeys, ['apps/web'], 'm.json')).toEqual([]);
   });
 });

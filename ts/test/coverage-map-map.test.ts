@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { discover } from '../src/coverage-map/discover.js';
 import type { EndpointFinder } from '../src/coverage-map/endpoints.js';
-import { buildMap } from '../src/coverage-map/map.js';
+import { buildMap, type MapInputs } from '../src/coverage-map/map.js';
 import { loadMarkers } from '../src/coverage-map/markers.js';
 import type { Template } from '../src/coverage-map/templates.js';
 import type { Journey } from '../src/coverage-map/types.js';
@@ -47,8 +47,8 @@ const BOOM: EndpointFinder = {
   },
 };
 
-function build() {
-  return buildMap({
+function inputs(): MapInputs {
+  return {
     files: FILES,
     gitignore: true,
     discovery: discover(FILES, loadMarkers(), read),
@@ -68,13 +68,15 @@ function build() {
     extended: [],
     finders: [BOOM],
     read,
-  });
+  };
 }
 
+// Each test builds its own map, so `buildMap` is invoked in the body that
+// asserts on it (cassandra's annotated VAC-002 reads the body only).
 describe('buildMap', () => {
-  const map = build();
-
+  // @covers buildMap
   it('maps a deployable through a placed test, and lists the rest unmapped (criterion 1)', () => {
+    const map = buildMap(inputs());
     expect(map.deployables.map((d) => [d.id, d.mapped, d.exempt])).toEqual([
       ['apps/web', true, false],
       ['console/admin', false, false],
@@ -119,7 +121,9 @@ describe('buildMap', () => {
     ]);
   });
 
+  // @covers buildMap
   it('lists unplaced test files and results not in the tree (criterion 4)', () => {
+    const map = buildMap(inputs());
     expect(map.testFiles).toBe(2);
     expect(map.unplaced).toEqual([
       { file: 'console/admin/app/a.test.js', reason: 'no-journey' },
@@ -131,7 +135,9 @@ describe('buildMap', () => {
     ]);
   });
 
+  // @covers buildMap
   it('grades cells for every journey', () => {
+    const map = buildMap(inputs());
     const login = map.journeys.find((j) => j.id === 'login');
     expect(login?.cells.ui_e2e).toEqual({ static: 'files', tests: 1 });
     expect(
@@ -139,7 +145,9 @@ describe('buildMap', () => {
     ).toBe('na');
   });
 
+  // @covers buildMap
   it('records a failed finder and suggests, never applies, a matching template (criterion 19)', () => {
+    const map = buildMap(inputs());
     expect(map.finderFailures).toEqual([
       { deployable: 'apps/web', finder: 'boom', error: 'bad' },
     ]);
@@ -171,6 +179,6 @@ describe('buildMap', () => {
     expect(m.overlaps).toEqual([
       { file: 'apps/web/e2e/login.spec.ts', journeys: ['login', 'profile'] },
     ]);
-    expect(map.overlaps).toEqual([]);
+    expect(buildMap(inputs()).overlaps).toEqual([]);
   });
 });

@@ -2,7 +2,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { buildFromRoot } from '../src/coverage-map/build.js';
+import { buildFromRoot, type BuildResult } from '../src/coverage-map/build.js';
+import type { CoverageMap } from '../src/coverage-map/map.js';
 import { renderMarkdown } from '../src/coverage-map/render.js';
 import { DEPTHS } from '../src/coverage-map/types.js';
 
@@ -12,17 +13,21 @@ const FIXTURE = join(
   'coverage-map',
   'templated',
 );
-const r = buildFromRoot(FIXTURE);
-if (r.map === null) throw new Error(r.errors.join('\n'));
-const map = r.map;
-const row = (id: string) => {
-  const j = map.journeys.find((x) => x.id === id);
+const mapOf = (r: BuildResult): CoverageMap => {
+  if (r.map === null) throw new Error(r.errors.join('\n'));
+  return r.map;
+};
+const map = mapOf(buildFromRoot(FIXTURE));
+const row = (id: string, m: CoverageMap = map) => {
+  const j = m.journeys.find((x) => x.id === id);
   if (j === undefined) throw new Error(`no journey ${id}`);
   return j;
 };
 
 describe('extends with templates (criterion 18)', () => {
+  // @covers buildFromRoot
   it('shows every template journey', () => {
+    const map = mapOf(buildFromRoot(FIXTURE));
     expect(map.journeys.map((j) => j.id)).toEqual([
       'login',
       'profile',
@@ -42,9 +47,11 @@ describe('extends with templates (criterion 18)', () => {
     expect(cells.manual.state).toBe('unknown');
   });
 
+  // @covers buildFromRoot
   it('merges the repo journey into the template one', () => {
-    expect(row('login').sources).toEqual(['template', 'manifest']);
-    expect(row('login').cells.ui_e2e).toEqual({ static: 'files', tests: 1 });
+    const login = row('login', mapOf(buildFromRoot(FIXTURE)));
+    expect(login.sources).toEqual(['template', 'manifest']);
+    expect(login.cells.ui_e2e).toEqual({ static: 'files', tests: 1 });
   });
 
   it('reads excluded, never na, on every cell of a notApplicable journey', () => {
@@ -56,7 +63,9 @@ describe('extends with templates (criterion 18)', () => {
 });
 
 describe('template suggestion (criterion 19)', () => {
+  // @covers buildFromRoot
   it('suggests acme:admin-console for console/admin and adds none of its journeys', () => {
+    const map = mapOf(buildFromRoot(FIXTURE));
     expect(map.suggestions).toEqual([
       {
         deployable: 'console/admin',

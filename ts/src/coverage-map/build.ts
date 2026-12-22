@@ -11,16 +11,16 @@ import { join } from 'node:path';
 import { readTextOrNull } from '../core/fs-glob.js';
 import { discover } from './discover.js';
 import { CORE_FINDERS } from './endpoints.js';
-import { mergeJourneys } from './journeys.js';
+import { mergeJourneys, unknownDeployables } from './journeys.js';
 import { buildMap, type CoverageMap } from './map.js';
 import { loadManifest } from './manifest.js';
 import { loadMarkers } from './markers.js';
 import { readRuns, suiteFeatures } from './runs.js';
-import { loadTemplates, resolveExtends } from './templates.js';
+import { TEMPLATES_DIR, loadTemplates, resolveExtends } from './templates.js';
 import { listTreeFiles, type GitRunner } from './tree.js';
 
 export interface BuildOptions {
-  /** Manifest path relative to the root. */
+  /** Manifest path: relative to the root, or absolute. */
   config?: string;
   /** canary.run/1 files, absolute or relative to the root. */
   runs?: readonly string[];
@@ -28,7 +28,30 @@ export interface BuildOptions {
 }
 
 export type BuildResult =
-  { map: CoverageMap; errors: [] } | { map: null; errors: string[] };
+  | { map: CoverageMap; errors: []; warnings: string[] }
+  | { map: null; errors: string[] };
+
+/**
+ * An invalid template fails the report only when the manifest extends it.
+ * One nothing extends cannot change any journey, so it is a warning (it is
+ * also dropped from suggestions). `loadTemplates` prefixes each error with
+ * the template's source path, which is fixed by its id.
+ */
+function splitTemplateErrors(
+  errors: readonly string[],
+  extended: readonly string[],
+): { fatal: string[]; warnings: string[] } {
+  const sources = extended.map(
+    (id) => `${TEMPLATES_DIR}/${id.replace(':', '/')}.json: `,
+  );
+  const fatal: string[] = [];
+  const warnings: string[] = [];
+  for (const e of errors) {
+    if (sources.some((s) => e.startsWith(s))) fatal.push(e);
+    else warnings.push(`${e} (not extended, so skipped)`);
+  }
+  return { fatal, warnings };
+}
 
 /** Thrown by `buildFromRoot` when `root` is not an existing directory. */
 export class MissingRootError extends Error {
@@ -54,20 +77,27 @@ export function buildFromRoot(
     manifest: manifest.manifest,
     features: suiteFeatures(runs.results),
   });
+  const tree = listTreeFiles(root, opts.git);
+  const read = (rel: string): string | null => readTextOrNull(join(root, rel));
+  const discovery = discover(tree.files, loadMarkers(), read);
+  const templateErrors = splitTemplateErrors(templates.errors, extended);
   const errors = [
     ...manifest.errors,
-    ...templates.errors,
+    ...templateErrors.fatal,
     ...runs.errors,
     ...ext.errors,
     ...merged.errors,
+    ...unknownDeployables(
+      merged.journeys,
+      discovery.deployables.map((d) => d.id),
+      manifest.manifest?.path ?? '',
+    ),
   ];
   if (errors.length > 0) return { map: null, errors };
-  const tree = listTreeFiles(root, opts.git);
-  const read = (rel: string): string | null => readTextOrNull(join(root, rel));
   const map = buildMap({
     files: tree.files,
     gitignore: tree.gitignore,
-    discovery: discover(tree.files, loadMarkers(), read),
+    discovery,
     journeys: merged.journeys,
     results: runs.results,
     templates: templates.templates,
@@ -76,5 +106,5 @@ export function buildFromRoot(
     read,
     ignore: manifest.manifest?.ignore ?? [],
   });
-  return { map, errors: [] };
+  return { map, errors: [], warnings: templateErrors.warnings };
 }
