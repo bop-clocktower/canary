@@ -29,32 +29,37 @@ type Workflow = { jobs?: Record<string, { steps?: Step[] }> };
 
 type Call = { file: string; job: string; step: string; command: string };
 
-/** Every `harness check-security` command, joined across `\` continuations. */
+const SCAN = /\bharness\s+check-security\b/;
+
+/** The scan commands in one `run:` block, joined across `\` continuations. */
+function scanLines(run: string): string[] {
+  return run
+    .replace(/\\\n\s*/g, ' ')
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line) && SCAN.test(line))
+    .map((line) => line.trim());
+}
+
+/** Every `harness check-security` call in one workflow file. */
+function scansIn(file: string): Call[] {
+  const wf = loadYaml(readFileSync(join(WORKFLOWS, file), 'utf8')) as Workflow;
+  return Object.entries(wf?.jobs ?? {}).flatMap(([job, def]) =>
+    (def.steps ?? []).flatMap((step) =>
+      scanLines(step.run ?? '').map((command) => ({
+        file,
+        job,
+        step: step.name ?? '',
+        command,
+      })),
+    ),
+  );
+}
+
+/** Every `harness check-security` call across all workflows. */
 function securityScans(): Call[] {
-  const calls: Call[] = [];
-  for (const file of readdirSync(WORKFLOWS).filter((f) => /\.ya?ml$/.test(f))) {
-    const wf = loadYaml(
-      readFileSync(join(WORKFLOWS, file), 'utf8'),
-    ) as Workflow;
-    for (const [job, def] of Object.entries(wf?.jobs ?? {})) {
-      for (const step of def.steps ?? []) {
-        if (!step.run) continue;
-        const joined = step.run.replace(/\\\n\s*/g, ' ');
-        for (const line of joined.split('\n')) {
-          if (/^\s*#/.test(line)) continue;
-          if (/\bharness\s+check-security\b/.test(line)) {
-            calls.push({
-              file,
-              job,
-              step: step.name ?? '',
-              command: line.trim(),
-            });
-          }
-        }
-      }
-    }
-  }
-  return calls;
+  return readdirSync(WORKFLOWS)
+    .filter((f) => /\.ya?ml$/.test(f))
+    .flatMap(scansIn);
 }
 
 describe('security scans abstain on an empty file set (#1942)', () => {
