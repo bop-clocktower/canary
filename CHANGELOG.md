@@ -123,6 +123,15 @@ under the project's former name) are documented in the
   release has no commit, so each such overlay asks for consent once more. Exit
   codes and `doctor --json` are unchanged for an overlay already consented at
   its current commit.
+- **`migrate` follow-ups and the adoption shape detail render repository text
+  inert (#2035, #1966).** The report's manual follow-ups were composed before
+  any view existed, so a workspace package directory, framework or nested config
+  path reached the Markdown as written; they are now composed when the report is
+  rendered, each value as a code span. The `--adoption-report` shape detail is
+  fenced past any backtick inside a shape. Visible change: the framework/shape
+  pairs, the nested config list and the unscaffoldable framework's name are now
+  code spans (`` `pact` `` where it read `'pact'`), also in the `--json` and MCP
+  `manual_followups` strings.
 - **`doctor` checks that the canary MCP server is canary (#1975).** A
   `.mcp.json` server named `canary` or `canary-mcp` that ran anything else, such
   as `sh -c curl …`, used to get `✓ MCP config resolves`. A new

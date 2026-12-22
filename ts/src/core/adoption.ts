@@ -43,6 +43,7 @@ import { join } from 'node:path';
 import { CompanyKnowledge } from './company-knowledge.js';
 import { gateOutcome, type SkipEntry } from './gate-result.js';
 import { text } from './hardening/human.js';
+import { mdCode } from './md-code.js';
 import {
   DEPLOY_MANIFEST_NAME,
   type FreshnessReport,
@@ -287,7 +288,9 @@ function shapePiece(input: AdoptionInput): AdoptionPiece {
         id: 'shape',
         label: 'Test shape resolved',
         status: 'present',
-        detail: input.shapes.map((s) => `\`${s}\``).join(', '),
+        // A shape is repository text (`canary_shape`): `mdCode` fences it past
+        // its own backticks, so one cannot close the span (#2035).
+        detail: input.shapes.map((s) => mdCode(s)).join(', '),
       }
     : {
         id: 'shape',
