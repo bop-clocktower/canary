@@ -178,7 +178,7 @@ describe('monorepo detection reports what it walked (#504 part 1)', () => {
       expect(md).toContain(
         "this workspace's packages declare 2 different framework/shape " +
           'combinations across 2 packages ' +
-          '(vitest/frontend_unit, playwright/e2e_ui)',
+          '(`vitest/frontend_unit`, `playwright/e2e_ui`)',
       );
       // The route that needs no override at all is offered by name.
       expect(md).toContain(
@@ -474,8 +474,8 @@ describe('nested test configs (#1212)', () => {
       expect(r.detection_source).toMatch(/^nested configs \(mixed: /);
       expect(r.to_markdown(MARKDOWN_VIEW)).toContain(
         'Reason: the test configs below the root declare different ' +
-          'frameworks (e2e/wdio.conf.ts (wdio/mobile), ' +
-          'web/vitest.config.ts (vitest/frontend_unit)), so no single ' +
+          'frameworks (`e2e/wdio.conf.ts (wdio/mobile), ' +
+          'web/vitest.config.ts (vitest/frontend_unit)`), so no single ' +
           'framework applies at the root.',
       );
     }));

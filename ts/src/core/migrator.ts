@@ -605,23 +605,40 @@ function namedWorkspaceSuites(ws: WorkspaceInfo, view: MarkdownView): string {
 function unresolvedFrameworkFollowups(
   ws: WorkspaceInfo | null,
   source: string,
-): string[] {
-  const out = [
-    uncertainDetectionMessage('test framework', {
-      reason: unresolvedFrameworkReason(ws, source),
-      // Every name `--framework` accepts (#295). Read from the registry the
-      // override is validated against (#1416), not a copy that drifts (#1521).
-      candidates: new FrameworkRegistry().getAllFrameworks().map((f) => f.name),
-      overrideHint: '`canary migrate --framework <name>`',
-    }),
+): Followup[] {
+  // Every name `--framework` accepts (#295). Read from the registry the
+  // override is validated against (#1416), not a copy that drifts (#1521).
+  const candidates = new FrameworkRegistry()
+    .getAllFrameworks()
+    .map((f) => f.name);
+  const out: Followup[] = [
+    (view) =>
+      uncertainDetectionMessage('test framework', {
+        reason: unresolvedFrameworkReason(ws, source, view),
+        candidates,
+        overrideHint: '`canary migrate --framework <name>`',
+      }),
   ];
   if (ws !== null && ws.findings.length > 0) {
     out.push(
-      `Or re-run \`canary migrate\` from inside a package ${EMDASH} ` +
-        `${namedWorkspaceSuites(ws, OWN)}.`,
+      (view) =>
+        `Or re-run \`canary migrate\` from inside a package ${EMDASH} ` +
+        `${namedWorkspaceSuites(ws, view)}.`,
     );
   }
   return out;
+}
+
+/**
+ * The follow-up for a framework canary knows but cannot scaffold. Its name and
+ * run command take the view (#2035), like every other value in the report.
+ */
+function unscaffoldedFollowup(framework: string, cmd: string | null): Followup {
+  return (view) =>
+    `No scaffold template for ${view.code(framework)} yet ${EMDASH} the ` +
+    'layout and skills were migrated, but test config was not ' +
+    'scaffolded; set it up manually.' +
+    (isTruthy(cmd) ? ` Run its tests via ${view.code(cmd as string)}.` : '');
 }
 
 /**
@@ -635,13 +652,15 @@ function unresolvedFrameworkFollowups(
 function unresolvedFrameworkReason(
   ws: WorkspaceInfo | null,
   source: string,
+  view: MarkdownView,
 ): string {
   // Disagreeing nested configs are evidence, not absence: name them (#1212).
+  // The list holds repository paths, so it is one code span (#2035).
   const mixed = /^nested configs \(mixed: (.*)\)$/.exec(source);
   if (mixed !== null) {
     return (
       `the test configs below the root declare different frameworks ` +
-      `(${mixed[1]}), so no single framework applies at the root`
+      `(${view.code(mixed[1]!)}), so no single framework applies at the root`
     );
   }
   // Name exactly the probe tiers that ran: a single-package root also walks
@@ -664,7 +683,7 @@ function unresolvedFrameworkReason(
   return (
     `this workspace's packages declare ${pairs.length} different ` +
     `framework/shape ${combos} across ${n} ` +
-    `package${n === 1 ? '' : 's'} (${pairs.join(', ')}), ` +
+    `package${n === 1 ? '' : 's'} (${pairs.map((p) => view.code(p)).join(', ')}), ` +
     'so no single framework applies at the root'
   );
 }
@@ -1199,12 +1218,19 @@ export interface MarkdownView {
 }
 
 /**
- * The pre-#2015 rendering, raw backticks and raw text, kept ONLY for the
- * follow-up lines `migrate` composes before any view exists. Not neutralised:
- * the package directories in them are repository text. #2035 moves their
- * composition into `to_markdown` so they take the caller's view.
+ * A manual follow-up (#2035): canary's own sentence, or a composer that takes
+ * the view, so each repository value in it (a package directory, a framework,
+ * a nested config path) is rendered when the view is applied, never before.
  */
-const OWN: MarkdownView = { code: (v) => `\`${v}\``, prose: (v) => v };
+type Followup = string | ((view: MarkdownView) => string);
+
+/**
+ * The view for the data surfaces only: `--json` and the MCP `migrate` tool
+ * read `manual_followups` as plain strings, values as-is inside backticks,
+ * exactly as before #2035. JSON is data, so whoever renders it neutralises
+ * it. Never a Markdown view: `to_markdown` always takes the caller's.
+ */
+const DATA_VIEW: MarkdownView = { code: (v) => `\`${v}\``, prose: (v) => v };
 
 /** `--apply`'s lines for overlay skills it would not vendor (#1972). */
 function refusedDeployLines(
@@ -1327,7 +1353,7 @@ export interface MigrationReportInit {
   preserved_files?: string[];
   would_create?: string[];
   existing_suites?: ExistingSuite[];
-  manual_followups?: string[];
+  manual_followups?: Followup[];
   deployed_skills?: SkillDeployResult[];
   installed_workflows?: WorkflowInstallResult[];
   config_warnings?: string[];
@@ -1349,7 +1375,7 @@ export class MigrationReport {
   would_create: string[];
   /** Suites already present in workspace packages (#504 (3)). */
   existing_suites: ExistingSuite[];
-  manual_followups: string[];
+  private readonly followups: Followup[];
   deployed_skills: SkillDeployResult[];
   installed_workflows: WorkflowInstallResult[];
   config_warnings: string[];
@@ -1372,13 +1398,23 @@ export class MigrationReport {
     this.preserved_files = init.preserved_files ?? [];
     this.would_create = init.would_create ?? [];
     this.existing_suites = init.existing_suites ?? [];
-    this.manual_followups = init.manual_followups ?? [];
+    this.followups = init.manual_followups ?? [];
     this.deployed_skills = init.deployed_skills ?? [];
     this.installed_workflows = init.installed_workflows ?? [];
     this.config_warnings = init.config_warnings ?? [];
     this.workspace = init.workspace ?? null;
     this.shapes = init.shapes ?? [];
     this.overlay_path = init.overlay_path ?? null;
+  }
+
+  /** The follow-ups as plain strings for `--json` and MCP (#2035). */
+  get manual_followups(): string[] {
+    return this.followupLines(DATA_VIEW);
+  }
+
+  /** Each follow-up composed with *view*: its values rendered only now. */
+  private followupLines(view: MarkdownView): string[] {
+    return this.followups.map((f) => (typeof f === 'string' ? f : f(view)));
   }
 
   /**
@@ -1668,9 +1704,9 @@ export class MigrationReport {
 
     lines.push(...this.abstentionLines(view));
 
-    if (this.manual_followups.length > 0) {
+    if (this.followups.length > 0) {
       lines.push('## Manual Follow-ups Required', '');
-      for (const item of this.manual_followups) lines.push(`- ${item}`);
+      for (const item of this.followupLines(view)) lines.push(`- ${item}`);
       lines.push('');
     } else if (this.dry_run) {
       // #504 abstention half: a dry run never completed anything. Zero
@@ -1879,7 +1915,7 @@ export class HarnessMigrator {
     // scalar rather than reusing `ctx.shapes`, so a `--framework` override
     // contributes its resolved shape to the union too (#504 parts 1-2).
     const deployShapes = unionShapes(shape, ctx.workspace);
-    const followups: string[] = [];
+    const followups: Followup[] = [];
 
     if (effectiveFramework === null) {
       followups.push(
@@ -1923,13 +1959,11 @@ export class HarnessMigrator {
       reg.findByName(effectiveFramework) !== null &&
       !scaffoldableFrameworks().has(effectiveFramework)
     ) {
-      const cmd =
-        reg.executionInfo(effectiveFramework)?.execution_command ?? null;
-      const run = isTruthy(cmd) ? ` Run its tests via \`${cmd}\`.` : '';
       followups.push(
-        `No scaffold template for '${effectiveFramework}' yet ${EMDASH} the ` +
-          'layout and skills were migrated, but test config was not ' +
-          `scaffolded; set it up manually.${run}`,
+        unscaffoldedFollowup(
+          effectiveFramework,
+          reg.executionInfo(effectiveFramework)?.execution_command ?? null,
+        ),
       );
     }
 
