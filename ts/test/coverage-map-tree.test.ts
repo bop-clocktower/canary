@@ -73,6 +73,7 @@ describe('listTreeFiles (wildcat D6)', () => {
       'third_party/y/BUILD': '',
       'web/bower_components/z/bower.json': '{}',
       'packages/build/package.json': '{"main":"i.js"}',
+      'apps/go/go.mod': 'module acme/go\n',
     });
     gitInit(root);
     const env = Object.fromEntries(
@@ -80,7 +81,11 @@ describe('listTreeFiles (wildcat D6)', () => {
     );
     execFileSync('git', ['add', '-f', '.'], { cwd: root, env });
     const tree = listTreeFiles(root);
-    expect(tree.files).toEqual(['package.json', 'packages/build/package.json']);
+    expect(tree.files).toEqual([
+      'apps/go/go.mod',
+      'package.json',
+      'packages/build/package.json',
+    ]);
     expect(tree.skippedTracked).toEqual([
       { dir: 'bower_components', files: 1 },
       { dir: 'node_modules', files: 2 },
@@ -122,5 +127,38 @@ describe('listTreeFiles (wildcat D6)', () => {
       if (saved === undefined) delete process.env.GIT_DIR;
       else process.env.GIT_DIR = saved;
     }
+  });
+
+  it('keeps a first-party dir named vendor or third_party away from a package root (#1988)', () => {
+    const root = write({
+      'package.json': '{"name":"acme"}',
+      'apps/vendor/next.config.mjs': '',
+      'apps/vendor/lib/a.test.ts': '',
+      'services/third_party/serverless.yml': '',
+      'vendor/lib/x.js': '',
+    });
+    gitInit(root);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['add', '-f', '.'], { cwd: root, env });
+    const tree = listTreeFiles(root);
+    expect(tree.files).toEqual([
+      'apps/vendor/lib/a.test.ts',
+      'apps/vendor/next.config.mjs',
+      'package.json',
+      'services/third_party/serverless.yml',
+    ]);
+    expect(tree.skippedTracked).toEqual([{ dir: 'vendor', files: 1 }]);
+  });
+
+  it('applies the same vendored-dir rule when it falls back to a walk (#1988)', () => {
+    const root = write({
+      'package.json': '{}',
+      'vendor/x/a.js': '',
+      'apps/vendor/next.config.mjs': '',
+    });
+    const tree = listTreeFiles(root, () => ({ status: 128, stdout: '' }));
+    expect(tree.files).toEqual(['apps/vendor/next.config.mjs', 'package.json']);
   });
 });

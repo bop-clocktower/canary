@@ -5,11 +5,12 @@
  *
  * git lists the tree: tracked files (`--cached`) and untracked ones
  * (`--others --exclude-standard`). Dependency directories (`node_modules`,
- * `vendor`, ...) are skipped either way: a committed `node_modules` (a JS
- * GitHub Action) is someone else's code, and each of its package.json files
- * would read as a deployable (N1). Build-output directories (`build`, `out`,
- * ...) are skipped only when untracked: a tracked `packages/build/` is the
- * repo's own code (I3). Tracked files skipped are counted by directory name
+ * ...) are skipped either way; `vendor` and `third_party` only at the root or
+ * directly under a package root (#1988), so a first-party `apps/vendor` app
+ * stays listed. A committed `node_modules` (a JS GitHub Action) is someone
+ * else's code, and each of its package.json files would read as a deployable
+ * (N1). Build-output directories (`build`, `out`, ...) are skipped only
+ * when untracked: a tracked `packages/build/` is the repo's own code (I3). Tracked files skipped are counted by directory name
  * for the report. Outside a checkout the walk falls back to the filesystem
  * and says so, because a listing that silently ignored nothing would read
  * as complete.
@@ -40,17 +41,29 @@ export type GitRunner = (
   cwd: string,
 ) => { status: number | null; stdout: string };
 
-/** Dependencies and vendored code: skipped whether git tracks them or not. */
+/** Dependencies: skipped at any depth, whether git tracks them or not. */
 const DEPENDENCY_DIRS: ReadonlySet<string> = new Set([
   'node_modules',
   'bower_components',
-  'vendor',
-  'third_party',
   '.venv',
   'venv',
   '.git',
   '__pycache__',
 ]);
+
+/**
+ * Vendored code: skipped only at the root or directly under a package
+ * root (#1988). At any other depth the name is someone's choice of app
+ * directory, and skipping it hid a first-party app.
+ */
+const VENDOR_DIRS: ReadonlySet<string> = new Set(['vendor', 'third_party']);
+const PACKAGE_FILES = [
+  'package.json',
+  'go.mod',
+  'composer.json',
+  'Gemfile',
+  'pyproject.toml',
+];
 
 /**
  * Every directory skipped when untracked (and in the non-git walk): the
@@ -98,12 +111,12 @@ export function listTreeFiles(
   const files = new Set<string>();
   const skipped = new Map<string, number>();
   for (const f of tracked.stdout.split('\0').filter(present)) {
-    const dep = skippedBy(f, DEPENDENCY_DIRS);
+    const dep = skippedBy(root, f, DEPENDENCY_DIRS);
     if (dep === null) files.add(f);
     else skipped.set(dep, (skipped.get(dep) ?? 0) + 1);
   }
   for (const f of untracked.stdout.split('\0'))
-    if (present(f) && skippedBy(f, SKIP_DIRS) === null) files.add(f);
+    if (present(f) && skippedBy(root, f, SKIP_DIRS) === null) files.add(f);
   return {
     files: [...files].sort(),
     gitignore: true,
@@ -113,14 +126,35 @@ export function listTreeFiles(
   };
 }
 
-/** The outermost directory of `rel` named in `dirs`, or null. */
-function skippedBy(rel: string, dirs: ReadonlySet<string>): string | null {
-  return (
-    rel
-      .split('/')
-      .slice(0, -1)
-      .find((seg) => dirs.has(seg)) ?? null
+/** The outermost skipped directory of `rel`, or null. */
+function skippedBy(
+  root: string,
+  rel: string,
+  dirs: ReadonlySet<string>,
+): string | null {
+  const segs = rel.split('/').slice(0, -1);
+  const at = segs.findIndex((seg, i) =>
+    skipsDir(root, segs.slice(0, i), seg, dirs),
   );
+  return segs[at] ?? null;
+}
+
+/** True when directory `name`, inside `parent` (segments), is skipped. */
+function skipsDir(
+  root: string,
+  parent: readonly string[],
+  name: string,
+  dirs: ReadonlySet<string>,
+): boolean {
+  if (dirs.has(name)) return true;
+  return VENDOR_DIRS.has(name) && packageRoot(root, parent);
+}
+
+/** The repo root, or a directory holding a package manifest. */
+function packageRoot(root: string, parent: readonly string[]): boolean {
+  if (parent.length === 0) return true;
+  const dir = join(root, ...parent);
+  return PACKAGE_FILES.some((f) => existsSync(join(dir, f)));
 }
 
 function walk(root: string, rel: string): string[] {
@@ -133,7 +167,10 @@ function walk(root: string, rel: string): string[] {
   const out: string[] = [];
   for (const e of entries) {
     const child = rel === '' ? e.name : `${rel}/${e.name}`;
-    if (e.isDirectory() && !SKIP_DIRS.has(e.name))
+    if (
+      e.isDirectory() &&
+      !skipsDir(root, rel === '' ? [] : rel.split('/'), e.name, SKIP_DIRS)
+    )
       out.push(...walk(root, child));
     else if (e.isFile()) out.push(child);
   }
