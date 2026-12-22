@@ -77,17 +77,31 @@ describe('overlay add consent list (collectConsent)', () => {
     assertInert(text);
     // The manifest is refused, so there is nothing to consent to: fail closed.
     assert.equal(asked, false);
-    assert.deepEqual(r, { consent: null, consentCommandsHash: null });
+    assert.deepEqual(r, {
+      consent: null,
+      consentCommandsHash: null,
+      consentCommit: null,
+    });
   });
 
   it('shows an ordinary command as readable, quoted argv', () => {
     const cap = capture();
+    // A real clone has a HEAD; consent is only asked for one (#2029).
+    const dir = cloneWith(lint(['npm', 'run', 'lint']));
+    fs.mkdirSync(path.join(dir, '.git'));
+    const head = 'c'.repeat(40);
     const r = collectConsent(
-      cloneWith(lint(['npm', 'run', 'lint'])),
+      dir,
       'ok',
       () => true,
       cap.out,
+      () => ({
+        status: 0,
+        stdout: `${head}\n`,
+        stderr: '',
+      }),
     );
+    assert.equal(r.consentCommit, head);
     assert.match(cap.text(), /^ {2}- "lint": "npm" "run" "lint"$/m);
     assert.equal(r.consent, true);
   });
