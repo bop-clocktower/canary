@@ -38,10 +38,10 @@ import {
   PREVIEW_SCHEMA,
   checkedOf,
   denominator,
-  renderMarkdown,
   toJson,
   type Denominator,
-} from './render.js';
+} from './denominator.js';
+import { renderMarkdown } from './render.js';
 
 type Deps = Pick<MainDeps, 'out' | 'err' | 'cwd'>;
 
