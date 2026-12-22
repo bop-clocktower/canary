@@ -125,6 +125,39 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('maps the working directory when --root is not given', async () => {
+    const r = await report([]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('- Deployables: 4 (3 unmapped; 1 unclassified)');
+  });
+
+  it('reads the manifest --config names instead of .canary/coverage.json', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    mkdirSync(join(tmp, 'ops'));
+    writeFileSync(
+      join(tmp, 'ops', 'coverage.json'),
+      JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        journeys: [{ id: 'login' }, { id: 'checkout' }],
+      }),
+    );
+    const plain = await report(['--root', tmp]);
+    expect(plain.code).toBe(EXIT_ABSTAINED);
+    const r = await report([
+      '--root',
+      tmp,
+      '--config',
+      'ops/coverage.json',
+      '--json',
+    ]);
+    expect(r.code).toBe(0);
+    const json = JSON.parse(r.out) as { journeys: { id: string }[] };
+    expect(json.journeys.map((j) => j.id).sort()).toEqual([
+      'checkout',
+      'login',
+    ]);
+  });
+
   it('exits 2 and names the file when --config names a manifest that does not exist', async () => {
     const r = await report(['--root', FIXTURE, '--config', 'no-such.json']);
     expect(r.code).toBe(2);
