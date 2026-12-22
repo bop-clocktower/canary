@@ -50,6 +50,12 @@ const NEUTRALISERS = new Set([
   'ensureAscii',
   // WorkflowMapping.toJson: ensureAscii(JSON.stringify(...)), like jsonIndent2.
   'toJson',
+  // #2004: content-free error reasons, built from an errno code, an error
+  // name and a parser position only, never the message's quoted bytes.
+  'jsonErrorReason',
+  'systemErrorReason',
+  // guardian/safe-text.ts: `plain(warning, 2000)`, a config warning's own clamp.
+  'configWarning',
 ]);
 
 const SAFE_FLAGS =

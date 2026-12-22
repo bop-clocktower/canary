@@ -2,9 +2,14 @@
  * `canary rewind` output (#461 PR 2). The text form and `--json` are built
  * from one report object so they cannot disagree. Neither carries a pass/fail
  * field: the outcome is a finding about a past failure, not a gate.
+ *
+ * Run ids, test names, statuses, commits and errors are read from the history
+ * store, so the text form prints each through `text`; `rewind --json`
+ * ASCII-escapes the JSON at the CLI (#2000).
  */
 
 import type { RunRecord, TestResultRecord } from '../../history/record.js';
+import { text } from '../../core/hardening/human.js';
 import { def } from '../../util/coalesce.js';
 import type { FidelityRow, ReplayOutcome } from './plan.js';
 
@@ -63,11 +68,12 @@ function greenJson(report: RewindReport): Record<string, unknown> | null {
 
 function toText(report: RewindReport): string {
   const lines = [
-    `Rewind ${report.runId} \u{00B7} ${report.test}`,
+    `Rewind ${text(report.runId)} \u{00B7} ${text(report.test)}`,
     '',
     'Fidelity:',
     ...report.fidelity.map(
-      (r) => `  ${r.dimension.padEnd(12)} ${r.status.padEnd(13)} ${r.reason}`,
+      (r) =>
+        `  ${r.dimension.padEnd(12)} ${r.status.padEnd(13)} ${text(r.reason)}`,
     ),
     '',
     resultLine(report),
@@ -81,7 +87,7 @@ function resultLine(report: RewindReport): string {
   if (report.outcome === 'not-run') {
     return (
       `Result: not-run (no attempt ran the test; statuses: ` +
-      `${report.statuses.join(', ') || 'none reported'}; see the environment row)`
+      `${text(report.statuses.join(', ')) || 'none reported'}; see the environment row)`
     );
   }
   const ran = ranStatuses(report);
@@ -91,7 +97,7 @@ function resultLine(report: RewindReport): string {
     lost === 0
       ? ''
       : `; ${lost} of ${report.attempts} requested attempts not counted: unreadable, skipped or pending`;
-  return `Result: ${report.outcome} (${failed} of ${ran.length} attempts failed${note})`;
+  return `Result: ${text(report.outcome)} (${failed} of ${ran.length} attempts failed${note})`;
 }
 
 /** Statuses from attempts that ran the test: skipped/pending ones say nothing. */
@@ -114,12 +120,12 @@ function greenLines(report: RewindReport): string[] {
   if (green === null) {
     return ['Nearest green: none recorded on first-parent history'];
   }
-  const sha = def(green.run.commit_sha, '').slice(0, 12);
+  const sha = text(def(green.run.commit_sha, '').slice(0, 12));
   const then = report.recorded;
-  const error = def(then.error_text, '(none recorded)').split('\n')[0];
+  const error = text(def(then.error_text, '(none recorded)').split('\n')[0]);
   return [
-    `Nearest green: ${green.run.run_id} at ${sha} (${green.distance} commit(s) back)`,
-    `  commits: ${sha}..${report.commit.slice(0, 12)}`,
+    `Nearest green: ${text(green.run.run_id)} at ${sha} (${green.distance} commit(s) back)`,
+    `  commits: ${sha}..${text(report.commit.slice(0, 12))}`,
     `  duration: ${ms(greenTest(report)?.duration_ms)} green -> ${ms(then.duration_ms)} failing`,
     `  error when failing: ${error}`,
   ];

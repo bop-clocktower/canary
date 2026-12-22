@@ -15,6 +15,7 @@ import { isAbsolute, join } from 'node:path';
 
 import { Command } from 'commander';
 
+import { block, jsonIndent2 } from '../cli-common.js';
 import type { MainDeps } from '../main-deps.js';
 import { loadRecords, scanWorkflows, type WorkflowPresence } from './load.js';
 import { resolveMergeState } from './merge-state.js';
@@ -202,9 +203,7 @@ export function buildAdoptionCommand(deps: MainDeps): Command {
     .action((opts: { dir?: string; branch?: string; json?: boolean }) => {
       const report = buildReport(deps, opts);
       deps.out(
-        opts.json === true
-          ? JSON.stringify(report, null, 2)
-          : renderText(report),
+        opts.json === true ? jsonIndent2(report) : block(renderText(report)),
       );
     });
 }

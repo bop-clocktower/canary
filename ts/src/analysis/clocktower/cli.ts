@@ -20,9 +20,11 @@ import { existsSync } from 'node:fs';
 import type { Command } from 'commander';
 
 import {
+  block,
   CliExitError,
   jsonIndent2,
   normalizeUsageExit,
+  text,
 } from '../../cli-common.js';
 import { gateOutcome, type SkipEntry } from '../../core/gate-result.js';
 import { NdjsonHistoryStore } from '../../history/ndjson-store.js';
@@ -64,7 +66,7 @@ function loadRecords(path: string, deps: GapsDeps): RunRecord[] | null {
   try {
     return new NdjsonHistoryStore(path).readAll();
   } catch (e) {
-    deps.err(`Cannot read ${path}: ${(e as Error).message}`);
+    deps.err(`Cannot read ${text(path)}: ${text((e as Error).message)}`);
     throw new CliExitError(1);
   }
 }
@@ -91,7 +93,7 @@ function abstain(
           skipped,
           exitCode: outcome.exitCode,
         })
-      : `${renderAbstention(reason, ids)}\n\n${outcome.summaryLine}`,
+      : `${block(renderAbstention(reason, ids))}\n\n${text(outcome.summaryLine)}`,
   );
   throw new CliExitError(outcome.exitCode);
 }
@@ -145,7 +147,7 @@ function gapsCmd(opts: GapsOptions, deps: GapsDeps): void {
           skipped,
           exitCode: outcome.exitCode,
         })
-      : `${renderGapReport(report, { path })}\n\n${outcome.summaryLine}`,
+      : `${block(renderGapReport(report, { path }))}\n\n${text(outcome.summaryLine)}`,
   );
   if (outcome.exitCode !== 0) throw new CliExitError(outcome.exitCode);
 }
