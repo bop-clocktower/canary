@@ -5,6 +5,7 @@
 // carried from a declared row: the feed is public, the config may not be.
 
 import fs from 'node:fs';
+import path from 'node:path';
 
 import { globToRegExp, isUnsupportedGlob } from '../../../lib/globs.mjs';
 import {
@@ -23,6 +24,17 @@ export function readJson(file, what) {
         ? jsonErrorReason(exc)
         : systemErrorReason(exc);
     throw new Error(`cannot read ${what} ${file}: ${why}`);
+  }
+}
+
+/** Writes `doc` as JSON; returns why it could not, or null. */
+export function writeJson(out, doc) {
+  try {
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(doc, null, 2) + '\n', 'utf8');
+    return null;
+  } catch (exc) {
+    return `cannot write ${out}: ${systemErrorReason(exc)}`;
   }
 }
 
