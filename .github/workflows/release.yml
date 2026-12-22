@@ -76,10 +76,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
-          cache-dependency-path: |
-            ts/package-lock.json
-            npm/package-lock.json
+          # No `cache:` here (#1977). This job holds `id-token: write`, so it
+          # restores nothing another run could have written: a poisoned cache
+          # entry would run with the publishing credential. Both builds below
+          # install with `npm ci` from the lockfiles, so this costs seconds.
 
       - name: Build the TypeScript engine
         run: |
@@ -96,8 +96,10 @@ jobs:
       # bop-clocktower/canary + release.yml. There is no stored token to
       # expire: v9.0.0 failed with an opaque E404 because the stored one had.
       # Trusted publishing needs npm >= 11.5.1; Node 22 bundles npm 10.
+      # Exact version (#1977): a range would run any new npm release inside
+      # the job that holds the publishing credential, with no review.
       - name: Upgrade npm for trusted publishing
-        run: npm install -g npm@^11.5.1
+        run: npm install -g npm@11.21.3
 
       - name: Read the package name and version
         id: pkg
