@@ -1,0 +1,173 @@
+/**
+ * `.canary/coverage.json` (`canary.coverage-config/1`), the optional
+ * manifest. P1 reads `extends`, `notApplicable`, `journeys` and `noUi`.
+ * Keys later phases own (`waivers`, `window`, `links`) are tolerated, not
+ * read. Every problem is returned, so the CLI can name them all at once.
+ */
+import { join } from 'node:path';
+
+import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
+
+export const MANIFEST_SCHEMA = 'canary.coverage-config/1';
+export const DEFAULT_MANIFEST = '.canary/coverage.json';
+
+export interface JourneyDecl {
+  id: string;
+  name: string | null;
+  ui: boolean | null;
+  deployables: string[];
+  paths: string[];
+}
+
+export interface NotApplicable {
+  journey: string;
+  reason: string;
+  issue: string;
+}
+
+export interface Manifest {
+  path: string;
+  extends: string[];
+  notApplicable: NotApplicable[];
+  journeys: JourneyDecl[];
+  noUi: string[];
+}
+
+export interface ManifestResult {
+  manifest: Manifest | null;
+  errors: string[];
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isStrings = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((s) => typeof s === 'string');
+const filled = (v: unknown): v is string =>
+  typeof v === 'string' && v.trim() !== '';
+
+export function loadManifest(
+  root: string,
+  rel: string = DEFAULT_MANIFEST,
+): ManifestResult {
+  const text = readTextOrNull(join(root, rel));
+  if (text === null) return { manifest: null, errors: [] };
+  const raw = parseJsonOrNull(text);
+  if (!isObj(raw))
+    return { manifest: null, errors: [`${rel}: not a JSON object`] };
+  const errors: string[] = [];
+  if (raw.schema !== MANIFEST_SCHEMA) {
+    errors.push(`${rel}: "schema" must be "${MANIFEST_SCHEMA}"`);
+  }
+  const manifest: Manifest = {
+    path: rel,
+    extends: stringList(raw, 'extends', rel, errors),
+    notApplicable: readNotApplicable(raw.notApplicable, rel, errors),
+    journeys: readJourneys(root, raw.journeys, rel, errors),
+    noUi: stringList(raw, 'noUi', rel, errors),
+  };
+  return errors.length > 0 ? { manifest: null, errors } : { manifest, errors };
+}
+
+function stringList(
+  raw: Obj,
+  key: string,
+  rel: string,
+  errors: string[],
+): string[] {
+  const v = raw[key];
+  if (v === undefined) return [];
+  if (isStrings(v)) return v;
+  errors.push(`${rel}: "${key}" must be an array of strings`);
+  return [];
+}
+
+function readNotApplicable(
+  v: unknown,
+  rel: string,
+  errors: string[],
+): NotApplicable[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) {
+    errors.push(`${rel}: "notApplicable" must be an array`);
+    return [];
+  }
+  const out: NotApplicable[] = [];
+  v.forEach((e: unknown, i) => {
+    const entry: Obj = isObj(e) ? e : {};
+    const missing = (['journey', 'reason', 'issue'] as const).filter(
+      (k) => !filled(entry[k]),
+    );
+    if (missing.length > 0) {
+      errors.push(
+        `${rel}: notApplicable[${i}]: ${missing.map((k) => `"${k}"`).join(', ')} required`,
+      );
+    } else {
+      out.push({
+        journey: String(entry.journey),
+        reason: String(entry.reason),
+        issue: String(entry.issue),
+      });
+    }
+  });
+  return out;
+}
+
+function readJourneys(
+  root: string,
+  v: unknown,
+  rel: string,
+  errors: string[],
+): JourneyDecl[] {
+  if (v === undefined) return [];
+  if (isObj(v) && typeof v.from === 'string')
+    return fromFile(root, v.from, errors);
+  if (!Array.isArray(v)) {
+    errors.push(`${rel}: "journeys" must be an array or { "from": "<file>" }`);
+    return [];
+  }
+  return decls(v, rel, errors);
+}
+
+function fromFile(root: string, from: string, errors: string[]): JourneyDecl[] {
+  const raw = parseJsonOrNull(readTextOrNull(join(root, from)));
+  const list = Array.isArray(raw)
+    ? raw
+    : isObj(raw) && Array.isArray(raw.journeys)
+      ? raw.journeys
+      : null;
+  if (list === null) {
+    errors.push(
+      `journeys.from ${from}: expected a JSON array of journeys or { "journeys": [...] } (missing, not JSON, or another shape)`,
+    );
+    return [];
+  }
+  return decls(list, from, errors);
+}
+
+function decls(list: unknown[], rel: string, errors: string[]): JourneyDecl[] {
+  const out: JourneyDecl[] = [];
+  list.forEach((e: unknown, i) => {
+    const d = decl(e);
+    if (d === null) {
+      errors.push(
+        `${rel}: journeys[${i}] needs a string "id"; "ui" must be a boolean and "deployables"/"paths" arrays of strings`,
+      );
+    } else out.push(d);
+  });
+  return out;
+}
+
+function decl(e: unknown): JourneyDecl | null {
+  if (!isObj(e)) return null;
+  const { id, name, ui, deployables = [], paths = [] } = e;
+  if (!filled(id) || !isStrings(deployables) || !isStrings(paths)) return null;
+  if (ui !== undefined && typeof ui !== 'boolean') return null;
+  return {
+    id,
+    name: typeof name === 'string' ? name : null,
+    ui: typeof ui === 'boolean' ? ui : null,
+    deployables,
+    paths,
+  };
+}
