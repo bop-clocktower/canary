@@ -187,7 +187,7 @@ function nothingToMap(
     (x) => x.exempt && x.ignored === null,
   ).length;
   return {
-    reason: `Nothing to map under ${root} (0 journeys; 0 deployables to map: ${map.files} files listed; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files)`,
+    reason: `Nothing to map under ${root} (0 journeys; 0 deployables to map: ${map.files} files listed, ${d.skippedTracked} tracked files skipped in dependency directories; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files)`,
     firstStep:
       'declare journeys in .canary/coverage.json, or point --root at the repository root',
   };

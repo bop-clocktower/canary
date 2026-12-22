@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -21,7 +22,7 @@ const FIXTURE = join(
 const SUMMARY =
   '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
 const ABSTAINED = new RegExp(
-  `^${SUMMARY}\\nNothing to map under .* \\(0 journeys; 0 deployables to map: \\d+ files listed; \\d+ exempt, \\d+ ignored, \\d+ unclassified; \\d+ test files\\)\\. First step: declare journeys in \\.canary/coverage\\.json, or point --root at the repository root\\.$`,
+  `^${SUMMARY}\\nNothing to map under .* \\(0 journeys; 0 deployables to map: \\d+ files listed, \\d+ tracked files skipped in dependency directories; \\d+ exempt, \\d+ ignored, \\d+ unclassified; \\d+ test files\\)\\. First step: declare journeys in \\.canary/coverage\\.json, or point --root at the repository root\\.$`,
   'u',
 );
 const goneNotice = (root: string): string =>
@@ -199,7 +200,7 @@ describe('canary coverage-map report', () => {
         'declare journeys in .canary/coverage.json, or point --root at the repository root',
     });
     expect(json.reason).toMatch(
-      /^Nothing to map under .* \(0 journeys; 0 deployables to map: 1 files listed; 1 exempt, 0 ignored, 0 unclassified; 0 test files\)$/,
+      /^Nothing to map under .* \(0 journeys; 0 deployables to map: 1 files listed, 0 tracked files skipped in dependency directories; 1 exempt, 0 ignored, 0 unclassified; 0 test files\)$/,
     );
     expect(json.denominator).toMatchObject({
       journeys: 0,
@@ -341,5 +342,21 @@ describe('canary coverage-map report', () => {
       expect(r.err).toContain(`coverage-map: ${problem}`);
       expect(r.out).toBe('');
     });
+  });
+
+  it('names the tracked files it skipped when nothing is left to map (#1988)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    mkdirSync(join(tmp, 'node_modules', 'x'), { recursive: true });
+    writeFileSync(join(tmp, 'node_modules', 'x', 'package.json'), '{}');
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['init', '-q'], { cwd: tmp, env });
+    execFileSync('git', ['add', '-f', '.'], { cwd: tmp, env });
+    const r = await report(['--root', tmp]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toContain(
+      '0 files listed, 1 tracked files skipped in dependency directories;',
+    );
   });
 });
