@@ -12,7 +12,7 @@ import { load as loadYaml } from 'js-yaml';
 import { isObj, type Obj } from '../json.js';
 import { joinDir } from './shell.js';
 
-export interface CiStep {
+interface CiStep {
   run: string;
   dir: string;
 }
@@ -28,7 +28,7 @@ export interface Unreadable {
   reason: string;
 }
 
-export interface CiConfig {
+interface CiConfig {
   /** Workflow files that parsed to a mapping. */
   workflows: number;
   /** Jobs on pull_request, push or schedule. */
