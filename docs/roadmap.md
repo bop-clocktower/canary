@@ -33,6 +33,16 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 
 ## Intake
 
+### coverage-map (wildcat): every journey covered at every depth
+
+- **Status:** planned
+- **Spec:** docs/changes/wildcat/proposal.md
+- **Summary:** Issue #1857. Answer "N of M journeys covered at every depth": journeys × six depths (unit, api, ui_e2e, manual | perf, a11y, one vocabulary shared with test catalogs and dashboards), coverage not health, deployable and endpoint completeness (overlay finders for other runtimes), overlay journey templates, a static PR ratchet that blocks silent baseline lowering, and gap hand-off to harness:test-fleet. Spec approved 2026-12-21. Six phases; absorbs #1857.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** —
+- **External-ID:** github:bop-clocktower/canary#1857
+
 ### Mutation-testing signal via Stryker
 
 - **Status:** backlog
