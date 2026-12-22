@@ -124,6 +124,7 @@ describe('gradingLines (T2: every count says what it counted)', () => {
           named: true,
           rows: 2,
           unjoinable: 1,
+          undated: 0,
           error: null,
         },
         {
@@ -132,6 +133,7 @@ describe('gradingLines (T2: every count says what it counted)', () => {
           named: true,
           rows: 0,
           unjoinable: 0,
+          undated: 0,
           error: 'not found',
         },
       ],
@@ -155,5 +157,19 @@ describe('gradingLines (T2: every count says what it counted)', () => {
       '- Window (days): unit 14, api 14, ui_e2e 14, manual 30, perf 14, a11y 14; measured back from 2026-12-22T00:00:00.000Z',
       '- Waivers on covered cells (remove them): 0',
     ]);
+  });
+
+  it('names a source that gave no timestamp: its rows are never fresh', () => {
+    const [vitest, junit] = g.results.sources;
+    const undated: Grading = {
+      ...g,
+      results: {
+        ...g.results,
+        sources: [{ ...vitest!, undated: 2 }, junit!],
+      },
+    };
+    expect(gradingLines(undated, 1)[2]).toBe(
+      '- Result sources: 1 read, 1 unreadable: /ci/junit.xml (not found); 1 with no timestamp, so never fresh: /ci/vitest.json (2 row(s)); default history store (test-results/reports/history-v2.jsonl): absent (optional)',
+    );
   });
 });

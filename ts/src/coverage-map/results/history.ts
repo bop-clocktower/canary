@@ -9,6 +9,7 @@ import { NdjsonHistoryStore } from '../../history/ndjson-store.js';
 import {
   failedSource,
   outcomeOf,
+  undatedOf,
   type ResultRow,
   type SourceRead,
 } from './rows.js';
@@ -41,6 +42,7 @@ export function readHistory(
       named,
       rows: rows.length,
       unjoinable: 0,
+      undated: undatedOf(rows),
       error: null,
     };
     return { source, rows };

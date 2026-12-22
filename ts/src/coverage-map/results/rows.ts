@@ -24,6 +24,8 @@ export interface SourceRead {
   rows: number;
   /** Rows whose test file could not be made relative to the root. */
   unjoinable: number;
+  /** Rows the source gave no time for: dated null, so never fresh. */
+  undated: number;
   /** Why it could not be read, or null. */
   error: string | null;
 }
@@ -68,5 +70,9 @@ export function failedSource(
   named: boolean,
   error: string,
 ): SourceRead {
-  return { path, kind, named, rows: 0, unjoinable: 0, error };
+  return { path, kind, named, rows: 0, unjoinable: 0, undated: 0, error };
 }
+
+/** Rows a source left undated (`at: null`). */
+export const undatedOf = (rows: readonly ResultRow[]): number =>
+  rows.filter((r) => r.at === null).length;

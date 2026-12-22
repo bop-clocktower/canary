@@ -219,6 +219,7 @@ describe('buildFromRoot on the monorepo fixture', () => {
         named: true,
         rows: 0,
         unjoinable: 0,
+        undated: 0,
         error: 'not found',
       },
     ]);

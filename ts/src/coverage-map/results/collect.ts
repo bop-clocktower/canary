@@ -5,7 +5,7 @@
  * name it (criterion 6). The default store being absent is not an error:
  * most repos have none.
  */
-import { existsSync, statSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 
 import { readHistory } from './history.js';
 import { readReportFile } from './reports.js';
@@ -54,13 +54,12 @@ const defaultState = (
   named ? 'replaced' : history === null ? 'absent' : 'read';
 
 function reportAt(path: string, root: string): Read {
-  const stat = statSync(path, { throwIfNoEntry: false });
-  if (stat === undefined)
+  if (!existsSync(path))
     return {
       source: failedSource(path, 'report', true, 'not found'),
       rows: [],
     };
-  return readReportFile(path, root, stat.mtimeMs);
+  return readReportFile(path, root);
 }
 
 function historyAt(h: CollectOptions['history']): Read | null {

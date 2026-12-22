@@ -141,6 +141,7 @@ describe('gradeCell (wildcat D3)', () => {
               named: true,
               rows: 0,
               unjoinable: 0,
+              undated: 0,
               error: 'not found',
             },
           ],

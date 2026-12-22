@@ -154,6 +154,25 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
     });
   });
 
+  it('C6: a JUnit report with no timestamp is never fresh, however new its file', async () => {
+    // A cached report keeps a new mtime; dating by it once made this covered.
+    const junit = join(tmpDir(), 'junit.xml');
+    writeFileSync(
+      junit,
+      '<testsuites><testsuite name="acme" tests="1"><testcase classname="format" name="formats points" file="console/admin/app/utils/format.test.js"/></testsuite></testsuites>',
+    );
+    const now = ['--now', new Date().toISOString()];
+    const r = await report(['--config', CONFIG, '--results', junit, ...now]);
+    const c = await cells(['--config', CONFIG, '--results', junit, ...now]);
+    expect(c['admin-member-lookup']?.unit).toMatchObject({
+      state: 'stale',
+      fresh: 0,
+    });
+    expect(r.out).toContain(
+      `1 with no timestamp, so never fresh: ${junit} (1 row(s))`,
+    );
+  });
+
   it('C6: a source that cannot be read makes the cell unknown and names it', async () => {
     const missing = join(GRADED, 'no-such-report.json');
     const c = await cells(['--config', CONFIG, '--results', missing, ...NOW]);

@@ -87,7 +87,15 @@ function sourcesLine(r: Grading['results']): string {
     ': ',
   );
   const read = r.sources.length - bad.length;
-  return `- Result sources: ${read} read, ${bad.length} unreadable${list}; default history store (${DEFAULT_HISTORY}): ${HISTORY[r.defaultHistory]}`;
+  return `- Result sources: ${read} read, ${bad.length} unreadable${list}${undatedPart(r)}; default history store (${DEFAULT_HISTORY}): ${HISTORY[r.defaultHistory]}`;
+}
+
+/** Sources with rows they gave no time for: those rows are never fresh. */
+function undatedPart(r: Grading['results']): string {
+  const undated = r.sources.filter((s) => s.undated > 0);
+  if (undated.length === 0) return '';
+  const named = undated.map((s) => `${s.path} (${s.undated} row(s))`);
+  return `; ${undated.length} with no timestamp, so never fresh: ${named.join(', ')}`;
 }
 
 function ciLine(ci: Grading['ci']): string {

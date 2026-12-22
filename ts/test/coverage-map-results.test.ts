@@ -111,13 +111,14 @@ describe('readReportFile', () => {
   it('reads a Vitest report, keyed repo-relative and dated by its start', () => {
     const test = write('src/a.test.ts', '');
     const p = write('vitest.json', vitest(test));
-    const r = readReportFile(p, dir, 0);
+    const r = readReportFile(p, dir);
     expect(r.source).toEqual({
       path: p,
       kind: 'report',
       named: true,
       rows: 2,
       unjoinable: 0,
+      undated: 0,
       error: null,
     });
     expect(r.rows).toEqual([
@@ -134,34 +135,31 @@ describe('readReportFile', () => {
     ]);
   });
 
-  it('dates an undated JUnit report by the time it is given (the file mtime)', () => {
+  it('dates an undated JUnit report null, never by its file mtime, and counts it', () => {
     write('src/b.test.ts', '');
     const p = write(
       'junit.xml',
       '<testsuites><testsuite name="acme" tests="1"><testcase classname="b" name="adds points" file="src/b.test.ts"/></testsuite></testsuites>',
     );
-    const r = readReportFile(p, dir, Date.parse('2026-12-01T00:00:00Z'));
+    const r = readReportFile(p, dir);
     expect(r.rows).toEqual([
-      {
-        file: 'src/b.test.ts',
-        outcome: 'pass',
-        at: '2026-12-01T00:00:00.000+00:00',
-      },
+      { file: 'src/b.test.ts', outcome: 'pass', at: null },
     ]);
+    expect(r.source.undated).toBe(1);
   });
 
   it('counts a row whose path cannot be made relative as unjoinable', () => {
     const p = write('vitest.json', vitest('/elsewhere/src/a.test.ts'));
-    expect(readReportFile(p, dir, 0).source.unjoinable).toBe(2);
+    expect(readReportFile(p, dir).source.unjoinable).toBe(2);
   });
 
   it('keeps a report it cannot read, with the reason, and no rows', () => {
     const p = write('other.json', '{"hello": 1}');
-    const r = readReportFile(p, dir, 0);
+    const r = readReportFile(p, dir);
     expect(r.rows).toEqual([]);
     expect(r.source.error).toBe('not a Vitest, Playwright or JUnit report');
     expect(
-      readReportFile(write('bad.json', '{'), dir, 0).source.error,
+      readReportFile(write('bad.json', '{'), dir).source.error,
     ).not.toBeNull();
   });
 });
@@ -204,6 +202,7 @@ describe('readHistory', () => {
       named: true,
       rows: 2,
       unjoinable: 0,
+      undated: 0,
       error: null,
     });
     expect(h.rows.map((r) => [r.file, r.outcome])).toEqual([
@@ -269,6 +268,7 @@ describe('collectResults', () => {
         named: true,
         rows: 0,
         unjoinable: 0,
+        undated: 0,
         error: 'not found',
       },
       {
@@ -277,6 +277,7 @@ describe('collectResults', () => {
         named: true,
         rows: 0,
         unjoinable: 0,
+        undated: 0,
         error: 'not found',
       },
     ]);
