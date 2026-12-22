@@ -37,6 +37,14 @@ export const unmappedOf = (m: CoverageMap): DeployableRow[] =>
 export const ignoredOf = (m: CoverageMap): DeployableRow[] =>
   m.deployables.filter((d) => d.ignored !== null);
 
+/**
+ * Deployables the map can owe coverage for: not an exempt `package` and not
+ * ignored. Zero of these and zero journeys is the abstention denominator, so
+ * a repo whose only marker is a root package.json maps nothing.
+ */
+export const mappableOf = (m: CoverageMap): DeployableRow[] =>
+  m.deployables.filter((d) => !d.exempt && d.ignored === null);
+
 export function denominator(m: CoverageMap): Denominator {
   const counted = live(m);
   return {

@@ -13,8 +13,10 @@
  *   - 2: the manifest, an extended template or a `--runs` file is
  *     invalid, or the `--config` file does not exist (each problem is named
  *     on stderr). An invalid template nothing extends is a stderr warning.
- *   - 3 (EXIT_ABSTAINED): the root does not exist, or no journeys and no
- *     deployables. Nothing was mapped, and that is not a pass. With
+ *   - 3 (EXIT_ABSTAINED): the root does not exist, or there are no journeys
+ *     and no deployables to map (exempt `package` and ignored deployables do
+ *     not count, so a lone root package.json abstains). Nothing was mapped,
+ *     and that is not a pass. With
  *     `--json` the notice goes to stderr and stdout stays empty.
  */
 import { resolve } from 'node:path';
@@ -31,6 +33,7 @@ import { MissingRootError, buildFromRoot, type BuildResult } from './build.js';
 import {
   PREVIEW_SCHEMA,
   denominator,
+  mappableOf,
   renderMarkdown,
   toJson,
 } from './render.js';
@@ -69,9 +72,12 @@ function runReport(opts: ReportOpts, deps: Deps): void {
   }
   for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
   const d = denominator(built.map);
-  if (d.journeys === 0 && d.deployables === 0) {
+  if (d.journeys === 0 && mappableOf(built.map).length === 0) {
+    const exempt = built.map.deployables.filter(
+      (x) => x.exempt && x.ignored === null,
+    ).length;
     abstain(
-      `Abstained: 0 journeys and 0 deployables under ${root} (${built.map.files} files listed, ${d.unclassified} unclassified, ${d.testFiles} test files); this is not a pass.`,
+      `Abstained: 0 journeys and 0 deployables to map under ${root} (${built.map.files} files listed; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files); this is not a pass. First step: declare journeys in .canary/coverage.json, or point --root at the repository root.`,
     );
     throw new CliExitError(EXIT_ABSTAINED);
   }

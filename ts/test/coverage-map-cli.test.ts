@@ -14,6 +14,9 @@ const FIXTURE = join(
   'coverage-map',
   'monorepo',
 );
+/** The zero-denominator notice: why it collapsed, then the first fix step. */
+const ABSTAINED =
+  /^Abstained: 0 journeys and 0 deployables to map under .* \(\d+ files listed; \d+ exempt, \d+ ignored, \d+ unclassified; \d+ test files\); this is not a pass\. First step: declare journeys in \.canary\/coverage\.json, or point --root at the repository root\.$/;
 let tmp = '';
 afterEach(() => {
   if (tmp !== '') rmSync(tmp, { recursive: true, force: true });
@@ -90,9 +93,44 @@ describe('canary coverage-map report', () => {
     tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
     const r = await report(['--root', tmp]);
     expect(r.code).toBe(EXIT_ABSTAINED);
-    expect(r.out).toMatch(
-      /^Abstained: 0 journeys and 0 deployables under .*; this is not a pass\.$/,
+    expect(r.out).toMatch(ABSTAINED);
+  });
+
+  it('abstains when the only marker is a root package.json, an exempt package', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    writeFileSync(join(tmp, 'package.json'), '{"name": "acme-lib"}');
+    const r = await report(['--root', tmp]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toMatch(ABSTAINED);
+    expect(r.out).toContain('1 exempt, 0 ignored');
+    expect(r.out).not.toContain('# Coverage map');
+  });
+
+  it('abstains when every deployable is ignored by the manifest', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    mkdirSync(join(tmp, 'apps', 'web'), { recursive: true });
+    writeFileSync(join(tmp, 'apps', 'web', 'next.config.mjs'), '');
+    mkdirSync(join(tmp, '.canary'));
+    writeFileSync(
+      join(tmp, '.canary', 'coverage.json'),
+      JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        ignore: [{ path: 'apps/**', reason: 'Demo apps' }],
+      }),
     );
+    const r = await report(['--root', tmp]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toContain('0 exempt, 1 ignored');
+  });
+
+  it('maps, not abstains, once one deployable is neither exempt nor ignored (control)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    writeFileSync(join(tmp, 'package.json'), '{"name": "acme-lib"}');
+    mkdirSync(join(tmp, 'apps', 'web'), { recursive: true });
+    writeFileSync(join(tmp, 'apps', 'web', 'next.config.mjs'), '');
+    const r = await report(['--root', tmp]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('| apps/web | web | **unmapped** |');
   });
 
   it('abstains with exit 3 and names the root when it does not exist', async () => {
@@ -110,9 +148,7 @@ describe('canary coverage-map report', () => {
     const empty = await report(['--root', tmp, '--json']);
     expect(empty.code).toBe(EXIT_ABSTAINED);
     expect(empty.out).toBe('');
-    expect(empty.err).toMatch(
-      /^Abstained: 0 journeys and 0 deployables under .*; this is not a pass\.$/,
-    );
+    expect(empty.err).toMatch(ABSTAINED);
     const missing = join(tmp, 'no-such-root');
     const gone = await report(['--root', missing, '--json']);
     expect(gone.code).toBe(EXIT_ABSTAINED);
