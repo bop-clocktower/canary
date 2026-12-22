@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { extractPromptLanguages } from '../src/core/classifier.js';
+import { extractPromptLanguages } from '../src/core/prompt-languages.js';
 import { invokeCanary } from './canary-cli-testkit.js';
 
 describe('extractPromptLanguages', () => {

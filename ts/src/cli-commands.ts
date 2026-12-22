@@ -32,10 +32,8 @@ import { promotionVerdict } from './core/promotion-verdict.js';
 import { scanVacuity, type VacuityFinding } from './core/vacuity-scanner.js';
 import * as scanBaseline from './core/scan-baseline-run.js';
 import { ckInitCmd } from './company-knowledge-cli.js';
-import {
-  extractFrameworkHint,
-  extractPromptLanguages,
-} from './core/classifier.js';
+import { extractFrameworkHint } from './core/classifier.js';
+import { extractPromptLanguages } from './core/prompt-languages.js';
 import { VALID_CATEGORIES, buildFeedback } from './core/feedback.js';
 import {
   OverlayNotFound,
