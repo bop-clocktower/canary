@@ -236,16 +236,31 @@ both.
 `command-succeeds` is the only check type that executes a command from a cloned
 repository, so it runs **only with recorded consent**. When you
 `canary overlay add` an overlay whose manifest contains `command-succeeds`
-checks, `add` prints the command list and asks you to confirm; your decision is
-stored in `overlays.json`.
+checks, `add` prints the command list and the clone's commit and asks you to
+confirm. Your decision is stored in `overlays.json` together with the command
+set and the clone's full `HEAD` commit: **consent covers these commands at this
+commit**.
 
 - **Consent granted** → `doctor` runs those commands (in the clone directory,
-  under a timeout, no shell).
+  under a timeout, no shell) while the clone is still at the approved commit.
 - **Consent absent or declined** → each `command-succeeds` check is reported as
   **skipped** (`-`), not failed, and **all other check types still run**.
 - **The command set later changes** (via `canary overlay update`) → consent is
   treated as _not granted_ until you re-confirm, so a changed command can never
   run under stale consent.
+- **The overlay moves to a new commit** (any `canary overlay update` that moves
+  `HEAD`) → consent is also treated as _not granted_, even when the argv is
+  unchanged. A command such as `node scripts/check.js` runs whatever file the
+  clone holds, so consent given for the old file never covers the new one
+  (#2029). `overlay update` says so, and each check is skipped with the reason:
+  `the overlay moved from <old> to <new> since you approved its commands`.
+  Expect one extra confirmation per update that brings new commits.
+- **The clone's commit cannot be read** (not a git repository, or git missing) →
+  consent is not granted (`cannot verify the overlay's commit`). Canary never
+  falls back to consent on the command list alone.
+- **Consent recorded before #2029** carries no commit, so it is asked for once
+  more (`these commands were approved before consent was tied to a commit`).
+  This is a one-time re-prompt per overlay.
 
 **To grant, revoke, or re-confirm consent on an overlay you already have, run
 the same `canary overlay add <source>` again.** On an already-registered overlay

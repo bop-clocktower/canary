@@ -99,6 +99,21 @@ under the project's former name) are documented in the
   `No new findings.`. Each listed field, and the baseline path, now shows a
   newline as `\x0a`, as `canary vacuity-check` does (#2015). The baseline is
   still keyed on the raw anchor; only the text report changes.
+- **Command-check consent is bound to the overlay's commit (#2029).** Consent
+  for an overlay's `command-succeeds` doctor checks covered the argv but not the
+  clone files it runs, so after `canary overlay update` pulled a new
+  `scripts/check.js`, `doctor` ran it under consent given for the old one.
+  `overlays.json` now records the clone's full `HEAD` commit with each consent
+  (`consentCommit`), and `doctor` runs those commands only while both the
+  command set and the commit still match. An `update` that moves `HEAD` says so,
+  and `doctor` skips the checks with the reason
+  (`the overlay moved from <old> to <new> since you approved its commands`)
+  until `canary overlay add <source>` asks again. A clone whose commit cannot be
+  read is never granted (`cannot verify the overlay's commit`), with no fallback
+  to argv-only consent. **One-time re-prompt:** consent recorded before this
+  release has no commit, so each such overlay asks for consent once more. Exit
+  codes and `doctor --json` are unchanged for an overlay already consented at
+  its current commit.
 - **`doctor` checks that the canary MCP server is canary (#1975).** A
   `.mcp.json` server named `canary` or `canary-mcp` that ran anything else, such
   as `sh -c curl …`, used to get `✓ MCP config resolves`. A new

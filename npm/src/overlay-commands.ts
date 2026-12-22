@@ -6,7 +6,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { parseSource, SourceSpecError } from './source-spec.js';
 import * as registry from './overlays-registry.js';
-import { collectConsent, defaultConfirm } from './overlay-consent.js';
+import {
+  cloneHead,
+  collectConsent,
+  defaultConfirm,
+  movedNotice,
+} from './overlay-consent.js';
 import { gitOutput, text } from './inert.js';
 import { contenderList, detectSkillConflicts } from './overlay-conflicts.js';
 import { lintOverlay, type LintFinding } from './overlay-lint.js';
@@ -38,7 +43,8 @@ export interface CommandDeps {
   confirm?: (question: string) => boolean;
 }
 
-const defaultGit: GitRunner = (args, opts = {}) => {
+/** The real git runner; `doctor` reads the clone's HEAD with it too (#2029). */
+export const defaultGit: GitRunner = (args, opts = {}) => {
   const r = spawnSync('git', args, { cwd: opts.cwd, encoding: 'utf8' });
   if (r.error) {
     const code = (r.error as NodeJS.ErrnoException).code;
@@ -154,16 +160,14 @@ export function add(
       parsed.name,
       deps.confirm ?? defaultConfirm,
       out,
+      git,
     );
     if (
       refreshed.consentCommandsHash !== existing.consentCommandsHash ||
-      refreshed.consent !== existing.consent
+      refreshed.consent !== existing.consent ||
+      refreshed.consentCommit !== existing.consentCommit
     ) {
-      const updated = {
-        ...existing,
-        consent: refreshed.consent,
-        consentCommandsHash: refreshed.consentCommandsHash,
-      };
+      const updated = { ...existing, ...refreshed };
       try {
         registry.write(
           {
@@ -213,20 +217,14 @@ export function add(
   }
 
   const confirm = deps.confirm ?? defaultConfirm;
-  const { consent, consentCommandsHash } = collectConsent(
-    dest,
-    parsed.name,
-    confirm,
-    out,
-  );
+  const consent = collectConsent(dest, parsed.name, confirm, out, git);
   const entry: registry.OverlayEntry = {
     name: parsed.name,
     source,
     ref,
     path: dest,
     addedDate: stamp(),
-    consent,
-    consentCommandsHash,
+    ...consent,
     // Undeclared precedence (#333). Set a number in overlays.json to declare
     // which overlay wins a skill-name collision; higher wins.
     precedence: null,
@@ -622,8 +620,13 @@ export function update(name: string | null, deps: CommandDeps = {}): number {
 
   let failures = 0;
   for (const o of targets) {
+    // #2029: approved commands are bound to the commit, so say when an update
+    // moves the clone off it (doctor skips them until `add` re-asks).
+    const before = o.consent === true ? cloneHead(o.path, git).commit : null;
     if (updateOne(o, git, out, err) !== 0) {
       failures += 1;
+    } else if (before !== null) {
+      out.write(movedNotice(o, before, cloneHead(o.path, git).commit));
     }
   }
   return failures === 0 ? 0 : 1;

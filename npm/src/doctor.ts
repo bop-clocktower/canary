@@ -19,7 +19,7 @@
  */
 
 import * as os from 'node:os';
-import type { CommandDeps } from './overlay-commands.js';
+import { defaultGit, type CommandDeps } from './overlay-commands.js';
 import { runEngineChecks, type EngineCheckDeps } from './engine-checks.js';
 import {
   collectAudiences,
@@ -31,7 +31,11 @@ import {
   type UrlProbe,
 } from './doctor-manifest.js';
 import { textLines, text } from './inert.js';
-import { commandSucceedsHash } from './overlay-consent.js';
+import {
+  cloneHead,
+  commandSucceedsHash,
+  staleConsentReason,
+} from './overlay-consent.js';
 import * as registry from './overlays-registry.js';
 import * as voice from './voice.js';
 import {
@@ -183,15 +187,19 @@ async function overlayResults(
   if (!load.ok) {
     return { group: { header, results: [load.failure] }, loadedChecks: [] };
   }
-  const granted = registry.consentGranted(
-    entry,
-    commandSucceedsHash(load.checks),
-  );
+  const hash = commandSucceedsHash(load.checks);
+  // #2029: consent covers the commands at a commit. HEAD is read only when
+  // there is approved consent to check it against.
+  const commit =
+    hash !== null && entry.consent === true
+      ? cloneHead(entry.path, deps.git ?? defaultGit).commit
+      : null;
   const checks = filterByAudience(load.checks, audience);
   const ctx = {
     cloneDir: entry.path,
     invocationDir: deps.cwd ?? process.cwd(),
-    consentGranted: granted,
+    consentGranted: registry.consentGranted(entry, hash, commit),
+    consentReason: staleConsentReason(entry, hash, commit),
     timeoutMs: deps.timeoutMs,
     probeUrl: deps.probeUrl,
     runCommand: deps.runCommand,

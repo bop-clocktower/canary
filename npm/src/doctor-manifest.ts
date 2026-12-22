@@ -250,6 +250,8 @@ export interface RunContext {
   invocationDir?: string;
   /** Whether this overlay's `command-succeeds` checks may execute. */
   consentGranted: boolean;
+  /** Why approved consent lapsed (#2029: the commit moved), when it did. */
+  consentReason?: string | null;
   timeoutMs?: number;
   probeUrl?: UrlProbe;
   runCommand?: CommandRunner;
@@ -357,7 +359,8 @@ function runCommandSucceeds(
       // #505: name the overlay's source, and say the re-add is safe. The bare
       // "re-run 'canary overlay add'" read as "reinstall it", which is the
       // one thing a user with a working overlay will not risk.
-      "command checks need consent — re-run 'canary overlay add <source>' " +
+      (ctx.consentReason ? `${ctx.consentReason}; ` : '') +
+        "command checks need consent — re-run 'canary overlay add <source>' " +
         '(safe on an installed overlay: it re-asks consent, never re-clones)',
     );
   }
