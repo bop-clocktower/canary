@@ -21,6 +21,7 @@ import {
 import { isMain } from '../../../lib/is-main.mjs';
 import { outProblem } from './build.mjs';
 import { jobFor } from './jobs.mjs';
+import { plain, systemErrorReason } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-barda:';
 const EXIT_ABSTAINED = 3;
@@ -73,7 +74,9 @@ function run(args, job) {
     return summarize(args, job, job.write(args.out));
   } catch (exc) {
     // e.g. --out under a regular file: ENOTDIR, never a raw stack trace.
-    console.error(`${PREFIX} cannot build into ${args.out}: ${exc.message}`);
+    console.error(
+      `${PREFIX} cannot build into ${args.out}: ${systemErrorReason(exc)}`,
+    );
     return 1;
   }
 }
@@ -96,7 +99,9 @@ export function main(argv = []) {
   }
   const job = jobFor(args);
   if (!job.write) {
-    for (const e of job.errors) console.error(`${PREFIX} invalid feed: ${e}`);
+    // An error can quote a list entry (a slug, a feed path); flatten it.
+    for (const e of job.errors)
+      console.error(`${PREFIX} invalid feed: ${plain(e, 4000)}`);
     console.error(`${PREFIX} nothing built`);
     return 1;
   }

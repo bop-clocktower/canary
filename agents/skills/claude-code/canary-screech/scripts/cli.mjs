@@ -30,6 +30,7 @@ import { assessBranch } from './redness.mjs';
 import { clusterFailures } from './cluster.mjs';
 import { renderBlast } from './blast.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { systemErrorReason } from '../../../lib/hardening/errors.mjs';
 
 const PREFIX = 'canary-screech:';
 
@@ -67,7 +68,7 @@ function writeArtifact(out, markdown) {
     fs.writeFileSync(out, markdown, 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write artifact: ${exc.message}`;
+    return `cannot write artifact: ${systemErrorReason(exc)}`;
   }
 }
 

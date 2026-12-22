@@ -16,6 +16,7 @@ import { URL } from 'node:url';
 
 import { auditedValidator } from './schema-problems.mjs';
 import { crossFieldErrors } from './rules.mjs';
+import { jsonErrorReason } from '../hardening/errors.mjs';
 
 export const LAYERS = ['run', 'assessment', 'site'];
 const SUPPORTED_MAJOR = 1;
@@ -156,7 +157,7 @@ export function validateText(text, opts = {}) {
   } catch (/** @type {any} */ err) {
     return verdict(
       null,
-      [{ path: '$', message: `not parseable JSON: ${err.message}` }],
+      [{ path: '$', message: `not parseable JSON: ${jsonErrorReason(err)}` }],
       0,
     );
   }
