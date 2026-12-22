@@ -32,7 +32,9 @@ export function applies(depth: Depth, ui: boolean): boolean {
 
 /**
  * Order is precedence: a directory matching two kinds takes the earlier.
- * `package` is last because it applies only when no app marker does.
+ * `cli` is a `package.json` with `bin`: a shipped command, so it must be
+ * mapped. `package` is last: any other `package.json` (or pyproject/go.mod)
+ * with no app marker, listed but exempt.
  */
 export const DEPLOYABLE_KINDS = [
   'web',
@@ -40,6 +42,7 @@ export const DEPLOYABLE_KINDS = [
   'mfe',
   'service',
   'cms',
+  'cli',
   'package',
 ] as const;
 export type DeployableKind = (typeof DEPLOYABLE_KINDS)[number];

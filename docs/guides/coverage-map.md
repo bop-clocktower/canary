@@ -22,10 +22,11 @@ were found: nothing was mapped, and that is not a pass.
 
 - **Deployables** come from framework markers anywhere in the checkout
   (`next.config.*`, an Expo `app.json`, a module-federation webpack config,
-  `serverless.*`, `sanity.config.*`, a `package.json` with `main` or `exports`,
-  and more). Workspace config is never read, so an app outside the workspace
-  still shows. The table is data: `ts/src/coverage-map/markers.json`. A
-  directory whose only marker no rule recognises is `unclassified`.
+  `serverless.*`, `sanity.config.*`, and more). A `package.json` with `bin`
+  is a `cli`; any other `package.json` with no stronger marker is a `package`.
+  Workspace config is never read, so an app outside the workspace still shows.
+  The table is data: `ts/src/coverage-map/markers.json`. A directory whose
+  only marker no rule recognises is `unclassified`.
 - **Journeys** come from the suite (`features` on `canary.run/1` results,
   [ADR 0052](../knowledge/decisions/0052-the-suite-says-what-it-covers.md)),
   then `.canary/coverage.json`, then templates it `extends`. A journey only a
