@@ -51,7 +51,10 @@ capability:
    - Matches the detected framework's conventions
    - Tests each public function identified in `functions`
    - Mirrors import style from `imports`
-   - Derives expected behaviour from `context_snippets`
+   - Takes expected values from the user's brief, a spec, or the code's docs and
+     types. When only the implementation in `context_snippets` says what should
+     happen, keep the test but list it as "characterizes current behaviour": it
+     cannot catch a bug that is already there
 
 3. Call `canary__write_test_file` with the generated content and the resolved
    `framework`. Place the file under `tests/` adjacent to the source file,
@@ -60,8 +63,14 @@ capability:
 
 4. Call `canary__run_tests` on the written file. Interpret the result:
    - `exit_code == 0` — report the passing test path to the user.
-   - `exit_code != 0` — read `output`, revise the test content to fix the
-     failure, and repeat from step 3 (up to 3 attempts total).
+   - `exit_code != 0` — read `output` and decide which side is wrong:
+     - **The test is broken** (syntax, import, setup, wrong call shape) — revise
+       it and repeat from step 3 (up to 3 attempts total).
+     - **The code returned something the test did not expect** — stop with
+       `SUSPECTED_SUT_BUG`. Leave the failing test in place and report expected
+       against actual. Change the expected value only if you can cite a source
+       (the brief, a spec, the code's docs or types) that shows you misread it.
+       What the code returned is not a source.
 
 5. After 3 failed attempts, report the last failure output verbatim and advise
    the user to run `canary run <test_file>` manually.
@@ -72,9 +81,14 @@ capability:
    cover). Flag the autonomous choices as "please verify" — they're the ones
    most likely to need review.
 
+   Also list every expected value changed between attempts as `old → new` with
+   its source, or "none".
+
 ## Constraints
 
 - Never modify the source file under test.
+- Never reach a pass by loosening a matcher, dropping an assertion, or skipping
+  the test.
 - Preserve the project's existing assertion style from `context_snippets`.
 - Each attempt must produce a syntactically different test — do not retry with
   identical content.

@@ -268,6 +268,7 @@ Use, process, escalation) lives in
 | `/canary-heal-test <file> [error output]`      | Claude Code — `canary-test-healer`; consistently-failing tests only.           |
 | `canary flake-check <path>`                    | CLI, deterministic — flags sleeps, random values, timestamp deps, no LLM.      |
 | `canary heal-test <path>`                      | CLI, deterministic — auto-fixes sleeps/missing-awaits; selectors flagged only. |
+| `canary trace-outline <trace.zip>`             | CLI, deterministic — last DOM in a Playwright trace, page text masked.         |
 
 ### I want to review test quality
 
