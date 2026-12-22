@@ -8,6 +8,7 @@
 import { resolve } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
+import { normalizePath } from '../core/stored-paths.js';
 
 export interface RunResult {
   file: string;
@@ -22,7 +23,11 @@ const isObj = (v: unknown): v is Obj =>
 const text = (v: unknown): string | null =>
   typeof v === 'string' && v !== '' ? v : null;
 
-/** `paths` are absolute or relative to `root`; errors name them as given. */
+/**
+ * `paths` are absolute or relative to `root`; errors name them as given.
+ * `results: null` (not carried) and a result with no `file` are errors, not
+ * silent no-ops: either would read as "the suite named no features".
+ */
 export function readRuns(
   root: string,
   paths: readonly string[],
@@ -35,10 +40,23 @@ export function readRuns(
       errors.push(`${p}: not a canary.run/1 file`);
       continue;
     }
+    if (!Array.isArray(raw.results)) {
+      const was = raw.results === null ? 'null' : 'missing';
+      errors.push(
+        `${p}: results is ${was}; a coverage map needs the results array`,
+      );
+      continue;
+    }
     const runLevel = isObj(raw.run) ? text(raw.run.level) : null;
-    for (const r of Array.isArray(raw.results) ? raw.results : []) {
+    const fileless: number[] = [];
+    raw.results.forEach((r: unknown, i) => {
       const res = result(r, runLevel);
-      if (res !== null) results.push(res);
+      if (res === null) fileless.push(i);
+      else results.push(res);
+    });
+    if (fileless.length > 0) {
+      const at = fileless.map((i) => `results[${i}]`).join(', ');
+      errors.push(`${p}: ${fileless.length} result(s) without a file (${at})`);
     }
   }
   return { results, errors };
@@ -46,7 +64,7 @@ export function readRuns(
 
 function result(r: unknown, runLevel: string | null): RunResult | null {
   if (!isObj(r)) return null;
-  const file = text(r.file);
+  const file = text(typeof r.file === 'string' ? normalizePath(r.file) : null);
   if (file === null) return null;
   const features = Array.isArray(r.features)
     ? r.features.filter((f): f is string => typeof f === 'string' && f !== '')

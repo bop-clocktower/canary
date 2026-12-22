@@ -25,7 +25,6 @@ const RUN = {
     { title: 'a', file: 'e2e/a.spec.ts', features: ['login'] },
     { title: 'b', file: 'e2e/b.spec.ts', level: 'integration' },
     { title: 'c', file: 'e2e/c.spec.ts', features: [] },
-    { title: 'no file' },
   ],
 };
 
@@ -62,6 +61,49 @@ describe('readRuns (ADR 0052 features and level)', () => {
     expect(readRuns(dir, [p, 'missing.json']).errors).toEqual([
       'x.json: not a canary.run/1 file',
       'missing.json: not a canary.run/1 file',
+    ]);
+  });
+
+  it('normalises backslash separators and a leading ./ in result files (I1)', () => {
+    const p = runFile('r.json', {
+      contract: 'canary.run/1',
+      results: [
+        { title: 'w', file: 'apps\\web\\e2e\\x.spec.ts' },
+        { title: 'd', file: './apps/web/e2e/y.spec.ts' },
+      ],
+    });
+    expect(readRuns(dir, [p]).results.map((r) => r.file)).toEqual([
+      'apps/web/e2e/x.spec.ts',
+      'apps/web/e2e/y.spec.ts',
+    ]);
+  });
+
+  it('names a run whose results are null or missing, never a silent no-op (I2)', () => {
+    const a = runFile('a.json', { contract: 'canary.run/1', results: null });
+    const b = runFile('b.json', { contract: 'canary.run/1' });
+    expect(readRuns(dir, [a, b])).toEqual({
+      results: [],
+      errors: [
+        'a.json: results is null; a coverage map needs the results array',
+        'b.json: results is missing; a coverage map needs the results array',
+      ],
+    });
+  });
+
+  it('counts results without a file and names the run (I2)', () => {
+    const p = runFile('r.json', {
+      contract: 'canary.run/1',
+      results: [
+        { title: 'ok', file: 'e2e/a.spec.ts' },
+        { title: 'no file' },
+        { title: 'empty', file: '' },
+        'not an object',
+      ],
+    });
+    const out = readRuns(dir, [p]);
+    expect(out.results.map((r) => r.file)).toEqual(['e2e/a.spec.ts']);
+    expect(out.errors).toEqual([
+      'r.json: 3 result(s) without a file (results[1], results[2], results[3])',
     ]);
   });
 
