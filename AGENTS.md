@@ -44,7 +44,7 @@ Rules:
   job turns that into a PR-time failure. Preview locally with:
 
   ```bash
-  npx --yes @mermaid-js/mermaid-cli@11 -i docs/wiki/<Page>.md -o /tmp/out.md
+  npx --yes @mermaid-js/mermaid-cli@11.17.1 -i docs/wiki/<Page>.md -o /tmp/out.md
   ```
 
 Beware the failure mode this repo has already hit: a doc sweep once refreshed

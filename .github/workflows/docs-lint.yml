@@ -62,7 +62,9 @@ jobs:
       # SILENTLY -- it ships and simply shows as a code block or an error box to
       # readers. Rendering every chart here turns that into a hard failure at PR
       # time. Output goes to a temp dir and is discarded; only the exit code
-      # matters.
+      # matters. mermaid-cli is an exact version (#1977), as markdownlint is
+      # (#1750): this is a required check, and a floating major could change
+      # what renders with no change in this repo.
       - name: Render every Mermaid chart in docs/wiki
         run: |
           set -uo pipefail
@@ -85,7 +87,7 @@ jobs:
             grep -q '^```mermaid' "$f" || continue
             found=1
             echo "::group::$f"
-            if ! npx --yes @mermaid-js/mermaid-cli@11 \
+            if ! npx --yes @mermaid-js/mermaid-cli@11.17.1 \
                   -p "$RUNNER_TEMP/puppeteer.json" \
                   -i "$f" -o "$RUNNER_TEMP/mermaid/$(basename "$f")"; then
               echo "::error file=$f::Mermaid chart failed to render"

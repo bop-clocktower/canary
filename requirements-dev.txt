@@ -9,4 +9,6 @@
 # Install once per python3:  python3 -m pip install -r requirements-dev.txt
 # (or `mise run setup:python`). CI installs from this same file, so the local
 # toolchain and the "Skills (JS)" / "TS engine (pilot)" jobs cannot drift.
-pytest>=8
+# Exact pin (#1977): a range let every new pytest release land in two required
+# checks unreviewed. Dependabot's `pip` entry for `/` raises the bump as a PR.
+pytest==9.2.0

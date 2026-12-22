@@ -70,6 +70,15 @@ updates:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
 
+  # Python test tools for canary's own suites (requirements-dev.txt, #1239).
+  # pytest is pinned exactly (#1977), so this entry is the only thing that
+  # moves it. Unlike the old `pip` entry described above, this directory does
+  # hold a manifest, and the #752 test checks that it keeps one.
+  - package-ecosystem: 'pip'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: 'github-actions'
     directory: '/'
