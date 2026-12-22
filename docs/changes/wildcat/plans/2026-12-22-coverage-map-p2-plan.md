@@ -75,7 +75,8 @@ truths the criteria imply or the caller added.
 8. **(T3, abstention)** If there is no live journey, then the headline shall
    abstain (`Headline: abstained ... this is not a pass.`; JSON
    `coveredEveryDepth: null`), never print "0 of 0". If `--results` or
-   `--history` is named and every named source read cleanly with 0 rows, then
+   `--history` is named, every named source read cleanly with 0 rows, and no
+   `--runs` file or default history store held any rows (review finding 7), then
    `report` shall exit 3 (`EXIT_ABSTAINED`) and say so. Exit 3 for "no journeys
    and no deployables" is unchanged. (Tasks 25, 27, 30)
 9. **(T4, #1988)** The six P1 review findings are fixed: `vendor` and
@@ -156,9 +157,9 @@ allowance measured as in P1 (no PR split).
   readers never emit `blocked`; the count is carried (always 0 in P2) for
   catalog adapters (P6).
 - [ASSUMPTION] **Dating.** A `--runs` result is dated by its run's `started_at`;
-  a report by its own start time, else the report file's mtime; a history row by
-  its run's `timestamp`. An undated result can make a cell `stale`, never
-  `covered`.
+  a report by its own start time, else it is undated (never its file mtime;
+  review finding 1, changed after the plan); a history row by its run's
+  `timestamp`. An undated result can make a cell `stale`, never `covered`.
 - [ASSUMPTION] **Report file paths.** Non-Playwright report paths that are
   relative resolve against `--root`; Playwright's against its config `rootDir`.
   A path that cannot be made repo-relative is counted as unjoinable.
