@@ -112,21 +112,10 @@ function inert(value: string): string {
   return plain(value, 1000);
 }
 
-/**
- * One body value canary did not write, shown inert (#2013): a PR file path, or
- * a probe's explanation or evidence, which the probes compose from that path,
- * a workflow's `on:` triggers and a probe's error text. A fork author names the
- * files, so these reach the same trusted `batwoman.yml` log as the header.
- *
- * `visible`, not `plain`: a path is what the reader goes to find on disk, so a
- * hidden byte in it is shown as `\x1b` or `\u{202e}` rather than deleted, as
- * blackhawk and savant show theirs (#1959). Unquoted, so an ordinary row prints
- * byte for byte as before. Applied before `fitLine` and `wrap`, so they measure
- * what is printed; probes and `--json` keep the raw text.
- */
-function shown(value: string): string {
-  return visible(value, { quote: false });
-}
+// A fork-named PR path, or a probe sentence built from it, shown inert (#2013).
+// `visible`, not `plain`: the reader must find the path on disk (as #1959).
+// Unquoted, so ordinary rows are unchanged; `--json` keeps the raw text.
+const shown = (value: string): string => visible(value, { quote: false });
 
 function headerLines(options: RenderOptions): string[] {
   const { header, repo, persona } = options;
