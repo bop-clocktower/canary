@@ -170,6 +170,9 @@ export function renderTrialAbstained(why, refused) {
   ].join('\n');
 }
 
+/** Longest note body the report prints: two capped fields and fixed prose. */
+const NOTE_MAX = 2000;
+
 /** Longest title or path a note or verdict report quotes, in characters. */
 const MAX_NOTE_FIELD = 200;
 
@@ -207,11 +210,15 @@ const ACTION = {
   skipped: 'still skipped in the run: marker restored, nothing else changed',
 };
 
-/** A note not posted is printed whole: a second --apply cannot list it again. */
+/**
+ * A note not posted is printed whole: a second --apply cannot list it again.
+ * Every field is plain: `why` quotes tracker stderr, `target` the manifest (#1962).
+ */
 const noteLine = (n) => {
-  if (n.commented) return `  told ${n.target}: ${n.test} still fails`;
-  const line = `  NOT told ${n.target ?? '(no ticket)'}: ${n.why}`;
-  return n.body ? `${line}\n      ${n.body}` : line;
+  const target = n.target === undefined ? '(no ticket)' : plain(n.target);
+  if (n.commented) return `  told ${target}: ${plain(n.test)} still fails`;
+  const line = `  NOT told ${target}: ${plain(n.why, WHY_MAX)}`;
+  return n.body ? `${line}\n      ${plain(n.body, NOTE_MAX)}` : line;
 };
 
 /** The verdict: one line per lifted test, the flake hand-off, and what was (not) written. */
