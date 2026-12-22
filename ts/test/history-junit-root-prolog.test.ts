@@ -7,8 +7,8 @@
  * The regression this guards is exponential: the unfixed regex roughly doubles
  * its time with each added item (~40 ms at 24 items, ~2 s at 30). So the timed
  * cases assert a growth ratio, not a wall-clock budget (#2063): doubling the
- * run from 12 to 24 items reads ~1x on the atomic regex and hundreds of times
- * on the unfixed one. The sizes stay that small because the regex runs
+ * run from 12 to 24 items reads 1-2.5x on the atomic regex and thousands of
+ * times on the unfixed one. The sizes stay that small because the regex runs
  * synchronously and a vitest timeout cannot interrupt it; at the linear
  * ratio's usual 8x, the unfixed regex would hang rather than fail. At these
  * sizes the per-call overhead dominates, so the ratio has no floor.

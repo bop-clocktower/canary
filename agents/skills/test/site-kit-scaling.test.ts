@@ -28,7 +28,7 @@ const sized = (fn: (s: string) => number, base: number) => (m: number) => {
   return () => fn(s);
 };
 
-describe('scaling-ratio testkit', () => {
+describe('site-kit scaling testkit', () => {
   it('reads a linear scan inside the band', () => {
     expectScaling(sized(linear, 20_000));
   });
