@@ -1,0 +1,62 @@
+/**
+ * The deployable marker table (wildcat "Deployable discovery"). It is data,
+ * `markers.json` next to this module, so a new framework is a data edit.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { DEPLOYABLE_KINDS, type DeployableKind } from './types.js';
+
+export const MARKERS_SCHEMA = 'canary.coverage-markers/1';
+
+export interface MarkerRule {
+  /**
+   * Glob matched against the path relative to the candidate directory. Its
+   * directory depth decides which ancestor is the deployable
+   * (`internals/webpack/*` names the directory holding `internals/`).
+   */
+  file: string;
+  /** Regex sources (multiline) that must all match the file's text. */
+  contains?: string[];
+  /** Paths (file or directory) that must exist in the same directory. */
+  withSiblings?: string[];
+  /** The deployable is the nearest ancestor holding a package.json. */
+  owner?: 'nearest-package';
+}
+
+export interface MarkerKind {
+  kind: DeployableKind;
+  rules: MarkerRule[];
+}
+
+export interface MarkerTable {
+  kinds: MarkerKind[];
+  /** File names that mark a directory no rule recognised (`unclassified`). */
+  candidates: string[];
+}
+
+/** src/coverage-map under vitest; dist/coverage-map at runtime (copy-data). */
+export function defaultMarkersPath(): string {
+  return join(dirname(fileURLToPath(import.meta.url)), 'markers.json');
+}
+
+export function loadMarkers(path: string = defaultMarkersPath()): MarkerTable {
+  const raw = JSON.parse(
+    readFileSync(path, 'utf-8'),
+  ) as Partial<MarkerTable> & {
+    schema?: unknown;
+  };
+  if (raw.schema !== MARKERS_SCHEMA) {
+    throw new Error(`${path}: "schema" must be ${MARKERS_SCHEMA}`);
+  }
+  const kinds = raw.kinds ?? [];
+  const known: readonly string[] = DEPLOYABLE_KINDS;
+  const unknown = kinds.filter((k) => !known.includes(k.kind));
+  if (unknown.length > 0) {
+    throw new Error(
+      `${path}: unknown kind ${unknown.map((k) => String(k.kind)).join(', ')}`,
+    );
+  }
+  return { kinds, candidates: raw.candidates ?? [] };
+}
