@@ -36,6 +36,10 @@ is unavailable.
 
 - When asked to prioritise test coverage
 
+- Not for "is every journey covered at every depth?": that is
+  `canary coverage-map report` (`docs/guides/coverage-map.md`), which lists
+  every deployable; this skill ranks the backlog.
+
 ## Signals
 
 Collect all available signals, score each area, and rank by composite risk
