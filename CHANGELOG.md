@@ -92,6 +92,13 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary doctor`'s `engine:overlay-conflicts` check skips when it compared
+  nothing (#2047).** With no overlay registered, or overlays that ship no
+  skills, it reported `pass` with `no overlay skill conflicts` after comparing
+  zero skill names. It now reports `skip` with a label that names what it read,
+  `0 overlay(s) registered` or `0 skill(s) read across N overlay(s)`, the same
+  count `canary overlay list --conflicts` uses. A pass names its denominator
+  too (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
 - **`canary overlay list --conflicts` abstains when it compared nothing
   (#1938).** With no overlay registered, or overlays that ship no skills, it
   printed `No skill-name conflicts across registered overlays.` and exited 0, so

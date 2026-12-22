@@ -18,7 +18,11 @@ import {
   type GitResult,
 } from './overlay-commands.js';
 import * as registry from './overlays-registry.js';
-import { conflictLabel, detectSkillConflicts } from './overlay-conflicts.js';
+import {
+  conflictLabel,
+  detectSkillConflicts,
+  readOverlaySkillNames,
+} from './overlay-conflicts.js';
 import { checkMcpConfig, checkMcpIdentity } from './mcp-config.js';
 import { checkPersonaOverrides } from './persona-overrides.js';
 import {
@@ -469,7 +473,8 @@ export function checkProjectConfig(deps: EngineCheckDeps = {}): CheckResult {
  * Skill-name collisions across registered overlays are resolved by a declared
  * precedence (#333). A collision with no precedence winner is a `fail` — which
  * definition wins is otherwise accidental (directory-name order). No overlays
- * or no collisions → an informational/passing line, never a false alarm.
+ * or no skills read → `skip` with the denominator (#2047); skills but no
+ * collisions → `pass`. Never a false alarm, never a false green.
  */
 export function checkOverlayConflicts(deps: EngineCheckDeps = {}): CheckResult {
   const homeDir = deps.homeDir ?? os.homedir();
@@ -507,10 +512,28 @@ export function checkOverlayConflicts(deps: EngineCheckDeps = {}): CheckResult {
       label: `overlay skill conflicts: ${conflicts.length} resolved by precedence`,
     };
   }
+  // #2047: zero skill names compared is an abstention, not a pass. Same count
+  // and wording as `overlay list --conflicts` (#1938) so the surfaces agree.
+  const overlays = reg.overlays.length;
+  const skills = reg.overlays.reduce(
+    (n, o) => n + readOverlaySkillNames(o).length,
+    0,
+  );
+  if (skills === 0) {
+    const read =
+      overlays === 0
+        ? '0 overlay(s) registered'
+        : `0 skill(s) read across ${overlays} overlay(s)`;
+    return {
+      id: 'engine:overlay-conflicts',
+      status: 'skip',
+      label: `overlay skill conflicts: ${read}`,
+    };
+  }
   return {
     id: 'engine:overlay-conflicts',
     status: 'pass',
-    label: 'no overlay skill conflicts',
+    label: `no overlay skill conflicts: ${skills} skill(s) across ${overlays} overlay(s)`,
   };
 }
 
