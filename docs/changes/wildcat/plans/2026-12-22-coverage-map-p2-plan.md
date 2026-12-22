@@ -6568,7 +6568,7 @@ integration
      report graded from test results. The PR ratchet (`baseline`, `check`) and
      gap hand-off arrive in later phases. A cell measures coverage, not health:
      whether a test at that depth ran, not whether it passed
-     ([ADR 0056](../knowledge/decisions/0056-one-depth-vocabulary-coverage-not-health.md))."
+     (`[ADR 0056](../knowledge/decisions/0056-one-depth-vocabulary-coverage-not-health.md)`)."
    - `## Run it` code block: add
      `canary coverage-map report --results test-results/vitest.json test-results/junit.xml`
      and `canary coverage-map report --now 2026-12-22T00:00:00Z`.
