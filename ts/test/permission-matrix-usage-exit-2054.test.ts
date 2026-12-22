@@ -183,7 +183,7 @@ describe('parseMatrix marks its own validation errors (#2054)', () => {
     );
   });
 
-  it('a YAML syntax error keeps the parser own error name', () => {
+  it("a YAML syntax error keeps js-yaml's own error name", () => {
     expect(() => parseMatrix('roles: [x\n b: : :\n')).toThrow(
       expect.objectContaining({ name: 'YAMLException' }),
     );
