@@ -232,14 +232,22 @@ export function main(argv = []) {
     return EXIT_USAGE;
   }
 
-  const { cases: casesPath, verbose } = opts;
+  const cfg = loadCases(opts.cases);
+  return typeof cfg === 'number' ? cfg : runCases(cfg, opts.verbose);
+}
+
+/** The cases file, or the exit code of one that cannot produce a verdict. */
+function loadCases(casesPath) {
   const cfg = readCases(casesPath);
   if (cfg instanceof Error) {
     console.error(`${CLI_SPEC.prog}: ${cfg.message}`);
     return 1;
   }
-  const refused = refuseCases(cfg, casesPath);
-  if (refused !== null) return refused;
+  return refuseCases(cfg, casesPath) ?? cfg;
+}
+
+/** Compare every case, print the report, and return the exit code. */
+function runCases(cfg, verbose) {
   const masks = buildMasks(cfg.normalize);
   // Null-prototype: `accept` comes straight from JSON, so on a plain object a
   // case labelled `toString` resolved to Object.prototype.toString and was
