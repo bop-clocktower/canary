@@ -228,6 +228,214 @@ describe('#1750 docs-lint runs an exact markdownlint-cli version', () => {
   });
 });
 
+/**
+ * A registry fetch one workflow line makes: the package spec handed to
+ * `npx --yes` (positional or `-p`) or to `npm install -g`. `npx` without
+ * `--yes` is not collected: it never fetches unprompted, so in CI it can only
+ * run a binary that is already installed.
+ */
+function registryFetches(line: string): string[] {
+  const text = line.trim();
+  if (text.startsWith('#')) return [];
+  // `out="$(npm install …` must still read as `npm`: drop an opening command
+  // substitution or subshell glued to the word. `--package=x` becomes
+  // `--package x`, so npxSpecs reads one form.
+  const words = text
+    .split(/\s+/)
+    .map((w) => w.replace(/^.*\$\(|^\(+/, ''))
+    .flatMap((w) =>
+      w.startsWith('--package=') ? ['--package', w.slice(10)] : [w],
+    );
+  return words
+    .flatMap((w, i) => {
+      const args = words.slice(i + 1);
+      if (w === 'npx') return npxSpecs(args);
+      return w === 'npm' ? npmGlobalSpecs(args) : [];
+    })
+    .map((s) => s.replace(/^['"]|['";)]+$/g, ''));
+}
+
+const NPX_YES = new Set(['--yes', '-y']);
+const NPX_PACKAGE = new Set(['-p', '--package']);
+const NPX_CALL = new Set(['-c', '--call']);
+
+/** The specs `npx <args>` fetches: none unless `--yes` lets it fetch. */
+function npxSpecs(args: string[]): string[] {
+  let yes = false;
+  const found: string[] = [];
+  for (let j = 0; j < args.length; j++) {
+    const w = args[j]!;
+    if (NPX_YES.has(w)) yes = true;
+    else if (NPX_PACKAGE.has(w)) found.push(String(args[++j]));
+    else if (NPX_CALL.has(w)) break;
+    else if (!w.startsWith('-')) {
+      // With -p, the first positional is the bin to run, not a package.
+      if (found.length === 0) found.push(w);
+      break;
+    }
+  }
+  return yes ? found : [];
+}
+
+const NPM_INSTALL = new Set(['install', 'i']);
+const NPM_GLOBAL = new Set(['-g', '--global']);
+// Where the npm command ends: a shell separator, a line continuation, or a
+// redirection.
+const COMMAND_END = /^[;&|)]|^\\$|^2?>/;
+
+/** The specs `npm <args>` installs globally: none unless it is `install -g`. */
+function npmGlobalSpecs(args: string[]): string[] {
+  if (!NPM_INSTALL.has(args[0] ?? '')) return [];
+  if (!args.some((w) => NPM_GLOBAL.has(w))) return [];
+  const end = args.findIndex((w) => COMMAND_END.test(w));
+  return args
+    .slice(1, end === -1 ? undefined : end)
+    .filter((w) => !w.startsWith('-'));
+}
+
+/** `@scope/name@1.2.3` → `{ name: '@scope/name', version: '1.2.3' }`. */
+function splitSpec(spec: string): { name: string; version: string } {
+  const at = spec.lastIndexOf('@');
+  return at > 0
+    ? { name: spec.slice(0, at), version: spec.slice(at + 1) }
+    : { name: spec, version: '' };
+}
+
+// The one package allowed to float. AGENTS.md "Harness dependency surface"
+// (#318 A): workflows track the newest harness 14.x on purpose, resolve it
+// once per run into HARNESS_CLI_EXACT, and log what they got.
+const FLOATING_ON_PURPOSE = '@harness-engineering/cli';
+const EXACT_SEMVER = /^\d+\.\d+\.\d+$/;
+// A tarball or directory on disk is not a registry fetch.
+const LOCAL_SPEC = /^(?:\.{0,2}\/|~\/)|\.tgz$/;
+
+describe('#1977 every registry tool a workflow fetches is an exact version', () => {
+  it.each([
+    [
+      'npx --yes markdownlint-cli@0.50.1 "**/*.md"',
+      ['markdownlint-cli@0.50.1'],
+    ],
+    ['  npx --yes ajv-cli@5 validate \\', ['ajv-cli@5']],
+    [
+      'if ! npx --yes @mermaid-js/mermaid-cli@11 \\',
+      ['@mermaid-js/mermaid-cli@11'],
+    ],
+    [
+      'npx --yes -p "$HARNESS_CLI_EXACT" harness check-deps',
+      ['$HARNESS_CLI_EXACT'],
+    ],
+    ['npx --yes -p "$X" -c \'node a.mjs\'', ['$X']],
+    ['run: npm install -g npm@^11.5.1', ['npm@^11.5.1']],
+    ['if out="$(npm install -g "$HARNESS_CLI" 2>&1)"; then', ['$HARNESS_CLI']],
+    ['npm i -g /tmp/canary-test-cli-*.tgz', ['/tmp/canary-test-cli-*.tgz']],
+    ['timeout 12m npx vitest run --reporter=json', []],
+    ['# - run: npx --yes -p @harness-engineering/cli harness graph', []],
+    ['npm install --no-save', []],
+    ['npx --yes --package=foo@1.2.3 foo', ['foo@1.2.3']],
+  ])('extracts the fetch from %s', (line, want) => {
+    expect(registryFetches(line)).toEqual(want);
+  });
+
+  const fetches = FILES.flatMap((f) => {
+    const wf = parsed(f) as Workflow & { env?: Record<string, string> };
+    const env = wf.env ?? {};
+    return raw(f)
+      .split('\n')
+      .flatMap((text, i) =>
+        registryFetches(text).map((spec) => {
+          // Resolve `$VAR` / `${VAR}` from the workflow env. HARNESS_CLI_EXACT
+          // is set at run time from HARNESS_CLI, so it is the harness CLI.
+          const v = /^\$\{?(\w+)\}?$/.exec(spec)?.[1];
+          const resolved =
+            v === undefined
+              ? spec
+              : v === 'HARNESS_CLI_EXACT'
+                ? `${FLOATING_ON_PURPOSE}@resolved-at-run-time`
+                : (env[v] ?? spec);
+          return { where: `${f}:${i + 1}`, spec: resolved };
+        }),
+      );
+  });
+  const registry = fetches.filter((x) => !LOCAL_SPEC.test(x.spec));
+
+  // Zero fetches found would make the pin check below vacuously true.
+  it('finds the known fetches, so the scan is not blind', () => {
+    const names = new Set(registry.map((x) => splitSpec(x.spec).name));
+    for (const n of [
+      'npm',
+      'ajv-cli',
+      'markdownlint-cli',
+      '@mermaid-js/mermaid-cli',
+      FLOATING_ON_PURPOSE,
+    ]) {
+      expect(names, n).toContain(n);
+    }
+  });
+
+  it('pins every one, except the harness CLI, to an exact x.y.z', () => {
+    const loose = registry
+      .filter((x) => splitSpec(x.spec).name !== FLOATING_ON_PURPOSE)
+      .filter((x) => !EXACT_SEMVER.test(splitSpec(x.spec).version))
+      .map((x) => `${x.where} ${x.spec}`);
+    expect(loose, 'pin it: `<pkg>@x.y.z`').toEqual([]);
+  });
+
+  // The exemption covers the harness CLI's deliberate major float only.
+  it('floats the harness CLI on its major and nothing wider', () => {
+    const harness = registry
+      .filter((x) => splitSpec(x.spec).name === FLOATING_ON_PURPOSE)
+      .map((x) => splitSpec(x.spec).version)
+      .filter((ver) => ver !== 'resolved-at-run-time');
+    expect(harness.length).toBeGreaterThan(0);
+    expect(harness.filter((ver) => !/^\d+$/.test(ver))).toEqual([]);
+  });
+});
+
+// The job that can mint the npm trusted-publishing token restores nothing a
+// cache could have planted (#1977). Its builds run `npm ci` from the lockfiles
+// either way, so the cache bought only seconds.
+describe('#1977 release.yml publish restores no cache', () => {
+  const steps = parsed('release.yml').jobs?.publish?.steps ?? [];
+
+  it('finds the setup-node step', () => {
+    expect(steps.some((s) => /^actions\/setup-node@/.test(s.uses ?? ''))).toBe(
+      true,
+    );
+  });
+
+  it('passes no cache input to setup-node and uses no cache action', () => {
+    const cached = steps
+      .filter(
+        (s) =>
+          /^actions\/cache(?:\/restore)?@/.test(s.uses ?? '') ||
+          (/^actions\/setup-(?:node|python)@/.test(s.uses ?? '') &&
+            s.with?.cache !== undefined),
+      )
+      .map((s) => s.name ?? s.uses);
+    expect(cached).toEqual([]);
+  });
+});
+
+// pip resolves a range on every run, so `pytest>=8` took a new major into two
+// required checks the day it shipped (#1977). Dependabot's pip entry bumps
+// the exact pin instead, through a reviewed PR.
+describe('#1977 requirements-dev.txt pins every package exactly', () => {
+  const reqs = readFileSync(join(REPO_ROOT, 'requirements-dev.txt'), 'utf-8')
+    .split('\n')
+    .map((l) => l.replace(/#.*/, '').trim())
+    .filter(Boolean);
+
+  it('lists at least one requirement', () => {
+    expect(reqs.length).toBeGreaterThan(0);
+  });
+
+  it('pins each with ==x.y.z', () => {
+    expect(
+      reqs.filter((r) => !/^[A-Za-z0-9._-]+==\d+\.\d+\.\d+$/.test(r)),
+    ).toEqual([]);
+  });
+});
+
 describe('#1750 release.yml publishes only commits that are on main', () => {
   const wf = parsed('release.yml');
   const steps = wf.jobs?.publish?.steps ?? [];
