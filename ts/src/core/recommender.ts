@@ -99,11 +99,16 @@ export class FrameworkRecommender {
 
     const candidates = this.applyLanguageFilter(frameworks, metadata);
     const ranked = this.rankPool(candidates, frameworkHint);
-    return this.dedupeAndFormat(
+    const formatted = this.dedupeAndFormat(
       ranked,
       frameworkHint,
       classification.confidence,
     );
+    // A hedged classification says why, ahead of the framework's own reasons,
+    // so `recommend --json` reasoning carries it (#2058).
+    const caveat = classification.reason;
+    if (caveat) for (const c of formatted) c.reason.unshift(caveat);
+    return formatted;
   }
 
   private applyLanguageFilter(
