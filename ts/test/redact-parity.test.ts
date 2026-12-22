@@ -248,25 +248,45 @@ function scalingRatio(
   return bestLarge / bestSmall;
 }
 
+/** Which side of MAX_SCALING_RATIO the caller asserts the ratio lands on. */
+type ExpectedSide = 'below' | 'above';
+
 /**
- * scalingRatio, measured a second time only when the first reading is at or
- * over the bound; the lower reading is returned. This is a confirmatory
- * re-measurement inside one assertion, NOT a test retry. Noise does not only
- * push a ratio up: noise on the n samples pulls it down (under 10 busy loops a
- * linear case read as low as 1.79 and the planted quadratic as low as 9.59), so
- * a low reading is not proof of linear work. Taking the lower of two readings
+ * A reading, measured a second time only when the first lands on the wrong
+ * side of the bound for `expected`; the reading on the expected side wins.
+ * This is a confirmatory re-measurement inside one assertion, NOT a test
+ * retry: at most one extra reading, and nothing is re-run on any other failure.
+ *
+ * 'below' (every real redactor): the lower of two readings is kept. Noise does
+ * not only push a ratio up: noise on the n samples pulls it down (under 10 busy
+ * loops a linear case read as low as 1.79 and the planted quadratic as low as
+ * 9.59), so a low reading is not proof of linear work. Taking the lower of two
  * is still cheap: a real quadratic reads well over the bound on both, and in
  * review probes it hid 0 of 60 pure and 0 of 60 mixed quadratics. The cost is
- * a borderline quadratic (about 1/3 to 0.45 of the cost at n), whose miss
- * rate roughly doubles (#1827). Nothing is re-run on any other failure.
+ * a borderline quadratic (about 1/3 to 0.45 of the cost at n), whose miss rate
+ * roughly doubles (#1827).
+ *
+ * 'above' (the planted quadratic only): the higher of two readings is kept.
+ * That same noise on the n samples is what read the planted quadratic at 7.88
+ * on CI (#1863), and 'below' never looks twice at a low reading. Keeping the
+ * higher cannot hide the failure this case guards: a non-backtracking engine
+ * reads ~4 on both tries, still under the bound.
  */
+function confirmReading(measure: () => number, expected: ExpectedSide): number {
+  const first = measure();
+  if (expected === 'below') {
+    return first < MAX_SCALING_RATIO ? first : Math.min(first, measure());
+  }
+  return first > MAX_SCALING_RATIO ? first : Math.max(first, measure());
+}
+
+/** scalingRatio, confirmed by confirmReading for the side the caller expects. */
 function confirmedScalingRatio(
   fn: (input: string) => unknown,
   make: (multiplier: number) => string,
+  expected: ExpectedSide,
 ): number {
-  const first = scalingRatio(fn, make);
-  if (first < MAX_SCALING_RATIO) return first;
-  return Math.min(first, scalingRatio(fn, make));
+  return confirmReading(() => scalingRatio(fn, make), expected);
 }
 
 /** Placeholder while no npm redactor is loaded: any call is a test bug. */
@@ -451,6 +471,59 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
     });
   });
 
+  describe('confirmReading (#1863)', () => {
+    /** A fake measurement that hands out `readings` in order and counts calls. */
+    function readingsOf(...readings: number[]) {
+      const fake = {
+        calls: 0,
+        measure: (): number => {
+          const reading = readings[fake.calls++];
+          if (reading === undefined) throw new Error('measured too often');
+          return reading;
+        },
+      };
+      return fake;
+    }
+
+    it('keeps a first reading already below the bound when below is expected', () => {
+      const fake = readingsOf(5, 99);
+      expect(confirmReading(fake.measure, 'below')).toBe(5);
+      expect(fake.calls).toBe(1);
+    });
+
+    it('keeps the lower of two readings when below is expected', () => {
+      const fake = readingsOf(9, 5);
+      expect(confirmReading(fake.measure, 'below')).toBe(5);
+      expect(fake.calls).toBe(2);
+    });
+
+    it('keeps a first reading already above the bound when above is expected', () => {
+      const fake = readingsOf(14, 1);
+      expect(confirmReading(fake.measure, 'above')).toBe(14);
+      expect(fake.calls).toBe(1);
+    });
+
+    it('keeps the higher of two readings when above is expected', () => {
+      // The #1863 shape: noise on the n samples read a real quadratic at 7.88.
+      const fake = readingsOf(7.884231777440032, 14);
+      expect(confirmReading(fake.measure, 'above')).toBe(14);
+      expect(fake.calls).toBe(2);
+    });
+
+    it('re-measures a reading exactly at the bound when above is expected', () => {
+      const fake = readingsOf(MAX_SCALING_RATIO, 12);
+      expect(confirmReading(fake.measure, 'above')).toBe(12);
+    });
+
+    it('still reads a non-quadratic below the bound when above is expected', () => {
+      // A linear engine reads ~4 on both tries, so the planted positive fails.
+      const fake = readingsOf(4, 4.2);
+      expect(confirmReading(fake.measure, 'above')).toBeLessThan(
+        MAX_SCALING_RATIO,
+      );
+    });
+  });
+
   describe('confirmedScalingRatio (#1813)', () => {
     it('reads a quadratic backtracking regex above the bound', () => {
       // Planted positive: `/a*b/` on a run of `a` retries from every start.
@@ -460,6 +533,7 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
       const ratio = confirmedScalingRatio(
         (s) => /a*b/.test(s),
         (m) => 'a'.repeat(1500 * m),
+        'above',
       );
       expect(ratio).toBeGreaterThan(MAX_SCALING_RATIO);
     });
@@ -468,6 +542,7 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
       const ratio = confirmedScalingRatio(
         (s) => /b/.test(s),
         (m) => 'a'.repeat(100_000 * m),
+        'below',
       );
       expect(ratio).toBeLessThan(MAX_SCALING_RATIO);
     });
@@ -510,7 +585,9 @@ describe('history redactor parity with the TestTracker redactor (#1354)', () => 
   )(
     '%s redactor stays linear on a long %s run with no match',
     (_who, _run, fn, make) => {
-      expect(confirmedScalingRatio(fn, make)).toBeLessThan(MAX_SCALING_RATIO);
+      expect(confirmedScalingRatio(fn, make, 'below')).toBeLessThan(
+        MAX_SCALING_RATIO,
+      );
     },
   );
 });
