@@ -94,30 +94,11 @@ const HELPERS: Record<string, Helper> = {
   },
 };
 
-const CF = ['alm', 'zw', 'wj', 'bom', 'shy', 'mvs', 'tags'];
-const BIDI = ['bidi-ovr', 'bidi-iso', 'lrm'];
-const ESC = ['esc-csi', 'osc8', 'esc2', 'c0', 'del'];
-
 // Every helper x class this suite expects to fail today, with its fix. When a
-// fix lands, its `it.fails` rows start failing: delete them here.
-// #1993 closed the evidence render.ts and gate-result.ts rows (#1966).
-const GAPS: Record<string, { issue: string; rows: string[] }> = {
-  // #1956: C0 only; feeds guardian stdout, ::notice, summary and sticky.
-  'guardian/pr-check.ts escapeControls': {
-    issue: '#1956',
-    rows: ['c1', 'lsps', ...BIDI, ...CF],
-  },
-  // #1956: a code span makes Markdown inert, but not controls inside it.
-  'guardian/mutation-text.ts mdCode': {
-    issue: '#1956',
-    rows: [...ESC, 'c1', 'lsps', ...BIDI, ...CF],
-  },
-  // #1956: as mdCode, but its \s fold already flattens U+2028/9 and U+FEFF.
-  'guardian/mutation-text.ts mdReason': {
-    issue: '#1956',
-    rows: [...ESC, 'c1', ...BIDI, ...CF.filter((r) => r !== 'bom')],
-  },
-};
+// fix lands, its `it.fails` rows start failing: delete them here. None is left:
+// #1993 closed the evidence render.ts and gate-result.ts rows (#1966), and
+// #1956 closed escapeControls, mdCode and mdReason.
+const GAPS: Record<string, { issue: string; rows: string[] }> = {};
 
 /** A value inside one code span is inert Markdown: GitHub links nothing in it. */
 function isCodeSpan(out: string): boolean {
