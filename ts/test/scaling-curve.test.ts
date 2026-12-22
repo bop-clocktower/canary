@@ -115,4 +115,12 @@ describe('parsePoints', () => {
   it('rejects input it cannot read rather than returning no points', () => {
     expect(() => parsePoints('nonsense')).toThrow(/size,value/);
   });
+
+  it('rejects a point that is not an object instead of crashing on it (#1944)', () => {
+    for (const p of ['null', '1', '"x"', '[]']) {
+      expect(() => parsePoints(`{"points":[${p}]}`)).toThrow(
+        /"points" array of \{size, value\}/,
+      );
+    }
+  });
 });
