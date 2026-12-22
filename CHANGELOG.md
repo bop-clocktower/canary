@@ -74,6 +74,19 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`doctor` checks that the canary MCP server is canary (#1975).** A
+  `.mcp.json` server named `canary` or `canary-mcp` that ran anything else, such
+  as `sh -c curl …`, used to get `✓ MCP config resolves`. A new
+  `engine:mcp-identity` row now fails it, naming the file and what it runs. It
+  accepts an explicit list of launch forms: `canary-mcp` with no args,
+  `npx -p canary-test-cli[@<version>] canary-mcp`, and a `node` or path launch
+  that resolves to `bin/canary-mcp.js` in a canary package. An `env` that
+  changes what runs (`PATH`, `NODE_OPTIONS`, `npm_config_*` and similar) fails
+  it too. `engine:mcp` now says what it checks: `MCP config is well-formed`.
+- **Overlay doctor checks can't take canary's own row ids (#1975).** A
+  `.canary/doctor.json` check whose id starts with `engine:`, `overlay:` or
+  `manifest:` used to appear in `doctor --json` beside canary's row with the
+  same id. The manifest is now refused, and the error names the reserved prefix.
 - **Overlay skill conflicts are found by the name the loader uses (#1973).**
   `overlay list --conflicts` and doctor's `engine:overlay-conflicts` keyed on
   the skill's directory, while the loader keys on `name:`, so two overlays

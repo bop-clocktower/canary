@@ -138,6 +138,55 @@ describe('loadManifest', () => {
     assert.equal(r.ok, false);
     assert.match(r.failure.remedy, /"checks" array/);
   });
+
+  it('still rejects a missing id', () => {
+    writeManifest(clone, {
+      checks: [{ type: 'file-exists', path: '.', remedy: 'r' }],
+    });
+    const r = loadManifest(clone);
+    assert.equal(r.ok, false);
+    assert.match(r.failure.remedy, /check\[0\] is missing a string "id"/);
+  });
+
+  // #1975: an overlay row must not pass for one of canary's own.
+  const reserved = [
+    ['engine:version', 'engine:'],
+    ['engine:overlay-conflicts', 'engine:'],
+    ['overlay:evil:fresh', 'overlay:'],
+    ['manifest:/x/.canary/doctor.json', 'manifest:'],
+    ['Engine:Version', 'engine:'],
+    [' engine:mcp', 'engine:'],
+  ];
+  for (const [id, prefix] of reserved) {
+    it(`rejects the reserved id ${JSON.stringify(id)} and names ${prefix}`, () => {
+      writeManifest(clone, {
+        checks: [
+          { id: 'ok', type: 'file-exists', path: '.', remedy: 'r' },
+          { id, type: 'file-exists', path: '.', remedy: 'r' },
+        ],
+      });
+      const r = loadManifest(clone);
+      assert.equal(r.ok, false);
+      assert.equal(r.failure.status, 'fail');
+      assert.ok(
+        r.failure.remedy.includes(`reserved id prefix "${prefix}"`),
+        r.failure.remedy,
+      );
+    });
+  }
+
+  it('accepts ids that only contain a reserved word', () => {
+    writeManifest(clone, {
+      checks: [
+        { id: 'my-engine:x', type: 'file-exists', path: '.', remedy: 'r' },
+        { id: 'engine', type: 'file-exists', path: '.', remedy: 'r' },
+        { id: 'overlay-ready', type: 'file-exists', path: '.', remedy: 'r' },
+      ],
+    });
+    const r = loadManifest(clone);
+    assert.equal(r.ok, true);
+    assert.equal(r.checks.length, 3);
+  });
 });
 
 describe('filterByAudience', () => {

@@ -68,3 +68,28 @@ export function commandProblem(id: unknown, command: unknown): string | null {
     ? `${where} has a control or format character in "command": ${argv(command)}`
     : null;
 }
+
+/**
+ * The id prefixes canary's own doctor rows use (#1975): `engine:` checks,
+ * `overlay:<name>:…` rows and `manifest:<file>` load failures. An overlay
+ * check under one would sit beside canary's row with the same id in
+ * `doctor --json`, and a consumer indexing the report by id reads whichever
+ * it saw last.
+ */
+const RESERVED_ID_PREFIXES = ['engine:', 'overlay:', 'manifest:'];
+
+/**
+ * Why a doctor.json check's `id` is unusable, or null: missing, or under a
+ * reserved prefix (matched case-insensitively, ignoring leading space).
+ */
+export function manifestIdProblem(id: unknown, index: number): string | null {
+  if (typeof id !== 'string' || id === '') {
+    return `check[${index}] is missing a string "id"`;
+  }
+  const key = id.trimStart().toLowerCase();
+  const prefix = RESERVED_ID_PREFIXES.find((p) => key.startsWith(p));
+  return prefix
+    ? `check ${visible(id)} uses the reserved id prefix "${prefix}", ` +
+        "which canary's own doctor rows use; rename the check"
+    : null;
+}
