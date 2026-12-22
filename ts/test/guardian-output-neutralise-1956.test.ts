@@ -40,7 +40,10 @@ function outsideCode(body: string): string {
 /** No live mention, issue reference, inline link or raw tag; nothing hidden. */
 function expectInert(body: string): void {
   expect(body).not.toMatch(INVISIBLE);
-  const live = outsideCode(body).replace(/<br><sub>|<\/sub>/g, ' ');
+  // Guardian's own permalink is the one link a body may hold.
+  const live = outsideCode(body)
+    .replace(/<br><sub>|<\/sub>/g, ' ')
+    .replace(/\]\(https:\/\/github\.com\/o\/r\/blob\/[0-9a-f]+\//g, ' ');
   expect(live).not.toMatch(/(?<!\\\[)@octocat/);
   expect(live).not.toMatch(/(?<!\\)#12/);
   expect(live).not.toMatch(/(?<!\\)\]\(/);
@@ -142,6 +145,9 @@ describe('the fork fallback: a 403 prints the body to the log and summary', () =
           GITHUB_REPOSITORY: 'o/r',
           GITHUB_REF: 'refs/pull/7/merge',
           GITHUB_TOKEN: 't',
+          // Pinned, not inherited: on a CI runner GITHUB_SHA turns the path
+          // into a permalink, and that link must be the only one.
+          GITHUB_SHA: 'abc123',
         },
         deps: {
           buildCommentClient: () => new FakeGitHubClient({ deny_writes: true }),
