@@ -25,6 +25,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { plain } from './lib/workflow-command.mjs';
+
 const rootIdx = process.argv.indexOf('--root');
 const REPO_ROOT =
   rootIdx === -1
@@ -77,6 +79,28 @@ function collectFiles() {
  * at least as long as the opener's, and carries no info string. A shorter or
  * differently-charactered fence inside an open block is content, not structure.
  */
+/**
+ * Apply one fence line to the open-block `stack`. Split out of `checkFile` so
+ * its nesting stays under the perf threshold (#1958 paid this finding down).
+ */
+function onFence(stack, problems, { marker, info, text, at }) {
+  const open = stack[stack.length - 1];
+  if (open === undefined) {
+    stack.push({ marker, line: at });
+    return;
+  }
+  const sameChar = marker[0] === open.marker[0];
+  const longEnough = marker.length >= open.marker.length;
+  if (!sameChar || !longEnough) return; // shorter/other fence is content
+  if (info !== '') {
+    // The corruption: a closer carrying a language tag. Treat it as the close
+    // it was meant to be, so one mistake does not cascade into every later
+    // fence being reported.
+    problems.push({ line: at, text, openedAt: open.line });
+  }
+  stack.pop();
+}
+
 function checkFile(path) {
   const problems = [];
   const lines = readFileSync(path, 'utf-8').split('\n');
@@ -85,40 +109,16 @@ function checkFile(path) {
   lines.forEach((line, i) => {
     const m = FENCE_RE.exec(line);
     if (m === null) return;
-    const marker = m[2];
-    const info = m[3].trim();
-    const open = stack[stack.length - 1];
-
-    if (open !== undefined) {
-      const sameChar = marker[0] === open.marker[0];
-      const longEnough = marker.length >= open.marker.length;
-      if (sameChar && longEnough) {
-        if (info !== '') {
-          // The corruption: a closer carrying a language tag.
-          problems.push({
-            line: i + 1,
-            text: line.trim(),
-            openedAt: open.line,
-          });
-          // Treat it as the close it was meant to be, so one mistake does not
-          // cascade into every later fence being reported.
-        }
-        stack.pop();
-        return;
-      }
-      return; // shorter/other fence inside an open block is content
-    }
-    stack.push({ marker, line: i + 1 });
+    const fence = { marker: m[2], info: m[3].trim(), text: line.trim() };
+    onFence(stack, problems, { ...fence, at: i + 1 });
   });
 
-  if (stack.length > 0) {
-    for (const open of stack) {
-      problems.push({
-        line: open.line,
-        text: 'unterminated fence',
-        openedAt: 0,
-      });
-    }
+  for (const open of stack) {
+    problems.push({
+      line: open.line,
+      text: 'unterminated fence',
+      openedAt: 0,
+    });
   }
   return problems;
 }
@@ -147,7 +147,7 @@ for (const file of files) {
 
 if (offenders.length > 0) {
   console.error('Malformed Markdown code fences:\n');
-  for (const o of offenders) console.error(`  ${o}`);
+  for (const o of offenders) console.error(`  ${plain(o)}`);
   console.error(
     '\nA fence closed with a language tag opens a NEW block, so the rest of ' +
       'the\ndocument renders as code. Close with a bare ``` instead.\n',

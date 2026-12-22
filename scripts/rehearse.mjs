@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { isMain } from './lib/is-main.mjs';
 import { checkedManifest, firesInEveryFile } from './lib/rehearsal-expect.mjs';
 import { compare } from './test-duration-ratchet.mjs';
+import { plain } from './lib/workflow-command.mjs';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_ROOT = join(REPO_ROOT, 'rehearsal');
@@ -73,8 +74,10 @@ function parseJson(text) {
   }
 }
 
+/** Manifest fields and probe errors are repository text: flatten them (#1958). */
 function outcome(manifest, examined, fired, detail) {
-  return { target: manifest.target, id: manifest.id, examined, fired, detail };
+  const [target, id] = [plain(manifest.target), plain(manifest.id)];
+  return { target, id, examined, fired, detail: plain(detail) };
 }
 
 function skillCli(name) {

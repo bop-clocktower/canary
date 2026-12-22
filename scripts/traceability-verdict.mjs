@@ -44,6 +44,7 @@
 import { readFileSync } from 'node:fs';
 
 import { isMain } from './lib/is-main.mjs';
+import { annotation, plain } from './lib/workflow-command.mjs';
 
 /** Untraced requirements listed before the remainder is summarised. */
 const UNTRACED_DETAIL_CAP = 10;
@@ -124,7 +125,7 @@ function unreadableShapeVerdict(report) {
     return {
       ...emptyTally(),
       verdict: 'abstain',
-      reason: `the traceability report carries no specs, only an error: ${report.error}`,
+      reason: `the traceability report carries no specs, only an error: ${plain(report.error)}`,
     };
   }
   return {
@@ -155,8 +156,8 @@ function requirementsOf(spec) {
  */
 function untracedEntry(spec, req) {
   return {
-    spec: String(spec?.specPath ?? '(unknown spec)'),
-    name: String(req?.requirementName ?? req?.requirementId ?? '(unnamed)'),
+    spec: plain(spec?.specPath ?? '(unknown spec)'),
+    name: plain(req?.requirementName ?? req?.requirementId ?? '(unnamed)'),
   };
 }
 
@@ -212,7 +213,7 @@ export function classifyTraceabilityReport(report) {
  */
 export function traceabilityVerdictLines(v) {
   if (v.verdict !== 'measured') {
-    return [`traceability — ABSTAINED: ${v.reason}`, `  ${FIX_STEP}`];
+    return [`traceability — ABSTAINED: ${plain(v.reason)}`, `  ${FIX_STEP}`];
   }
   const lines = [
     `traceability — measured against a real graph: ${v.requirements} requirement(s) across ${v.specs} spec(s).`,
@@ -243,7 +244,13 @@ export function traceabilityAnnotations(v) {
   // Upstream's own error sentence already ends in a full stop, so the joining
   // one is dropped rather than printed as `first.. Run`.
   const reason = String(v.reason ?? '').replace(/\.\s*$/, '');
-  return [`::error title=harness traceability::${reason}. ${FIX_STEP}`];
+  return [
+    annotation(
+      'error',
+      { title: 'harness traceability' },
+      `${reason}. ${FIX_STEP}`,
+    ),
+  ];
 }
 
 function main() {
@@ -259,7 +266,7 @@ function main() {
   for (const line of traceabilityVerdictLines(verdict)) console.log(line);
   for (const line of traceabilityAnnotations(verdict)) console.log(line);
   if (verdict.verdict !== 'measured') {
-    console.error(`ABSTAINED: ${verdict.reason}`);
+    console.error(`ABSTAINED: ${plain(verdict.reason)}`);
     process.exit(3);
   }
   process.exit(0);

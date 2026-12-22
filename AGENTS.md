@@ -630,6 +630,18 @@ not add steps to it. Use the Claude Code plugin (`/canary-write-test`) instead;
 generation runs in the developer's own authenticated session with no API key
 required.
 
+**Workflow commands (`::error`, `::warning`, `::group`, …) are never built by
+hand (#1958).** A newline followed by `::` in any repository text they carry
+starts a new command, so a file name can forge an annotation. In `scripts/`,
+call `annotation(cmd, props, message)` from `scripts/lib/workflow-command.mjs`,
+and pass log text through its `plain`. In a workflow `run:` block, call the same
+file as a CLI (`node scripts/lib/workflow-command.mjs error file=$f -- msg`). A
+job that must not run repo code escapes in shell, as
+`refresh-arch-baseline.yml`'s `wc_data` and `code_span` do. The guard test
+`ts/test/workflow-command-guard.test.ts` fails on a raw sink. A workflow
+variable may appear raw in a `::cmd` line only if it is listed there with the
+reason it cannot carry author text.
+
 ### Mutation testing (advisory, #486)
 
 `canary guardian mutation` reports which mutated lines a test covers but would

@@ -22,6 +22,7 @@ import {
   reportUnusedAllowances,
 } from './perf-findings.mjs';
 import { fail, readReportText, readViolations } from './perf-report.mjs';
+import { annotation, plain } from './workflow-command.mjs';
 
 /**
  * Validate the allowance list, and refuse one that cannot be reviewed.
@@ -51,7 +52,7 @@ export function readAllowances(raw, baseline) {
     if (!KNOWN_RULES.includes(entry.rule)) {
       fail(
         2,
-        `perf-ratchet: ${where} names unknown rule "${entry.rule}". ` +
+        `perf-ratchet: ${where} names unknown rule "${plain(entry.rule)}". ` +
           `Known rules: ${KNOWN_RULES.join(', ')}.`,
       );
     }
@@ -112,8 +113,8 @@ function partition(added, allowances) {
       continue;
     }
     console.log(
-      `perf-ratchet: allowed — ${f.path}: ${f.message}\n` +
-        `  by allowance ${allowance.rule} ${allowance.path}: ${allowance.why}`,
+      `perf-ratchet: allowed — ${plain(f.path)}: ${plain(f.message)}\n` +
+        `  by allowance ${allowance.rule} ${plain(allowance.path)}: ${plain(allowance.why)}`,
     );
   }
   return blocking;
@@ -122,7 +123,7 @@ function partition(added, allowances) {
 /** Name every blocking finding, so the author fixes rather than guesses. */
 function failWithBlocking(blocking) {
   const listed = blocking
-    .map((f) => `  * ${f.path}\n    ${f.message}`)
+    .map((f) => `  * ${plain(f.path)}\n    ${plain(f.message)}`)
     .join('\n');
   fail(
     1,
@@ -148,9 +149,12 @@ function annotateGrowth(grown) {
   for (const { finding: f, from, to } of grown) {
     const subject = f.subject ? ` ${f.subject}` : '';
     console.log(
-      `::warning title=perf growth (advisory)::${f.path} ${f.rule}${subject} ` +
-        `grew ${from} -> ${to}. Already over threshold at the merge base; ` +
-        'this branch made it bigger.',
+      annotation(
+        'warning',
+        { title: 'perf growth (advisory)' },
+        `${f.path} ${f.rule}${subject} grew ${from} -> ${to}. Already over ` +
+          'threshold at the merge base; this branch made it bigger.',
+      ),
     );
   }
   if (grown.length > 0) {

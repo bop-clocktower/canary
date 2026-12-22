@@ -10,6 +10,8 @@
 
 import { readFileSync } from 'node:fs';
 
+import { plain } from './workflow-command.mjs';
+
 /**
  * Below this baseline the implausible-collapse guard switches off: a handful
  * of violations can legitimately clear in one change, and refusing to believe
@@ -104,8 +106,8 @@ export function readReportText(path, label) {
   } catch (err) {
     return fail(
       3,
-      `perf-ratchet: ABSTAINED — cannot read ${label} report ${path}: ` +
-        `${err.message}\nThe check-perf step most likely failed before ` +
+      `perf-ratchet: ABSTAINED — cannot read ${label} report ${plain(path)}: ` +
+        `${plain(err.message)}\nThe check-perf step most likely failed before ` +
         'producing output. Read the step log; do NOT treat an absent report ' +
         'as zero violations.',
     );
@@ -128,7 +130,7 @@ function abstainOnInvocationError(text, label) {
   fail(
     3,
     `perf-ratchet: ABSTAINED — the ${label} perf report is not a ` +
-      `measurement. The check-perf invocation itself failed:\n  ${line}\n` +
+      `measurement. The check-perf invocation itself failed:\n  ${plain(line)}\n` +
       'No violation count was ever produced, so there is nothing to compare ' +
       'and a pass here would be a pass over nothing.\nThis ratchet consumes ' +
       'the TEXT report of a bare `harness check-perf` — no narrowing flag ' +
