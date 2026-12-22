@@ -18,12 +18,18 @@
 // contains code blocks. `canary-test-reporter/SKILL.md` does exactly that and
 // must not be flagged.
 //
-// Exit 0 when clean; exit 1 (listing offenders) otherwise.
+// Exit 0 when clean; exit 1 (listing offenders) otherwise; exit 3 (ADR 0009)
+// when no Markdown file is in scope, since a scan of nothing is not a pass
+// (#1941). `--root <dir>` points the scan at another tree, for tests.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const rootIdx = process.argv.indexOf('--root');
+const REPO_ROOT =
+  rootIdx === -1
+    ? resolve(dirname(fileURLToPath(import.meta.url)), '..')
+    : resolve(process.argv[rootIdx + 1] ?? '');
 
 // Authored Markdown only. Third-party READMEs are not ours to fix.
 const SCAN_ROOTS = ['agents/skills', 'docs', 'README.md', 'AGENTS.md'];
@@ -117,8 +123,17 @@ function checkFile(path) {
   return problems;
 }
 
+const files = collectFiles();
+if (files.length === 0) {
+  console.error(
+    `check_doc_fences: ABSTAINED — 0 Markdown files under ${SCAN_ROOTS.join(', ')}. ` +
+      'Nothing was checked, so this is not a pass.',
+  );
+  process.exit(3);
+}
+
 const offenders = [];
-for (const file of collectFiles()) {
+for (const file of files) {
   for (const p of checkFile(file)) {
     const rel = relative(REPO_ROOT, file).split('\\').join('/');
     offenders.push(
@@ -141,5 +156,6 @@ if (offenders.length > 0) {
 }
 
 console.log(
-  'check_doc_fences: clean — all code fences open and close correctly.',
+  `check_doc_fences: clean — ${files.length} Markdown files checked; ` +
+    'all code fences open and close correctly.',
 );
