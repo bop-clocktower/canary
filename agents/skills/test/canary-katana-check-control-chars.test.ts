@@ -84,3 +84,61 @@ describe('katana --check prints paths and titles escaped (#1808)', () => {
     expect(text).toContain('parks \\x1b[2J\\x9b31m\\u{202e} the cart');
   });
 });
+
+// #1848: the stdout half above left the two stderr echoes in `runCheck()` raw.
+// A ledger that is not valid JSON makes the parser quote its own source, so an
+// ESC/OSC 8 sequence planted in the file reached stderr byte for byte; an
+// error thrown mid-run (a `--record` write under a path holding an ESC) did
+// the same through the other echo. Both now pass through `visible()`.
+
+// A screen-clearing CSI, an OSC 8 hyperlink (ESC-terminated) and a C1 CSI.
+const STDERR_HOSTILE =
+  '\u001b[2J\u001b]8;;http://example.invalid\u001b\\click\u001b]8;;\u001b\\\u009b31m';
+
+/** Run `--check` with `extra` args in a repo holding one ledgered-or-not skip. */
+function runCheckStderr(extra: (dir: string) => string[]) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'katana-check-err-'));
+  tmps.push(dir);
+  fs.mkdirSync(path.join(dir, 'tests'));
+  fs.writeFileSync(
+    path.join(dir, 'tests', 'a.test.ts'),
+    "it.skip('parked', () => {});\n",
+  );
+  const err: string[] = [];
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation((s?: unknown) => {
+    err.push(String(s));
+  });
+  const code = main(['--check', '--repo', dir, ...extra(dir)]);
+  vi.restoreAllMocks();
+  return { code, err: err.join('\n') };
+}
+
+describe('katana --check echoes errors to stderr escaped (#1848)', () => {
+  it('an unreadable ledger quoting a control sequence reaches stderr escaped', () => {
+    const { code, err } = runCheckStderr((dir) => {
+      const file = path.join(dir, 'ledger.json');
+      // Invalid JSON whose parse error quotes the planted bytes.
+      fs.writeFileSync(file, `{"entries": [${STDERR_HOSTILE}`);
+      return ['--ledger', file];
+    });
+    expect(code).toBe(3);
+    expect(err).toContain('ledger is not valid JSON');
+    // The message is still there, with the ESC shown rather than sent.
+    expect(err).toContain('\\x1b');
+    expect(err).not.toMatch(/[\p{C}\u2028\u2029]/u);
+  });
+
+  it('an error thrown mid-run reaches stderr escaped', () => {
+    const { code, err } = runCheckStderr((dir) => {
+      // A regular file where --record must create a directory: the write
+      // throws, and the OS error names the path with its ESC in it.
+      const blocker = path.join(dir, `blk\u001b[2J`);
+      fs.writeFileSync(blocker, 'x');
+      return ['--record', '--ledger', path.join(blocker, 'ledger.json')];
+    });
+    expect(code).toBe(1);
+    expect(err).toContain('blk\\x1b[2J');
+    expect(err).not.toMatch(/[\p{C}\u2028\u2029]/u);
+  });
+});
