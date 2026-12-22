@@ -40,6 +40,7 @@ import { main as cryMainAny } from '../claude-code/canary-cry/scripts/cli.mjs';
 import { main as devPipelineMain } from '../claude-code/canary-dev-pipeline/scripts/cli.mjs';
 import { main as ivyMain } from '../claude-code/canary-ivy/scripts/cli.mjs';
 import { main as hawkDoveMain } from '../claude-code/canary-hawk-dove/scripts/cli.mjs';
+import { main as shadowMain } from '../claude-code/canary-shadow/scripts/cli.mjs';
 
 // Only a confirmed `run` returns a Promise; these argv never confirm.
 const cryMain = (argv: string[]) => cryMainAny(argv) as number;
@@ -283,6 +284,16 @@ const ROWS: SkillGateRow[] = [
     run: (base) => run(devPipelineMain, ['--repo', base, `${base}/missing`]),
   },
   {
+    // No --strict: shadow is a parity gate (exit 1 on a divergence), so the
+    // abstention exit is its default. Zero cases compared is no parity
+    // verdict, never the zero-count pass it printed with exit 0 (#1936).
+    command: 'canary-shadow (empty cases list)',
+    forbid: ['0 ok, 0 accepted, 0 DIVERGE'],
+    require: ['0 cases'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) => runShadowZeroCases(base),
+  },
+  {
     // flows.json parses and validates but declares no flow, so the matrix
     // holds zero scenarios. The tempting read is "nothing to attack, the
     // flows are safe"; in fact nothing was scheduled at all (#608, SC24).
@@ -430,6 +441,26 @@ function undatedMapArgs(base: string): string[] {
     '--critical-areas',
     map,
   ];
+}
+
+/**
+ * shadow over a cases file with an empty `cases` list. shadow reports through
+ * process.stdout.write rather than console.log, so its writes are captured too.
+ */
+function runShadowZeroCases(base: string): { code: number; stdout: string } {
+  const file = path.join(base, 'cases.json');
+  const cmd = ['node', '-e', ''];
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ baseline: cmd, candidate: cmd, cases: [] }),
+  );
+  const writes: string[] = [];
+  vi.spyOn(process.stdout, 'write').mockImplementation((chunk: any) => {
+    writes.push(String(chunk));
+    return true;
+  });
+  const res = run(shadowMain, ['--cases', file]);
+  return { code: res.code, stdout: res.stdout + writes.join('') };
 }
 
 /** A valid flows.json that declares no flow: zero scenarios to schedule. */
