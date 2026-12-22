@@ -55,12 +55,12 @@ simply contributes no tier-2 checks).
 
 ## Common fields (every check)
 
-| Field      | Required | Description                                                                                                                                                                                                                                             |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | yes      | Non-empty string. Stable identifier shown on the check line. Must not start with `engine:`, `overlay:` or `manifest:` (any case): those are canary's own row ids, and the manifest is refused.                                                          |
-| `type`     | yes      | One of `file-exists`, `url-reachable`, `command-succeeds`.                                                                                                                                                                                              |
-| `remedy`   | yes      | Non-empty string. Shown indented under the line when the check fails.                                                                                                                                                                                   |
-| `audience` | no       | Array of free-form strings (canary check-grouping tags — **not** harness personas). A check with no `audience` runs for every audience; otherwise it runs only when `--audience <tag>` matches one of them (case-insensitive). Legacy alias: `persona`. |
+| Field      | Required | Description                                                                                                                                                                                                                                                                                                      |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | yes      | Non-empty string. Stable identifier shown on the check line. ASCII letters, digits, `.`, `_` and `-`, with `:` between parts (`^[a-z0-9][a-z0-9._-]*(:[a-z0-9._-]+)*$`, any case). Must not start with `engine:`, `overlay:` or `manifest:`: those are canary's own row ids. Either way the manifest is refused. |
+| `type`     | yes      | One of `file-exists`, `url-reachable`, `command-succeeds`.                                                                                                                                                                                                                                                       |
+| `remedy`   | yes      | Non-empty string. Shown indented under the line when the check fails.                                                                                                                                                                                                                                            |
+| `audience` | no       | Array of free-form strings (canary check-grouping tags — **not** harness personas). A check with no `audience` runs for every audience; otherwise it runs only when `--audience <tag>` matches one of them (case-insensitive). Legacy alias: `persona`.                                                          |
 
 ---
 

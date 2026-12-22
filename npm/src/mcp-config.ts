@@ -44,11 +44,17 @@ const NPX_PACKAGE = /^canary-test-cli(@[\w.+-]+)?$/;
 /** Entry fields that point a host at a remote server instead of the command. */
 const REMOTE_FIELDS = ['url', 'httpUrl', 'serverUrl', 'headers'];
 /**
- * The only env keys a canary entry may set: canary's own settings, the host's
- * project dir, and output knobs. None of them changes which code runs.
+ * The only env keys a canary entry may set, listed literally: output and
+ * flavour knobs. Every other CANARY_* key canary reads picks code, a path, a
+ * remote endpoint, a credential or a gate input (the classification is in the
+ * #1975 PR), and CLAUDE_PROJECT_DIR moves where canary operates.
  */
-const SAFE_ENV =
-  /^(CANARY_[A-Z0-9_]+|CLAUDE_PROJECT_DIR|CI|NO_COLOR|FORCE_COLOR|DEBUG|LOG_LEVEL)$/;
+const SAFE_ENV = new Set([
+  'CANARY_NO_FLAVOR',
+  'CANARY_PERSONA',
+  'NO_COLOR',
+  'FORCE_COLOR',
+]);
 
 function mcpFilePaths(deps: McpCheckDeps): string[] {
   return [deps.cwd, deps.homeDir].map((dir) => path.join(dir, '.mcp.json'));
@@ -193,7 +199,7 @@ function envProblem(env: unknown): string | null {
   if (!isRecord(env)) {
     return 'its env is not an object';
   }
-  const key = Object.keys(env).find((k) => !SAFE_ENV.test(k));
+  const key = Object.keys(env).find((k) => !SAFE_ENV.has(k));
   return key === undefined
     ? null
     : `its env sets ${visible(key)}, which canary does not allow on its own server`;

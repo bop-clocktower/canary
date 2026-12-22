@@ -79,10 +79,16 @@ export function commandProblem(id: unknown, command: unknown): string | null {
 const RESERVED_ID_PREFIXES = ['engine:', 'overlay:', 'manifest:'];
 
 /**
+ * The shape of a doctor.json id: ASCII only. A positive class, because no
+ * normalisation folds every homoglyph (NFKC keeps a Cyrillic "е"), so a
+ * lookalike of a reserved prefix is refused rather than compared.
+ */
+const ID_SHAPE = /^[a-z0-9][a-z0-9._-]*(:[a-z0-9._-]+)*$/i;
+
+/**
  * Why a doctor.json check's `id` is unusable, or null: missing, holding a
- * control or format character (refused outright, as in a command), or under a
- * reserved prefix (matched after NFKC, case-insensitively, ignoring leading
- * space).
+ * control or format character (refused outright, as in a command), outside
+ * {@link ID_SHAPE}, or under a reserved prefix (case-insensitively).
  */
 export function manifestIdProblem(id: unknown, index: number): string | null {
   if (typeof id !== 'string' || id === '') {
@@ -91,9 +97,17 @@ export function manifestIdProblem(id: unknown, index: number): string | null {
   if (HIDDEN.test(id)) {
     return `check ${visible(id)} has a control or format character in its "id"`;
   }
-  // NFKC folds fullwidth and other compatibility forms (a fullwidth U+FF45 for e) onto
-  // ASCII, so a lookalike prefix is caught as the prefix it imitates.
-  const key = id.normalize('NFKC').trimStart().toLowerCase();
+  if (!ID_SHAPE.test(id)) {
+    const odd = [...id].find((c) => !/[a-z0-9._:-]/i.test(c));
+    const where = odd
+      ? ` (U+${odd.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')} is not)`
+      : '';
+    return (
+      `check ${visible(id)} has an id canary does not accept${where}: use ` +
+      'ASCII letters, digits, ".", "_" and "-", with ":" between parts'
+    );
+  }
+  const key = id.toLowerCase();
   const prefix = RESERVED_ID_PREFIXES.find((p) => key.startsWith(p));
   return prefix
     ? `check ${visible(id)} uses the reserved id prefix "${prefix}", ` +

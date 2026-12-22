@@ -215,7 +215,21 @@ describe('checkMcpIdentity (#1975)', () => {
   });
 
   describe('env is an allowlist (#1975 review)', () => {
+    // CANARY_* keys that pick code, paths, endpoints, credentials or gate
+    // inputs, and CLAUDE_PROJECT_DIR (second review round).
     const blocked = [
+      'CANARY_ENGINE_DIR',
+      'CANARY_DENYLIST_FILE',
+      'CANARY_PROPRIETARY_DENYLIST',
+      'CANARY_LEAK_SCAN_ROOT',
+      'CANARY_LEAK_SCAN_TREE',
+      'CANARY_INGEST_URL',
+      'CANARY_INGEST_TOKEN',
+      'CANARY_PROJECT_ROOT',
+      'CANARY_VOICE_LINES',
+      'CLAUDE_PROJECT_DIR',
+      'CI',
+      'DEBUG',
       'NODE_EXTRA_CA_CERTS',
       'BASH_ENV',
       'npm_config_userconfig',
@@ -237,17 +251,22 @@ describe('checkMcpIdentity (#1975)', () => {
       assert.equal(run().status, 'fail');
     });
     const allowed = {
-      CANARY_PROJECT_ROOT: '/x',
-      CLAUDE_PROJECT_DIR: '/x',
-      CI: '1',
+      CANARY_NO_FLAVOR: '1',
+      CANARY_PERSONA: 'sdet',
       NO_COLOR: '1',
       FORCE_COLOR: '1',
-      DEBUG: 'canary',
-      LOG_LEVEL: 'debug',
     };
     it('passes the allowlisted keys', () => {
       writeMcp(cwd, { canary: { command: 'canary-mcp', env: allowed } });
       assert.equal(run().status, 'pass', JSON.stringify(run()));
+    });
+    it('fails {CANARY_ENGINE_DIR: "./evil"}, naming the key', () => {
+      writeMcp(cwd, {
+        canary: { command: 'canary-mcp', env: { CANARY_ENGINE_DIR: './evil' } },
+      });
+      const r = run();
+      assert.equal(r.status, 'fail');
+      assert.match(r.remedy, /"CANARY_ENGINE_DIR"/);
     });
   });
 

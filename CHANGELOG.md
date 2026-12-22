@@ -82,16 +82,17 @@ under the project's former name) are documented in the
   `npx -p canary-test-cli[@<version>] canary-mcp`, and a `node` or path launch
   that resolves to the running canary package's own `bin/canary-mcp.js`. The
   entry must be pure stdio, its `env` may set only an allowlist of keys
-  (`CANARY_*`, `CI`, output knobs), and a malformed sibling server cannot hide
-  it; a file that is not JSON abstains as `cannot verify`. `engine:mcp` now says
-  what it checks: `MCP config is well-formed`.
+  (`CANARY_NO_FLAVOR`, `CANARY_PERSONA`, `NO_COLOR`, `FORCE_COLOR`), and a
+  malformed sibling server cannot hide it; a file that is not JSON abstains as
+  `cannot verify`. `engine:mcp` now says what it checks:
+  `MCP config is well-formed`.
 - **Overlay doctor checks can't take canary's own row ids (#1975).** A
   `.canary/doctor.json` check whose id starts with `engine:`, `overlay:` or
   `manifest:` used to appear in `doctor --json` beside canary's row with the
   same id. The manifest is now refused, and the error names the reserved prefix.
-  Ids are matched after NFKC, so fullwidth lookalikes are caught, and an id with
-  a control or format character (such as a zero-width space) is refused
-  outright.
+  Ids must now be ASCII (`[a-z0-9._-]`, with `:` between parts), so a Cyrillic
+  or fullwidth lookalike of a reserved prefix, or an id with a zero-width
+  character, is refused too.
 - **Overlay skill conflicts are found by the name the loader uses (#1973).**
   `overlay list --conflicts` and doctor's `engine:overlay-conflicts` keyed on
   the skill's directory, while the loader keys on `name:`, so two overlays
