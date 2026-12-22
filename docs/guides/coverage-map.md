@@ -14,9 +14,19 @@ canary coverage-map report --root path/to/repo --json
 canary coverage-map report --runs test-results/run.json
 ```
 
-Exit 0 prints the map. Exit 2 names every invalid manifest, template or runs
-entry. Exit 3 means the root does not exist, or no journeys and no deployables
-were found: nothing was mapped, and that is not a pass.
+Exit 0 prints the map. Exit 2 names every invalid manifest, extended template
+or runs entry, or a `--config` file that does not exist. Exit 3 means the root
+does not exist, or there are no journeys and no deployables to map: nothing was
+mapped, and that is not a pass. An exempt `package` and an ignored deployable do
+not count, so a repository whose only marker is a root `package.json` abstains.
+The abstention prints `Abstained — verified zero items; this is not a pass.`,
+then why and the first fix step. With `--json` it goes to stderr and stdout
+stays empty; a printed payload carries `checked` (journeys plus deployables to
+map) and `abstained: false`.
+
+Paths: an absolute path is used as-is. A relative `--root` and `--runs` resolve
+against the working directory; a relative `--config` and a manifest's
+`journeys.from` resolve against `--root`.
 
 ## What it reads
 
@@ -60,11 +70,12 @@ were found: nothing was mapped, and that is not a pass.
 fails validation; with both, the row reads `excluded` and is not counted. A
 template journey cannot be lowered with `noUi`.
 
-`ignore` leaves deployables a glob matches (by directory, such as committed
-fixture or example apps) out of the unmapped count. Each entry needs a `path`
-and a `reason`; one without a reason fails validation and names the entry.
-Ignored deployables are still listed, with their reasons, and counted as
-`ignored` in the JSON denominator. Nothing is ignored by default.
+`ignore` leaves directories a glob matches (such as committed fixture or
+example apps) out of the unmapped and unclassified counts. It matches
+deployables and unclassified directories alike. Each entry needs a `path` and a
+`reason`; one without a reason fails validation and names the entry. Ignored
+directories are still listed, with their reasons, and counted as `ignored` in
+the JSON denominator. Nothing is ignored by default.
 
 Globs are repo-relative: `**` spans directories, `*` and `?` stay within one
 segment. Braces (`{a,b}`), brackets (`[0-9]`), backslashes and a leading `./` or
@@ -77,7 +88,10 @@ Phase 1 reads templates from
 `<namespace>:<name>`, schema `canary.coverage-template/1`) with a `match`
 (`kinds`, `paths`) and `journeys` (`id`, `name`, `ui`). When a deployable
 matches a template the manifest does not extend, the report suggests it and
-never applies it.
+never applies it. `match.paths` globs follow the same dialect as manifest globs
+and are checked when templates load; a bad one names the template and the glob.
+An invalid template the manifest extends fails the report (exit 2); one nothing
+extends is a warning on stderr and is skipped.
 
 ## Reading the report
 
@@ -85,14 +99,28 @@ never applies it.
   unclassified), endpoints, test files and unplaced items.
 - A cell reads `files (n)` when test files exist for that journey and depth,
   `gap` when none do, `na` for `ui_e2e` and `a11y` on a `ui: false` journey, and
-  `unknown (no catalog adapter)` for `manual`.
+  `unknown (no catalog adapter)` for `manual`. A `manual` cell with placed tests
+  keeps their count: `unknown, files (n)`.
+- `Overlapping paths (n)` lists test files that more than one journey's `paths`
+  match, with the journeys. Each such file counts for every one of them.
+- `Unrecognised levels (n)` lists test files whose suite named a level no alias
+  maps, with those levels. Each file is placed at its recognised levels only and
+  counted as `unrecognisedLevels` in the JSON denominator. A file whose levels
+  are all unrecognised is `unplaced` instead.
 - A deployable is `unmapped` when no journey lists it and no test inside it is
   placed on a journey. `package` deployables are exempt. Ignored ones read
-  `ignored` and are listed under `Ignored (n)` with their rule and reason.
-- `Unplaced` lists test files with no journey, no depth, or a deployable two
-  journeys share, and run results naming a file not in the tree.
+  `ignored`. `Ignored (n)` lists every ignored deployable and unclassified
+  directory with its rule and reason; those are not counted as unmapped or
+  unclassified.
+- `Unplaced` lists test files with no journey, no depth, only unrecognised
+  suite levels, or a deployable two journeys share, and run results naming a
+  file not in the tree.
 - Endpoints (Next.js route handlers and OpenAPI paths) are listed and counted.
-  Whether a test reaches each is graded in a later phase.
+  Whether a test reaches each is graded in a later phase. A finder that fails
+  is listed, so its endpoints read unknown, not absent; an OpenAPI path item
+  that is a `$ref` is listed there too, since refs are not followed.
+- Warnings (such as an invalid template nothing extends) go to stderr, so
+  stdout stays the report or the JSON payload.
 
 `--json` prints `canary.coverage-preview/0`. The stable `canary.coverage/1`
 schema comes with run-based grading.

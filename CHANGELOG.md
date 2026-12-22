@@ -29,7 +29,13 @@ under the project's former name) are documented in the
   come from suite `features`, `.canary/coverage.json` and templates it
   `extends`; each test file is placed on a journey and a depth or listed as
   `unplaced` with the reason. The report prints every denominator and exits 3
-  when the root does not exist or it finds no journeys and no deployables.
+  when the root does not exist or it finds no journeys and no deployables to
+  map (an exempt `package`, such as a lone root `package.json`, or an ignored
+  deployable does not count). A file whose suite names a level no alias maps is
+  placed at its known levels and listed under `Unrecognised levels`; `ignore`
+  also covers unclassified directories; a template's `match.paths` globs are
+  checked at load; an OpenAPI `$ref` path item is reported as a finder failure,
+  not read as zero methods.
 
 ### Fixed
 
