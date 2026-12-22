@@ -30,6 +30,13 @@ under the project's former name) are documented in the
   prints, including an echoed unknown command, now has control and line-breaking
   characters flattened to spaces and invisible or reordering characters dropped.
   The words of the message are kept.
+- **canary-katana no longer assumes `main` is the mainline (#1858).** Its diff
+  base now comes from `BASE_REF`, then `GITHUB_BASE_REF`, then the remote's
+  default branch (`origin/HEAD`), before the old built-in list. A repo that
+  integrates on `develop` gets the right base in PR CI with no setup, and
+  locally with `BASE_REF=develop`, instead of editing its vendored copy. A
+  `BASE_REF` that does not resolve is an error, not a silent fall-back to
+  `main`.
 
 ## [10.2.0] - 2026-12-21
 
