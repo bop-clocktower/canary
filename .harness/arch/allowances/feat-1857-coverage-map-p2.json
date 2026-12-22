@@ -1,0 +1,8 @@
+{
+  "reason": "canary coverage-map report, P2 grading (#1857): module-size 66567->68571 (+2004), measured with `harness check-arch --json` (CLI 14.1.1) in clean detached worktrees of merge base 3135e57e and of this branch at 5903237c. The verdict line prints 65918 as the left operand because that is the baselines.json floor; main itself already measures 66567 at the merge base, inside the regression tolerance. newViolations is [] and coupling is unchanged at 70, so the only regression is this aggregate. The growth is the feature: ts/src/coverage-map/results/ (Vitest, Playwright and JUnit report readers, the local history store, source collection), ci/ (GitHub Actions workflows, package-script expansion, runner scope, the wired level), grading/ (cell states, freshness window, the headline) and report/export.ts (canary.coverage/1), plus waivers. Files stay under 300 lines and functions at complexity 10 or below; build.ts was cut back to 15 imports in code rather than allowed. Perf: 201 against 201 at the base (+0, 0 new findings). Entropy: 99 against 99 at the base (+0). Splitting the PR would not reduce the aggregate. Human-approved 2026-12-22 (plan Decision 8, option A).",
+  "categories": {
+    "module-size": 68571
+  },
+  "violationIds": [],
+  "createdFrom": "5903237c"
+}
