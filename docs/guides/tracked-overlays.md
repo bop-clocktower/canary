@@ -182,7 +182,8 @@ it (with its effective precedence), and whether it is resolved, so it doubles as
 a CI gate: exit 0 when no collision is unresolved, 1 when one is, and 3
 (abstained) when it compared nothing, because no overlay is registered or the
 registered ones ship no skills. `canary doctor` reports an unresolved collision
-as a failing `engine:overlay-conflicts` check.
+as a failing `engine:overlay-conflicts` check, and skips that check when it read
+no skills, for the same reason.
 
 **To resolve a collision**, set a higher `precedence` on the overlay you want to
 win in `~/.canary/overlays.json`:
