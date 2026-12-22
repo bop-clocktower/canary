@@ -126,6 +126,12 @@ substitute the path:
 canary skills run canary-shadow -- --cases <cases.json>
 ```
 
+Case labels and accept reasons are printed through the shared `plain`, and each
+diff line through `visible`, so an escape sequence or a hidden character in
+either side's output reads as its code point instead of acting on the terminal
+(ADR 0051, issue 1965). An unparseable cases file exits 1 with a fixed reason
+instead of a stack trace quoting its bytes.
+
 ## Caveat — agreement is not correctness
 
 Differential testing proves the two implementations AGREE. If the baseline has a

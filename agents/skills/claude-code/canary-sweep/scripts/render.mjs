@@ -5,6 +5,16 @@
 // already uses: report.mjs decides WHAT the findings are, this decides how they
 // read. Both honesty rules are decided upstream in report.mjs, so a machine
 // consumer reading the JSON and a human reading the Markdown cannot disagree.
+//
+// Component names, rules, pages, impacts, WCAG tags, selectors and fixes come
+// from the scanned app's DOM and its axe output, so from whoever controls the
+// app (#1965). Prose fields go through `md`; a rule id, marker attribute and
+// selector sit in a fence-safe `codeSpan`, so they stay copyable verbatim.
+// `md` and not `visible`: this is Markdown a person reads rendered, and only
+// `md` defangs the links, mentions and `#N` a hostile page could plant;
+// `visible` would print them live with escapes beside them.
+
+import { codeSpan, md } from '../../../lib/hardening/output.mjs';
 
 /** The abstention banner, worded so `gateOutcome`'s convention is honoured. */
 export function abstentionLine(report) {
@@ -13,34 +23,36 @@ export function abstentionLine(report) {
 
 function renderWcag(wcag) {
   if (!wcag.labelled) return 'no WCAG criterion (best-practice rule)';
-  const level = wcag.level ? ` (level ${wcag.level})` : '';
-  return `WCAG ${wcag.criteria.join(', ')}${level}`;
+  const level = wcag.level ? ` (level ${md(wcag.level)})` : '';
+  return `WCAG ${wcag.criteria.map((c) => md(c)).join(', ')}${level}`;
 }
 
 function renderFinding(finding) {
   const name = finding.component
-    ? `${finding.component} — \`${finding.rule}\``
-    : `Unattributed — \`${finding.rule}\``;
+    ? `${md(finding.component)} — ${codeSpan(finding.rule)}`
+    : `Unattributed — ${codeSpan(finding.rule)}`;
   const attribution = finding.component
-    ? `attributed via \`${finding.attribution}\``
+    ? `attributed via ${codeSpan(finding.attribution)}`
     : 'no component marker on the failing element';
   const lines = [
     `### ${name}`,
     '',
     `**${finding.occurrences} occurrence(s)** across ${finding.pages.length} page(s) · ` +
-      `impact: ${finding.impact ?? 'unknown'} · ${renderWcag(finding.wcag)}`,
+      `impact: ${md(finding.impact ?? 'unknown')} · ${renderWcag(finding.wcag)}`,
     '',
-    `Pages: ${finding.pages.join(', ')}`,
+    `Pages: ${finding.pages.map((p) => md(p)).join(', ')}`,
     '',
     `Attribution: ${attribution}`,
     '',
   ];
   if (finding.sample_targets.length) {
     lines.push(
-      `Example selector(s): ${finding.sample_targets.map((t) => `\`${t}\``).join(', ')}`,
+      `Example selector(s): ${finding.sample_targets.map((t) => codeSpan(t)).join(', ')}`,
       '',
     );
   }
+  // A fix is a curated snippet (trusted Markdown) or fixFor's fallback, whose
+  // axe-supplied parts fixFor escapes itself.
   lines.push(`Fix: ${finding.fix}`, '');
   return lines.join('\n');
 }
@@ -58,7 +70,7 @@ function renderCoverage(coverage) {
       `**${coverage.routes_unscanned.length} unscanned route(s)** — listed, but no axe ` +
         'document was supplied for them. This skill does not scan; it can only report the gap:',
       '',
-      ...coverage.routes_unscanned.map((route) => `- ${route}`),
+      ...coverage.routes_unscanned.map((route) => `- ${md(route)}`),
       '',
     );
   }

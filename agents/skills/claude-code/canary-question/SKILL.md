@@ -117,6 +117,10 @@ exactly like a flaky test from the outside.
   (10s timeout), no findings file. An abstained brief lists the diff and any
   findings file as not read.
 
+The test name, run ids, commits and every evidence row are history-store text,
+so the brief prints them through the shared `md`, with a signal name in a code
+span (ADR 0051, issue 1965): no row can add a heading, link or mention.
+
 ## Exit codes
 
 `0` every produced brief, abstentions included · `1` a named `--history` or

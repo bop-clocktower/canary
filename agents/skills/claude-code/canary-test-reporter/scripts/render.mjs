@@ -6,11 +6,19 @@
 //   MIDDOT   U+00B7 MIDDLE DOT         -- status-line separator
 //   ELLIPSIS U+2026 HORIZONTAL ELLIPSIS -- error-truncation marker
 //   EMDASH   U+2014 EM DASH            -- flaky-line separator
+// Since #1965 a title, location and error line are neutralised first (see
+// formatLocation), so a title holding Markdown punctuation no longer matches.
+import { codeSpan, md, plainSpaced } from '../../../lib/hardening/output.mjs';
+import { fence } from '../../../lib/hardening/workflow-command.mjs';
+
 const MIDDOT = '\u00b7';
 const ELLIPSIS = '\u2026';
 const EMDASH = '\u2014';
 
 const ERROR_LINE_LIMIT = 10;
+
+/** A title is a whole describe path; keep it whole as the old report did. */
+const TITLE_MAX = 4000;
 
 // Reproduce Python str.splitlines(): it splits on \n, \r, \r\n, \v, \f, and the
 // \x1c-\x1e / \x85 / \u2028 / \u2029 boundaries, and yields NO trailing empty
@@ -47,9 +55,49 @@ function formatDurationSeconds(ms) {
   return (ms / 1000).toFixed(1);
 }
 
+// Titles, files and error text are the suite's, so a pull request's (#1965):
+// a title becomes a heading through `md` (no forged heading, link or
+// mention), the location is a fence-safe code span, and the error sits in a
+// fence longer than any backtick run inside it, each line made inert by
+// `plainSpaced` so a stack frame keeps its indentation.
 function formatLocation(r) {
   if (!r.file) return '';
-  return r.line ? '`' + r.file + ':' + r.line + '`' : '`' + r.file + '`';
+  return codeSpan(r.line ? `${r.file}:${r.line}` : r.file, TITLE_MAX);
+}
+
+function errorBlock(error) {
+  let lines = splitlines(error).map((l) => plainSpaced(l));
+  if (lines.length > ERROR_LINE_LIMIT) {
+    lines = lines
+      .slice(0, ERROR_LINE_LIMIT)
+      .concat([`${ELLIPSIS} (truncated)`]);
+  }
+  return `\n${fence(lines).join('\n')}\n`;
+}
+
+function failedSection(results) {
+  const failed = results.filter((r) => r.status === 'failed');
+  if (!failed.length) return [];
+  const parts = [`\n## Failed (${failed.length})\n`];
+  for (const r of failed) {
+    parts.push(`\n### ${md(r.title, TITLE_MAX)}\n`);
+    const loc = formatLocation(r);
+    if (loc) parts.push(`\n${loc}\n`);
+    if (r.error) parts.push(errorBlock(r.error));
+  }
+  return parts;
+}
+
+function flakySection(results) {
+  const flaky = results.filter((r) => r.status === 'flaky');
+  if (!flaky.length) return [];
+  return [
+    `\n## Flaky (${flaky.length})\n`,
+    ...flaky.map((r) => {
+      const loc = formatLocation(r);
+      return `\n- ${loc ? loc + ` ${EMDASH} ` : ''}${md(r.title, TITLE_MAX)}\n`;
+    }),
+  ];
 }
 
 /** Render a ReportData to the themed Markdown report. */
@@ -70,36 +118,7 @@ export function renderMarkdown(data) {
     statusLine = chips.join(` ${MIDDOT} `) + ` ${MIDDOT} ` + statusLine;
   }
   parts.push(statusLine);
-
-  // Failed section
-  const failed = data.results.filter((r) => r.status === 'failed');
-  if (failed.length) {
-    parts.push(`\n## Failed (${failed.length})\n`);
-    for (const r of failed) {
-      parts.push(`\n### ${r.title}\n`);
-      const loc = formatLocation(r);
-      if (loc) parts.push(`\n${loc}\n`);
-      if (r.error) {
-        let lines = splitlines(r.error);
-        if (lines.length > ERROR_LINE_LIMIT) {
-          lines = lines
-            .slice(0, ERROR_LINE_LIMIT)
-            .concat([`${ELLIPSIS} (truncated)`]);
-        }
-        parts.push(`\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`);
-      }
-    }
-  }
-
-  // Flaky section
-  const flaky = data.results.filter((r) => r.status === 'flaky');
-  if (flaky.length) {
-    parts.push(`\n## Flaky (${flaky.length})\n`);
-    for (const r of flaky) {
-      const loc = formatLocation(r);
-      parts.push(`\n- ${loc ? loc + ` ${EMDASH} ` : ''}${r.title}\n`);
-    }
-  }
+  parts.push(...failedSection(data.results), ...flakySection(data.results));
 
   // Summary table
   parts.push('\n## Summary\n');

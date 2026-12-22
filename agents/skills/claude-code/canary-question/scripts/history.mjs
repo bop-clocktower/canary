@@ -11,6 +11,8 @@
 
 import fs from 'node:fs';
 
+import { jsonErrorReason } from '../../../lib/hardening/errors.mjs';
+
 /** Where `canary history record` writes, relative to the working directory. */
 export const DEFAULT_HISTORY = 'test-results/reports/history-v2.jsonl';
 
@@ -44,7 +46,7 @@ function parseRecord(line, lineNo) {
     record = JSON.parse(line);
   } catch (exc) {
     throw new Error(
-      `malformed history record at line ${lineNo}: ${exc.message}`,
+      `malformed history record at line ${lineNo}: ${jsonErrorReason(exc)}`,
     );
   }
   const problem = recordProblem(record);

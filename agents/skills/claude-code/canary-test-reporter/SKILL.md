@@ -72,7 +72,7 @@ ADR 0031).
 
 ## Failed (2)
 
-### suite > spec > test title
+### suite \> spec \> test title
 `tests/auth.spec.ts:42`
 
 ```
@@ -82,7 +82,7 @@ Received: 200
 
 ## Flaky (1)
 
-- `tests/search.spec.ts:17` — search > autocomplete > debounce
+- `tests/search.spec.ts:17` — search \> autocomplete \> debounce
 
 ## Summary
 
@@ -124,6 +124,13 @@ Received: 200
 
 The `version` field pins the contract for downstream tooling. `results` includes
 **all** tests so external tools can compute their own views.
+
+Test titles, files and error text are the suite's, so a pull request's (ADR
+0051, issue 1965). A title becomes its heading through the shared `md`, so it
+cannot add a heading, link or mention; a location sits in a code span; and the
+error sits in a fence one backtick longer than any run inside it. Markdown
+punctuation in a title is escaped, so `a > b` reads `a \> b` raw and renders
+unchanged.
 
 ## CI wiring (GitHub Actions)
 

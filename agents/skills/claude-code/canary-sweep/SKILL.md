@@ -116,6 +116,11 @@ anything to be scanned. Listed routes with no axe document are reported as
 unscanned, with a count — the one honest thing a post-processor can say about
 coverage.
 
+Component names, pages, impacts, WCAG tags and axe help text come from the
+scanned app, so they go through the shared `md`; a rule id, marker attribute,
+selector and axe help URL sit in code spans, so they stay copyable verbatim but
+never render as a link (ADR 0051, issue 1965).
+
 ## CI wiring (GitHub Actions)
 
 ```yaml
