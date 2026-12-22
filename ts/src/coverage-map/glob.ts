@@ -18,8 +18,24 @@ export function globError(glob: string): string | null {
   return null;
 }
 
-/** Compile `glob` to an anchored RegExp. */
+/**
+ * Compiled globs by source. Attribution tests every journey's paths against
+ * every test file, so the same few globs are matched thousands of times.
+ * The RegExps carry no `g` flag, so sharing one is stateless.
+ */
+const compiled = new Map<string, RegExp>();
+
+/** Compile `glob` to an anchored RegExp (memoised). */
 export function globToRegExp(glob: string): RegExp {
+  let re = compiled.get(glob);
+  if (re === undefined) {
+    re = compile(glob);
+    compiled.set(glob, re);
+  }
+  return re;
+}
+
+function compile(glob: string): RegExp {
   let re = '';
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i]!;

@@ -26,6 +26,12 @@ describe('coverage-map globs', () => {
     expect(globToRegExp(glob).test(path)).toBe(want);
   });
 
+  it('compiles each glob once and reuses it (S9)', () => {
+    expect(globToRegExp('apps/**/e2e/*.ts')).toBe(
+      globToRegExp('apps/**/e2e/*.ts'),
+    );
+  });
+
   it('matchesAny is false for no globs and true when any matches', () => {
     expect(matchesAny('a.ts', [])).toBe(false);
     expect(matchesAny('a.ts', ['b.ts', '*.ts'])).toBe(true);
