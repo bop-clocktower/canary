@@ -144,3 +144,34 @@ if [ -n "$LEDGER_INPUTS" ] && [ -f "scripts/security_ledger.mjs" ]; then
     echo "[pre-commit] security ledger: refresh FAILED — ledger NOT restaged. CI's freshness guard will flag a stale pair."
   fi
 fi
+
+# 6. Leak scan — the same script as the required leak-gate check, run before
+#    the commit exists. This repo is public: a pushed branch is readable at
+#    once, and a PR keeps every commit it ever carried under refs/pull/N even
+#    after the branch is deleted, so CI catching a company identifier is
+#    already too late. (A spec once pushed company names to a public PR; CI
+#    flagged it, but only after the PR was open.)
+#
+#    Scans exactly what this commit stages, not the working tree: the index is
+#    written to a throwaway commit object and handed to the script's tree mode
+#    (#843), which reads blobs from the object store. Unstaged edits cannot
+#    hide a staged leak or fail a clean commit. Runs last, because steps 1, 2
+#    and 5 restage files. The dangling object is left for git gc.
+#
+#    The denylist resolves like CI's fallback: this tree, then the main
+#    checkout. With none, the script still runs the structural patterns and
+#    prints DEGRADED; that is shown here, never hidden behind a pass.
+if command -v node >/dev/null 2>&1 && [ -f "scripts/check_removed_symbols.mjs" ]; then
+  echo "[pre-commit] leak scan: checking the staged tree for removed symbols and company identifiers..."
+  LEAK_TREE=$(git write-tree)
+  LEAK_COMMIT=$(git commit-tree "$LEAK_TREE" -m "pre-commit leak scan" </dev/null)
+  if ! CANARY_LEAK_SCAN_TREE="$LEAK_COMMIT" node scripts/check_removed_symbols.mjs; then
+    echo ""
+    echo "[pre-commit] leak scan FAILED — the commit was NOT made. Replace each line above"
+    echo "             with a neutral placeholder (ACME), or move it to the private overlay."
+    exit 1
+  fi
+else
+  echo "[pre-commit] leak scan: SKIPPED — node or scripts/check_removed_symbols.mjs not found (install Node.js, or restore the script from main)."
+  echo "             Staged files were NOT checked for company identifiers. CI's leak-gate still checks them."
+fi
