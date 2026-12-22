@@ -112,13 +112,13 @@ describe('canary coverage-map report', () => {
     expect(json.denominator).toMatchObject({ runsRead: 1, resultsRead: 2 });
   });
 
-  it('prints preview JSON with --json', async () => {
+  it('prints canary.coverage/1 with --json', async () => {
     const r = await report(['--root', FIXTURE, '--json']);
     const json = JSON.parse(r.out) as {
       schema: string;
       deployables: { id: string; mapped: boolean; kind: string }[];
     };
-    expect(json.schema).toBe('canary.coverage-preview/0');
+    expect(json.schema).toBe('canary.coverage/1');
     expect(
       json.deployables.find((d) => d.id === 'console/admin'),
     ).toMatchObject({ kind: 'mfe', mapped: false });
@@ -192,8 +192,9 @@ describe('canary coverage-map report', () => {
     const json = JSON.parse(empty.out) as Record<string, unknown> & {
       denominator: Record<string, number>;
     };
+    expect(json).not.toHaveProperty('static');
     expect(json).toMatchObject({
-      schema: 'canary.coverage-preview/0',
+      schema: 'canary.coverage/1',
       checked: 0,
       abstained: true,
       firstStep:
@@ -233,7 +234,12 @@ describe('canary coverage-map report', () => {
       ).denominator,
     );
     expect(Object.keys(json.denominator)).toEqual(fields);
-    expect(Object.values(json.denominator).every((n) => n === 0)).toBe(true);
+    // Every count is zero; the ungraded unmapped-endpoint count stays null.
+    expect(json.denominator).toEqual(
+      Object.fromEntries(
+        fields.map((k) => [k, k === 'unmappedEndpoints' ? null : 0]),
+      ),
+    );
     expect(gone.err).toBe(goneNotice(missing));
   });
 
@@ -358,5 +364,55 @@ describe('canary coverage-map report', () => {
     expect(r.out).toContain(
       '0 files listed, 1 tracked files skipped in dependency directories;',
     );
+  });
+
+  it('exits 2 on a --now that is not a date-time', async () => {
+    const r = await report(['--root', FIXTURE, '--now', 'yesterday']);
+    expect(r.code).toBe(2);
+    expect(r.err).toBe(
+      'coverage-map: --now must be an ISO date-time, e.g. 2026-12-22T00:00:00Z (got "yesterday")',
+    );
+  });
+
+  it('names a --results file it cannot read and still prints (C6)', async () => {
+    const r = await report([
+      '--root',
+      FIXTURE,
+      '--results',
+      'missing.json',
+      '--json',
+    ]);
+    expect(r.code).toBe(0);
+    const json = JSON.parse(r.out) as {
+      grading: {
+        results: { sources: { path: string; error: string | null }[] };
+      };
+    };
+    expect(json.grading.results.sources).toEqual([
+      expect.objectContaining({
+        path: join(FIXTURE, 'missing.json'),
+        error: 'not found',
+      }),
+    ]);
+  });
+
+  it('grades against --now: the 2026-12-20 run is stale by 2027-01-10 (C6)', async () => {
+    const runs = ['--runs', 'runs/web-e2e.run.json'];
+    const fresh = await report([
+      '--root',
+      FIXTURE,
+      ...runs,
+      '--now',
+      '2026-12-22T00:00:00Z',
+    ]);
+    expect(fresh.out).toContain('covered (1 fresh) · files (1)');
+    const late = await report([
+      '--root',
+      FIXTURE,
+      ...runs,
+      '--now',
+      '2027-01-10T00:00:00Z',
+    ]);
+    expect(late.out).toContain('stale (last run 2026-12-20) · files (1)');
   });
 });

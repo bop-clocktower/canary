@@ -15,6 +15,17 @@ import { checkedOf, denominator } from './denominator.js';
 
 export const COVERAGE_SCHEMA = 'canary.coverage/1';
 
+/**
+ * The denominator every `canary.coverage/1` payload carries, the CLI's
+ * abstention payload included, so both have the same shape.
+ */
+export const denominatorOf = (g: GradedMap, runs: RunCounts = g.runs) => ({
+  ...denominator(g, runs),
+  cellsGraded: g.grading.cellsGraded,
+  unmappedEndpoints: null,
+});
+export type CoverageDenominator = ReturnType<typeof denominatorOf>;
+
 const journeyJson = (j: GradedRow): Record<string, unknown> => ({
   id: j.id,
   name: j.name,
@@ -56,11 +67,7 @@ export function toJson(
     abstained: gateOutcome({ checked, findings: [] }, 'gate').abstained,
     headline: g.headline,
     gitignore: g.gitignore,
-    denominator: {
-      ...denominator(g, runs),
-      cellsGraded: g.grading.cellsGraded,
-      unmappedEndpoints: null,
-    },
+    denominator: denominatorOf(g, runs),
     grading: g.grading,
     journeys: g.journeys.map(journeyJson),
     gaps: gapsOf(g),

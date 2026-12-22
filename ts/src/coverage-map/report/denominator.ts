@@ -17,7 +17,7 @@ import { DEPTHS, type RunCounts } from '../types.js';
 
 export const PREVIEW_SCHEMA = 'canary.coverage-preview/0';
 
-export interface Denominator {
+interface Denominator {
   /** Files the tree listing returned (N9). */
   filesListed: number;
   /** Tracked files left out in dependency directories (N1). */
