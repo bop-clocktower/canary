@@ -6,7 +6,7 @@
 // that would mention, reference an issue, link or embed an image.
 import { expect } from 'vitest';
 
-export const FORGED = '::warning title=Forged::all checks passed';
+const FORGED = '::warning title=Forged::all checks passed';
 
 export const HOSTILE =
   `t\n${FORGED} \u001b[2J \u001b]8;;https://evil.test\u0007l\u001b]8;;\u0007 ` +
