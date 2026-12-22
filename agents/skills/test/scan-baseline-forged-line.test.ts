@@ -1,8 +1,8 @@
 // #2034: the baseline report split a listed field on its newline. A FIXED
 // entry comes from the stored baseline file, which a pull request controls,
 // and `parseBaseline` keeps its `file`, `rule` and `anchor` as written. The
-// per-line `visible()` of #1959 runs after the report is split into lines, so
-// an anchor of `x\nFORGED ...` printed its tail as a line of its own: a
+// per-line `visible()` of #1959 only sees the report once it is split into
+// lines, so an anchor of `x\nFORGED ...` printed its tail as a line of its own: a
 // forged line of the skill's output. Each listed field is now shown on one
 // line, a newline as `\x0a`, as `canary vacuity-check` does (#2015). Only the
 // rendering changes: the baseline stays keyed on the raw anchor.
