@@ -16,13 +16,15 @@ under the project's former name) are documented in the
 
 ### Fixed
 
-- **`canary-katana --check` no longer writes raw control characters to stderr
-  (#1848).** A ledger that is not valid JSON made the error message quote the
+- **`canary-katana` no longer writes raw control characters to stderr (#1848,
+  #1910).** A ledger that is not valid JSON made the error message quote the
   file's own bytes, and an error thrown mid-run (such as a failed `--record`
   write) named the path, so an ESC or OSC 8 sequence in either reached the
-  terminal unescaped (CWE-150). Both messages now show every control character
-  as a visible escape, the same way `--check` already prints paths and titles on
-  stdout.
+  terminal unescaped (CWE-150). The default diff mode, which CI runs on every
+  PR, had the same hole in its ledger-write error, its `using <file>` note for a
+  found critical-areas map, and its diff-read error. Every one of these
+  messages, in `--check` and in diff mode, now shows each control character as a
+  visible escape, the same way katana already prints paths and titles on stdout.
 - **canary-hawk-dove flattens bidi controls in printed values (#1818).** A
   ledger value, gate field or file name holding U+061C, U+200E, U+200F,
   U+202A–U+202E or U+2066–U+2069 could visually reorder a Markdown row or
