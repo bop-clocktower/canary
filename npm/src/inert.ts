@@ -79,14 +79,21 @@ export function commandProblem(id: unknown, command: unknown): string | null {
 const RESERVED_ID_PREFIXES = ['engine:', 'overlay:', 'manifest:'];
 
 /**
- * Why a doctor.json check's `id` is unusable, or null: missing, or under a
- * reserved prefix (matched case-insensitively, ignoring leading space).
+ * Why a doctor.json check's `id` is unusable, or null: missing, holding a
+ * control or format character (refused outright, as in a command), or under a
+ * reserved prefix (matched after NFKC, case-insensitively, ignoring leading
+ * space).
  */
 export function manifestIdProblem(id: unknown, index: number): string | null {
   if (typeof id !== 'string' || id === '') {
     return `check[${index}] is missing a string "id"`;
   }
-  const key = id.trimStart().toLowerCase();
+  if (HIDDEN.test(id)) {
+    return `check ${visible(id)} has a control or format character in its "id"`;
+  }
+  // NFKC folds fullwidth and other compatibility forms (a fullwidth U+FF45 for e) onto
+  // ASCII, so a lookalike prefix is caught as the prefix it imitates.
+  const key = id.normalize('NFKC').trimStart().toLowerCase();
   const prefix = RESERVED_ID_PREFIXES.find((p) => key.startsWith(p));
   return prefix
     ? `check ${visible(id)} uses the reserved id prefix "${prefix}", ` +

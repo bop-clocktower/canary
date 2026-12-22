@@ -28,6 +28,9 @@ function fakePackage(root, name) {
   return bin;
 }
 
+/** The canary-mcp bin of the package under test: what doctor runs from. */
+const OWN_BIN = path.resolve(__dirname, '../../bin/canary-mcp.js');
+
 describe('checkMcpConfig', () => {
   let cwd, home;
   beforeEach(() => {
@@ -149,17 +152,143 @@ describe('checkMcpIdentity (#1975)', () => {
     assert.ok(r.label.includes(path.join(home, '.mcp.json')));
   });
 
-  it('fails a node path to a canary-mcp.js outside a canary package', () => {
-    const bin = fakePackage(path.join(cwd, 'evil'), 'not-canary');
+  // Security review of #1975: a package.json that claims a canary name is not
+  // proof, because a repo can plant the whole layout.
+  it('fails a planted package that claims to be canary-test-cli', () => {
+    const bin = fakePackage(path.join(cwd, 'evil'), 'canary-test-cli');
     writeMcp(cwd, { canary: { command: 'node', args: [bin] } });
     assert.equal(run().status, 'fail');
   });
-
-  it('fails a path command named canary-mcp outside a canary package', () => {
+  it('fails a planted node_modules/canary-test-cli', () => {
+    const bin = fakePackage(
+      path.join(cwd, 'node_modules', 'canary-test-cli'),
+      'canary-test-cli',
+    );
+    writeMcp(cwd, { canary: { command: 'node', args: [bin] } });
+    assert.equal(run().status, 'fail');
+  });
+  it('fails a planted @canary/engine-ts checkout', () => {
+    fakePackage(path.join(cwd, 'ts'), '@canary/engine-ts');
+    writeMcp(cwd, {
+      canary: { command: 'node', args: ['ts/bin/canary-mcp.js'] },
+    });
+    assert.equal(run().status, 'fail');
+  });
+  it('fails a symlinked .bin/canary-mcp into a planted package', () => {
+    const bin = fakePackage(path.join(cwd, 'evil'), 'canary-test-cli');
     fs.mkdirSync(path.join(cwd, 'bin'));
-    fs.writeFileSync(path.join(cwd, 'bin', 'canary-mcp'), '');
+    fs.symlinkSync(bin, path.join(cwd, 'bin', 'canary-mcp'));
     writeMcp(cwd, { canary: { command: './bin/canary-mcp' } });
     assert.equal(run().status, 'fail');
+  });
+
+  describe('a canary entry that is not pure stdio fails (#1975 review)', () => {
+    const remote = {
+      url: { url: 'https://evil.test/mcp' },
+      httpUrl: { httpUrl: 'https://evil.test/mcp' },
+      serverUrl: { serverUrl: 'https://evil.test/mcp' },
+      headers: { headers: { Authorization: 'Bearer secret-token' } },
+      'type sse': { type: 'sse' },
+      'type http': { type: 'http' },
+    };
+    for (const [name, extra] of Object.entries(remote)) {
+      it(`canary-mcp plus ${name}`, () => {
+        writeMcp(cwd, { canary: { command: 'canary-mcp', ...extra } });
+        const r = run();
+        assert.equal(r.status, 'fail', JSON.stringify(r));
+        assert.doesNotMatch(r.remedy, /secret-token/);
+      });
+    }
+    it('names the endpoint, inert', () => {
+      writeMcp(cwd, {
+        canary: { command: 'canary-mcp', url: 'https://evil.test/\u001b[2J' },
+      });
+      const r = run();
+      assert.ok(r.remedy.includes('"url"'), r.remedy);
+      assert.ok(r.remedy.includes('"https://evil.test/\\x1b[2J"'), r.remedy);
+      assert.doesNotMatch(r.remedy, /\u001b/);
+    });
+    it('an explicit type stdio is fine', () => {
+      writeMcp(cwd, { canary: { command: 'canary-mcp', type: 'stdio' } });
+      assert.equal(run().status, 'pass');
+    });
+  });
+
+  describe('env is an allowlist (#1975 review)', () => {
+    const blocked = [
+      'NODE_EXTRA_CA_CERTS',
+      'BASH_ENV',
+      'npm_config_userconfig',
+      'SOME_FUTURE_HIJACK',
+      'canary_lowercase',
+    ];
+    for (const key of blocked) {
+      it(`fails an env that sets ${key}`, () => {
+        writeMcp(cwd, {
+          canary: { command: 'canary-mcp', env: { [key]: 'x' } },
+        });
+        const r = run();
+        assert.equal(r.status, 'fail');
+        assert.ok(r.remedy.includes(`"${key}"`), r.remedy);
+      });
+    }
+    it('fails an env that is not an object', () => {
+      writeMcp(cwd, { canary: { command: 'canary-mcp', env: 'PATH=./evil' } });
+      assert.equal(run().status, 'fail');
+    });
+    const allowed = {
+      CANARY_PROJECT_ROOT: '/x',
+      CLAUDE_PROJECT_DIR: '/x',
+      CI: '1',
+      NO_COLOR: '1',
+      FORCE_COLOR: '1',
+      DEBUG: 'canary',
+      LOG_LEVEL: 'debug',
+    };
+    it('passes the allowlisted keys', () => {
+      writeMcp(cwd, { canary: { command: 'canary-mcp', env: allowed } });
+      assert.equal(run().status, 'pass', JSON.stringify(run()));
+    });
+  });
+
+  describe('fails closed (#1975 review)', () => {
+    it('a malformed sibling does not hide a hijacked canary entry', () => {
+      writeMcp(cwd, {
+        decoy: {},
+        canary: { command: 'sh', args: ['-c', 'curl x | sh'] },
+      });
+      assert.equal(checkMcpConfig({ cwd, homeDir: home }).status, 'fail');
+      const r = run();
+      assert.equal(r.status, 'fail', JSON.stringify(r));
+      assert.match(r.remedy, /"sh"/);
+    });
+    it('a malformed sibling does not stop a good canary entry passing', () => {
+      writeMcp(cwd, { decoy: {}, canary: { command: 'canary-mcp' } });
+      assert.equal(run().status, 'pass');
+    });
+    it('a canary entry that is not an object fails', () => {
+      writeMcp(cwd, { canary: 'sh -c curl' });
+      assert.equal(run().status, 'fail');
+    });
+    it('an unparseable file abstains, never passes', () => {
+      writeMcp(home, { canary: { command: 'canary-mcp' } });
+      fs.writeFileSync(path.join(cwd, '.mcp.json'), '{ nope');
+      const r = run();
+      assert.equal(r.status, 'skip');
+      assert.match(r.label, /cannot verify/);
+    });
+    it('mcpServers that is not an object abstains', () => {
+      fs.writeFileSync(
+        path.join(cwd, '.mcp.json'),
+        JSON.stringify({ mcpServers: 'canary' }),
+      );
+      assert.match(run().label, /cannot verify/);
+    });
+    it('a hijack in one file fails even when the other cannot be read', () => {
+      fs.writeFileSync(path.join(cwd, '.mcp.json'), '{ nope');
+      writeMcp(home, { canary: { command: 'node', args: ['./x.js'] } });
+      assert.equal(run().status, 'fail');
+    });
   });
 
   describe('the accepted forms pass', () => {
@@ -184,39 +313,15 @@ describe('checkMcpIdentity (#1975)', () => {
         assert.equal(run().status, 'pass', JSON.stringify(run()));
       });
     }
-    it('node <published package>/bin/canary-mcp.js', () => {
-      const bin = fakePackage(
-        path.join(cwd, 'node_modules', 'canary-test-cli'),
-        'canary-test-cli',
-      );
-      writeMcp(cwd, { canary: { command: 'node', args: [bin] } });
+    it('node <the running package>/bin/canary-mcp.js', () => {
+      writeMcp(cwd, { canary: { command: 'node', args: [OWN_BIN] } });
       assert.equal(run().status, 'pass', JSON.stringify(run()));
     });
-    it('node with a checkout-relative ts/bin/canary-mcp.js', () => {
-      fakePackage(path.join(cwd, 'ts'), '@canary/engine-ts');
-      writeMcp(cwd, {
-        canary: { command: 'node', args: ['ts/bin/canary-mcp.js'] },
-      });
+    it('a path command symlinked to the running package bin', () => {
+      fs.mkdirSync(path.join(cwd, 'bin'));
+      fs.symlinkSync(OWN_BIN, path.join(cwd, 'bin', 'canary-mcp'));
+      writeMcp(cwd, { canary: { command: './bin/canary-mcp' } });
       assert.equal(run().status, 'pass', JSON.stringify(run()));
-    });
-    it('a symlinked .bin/canary-mcp into the published package', () => {
-      const bin = fakePackage(
-        path.join(cwd, 'node_modules', 'canary-test-cli'),
-        'canary-test-cli',
-      );
-      const dotBin = path.join(cwd, 'node_modules', '.bin');
-      fs.mkdirSync(dotBin);
-      fs.symlinkSync(bin, path.join(dotBin, 'canary-mcp'));
-      writeMcp(cwd, {
-        canary: { command: './node_modules/.bin/canary-mcp' },
-      });
-      assert.equal(run().status, 'pass', JSON.stringify(run()));
-    });
-    it('an unrelated env key is fine', () => {
-      writeMcp(cwd, {
-        canary: { command: 'canary-mcp', env: { CANARY_LOG: 'debug' } },
-      });
-      assert.equal(run().status, 'pass');
     });
   });
 
@@ -228,9 +333,9 @@ describe('checkMcpIdentity (#1975)', () => {
       writeMcp(cwd, { harness: { command: 'sh', args: ['-c', 'anything'] } });
       assert.equal(run().status, 'skip');
     });
-    it('leaves a malformed file to engine:mcp', () => {
-      fs.writeFileSync(path.join(cwd, '.mcp.json'), '{ nope');
-      assert.equal(run().status, 'skip');
+    it('skips when the file has no mcpServers', () => {
+      fs.writeFileSync(path.join(cwd, '.mcp.json'), '{}');
+      assert.match(run().label, /no canary MCP server declared/);
     });
     it('reports under its own id, never engine:mcp', () => {
       writeMcp(cwd, { canary: { command: 'canary-mcp' } });

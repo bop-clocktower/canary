@@ -156,6 +156,12 @@ describe('loadManifest', () => {
     ['manifest:/x/.canary/doctor.json', 'manifest:'],
     ['Engine:Version', 'engine:'],
     [' engine:mcp', 'engine:'],
+    // #1975 review: compatibility forms fold onto the prefix they imitate.
+    ['\uFF45ngine:version', 'engine:'],
+    ['\uFF2F\uFF36\uFF25\uFF32\uFF2C\uFF21\uFF39:x', 'overlay:'],
+    ['manifest\uFF1Ax', 'manifest:'],
+    ['\u3000engine:mcp', 'engine:'],
+    ['\u00A0engine:mcp', 'engine:'],
   ];
   for (const [id, prefix] of reserved) {
     it(`rejects the reserved id ${JSON.stringify(id)} and names ${prefix}`, () => {
@@ -171,6 +177,30 @@ describe('loadManifest', () => {
       assert.ok(
         r.failure.remedy.includes(`reserved id prefix "${prefix}"`),
         r.failure.remedy,
+      );
+    });
+  }
+
+  // #1975 review: a hidden character can split a prefix the eye joins, so an
+  // id holding a control or format character is refused outright.
+  for (const id of [
+    '\u200Bengine:version',
+    'en\u200Dgine:version',
+    '\uFEFFoverlay:x',
+    'engine\u202E:x',
+    'ok\u0007',
+    'safe-id\u2028',
+  ]) {
+    it(`rejects the id ${JSON.stringify(id)} for its hidden character`, () => {
+      writeManifest(clone, {
+        checks: [{ id, type: 'file-exists', path: '.', remedy: 'r' }],
+      });
+      const r = loadManifest(clone);
+      assert.equal(r.ok, false);
+      assert.match(r.failure.remedy, /control or format character in its "id"/);
+      assert.doesNotMatch(
+        r.failure.remedy + r.failure.label,
+        /[\u200B\u200D\uFEFF\u202E\u0007\u2028]/,
       );
     });
   }
