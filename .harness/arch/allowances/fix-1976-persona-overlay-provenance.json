@@ -1,9 +1,9 @@
 {
-  "reason": "Name the overlay behind a persona and require a declared core override (#1976): module-size 66720->67405. Measured with harness check-arch --json (CLI 14.1.1): origin/main 33b408d9 in this fresh worktree reads 67219, so +186 is this PR (the new ts/src/core/persona-overlay.ts, 211 lines, while ts/src/core/persona.ts shrank 560->550) and +499 is growth already on main that no floor banked. newViolations is []. Perf ratchet: 201 against 201 (+0). Entropy: 99 (+0). maxFindings untouched. Because 685 exceeds the 667.2 regressionTolerance, the floor in .harness/arch/baselines.json moves to 67405 (module-size value only, violationIds untouched), as arch-baseline-freshness.test.ts (#736) requires.",
+  "reason": "Name the overlay behind a persona and require a declared core override (#1976): module-size 66720->67408 (67405 before merging main ae2775a9, whose #2023 added +3). Measured with harness check-arch --json (CLI 14.1.1): origin/main 33b408d9 in this fresh worktree reads 67219, so +186 is this PR (the new ts/src/core/persona-overlay.ts, 211 lines, while ts/src/core/persona.ts shrank 560->550) and +499 is growth already on main that no floor banked. newViolations is []. Perf ratchet: 201 against 201 (+0). Entropy: 99 (+0). maxFindings untouched. Because 685 exceeds the 667.2 regressionTolerance, the floor in .harness/arch/baselines.json moves to 67408 (module-size value only, violationIds untouched), as arch-baseline-freshness.test.ts (#736) requires.",
   "categories": {
-    "module-size": 67405
+    "module-size": 67408
   },
   "violationIds": [],
   "violationReasons": {},
-  "createdFrom": "33b408d9"
+  "createdFrom": "c500f35c"
 }
