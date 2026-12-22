@@ -1,0 +1,126 @@
+/**
+ * Endpoint finders (wildcat D13). Core lists Next.js route handlers and
+ * OpenAPI paths for `web` and `service` deployables; an overlay adds
+ * finders for runtimes core does not know through the same
+ * `EndpointFinder` shape (overlay registration is P6). P1 lists and counts
+ * endpoints; whether a test reaches each is graded in P3. A finder that
+ * throws is recorded as a failure, so its endpoints read unknown, not absent.
+ */
+import { under } from './discover.js';
+import type {
+  Deployable,
+  DeployableKind,
+  Endpoint,
+  FinderFailure,
+  ReadFile,
+} from './types.js';
+
+export interface FinderContext {
+  deployable: Deployable;
+  /** Files the deployable owns, relative to its directory. */
+  files: readonly string[];
+  /** Reads a path relative to the deployable's directory. */
+  read: ReadFile;
+}
+
+export type FoundEndpoint = Pick<Endpoint, 'method' | 'path' | 'source'>;
+
+export interface EndpointFinder {
+  name: string;
+  kinds: readonly DeployableKind[];
+  /** `source` relative to the deployable; may throw. */
+  find(ctx: FinderContext): FoundEndpoint[];
+}
+
+const APP_ROUTE = /^(?:src\/)?app\/(?:(.*)\/)?route\.[cm]?[jt]sx?$/;
+const PAGES_API = /^(?:src\/)?pages\/(api(?:\/.*)?)\.[cm]?[jt]sx?$/;
+const HTTP_EXPORT =
+  /export\s+(?:async\s+function|function|const|let)\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g;
+
+/** URL path of an app-router directory: route groups and @slots drop out. */
+function appRoutePath(dir: string | undefined): string {
+  const segs = (dir ?? '')
+    .split('/')
+    .filter((s) => s !== '' && !/^\(.*\)$/.test(s) && !s.startsWith('@'));
+  return `/${segs.join('/')}`;
+}
+
+function appRoute(file: string, read: ReadFile): FoundEndpoint[] {
+  const m = APP_ROUTE.exec(file);
+  if (m === null) return [];
+  const methods = [
+    ...new Set(
+      [...(read(file) ?? '').matchAll(HTTP_EXPORT)].map((x) => x[1] ?? ''),
+    ),
+  ];
+  return (methods.length > 0 ? methods : ['*']).map((method) => ({
+    method,
+    path: appRoutePath(m[1]),
+    source: file,
+  }));
+}
+
+function pagesRoute(file: string): FoundEndpoint[] {
+  const m = PAGES_API.exec(file);
+  return m === null
+    ? []
+    : [
+        {
+          method: '*',
+          path: `/${(m[1] ?? '').replace(/\/index$/, '')}`,
+          source: file,
+        },
+      ];
+}
+
+export const nextRouteFinder: EndpointFinder = {
+  name: 'nextjs-routes',
+  kinds: ['web', 'service'],
+  find: ({ files, read }) =>
+    files.flatMap((f) => [...appRoute(f, read), ...pagesRoute(f)]),
+};
+
+export const CORE_FINDERS: readonly EndpointFinder[] = [nextRouteFinder];
+
+const sortKey = (e: Endpoint): string =>
+  `${e.deployable} ${e.path} ${e.method}`;
+
+export function runFinders(
+  finders: readonly EndpointFinder[],
+  deployables: readonly Deployable[],
+  owned: ReadonlyMap<string, readonly string[]>,
+  read: ReadFile,
+): { endpoints: Endpoint[]; failures: FinderFailure[] } {
+  const endpoints: Endpoint[] = [];
+  const failures: FinderFailure[] = [];
+  for (const d of deployables) {
+    for (const finder of finders.filter((f) => f.kinds.includes(d.kind))) {
+      const ctx: FinderContext = {
+        deployable: d,
+        files: owned.get(d.id) ?? [],
+        read: (rel) => read(under(d.id, rel)),
+      };
+      try {
+        for (const e of finder.find(ctx)) {
+          endpoints.push({
+            deployable: d.id,
+            finder: finder.name,
+            method: e.method,
+            path: e.path,
+            source: under(d.id, e.source),
+          });
+        }
+      } catch (err) {
+        failures.push({
+          deployable: d.id,
+          finder: finder.name,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+  }
+  endpoints.sort((a, b) =>
+    sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0,
+  );
+  return { endpoints, failures };
+}
