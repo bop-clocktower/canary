@@ -24,8 +24,8 @@ const MIN_BODY_LINES = 2;
  * fixture decorator looks past at most MAX_DECORATOR_RUN decorator or blank
  * lines for its def.
  */
-const MAX_BLOCK_LINES = 400;
-const MAX_DECORATOR_RUN = 20;
+export const MAX_BLOCK_LINES = 400;
+export const MAX_DECORATOR_RUN = 20;
 
 /**
  * Files over either limit are not parsed. They are reported as not read, with
@@ -70,11 +70,12 @@ const PY_SETUP = /^(\s*)def\s+(setUp|setup_method|setUpClass|setup_class)\s*\(/;
  * past MAX_BLOCK_LINES: the same cap the brace scan uses, so no match can scan
  * to end of file and a file of many matches stays linear, not quadratic.
  */
-function pythonBody(facts, at) {
+function pythonBody(facts, at, work) {
   const indent = facts[at].indent;
   const last = Math.min(facts.length, at + 1 + MAX_BLOCK_LINES);
   let i = at + 1;
   while (i < last && !(facts[i].indent >= 0 && facts[i].indent <= indent)) {
+    work.steps += 1;
     i += 1;
   }
   if (i === last && last < facts.length) return null;
@@ -86,9 +87,10 @@ function pythonBody(facts, at) {
  * and blank lines -- at most MAX_DECORATOR_RUN of them, so a wall of
  * decorators cannot make every one of them scan the whole wall.
  */
-function decoratedDef(lines, facts, at) {
+function decoratedDef(lines, facts, at, work) {
   const last = Math.min(lines.length, at + 1 + MAX_DECORATOR_RUN);
   for (let i = at + 1; i < last; i += 1) {
+    work.steps += 1;
     const t = facts[i].text;
     if (!t || t.startsWith('@')) continue;
     return PY_DEF.test(lines[i]) ? i : -1;
@@ -96,17 +98,17 @@ function decoratedDef(lines, facts, at) {
   return -1;
 }
 
-function pythonBlocks(lines, facts) {
+function pythonBlocks(lines, facts, work) {
   const blocks = [];
   lines.forEach((line, i) => {
     let at = -1;
     let kind = 'setup';
     if (/^\s*@pytest\.fixture\b/.test(line)) {
-      at = decoratedDef(lines, facts, i);
+      at = decoratedDef(lines, facts, i, work);
       kind = 'pytest-fixture';
     } else if (PY_SETUP.test(line)) at = i;
     if (at === -1) return;
-    const body = pythonBody(facts, at);
+    const body = pythonBody(facts, at, work);
     if (!body) return;
     const name = PY_DEF.exec(lines[at])[2];
     blocks.push({ kind, name, line: at + 1, body });
@@ -118,11 +120,12 @@ function pythonBlocks(lines, facts) {
  * Index of the line that closes the brace block opened on `at`, or -1. Depth
  * is only judged at line ends, so per-line net counts are exact here.
  */
-function closingLine(facts, at) {
+function closingLine(facts, at, work) {
   let depth = 0;
   let opened = false;
   const last = Math.min(facts.length, at + MAX_BLOCK_LINES);
   for (let i = at; i < last; i += 1) {
+    work.steps += 1;
     depth += facts[i].net;
     opened = opened || facts[i].opens;
     if (opened && depth <= 0) return i;
@@ -133,12 +136,12 @@ function closingLine(facts, at) {
 const JS_HOOK = /\b(beforeEach|beforeAll)\s*\(/;
 const PHP_SETUP = /\bfunction\s+(setUp|set_up)\s*\(/;
 
-function braceBlocks(lines, facts, pattern, kindOf) {
+function braceBlocks(lines, facts, pattern, kindOf, work) {
   const blocks = [];
   lines.forEach((line, i) => {
     const m = pattern.exec(line);
     if (!m) return;
-    const end = closingLine(facts, i);
+    const end = closingLine(facts, i, work);
     if (end <= i + 1) return;
     const body = bodyOf(facts, i + 1, end, '//');
     blocks.push({ kind: kindOf(m[1]), name: m[1], line: i + 1, body });
@@ -151,17 +154,20 @@ function braceBlocks(lines, facts, pattern, kindOf) {
  *
  * @param {string} text file contents
  * @param {string} file name or path, for its extension
+ * @param {{steps: number}} [work] optional tally: every line a bounded forward
+ *   scan visits adds one to `work.steps`. Tests assert the caps on this count,
+ *   not on wall-clock time, so load cannot decide the verdict (#2055).
  * @returns {Array<{kind: string, name: string, line: number, body: string[]}>}
  */
-export function extractBlocks(text, file) {
+export function extractBlocks(text, file, work = { steps: 0 }) {
   const lines = text.split(/\r\n|\r|\n/);
   const facts = lineFacts(lines);
   let blocks = [];
-  if (file.endsWith('.py')) blocks = pythonBlocks(lines, facts);
+  if (file.endsWith('.py')) blocks = pythonBlocks(lines, facts, work);
   else if (file.endsWith('.php'))
-    blocks = braceBlocks(lines, facts, PHP_SETUP, (n) => `php-${n}`);
+    blocks = braceBlocks(lines, facts, PHP_SETUP, (n) => `php-${n}`, work);
   else if (/\.[cm]?[jt]sx?$/.test(file))
-    blocks = braceBlocks(lines, facts, JS_HOOK, (n) => n);
+    blocks = braceBlocks(lines, facts, JS_HOOK, (n) => n, work);
   return blocks.filter((b) => b.body.length >= MIN_BODY_LINES);
 }
 
