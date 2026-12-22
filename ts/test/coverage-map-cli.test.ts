@@ -52,7 +52,9 @@ describe('canary coverage-map report', () => {
 
   it('prints the deployable count and the unclassified row (criterion 3)', async () => {
     const r = await report(['--root', FIXTURE]);
-    expect(r.out).toContain('- Deployables: 5 (3 unmapped; 1 unclassified)');
+    expect(r.out).toContain(
+      '- Deployables: 5 (3 unmapped; 0 ignored; 1 unclassified)',
+    );
     expect(r.out).toContain(
       'Unclassified (1): tools/legacy-widget (webpack.config.js).',
     );
@@ -128,7 +130,9 @@ describe('canary coverage-map report', () => {
   it('maps the working directory when --root is not given', async () => {
     const r = await report([]);
     expect(r.code).toBe(0);
-    expect(r.out).toContain('- Deployables: 5 (3 unmapped; 1 unclassified)');
+    expect(r.out).toContain(
+      '- Deployables: 5 (3 unmapped; 0 ignored; 1 unclassified)',
+    );
   });
 
   it('reads the manifest --config names instead of .canary/coverage.json', async () => {

@@ -28,7 +28,7 @@ describe('renderMarkdown', () => {
         '# Coverage map (static level: files)',
         '',
         '- Journeys: 1 (1 undeclared; 0 excluded, not counted)',
-        '- Deployables: 5 (2 unmapped; 1 unclassified)',
+        '- Deployables: 5 (2 unmapped; 0 ignored; 1 unclassified)',
         '- Endpoints: 5 (reachability not graded at this level)',
         '- Test files: 5; unplaced: 5',
       ].join('\n'),
@@ -48,6 +48,25 @@ describe('renderMarkdown', () => {
     expect(md).toContain('| console/admin | mfe | **unmapped** |');
     expect(md).toContain('| packages/ui | package | exempt (package) |');
     expect(md).toContain('Unmapped deployables (2): apps/api, console/admin.');
+    expect(md).not.toContain('Ignored (');
+  });
+
+  it('lists ignored deployables with their reasons, apart from unmapped (I5)', () => {
+    const why = { path: 'console/**', reason: 'Demo console' };
+    const out = renderMarkdown({
+      ...map,
+      deployables: map.deployables.map((d) =>
+        d.id === 'console/admin' ? { ...d, ignored: why } : d,
+      ),
+    });
+    expect(out).toContain(
+      '- Deployables: 5 (1 unmapped; 1 ignored; 1 unclassified)',
+    );
+    expect(out).toContain('| console/admin | mfe | ignored |');
+    expect(out).toContain('Unmapped deployables (1): apps/api.');
+    expect(out).toContain(
+      'Ignored (1): console/admin (console/**: Demo console). Listed by the manifest `ignore`; not counted as unmapped.',
+    );
     expect(md).toContain(
       'Unclassified (1): tools/legacy-widget (webpack.config.js).',
     );

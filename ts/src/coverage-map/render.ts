@@ -108,7 +108,7 @@ function header(m: CoverageMap): string {
     '# Coverage map (static level: files)',
     '',
     `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,
-    `- Deployables: ${d.deployables} (${d.unmapped} unmapped; ${d.unclassified} unclassified)`,
+    `- Deployables: ${d.deployables} (${d.unmapped} unmapped; ${d.ignored} ignored; ${d.unclassified} unclassified)`,
     `- Endpoints: ${d.endpoints} (reachability not graded at this level${failed})`,
     `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}`,
   ];
@@ -166,6 +166,7 @@ function excludedSection(m: CoverageMap): string {
 }
 
 function mappedText(d: DeployableRow): string {
+  if (d.ignored !== null) return 'ignored';
   if (d.exempt) return 'exempt (package)';
   return d.mapped ? 'yes' : '**unmapped**';
 }
@@ -183,6 +184,16 @@ function deployablesSection(m: CoverageMap): string {
     lines.push(
       '',
       `Unmapped deployables (${un.length}): ${un.map((d) => d.id).join(', ')}. No journey lists them and no test inside them is attributed to a journey.`,
+    );
+  }
+  const ignored = ignoredOf(m);
+  if (ignored.length > 0) {
+    const list = ignored
+      .map((d) => `${d.id} (${d.ignored?.path}: ${d.ignored?.reason})`)
+      .join('; ');
+    lines.push(
+      '',
+      `Ignored (${ignored.length}): ${list}. Listed by the manifest \`ignore\`; not counted as unmapped.`,
     );
   }
   if (m.unclassified.length > 0) {

@@ -81,13 +81,14 @@ never applies it.
 
 ## Reading the report
 
-- Every count prints first: journeys, deployables (unmapped, unclassified),
-  endpoints, test files and unplaced items.
+- Every count prints first: journeys, deployables (unmapped, ignored,
+  unclassified), endpoints, test files and unplaced items.
 - A cell reads `files (n)` when test files exist for that journey and depth,
   `gap` when none do, `na` for `ui_e2e` and `a11y` on a `ui: false` journey, and
   `unknown (no catalog adapter)` for `manual`.
 - A deployable is `unmapped` when no journey lists it and no test inside it is
-  placed on a journey. `package` deployables are exempt.
+  placed on a journey. `package` deployables are exempt. Ignored ones read
+  `ignored` and are listed under `Ignored (n)` with their rule and reason.
 - `Unplaced` lists test files with no journey, no depth, or a deployable two
   journeys share, and run results naming a file not in the tree.
 - Endpoints (Next.js route handlers and OpenAPI paths) are listed and counted.
