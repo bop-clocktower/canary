@@ -148,6 +148,28 @@ describe('OpenAPI paths', () => {
     ]);
   });
 
+  it('records a $ref path item as a failure naming the file and path, keeping the other paths', () => {
+    const out: string[] = [];
+    const found = openApiFinder.find({
+      deployable: API,
+      files: ['openapi.json'],
+      read: () =>
+        JSON.stringify({
+          paths: {
+            '/members': { get: {} },
+            '/members/{id}': { $ref: '#/components/pathItems/Member' },
+          },
+        }),
+      fail: (e) => out.push(e),
+    });
+    expect(found).toEqual([
+      { method: 'GET', path: '/members', source: 'openapi.json' },
+    ]);
+    expect(out).toEqual([
+      'openapi.json: path "/members/{id}" is a $ref ("#/components/pathItems/Member"), which is not followed, so its methods are unknown',
+    ]);
+  });
+
   it('keeps the good files when one OpenAPI file is bad, recording that file as a failure (S6)', () => {
     const tree: Record<string, string> = {
       'apps/api/openapi.yaml': yaml,

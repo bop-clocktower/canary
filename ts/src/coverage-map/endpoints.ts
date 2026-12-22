@@ -110,15 +110,30 @@ function parseSpec(file: string, text: string | null): unknown {
   }
 }
 
-function openApiPaths(file: string, read: ReadFile): FoundEndpoint[] {
+/**
+ * A path item that is a `$ref` is not followed (no resolver at this
+ * level), so its methods are unknown: it is reported through `fail`,
+ * naming the file and path, rather than read as zero methods.
+ */
+function openApiPaths(
+  file: string,
+  read: ReadFile,
+  fail: (error: string) => void,
+): FoundEndpoint[] {
   const doc = parseSpec(file, read(file));
   const paths = isObj(doc) ? doc.paths : undefined;
   if (!isObj(paths)) throw new Error(`${file}: no "paths" object`);
-  return Object.entries(paths).flatMap(([path, ops]) =>
-    Object.keys(isObj(ops) ? ops : {})
+  return Object.entries(paths).flatMap(([path, ops]) => {
+    const item = isObj(ops) ? ops : {};
+    if (typeof item.$ref === 'string') {
+      fail(
+        `${file}: path "${path}" is a $ref ("${item.$ref}"), which is not followed, so its methods are unknown`,
+      );
+    }
+    return Object.keys(item)
       .filter((k) => HTTP_METHODS.has(k))
-      .map((k) => ({ method: k.toUpperCase(), path, source: file })),
-  );
+      .map((k) => ({ method: k.toUpperCase(), path, source: file }));
+  });
 }
 
 export const openApiFinder: EndpointFinder = {
@@ -129,7 +144,7 @@ export const openApiFinder: EndpointFinder = {
       .filter((f) => OPENAPI_FILE.test(f))
       .flatMap((f) => {
         try {
-          return openApiPaths(f, read);
+          return openApiPaths(f, read, fail);
         } catch (e) {
           fail(e instanceof Error ? e.message : String(e));
           return [];
