@@ -119,6 +119,18 @@ under the project's former name) are documented in the
   count `canary overlay list --conflicts` uses. A pass names its denominator
   too (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
 
+- **`canary recommend` honors the test level and the language a prompt names
+  (#1952).** `canary recommend --json "unit test a python function"` returned
+  `test_type: e2e_ui` and Playwright, because no rule matched "unit" or "python"
+  and the prompt fell through to the browser default. harness reads this through
+  `canary_recommend_framework`, so its users were sent to the wrong framework.
+  "unit test" now routes to `unit` (or `frontend_unit` for a component),
+  `pytest unit tests` is `unit` rather than `api`, `e2e` and `browser` route to
+  `e2e_ui`, and a prompt that names only a language is `unit`. The language
+  words (python, typescript/ts, javascript/js/node) now rank that language's
+  framework first, so the example returns pytest with a `py` extension, and a
+  TypeScript one returns vitest. The JSON fields are unchanged.
+
 - **`canary permission-matrix` abstains on a model with zero cells (#1937).** A
   model with `endpoints: {}` passed validation, wrote a Playwright suite with no
   tests and exited 0, so `Wrote 0 cell test(s)` read as a complete matrix. It
