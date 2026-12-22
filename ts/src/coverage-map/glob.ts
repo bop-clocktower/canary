@@ -3,6 +3,21 @@
  * files: `**` spans directories, `*` and `?` stay within one segment.
  */
 
+/**
+ * Why `glob` falls outside the dialect, or null when it is supported.
+ * Anything else would compile to literal text and silently match nothing,
+ * so a manifest glob ending `*.{ts,tsx}` must fail at load instead.
+ */
+export function globError(glob: string): string | null {
+  if (/[{}]/.test(glob)) return 'brace expansion {a,b} is not supported';
+  if (/[[\]]/.test(glob)) return 'bracket classes [...] are not supported';
+  if (glob.includes('\\'))
+    return 'backslashes are not supported; use / separators';
+  if (glob.startsWith('./') || glob.startsWith('/'))
+    return 'leading ./ or / is not supported; globs are repo-relative';
+  return null;
+}
+
 /** Compile `glob` to an anchored RegExp. */
 export function globToRegExp(glob: string): RegExp {
   let re = '';

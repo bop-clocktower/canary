@@ -59,6 +59,11 @@ were found: nothing was mapped, and that is not a pass.
 fails validation; with both, the row reads `excluded` and is not counted. A
 template journey cannot be lowered with `noUi`.
 
+Globs are repo-relative: `**` spans directories, `*` and `?` stay within one
+segment. Braces (`{a,b}`), brackets (`[0-9]`), backslashes and a leading `./`
+or `/` fail validation and name the glob, rather than silently matching
+nothing.
+
 ## Templates
 
 Phase 1 reads templates from

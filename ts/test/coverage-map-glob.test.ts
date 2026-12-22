@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { globToRegExp, matchesAny } from '../src/coverage-map/glob.js';
+import {
+  globError,
+  globToRegExp,
+  matchesAny,
+} from '../src/coverage-map/glob.js';
 
 describe('coverage-map globs', () => {
   it.each([
@@ -26,4 +30,21 @@ describe('coverage-map globs', () => {
     expect(matchesAny('a.ts', [])).toBe(false);
     expect(matchesAny('a.ts', ['b.ts', '*.ts'])).toBe(true);
   });
+
+  it.each([
+    ['apps/web/**/*.{ts,tsx}', /brace/],
+    ['apps/web/[0-9].ts', /bracket/],
+    ['apps\\web\\*.ts', /backslash/],
+    ['./apps/web/**', /leading/],
+    ['/apps/web/**', /leading/],
+  ])('rejects unsupported syntax in %s (I6)', (glob, why) => {
+    expect(globError(glob)).toMatch(why);
+  });
+
+  it.each(['apps/web/e2e/**', '**/admin', 'a?c', 'app/(group)/route.ts'])(
+    'accepts the supported dialect: %s',
+    (glob) => {
+      expect(globError(glob)).toBeNull();
+    },
+  );
 });

@@ -7,6 +7,7 @@
 import { join } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
+import { globError } from './glob.js';
 
 export const MANIFEST_SCHEMA = 'canary.coverage-config/1';
 export const DEFAULT_MANIFEST = '.canary/coverage.json';
@@ -160,9 +161,24 @@ function decls(list: unknown[], rel: string, errors: string[]): JourneyDecl[] {
       errors.push(
         `${rel}: journeys[${i}] needs a string "id"; "ui" must be a boolean and "deployables"/"paths" arrays of strings`,
       );
-    } else out.push(d);
+    } else if (globsValid(d.paths, `${rel}: journeys[${i}].paths`, errors))
+      out.push(d);
   });
   return out;
+}
+
+/** Push one error per glob outside the dialect; true when all are valid. */
+function globsValid(
+  globs: readonly string[],
+  where: string,
+  errors: string[],
+): boolean {
+  const bad = globs.flatMap((g) => {
+    const why = globError(g);
+    return why === null ? [] : [`${where}: unsupported glob "${g}" (${why})`];
+  });
+  errors.push(...bad);
+  return bad.length === 0;
 }
 
 function decl(e: unknown): JourneyDecl | null {

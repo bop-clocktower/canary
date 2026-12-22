@@ -168,6 +168,29 @@ describe('manifest (canary.coverage-config/1)', () => {
     ).toEqual(['.canary/coverage.json: not a JSON object']);
   });
 
+  it('names every journey glob the dialect does not support (I6)', () => {
+    const r = root({
+      '.canary/coverage.json': {
+        schema: S,
+        journeys: [
+          { id: 'login', paths: ['apps/web/**/*.{ts,tsx}', 'apps/web/e2e/**'] },
+          { id: 'cart', paths: ['./apps/shop/**'] },
+        ],
+      },
+    });
+    expect(loadManifest(r)).toEqual({
+      manifest: null,
+      errors: [
+        expect.stringMatching(
+          /journeys\[0\]\.paths: unsupported glob "apps\/web\/\*\*\/\*\.\{ts,tsx\}" \(brace/,
+        ),
+        expect.stringMatching(
+          /journeys\[1\]\.paths: unsupported glob "\.\/apps\/shop\/\*\*" \(leading/,
+        ),
+      ],
+    });
+  });
+
   it('reads a manifest at another path', () => {
     const r = root({ 'cfg/cov.json': { schema: S, extends: ['acme:x'] } });
     expect(loadManifest(r, 'cfg/cov.json').manifest?.extends).toEqual([
