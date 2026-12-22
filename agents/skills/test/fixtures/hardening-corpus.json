@@ -1,5 +1,5 @@
 {
-  "$comment": "The ADR 0051 hostile-input conformance corpus (#1906). One row per character class from the output-sink audit (docs/changes/audit-output-sinks/report.md): 18 terminal classes and 6 Markdown classes. `expect` is the exact output of the shared skill module (agents/skills/lib/hardening/) per function. `forbid` is the property every implementation must meet, whatever its output style: agents/skills/test/hardening-corpus.test.ts runs it against the shared module, and ts/test/hardening-corpus.test.ts runs it against the ts/src helpers. `terminalForbid` applies to every row: no C0, DEL, C1, format character, U+180E or line/paragraph separator survives raw.",
+  "$comment": "The ADR 0051 hostile-input conformance corpus (#1906). One row per character class from the output-sink audit (docs/changes/audit-output-sinks/report.md): 18 terminal classes and 6 Markdown classes, plus 6 nF ESC-sequence terminal rows (#2005). `expect` is the exact output of the shared skill module (agents/skills/lib/hardening/) per function. `forbid` is the property every implementation must meet, whatever its output style: agents/skills/test/hardening-corpus.test.ts runs it against the shared module, and ts/test/hardening-corpus.test.ts runs it against the ts/src helpers. `terminalForbid` applies to every row: no C0, DEL, C1, format character, U+180E or line/paragraph separator survives raw.",
   "terminalForbid": "[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\u180e]",
   "rows": [
     {
@@ -33,6 +33,72 @@
         "plain": "a b x",
         "md": "a b x",
         "visible": "\"a \\x1bc b \\x1b7x\""
+      }
+    },
+    {
+      "id": "esc-nf-charset",
+      "group": "terminal",
+      "class": "nF ESC sequence, intermediate then final (ESC ( B designates G0)",
+      "input": "a\u001b(Bb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b(Bb\""
+      }
+    },
+    {
+      "id": "esc-nf-decaln",
+      "group": "terminal",
+      "class": "nF ESC sequence, ESC # 8 (DEC screen alignment test)",
+      "input": "a\u001b#8b",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b#8b\""
+      }
+    },
+    {
+      "id": "esc-nf-space",
+      "group": "terminal",
+      "class": "nF ESC sequence, ESC SP F (7-bit C1 controls)",
+      "input": "a\u001b Fb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b Fb\""
+      }
+    },
+    {
+      "id": "esc-nf-percent",
+      "group": "terminal",
+      "class": "nF ESC sequence, ESC % G (select UTF-8)",
+      "input": "a\u001b%Gb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b%Gb\""
+      }
+    },
+    {
+      "id": "esc-nf-chained",
+      "group": "terminal",
+      "class": "chained nF ESC sequences inside text (ESC ( 0 ESC ) B)",
+      "input": "a \u001b(0\u001b)B b",
+      "expect": {
+        "plain": "a b",
+        "md": "a b",
+        "visible": "\"a \\x1b(0\\x1b)B b\""
+      }
+    },
+    {
+      "id": "esc-nf-survivor",
+      "group": "terminal",
+      "class": "nF ESC sequence ends at its final byte: a later intermediate-range character survives",
+      "input": "a\u001b(B(b)",
+      "expect": {
+        "plain": "a(b)",
+        "md": "a\\(b\\)",
+        "visible": "\"a\\x1b(B(b)\""
       }
     },
     {

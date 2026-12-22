@@ -64,7 +64,7 @@ const EMDASH = '\u{2014}'; // em dash
 // because this module is mirrored into npm/ and must import nothing. The
 // hardening corpus holds it to `plain`'s exact bytes.
 const ANSI =
-  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -~]?/g;
+  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -/]*[0-~]?/g;
 
 const oneLine = (text: string): string =>
   text
