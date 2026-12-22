@@ -415,4 +415,20 @@ describe('canary coverage-map report', () => {
     ]);
     expect(late.out).toContain('stale (last run 2026-12-20) · files (1)');
   });
+
+  it('abstains (exit 3) when every named result source read cleanly with 0 rows (T3)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = join(tmp, 'vitest.json');
+    writeFileSync(empty, JSON.stringify({ numTotalTests: 0, testResults: [] }));
+    const r = await report(['--root', FIXTURE, '--results', empty]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toBe(
+      `${SUMMARY}\nThe named result sources read 0 result rows (${empty}), so no cell was graded from them. First step: point --results at the report your test run wrote, or run the suite first.`,
+    );
+  });
+
+  it('does not abstain when a named source could not be read: its cells read unknown (C6)', async () => {
+    const r = await report(['--root', FIXTURE, '--results', 'missing.json']);
+    expect(r.code).toBe(0);
+  });
 });

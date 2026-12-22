@@ -19,7 +19,9 @@
  *   - 3 (EXIT_ABSTAINED): the root does not exist, or there are no journeys
  *     and no deployables to map (exempt `package` and ignored deployables do
  *     not count, so a lone root package.json abstains). Nothing was mapped,
- *     and that is not a pass. The decision and summary line come from
+ *     and that is not a pass. Also when `--results` or `--history` named
+ *     sources and every one read cleanly with 0 result rows: nothing was
+ *     graded from them. The decision and summary line come from
  *     `gateOutcome`; the next line says why and gives the first fix step.
  *     With `--json`, stdout carries `{ schema, checked: 0,
  *     abstained: true, reason, firstStep, denominator }` (an object payload
@@ -150,6 +152,9 @@ function runReport(opts: ReportOpts, deps: Deps): void {
   const why = nothingToMap(root, built.map, d);
   const abstained = abstention(checkedOf(built.map), why, d, opts, deps);
   if (abstained !== null) throw abstained;
+  const empty = noResults(built.map);
+  // checked 0: gateOutcome always abstains on zero, so this is never null.
+  if (empty !== null) throw abstention(0, empty, d, opts, deps)!;
   deps.out(
     opts.json === true
       ? jsonIndent2(toJson(built.map, built.runs))
@@ -221,6 +226,22 @@ function nothingToMap(
     reason: `Nothing to map under ${root} (0 journeys; 0 deployables to map: ${map.files} files listed, ${d.skippedTracked} tracked files skipped in dependency directories; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files)`,
     firstStep:
       'declare journeys in .canary/coverage.json, or point --root at the repository root',
+  };
+}
+
+/**
+ * Named result sources that all read cleanly with 0 rows graded nothing
+ * (T3). A source that failed is not this case: its cells read
+ * `unknown` and name it (criterion 6).
+ */
+function noResults(map: NonNullable<BuildResult['map']>): Why | null {
+  const named = map.grading.results.sources.filter((s) => s.named);
+  if (named.length === 0 || named.some((s) => s.error !== null || s.rows > 0))
+    return null;
+  return {
+    reason: `The named result sources read 0 result rows (${named.map((s) => s.path).join(', ')}), so no cell was graded from them`,
+    firstStep:
+      'point --results at the report your test run wrote, or run the suite first',
   };
 }
 
