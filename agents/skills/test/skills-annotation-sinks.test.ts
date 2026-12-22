@@ -226,7 +226,7 @@ describe('screech blast (#1965)', () => {
 });
 
 describe('no hand-built workflow command is left (#1965)', () => {
-  it.each(['canary-fail-fast', 'canary-misfit', 'canary-screech'])(
+  it.each(['fail-fast', 'misfit', 'screech'])(
     '%s builds every :: command through annotation',
     (skill) => {
       const dir = path.join(SKILLS, skill, 'scripts');
