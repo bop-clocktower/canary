@@ -110,6 +110,18 @@ under the project's former name) are documented in the
   exit codes are unchanged; only the text of the output differs, and a forged
   line now prints as ordinary text on one line. A test fails CI on any new raw
   `::cmd` in `scripts/` or in a workflow `run:` block.
+- **A PR can no longer post a live mention, link or image through guardian
+  (#1956).** The guardian sticky comment showed a weak test's title and a diff
+  path with only `|` escaped, so a title like `x @octocat closes #12
+  [docs](https://e.test) <img src=x>` pinged a user, linked an issue and
+  rendered an image under the repository token. C1, bidi and zero-width
+  characters passed raw to the comment, the job log and the step summary. Every
+  guardian surface that shows PR text now goes through the shared ADR 0051
+  module. Test titles, evidence and abstain reasons are escaped Markdown with
+  mentions, `#N` and URLs defanged. Paths, globs and mutant source go in a
+  code span fenced past any backtick inside. Log lines show control and format
+  characters as `\xHH`. A malformed `harness.config.json` is reported by
+  position only, never by its bytes. Verdicts and exit codes are unchanged.
 - **Plugin hooks no longer stand down for a file on disk (#1974).** Four hooks
   used to defer to their harness counterparts so nothing fired twice (#309).
   Deferring needed only a file under `.harness/hooks/`, so one empty
