@@ -32,7 +32,10 @@ import { promotionVerdict } from './core/promotion-verdict.js';
 import { scanVacuity, type VacuityFinding } from './core/vacuity-scanner.js';
 import * as scanBaseline from './core/scan-baseline-run.js';
 import { ckInitCmd } from './company-knowledge-cli.js';
-import { extractFrameworkHint } from './core/classifier.js';
+import {
+  extractFrameworkHint,
+  extractPromptLanguages,
+} from './core/classifier.js';
 import { VALID_CATEGORIES, buildFeedback } from './core/feedback.js';
 import {
   OverlayNotFound,
@@ -98,9 +101,12 @@ export function recommendFrameworkCmd(
   const recommender = deps.makeRecommender();
 
   const classification = classifier.classify(promptText);
+  // The prompt's own language words stand in for project metadata, so
+  // "unit test a python function" ranks pytest over vitest (#1952).
+  const languages = extractPromptLanguages(promptText);
   const results = recommender.recommend(
     classification,
-    null,
+    languages.length > 0 ? { detected_languages: languages } : null,
     extractFrameworkHint(promptText),
   );
   const result =

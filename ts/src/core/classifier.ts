@@ -229,14 +229,38 @@ function matchesAny(haystack: string, needles: readonly string[]): boolean {
 
 const PERFORMANCE_KEYWORDS = ['performance', 'load test', 'stress test'];
 
+const FRONTEND_KEYWORDS = ['component', 'react', 'frontend'];
+
+// "unit test" names a LEVEL; it outranks subject words like "api" (#1952).
+const UNIT_KEYWORDS = ['unit test', 'unit-test', 'unittest'];
+
+// Hints that are their language's unit runner but whose hint type is not a unit
+// shape: "pytest unit tests" is unit, not api. vitest already maps to a unit.
+const UNIT_CAPABLE_HINTS: ReadonlySet<string> = new Set(['pytest']);
+
+// Prompt language words → registry `languages` (#1952); `unittest` is Python's
+// stdlib runner. Word-bounded, so "ts" does not fire inside "tests".
+const LANGUAGE_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\b(python|unittest)\b/, 'python'],
+  [/\b(typescript|ts)\b/, 'typescript'],
+  [/\b(javascript|js|node(\.js)?)\b/, 'javascript'],
+];
+
+/** The registry languages a prompt names, in a fixed order; may be empty. */
+export function extractPromptLanguages(prompt: string): string[] {
+  const lower = prompt.toLowerCase();
+  return LANGUAGE_WORDS.filter(([re]) => re.test(lower)).map(([, l]) => l);
+}
+
 // [keywords, testType, confidence] — the generic fallbacks checked after the
 // framework-hint and HTTP-signal rules; first match wins.
 const TRAILING_RULES: ReadonlyArray<
   readonly [readonly string[], TestShape, number]
 > = [
   [['api', 'endpoint', 'request'], 'api', 0.85],
-  [['component', 'react', 'frontend'], 'frontend_unit', 0.9],
+  [FRONTEND_KEYWORDS, 'frontend_unit', 0.9],
   [['login', 'checkout', 'user flow'], 'e2e_ui', 0.8],
+  [['e2e', 'end to end', 'end-to-end', 'browser'], 'e2e_ui', 0.8],
 ];
 
 export class TestClassifier {
@@ -250,8 +274,17 @@ export class TestClassifier {
       if (matchesAny(lower, keywords)) return result(testType, 0.88);
     }
 
+    const isUnit = matchesAny(lower, UNIT_KEYWORDS);
     const hint = FRAMEWORK_HINT_RE.exec(prompt);
-    if (hint) return result(HINT_TYPE.get(hint[1]!.toLowerCase())!, 0.95);
+    if (hint) {
+      const name = hint[1]!.toLowerCase();
+      if (isUnit && UNIT_CAPABLE_HINTS.has(name)) return result('unit', 0.95);
+      return result(HINT_TYPE.get(name)!, 0.95);
+    }
+    if (isUnit) {
+      const frontend = matchesAny(lower, FRONTEND_KEYWORDS);
+      return result(frontend ? 'frontend_unit' : 'unit', 0.9);
+    }
 
     if (HTTP_VERB_PATH_RE.test(prompt)) return result('api', 0.95);
     if (HTTP_VERB_RE.test(prompt)) return result('api', 0.85);
@@ -259,6 +292,8 @@ export class TestClassifier {
     for (const [keywords, testType, confidence] of TRAILING_RULES) {
       if (matchesAny(lower, keywords)) return result(testType, confidence);
     }
+    // Only a language named ("test a python function"): code-level (#1952).
+    if (extractPromptLanguages(prompt).length > 0) return result('unit', 0.6);
     return result('e2e_ui', 0.5);
   }
 }
