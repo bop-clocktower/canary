@@ -270,6 +270,26 @@ const ROWS: GateRow[] = [
     },
   },
   {
+    // #1940: the store URL is unreachable on purpose. Zero runs must abstain
+    // before any connection is tried.
+    command: 'history push (history file with zero runs)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['Pushed run', 'would push run', 'No runs found'],
+    run: (base) => {
+      const path = join(base, 'history-v2.jsonl');
+      writeFileSync(path, '', 'utf-8');
+      return invokeCanary([
+        'history',
+        'push',
+        path,
+        '--db-url',
+        'postgres://x@127.0.0.1:1/db',
+      ]);
+    },
+  },
+  {
     command: 'guardian author-plan (empty diff)',
     layer: 'engine',
     kind: 'advisory',

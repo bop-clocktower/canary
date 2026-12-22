@@ -34,6 +34,13 @@ under the project's former name) are documented in the
   `cases` that is not an array, is now a one-line usage error with exit 2;
   before, either crashed with a `TypeError` stack and exit 1.
 
+- **`canary history push` no longer passes on a history file with zero runs
+  (#1940).** It printed `No runs found in history file.` and exited 0, so a CI
+  step that pushes history went green while the remote store stayed empty. It
+  now abstains with exit 3 and says to record a run first, on every path (a
+  store, no store, and `--dry-run`), as `canary testtracker push` already does.
+  A CI step that pushes a fresh, empty history file will now fail.
+
 - **`canary-katana` no longer writes raw control characters to stderr (#1848,
   #1910).** A ledger that is not valid JSON made the error message quote the
   file's own bytes, and an error thrown mid-run (such as a failed `--record`
