@@ -1,0 +1,117 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { CliExitError } from '../src/cli-common.js';
+import { EXIT_ABSTAINED } from '../src/core/gate-result.js';
+import { buildCoverageMapCommand } from '../src/coverage-map/cli.js';
+
+const FIXTURE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'fixtures',
+  'coverage-map',
+  'monorepo',
+);
+let tmp = '';
+afterEach(() => {
+  if (tmp !== '') rmSync(tmp, { recursive: true, force: true });
+  tmp = '';
+});
+
+async function report(
+  args: string[],
+): Promise<{ code: number; out: string; err: string }> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const cmd = buildCoverageMapCommand({
+    out: (s) => out.push(s),
+    err: (s) => err.push(s),
+    cwd: () => FIXTURE,
+  });
+  let code = 0;
+  try {
+    await cmd.parseAsync(['report', ...args], { from: 'user' });
+  } catch (e) {
+    if (e instanceof CliExitError) code = e.code;
+    else throw e;
+  }
+  return { code, out: out.join('\n'), err: err.join('\n') };
+}
+
+describe('canary coverage-map report', () => {
+  it('lists console/admin as an unmapped mfe with no configuration (criterion 1)', async () => {
+    const r = await report(['--root', FIXTURE]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('| console/admin | mfe | **unmapped** |');
+    expect(r.out).toContain(
+      'Unmapped deployables (3): apps/api, apps/web, console/admin.',
+    );
+  });
+
+  it('prints the deployable count and the unclassified row (criterion 3)', async () => {
+    const r = await report(['--root', FIXTURE]);
+    expect(r.out).toContain('- Deployables: 4 (3 unmapped; 1 unclassified)');
+    expect(r.out).toContain(
+      'Unclassified (1): tools/legacy-widget (webpack.config.js).',
+    );
+  });
+
+  it('lists unplaced items, resolving --runs against the working directory (criterion 4)', async () => {
+    const r = await report([
+      '--root',
+      FIXTURE,
+      '--runs',
+      'runs/web-e2e.run.json',
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('## Unplaced (5)');
+    expect(r.out).toContain(
+      '- console/admin/app/utils/format.test.js: no journey',
+    );
+  });
+
+  it('prints preview JSON with --json', async () => {
+    const r = await report(['--root', FIXTURE, '--json']);
+    const json = JSON.parse(r.out) as {
+      schema: string;
+      deployables: { id: string; mapped: boolean; kind: string }[];
+    };
+    expect(json.schema).toBe('canary.coverage-preview/0');
+    expect(
+      json.deployables.find((d) => d.id === 'console/admin'),
+    ).toMatchObject({ kind: 'mfe', mapped: false });
+  });
+
+  it('abstains with exit 3, never a pass, when there is nothing to map', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const r = await report(['--root', tmp]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toMatch(
+      /^Abstained: 0 journeys and 0 deployables under .*; this is not a pass\.$/,
+    );
+  });
+
+  it('exits 2 and names the entry when notApplicable lacks a reason (criterion 18)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    mkdirSync(join(tmp, '.canary'));
+    writeFileSync(
+      join(tmp, '.canary', 'coverage.json'),
+      JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        notApplicable: [
+          {
+            journey: 'acme:member-app/login',
+            issue: 'https://github.com/acme/app/issues/1',
+          },
+        ],
+      }),
+    );
+    const r = await report(['--root', tmp]);
+    expect(r.code).toBe(2);
+    expect(r.err).toBe(
+      'coverage-map: .canary/coverage.json: notApplicable[0]: "reason" required',
+    );
+  });
+});

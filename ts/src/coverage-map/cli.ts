@@ -1,0 +1,91 @@
+/**
+ * `canary coverage-map` (wildcat, #1857): is every journey covered at every
+ * depth? P1 ships `report` at the `files` static level; `baseline`,
+ * `check` and `gaps` arrive in P3 and P5. Tier-0: no model, no network,
+ * no secrets.
+ *
+ * Exit codes:
+ *   - 0: the map was printed.
+ *   - 2: the manifest, a template or a `--runs` file is invalid (each
+ *     problem is named on stderr).
+ *   - 3 (EXIT_ABSTAINED): no journeys and no deployables. Nothing was
+ *     mapped, and that is not a pass.
+ */
+import { resolve } from 'node:path';
+import { Command } from 'commander';
+
+import {
+  CliExitError,
+  jsonIndent2,
+  normalizeUsageExit,
+} from '../cli-common.js';
+import { EXIT_ABSTAINED } from '../core/gate-result.js';
+import type { MainDeps } from '../main-deps.js';
+import { buildFromRoot } from './build.js';
+import {
+  PREVIEW_SCHEMA,
+  denominator,
+  renderMarkdown,
+  toJson,
+} from './render.js';
+
+type Deps = Pick<MainDeps, 'out' | 'err' | 'cwd'>;
+
+interface ReportOpts {
+  root?: string;
+  config?: string;
+  runs?: string[];
+  json?: boolean;
+}
+
+function runReport(opts: ReportOpts, deps: Deps): void {
+  const root = resolve(opts.root ?? deps.cwd());
+  const runs = (opts.runs ?? []).map((p) => resolve(deps.cwd(), p));
+  const built = buildFromRoot(
+    root,
+    opts.config === undefined ? { runs } : { runs, config: opts.config },
+  );
+  if (built.map === null) {
+    for (const e of built.errors) deps.err(`coverage-map: ${e}`);
+    throw new CliExitError(2);
+  }
+  const d = denominator(built.map);
+  if (d.journeys === 0 && d.deployables === 0) {
+    deps.out(
+      `Abstained: 0 journeys and 0 deployables under ${root} (${built.map.files} files listed, ${d.unclassified} unclassified, ${d.testFiles} test files); this is not a pass.`,
+    );
+    throw new CliExitError(EXIT_ABSTAINED);
+  }
+  deps.out(
+    opts.json === true
+      ? jsonIndent2(toJson(built.map))
+      : renderMarkdown(built.map),
+  );
+}
+
+export function buildCoverageMapCommand(deps: Deps): Command {
+  const command = new Command('coverage-map');
+  command.description(
+    'Journeys x depths: is every journey covered at every depth? (P1: report at the files level)',
+  );
+  command
+    .command('report')
+    .description(
+      'Print the map: deployables (mapped, unmapped, unclassified), journeys x depths at the files level, endpoints, unplaced tests and template suggestions.',
+    )
+    .option('--root <dir>', 'Repository root (default: current directory).')
+    .option(
+      '--config <path>',
+      'Manifest path relative to --root (default: .canary/coverage.json).',
+    )
+    .option(
+      '--runs <files...>',
+      'canary.run/1 files whose results name features and levels.',
+    )
+    .option('--json', `Print ${PREVIEW_SCHEMA} JSON instead of Markdown.`)
+    .exitOverride(normalizeUsageExit)
+    .action((opts: ReportOpts) => {
+      runReport(opts, deps);
+    });
+  return command;
+}
