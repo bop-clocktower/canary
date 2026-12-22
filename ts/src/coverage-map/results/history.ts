@@ -1,8 +1,9 @@
 /**
  * The local run-history store (`history-v2.jsonl`, written by
  * `canary history record`). Only the local NDJSON store is read: the remote
- * store needs `CANARY_HISTORY_DB_URL`, a secret, and the report path is
- * Tier-0 (criterion 15; Decision 6 of the P2 plan).
+ * store needs its database URL, a secret, and the report path is Tier-0
+ * (criterion 15; Decision 6 of the P2 plan). The tier-0 test fails any
+ * module in the report closure that names that variable, comments included.
  */
 import { NdjsonHistoryStore } from '../../history/ndjson-store.js';
 import {
