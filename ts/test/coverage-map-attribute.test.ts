@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { placeFile, type PlaceContext } from '../src/coverage-map/attribute.js';
+import { ownerOf } from '../src/coverage-map/discover.js';
 import type { RunResult } from '../src/coverage-map/runs.js';
-import type { Journey } from '../src/coverage-map/types.js';
+import type { Deployable, Journey } from '../src/coverage-map/types.js';
 
 function j(id: string, over: Partial<Journey> = {}): Journey {
   return {
@@ -19,16 +20,18 @@ function j(id: string, over: Partial<Journey> = {}): Journey {
   };
 }
 
+const DEPLOYABLES: Deployable[] = [
+  { id: 'apps/web', kind: 'web', markers: [] },
+  { id: 'console/admin', kind: 'mfe', markers: [] },
+];
+
 function ctx(journeys: Journey[], results: RunResult[] = []): PlaceContext {
   const byFile = new Map<string, RunResult[]>();
   for (const r of results)
     byFile.set(r.file, [...(byFile.get(r.file) ?? []), r]);
   return {
     journeys,
-    deployables: [
-      { id: 'apps/web', kind: 'web', markers: [] },
-      { id: 'console/admin', kind: 'mfe', markers: [] },
-    ],
+    ownerOf: (f) => ownerOf(f, DEPLOYABLES)?.id ?? null,
     results: byFile,
   };
 }

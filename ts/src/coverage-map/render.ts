@@ -3,7 +3,6 @@
  * (counted in denominator.ts, which also builds the preview JSON); there is
  * no "N of M" headline until cells are graded from runs (P2).
  */
-import type { RunCounts } from './build.js';
 import {
   denominator,
   ignoredOf,
@@ -17,7 +16,7 @@ import {
 } from './denominator.js';
 import type { Cell } from './grade.js';
 import type { CoverageMap, DeployableRow, JourneyRow } from './map.js';
-import { DEPTHS, type UnplacedReason } from './types.js';
+import { DEPTHS, type RunCounts, type UnplacedReason } from './types.js';
 
 export function renderMarkdown(
   m: CoverageMap,

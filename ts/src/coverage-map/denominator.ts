@@ -5,7 +5,6 @@
  * P2 publishes `canary.coverage/1`.
  */
 import { gateOutcome } from '../core/gate-result.js';
-import type { RunCounts } from './build.js';
 import type {
   CoverageMap,
   DeployableRow,
@@ -14,7 +13,7 @@ import type {
   PathMatch,
   UnclassifiedRow,
 } from './map.js';
-import { DEPTHS } from './types.js';
+import { DEPTHS, type RunCounts } from './types.js';
 
 export const PREVIEW_SCHEMA = 'canary.coverage-preview/0';
 

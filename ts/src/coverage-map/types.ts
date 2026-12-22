@@ -139,3 +139,9 @@ export interface FinderFailure {
   finder: string;
   error: string;
 }
+
+/** Run files read and the results they carried (the `--runs` denominator). */
+export interface RunCounts {
+  runs: number;
+  results: number;
+}

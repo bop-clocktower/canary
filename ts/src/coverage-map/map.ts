@@ -132,8 +132,7 @@ export function buildMap(inp: MapInputs): CoverageMap {
     id: r.id,
     ignored: ignoredBy(r.id, ignore),
   }));
-  const ctx = { journeys: inp.journeys, deployables, results };
-  const placed = placeTests(tests, inp, ctx, rows);
+  const placed = placeTests(tests, inp, results, rows);
   const found = runFinders(
     inp.finders,
     deployables,
@@ -189,9 +188,15 @@ type Placed = Pick<CoverageMap, 'placements' | 'unplaced' | 'ignoredTests'>;
 function placeTests(
   tests: readonly string[],
   inp: MapInputs,
-  ctx: PlaceContext,
+  results: ReadonlyMap<string, readonly RunResult[]>,
   rows: readonly IgnoreRow[],
 ): Placed {
+  const { deployables } = inp.discovery;
+  const ctx: PlaceContext = {
+    journeys: inp.journeys,
+    results,
+    ownerOf: (f) => ownerOf(f, deployables)?.id ?? null,
+  };
   const out: Placed = { placements: [], unplaced: [], ignoredTests: [] };
   for (const file of tests) {
     const p = placeFile(file, runnerDepths(file, inp.read(file)), ctx);

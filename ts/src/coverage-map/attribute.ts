@@ -10,11 +10,9 @@
  * a deployable make a file `ambiguous-deployable`, never coverage for both.
  */
 import { normalizeLevel, type DepthEvidence } from './depth.js';
-import { ownerOf } from './discover.js';
 import { matchesAny } from './glob.js';
 import type { RunResult } from './runs.js';
 import type {
-  Deployable,
   Depth,
   Journey,
   Placement,
@@ -24,7 +22,8 @@ import type {
 
 export interface PlaceContext {
   journeys: readonly Journey[];
-  deployables: readonly Deployable[];
+  /** The id of the deepest deployable holding `file`, or null for none. */
+  ownerOf: (file: string) => string | null;
   results: ReadonlyMap<string, readonly RunResult[]>;
 }
 
@@ -92,19 +91,17 @@ function pickJourneys(
   const byPath = live.filter((j) => matchesAny(file, j.paths)).map((j) => j.id);
   if (byPath.length > 1) return { journeys: byPath, overlap: true };
   if (byPath.length === 1) return { journeys: byPath };
-  return byDeployable(file, live, ctx.deployables);
+  return byDeployable(live, ctx.ownerOf(file));
 }
 
 function byDeployable(
-  file: string,
   live: readonly Journey[],
-  deployables: readonly Deployable[],
+  owner: string | null,
 ): JourneyPick {
-  const owner = ownerOf(file, deployables);
   const listing =
     owner === null
       ? []
-      : live.filter((j) => j.deployables.includes(owner.id)).map((j) => j.id);
+      : live.filter((j) => j.deployables.includes(owner)).map((j) => j.id);
   if (listing.length === 1) return { journeys: listing };
   return {
     reason: listing.length > 1 ? 'ambiguous-deployable' : 'no-journey',

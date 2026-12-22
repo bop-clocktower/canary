@@ -22,6 +22,7 @@ import {
   type TemplateError,
 } from './templates.js';
 import { listTreeFiles, type GitRunner } from './tree.js';
+import type { RunCounts } from './types.js';
 
 export interface BuildOptions {
   /** Manifest path: relative to the root, or absolute. */
@@ -29,12 +30,6 @@ export interface BuildOptions {
   /** canary.run/1 files, absolute or relative to the root. */
   runs?: readonly string[];
   git?: GitRunner;
-}
-
-/** Run files read and the results they carried (the `--runs` denominator). */
-export interface RunCounts {
-  runs: number;
-  results: number;
 }
 
 export type BuildResult =
