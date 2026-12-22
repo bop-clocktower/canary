@@ -164,4 +164,47 @@ describe('canary coverage-map report', () => {
     expect(r.err).toBe('coverage-map: no-such.json: not found');
     expect(r.out).toBe('');
   });
+
+  describe('an invalid template (S7)', () => {
+    function rootWithBrokenTemplate(extendsIt: boolean): string {
+      tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+      mkdirSync(join(tmp, '.canary', 'coverage-templates', 'acme'), {
+        recursive: true,
+      });
+      writeFileSync(
+        join(tmp, '.canary', 'coverage-templates', 'acme', 'broken.json'),
+        JSON.stringify({
+          schema: 'canary.coverage-template/1',
+          id: 'acme:broken',
+        }),
+      );
+      writeFileSync(
+        join(tmp, '.canary', 'coverage.json'),
+        JSON.stringify({
+          schema: 'canary.coverage-config/1',
+          extends: extendsIt ? ['acme:broken'] : [],
+          journeys: [{ id: 'login' }],
+        }),
+      );
+      return tmp;
+    }
+    const problem =
+      '.canary/coverage-templates/acme/broken.json: "journeys" must be a non-empty array of { "id", "name", "ui" }';
+
+    it('is a warning on stderr, not a failure, when nothing extends it', async () => {
+      const r = await report(['--root', rootWithBrokenTemplate(false)]);
+      expect(r.code).toBe(0);
+      expect(r.err).toBe(
+        `coverage-map: warning: ${problem} (not extended, so skipped)`,
+      );
+      expect(r.out).toContain('login');
+    });
+
+    it('still fails with exit 2 when the manifest extends it', async () => {
+      const r = await report(['--root', rootWithBrokenTemplate(true)]);
+      expect(r.code).toBe(2);
+      expect(r.err).toContain(`coverage-map: ${problem}`);
+      expect(r.out).toBe('');
+    });
+  });
 });

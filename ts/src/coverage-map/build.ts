@@ -16,7 +16,7 @@ import { buildMap, type CoverageMap } from './map.js';
 import { loadManifest } from './manifest.js';
 import { loadMarkers } from './markers.js';
 import { readRuns, suiteFeatures } from './runs.js';
-import { loadTemplates, resolveExtends } from './templates.js';
+import { TEMPLATES_DIR, loadTemplates, resolveExtends } from './templates.js';
 import { listTreeFiles, type GitRunner } from './tree.js';
 
 export interface BuildOptions {
@@ -28,7 +28,30 @@ export interface BuildOptions {
 }
 
 export type BuildResult =
-  { map: CoverageMap; errors: [] } | { map: null; errors: string[] };
+  | { map: CoverageMap; errors: []; warnings: string[] }
+  | { map: null; errors: string[] };
+
+/**
+ * An invalid template fails the report only when the manifest extends it.
+ * One nothing extends cannot change any journey, so it is a warning (it is
+ * also dropped from suggestions). `loadTemplates` prefixes each error with
+ * the template's source path, which is fixed by its id.
+ */
+function splitTemplateErrors(
+  errors: readonly string[],
+  extended: readonly string[],
+): { fatal: string[]; warnings: string[] } {
+  const sources = extended.map(
+    (id) => `${TEMPLATES_DIR}/${id.replace(':', '/')}.json: `,
+  );
+  const fatal: string[] = [];
+  const warnings: string[] = [];
+  for (const e of errors) {
+    if (sources.some((s) => e.startsWith(s))) fatal.push(e);
+    else warnings.push(`${e} (not extended, so skipped)`);
+  }
+  return { fatal, warnings };
+}
 
 /** Thrown by `buildFromRoot` when `root` is not an existing directory. */
 export class MissingRootError extends Error {
@@ -57,9 +80,10 @@ export function buildFromRoot(
   const tree = listTreeFiles(root, opts.git);
   const read = (rel: string): string | null => readTextOrNull(join(root, rel));
   const discovery = discover(tree.files, loadMarkers(), read);
+  const templateErrors = splitTemplateErrors(templates.errors, extended);
   const errors = [
     ...manifest.errors,
-    ...templates.errors,
+    ...templateErrors.fatal,
     ...runs.errors,
     ...ext.errors,
     ...merged.errors,
@@ -81,5 +105,5 @@ export function buildFromRoot(
     finders: CORE_FINDERS,
     read,
   });
-  return { map, errors: [] };
+  return { map, errors: [], warnings: templateErrors.warnings };
 }

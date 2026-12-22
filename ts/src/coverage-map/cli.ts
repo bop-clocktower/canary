@@ -10,8 +10,9 @@
  *
  * Exit codes:
  *   - 0: the map was printed.
- *   - 2: the manifest, a template or a `--runs` file is invalid, or the
- *     `--config` file does not exist (each problem is named on stderr).
+ *   - 2: the manifest, an extended template or a `--runs` file is
+ *     invalid, or the `--config` file does not exist (each problem is named
+ *     on stderr). An invalid template nothing extends is a stderr warning.
  *   - 3 (EXIT_ABSTAINED): the root does not exist, or no journeys and no
  *     deployables. Nothing was mapped, and that is not a pass.
  */
@@ -62,6 +63,7 @@ function runReport(opts: ReportOpts, deps: Deps): void {
     for (const e of built.errors) deps.err(`coverage-map: ${e}`);
     throw new CliExitError(2);
   }
+  for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
   const d = denominator(built.map);
   if (d.journeys === 0 && d.deployables === 0) {
     deps.out(
