@@ -237,40 +237,60 @@ describe('#1750 docs-lint runs an exact markdownlint-cli version', () => {
 function registryFetches(line: string): string[] {
   const text = line.trim();
   if (text.startsWith('#')) return [];
-  const specs: string[] = [];
   // `out="$(npm install …` must still read as `npm`: drop an opening command
-  // substitution or subshell glued to the word.
-  const words = text.split(/\s+/).map((w) => w.replace(/^.*\$\(|^\(+/, ''));
-  for (let i = 0; i < words.length; i++) {
-    if (words[i] === 'npx') {
-      let yes = false;
-      const found: string[] = [];
-      for (let j = i + 1; j < words.length; j++) {
-        const w = words[j]!;
-        if (w === '--yes' || w === '-y') yes = true;
-        else if (w === '-p' || w === '--package') found.push(words[++j] ?? '');
-        else if (w.startsWith('--package=')) found.push(w.slice(10));
-        else if (w === '-c' || w === '--call') break;
-        else if (!w.startsWith('-')) {
-          // With -p, the first positional is the bin to run, not a package.
-          if (found.length === 0) found.push(w);
-          break;
-        }
-      }
-      if (yes) specs.push(...found);
-    } else if (
-      words[i] === 'npm' &&
-      (words[i + 1] === 'install' || words[i + 1] === 'i') &&
-      words.slice(i + 2).some((w) => w === '-g' || w === '--global')
-    ) {
-      for (let j = i + 2; j < words.length; j++) {
-        const w = words[j]!;
-        if (/^[;&|)]|^\\$|^2?>/.test(w)) break;
-        if (!w.startsWith('-')) specs.push(w);
-      }
+  // substitution or subshell glued to the word. `--package=x` becomes
+  // `--package x`, so npxSpecs reads one form.
+  const words = text
+    .split(/\s+/)
+    .map((w) => w.replace(/^.*\$\(|^\(+/, ''))
+    .flatMap((w) =>
+      w.startsWith('--package=') ? ['--package', w.slice(10)] : [w],
+    );
+  return words
+    .flatMap((w, i) => {
+      const args = words.slice(i + 1);
+      if (w === 'npx') return npxSpecs(args);
+      return w === 'npm' ? npmGlobalSpecs(args) : [];
+    })
+    .map((s) => s.replace(/^['"]|['";)]+$/g, ''));
+}
+
+const NPX_YES = new Set(['--yes', '-y']);
+const NPX_PACKAGE = new Set(['-p', '--package']);
+const NPX_CALL = new Set(['-c', '--call']);
+
+/** The specs `npx <args>` fetches: none unless `--yes` lets it fetch. */
+function npxSpecs(args: string[]): string[] {
+  let yes = false;
+  const found: string[] = [];
+  for (let j = 0; j < args.length; j++) {
+    const w = args[j]!;
+    if (NPX_YES.has(w)) yes = true;
+    else if (NPX_PACKAGE.has(w)) found.push(String(args[++j]));
+    else if (NPX_CALL.has(w)) break;
+    else if (!w.startsWith('-')) {
+      // With -p, the first positional is the bin to run, not a package.
+      if (found.length === 0) found.push(w);
+      break;
     }
   }
-  return specs.map((s) => s.replace(/^['"]|['";)]+$/g, ''));
+  return yes ? found : [];
+}
+
+const NPM_INSTALL = new Set(['install', 'i']);
+const NPM_GLOBAL = new Set(['-g', '--global']);
+// Where the npm command ends: a shell separator, a line continuation, or a
+// redirection.
+const COMMAND_END = /^[;&|)]|^\\$|^2?>/;
+
+/** The specs `npm <args>` installs globally: none unless it is `install -g`. */
+function npmGlobalSpecs(args: string[]): string[] {
+  if (!NPM_INSTALL.has(args[0] ?? '')) return [];
+  if (!args.some((w) => NPM_GLOBAL.has(w))) return [];
+  const end = args.findIndex((w) => COMMAND_END.test(w));
+  return args
+    .slice(1, end === -1 ? undefined : end)
+    .filter((w) => !w.startsWith('-'));
 }
 
 /** `@scope/name@1.2.3` → `{ name: '@scope/name', version: '1.2.3' }`. */
@@ -311,6 +331,7 @@ describe('#1977 every registry tool a workflow fetches is an exact version', () 
     ['timeout 12m npx vitest run --reporter=json', []],
     ['# - run: npx --yes -p @harness-engineering/cli harness graph', []],
     ['npm install --no-save', []],
+    ['npx --yes --package=foo@1.2.3 foo', ['foo@1.2.3']],
   ])('extracts the fetch from %s', (line, want) => {
     expect(registryFetches(line)).toEqual(want);
   });
