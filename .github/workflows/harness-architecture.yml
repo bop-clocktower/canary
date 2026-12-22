@@ -58,6 +58,15 @@ permissions:
 env:
   HARNESS_CLI: '@harness-engineering/cli@14'
 
+# #1979: a new push to a PR cancels that PR's superseded run. Keyed per PR;
+# any other event falls back to its own SHA and never cancels, so a push to
+# `main` is never cancelled and never waits on another commit. Pinned by
+# ts/test/workflow-run-cost.test.ts.
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # The job id IS the check context GitHub reports (no `name:` is set), so this
   # identifier is the string in ruleset 16189198's `required_status_checks` and
