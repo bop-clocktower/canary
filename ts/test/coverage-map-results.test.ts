@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readRuns } from '../src/coverage-map/inputs/runs.js';
+import { readHistory } from '../src/coverage-map/results/history.js';
 import { readReportFile } from '../src/coverage-map/results/reports.js';
 import {
   fromRunResults,
   outcomeOf,
   type ResultRow,
 } from '../src/coverage-map/results/rows.js';
+import { NdjsonHistoryStore } from '../src/history/ndjson-store.js';
 
 let dir = '';
 beforeEach(() => {
@@ -157,5 +159,60 @@ describe('readReportFile', () => {
     expect(
       readReportFile(write('bad.json', '{'), dir, 0).source.error,
     ).not.toBeNull();
+  });
+});
+
+describe('readHistory', () => {
+  it('reads one row per recorded test, dated by its run', () => {
+    const path = join(dir, 'history-v2.jsonl');
+    const ids = { run_id: 'r1', suite: 'unit', repo: 'acme/app' };
+    new NdjsonHistoryStore(path).pushRun(
+      {
+        ...ids,
+        branch: 'main',
+        commit_sha: 'abc1234',
+        timestamp: '2026-12-19T08:00:00+00:00',
+        total: 2,
+        passed: 1,
+        failed: 1,
+        flaky: 0,
+        skipped: 0,
+      },
+      [
+        {
+          ...ids,
+          test_name: 'adds',
+          test_file: 'src/a.test.ts',
+          status: 'passed',
+        },
+        {
+          ...ids,
+          test_name: 'rounds',
+          test_file: 'src/a.test.ts',
+          status: 'failed',
+        },
+      ],
+    );
+    const h = readHistory(path, true);
+    expect(h.source).toEqual({
+      path,
+      kind: 'history',
+      named: true,
+      rows: 2,
+      unjoinable: 0,
+      error: null,
+    });
+    expect(h.rows.map((r) => [r.file, r.outcome])).toEqual([
+      ['src/a.test.ts', 'pass'],
+      ['src/a.test.ts', 'fail'],
+    ]);
+    expect(h.rows[0]?.at).toMatch(/^2026-12-19T08:00:00/);
+  });
+
+  it('keeps a store it cannot read, with the reason, and no rows', () => {
+    const h = readHistory(write('history-v2.jsonl', '{not json}\n'), false);
+    expect(h.rows).toEqual([]);
+    expect(h.source.error).not.toBeNull();
+    expect(h.source.named).toBe(false);
   });
 });
