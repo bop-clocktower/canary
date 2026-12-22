@@ -100,6 +100,50 @@ choice.
 `canary skills list` shows overlay skills under an `Overlay skills (<name>)`
 group, one per overlay.
 
+### Overlay personas: new ids are free, a core one needs `"overrides": true`
+
+An overlay can ship `.canary/personas.json` to extend the persona vocabulary
+skills consult (#462). It merges with the same `(precedence, name)` rule as
+skills. A new id is simply added. Replacing a **core** persona (the id match
+ignores case) or moving the core fallback has to be declared (#1976), the same
+way a skill declares `overrides:`:
+
+```json
+{
+  "fallback": "field",
+  "overridesFallback": true,
+  "personas": [
+    {
+      "id": "manual",
+      "overrides": true,
+      "label": "Manual tester (Acme)",
+      "audience": "…",
+      "depth": "guided",
+      "formats": ["numbered-steps"],
+      "reasoning": true
+    },
+    {
+      "id": "field",
+      "label": "Field engineer",
+      "audience": "…",
+      "depth": "guided",
+      "formats": ["numbered-steps"],
+      "reasoning": true
+    }
+  ]
+}
+```
+
+Without the declaration the core persona or fallback is kept, and a warning
+naming the overlay and the id is added to every resolution's `warnings`. It
+shows up in the `persona` block of each `analyze_file` MCP response. A persona
+is advice rather than a gate, so there is nothing to fail. Refusing means the
+overlay's text never quietly becomes the answer. Every resolution also reports
+`origin` and `fallbackOrigin` (`"core"` or `"overlay:<name>"`). Its `reason`
+names the overlay whenever an overlay supplied the persona or set the fallback.
+An id that another overlay added is not core, so replacing it needs no
+declaration.
+
 ---
 
 ## Arbitration: when two overlays ship the same skill name
