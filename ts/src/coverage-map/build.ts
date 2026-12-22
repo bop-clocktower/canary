@@ -98,6 +98,7 @@ export function buildFromRoot(
   const map = buildMap({
     files: tree.files,
     gitignore: tree.gitignore,
+    skippedTracked: tree.skippedTracked,
     discovery,
     journeys: merged.journeys,
     results: runs.results,

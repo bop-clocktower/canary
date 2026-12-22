@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MissingRootError, buildFromRoot } from '../src/coverage-map/build.js';
 import type { CoverageMap } from '../src/coverage-map/map.js';
+import { checkedOf } from '../src/coverage-map/render.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -104,6 +106,44 @@ describe('buildFromRoot on the monorepo fixture', () => {
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+/** A scratch git repo holding `files`, every one tracked (`add -f`). */
+function trackedRepo(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), 'cm-build-git-'));
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), body);
+  }
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+  );
+  execFileSync('git', ['init', '-q'], { cwd: root, env });
+  execFileSync('git', ['add', '-f', '.'], { cwd: root, env });
+  return root;
+}
+
+describe('buildFromRoot on a git checkout', () => {
+  it('keeps a tracked node_modules out of the map and counts it (N1, probe p2)', () => {
+    const root = trackedRepo({
+      'package.json': '{"name":"acme-action","main":"index.js"}',
+      'node_modules/semver/package.json': '{"bin":{"semver":"bin/semver.js"}}',
+      'node_modules/semver/test/semver.test.js': "test('x', () => {});",
+      'node_modules/lodash/package.json': '{"main":"lodash.js"}',
+    });
+    try {
+      const r = buildFromRoot(root);
+      if (r.map === null) throw new Error(r.errors.join('\n'));
+      expect(r.map.deployables.map((d) => [d.id, d.kind])).toEqual([
+        ['.', 'package'],
+      ]);
+      expect(r.map.testFiles).toBe(0);
+      expect(checkedOf(r.map)).toBe(0);
+      expect(r.map.skippedTracked).toEqual([{ dir: 'node_modules', files: 3 }]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

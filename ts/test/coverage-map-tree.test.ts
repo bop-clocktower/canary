@@ -64,6 +64,37 @@ describe('listTreeFiles (wildcat D6)', () => {
     ]);
   });
 
+  it('skips tracked dependency dirs, counting them by name (N1)', () => {
+    const root = write({
+      'package.json': '{"main":"i.js"}',
+      'node_modules/semver/package.json': '{"bin":{"semver":"b.js"}}',
+      'node_modules/lodash/package.json': '{"main":"l.js"}',
+      'apps/go/vendor/x/go.mod': '',
+      'third_party/y/BUILD': '',
+      'web/bower_components/z/bower.json': '{}',
+      'packages/build/package.json': '{"main":"i.js"}',
+    });
+    gitInit(root);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['add', '-f', '.'], { cwd: root, env });
+    const tree = listTreeFiles(root);
+    expect(tree.files).toEqual(['package.json', 'packages/build/package.json']);
+    expect(tree.skippedTracked).toEqual([
+      { dir: 'bower_components', files: 1 },
+      { dir: 'node_modules', files: 2 },
+      { dir: 'third_party', files: 1 },
+      { dir: 'vendor', files: 1 },
+    ]);
+  });
+
+  it('reports no skipped tracked files when none sit in a dependency dir', () => {
+    const root = write({ 'a/next.config.mjs': '', 'node_modules/x/i.js': '' });
+    gitInit(root);
+    expect(listTreeFiles(root).skippedTracked).toEqual([]);
+  });
+
   it('falls back to a walk and says .gitignore was not applied', () => {
     const root = write({
       '.gitignore': 'ignored/\n',

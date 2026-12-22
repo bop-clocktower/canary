@@ -16,6 +16,7 @@ import {
   type Suggestion,
   type Template,
 } from './templates.js';
+import type { SkippedTracked } from './tree.js';
 import type {
   Deployable,
   Depth,
@@ -60,6 +61,8 @@ export interface UnrecognisedLevels {
 export interface CoverageMap {
   gitignore: boolean;
   files: number;
+  /** Tracked files left out of `files` in dependency directories (N1). */
+  skippedTracked: SkippedTracked[];
   testFiles: number;
   journeys: JourneyRow[];
   deployables: DeployableRow[];
@@ -76,6 +79,8 @@ export interface CoverageMap {
 export interface MapInputs {
   files: readonly string[];
   gitignore: boolean;
+  /** Tracked files the listing skipped in dependency directories. */
+  skippedTracked?: readonly SkippedTracked[];
   discovery: Discovery;
   journeys: readonly Journey[];
   results: readonly RunResult[];
@@ -109,6 +114,7 @@ export function buildMap(inp: MapInputs): CoverageMap {
   return {
     gitignore: inp.gitignore,
     files: inp.files.length,
+    skippedTracked: [...(inp.skippedTracked ?? [])],
     testFiles: tests.length,
     journeys: inp.journeys.map((j) => ({
       ...j,

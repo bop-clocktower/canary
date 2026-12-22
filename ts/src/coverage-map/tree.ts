@@ -3,12 +3,16 @@
  * honouring `.gitignore`, never a workspace config. Workspace-scoped
  * discovery is how an MFE outside the workspace stayed invisible.
  *
- * git lists the tree: tracked files (`--cached`) as they are, and untracked
- * ones (`--others --exclude-standard`) minus dependency and build-output
- * directories. A tracked `packages/build/package.json` is the repo's own
- * code, so the skip list never drops it. Outside a checkout the walk falls
- * back to the filesystem and says so, because a listing that silently
- * ignored nothing would read as complete.
+ * git lists the tree: tracked files (`--cached`) and untracked ones
+ * (`--others --exclude-standard`). Dependency directories (`node_modules`,
+ * `vendor`, ...) are skipped either way: a committed `node_modules` (a JS
+ * GitHub Action) is someone else's code, and each of its package.json files
+ * would read as a deployable (N1). Build-output directories (`build`, `out`,
+ * ...) are skipped only when untracked: a tracked `packages/build/` is the
+ * repo's own code (I3). Tracked files skipped are counted by directory name
+ * for the report. Outside a checkout the walk falls back to the filesystem
+ * and says so, because a listing that silently ignored nothing would read
+ * as complete.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
@@ -21,6 +25,14 @@ export interface TreeListing {
   files: string[];
   /** False when git could not list the tree, so `.gitignore` was not applied. */
   gitignore: boolean;
+  /** Tracked files left out because they sit in a dependency directory. */
+  skippedTracked: SkippedTracked[];
+}
+
+/** Tracked files skipped under dependency directories named `dir`. */
+export interface SkippedTracked {
+  dir: string;
+  files: number;
 }
 
 export type GitRunner = (
@@ -28,14 +40,25 @@ export type GitRunner = (
   cwd: string,
 ) => { status: number | null; stdout: string };
 
+/** Dependencies and vendored code: skipped whether git tracks them or not. */
+const DEPENDENCY_DIRS: ReadonlySet<string> = new Set([
+  'node_modules',
+  'bower_components',
+  'vendor',
+  'third_party',
+  '.venv',
+  'venv',
+  '.git',
+  '__pycache__',
+]);
+
 /**
- * Dependencies, build output and vendored code. Applied only to files git
- * does not track (and to the non-git walk), where they are usually output.
+ * Every directory skipped when untracked (and in the non-git walk): the
+ * dependency dirs plus build output (`build`, `dist`, `out`, `coverage`, ...).
  */
 const SKIP_DIRS: ReadonlySet<string> = new Set([
   ...WORKSPACE_SKIP_DIRS,
-  'vendor',
-  'third_party',
+  ...DEPENDENCY_DIRS,
   'out',
 ]);
 
@@ -66,22 +89,38 @@ export function listTreeFiles(
     root,
   );
   if (tracked.status !== 0 || untracked.status !== 0)
-    return { files: walk(root, '').sort(), gitignore: false };
+    return {
+      files: walk(root, '').sort(),
+      gitignore: false,
+      skippedTracked: [],
+    };
   const present = (f: string): boolean => f !== '' && existsSync(join(root, f));
-  const files = new Set([
-    ...tracked.stdout.split('\0').filter(present),
-    ...untracked.stdout
-      .split('\0')
-      .filter((f) => present(f) && !inSkippedDir(f)),
-  ]);
-  return { files: [...files].sort(), gitignore: true };
+  const files = new Set<string>();
+  const skipped = new Map<string, number>();
+  for (const f of tracked.stdout.split('\0').filter(present)) {
+    const dep = skippedBy(f, DEPENDENCY_DIRS);
+    if (dep === null) files.add(f);
+    else skipped.set(dep, (skipped.get(dep) ?? 0) + 1);
+  }
+  for (const f of untracked.stdout.split('\0'))
+    if (present(f) && skippedBy(f, SKIP_DIRS) === null) files.add(f);
+  return {
+    files: [...files].sort(),
+    gitignore: true,
+    skippedTracked: [...skipped]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([dir, n]) => ({ dir, files: n })),
+  };
 }
 
-function inSkippedDir(rel: string): boolean {
-  return rel
-    .split('/')
-    .slice(0, -1)
-    .some((seg) => SKIP_DIRS.has(seg));
+/** The outermost directory of `rel` named in `dirs`, or null. */
+function skippedBy(rel: string, dirs: ReadonlySet<string>): string | null {
+  return (
+    rel
+      .split('/')
+      .slice(0, -1)
+      .find((seg) => dirs.has(seg)) ?? null
+  );
 }
 
 function walk(root: string, rel: string): string[] {
