@@ -311,7 +311,10 @@ describe('pre-commit abstentions are legible (#650)', () => {
     const skips = withoutDeps.split('\n').filter((l) => /SKIPPED/i.test(l));
     expect(skips.length).toBeGreaterThanOrEqual(2);
     // A skip the committer cannot act on is only marginally better than silence.
-    for (const line of skips) expect(line).toMatch(/npm (ci|install)/);
+    // Most gates need an install; the leak scan needs only Node and a script
+    // that ships in the repo, so its remedy is named differently.
+    for (const line of skips)
+      expect(line).toMatch(/npm (ci|install)|install Node\.js/);
   });
 
   it('does not claim a gate ran when it did not', () => {

@@ -14,6 +14,15 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Added
+
+- **Leak scan before every commit.** `.githooks/pre-commit` now runs the leak
+  gate's own script (`scripts/check_removed_symbols.mjs`) over exactly what the
+  commit stages, and blocks the commit on a company identifier or a
+  removed-symbol reference. CI's leak gate catches the same thing, but only
+  after a push, and a public PR keeps every commit it carried. With no denylist
+  the hook says `DEGRADED`, never clean.
+
 ### Fixed
 
 - **`canary-katana` no longer writes raw control characters to stderr (#1848,
