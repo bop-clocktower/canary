@@ -122,6 +122,16 @@ under the project's former name) are documented in the
   code span fenced past any backtick inside. Log lines show control and format
   characters as `\xHH`. A malformed `harness.config.json` is reported by
   position only, never by its bytes. Verdicts and exit codes are unchanged.
+- **A malformed JSON config warns without quoting its bytes (#2004).** On Node
+  22 a JSON.parse message quotes the text it failed on, and the shared config
+  reader passed it on, so a `harness.config.json`, `.mcp.json` or
+  `.canary/company.json` holding an escape or bidi character could put it in a
+  `migrate`, MCP or company-knowledge warning. The warning now reads
+  `<path> exists but is not valid JSON: SyntaxError at position N`, with the
+  path made plain, and an unreadable file names only its errno code
+  (`could not be read: EISDIR`). A malformed scanner baseline says
+  `is not valid JSON: SyntaxError at position N` instead of quoting the
+  parser. Verdicts, exit codes and `--json` shapes are unchanged.
 - **Plugin hooks no longer stand down for a file on disk (#1974).** Four hooks
   used to defer to their harness counterparts so nothing fired twice (#309).
   Deferring needed only a file under `.harness/hooks/`, so one empty

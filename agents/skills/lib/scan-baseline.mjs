@@ -33,6 +33,8 @@
 import path from 'node:path';
 import process from 'node:process';
 
+import { jsonErrorReason } from './hardening/errors.mjs';
+
 const BASELINE_SCHEMA_VERSION = 1;
 
 /** Collapse whitespace runs so a re-indented line keeps its identity. */
@@ -139,7 +141,8 @@ export function parseBaseline(text, tool) {
   try {
     data = JSON.parse(text);
   } catch (e) {
-    return { error: `is not valid JSON (${e.message})` };
+    // Content-free (#2004): the parser's message quotes the file's bytes.
+    return { error: `is ${jsonErrorReason(e)}` };
   }
   const problem = shapeProblem(data, tool) ?? findingsProblem(data.findings);
   if (problem) return { error: problem };
