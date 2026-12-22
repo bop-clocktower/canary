@@ -44,9 +44,9 @@ export const block = (value: unknown): string =>
     .join('\n');
 
 // One pass over runner output: an escape sequence (CSI, OSC, any other ESC, in
-// ESC and C1 form) or one hidden character. Unlike text.ts's ANSI, an OSC
-// stops at a line end, so an unterminated one cannot swallow the rest of the
-// output.
+// ESC and C1 form) or one hidden character. As in text.ts's ANSI (#2011), an
+// OSC stops at a line end, so an unterminated one cannot swallow the rest of
+// the output; CR needs no stop here, since it is turned into LF first.
 const RUNNER =
   /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c\n]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -/]*[0-~]?|[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u180e]/gu;
 const SGR = /^(?:\u001b\[|\u009b)([0-9;:]*)m$/;

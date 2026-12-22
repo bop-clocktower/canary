@@ -28,7 +28,7 @@ const TERMINAL = new RegExp(corpus.terminalForbid, 'u');
 
 describe('hardening corpus: npm skippedSuffix', () => {
   it('reads every row of the corpus', () => {
-    assert.equal(corpus.rows.length, 30);
+    assert.equal(corpus.rows.length, 36);
   });
 
   for (const row of corpus.rows) {

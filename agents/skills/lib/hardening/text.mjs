@@ -11,7 +11,8 @@
 // report.md, "Recommended character policy"), in this order, so no step
 // depends on a character an earlier step should have removed:
 //
-//   1. strip ANSI: CSI, OSC (to BEL or ST) and other ESC, in ESC and C1 form
+//   1. strip ANSI: CSI, OSC (to BEL, ST or a line end) and other ESC, in
+//      ESC and C1 form
 //   2. every \p{Cc} (C0, DEL, C1) and \p{Zl}/\p{Zp} becomes a space
 //   3. every \p{Cf} is deleted: bidi, U+061C, U+200B-D, U+2060-4, U+FEFF,
 //      U+00AD and the tag characters; U+180E is listed too, since it is Cf
@@ -32,10 +33,12 @@
 export const MAX_TEXT = 200;
 
 // CSI (ESC [ or U+009B, params, final), OSC (ESC ] or U+009D, ended by BEL,
-// ESC \ or U+009C), then any other ESC sequence (ESC c, ESC 7) including its
-// nF intermediates 0x20-0x2F and final byte (ESC ( B, ESC # 8; #2005).
+// ESC \ or U+009C, or cut at a line end so an unterminated one cannot hide
+// the lines after it; #2011), then any other ESC sequence (ESC c, ESC 7)
+// including its nF intermediates 0x20-0x2F and final byte (ESC ( B, ESC # 8;
+// #2005).
 const ANSI =
-  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -/]*[0-~]?/g;
+  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c\n\r]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -/]*[0-~]?/g;
 
 const BREAKING = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
 const FORMAT = /[\p{Cf}\u180e]/gu;

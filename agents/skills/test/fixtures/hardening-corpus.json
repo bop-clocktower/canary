@@ -1,5 +1,5 @@
 {
-  "$comment": "The ADR 0051 hostile-input conformance corpus (#1906). One row per character class from the output-sink audit (docs/changes/audit-output-sinks/report.md): 18 terminal classes and 6 Markdown classes, plus 6 nF ESC-sequence terminal rows (#2005). `expect` is the exact output of the shared skill module (agents/skills/lib/hardening/) per function. `forbid` is the property every implementation must meet, whatever its output style: agents/skills/test/hardening-corpus.test.ts runs it against the shared module, and ts/test/hardening-corpus.test.ts runs it against the ts/src helpers. `terminalForbid` applies to every row: no C0, DEL, C1, format character, U+180E or line/paragraph separator survives raw.",
+  "$comment": "The ADR 0051 hostile-input conformance corpus (#1906). One row per character class from the output-sink audit (docs/changes/audit-output-sinks/report.md): 18 terminal classes and 6 Markdown classes, plus 6 nF ESC-sequence terminal rows (#2005) and 6 unterminated-OSC and trailing-ESC terminal rows (#2011). `expect` is the exact output of the shared skill module (agents/skills/lib/hardening/) per function. `forbid` is the property every implementation must meet, whatever its output style: agents/skills/test/hardening-corpus.test.ts runs it against the shared module, and ts/test/hardening-corpus.test.ts runs it against the ts/src helpers. `terminalForbid` applies to every row: no C0, DEL, C1, format character, U+180E or line/paragraph separator survives raw.",
   "terminalForbid": "[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\u180e]",
   "rows": [
     {
@@ -99,6 +99,72 @@
         "plain": "a(b)",
         "md": "a\\(b\\)",
         "visible": "\"a\\x1b(B(b)\""
+      }
+    },
+    {
+      "id": "osc-open-end",
+      "group": "terminal",
+      "class": "unterminated OSC 8 (no BEL or ST) at end of text is stripped whole (#2011)",
+      "input": "a \u001b]8;;https://e.test",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b]8;;https://e.test\""
+      }
+    },
+    {
+      "id": "osc-open-text",
+      "group": "terminal",
+      "class": "unterminated OSC 8 runs to the line end, so later text on its line goes with it (#2011)",
+      "input": "a \u001b]8;;https://e.test link b",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b]8;;https://e.test link b\""
+      }
+    },
+    {
+      "id": "osc-open-lf",
+      "group": "terminal",
+      "class": "unterminated OSC stops at a line feed: the next line survives (#2011)",
+      "input": "a \u001b]8;;https://e.test\nb c",
+      "expect": {
+        "plain": "a b c",
+        "md": "a b c",
+        "visible": "\"a \\x1b]8;;https://e.test\\x0ab c\""
+      }
+    },
+    {
+      "id": "osc-open-cr",
+      "group": "terminal",
+      "class": "unterminated OSC stops at a lone carriage return: the next line survives (#2011)",
+      "input": "a \u001b]8;;https://e.test\rb c",
+      "expect": {
+        "plain": "a b c",
+        "md": "a b c",
+        "visible": "\"a \\x1b]8;;https://e.test\\x0db c\""
+      }
+    },
+    {
+      "id": "esc-lone-end",
+      "group": "terminal",
+      "class": "a lone ESC at end of text (#2011)",
+      "input": "a \u001b",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b\""
+      }
+    },
+    {
+      "id": "esc-nf-open-end",
+      "group": "terminal",
+      "class": "ESC plus an nF intermediate with no final byte, at end of text, is stripped whole (#2011)",
+      "input": "a \u001b(",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b(\""
       }
     },
     {
