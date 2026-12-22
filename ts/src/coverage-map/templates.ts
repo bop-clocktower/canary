@@ -12,7 +12,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
-import { matchesAny } from './glob.js';
+import { globError, matchesAny } from './glob.js';
 import {
   DEPLOYABLE_KINDS,
   type Deployable,
@@ -100,6 +100,14 @@ function parseTemplate(
   const match = parseMatch(raw.match);
   if (match === null)
     return `${source}: "match" takes "kinds" (deployable kinds) and "paths" (globs)`;
+  const bad = match.paths.flatMap((g) => {
+    const why = globError(g);
+    return why === null ? [] : [`unsupported glob "${g}" (${why})`];
+  });
+  // Checked at load: a glob outside the dialect would match nothing, and a
+  // template that silently matches nothing never gets suggested.
+  if (bad.length > 0)
+    return `${source}: template "${id}": match.paths: ${bad.join('; ')}`;
   return {
     id,
     source,

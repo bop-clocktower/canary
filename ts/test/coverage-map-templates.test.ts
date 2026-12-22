@@ -74,6 +74,20 @@ describe('journey templates (wildcat D12)', () => {
     ]);
   });
 
+  it('refuses a match.paths glob outside the dialect, naming the template and the glob', () => {
+    const r = root({
+      '.canary/coverage-templates/acme/admin-console.json': {
+        ...ADMIN,
+        match: { kinds: ['mfe'], paths: ['**/admin', 'console/*.{ts,tsx}'] },
+      },
+    });
+    const { templates, errors } = loadTemplates(r);
+    expect(templates).toEqual([]);
+    expect(errors).toEqual([
+      '.canary/coverage-templates/acme/admin-console.json: template "acme:admin-console": match.paths: unsupported glob "console/*.{ts,tsx}" (brace expansion {a,b} is not supported)',
+    ]);
+  });
+
   it('names an extended template that does not exist', () => {
     expect(resolveExtends(['acme:nope'], []).errors).toEqual([
       'extends: template "acme:nope" not found under .canary/coverage-templates/',
