@@ -14,39 +14,25 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
-### Changed
-
-- **Dinah is now painted art, and the brand assets are cut from it.** The seven
-  moods, the skill and character icons (Guardian, Cassandra, Blackhawk, Katana
-  and more) and the README and roster banners come from approved painted masters
-  in `docs/branding/source/`. The new `scripts/brand-assets.mjs` cuts each tile
-  out with transparent corners and resizes it; it replaces the vector generator
-  `scripts/brand-mascot.mjs`, which is removed with its SVGs. The QA site's
-  `kit/mark.svg` is now `kit/mark.png`, a head crop that stays readable at 16
-  px, as is the favicon. A new Working colour (`#4CC9DD`) marks the dashing and
-  locked-on rings. The README opens with a banner whose text is set in the brand
-  fonts, and `docs/assets/social-preview.jpg` is ready for the repo's social
-  image. Emoji names are unchanged.
-
-- **The brand pages match the new kit.** `brand-system.html`,
-  `slide-template.html` and the three announcement banners are redesigned around
-  Dinah, the new palette and the bundled fonts, and load nothing from the
-  network. The deck drops claims nobody could check (a "10x" figure, a `pip`
-  install) and uses real commands. A new `banner-template.html` makes the
-  banners, so editing one no longer means redrawing it.
-- **Canary has a mascot, Dinah, and a refreshed brand kit.** Dinah is a masked
-  canary with seven moods that match what a run is doing (watching, all clear,
-  cry, uh oh, dashing, locked on, napping), drawn by one generator,
-  `scripts/brand-mascot.mjs`. **The QA site built by canary-barda looks
-  different:** Dinah replaces the old mark in the header, the colours follow the
-  new palette (light-theme text shades all at least 4.5:1), and Montserrat and
-  Inter are bundled in the site kit, so a built site holds five more files. The
-  Slack emoji keep their names; `:canary-running:` is now a still PNG instead of
-  a GIF, and `:canary-locked-on:` is new. The CLI version banner uses the new
-  palette. `docs/assets/icon-dark.svg` and `icon-outline.svg` are removed.
+## [10.2.0] - 2026-12-21
 
 ### Added
 
+- **Quarantine for suites that are not test files (#1323).** A Postman
+  collection or Maestro flow parked in a `deferred/` or `pending/` folder is now
+  held to a ledger row: `canary-katana --check` finds it by folder and content,
+  fails while it has no row, and `--record` writes one with the new optional
+  `unit` field (`collection` or `flow`) and the unit's name in `test`.
+  `--quarantine-dirs` changes the folders. `canary-unquarantine audit` gives
+  such a row its own `unit` class, actionable only past its `expiry`; one with
+  no `issue` is `unlinked` and one whose file is gone is `stale`, like any row.
+  `trial` and `verdict` refuse it, since it is lifted by moving it back. The
+  ingest publish matches a unit row by title in any file, lists a parked unit
+  with no result as "quarantined, not run" while its file is on disk, and names
+  a unit row that tags more than one result. Only `collection` and `flow` count
+  as units. A ledger with no `unit` rows reads exactly as before, and `--check`
+  prints the same text; its `--json` gains `units: 0` and `oversize: []`, both
+  additive. See the canary-katana skill and `docs/wiki/Ingest-Reporter.md`.
 - **A "Review cases" page for the QA site: `canary-barda --case-review`
   (#1884).** Someone writes manual test cases or opens a CSV file and sees what
   would stop a tester from running them, using the rules in
@@ -121,6 +107,37 @@ under the project's former name) are documented in the
   (#1151).** `projectShape(name)` returns run records and a site feed for one of
   seven ways a project can look, from `full` to `empty`. Canary runs every QA
   site panel against all of them.
+
+### Changed
+
+- **Dinah is now painted art, and the brand assets are cut from it.** The seven
+  moods, the skill and character icons (Guardian, Cassandra, Blackhawk, Katana
+  and more) and the README and roster banners come from approved painted masters
+  in `docs/branding/source/`. The new `scripts/brand-assets.mjs` cuts each tile
+  out with transparent corners and resizes it; it replaces the vector generator
+  `scripts/brand-mascot.mjs`, which is removed with its SVGs. The QA site's
+  `kit/mark.svg` is now `kit/mark.png`, a head crop that stays readable at 16
+  px, as is the favicon. A new Working colour (`#4CC9DD`) marks the dashing and
+  locked-on rings. The README opens with a banner whose text is set in the brand
+  fonts, and `docs/assets/social-preview.jpg` is ready for the repo's social
+  image. Emoji names are unchanged.
+
+- **The brand pages match the new kit.** `brand-system.html`,
+  `slide-template.html` and the three announcement banners are redesigned around
+  Dinah, the new palette and the bundled fonts, and load nothing from the
+  network. The deck drops claims nobody could check (a "10x" figure, a `pip`
+  install) and uses real commands. A new `banner-template.html` makes the
+  banners, so editing one no longer means redrawing it.
+- **Canary has a mascot, Dinah, and a refreshed brand kit.** Dinah is a masked
+  canary with seven moods that match what a run is doing (watching, all clear,
+  cry, uh oh, dashing, locked on, napping), drawn by one generator,
+  `scripts/brand-mascot.mjs`. **The QA site built by canary-barda looks
+  different:** Dinah replaces the old mark in the header, the colours follow the
+  new palette (light-theme text shades all at least 4.5:1), and Montserrat and
+  Inter are bundled in the site kit, so a built site holds five more files. The
+  Slack emoji keep their names; `:canary-running:` is now a still PNG instead of
+  a GIF, and `:canary-locked-on:` is new. The CLI version banner uses the new
+  palette. `docs/assets/icon-dark.svg` and `icon-outline.svg` are removed.
 
 ## [10.1.0] - 2026-12-12
 
@@ -6350,7 +6367,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.1.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.2.0...HEAD
+[10.2.0]: https://github.com/bop-clocktower/canary/compare/v10.1.0...v10.2.0
 [10.1.0]: https://github.com/bop-clocktower/canary/compare/v10.0.0...v10.1.0
 [10.0.0]: https://github.com/bop-clocktower/canary/compare/v9.8.0...v10.0.0
 [9.8.0]: https://github.com/bop-clocktower/canary/compare/v9.7.0...v9.8.0

@@ -27,6 +27,15 @@ const SKIP_DIRS = new Set([
  * @returns {[string, string][]} [relPosixPath, absolutePath] pairs.
  */
 export function repoTestFiles(repo) {
+  return repoFiles(repo, isTestFile);
+}
+
+/**
+ * Every file `keep(rel)` accepts, walked as `repoTestFiles` walks: the same
+ * pruned dirs, the same order. units.mjs reads quarantined suites with it.
+ * @returns {[string, string][]} [relPosixPath, absolutePath] pairs.
+ */
+export function repoFiles(repo, keep) {
   const results = [];
   const walk = (absDir, relDir) => {
     let entries;
@@ -46,7 +55,7 @@ export function repoTestFiles(repo) {
     }
     for (const name of files.sort()) {
       const rel = relDir ? `${relDir}/${name}` : name;
-      if (isTestFile(rel)) results.push([rel, `${absDir}/${name}`]);
+      if (keep(rel)) results.push([rel, `${absDir}/${name}`]);
     }
     for (const name of dirs.sort()) {
       walk(`${absDir}/${name}`, relDir ? `${relDir}/${name}` : name);

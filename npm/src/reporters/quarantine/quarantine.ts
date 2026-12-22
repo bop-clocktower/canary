@@ -6,87 +6,52 @@
 // with no row is an unexplained skip, not a quarantine the repo can stand
 // behind. Nothing is stored, so release is implicit: drop the row and the
 // next push sends no tag.
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { pathToFileURL } from "node:url";
-import { dedupeByFullTitle, tagText, type ResultEntry } from "./payload.js";
-import { errText, log, warn } from "./transport.js";
+import { dedupeByFullTitle, tagText, type ResultEntry } from "../ingest/payload.js";
+import { errText, log, warn } from "../ingest/transport.js";
+import { loadLedgerRows } from "./reader.js";
+import { isUnit, splitUnmatched, suspectMatch, unitRootsOf, unitSummaryParts, wideMatches, type UnitReport, type UnitRow } from "./units.js";
 
 const QUARANTINED_TAG = "quarantined";
 
 /** The ledger fields this module reads; katana's `load()` fills every one. */
-export interface LedgerRow {
-  test: string;
-  file: string;
-  kind: string;
+export interface LedgerRow extends UnitRow {
   issue: string;
 }
 
-export interface QuarantineReport {
+export interface QuarantineReport extends UnitReport {
   /** Skipped results that got the quarantine tags. */
   tagged: number;
   rows: number;
-  /** `file › test` of each non-removed row no skipped result matched. */
+  /** `file › test` of each non-removed row no skipped result matched, unit rows "not run" aside. */
   unmatched: string[];
   /** `removed` rows nothing matched: a deleted test never produces a result. */
   removed: number;
 }
 
-const KATANA_LEDGER = ["agents", "skills", "claude-code", "canary-katana", "scripts", "ledger.mjs"];
-
 /**
- * katana's own reader, never a copy: `load()` is also where a v1 `ticket`
- * migrates onto `issue`, so a second parser would drift exactly there. It is
- * `<pkg>/agents/skills` in the published package (staged by build-engine,
- * #757) and `<repo>/agents/skills` in a checkout. A checkout (a `.git` beside
- * the package) tries the repo first: its staged copy is gitignored and goes
- * stale between builds, silently shadowing edits to the source (#1588).
+ * katana's `(file, test)` identity: `test` is the leaf title, `full_title` ends
+ * with it. A unit row (#1323) matches on the title alone: Newman and Maestro
+ * results carry the JUnit report's path as their file, never the suite's.
  */
-function katanaLedgerModule(): string {
-  const pkg = path.resolve(__dirname, "../../..");
-  const repo = path.dirname(pkg);
-  for (const root of fs.existsSync(path.join(repo, ".git")) ? [repo, pkg] : [pkg, repo]) {
-    const candidate = path.join(root, ...KATANA_LEDGER);
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  throw new Error("canary-katana's ledger reader (agents/skills/claude-code/canary-katana) is not installed.");
-}
-
-/**
- * The ledger's rows, or a throw. katana's `load()` reads a missing file as an
- * empty ledger, which here would turn a typo'd path into "nothing is
- * quarantined", so absence is checked first.
- */
-async function loadLedgerRows(file: string): Promise<LedgerRow[]> {
-  if (!fs.existsSync(file)) throw new Error(`quarantine ledger ${file} not found.`);
-  if (!fs.statSync(file).isFile()) throw new Error(`quarantine ledger ${file} is not a file.`);
-  try {
-    const katana = (await import(pathToFileURL(katanaLedgerModule()).href)) as {
-      load(filePath: string): { entries: LedgerRow[] };
-    };
-    return katana.load(file).entries;
-  } catch (err) {
-    throw new Error(`cannot read the quarantine ledger: ${errText(err)}`);
-  }
-}
-
-/** katana's `(file, test)` identity: `test` is the leaf title, `full_title` ends with it. */
 function matches(result: ResultEntry, row: LedgerRow): boolean {
-  if (!row.test || result.test_file !== row.file) return false;
+  if (!row.test || (!isUnit(row) && result.test_file !== row.file)) return false;
   return result.full_title === row.test || result.full_title.endsWith(` > ${row.test}`);
 }
 
 function applyQuarantine(
   results: ResultEntry[],
   rows: LedgerRow[],
+  roots: string[] | null,
 ): { results: ResultEntry[]; report: QuarantineReport } {
-  const used = new Set<LedgerRow>();
+  const used = new Map<LedgerRow, number>();
+  const suspects = new Set<string>();
   let tagged = 0;
   const out = results.map((r) => {
     if (r.status !== "skipped") return r;
     const hits = rows.filter((row) => matches(r, row));
     if (!hits.length) return r;
-    for (const h of hits) used.add(h);
+    for (const h of hits) used.set(h, (used.get(h) ?? 0) + 1);
+    for (const suspect of hits.map((h) => suspectMatch(h, r.test_file))) if (suspect) suspects.add(suspect);
     tagged += 1;
     // Capped like `reason:` (#1589): a pasted URL or paragraph rides every match.
     // String(): a hand-edited ledger can hold `"issue": 77`, which katana keeps.
@@ -99,7 +64,9 @@ function applyQuarantine(
     report: {
       tagged,
       rows: rows.length,
-      unmatched: left.filter((row) => row.kind !== "removed").map((row) => `${row.file} › ${row.test}`),
+      ...splitUnmatched(left, roots),
+      wideMatches: wideMatches(used),
+      suspects: [...suspects],
       removed: left.filter((row) => row.kind === "removed").length,
     },
   };
@@ -113,6 +80,7 @@ function quarantineSummary(report: QuarantineReport): string {
   if (report.unmatched.length) {
     parts.push(`${plural(report.unmatched.length, "ledger row")} matched no skipped result: ${report.unmatched.join(", ")}`);
   }
+  parts.push(...unitSummaryParts(report));
   if (report.removed) {
     parts.push(`${plural(report.removed, "removed row")} ${report.removed === 1 ? "has" : "have"} no test to match`);
   }
@@ -131,7 +99,7 @@ export async function quarantineResults(
   results: ResultEntry[],
 ): Promise<{ results: ResultEntry[]; summary?: string }> {
   if (!ledger) return { results };
-  const applied = applyQuarantine(dedupeByFullTitle(results), await loadLedgerRows(ledger));
+  const applied = applyQuarantine(dedupeByFullTitle(results), await loadLedgerRows<LedgerRow>(ledger), unitRootsOf(ledger));
   return { results: applied.results, summary: quarantineSummary(applied.report) };
 }
 
