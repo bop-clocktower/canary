@@ -132,6 +132,18 @@ describe('canary trace-outline', () => {
     expect(run(empty)).toMatchObject({ code: 3, out: '' });
   });
 
+  it.each([
+    ['missing from the directory', 0, 0],
+    ['encrypted', 8, 1],
+    ['compressed some other way', 10, 99],
+    ['pointing outside the archive', 42, 0xffff],
+  ])('exits 2 on an entry that is %s', (_, field, value) => {
+    const zip = zipOf('0-trace.trace', event(PAGE));
+    const central = zip.indexOf(Buffer.from([0x50, 0x4b, 1, 2]));
+    zip.writeUInt16LE(value, central + field);
+    expect(run(save('odd.zip', zip))).toMatchObject({ code: 2, out: '' });
+  });
+
   it('exits 2, quoting no content, on an unreadable trace or known file', () => {
     const bad = run(save('bad.zip', 'Jane Doe '.repeat(9)));
     expect(bad.code).toBe(2);
@@ -176,6 +188,26 @@ describe('outline', () => {
     const result = outline([{ tag: 'body', attrs: {}, children }], new Set());
     expect(result.lines).toHaveLength(MAX_LINES);
     expect(result.omitted).toBe(11);
+  });
+
+  it('masks an identifier that is not shaped like one', () => {
+    const attrs = { id: 'Jane Doe', 'data-testid': 'jane@example.test' };
+    const node = { tag: 'p', attrs, children: [] };
+    const result = outline([node], new Set());
+    expect(result.lines).toEqual(['<p id=[masked] data-testid=[masked]>']);
+    expect(result.masked).toBe(2);
+  });
+
+  it.each([
+    ['single quotes', `x = 'Sign in';`],
+    ['double quotes', `x = "Sign in";`],
+    ['a template literal', 'x = `Sign in`;'],
+    ['a regex', 'name: /Sign in/i'],
+    ['JSX text, across lines', '<b>\n  Sign\n  in\n</b>'],
+  ])('knows text written in %s, and only that text', (_, source) => {
+    const known = knownText([source]);
+    expect(known.has('Sign in')).toBe(true);
+    expect(known.has('Sign')).toBe(false);
   });
 
   it('does not treat a bare number in a source file as known text', () => {
