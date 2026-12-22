@@ -105,6 +105,23 @@ under the project's former name) are documented in the
   the served HTML into the session, which could include member data, and that
   HTML was the page as first served, not as it failed. It now uses
   `canary trace-outline`.
+- **`canary migrate --adoption-report` fences the last repository values
+  (#2066).** The absent skill names and the `coverage_report_path` and
+  `sut_controllers_path` pointers now go through `mdCode`, like the overlay path
+  and workflow names before them, so a backtick in one no longer closes the code
+  span early and a newline no longer breaks the list item.
+
+- **canary-fail-fast and canary-test-reporter abstain when no test executed
+  (#1934).** The exit code changed from `0` to `3` for a Playwright results file
+  with zero tests or with every test skipped. canary-fail-fast printed
+  `0 failing tests.` and canary-test-reporter wrote its report, and both exited
+  `0`, the same as a green run, after checking nothing. Both now print
+  `ABSTAINED: 0 of N tests executed` with the reason and exit `3`, per ADR 0009.
+  The denominator is tests executed, not tests listed. One executed test is
+  enough for a pass, and a failure still exits `1`. canary-test-reporter still
+  writes the reports it was asked for before it abstains. A CI step that runs
+  either skill over a fully skipped suite now fails instead of passing.
+
 - **MCP tool results show hidden characters in repository text as code points
   (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
   ESC/ANSI sequences, C0/C1 controls, bidi or zero-width characters, or Unicode
@@ -140,6 +157,16 @@ under the project's former name) are documented in the
   for any other spawn failure, a line naming only the error code (for example
   `ruff could not run (EACCES)`). It still exits 0, because the hook is
   advisory.
+
+- **`canary permission-matrix` exits 2 on a model it cannot use (#2054).** An
+  invalid model (an empty `roles` list, no `endpoints` map, an endpoint key that
+  is not `METHOD /path`, a bad `existence_probes` entry), a missing or
+  unreadable file, or YAML that does not parse used to crash with a Node stack
+  trace and exit 1, which is what a real finding looks like (ADR 0009). It now
+  exits 2 (usage) with one line on stderr naming the file and the problem, and
+  writes no suite. Under `--json`, stdout also carries `outcome: "usage-error"`.
+  A YAML error reports only its line and column, never the file's bytes. The
+  zero-cell and undeclared-cell cases still exit 3.
 
 - **The canary-setup-harness skill lists every file the leak gate needs
   (#2046).** It told an adopter to copy only

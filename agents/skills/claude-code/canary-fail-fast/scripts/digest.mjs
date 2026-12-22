@@ -19,9 +19,33 @@ const DASH = '\u2014'; // em dash
 // budget rather than the skills' 200-code-point default (#1965).
 const TITLE_MAX = 4000;
 
+/** Exit code reserved family-wide for "abstained" (ADR 0009, #508 D4). */
+const EXIT_ABSTAINED = 3;
+
+// #508 convention line (the same wording as ts/src/core/gate-result.ts and
+// the other skill CLIs).
+const ABSTAINED_LINE =
+  '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
+
 /**
  * @typedef {{text: string, annotations: string[], exitCode: number}} Digest
+ * @typedef {{total: number, executed: number}} Counts
  */
+
+/**
+ * The abstention text: the collapsed denominator (tests executed out of tests
+ * listed), why it collapsed, then the convention line (#1934).
+ */
+function abstainedText({ total }) {
+  const why =
+    total === 0
+      ? 'the results file lists no test'
+      : 'every test in the results file was skipped';
+  return (
+    `ABSTAINED: 0 of ${total} test${total === 1 ? '' : 's'} executed ` +
+    `${DASH} ${why}.\n${ABSTAINED_LINE}`
+  );
+}
 
 function firstLine(error, limit = 160) {
   if (!error) return '(no error message)';
@@ -32,8 +56,25 @@ function firstLine(error, limit = 160) {
   return '(no error message)';
 }
 
-/** Build the digest text, `::error` annotations, and exit code from failures. */
-export function buildDigest(failures) {
+/**
+ * Build the digest text, `::error` annotations, and exit code from failures.
+ * `counts` is the run's denominator; without it only the failures are known
+ * to have run, so an empty list with no counts abstains rather than passes.
+ *
+ * @param {Array<{title: string, file: (string|null), line: (number|null),
+ *                error: (string|null)}>} failures
+ * @param {Counts} [counts]
+ * @returns {Digest}
+ */
+export function buildDigest(failures, counts) {
+  const { total = failures.length, executed = failures.length } = counts ?? {};
+  if (!failures.length && executed === 0) {
+    return {
+      text: abstainedText({ total }),
+      annotations: [],
+      exitCode: EXIT_ABSTAINED,
+    };
+  }
   if (!failures.length) {
     return { text: `${CHECK} 0 failing tests.`, annotations: [], exitCode: 0 };
   }

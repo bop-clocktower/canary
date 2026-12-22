@@ -69,3 +69,80 @@ describe('adoption report code spans (#2044)', () => {
     expect(md).toContain('``ci`x.yml``');
   });
 });
+
+/**
+ * #2066: the last literal-backtick spans in adoption.ts -- the absent skill
+ * names and the two portable-path pointers, all repository/config text.
+ */
+function withSkill(skill: string): AdoptionInput {
+  const base = input('/o', 'w.yml');
+  return {
+    ...base,
+    freshness: new FreshnessReport(
+      'e2e_ui',
+      '/o',
+      [new SkillFreshnessResult(skill, skill, 'missing', 'absent')],
+      [],
+      ['e2e_ui'],
+    ),
+  };
+}
+
+function withPaths(coverage: string, controllers: string): AdoptionInput {
+  return {
+    ...input('/o', 'w.yml'),
+    coverageReportPath: coverage,
+    sutControllersPath: controllers,
+  };
+}
+
+describe('adoption report code spans (#2066)', () => {
+  it('fences an absent skill name holding a backtick', () => {
+    expect(detail(withSkill('gu`ard'), 'skills')).toBe(
+      '1 of 1 matching skill(s) not deployed: ``gu`ard``',
+    );
+  });
+
+  it('fences a coverage_report_path holding a backtick', () => {
+    expect(detail(withPaths('cov`x/lcov.info', ''), 'path_pointers')).toBe(
+      'coverage_report_path=``cov`x/lcov.info``',
+    );
+  });
+
+  it('fences a sut_controllers_path holding a backtick', () => {
+    expect(detail(withPaths('', 'src`/ctl'), 'path_pointers')).toBe(
+      'sut_controllers_path=``src`/ctl``',
+    );
+  });
+
+  it('pads a leading backtick and flattens a newline in each value', () => {
+    expect(detail(withSkill('`sk\nx'), 'skills')).toContain('`` `sk x ``');
+    expect(detail(withPaths('`c\nx', '`s\ny'), 'path_pointers')).toBe(
+      'coverage_report_path=`` `c x ``, sut_controllers_path=`` `s y ``',
+    );
+  });
+
+  it('keeps ordinary values in single-backtick spans', () => {
+    expect(detail(withSkill('guardian'), 'skills')).toBe(
+      '1 of 1 matching skill(s) not deployed: `guardian`',
+    );
+    expect(
+      detail(
+        withPaths('coverage/lcov.info', 'src/controllers'),
+        'path_pointers',
+      ),
+    ).toBe(
+      'coverage_report_path=`coverage/lcov.info`, ' +
+        'sut_controllers_path=`src/controllers`',
+    );
+  });
+
+  it('carries the fenced values into the rendered Markdown', () => {
+    const md = buildAdoptionReport({
+      ...withSkill('gu`ard'),
+      coverageReportPath: 'cov`x',
+    }).to_markdown();
+    expect(md).toContain('``gu`ard``');
+    expect(md).toContain('coverage_report_path=``cov`x``');
+  });
+});
