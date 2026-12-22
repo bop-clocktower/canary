@@ -153,6 +153,17 @@ describe('readReportFile', () => {
     expect(readReportFile(p, dir).source.unjoinable).toBe(2);
   });
 
+  it('drops a row it cannot key, so its raw path credits no same-named file', () => {
+    write('login.spec.ts', '');
+    // No config rootDir: the path's base is unknown, so it cannot be keyed.
+    const spec = { title: 'logs in', file: 'login.spec.ts' };
+    const test = { status: 'expected', results: [{ status: 'passed' }] };
+    const pw = { suites: [{ ...spec, specs: [{ ...spec, tests: [test] }] }] };
+    const r = readReportFile(write('pw.json', JSON.stringify(pw)), dir);
+    expect(r.rows).toEqual([]);
+    expect([r.source.rows, r.source.unjoinable]).toEqual([1, 1]);
+  });
+
   it('keeps a report it cannot read, with the reason, and no rows', () => {
     const p = write('other.json', '{"hello": 1}');
     const r = readReportFile(p, dir);

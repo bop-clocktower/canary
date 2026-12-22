@@ -6,8 +6,8 @@
  */
 import { readReport } from '../../history/formats/report-file.js';
 import {
-  normalizeTestFiles,
   playwrightBaseDir,
+  toRepoRelative,
 } from '../../history/keys/test-file-key.js';
 import {
   buildRunFromReport,
@@ -16,7 +16,6 @@ import {
 import {
   failedSource,
   outcomeOf,
-  undatedOf,
   type ResultRow,
   type SourceRead,
 } from './rows.js';
@@ -57,24 +56,23 @@ export function readReportFile(
       ...CTX,
       nowMs: NO_TIME_MS,
     });
-    const baseDir = shape === 'playwright' ? playwrightBaseDir(parsed) : root;
-    const keyed = normalizeTestFiles(built.results, {
+    const base = {
       topLevel: root,
-      baseDir,
-    });
+      baseDir: shape === 'playwright' ? playwrightBaseDir(parsed) : root,
+    };
     const at = built.run.timestamp === NO_TIME ? null : built.run.timestamp;
-    const rows = keyed.results.map((r) => ({
-      file: r.test_file,
-      outcome: outcomeOf(r.status),
-      at,
-    }));
+    // A row with no key joins nothing: its raw path could match a same-named file.
+    const rows = built.results.flatMap((r) => {
+      const file = toRepoRelative(r.test_file ?? '', base);
+      return file === null ? [] : [{ file, outcome: outcomeOf(r.status), at }];
+    });
     const source: SourceRead = {
       path,
       kind: 'report',
       named: true,
-      rows: rows.length,
-      unjoinable: keyed.unjoinable,
-      undated: undatedOf(rows),
+      rows: built.results.length,
+      unjoinable: built.results.length - rows.length,
+      undated: at === null ? built.results.length : 0,
       error: null,
     };
     return { source, rows };
