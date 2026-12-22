@@ -1,0 +1,19 @@
+openapi: 3.0.3
+info:
+  title: ACME API
+  version: 1.0.0
+paths:
+  /members:
+    get:
+      responses:
+        '200':
+          description: ok
+    post:
+      responses:
+        '201':
+          description: created
+  /members/{id}:
+    get:
+      responses:
+        '200':
+          description: ok

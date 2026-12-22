@@ -1,0 +1,50 @@
+{
+  "contract": "canary.run/1",
+  "scope": { "id": "acme-web", "env": "local" },
+  "producer": { "name": "fixture", "version": "1.0.0", "channel": "test" },
+  "run": {
+    "id": "run-1",
+    "suite": "web-e2e",
+    "branch": "main",
+    "commit_sha": null,
+    "started_at": "2026-12-20T10:00:00Z",
+    "finished_at": "2026-12-20T10:01:00Z",
+    "ci_url": null,
+    "status": "passed",
+    "shard": null,
+    "level": "e2e"
+  },
+  "totals": {
+    "passed": 2,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "timed_out": 0,
+    "interrupted": 0,
+    "total": 2
+  },
+  "results": [
+    {
+      "title": "member signs in",
+      "file": "apps/web/e2e/login.spec.ts",
+      "status": "passed",
+      "duration_ms": 900,
+      "retries": 0,
+      "area": null,
+      "tags": [],
+      "error": null,
+      "features": ["member-login"]
+    },
+    {
+      "title": "member resets a password",
+      "file": "apps/web/e2e/reset.spec.ts",
+      "status": "passed",
+      "duration_ms": 700,
+      "retries": 0,
+      "area": null,
+      "tags": [],
+      "error": null
+    }
+  ],
+  "collected": null
+}
