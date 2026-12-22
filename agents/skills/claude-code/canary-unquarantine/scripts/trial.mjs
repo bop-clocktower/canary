@@ -13,10 +13,10 @@
 //          -- a test that passes on retry has not shown it is fixed
 //
 // The trial's plan travels in the PR body (an HTML comment), so `verdict`
-// needs nothing but the PR number.
+// needs nothing but the PR number. lift.mjs renders that body.
 
 import { must, notUtf8, readAt, withWorktree, writeLifts } from './git.mjs';
-import { embedManifest, planLift } from './lift.mjs';
+import { planLift, trialBody } from './lift.mjs';
 import { jiraReach } from './refs.mjs';
 import { UNIT_LIFT, isUnitRow } from './untracked.mjs';
 
@@ -174,24 +174,5 @@ export function openTrial({
       const url = must(run('gh', args, { cwd: work }), 'gh pr create');
       return { url, branch: name, lifted: lifts.length, refused };
     },
-  );
-}
-
-function trialBody(manifest, refused) {
-  const waits = (l) =>
-    l.blockers.length
-      ? `; waits on ${l.blockers.map((b) => b.id).join(', ')}`
-      : '';
-  const list = manifest.lifts
-    .map((l) => `- \`${l.file}\` — ${l.test} (${l.class}${waits(l)})`)
-    .join('\n');
-  const notLifted = refused.length
-    ? `\n\nNot lifted (${refused.length}):\n\n${refused.map((r) => `- \`${r.file}\` — ${r.test}: ${r.why}`).join('\n')}`
-    : '';
-  return (
-    `**Trial release — do not merge as is.** This draft lifts ${manifest.lifts.length} quarantined test(s) so this ` +
-    `repository's own CI runs them live. When CI finishes, run \`canary-unquarantine verdict --pr <this PR>\`: ` +
-    `tests that pass stay released and their ledger rows are dropped; tests that fail are re-quarantined and ` +
-    `their ticket is told or the note listed for a person; flaky ones go to canary-flake-hunter.\n\nLifted:\n\n${list}${notLifted}\n\n${embedManifest(manifest)}\n`
   );
 }

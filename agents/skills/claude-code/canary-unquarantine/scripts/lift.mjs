@@ -1,5 +1,6 @@
 // lift -- switch a quarantined test back on as a text edit that touches only
-// the marker, and the trial plan (manifest) that records those edits.
+// the marker, the trial plan (manifest) that records those edits, and the
+// trial PR body that carries it.
 //
 // Every edit is computed from the audit's `markerLine`, applied to the line
 // it names, and checked: if the line no longer looks like the marker the
@@ -8,6 +9,7 @@
 // commit plus the lifts that passed, so a failed test's marker comes back byte
 // for byte however many other lifts share its file.
 
+import { md, plain } from '../../../lib/hardening/text.mjs';
 import { pyLine } from './python.mjs';
 
 /**
@@ -218,4 +220,41 @@ export function embedManifest(manifest) {
 export function readManifest(body) {
   const m = MANIFEST_RE.exec(body ?? '');
   return m ? JSON.parse(m[1]) : null;
+}
+
+// The body is Markdown GitHub renders, and a closing keyword next to `#N` in it
+// closes that issue on merge (#1962). Titles, blocker ids and reasons go
+// through the shared `md`; a file name is `plain` text in a code span.
+const WHY_MAX = 400;
+
+/** Inline code fenced one backtick longer than any run inside, so a name cannot close it. */
+function codeSpan(text) {
+  const value = plain(text);
+  const runs = value.match(/`+/g) ?? [];
+  const longest = Math.max(0, ...runs.map((r) => r.length));
+  const pad = longest ? ' ' : '';
+  const fence = '`'.repeat(longest + 1);
+  return `${fence}${pad}${value}${pad}${fence}`;
+}
+
+/** The trial PR's body: what it lifts, what it could not, and the plan. */
+export function trialBody(manifest, refused) {
+  const waits = (l) =>
+    l.blockers.length
+      ? `; waits on ${l.blockers.map((b) => md(b.id)).join(', ')}`
+      : '';
+  const list = manifest.lifts
+    .map((l) => `- ${codeSpan(l.file)} — ${md(l.test)} (${l.class}${waits(l)})`)
+    .join('\n');
+  const refusal = (r) =>
+    `- ${codeSpan(r.file)} — ${md(r.test)}: ${md(r.why, WHY_MAX)}`;
+  const notLifted = refused.length
+    ? `\n\nNot lifted (${refused.length}):\n\n${refused.map(refusal).join('\n')}`
+    : '';
+  return (
+    `**Trial release — do not merge as is.** This draft lifts ${manifest.lifts.length} quarantined test(s) so this ` +
+    `repository's own CI runs them live. When CI finishes, run \`canary-unquarantine verdict --pr <this PR>\`: ` +
+    `tests that pass stay released and their ledger rows are dropped; tests that fail are re-quarantined and ` +
+    `their ticket is told or the note listed for a person; flaky ones go to canary-flake-hunter.\n\nLifted:\n\n${list}${notLifted}\n\n${embedManifest(manifest)}\n`
+  );
 }

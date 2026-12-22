@@ -264,7 +264,10 @@ With `--yes`:
 
 3. The branch is pushed and `gh pr create --draft` opens the PR (`--pr-base` to
    choose its base). The trial's plan travels in the PR body as an HTML comment,
-   so `verdict` needs only the PR number.
+   so `verdict` needs only the PR number. The body's lift and refusal lines are
+   Markdown-escaped, with every `@`, `#`, link and URL defanged, and each file
+   name sits in a code span no backtick in it can close, so a test title cannot
+   mention anyone or close an issue when the trial merges (#1962).
 
 Candidates are always selected. `--include-abstained` also selects rows whose
 tracker could not be read. Use it when the upstream tracker is out of reach but
@@ -345,7 +348,10 @@ invisible format characters, and turns a backtick into `'`, so a consumer of
 ticket, a Jira ticket that could not be told, or a GitHub ticket whose
 `gh issue comment` failed) is printed in full under its `NOT told` line, in the
 plain report as well as under `--json`: a second `--apply` cannot list it again.
-A failed `gh` call's `NOT told` line carries `gh`'s error as its reason.
+A failed `gh` call's `NOT told` line carries `gh`'s error as its reason, as one
+line of plain text. A GitHub note is Markdown with the title and file in code
+spans; a Jira note is Jira markup with each inside `{noformat}`, so no link,
+image, mention or macro in a title renders there (#1962).
 
 `--apply` also refuses, before anything is written:
 
