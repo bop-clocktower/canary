@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+
+import { discover, ownerOf } from '../src/coverage-map/discover.js';
+import { loadMarkers } from '../src/coverage-map/markers.js';
+
+const TABLE = loadMarkers();
+const MF = "new ModuleFederationPlugin({ name: 'admin' })";
+
+function run(tree: Record<string, string>) {
+  return discover(Object.keys(tree).sort(), TABLE, (rel) => tree[rel] ?? null);
+}
+
+describe('marker discovery (criterion 3)', () => {
+  it('classifies each kind from its marker', () => {
+    const found = run({
+      'apps/web/next.config.mjs': '',
+      'apps/site/vite.config.ts': '',
+      'apps/site/index.html': '',
+      'apps/app/app.json': '{"expo": {"name": "x"}}',
+      'apps/rn/package.json': '{"dependencies": {"react-native": "0.76.0"}}',
+      'apps/rn/android/app/build.gradle': '',
+      'apps/rn/ios/Podfile': '',
+      'console/admin/internals/webpack/webpack.prod.babel.js': MF,
+      'services/api/serverless.yml': 'service: acme-api',
+      'services/box/Dockerfile':
+        'FROM node:22\nEXPOSE 3000\nCMD ["node", "s.js"]\n',
+      'services/fn/vercel.json': '{"functions": {}}',
+      'studio/sanity.config.ts': '',
+      'packages/ui/package.json': '{"exports": "./src/index.ts"}',
+      'libs/py/pyproject.toml': '',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['apps/app', 'mobile'],
+      ['apps/rn', 'mobile'],
+      ['apps/site', 'web'],
+      ['apps/web', 'web'],
+      ['console/admin', 'mfe'],
+      ['libs/py', 'package'],
+      ['packages/ui', 'package'],
+      ['services/api', 'service'],
+      ['services/box', 'service'],
+      ['services/fn', 'service'],
+      ['studio', 'cms'],
+    ]);
+    expect(found.unclassified).toEqual([]);
+  });
+
+  it('records the markers relative to the deployable', () => {
+    const found = run({
+      'console/admin/internals/webpack/webpack.prod.babel.js': MF,
+    });
+    expect(found.deployables).toEqual([
+      {
+        id: 'console/admin',
+        kind: 'mfe',
+        markers: ['internals/webpack/webpack.prod.babel.js'],
+      },
+    ]);
+  });
+
+  it('lists a directory with only an unrecognised marker as unclassified', () => {
+    const found = run({
+      'tools/legacy/webpack.config.js': "module.exports = { entry: './i.js' };",
+      'apps/site/vite.config.ts': '',
+      'apps/app/app.json': '{"name": "plain"}',
+      'tools/ci/Dockerfile': 'FROM alpine\nRUN echo hi\n',
+    });
+    expect(found.deployables).toEqual([]);
+    expect(found.unclassified).toEqual([
+      { id: 'apps/app', markers: ['app.json'] },
+      { id: 'apps/site', markers: ['vite.config.ts'] },
+      { id: 'tools/ci', markers: ['Dockerfile'] },
+      { id: 'tools/legacy', markers: ['webpack.config.js'] },
+    ]);
+  });
+
+  it('makes one service from many DAG files, owned by the nearest package', () => {
+    const found = run({
+      'services/flows/package.json': '{"name": "flows"}',
+      'services/flows/rules/a.dag.ts': '',
+      'services/flows/rules/b/b.dag.ts': '',
+    });
+    expect(found.deployables).toEqual([
+      {
+        id: 'services/flows',
+        kind: 'service',
+        markers: ['rules/a.dag.ts', 'rules/b/b.dag.ts'],
+      },
+    ]);
+  });
+
+  it('prefers an app kind over package, and starts a nested deployable', () => {
+    const found = run({
+      'apps/web/next.config.mjs': '',
+      'apps/web/package.json': '{"main": "index.js"}',
+      'apps/web/docs/next.config.mjs': '',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind, d.markers])).toEqual([
+      ['apps/web', 'web', ['next.config.mjs']],
+      ['apps/web/docs', 'web', ['next.config.mjs']],
+    ]);
+  });
+
+  it('classifies a single-app repo root as "."', () => {
+    expect(run({ 'next.config.mjs': '' }).deployables).toEqual([
+      { id: '.', kind: 'web', markers: ['next.config.mjs'] },
+    ]);
+  });
+
+  it('finds nothing in a tree with no markers', () => {
+    expect(
+      run({ 'README.md': '', 'package.json': '{"private": true}' }),
+    ).toEqual({
+      deployables: [],
+      unclassified: [],
+    });
+  });
+});
+
+describe('ownerOf', () => {
+  const ds = [
+    { id: '.', kind: 'web' as const, markers: [] },
+    { id: 'apps/web', kind: 'web' as const, markers: [] },
+    { id: 'apps/web/docs', kind: 'web' as const, markers: [] },
+  ];
+
+  it('picks the deepest deployable holding the file', () => {
+    expect(ownerOf('apps/web/docs/a.test.ts', ds)?.id).toBe('apps/web/docs');
+    expect(ownerOf('apps/web/a.test.ts', ds)?.id).toBe('apps/web');
+    expect(ownerOf('lib/a.test.ts', ds)?.id).toBe('.');
+  });
+
+  it('returns null outside every deployable', () => {
+    expect(ownerOf('lib/a.test.ts', ds.slice(1))).toBeNull();
+    expect(ownerOf('apps/webx/a.ts', ds.slice(1))).toBeNull();
+  });
+});

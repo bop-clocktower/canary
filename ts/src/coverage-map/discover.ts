@@ -1,0 +1,202 @@
+/**
+ * Deployable discovery (wildcat D6): a directory with a framework marker
+ * anywhere in the tree is a deployable. Workspace config is never read.
+ * A directory whose only markers are candidates no rule recognised is
+ * `unclassified`, so an unknown framework is shown rather than dropped.
+ */
+import { globToRegExp } from './glob.js';
+import type { MarkerRule, MarkerTable } from './markers.js';
+import type {
+  Deployable,
+  DeployableKind,
+  ReadFile,
+  Unclassified,
+} from './types.js';
+
+export interface Discovery {
+  deployables: Deployable[];
+  unclassified: Unclassified[];
+}
+
+interface CompiledRule {
+  kind: DeployableKind;
+  rank: number;
+  rule: MarkerRule;
+  re: RegExp;
+  depth: number;
+}
+
+interface Hit {
+  dir: string;
+  rank: number;
+  kind: DeployableKind | null;
+  marker: string;
+}
+
+interface TreeIndex {
+  files: ReadonlySet<string>;
+  dirs: ReadonlySet<string>;
+}
+
+/** Rank of a candidate-only hit: below every real kind. */
+const CANDIDATE_RANK = Number.MAX_SAFE_INTEGER;
+
+/** `rel` inside `dir`, where `.` is the root. */
+export function under(dir: string, rel: string): string {
+  return dir === '.' ? rel : `${dir}/${rel}`;
+}
+
+/** `path` relative to `dir` (which must contain it). */
+export function relativeTo(dir: string, path: string): string {
+  return dir === '.' ? path : path.slice(dir.length + 1);
+}
+
+function parentOf(path: string): string {
+  const i = path.lastIndexOf('/');
+  return i < 0 ? '.' : path.slice(0, i);
+}
+
+/** The directory `depth` levels above `file`'s own, or null past the root. */
+function ancestor(file: string, depth: number): string | null {
+  let dir = parentOf(file);
+  for (let i = 0; i < depth; i++) {
+    if (dir === '.') return null;
+    dir = parentOf(dir);
+  }
+  return dir;
+}
+
+function indexTree(files: readonly string[]): TreeIndex {
+  const dirs = new Set<string>();
+  for (const f of files) {
+    for (let d = parentOf(f); d !== '.' && !dirs.has(d); d = parentOf(d))
+      dirs.add(d);
+  }
+  return { files: new Set(files), dirs };
+}
+
+function compile(table: MarkerTable): CompiledRule[] {
+  return table.kinds.flatMap((k, rank) =>
+    k.rules.map((rule) => ({
+      kind: k.kind,
+      rank,
+      rule,
+      re: globToRegExp(rule.file),
+      depth: rule.file.split('/').length - 1,
+    })),
+  );
+}
+
+function nearestPackage(dir: string, index: TreeIndex): string {
+  for (let d = dir; ; d = parentOf(d)) {
+    if (index.files.has(under(d, 'package.json'))) return d;
+    if (d === '.') return dir;
+  }
+}
+
+function hasSiblings(rule: MarkerRule, dir: string, index: TreeIndex): boolean {
+  return (rule.withSiblings ?? []).every(
+    (s) => index.files.has(under(dir, s)) || index.dirs.has(under(dir, s)),
+  );
+}
+
+function containsAll(
+  patterns: readonly string[],
+  file: string,
+  read: ReadFile,
+): boolean {
+  if (patterns.length === 0) return true;
+  const text = read(file);
+  return text !== null && patterns.every((p) => new RegExp(p, 'm').test(text));
+}
+
+function ruleHit(
+  c: CompiledRule,
+  file: string,
+  index: TreeIndex,
+  read: ReadFile,
+): Hit | null {
+  const dir = ancestor(file, c.depth);
+  if (dir === null || !c.re.test(relativeTo(dir, file))) return null;
+  if (
+    !hasSiblings(c.rule, dir, index) ||
+    !containsAll(c.rule.contains ?? [], file, read)
+  ) {
+    return null;
+  }
+  const owner =
+    c.rule.owner === 'nearest-package' ? nearestPackage(dir, index) : dir;
+  return {
+    dir: owner,
+    rank: c.rank,
+    kind: c.kind,
+    marker: relativeTo(owner, file),
+  };
+}
+
+function candidateHit(file: string, candidates: readonly RegExp[]): Hit | null {
+  const name = file.slice(file.lastIndexOf('/') + 1);
+  if (!candidates.some((re) => re.test(name))) return null;
+  return {
+    dir: parentOf(file),
+    rank: CANDIDATE_RANK,
+    kind: null,
+    marker: name,
+  };
+}
+
+export function discover(
+  files: readonly string[],
+  table: MarkerTable,
+  read: ReadFile,
+): Discovery {
+  const index = indexTree(files);
+  const rules = compile(table);
+  const candidates = table.candidates.map((c) => globToRegExp(c));
+  const byDir = new Map<string, Hit[]>();
+  for (const file of files) {
+    const hits = rules
+      .map((c) => ruleHit(c, file, index, read))
+      .filter((h): h is Hit => h !== null);
+    const found =
+      hits.length > 0
+        ? hits
+        : [candidateHit(file, candidates)].filter((h): h is Hit => h !== null);
+    for (const h of found) {
+      const list = byDir.get(h.dir);
+      if (list) list.push(h);
+      else byDir.set(h.dir, [h]);
+    }
+  }
+  return group(byDir);
+}
+
+function group(byDir: ReadonlyMap<string, Hit[]>): Discovery {
+  const deployables: Deployable[] = [];
+  const unclassified: Unclassified[] = [];
+  for (const id of [...byDir.keys()].sort()) {
+    const hits = byDir.get(id) ?? [];
+    const rank = Math.min(...hits.map((h) => h.rank));
+    const best = hits.filter((h) => h.rank === rank);
+    const markers = [...new Set(best.map((h) => h.marker))].sort();
+    const kind = best[0]?.kind ?? null;
+    if (kind === null) unclassified.push({ id, markers });
+    else deployables.push({ id, kind, markers });
+  }
+  return { deployables, unclassified };
+}
+
+const depthOf = (id: string): number => (id === '.' ? 0 : id.split('/').length);
+
+/** The deepest deployable containing `file`; a nested one owns its files. */
+export function ownerOf(
+  file: string,
+  deployables: readonly Deployable[],
+): Deployable | null {
+  let best: Deployable | null = null;
+  for (const d of deployables) {
+    if (d.id !== '.' && !file.startsWith(`${d.id}/`)) continue;
+    if (best === null || depthOf(d.id) > depthOf(best.id)) best = d;
+  }
+  return best;
+}
