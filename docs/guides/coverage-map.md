@@ -227,3 +227,86 @@ extends is a warning on stderr and is skipped.
 `tests`, `fresh`, `failing`, `blocked`), the grading counts, `gaps`, the commit,
 and every list above. `unmappedEndpoints` and each gap's `suggestion` are `null`
 until later phases grade them.
+
+## Source map
+
+Where each part lives, for contributors. ADR 0056 records the grading rules.
+
+### Command and build
+
+- [cli.ts](../../ts/src/coverage-map/cli.ts): the `canary coverage-map` command
+  and its exit codes
+- [build.ts](../../ts/src/coverage-map/build.ts): everything `report` reads from
+  one root
+- [types.ts](../../ts/src/coverage-map/types.ts): the shared vocabulary
+- [json.ts](../../ts/src/coverage-map/json.ts): the JSON-object guard every
+  reader shares
+
+### Inputs
+
+- [inputs/tree.ts](../../ts/src/coverage-map/inputs/tree.ts): the file list
+  discovery reads
+- [inputs/discover.ts](../../ts/src/coverage-map/inputs/discover.ts): deployable
+  discovery
+- [markers.ts](../../ts/src/coverage-map/markers.ts): the deployable marker
+  table
+- [inputs/manifest.ts](../../ts/src/coverage-map/inputs/manifest.ts):
+  `.canary/coverage.json`
+- [inputs/waivers.ts](../../ts/src/coverage-map/inputs/waivers.ts): waivers and
+  the freshness window
+- [inputs/journeys.ts](../../ts/src/coverage-map/inputs/journeys.ts): one
+  journey list from templates, the manifest and runs
+- [inputs/templates.ts](../../ts/src/coverage-map/inputs/templates.ts): journey
+  templates
+- [inputs/runs.ts](../../ts/src/coverage-map/inputs/runs.ts): `canary.run/1`
+  files as a journey source
+- [inputs/endpoints.ts](../../ts/src/coverage-map/inputs/endpoints.ts): endpoint
+  finders
+- [glob.ts](../../ts/src/coverage-map/glob.ts): repo-relative globs
+
+### Attribution
+
+- [attribute.ts](../../ts/src/coverage-map/attribute.ts): which journeys a test
+  file belongs to
+- [depth.ts](../../ts/src/coverage-map/depth.ts): which depth a test file counts
+  at
+- [map.ts](../../ts/src/coverage-map/map.ts): the map at the `files` level
+- [grade.ts](../../ts/src/coverage-map/grade.ts): cells at the `files` level
+
+### Results
+
+- [results/collect.ts](../../ts/src/coverage-map/results/collect.ts): every
+  result source for one report
+- [results/reports.ts](../../ts/src/coverage-map/results/reports.ts): Vitest,
+  Playwright and JUnit report files
+- [results/history.ts](../../ts/src/coverage-map/results/history.ts): the local
+  run-history store
+- [results/rows.ts](../../ts/src/coverage-map/results/rows.ts): result rows
+  joined to test files
+
+### CI wiring (`wired`)
+
+- [ci/workflows.ts](../../ts/src/coverage-map/ci/workflows.ts): GitHub Actions
+  workflows
+- [ci/shell.ts](../../ts/src/coverage-map/ci/shell.ts): a `run:` script as the
+  commands it runs
+- [ci/scripts.ts](../../ts/src/coverage-map/ci/scripts.ts): package scripts
+  behind a CI command
+- [ci/runners.ts](../../ts/src/coverage-map/ci/runners.ts): which test files a
+  runner command reaches
+- [ci/wired.ts](../../ts/src/coverage-map/ci/wired.ts): the `wired` level
+
+### Grading and output
+
+- [grading/types.ts](../../ts/src/coverage-map/grading/types.ts): the grading
+  vocabulary
+- [grading/cell.ts](../../ts/src/coverage-map/grading/cell.ts): one cell's state
+- [grading/grade-map.ts](../../ts/src/coverage-map/grading/grade-map.ts): every
+  cell and the headline
+- [report/denominator.ts](../../ts/src/coverage-map/report/denominator.ts): the
+  report's counts
+- [report/grid.ts](../../ts/src/coverage-map/report/grid.ts): the graded grid
+- [report/render.ts](../../ts/src/coverage-map/report/render.ts): the Markdown
+  report
+- [report/export.ts](../../ts/src/coverage-map/report/export.ts):
+  `canary.coverage/1`
