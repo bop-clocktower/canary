@@ -101,6 +101,17 @@ under the project's former name) are documented in the
   This is a changed exit code: a script that ran the flag against an empty
   registry and expected 0 now gets 3. A clean pass names its denominator too
   (`N skill(s) across M overlay(s)`). Plain `overlay list` is unchanged.
+
+- **A vitest assertion failure is no longer recorded as a `timeout` (#1947).**
+  `canary history record` matched the timeout rule against the whole error text,
+  stack included, and every vitest stack has a `runWithTimeout` frame, so
+  `expect(2 + 2).toBe(5)` was stored with `failure_category: "timeout"`, and
+  harness ingested it as one. The categoriser now ignores stack frame lines
+  (indented `at …`). Real timeouts (`Test timed out in 5000ms`, Playwright's
+  `Timeout 30000ms exceeded`, `ETIMEDOUT`, `deadline exceeded`, pytest-timeout's
+  `Timeout >5.0s`) still read `timeout`. canary-fail-fast's digest and
+  canary-question's category signal share the rules and get the same fix.
+
 - **A scanned file path can't forge a line of canary-savant or
   canary-blackhawk output (#2042).** The findings report put each path into
   the text before escaping it line by line, so a tracked file named
