@@ -15,7 +15,9 @@ import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2, text } from './cli-common.js';
 import { EXIT_ABSTAINED, gateOutcome } from './core/gate-result.js';
-import { systemErrorReason } from './core/hardening/index.js';
+// The module, not the hardening barrel: the barrel is at the perf fan-in
+// threshold (20 importers), and this is the only helper needed here.
+import { systemErrorReason } from './core/hardening/errors.js';
 import {
   expandMatrix,
   parseMatrix,
@@ -111,16 +113,12 @@ function abstainOnZeroCells(
  * line and column are taken from its `mark`, never its text (ADR 0051).
  */
 function yamlErrorReason(e: unknown): string {
-  const err = e as {
-    name?: string;
-    mark?: { line?: unknown; column?: unknown };
-  };
-  const { line, column } = err.mark ?? {};
-  const where =
-    typeof line === 'number' && typeof column === 'number'
-      ? `at line ${line + 1}, column ${column + 1}`
-      : '(no position given)';
-  return `not valid YAML: ${err.name ?? 'Error'} ${where}`;
+  const mark = (e as { mark?: { line: unknown; column: unknown } }).mark;
+  // Number(): a position is all that may pass, even from an odd `mark`.
+  const where = mark
+    ? `at line ${Number(mark.line) + 1}, column ${Number(mark.column) + 1}`
+    : '(no position given)';
+  return `not valid YAML: YAMLException ${where}`;
 }
 
 type Problem = 'cannot read the' | 'unreadable' | 'invalid';
