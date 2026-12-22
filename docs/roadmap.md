@@ -1225,7 +1225,7 @@ last_manual_edit: 2026-12-22T00:58:16.384Z
 
 - **Status:** backlog
 - **Spec:** —
-- **Summary:** canary critical-areas writes a map where no area reaches katana's risk_score >= 0.7 alarm line (max 0.55 on empower-plus), so removing an area's last test is never CRITICAL and katana silently abstains; calibrate scores, exclude generated files, keep pinned entries, or warn when 0 areas clear the line. Overlaps item 5 of #1564.
+- **Summary:** canary critical-areas writes a map where no area reaches katana's risk_score >= 0.7 alarm line (max 0.55 on a large consumer repo), so removing an area's last test is never CRITICAL and katana silently abstains; calibrate scores, exclude generated files, keep pinned entries, or warn when 0 areas clear the line. Overlaps item 5 of #1564.
 - **Blockers:** —
 - **Plan:** —
 - **Priority:** P1
@@ -1305,7 +1305,7 @@ last_manual_edit: 2026-12-22T00:58:16.384Z
 
 - **Status:** backlog
 - **Spec:** —
-- **Summary:** A git mv of a Postman collection or Maestro flow into a quarantine folder records nothing in katana's diff mode because a pure rename has no hunks, so capture waits for --check --record; record such a rename whose content sniffs as a unit as a skipped row with unit set, in the same row shape. Follow-up to #1323.
+- **Summary:** A git mv of an API collection or mobile flow into a quarantine folder records nothing in katana's diff mode because a pure rename has no hunks, so capture waits for --check --record; record such a rename whose content sniffs as a unit as a skipped row with unit set, in the same row shape. Follow-up to #1323.
 - **Blockers:** —
 - **Plan:** —
 - **Priority:** P3
