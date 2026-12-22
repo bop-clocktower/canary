@@ -28,7 +28,7 @@ import {
 } from './leak-gate-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SKILL = 'agents/skills/claude-code/canary-setup-harness/SKILL.md';
+const SKILL = 'agents/skills/claude-code/setup-harness/SKILL.md';
 
 /** The marker that opens the copy list's fenced block in SKILL.md. */
 const MARKER =

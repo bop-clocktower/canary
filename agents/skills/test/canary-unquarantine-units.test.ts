@@ -10,10 +10,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { audit } from '../claude-code/canary-unquarantine/scripts/audit.mjs';
-import { main } from '../claude-code/canary-unquarantine/scripts/cli.mjs';
-import { planVerdict } from '../claude-code/canary-unquarantine/scripts/verdict.mjs';
-import { plainLine } from '../claude-code/canary-unquarantine/scripts/report.mjs';
+import { audit } from '../claude-code/unquarantine/scripts/audit.mjs';
+import { main } from '../claude-code/unquarantine/scripts/cli.mjs';
+import { planVerdict } from '../claude-code/unquarantine/scripts/verdict.mjs';
+import { plainLine } from '../claude-code/unquarantine/scripts/report.mjs';
 
 const tmps: string[] = [];
 afterEach(() => {

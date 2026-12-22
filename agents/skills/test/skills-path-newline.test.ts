@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { renderConfirm } from '../claude-code/canary-savant/scripts/cli.mjs';
+import { renderConfirm } from '../claude-code/savant/scripts/cli.mjs';
 
 const SKILLS = path.resolve(__dirname, '..', 'claude-code');
 const cliOf = (tool: string) =>

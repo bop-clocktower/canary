@@ -17,14 +17,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import { readManifest } from '../claude-code/canary-unquarantine/scripts/lift.mjs';
-import { openTrial } from '../claude-code/canary-unquarantine/scripts/trial.mjs';
-import { commentFailures } from '../claude-code/canary-unquarantine/scripts/notify.mjs';
-import { spawnRunner } from '../claude-code/canary-unquarantine/scripts/exec.mjs';
+import { readManifest } from '../claude-code/unquarantine/scripts/lift.mjs';
+import { openTrial } from '../claude-code/unquarantine/scripts/trial.mjs';
+import { commentFailures } from '../claude-code/unquarantine/scripts/notify.mjs';
+import { spawnRunner } from '../claude-code/unquarantine/scripts/exec.mjs';
 import {
   renderVerdict,
   verdictDoc,
-} from '../claude-code/canary-unquarantine/scripts/report.mjs';
+} from '../claude-code/unquarantine/scripts/report.mjs';
 
 const ESC = '\u001b';
 const RLO = '\u202e';

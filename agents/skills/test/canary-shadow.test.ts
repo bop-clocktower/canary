@@ -220,7 +220,7 @@ describe('as a real process (#1992)', () => {
   // assigning, and the in-process tests stay green while a usage error and a
   // divergence both exit 0. Ported from ryrk1020's #1992.
   const cli = fileURLToPath(
-    new URL('../claude-code/canary-shadow/scripts/cli.mjs', import.meta.url),
+    new URL('../claude-code/shadow/scripts/cli.mjs', import.meta.url),
   );
   const spawn = (args: string[]) =>
     spawnSync(process.execPath, [cli, ...args], { encoding: 'utf-8' });

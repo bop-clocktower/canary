@@ -9,9 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { resolveOutDir } from '../claude-code/canary-harley/scripts/out-dir.mjs';
-import { safe } from '../claude-code/canary-harley/scripts/safe.mjs';
-import { renderMarkdown } from '../claude-code/canary-hawk-dove/scripts/report.mjs';
+import { resolveOutDir } from '../claude-code/harley/scripts/out-dir.mjs';
+import { safe } from '../claude-code/harley/scripts/safe.mjs';
+import { renderMarkdown } from '../claude-code/hawk-dove/scripts/report.mjs';
 
 const SKILLS = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -23,11 +23,11 @@ const read = (skill: string, file: string) =>
   fs.readFileSync(path.join(scripts(skill), file), 'utf8');
 
 const FIVE = [
-  'canary-batgirl',
-  'canary-ivy',
-  'canary-dev-pipeline',
-  'canary-hawk-dove',
-  'canary-harley',
+  'batgirl',
+  'ivy',
+  'dev-pipeline',
+  'hawk-dove',
+  'harley',
 ];
 
 // An ANSI pattern or a hand-kept bidi/zero-width list is the mark of a local
@@ -37,10 +37,10 @@ const LOCAL_ESCAPER = /\\(?:u001b|x1b)\\\[|\\u202[a-e]|\\u200b|\\u2066/;
 describe('ADR 0051 migration: no local escaper copy is left', () => {
   it('deletes the batgirl and hawk-dove copies outright', () => {
     expect(
-      fs.existsSync(path.join(scripts('canary-batgirl'), 'text.mjs')),
+      fs.existsSync(path.join(scripts('batgirl'), 'text.mjs')),
     ).toBe(false);
     expect(
-      fs.existsSync(path.join(scripts('canary-hawk-dove'), 'escape.mjs')),
+      fs.existsSync(path.join(scripts('hawk-dove'), 'escape.mjs')),
     ).toBe(false);
   });
 
@@ -52,11 +52,11 @@ describe('ADR 0051 migration: no local escaper copy is left', () => {
   });
 
   it.each([
-    ['canary-batgirl', 'render.mjs'],
-    ['canary-ivy', 'text.mjs'],
-    ['canary-dev-pipeline', 'render.mjs'],
-    ['canary-hawk-dove', 'report.mjs'],
-    ['canary-harley', 'safe.mjs'],
+    ['batgirl', 'render.mjs'],
+    ['ivy', 'text.mjs'],
+    ['dev-pipeline', 'render.mjs'],
+    ['hawk-dove', 'report.mjs'],
+    ['harley', 'safe.mjs'],
   ])('%s %s imports the shared module', (skill, file) => {
     expect(read(skill, file)).toContain("'../../../lib/hardening/text.mjs'");
   });

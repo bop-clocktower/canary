@@ -8,7 +8,7 @@
 //            lift it (that would mean running Newman or Maestro). It is listed,
 //            and actionable only once past its `expiry`.
 
-import { isUnit } from '../../canary-katana/scripts/ledger.mjs';
+import { isUnit } from '../../katana/scripts/ledger.mjs';
 
 /** How a parked unit is lifted; `trial` and `verdict` refuse with it. */
 export const UNIT_LIFT =

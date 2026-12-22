@@ -11,9 +11,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { parseRun } from '../claude-code/canary-fail-fast/scripts/parse.mjs';
-import { buildDigest } from '../claude-code/canary-fail-fast/scripts/digest.mjs';
-import { main } from '../claude-code/canary-fail-fast/scripts/cli.mjs';
+import { parseRun } from '../claude-code/fail-fast/scripts/parse.mjs';
+import { buildDigest } from '../claude-code/fail-fast/scripts/digest.mjs';
+import { main } from '../claude-code/fail-fast/scripts/cli.mjs';
 
 const EXIT_ABSTAINED = 3;
 
