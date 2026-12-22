@@ -11,9 +11,11 @@
  *   - `main()` called process.exit() directly and was never exported, so
  *     nothing could test it.
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
@@ -208,6 +210,48 @@ describe('unreadable cases file (#1971)', () => {
     const r = run(['--cases', rawCasesFile(body)]);
     expect(r.code).toBe(0);
     expect(r.stderr).toBe('');
+  });
+});
+
+describe('as a real process (#1992)', () => {
+  // Every test above calls main() in-process. Only the last line of cli.mjs,
+  // `process.exitCode = main(...)`, turns that return value into the status a
+  // CI step sees, and nothing else runs it. Drop it, or call main() without
+  // assigning, and the in-process tests stay green while a usage error and a
+  // divergence both exit 0. Ported from ryrk1020's #1992.
+  const cli = fileURLToPath(
+    new URL('../claude-code/canary-shadow/scripts/cli.mjs', import.meta.url),
+  );
+  const spawn = (args: string[]) =>
+    spawnSync(process.execPath, [cli, ...args], { encoding: 'utf-8' });
+
+  it.each(['invalid JSON', 'missing file'])(
+    'exits 2 on a %s, with one stderr line and no stack trace',
+    (kind) => {
+      const file = path.join(tmp(), 'cases.json');
+      if (kind === 'invalid JSON') fs.writeFileSync(file, '{invalid');
+      const r = spawn(['--cases', file]);
+      expect(r.status).toBe(2);
+      expect(r.stdout).toBe('');
+      expect(r.stderr.trim().split('\n')).toHaveLength(1);
+      expect(r.stderr).toContain('canary-shadow: error:');
+      // A stack frame, not the word: jsonErrorReason names the error class.
+      expect(r.stderr).not.toMatch(/^\s+at /m);
+    },
+  );
+
+  it('exits 1 on a real divergence', () => {
+    expect(spawn(['--cases', casesFile('drift')]).status).toBe(1);
+  });
+
+  it('exits 3 on an empty cases list', () => {
+    const r = spawn(['--cases', rawCasesFile({ ...AGREEING, cases: [] })]);
+    expect(r.status).toBe(3);
+  });
+
+  it('exits 0 on a clean run', () => {
+    const body = { ...AGREEING, cases: [{ label: 'same', argv: [] }] };
+    expect(spawn(['--cases', rawCasesFile(body)]).status).toBe(0);
   });
 });
 
