@@ -78,6 +78,8 @@ function stripComments(source: string): string {
 /** Qualifying files that run unconditionally, with why there is no guard. */
 const NOT_ENTRY_GUARDED: Record<string, string> = {
   'scripts/bump-version.mjs': 'runs unconditionally; import.meta finds root',
+  'scripts/check_doc_fences.mjs':
+    'runs unconditionally; import.meta finds root',
   'scripts/check_doc_links.mjs': 'runs unconditionally; import.meta finds root',
   'scripts/docs-ratchet.mjs': 'runs unconditionally; import.meta finds root',
   'scripts/entropy-ratchet.mjs': 'runs unconditionally; import.meta finds root',
