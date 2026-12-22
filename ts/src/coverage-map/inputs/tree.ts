@@ -176,3 +176,13 @@ function walk(root: string, rel: string): string[] {
   }
   return out;
 }
+
+/** The checked-out commit for `canary.coverage/1`; null outside git. */
+export function headCommit(
+  root: string,
+  run: GitRunner = gitRunner,
+): string | null {
+  const res = run(['rev-parse', 'HEAD'], root);
+  const sha = res.stdout.trim();
+  return res.status === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
+}

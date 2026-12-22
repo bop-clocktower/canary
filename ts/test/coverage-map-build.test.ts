@@ -180,6 +180,81 @@ describe('buildFromRoot on the monorepo fixture', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  const GRADED = join(FIXTURE, '..', 'monorepo-graded', 'coverage.json');
+  const NOW = Date.parse('2026-12-22T00:00:00Z');
+
+  it('grades the map: --runs results, the HEAD commit and the default store (P2)', () => {
+    const r = buildFromRoot(FIXTURE, {
+      runs: ['runs/web-e2e.run.json'],
+      nowMs: NOW,
+    });
+    if (r.map === null) throw new Error(r.errors.join('\n'));
+    expect(r.map.journeys[0]?.graded.ui_e2e).toMatchObject({
+      state: 'covered',
+      fresh: 1,
+    });
+    expect(r.map.commit).toMatch(/^[0-9a-f]{40,64}$/);
+    expect(r.map.grading.results).toMatchObject({
+      rows: 2,
+      fromRuns: 2,
+      sources: [],
+      defaultHistory: 'absent',
+    });
+    expect(r.map.grading.ci.workflows).toBe(0);
+  });
+
+  it('keeps a named --results file that is missing, with its error (C6)', () => {
+    const missing = join(tmpdir(), 'cm-build-missing', 'vitest.json');
+    const r = buildFromRoot(FIXTURE, {
+      config: GRADED,
+      results: [missing],
+      nowMs: NOW,
+    });
+    if (r.map === null) throw new Error(r.errors.join('\n'));
+    expect(r.map.grading.results.sources).toEqual([
+      {
+        path: missing,
+        kind: 'report',
+        named: true,
+        rows: 0,
+        unjoinable: 0,
+        error: 'not found',
+      },
+    ]);
+    const points = r.map.journeys.find((j) => j.id === 'member-points');
+    expect(points?.graded.unit).toMatchObject({
+      state: 'unknown',
+      source: `results not read: ${missing} (not found)`,
+    });
+  });
+
+  it('fails validation on a waiver that names no journey (C7)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cm-build-'));
+    try {
+      const config = join(dir, 'cov.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          schema: 'canary.coverage-config/1',
+          waivers: [
+            {
+              journey: 'nope',
+              depth: 'unit',
+              reason: 'r',
+              issue: 'https://github.com/acme/app/issues/1',
+            },
+          ],
+        }),
+      );
+      expect(buildFromRoot(FIXTURE, { config })).toEqual({
+        map: null,
+        errors: [`${config}: waivers[0] (nope unit): names no journey`],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 /** A scratch git repo holding `files`, every one tracked (`add -f`). */

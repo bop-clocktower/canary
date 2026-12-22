@@ -19,7 +19,7 @@ import {
 /** Where `canary history record` writes, relative to the root. */
 export const DEFAULT_HISTORY = 'test-results/reports/history-v2.jsonl';
 
-export interface CollectOptions {
+interface CollectOptions {
   root: string;
   /** Report files, absolute. */
   results: readonly string[];

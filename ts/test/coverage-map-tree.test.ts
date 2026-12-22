@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { listTreeFiles } from '../src/coverage-map/inputs/tree.js';
+import { headCommit, listTreeFiles } from '../src/coverage-map/inputs/tree.js';
 
 let dir = '';
 afterEach(() => {
@@ -160,5 +160,16 @@ describe('listTreeFiles (wildcat D6)', () => {
     });
     const tree = listTreeFiles(root, () => ({ status: 128, stdout: '' }));
     expect(tree.files).toEqual(['apps/vendor/next.config.mjs', 'package.json']);
+  });
+});
+
+describe('headCommit', () => {
+  it('reads HEAD, or null when git fails or prints no sha', () => {
+    const sha = 'a'.repeat(40);
+    expect(headCommit('.', () => ({ status: 0, stdout: `${sha}\n` }))).toBe(
+      sha,
+    );
+    expect(headCommit('.', () => ({ status: 128, stdout: '' }))).toBeNull();
+    expect(headCommit('.', () => ({ status: 0, stdout: 'HEAD\n' }))).toBeNull();
   });
 });
