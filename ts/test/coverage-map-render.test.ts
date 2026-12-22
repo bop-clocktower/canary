@@ -85,6 +85,16 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('notes unrecognised levels of placed files, and is silent when there are none (S3)', () => {
+    expect(md).not.toContain('Unrecognised levels');
+    const unrecognisedLevels = [
+      { file: 'apps/web/e2e/a.spec.ts', levels: ['smoke', 'System'] },
+    ];
+    expect(renderMarkdown({ ...map, unrecognisedLevels })).toContain(
+      'Unrecognised levels (1): apps/web/e2e/a.spec.ts (smoke, System). These files are placed at their recognised levels only; no alias maps the levels shown.',
+    );
+  });
+
   it('flags unmapped and unclassified deployables', () => {
     expect(md).toContain('| console/admin | mfe | **unmapped** |');
     expect(md).toContain('| packages/ui | package | exempt (package) |');
@@ -141,7 +151,20 @@ describe('toJson', () => {
       testFiles: 5,
       unplaced: 5,
       overlappingPaths: 0,
+      unrecognisedLevels: 0,
     });
+  });
+
+  it('counts files with unrecognised levels in the denominator (S3)', () => {
+    const unrecognisedLevels = [
+      { file: 'apps/web/e2e/a.spec.ts', levels: ['smoke'] },
+    ];
+    const out = toJson({ ...map, unrecognisedLevels }) as {
+      denominator: Record<string, number>;
+      unrecognisedLevels: unknown;
+    };
+    expect(out.denominator.unrecognisedLevels).toBe(1);
+    expect(out.unrecognisedLevels).toEqual(unrecognisedLevels);
   });
 
   it('counts ignored deployables apart from unmapped ones (I5)', () => {

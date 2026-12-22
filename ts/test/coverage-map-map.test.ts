@@ -181,4 +181,23 @@ describe('buildMap', () => {
     ]);
     expect(buildMap(inputs()).overlaps).toEqual([]);
   });
+
+  it('lists unrecognised levels of a file placed at its known ones (S3)', () => {
+    const file = 'apps/web/e2e/login.spec.ts';
+    const result = (level: string) => ({
+      file,
+      title: level,
+      features: ['login'],
+      level,
+    });
+    const m = buildMap({
+      ...inputs(),
+      results: [result('e2e'), result('smoke')],
+    });
+    expect(m.placements.find((p) => p.file === file)?.depths).toEqual([
+      'ui_e2e',
+    ]);
+    expect(m.unrecognisedLevels).toEqual([{ file, levels: ['smoke'] }]);
+    expect(buildMap(inputs()).unrecognisedLevels).toEqual([]);
+  });
 });

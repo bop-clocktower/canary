@@ -46,6 +46,12 @@ export interface PathOverlap {
   journeys: string[];
 }
 
+/** A placed file whose suite also named levels no alias maps (S3). */
+export interface UnrecognisedLevels {
+  file: string;
+  levels: string[];
+}
+
 export interface CoverageMap {
   gitignore: boolean;
   files: number;
@@ -58,6 +64,7 @@ export interface CoverageMap {
   placements: Placement[];
   unplaced: Unplaced[];
   overlaps: PathOverlap[];
+  unrecognisedLevels: UnrecognisedLevels[];
   suggestions: Suggestion[];
 }
 
@@ -117,6 +124,11 @@ export function buildMap(inp: MapInputs): CoverageMap {
     overlaps: placements
       .filter((p) => p.overlappingPaths === true)
       .map((p) => ({ file: p.file, journeys: p.journeys })),
+    unrecognisedLevels: placements.flatMap((p) =>
+      p.unknownLevels === undefined
+        ? []
+        : [{ file: p.file, levels: p.unknownLevels }],
+    ),
     suggestions: suggestTemplates(deployables, inp.templates, inp.extended),
   };
 }

@@ -4,8 +4,9 @@
  * listing the deployable it sits in. Overlapping journey `paths` credit
  * the file to every matching journey and mark the placement, so the report
  * can show the overlap (S1, option A). Nothing vanishes: a file with no
- * journey, no depth or a suite level no alias knows is `unplaced`, with
- * the reason. Two journeys sharing
+ * journey, no depth or only suite levels no alias knows is `unplaced`,
+ * with the reason; unknown levels beside known ones are kept on the
+ * placement (S3). Two journeys sharing
  * a deployable make a file `ambiguous-deployable`, never coverage for both.
  */
 import { normalizeLevel, type DepthEvidence } from './depth.js';
@@ -39,9 +40,10 @@ export function placeFile(
   const pick = pickJourneys(file, results, ctx);
   if ('reason' in pick) return { file, reason: pick.reason };
   const unknown = unknownLevels(results);
-  if (unknown.length > 0)
+  const known = suiteDepths(results);
+  if (unknown.length > 0 && known === null)
     return { file, reason: 'unknown-level', level: unknown.join(', ') };
-  const depths = suiteDepths(results) ?? evidence.depths;
+  const depths = known ?? evidence.depths;
   if (depths.length === 0) return { file, reason: 'no-depth' };
   const placed: Placement = {
     file,
@@ -50,6 +52,7 @@ export function placeFile(
     tags: evidence.tags,
   };
   if (pick.overlap) placed.overlappingPaths = true;
+  if (unknown.length > 0) placed.unknownLevels = unknown;
   return placed;
 }
 
@@ -64,8 +67,9 @@ function suiteDepths(results: readonly RunResult[]): Depth[] | null {
 
 /**
  * Levels the suite stated that no alias maps, once each, in order. A file
- * with one is unplaced rather than placed by the runner or by its other
- * levels: the suite said something the map cannot read, and that is shown.
+ * with known levels too is placed at the known ones and keeps these for the
+ * report; one whose stated levels are all unknown is unplaced, never placed
+ * by its runner, since the suite said something the map cannot read (S3).
  */
 function unknownLevels(results: readonly RunResult[]): string[] {
   const out = new Set<string>();

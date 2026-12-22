@@ -24,6 +24,8 @@ export interface Denominator {
   testFiles: number;
   unplaced: number;
   overlappingPaths: number;
+  /** Placed files whose suite also named levels no alias maps (S3). */
+  unrecognisedLevels: number;
 }
 
 const live = (m: CoverageMap): JourneyRow[] =>
@@ -50,6 +52,7 @@ export function denominator(m: CoverageMap): Denominator {
     testFiles: m.testFiles,
     unplaced: m.unplaced.length,
     overlappingPaths: m.overlaps.length,
+    unrecognisedLevels: m.unrecognisedLevels.length,
   };
 }
 
@@ -85,6 +88,7 @@ export function toJson(m: CoverageMap): Record<string, unknown> {
     finderFailures: m.finderFailures,
     unplaced: m.unplaced,
     overlaps: m.overlaps,
+    unrecognisedLevels: m.unrecognisedLevels,
     suggestions: m.suggestions,
   };
 }
@@ -163,6 +167,15 @@ function journeysSection(m: CoverageMap): string {
     lines.push(
       '',
       `Overlapping paths (${m.overlaps.length}): ${list}. The paths of more than one journey match these files, so each counts for every one of them.`,
+    );
+  }
+  if (m.unrecognisedLevels.length > 0) {
+    const list = m.unrecognisedLevels
+      .map((u) => `${u.file} (${u.levels.join(', ')})`)
+      .join('; ');
+    lines.push(
+      '',
+      `Unrecognised levels (${m.unrecognisedLevels.length}): ${list}. These files are placed at their recognised levels only; no alias maps the levels shown.`,
     );
   }
   return lines.join('\n');

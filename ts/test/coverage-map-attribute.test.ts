@@ -111,8 +111,24 @@ describe('placeFile (criterion 4)', () => {
     });
   });
 
-  it('lists every unknown level once, even beside a known one (S3)', () => {
+  it('places a file at its known levels and records each unknown one once (S3)', () => {
     const rs = ['smoke', 'e2e', 'System', 'smoke'].map((level) => ({
+      file: 'apps/web/a.spec.ts',
+      title: level,
+      features: ['login'],
+      level,
+    }));
+    expect(placeFile(rs[0]!.file, UNIT, ctx([j('login')], rs))).toEqual({
+      file: 'apps/web/a.spec.ts',
+      journeys: ['login'],
+      depths: ['ui_e2e'],
+      tags: [],
+      unknownLevels: ['smoke', 'System'],
+    });
+  });
+
+  it('stays unplaced (unknown-level) when every stated level is unknown (S3)', () => {
+    const rs = ['smoke', 'System'].map((level) => ({
       file: 'apps/web/a.spec.ts',
       title: level,
       features: ['login'],

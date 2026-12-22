@@ -89,6 +89,11 @@ export interface Placement {
   tags: string[];
   /** Set when more than one journey's `paths` matched (each is credited). */
   overlappingPaths?: true;
+  /**
+   * Suite levels no alias maps, on a file placed at its other (known)
+   * levels. Shown and counted, never dropped (S3).
+   */
+  unknownLevels?: string[];
 }
 
 export type UnplacedReason =
@@ -102,7 +107,10 @@ export interface Unplaced {
   file: string;
   reason: UnplacedReason;
   title?: string;
-  /** The unrecognised suite level(s), comma-joined, for `unknown-level`. */
+  /**
+   * The unrecognised suite level(s), comma-joined, for `unknown-level`: a
+   * file whose stated levels are all unknown.
+   */
   level?: string;
 }
 
