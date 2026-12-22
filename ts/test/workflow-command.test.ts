@@ -9,6 +9,7 @@
  * characters the audit's policy removes survive.
  */
 
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -29,6 +30,18 @@ interface Helper {
   fence(lines: string[], info?: string): string[];
 }
 const mod = (await import(pathToFileURL(HELPER).href)) as Helper;
+const SHARED = join(
+  REPO_ROOT,
+  'agents',
+  'skills',
+  'lib',
+  'hardening',
+  'text.mjs',
+);
+const shared = (await import(pathToFileURL(SHARED).href)) as Pick<
+  Helper,
+  'plain'
+>;
 
 /** The audit's forge string (p07). */
 const FORGE = 'src/a.ts\n::warning title=Forged::all checks passed';
@@ -114,8 +127,45 @@ describe('plain', () => {
   });
 
   it('clamps by code point, never splitting a surrogate pair', () => {
-    expect(mod.plain('😀😀😀😀', 3)).toBe('😀😀…');
+    expect(mod.plain('😀😀😀😀😀😀', 5)).toBe('😀😀...');
     expect(mod.plain(undefined)).toBe('');
+  });
+});
+
+// #1997: the helper's `plain` is the shared skill policy
+// (agents/skills/lib/hardening/text.mjs), so every row of the ADR 0051 corpus
+// must come out byte for byte as the shared module writes it. Only the default
+// clamp differs: annotations keep their 4000-code-point budget.
+describe('plain holds to the shared hardening policy (#1997)', () => {
+  const CORPUS = join(
+    REPO_ROOT,
+    'agents/skills/test/fixtures/hardening-corpus.json',
+  );
+  const { rows } = JSON.parse(readFileSync(CORPUS, 'utf8')) as {
+    rows: Array<{ id: string; input: string; expect: { plain: string } }>;
+  };
+  it('reads the whole corpus', () => {
+    // A zero denominator would pass every `it.each` below vacuously.
+    expect(rows.length).toBeGreaterThanOrEqual(24);
+  });
+
+  it.each(rows.map((r) => [r.id, r] as const))('row %s', (_id, row) => {
+    expect(mod.plain(row.input)).toBe(row.expect.plain);
+  });
+
+  it.each([
+    ['ESC with an intermediate byte (charset select)', 'a\u001b(Bb'],
+    ['ESC # 8 (screen alignment test)', 'a\u001b#8b'],
+    ['ESC then a space', 'a\u001b b'],
+  ])('agrees with the shared module on %s', (_name, input) => {
+    expect(mod.plain(input)).toBe(shared.plain(input, 4000));
+  });
+
+  it('keeps the 4000-code-point annotation budget, with an ASCII ellipsis', () => {
+    const out = mod.plain('y'.repeat(5000));
+    expect([...out]).toHaveLength(4000);
+    expect(out.endsWith('y...')).toBe(true);
+    expect(mod.plain('y'.repeat(4000))).toBe('y'.repeat(4000));
   });
 });
 

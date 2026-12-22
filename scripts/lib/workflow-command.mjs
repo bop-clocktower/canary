@@ -12,23 +12,19 @@
 // which flattens the text with `plain` and then applies the runner's own
 // escaping. `ts/test/workflow-command-guard.test.ts` fails CI on a raw sink.
 //
-// `plain` is LOCAL until #1906 lands its shared module in agents/skills/lib/,
-// and implements the "Recommended character policy" in
-// docs/changes/audit-output-sinks/report.md. #1997 tracks switching
-// this copy to an import of the shared one, so the two cannot drift.
+// `plain` is the shared character policy, agents/skills/lib/hardening/text.mjs
+// (ADR 0051, #1906), imported rather than copied so a class added there
+// reaches the CI annotations too (#1997). Only the default clamp is local:
+// annotations keep a 4000-code-point budget instead of the skills' 200.
+// `scripts/` may import skills-lib: it is not an arch layer, skills-lib
+// imports nothing, and every job that runs these scripts has the full tree
+// checked out (scripts/lib/demo-shop.mjs already imports skills-lib).
 //
 // CLI, for workflow shell steps that have no other safe way to do it:
 //   node scripts/lib/workflow-command.mjs <cmd> [key=value ...] [-- message]
 
+import { plain as sharedPlain } from '../../agents/skills/lib/hardening/text.mjs';
 import { isMain } from './is-main.mjs';
-
-/** CSI and OSC in ESC and C1 form, then any other two-byte ESC sequence. */
-const ANSI =
-  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -/]*[0-~]/gu;
-/** C0, DEL, C1 and the two Unicode line/paragraph separators. */
-const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
-/** Bidi, zero-width, BOM, soft hyphen, tags. U+180E moved out of Cf in 6.3. */
-const INVISIBLE = /[\p{Cf}\u180e]/gu;
 
 const COMMANDS = new Set([
   'error',
@@ -44,22 +40,15 @@ const PROPERTY_KEY = /^[a-z][A-Za-z]*$/;
 const MAX = 4000;
 
 /**
- * Repository text made safe for one log or annotation line: ANSI stripped,
- * every control replaced with a space, invisible format characters deleted,
+ * Repository text made safe for one log or annotation line, by the shared
+ * policy: ANSI stripped, controls spaced, format characters deleted,
  * whitespace collapsed, trimmed and clamped by code point.
  *
  * @param {unknown} text
- * @param {number} [max] code points kept, `…` included
+ * @param {number} [max] code points kept, the `...` included
  */
 export function plain(text, max = MAX) {
-  const flat = String(text ?? '')
-    .replace(ANSI, '')
-    .replace(CONTROL, ' ')
-    .replace(INVISIBLE, '')
-    .replace(/\s+/gu, ' ')
-    .trim();
-  const points = [...flat];
-  return points.length > max ? `${points.slice(0, max - 1).join('')}…` : flat;
+  return sharedPlain(text, max);
 }
 
 const escapeData = (s) =>

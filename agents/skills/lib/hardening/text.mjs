@@ -23,6 +23,10 @@
 // inserts is ever stripped, and no breaker depends on an input U+200B.
 //
 // Source stays ASCII: every special character is written as an escape.
+//
+// The repo scripts' CI annotations use this `plain` too, through
+// scripts/lib/workflow-command.mjs (#1997), so a change here also changes
+// what reaches the GitHub Checks UI.
 
 /** Default clamp, in code points. A skill passes its own as `max`. */
 export const MAX_TEXT = 200;
