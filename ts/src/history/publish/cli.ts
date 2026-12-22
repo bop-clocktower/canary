@@ -97,9 +97,14 @@ async function pushCmd(
     if (line) records.push(JSON.parse(line) as Record<string, unknown>);
   }
 
+  // #1940: zero runs pushes nothing on every path, so abstain (exit 3).
   if (records.length === 0) {
-    deps.out(pc.yellow('No runs found in history file.'));
-    throw new CliExitError(0);
+    const gate = gateOutcome({ checked: 0, findings: [] }, 'gate');
+    deps.out(
+      `${gate.summaryLine} Nothing was pushed: ${historyFile} holds 0 runs. ` +
+        `Record one first with \`canary history record <results_file>\`.`,
+    );
+    throw new CliExitError(gate.exitCode);
   }
 
   const latest = { ...records[records.length - 1]! };

@@ -47,8 +47,9 @@ function casesFile(label: string, accept: Record<string, string> = {}): string {
   return file;
 }
 
-function run(argv: string[]): { code: number; stdout: string } {
+function run(argv: string[]): { code: number; stdout: string; stderr: string } {
   const out: string[] = [];
+  const err: string[] = [];
   vi.spyOn(process.stdout, 'write').mockImplementation((chunk: any) => {
     out.push(String(chunk));
     return true;
@@ -56,10 +57,25 @@ function run(argv: string[]): { code: number; stdout: string } {
   vi.spyOn(console, 'log').mockImplementation(
     (...a: unknown[]) => void out.push(a.join(' ')),
   );
+  vi.spyOn(console, 'error').mockImplementation(
+    (...a: unknown[]) => void err.push(a.join(' ')),
+  );
   const code = main(argv);
   vi.restoreAllMocks();
-  return { code, stdout: out.join('') };
+  return { code, stdout: out.join(''), stderr: err.join('\n') };
 }
+
+/** A cases file holding exactly `body` (no defaults filled in). */
+function rawCasesFile(body: Record<string, unknown>): string {
+  const file = path.join(tmp(), 'cases.json');
+  fs.writeFileSync(file, JSON.stringify(body));
+  return file;
+}
+
+const AGREEING = {
+  baseline: ['node', '-e', 'process.stdout.write("same")'],
+  candidate: ['node', '-e', 'process.stdout.write("same")'],
+};
 
 describe('accept map', () => {
   it('reports a genuinely diverging case as DIVERGE', () => {
@@ -95,5 +111,48 @@ describe('exit contract', () => {
     // of this file could have been written before.
     const r = run(['--cases', casesFile('plain-case')]);
     expect(typeof r.code).toBe('number');
+  });
+});
+
+describe('zero denominator (#1936)', () => {
+  it('abstains with exit 3 on an empty cases list', () => {
+    // The bug: zero cases compared printed a zero-count summary and exited 0,
+    // so a parity gate that checked nothing reported a pass (ADR 0009).
+    const r = run(['--cases', rawCasesFile({ ...AGREEING, cases: [] })]);
+    expect(r.code).toBe(3);
+    expect(r.stdout).toContain('ABSTAINED');
+    expect(r.stdout).toContain('0 cases');
+    expect(r.stdout).toContain('this is not a pass');
+    expect(r.stdout).not.toContain('0 ok, 0 accepted, 0 DIVERGE');
+  });
+
+  it('is a usage error, not a stack trace, when `cases` is missing', () => {
+    const file = rawCasesFile({ ...AGREEING });
+    const r = run(['--cases', file]);
+    expect(r.code).toBe(2);
+    expect(r.stderr.split('\n')).toHaveLength(1);
+    expect(r.stderr).toContain('canary-shadow: error:');
+    expect(r.stderr).toContain(file);
+    expect(r.stderr).toContain('"cases"');
+    expect(r.stderr).not.toMatch(/TypeError|\n\s+at /);
+  });
+
+  it.each([
+    ['an object', {}],
+    ['a string', 'nope'],
+    ['null', null],
+  ])('is a usage error when `cases` is %s', (_kind, cases) => {
+    const r = run(['--cases', rawCasesFile({ ...AGREEING, cases })]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('"cases" must be an array');
+  });
+
+  it('control: one agreeing case still passes with exit 0', () => {
+    const body = { ...AGREEING, cases: [{ label: 'one', argv: [] }] };
+    const r = run(['--cases', rawCasesFile(body)]);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('1 ok, 0 accepted, 0 DIVERGE (1 cases)');
+    expect(r.stdout).not.toContain('ABSTAINED');
+    expect(r.stderr).toBe('');
   });
 });
