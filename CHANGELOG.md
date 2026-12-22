@@ -14,6 +14,30 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Fixed
+
+- **canary-hawk-dove flattens bidi controls in printed values (#1818).** A
+  ledger value, gate field or file name holding U+061C, U+200E, U+200F,
+  U+202A–U+202E or U+2066–U+2069 could visually reorder a Markdown row or
+  terminal line (Trojan Source). `escape.mjs` now turns each into a space, as
+  the other skills' escaping helpers already do for all but U+061C.
+- **canary-unquarantine refusals can no longer drive the operator's terminal
+  (#1549, CWE-150).** A refusal such as "trial manifest ledger … is not the
+  ledger this verdict was told to trust" quotes the trial manifest, which lives
+  in the PR body and so is controlled by anyone who can edit the PR. The quoted
+  text reached stderr raw, so an ESC/CSI or OSC 8 sequence in it could clear the
+  screen, recolour output or plant a hidden hyperlink. Every error line the CLI
+  prints, including an echoed unknown command, now has control and line-breaking
+  characters flattened to spaces and invisible or reordering characters dropped.
+  The words of the message are kept.
+- **canary-katana no longer assumes `main` is the mainline (#1858).** Its diff
+  base now comes from `BASE_REF`, then `GITHUB_BASE_REF`, then the remote's
+  default branch (`origin/HEAD`), before the old built-in list. A repo that
+  integrates on `develop` gets the right base in PR CI with no setup, and
+  locally with `BASE_REF=develop`, instead of editing its vendored copy. A
+  `BASE_REF` that does not resolve is an error, not a silent fall-back to
+  `main`.
+
 ## [10.2.0] - 2026-12-21
 
 ### Added

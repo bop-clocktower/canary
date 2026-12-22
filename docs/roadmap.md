@@ -4,7 +4,7 @@ version: 1
 created: 2026-05-11
 updated: 2026-08-02
 last_synced: 2026-06-29
-last_manual_edit: 2026-12-07T22:15:09.117Z
+last_manual_edit: 2026-12-22T00:58:16.384Z
 ---
 
 # Roadmap
@@ -40,7 +40,7 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 - **Summary:** Issue #1857. Answer "N of M journeys covered at every depth": journeys × six depths (unit, api, ui_e2e, manual | perf, a11y, one vocabulary shared with test catalogs and dashboards), coverage not health, deployable and endpoint completeness (overlay finders for other runtimes), overlay journey templates, a static PR ratchet that blocks silent baseline lowering, and gap hand-off to harness:test-fleet. Spec approved 2026-12-21. Six phases; absorbs #1857.
 - **Blockers:** —
 - **Plan:** —
-- **Priority:** P2
+- **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1857
 
 ### Mutation-testing signal via Stryker
@@ -1230,6 +1230,106 @@ last_manual_edit: 2026-12-07T22:15:09.117Z
 - **Assignee:** —
 - **Priority:** P2
 - **External-ID:** github:bop-clocktower/canary#1836
+
+### critical-areas: generated map never reaches katana's 0.7 alarm line
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** canary critical-areas writes a map where no area reaches katana's risk_score >= 0.7 alarm line (max 0.55 on a large consumer repo), so removing an area's last test is never CRITICAL and katana silently abstains; calibrate scores, exclude generated files, keep pinned entries, or warn when 0 areas clear the line. Overlaps item 5 of #1564.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P1
+- **External-ID:** github:bop-clocktower/canary#1867
+
+### ingest reporter: warn on unknown_features / unknown_level from the TestTracker push
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** The TestTracker ingest reporter reads only collected_count from the POST /runs response and drops unknown_features and unknown_level, so a mistyped feature slug or level is lost while the run logs as a clean ingest; log a warn naming them (matching the collected_count mismatch message), with an optional strict mode that fails the push.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1861
+
+### history record: store test tags from Playwright JSON reports
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** canary history record writes tags: [] for every test even when the Playwright JSON report lists tags (G3 of closed #1125 never landed), so canary-starling's QA-site tag groups stay empty for recorded runs; store tags and redact free-text `reason:` tags on write as the ingest reporter does. ts/src/history is at its size ceiling, so this needs a paydown or a seam outside it.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1874
+
+### site-kit: side-effect-free entry for SPA hosts
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** canary-site.js calls define() and loadFeed() on import and panel.js keeps one feed per document in a module global, so in a single-page app that switches scopes a remounted panel can show the previous scope's data; add an entry with no import side effects where the host sets each panel's feed and a panel never falls back to a page-wide feed. Part of #1151 phase 4 (canary-vixen).
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1901
+
+### canary-katana: resolve the diff base without assuming main
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** katana's resolveBase always prefers origin/main, so a repo integrating on another branch (develop -> uat -> main) re-reports deletions already merged to its integration branch; honour BASE_REF, GITHUB_BASE_REF and origin/HEAD before the built-in list, with no new mainline hardcoded. Open PR #1860 addresses it.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P2
+- **External-ID:** github:bop-clocktower/canary#1858
+
+### npm: export the site kit and feed validator
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** npm/package.json exports only reporter, vitest-sequencer, project-shapes and case-review, so the site kit and the feed validator are reachable only by a deep path; add typed exports for ./site-kit, ./site-kit/tokens.css and ./contracts so a bundled Vite app (TestTracker) can import them under script-src 'self'. Depends on the #1151 cross-record rules that block release.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1900
+
+### contract: let a re-emitting producer say unknown
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** The run contract requires run.finished_at and results[].duration_ms, so a store that re-emits runs with those fields unknown (TestTracker stores both as nullable) must invent a value or drop the run; allow null for both with readers rendering a dash, document how a re-emitting store fills producer, and cover it with a fixture.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1903
+
+### site-kit: print stylesheet and per-panel export
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** The site kit has no @media print rule and lists collapse to 10 rows, so a printout drops rows silently, and only case-review has a download; add a print stylesheet that shows every row and a per-panel CSV/JSON export so a panel can stand as a report.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1902
+
+### katana diff mode: record a unit moved into a quarantine folder
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** A git mv of an API collection or mobile flow into a quarantine folder records nothing in katana's diff mode because a pure rename has no hunks, so capture waits for --check --record; record such a rename whose content sniffs as a unit as a skipped row with unit set, in the same row shape. Follow-up to #1323.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1894
+
+### case-review page: keep the draft on edit, allow cancel, close two browser-test gaps
+
+- **Status:** backlog
+- **Spec:** —
+- **Summary:** On the case-review page, Edit on a written case replaces an unsaved draft without asking, an edit cannot be cancelled, and nothing shows the form is editing; also cover criterion 19 (duplicate-title note on blur) and keyboard use of the column select controls in the Chromium browser-e2e suite, which today only happy-dom tests. Follow-up from PR #1891 (#1884).
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1892
 
 ## Engine and Platform
 

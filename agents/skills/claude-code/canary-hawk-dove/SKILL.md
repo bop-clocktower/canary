@@ -109,8 +109,8 @@ explicit `label` overrides it, and the derived line stays in the ledger.
 - git is run through argv only, with validated revisions.
 - The ledger is only ever appended to. A malformed line is counted and left in
   place.
-- Every printed value is escaped. Controls and ANSI are stripped, Markdown is
-  escaped, autolinks are broken and lengths are clamped.
+- Every printed value is escaped. Controls (bidi included) and ANSI are
+  stripped, Markdown is escaped, autolinks are broken and lengths are clamped.
 - It is not a gate and never tunes anything. For the guardian's own derived
   precision, see `canary guardian precision`.
 
