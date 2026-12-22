@@ -3,9 +3,10 @@
  * anywhere in the tree is a deployable. Workspace config is never read.
  * A directory whose only markers are candidates no rule recognised is
  * `unclassified`, so an unknown framework is shown rather than dropped.
- * A directory only a `yieldsToEnclosing` rule classifies (a bare
- * package.json) is dropped inside a firmer deployable, so it cannot take
- * that deployable's files through `ownerOf` (N2).
+ * A directory only a `yieldsToEnclosing` rule classifies (a stub
+ * package.json: no bin, main or exports) is folded into a firmer enclosing
+ * deployable, so it cannot take that deployable's files through `ownerOf`
+ * (N2). Folded directories are returned, so the report counts them (T1).
  */
 import { parseJsonOrNull } from '../core/fs-glob.js';
 import { globToRegExp } from './glob.js';
@@ -14,6 +15,7 @@ import type { MarkerRule, MarkerTable } from './markers.js';
 import type {
   Deployable,
   DeployableKind,
+  Folded,
   ReadFile,
   Unclassified,
 } from './types.js';
@@ -21,6 +23,8 @@ import type {
 export interface Discovery {
   deployables: Deployable[];
   unclassified: Unclassified[];
+  /** Stub directories folded into an enclosing deployable (T1). */
+  folded: Folded[];
 }
 
 interface CompiledRule {
@@ -191,6 +195,8 @@ export function discover(
   return group(byDir);
 }
 
+const depthOf = (id: string): number => (id === '.' ? 0 : id.split('/').length);
+
 function group(byDir: ReadonlyMap<string, Hit[]>): Discovery {
   const deployables: Deployable[] = [];
   const unclassified: Unclassified[] = [];
@@ -205,21 +211,46 @@ function group(byDir: ReadonlyMap<string, Hit[]>): Discovery {
     else deployables.push({ id, kind, markers });
     if (kind !== null && best.every((h) => h.yields)) yielding.add(id);
   }
+  return { ...fold(deployables, yielding), unclassified };
+}
+
+/**
+ * Splits off each yielding deployable a firm one encloses. A yielding one
+ * no firm deployable encloses (a package under a root that is only a
+ * package) stays.
+ */
+function fold(
+  deployables: readonly Deployable[],
+  yielding: ReadonlySet<string>,
+): { deployables: Deployable[]; folded: Folded[] } {
   const firm = deployables.filter((d) => !yielding.has(d.id));
-  return {
-    deployables: deployables.filter(
-      (d) => !yielding.has(d.id) || !firm.some((f) => encloses(f.id, d.id)),
-    ),
-    unclassified,
-  };
+  const kept: Deployable[] = [];
+  const folded: Folded[] = [];
+  for (const d of deployables) {
+    const into = yielding.has(d.id) ? deepestEnclosing(d.id, firm) : null;
+    if (into === null) kept.push(d);
+    else folded.push({ id: d.id, into: into.id });
+  }
+  return { deployables: kept, folded };
+}
+
+/** The deepest deployable in `outer` strictly containing `id`, or null. */
+function deepestEnclosing(
+  id: string,
+  outer: readonly Deployable[],
+): Deployable | null {
+  let best: Deployable | null = null;
+  for (const o of outer) {
+    if (!encloses(o.id, id)) continue;
+    if (best === null || depthOf(o.id) > depthOf(best.id)) best = o;
+  }
+  return best;
 }
 
 /** True when directory `outer` strictly contains directory `inner`. */
 function encloses(outer: string, inner: string): boolean {
   return outer !== inner && (outer === '.' || inner.startsWith(`${outer}/`));
 }
-
-const depthOf = (id: string): number => (id === '.' ? 0 : id.split('/').length);
 
 /** The deepest deployable containing `file`; a nested one owns its files. */
 export function ownerOf(

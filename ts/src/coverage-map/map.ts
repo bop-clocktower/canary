@@ -22,6 +22,7 @@ import type {
   Depth,
   Endpoint,
   FinderFailure,
+  Folded,
   Journey,
   Placement,
   ReadFile,
@@ -88,6 +89,8 @@ export interface CoverageMap {
   testFiles: number;
   journeys: JourneyRow[];
   deployables: DeployableRow[];
+  /** Stub directories folded into an enclosing deployable (T1). */
+  folded: Folded[];
   unclassified: UnclassifiedRow[];
   endpoints: Endpoint[];
   finderFailures: FinderFailure[];
@@ -167,6 +170,7 @@ export function buildMap(inp: MapInputs): CoverageMap {
       exempt: d.kind === 'package',
       ignored: ignoredBy(d.id, inp.ignore),
     })),
+    folded: [...inp.discovery.folded],
     unclassified: unclassified.map((u) => ({
       ...u,
       ignored: ignoredBy(u.id, inp.ignore),

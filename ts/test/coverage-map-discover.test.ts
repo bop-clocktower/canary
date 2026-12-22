@@ -154,6 +154,27 @@ describe('marker discovery (criterion 3)', () => {
     expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
       ['apps/web', 'web'],
     ]);
+    expect(found.folded).toEqual([
+      { id: 'apps/web/e2e', into: 'apps/web' },
+      { id: 'apps/web/src/esm', into: 'apps/web' },
+      { id: 'apps/web/src/esm/deep', into: 'apps/web' },
+    ]);
+  });
+
+  it('keeps a library with main or exports under a firm root; folds only a stub (T1, probe p3)', () => {
+    const found = run({
+      Dockerfile: 'FROM node:22\nEXPOSE 3000\nCMD ["node", "s.js"]\n',
+      'package.json': '{"name": "acme", "private": true}',
+      'packages/lib/package.json': '{"name": "lib", "main": "index.js"}',
+      'packages/esm/package.json': '{"name": "esm", "exports": "./x.js"}',
+      'packages/stub/package.json': '{"type": "module"}',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['.', 'service'],
+      ['packages/esm', 'package'],
+      ['packages/lib', 'package'],
+    ]);
+    expect(found.folded).toEqual([{ id: 'packages/stub', into: '.' }]);
   });
 
   it('keeps a nested package.json with a stronger marker (N2)', () => {
@@ -193,6 +214,7 @@ describe('marker discovery (criterion 3)', () => {
     expect(run({ 'README.md': '', 'docs/a.md': '' })).toEqual({
       deployables: [],
       unclassified: [],
+      folded: [],
     });
   });
 

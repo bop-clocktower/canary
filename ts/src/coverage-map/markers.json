@@ -55,6 +55,8 @@
     {
       "kind": "package",
       "rules": [
+        { "file": "package.json", "jsonKeys": ["main"] },
+        { "file": "package.json", "jsonKeys": ["exports"] },
         { "file": "package.json", "yieldsToEnclosing": true },
         { "file": "pyproject.toml" },
         { "file": "go.mod" }

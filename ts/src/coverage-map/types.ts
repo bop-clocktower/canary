@@ -58,6 +58,17 @@ export interface Deployable {
   markers: string[];
 }
 
+/**
+ * A directory only a `yieldsToEnclosing` rule classified (a stub
+ * package.json) inside a firmer deployable: part of `into`, listed and
+ * counted so it never drops silently (T1).
+ */
+export interface Folded {
+  id: string;
+  /** The deepest enclosing deployable, which owns its files. */
+  into: string;
+}
+
 /** A directory whose only markers no kind rule recognised. */
 export interface Unclassified {
   id: string;

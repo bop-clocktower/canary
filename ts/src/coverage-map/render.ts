@@ -29,6 +29,11 @@ export interface Denominator {
   undeclaredJourneys: number;
   /** mapped + unmapped + exempt + ignoredDeployables (N7). */
   deployables: number;
+  /**
+   * Stub directories folded into an enclosing deployable, not counted in
+   * `deployables`: their files count for the one they are folded into (T1).
+   */
+  folded: number;
   mapped: number;
   unmapped: number;
   /** `package` deployables no ignore rule matched. */
@@ -120,6 +125,7 @@ export function denominator(
     excludedJourneys: m.journeys.length - counted.length,
     undeclaredJourneys: counted.filter((j) => j.undeclared).length,
     deployables: m.deployables.length,
+    folded: m.folded.length,
     mapped: mappedOf(m).length,
     unmapped: unmappedOf(m).length,
     exempt: exemptOf(m).length,
@@ -177,6 +183,7 @@ export function toJson(
       exempt: d.exempt,
       ignored: d.ignored,
     })),
+    folded: m.folded,
     unclassified: m.unclassified,
     skippedTracked: m.skippedTracked,
     endpoints: m.endpoints,
@@ -219,7 +226,7 @@ function header(m: CoverageMap, runs: RunCounts): string {
     '',
     `- Files listed: ${d.filesListed} (${skippedText(m, d.skippedTracked)})`,
     `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,
-    `- Deployables: ${d.deployables} (${d.mapped} mapped; ${d.unmapped} unmapped; ${d.exempt} exempt (package); ${d.ignoredDeployables} ignored)`,
+    `- Deployables: ${d.deployables} (${d.mapped} mapped; ${d.unmapped} unmapped; ${d.exempt} exempt (package); ${d.ignoredDeployables} ignored); folded into an enclosing deployable: ${d.folded}`,
     `- Unclassified directories: ${d.unclassified + d.ignoredUnclassified} (${d.unclassified} not ignored; ${d.ignoredUnclassified} ignored)`,
     `- Endpoints: ${d.endpoints} (reachability not graded at this level${failed})`,
     `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}; in ignored directories: ${d.ignoredTests}`,
@@ -340,6 +347,13 @@ function deployablesSection(m: CoverageMap): string {
     lines.push(
       '',
       `Ignored (${ignored.length}): ${ignored.join('; ')}. Listed by the manifest \`ignore\`; not counted as unmapped or unclassified.`,
+    );
+  }
+  if (m.folded.length > 0) {
+    const list = m.folded.map((f) => `${f.id} (into ${f.into})`).join('; ');
+    lines.push(
+      '',
+      `Folded into an enclosing deployable (${m.folded.length}): ${list}. A package.json with no bin, main or exports inside another deployable is part of it, so its files count there.`,
     );
   }
   const unclassified = unclassifiedOf(m);

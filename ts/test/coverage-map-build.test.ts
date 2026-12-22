@@ -227,4 +227,36 @@ describe('buildFromRoot on a git checkout', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it('keeps a library under a firm root its own deployable; its test does not credit the root journey (T1, probe p3)', () => {
+    const root = trackedRepo({
+      Dockerfile: 'FROM node:22\nEXPOSE 3000\nCMD ["node","server.js"]\n',
+      'package.json':
+        '{"name":"acme","private":true,"workspaces":["packages/*"]}',
+      'packages/lib/package.json': '{"name":"lib","main":"index.js"}',
+      'packages/lib/src/x.test.ts':
+        "import { test } from 'vitest';\ntest('x', () => {});",
+      '.canary/coverage.json': JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        journeys: [{ id: 'api', name: 'API', deployables: ['.'] }],
+      }),
+    });
+    try {
+      const r = buildFromRoot(root);
+      if (r.map === null) throw new Error(r.errors.join('\n'));
+      expect(r.map.deployables.map((d) => [d.id, d.kind, d.exempt])).toEqual([
+        ['.', 'service', false],
+        ['packages/lib', 'package', true],
+      ]);
+      expect(r.map.folded).toEqual([]);
+      expect(r.map.unplaced).toEqual([
+        { file: 'packages/lib/src/x.test.ts', reason: 'no-journey' },
+      ]);
+      expect(r.map.journeys.map((j) => [j.id, j.cells.unit.tests])).toEqual([
+        ['api', 0],
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

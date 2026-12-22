@@ -35,7 +35,7 @@ describe('renderMarkdown', () => {
         '',
         '- Files listed: 18 (0 tracked files skipped in dependency directories)',
         '- Journeys: 1 (1 undeclared; 0 excluded, not counted)',
-        '- Deployables: 5 (1 mapped; 2 unmapped; 2 exempt (package); 0 ignored)',
+        '- Deployables: 5 (1 mapped; 2 unmapped; 2 exempt (package); 0 ignored); folded into an enclosing deployable: 0',
         '- Unclassified directories: 1 (1 not ignored; 0 ignored)',
         '- Endpoints: 5 (reachability not graded at this level)',
         '- Test files: 5; unplaced: 5; in ignored directories: 0',
@@ -172,6 +172,23 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('counts and lists directories folded into an enclosing deployable (T1)', () => {
+    const out = renderMarkdown({
+      ...map,
+      folded: [
+        { id: 'apps/web/e2e', into: 'apps/web' },
+        { id: 'apps/web/src/esm', into: 'apps/web' },
+      ],
+    });
+    expect(out).toContain(
+      '- Deployables: 5 (1 mapped; 2 unmapped; 2 exempt (package); 0 ignored); folded into an enclosing deployable: 2',
+    );
+    expect(out).toContain(
+      'Folded into an enclosing deployable (2): apps/web/e2e (into apps/web); apps/web/src/esm (into apps/web). A package.json with no bin, main or exports inside another deployable is part of it, so its files count there.',
+    );
+    expect(md).not.toContain('Folded into an enclosing deployable (');
+  });
+
   it('counts the tracked files skipped by dependency directory (N1, N9)', () => {
     const out = renderMarkdown({
       ...map,
@@ -259,6 +276,7 @@ describe('toJson', () => {
       filesListed: 18,
       skippedTracked: 0,
       deployables: 5,
+      folded: 0,
       mapped: 1,
       unmapped: 2,
       exempt: 2,
@@ -278,6 +296,7 @@ describe('toJson', () => {
       runsRead: 1,
       resultsRead: 2,
     });
+    expect(json.folded).toEqual([]);
     expect(json.skippedTracked).toEqual([]);
     expect(json.ignoredTests).toEqual([]);
     expect(json.pathMatches).toEqual([]);
@@ -295,6 +314,17 @@ describe('toJson', () => {
     expect(out.denominator.ignoredTests).toBe(1);
     expect(out.denominator.manifestGlobs).toBe(2);
     expect(out.denominator.unmatchedGlobs).toBe(2);
+  });
+
+  it('counts and lists folded directories (T1)', () => {
+    const folded = [{ id: 'packages/stub', into: '.' }];
+    const out = toJson({ ...map, folded }) as {
+      denominator: Record<string, number>;
+      folded: unknown;
+    };
+    expect(out.denominator.folded).toBe(1);
+    expect(out.denominator.deployables).toBe(5);
+    expect(out.folded).toEqual(folded);
   });
 
   it('counts files with unrecognised levels in the denominator (S3)', () => {

@@ -31,9 +31,12 @@ export interface MarkerRule {
   owner?: 'nearest-package';
   /**
    * A directory this rule alone classifies is no deployable when an
-   * enclosing directory is one classified by a non-yielding rule. A bare
+   * enclosing directory is one classified by a non-yielding rule. A stub
    * `package.json` under an app (a Playwright folder, a `{"type":"module"}`
-   * stub) is part of the app, so it must not take the app's tests (N2).
+   * file) is part of the app, so it must not take the app's tests (N2). A
+   * library (`main` or `exports`) matches a non-yielding rule of the same
+   * kind as well, so it stays its own deployable even under a firm root
+   * (T1). The folded directory is listed, never dropped.
    */
   yieldsToEnclosing?: boolean;
 }

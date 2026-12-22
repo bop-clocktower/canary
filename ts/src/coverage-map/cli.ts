@@ -66,6 +66,7 @@ const NOTHING_READ: Denominator = {
   excludedJourneys: 0,
   undeclaredJourneys: 0,
   deployables: 0,
+  folded: 0,
   mapped: 0,
   unmapped: 0,
   exempt: 0,
