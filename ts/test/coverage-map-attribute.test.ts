@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+
+import { placeFile, type PlaceContext } from '../src/coverage-map/attribute.js';
+import type { RunResult } from '../src/coverage-map/runs.js';
+import type { Journey } from '../src/coverage-map/types.js';
+
+function j(id: string, over: Partial<Journey> = {}): Journey {
+  return {
+    id,
+    name: id,
+    ui: true,
+    deployables: [],
+    paths: [],
+    sources: ['manifest'],
+    template: null,
+    undeclared: false,
+    excluded: null,
+    ...over,
+  };
+}
+
+function ctx(journeys: Journey[], results: RunResult[] = []): PlaceContext {
+  const byFile = new Map<string, RunResult[]>();
+  for (const r of results)
+    byFile.set(r.file, [...(byFile.get(r.file) ?? []), r]);
+  return {
+    journeys,
+    deployables: [
+      { id: 'apps/web', kind: 'web', markers: [] },
+      { id: 'console/admin', kind: 'mfe', markers: [] },
+    ],
+    results: byFile,
+  };
+}
+
+const UNIT = { depths: ['unit' as const], tags: [] };
+const NONE = { depths: [], tags: [] };
+
+describe('placeFile (criterion 4)', () => {
+  it('is unplaced (no-journey) when nothing names a journey', () => {
+    expect(placeFile('apps/web/a.test.ts', UNIT, ctx([]))).toEqual({
+      file: 'apps/web/a.test.ts',
+      reason: 'no-journey',
+    });
+  });
+
+  it('is unplaced (no-depth) when it has a journey but no depth', () => {
+    expect(
+      placeFile(
+        'apps/web/a.test.ts',
+        NONE,
+        ctx([j('login', { paths: ['apps/web/**'] })]),
+      ),
+    ).toEqual({
+      file: 'apps/web/a.test.ts',
+      reason: 'no-depth',
+    });
+  });
+
+  it('treats features: [] as the suite saying "no journey"', () => {
+    const r = {
+      file: 'apps/web/a.test.ts',
+      title: 't',
+      features: [],
+      level: null,
+    };
+    expect(
+      placeFile(
+        r.file,
+        UNIT,
+        ctx([j('login', { paths: ['apps/web/**'] })], [r]),
+      ),
+    ).toEqual({
+      file: r.file,
+      reason: 'no-journey',
+    });
+  });
+
+  it('lets suite features win over paths, and a suite level win over the runner', () => {
+    const r = {
+      file: 'apps/web/a.test.ts',
+      title: 't',
+      features: ['checkout'],
+      level: 'integration',
+    };
+    expect(
+      placeFile(
+        r.file,
+        UNIT,
+        ctx([j('login', { paths: ['apps/web/**'] })], [r]),
+      ),
+    ).toEqual({
+      file: r.file,
+      journeys: ['checkout'],
+      depths: ['api'],
+      tags: [],
+    });
+  });
+
+  it('uses journey paths, then the one journey listing the deployable', () => {
+    const c = ctx([
+      j('login', { paths: ['apps/web/e2e/**'] }),
+      j('lookup', { deployables: ['console/admin'] }),
+    ]);
+    expect(placeFile('apps/web/e2e/a.spec.ts', UNIT, c)).toMatchObject({
+      journeys: ['login'],
+    });
+    expect(placeFile('console/admin/x.test.js', UNIT, c)).toMatchObject({
+      journeys: ['lookup'],
+    });
+  });
+
+  it('is unplaced (ambiguous-deployable) when two journeys list its deployable', () => {
+    const c = ctx([
+      j('lookup', { deployables: ['console/admin'] }),
+      j('adjust', { deployables: ['console/admin'] }),
+    ]);
+    expect(placeFile('console/admin/x.test.js', UNIT, c)).toEqual({
+      file: 'console/admin/x.test.js',
+      reason: 'ambiguous-deployable',
+    });
+  });
+
+  it('ignores excluded journeys when matching paths and deployables', () => {
+    const gone = { reason: 'r', issue: 'i' };
+    const c = ctx([j('login', { paths: ['apps/web/**'], excluded: gone })]);
+    expect(placeFile('apps/web/a.test.ts', UNIT, c)).toEqual({
+      file: 'apps/web/a.test.ts',
+      reason: 'no-journey',
+    });
+  });
+});
