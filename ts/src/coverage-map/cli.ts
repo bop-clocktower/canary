@@ -4,6 +4,10 @@
  * `check` and `gaps` arrive in P3 and P5. Tier-0: no model, no network,
  * no secrets.
  *
+ * Paths: an absolute path is always used as-is. A relative `--root` and
+ * `--runs` resolve against the working directory; a relative `--config`
+ * and a manifest's `journeys.from` resolve against `--root`.
+ *
  * Exit codes:
  *   - 0: the map was printed.
  *   - 2: the manifest, a template or a `--runs` file is invalid, or the
@@ -85,11 +89,11 @@ export function buildCoverageMapCommand(deps: Deps): Command {
     .option('--root <dir>', 'Repository root (default: current directory).')
     .option(
       '--config <path>',
-      'Manifest path relative to --root (default: .canary/coverage.json).',
+      'Manifest path, relative to --root unless absolute (default: .canary/coverage.json).',
     )
     .option(
       '--runs <files...>',
-      'canary.run/1 files whose results name features and levels.',
+      'canary.run/1 files whose results name features and levels, relative to the working directory unless absolute.',
     )
     .option('--json', `Print ${PREVIEW_SCHEMA} JSON instead of Markdown.`)
     .exitOverride(normalizeUsageExit)

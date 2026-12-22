@@ -20,7 +20,7 @@ import { loadTemplates, resolveExtends } from './templates.js';
 import { listTreeFiles, type GitRunner } from './tree.js';
 
 export interface BuildOptions {
-  /** Manifest path relative to the root. */
+  /** Manifest path: relative to the root, or absolute. */
   config?: string;
   /** canary.run/1 files, absolute or relative to the root. */
   runs?: readonly string[];
