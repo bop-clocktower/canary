@@ -21,11 +21,11 @@
  *   5. a commit class is silently exempt from the scan   exit 1   covered by
  *      the merge-commit and trailer tests
  *
- * (2) has no direct test. It returns the same `unresolved` shape as (1), so
- * its *reporting* is covered; what is untested is the decision itself, which
- * needs a non-overridden scan root and would therefore scan this repository.
- * The fixture-root case is pinned instead, by the ambient-GITHUB_BASE_REF
- * test at the bottom.
+ * (2) needs a non-overridden scan root. The desk/CI case near the bottom gets
+ * one without scanning this repository, by running a copy of the gate
+ * installed in a fixture (`installedGate`); its CI half is (2). The
+ * fixture-root shape, where no range is a skip, is pinned by the
+ * ambient-GITHUB_BASE_REF test.
  *
  * The four that exit 1 all print an abstention rather than the word "clean".
  * Only a local run with no denylist exits 0, and it says "skipped".
@@ -36,7 +36,13 @@
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,6 +152,27 @@ function fixtureHistory(idents: string[]): Fixture {
   });
 
   return { root, base, range: `${base}..HEAD`, shas, git };
+}
+
+/**
+ * Install a copy of the gate into a fixture repo, committed at its real path,
+ * and return the copy's path. The gate takes its default scan root from its own
+ * location, so the copy scans the fixture with the root NOT overridden. That is
+ * the production branch, at fixture cost.
+ *
+ * Only the gate and the one module it imports are copied. If the gate gains
+ * another import, the copy fails with ERR_MODULE_NOT_FOUND. That is a loud red,
+ * never a silent green.
+ */
+function installedGate(f: Fixture): string {
+  for (const rel of ['check_removed_symbols.mjs', 'lib/authorship-scan.mjs']) {
+    const dest = join(f.root, 'scripts', rel);
+    mkdirSync(dirname(dest), { recursive: true });
+    copyFileSync(join(REPO_ROOT, 'scripts', rel), dest);
+  }
+  f.git('add', '-A');
+  commitAs(f.git, CLEAN_IDENT, 'install the gate');
+  return join(f.root, 'scripts', 'check_removed_symbols.mjs');
 }
 
 interface GateRun {
@@ -508,35 +535,43 @@ describe('leak gate: commit authorship', () => {
     // commit for exactly the people the gate is for. On CI the same shape is a
     // real abstention (the gate could not work out what to read); at the desk
     // there is simply nothing to scan yet, and the hook's job is the file scan.
-    const { root } = fixtureHistory([CLEAN_IDENT]);
+    //
+    // The decision needs a NON-overridden scan root, so it runs a copy of the
+    // gate installed into a fixture repo, not the gate in this repository
+    // (#2021). Run in place, each spawn file-scanned all ~2.6k tracked files of
+    // this repo, plus the maintainer's private denylist from the main checkout,
+    // which CI never has. That came to 5.6s alone, and to 29.3-30.3s against
+    // the 30s testTimeout with 60 busy loops and 8 copies of this file running.
+    // A copy taken at test time is byte-identical, so a change to the gate
+    // still reaches this case.
+    const gate = installedGate(fixtureHistory([CLEAN_IDENT]));
     const noRange = {
       // A denylist MUST be present, or this exercises the no-denylist
-      // branch instead and passes for the wrong reason.
-      // Composed at runtime on purpose: this scan targets the REAL repo,
-      // and this file is tracked, so a literal term here would match itself.
+      // branch instead and passes for the wrong reason. Composed at runtime
+      // so that this tracked file never carries the term as a literal.
       CANARY_PROPRIETARY_DENYLIST: ['Nowhere', 'corp'].join(''),
       CANARY_AUTHOR_SCAN_RANGE: '',
       GITHUB_BASE_REF: '',
       GITHUB_EVENT_BEFORE: '',
-      // Not a fixture-root skip: make the scan root the real repo.
+      // Not a fixture-root skip: the scan root is the gate's own checkout.
       CANARY_LEAK_SCAN_ROOT: '',
     };
 
-    const desk = spawnSync(process.execPath, [SCRIPT], {
+    const desk = spawnSync(process.execPath, [gate], {
       encoding: 'utf-8',
       env: { ...process.env, ...noRange, GITHUB_ACTIONS: '' },
     });
+    // The copy's whole point: its scan root is its own checkout, not an override.
+    expect(`${desk.stdout}`).not.toContain('CANARY_LEAK_SCAN_ROOT is set');
     expect(`${desk.stdout}`).toContain('no commit range at the desk');
     expect(desk.status).toBe(0);
 
-    const ci = spawnSync(process.execPath, [SCRIPT], {
+    const ci = spawnSync(process.execPath, [gate], {
       encoding: 'utf-8',
       env: { ...process.env, ...noRange, GITHUB_ACTIONS: 'true' },
     });
     expect(`${ci.stdout}`).toContain('abstention, not a clean result');
     expect(ci.status).toBe(1);
-
-    expect(root).toBeTruthy();
   });
 
   it('ignores an ambient GITHUB_BASE_REF when scanning a fixture root', () => {
