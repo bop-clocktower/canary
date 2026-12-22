@@ -107,5 +107,9 @@ export function buildFromRoot(
     read,
     ignore: manifest.manifest?.ignore ?? [],
   });
-  return { map, errors: [], warnings: templateErrors.warnings };
+  return {
+    map,
+    errors: [],
+    warnings: [...templateErrors.warnings, ...runs.warnings],
+  };
 }

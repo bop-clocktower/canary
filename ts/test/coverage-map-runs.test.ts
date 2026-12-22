@@ -33,6 +33,7 @@ describe('readRuns (ADR 0052 features and level)', () => {
     const p = runFile('r.json', RUN);
     expect(readRuns(dir, [p])).toEqual({
       errors: [],
+      warnings: [],
       results: [
         {
           file: 'e2e/a.spec.ts',
@@ -78,11 +79,51 @@ describe('readRuns (ADR 0052 features and level)', () => {
     ]);
   });
 
+  it('collapses a/../b and mid-path ./ segments in result files (N11)', () => {
+    const p = runFile('r.json', {
+      contract: 'canary.run/1',
+      results: [
+        { title: 'up', file: 'apps/web/../web/e2e/x.spec.ts' },
+        { title: 'dot', file: 'apps/web/./e2e/y.spec.ts' },
+        { title: 'win', file: 'apps\\api\\..\\web\\e2e\\z.spec.ts' },
+      ],
+    });
+    const out = readRuns(dir, [p]);
+    expect(out.results.map((r) => r.file)).toEqual([
+      'apps/web/e2e/x.spec.ts',
+      'apps/web/e2e/y.spec.ts',
+      'apps/web/e2e/z.spec.ts',
+    ]);
+    expect(out.warnings).toEqual([]);
+  });
+
+  it('keeps a result path that escapes the root and says why it is not in the tree (N11)', () => {
+    const p = runFile('r.json', {
+      contract: 'canary.run/1',
+      results: [
+        { title: 'ok', file: 'e2e/a.spec.ts' },
+        { title: 'out', file: '../acme-other/e2e/x.spec.ts' },
+        { title: 'deep', file: 'e2e/../../y.spec.ts' },
+      ],
+    });
+    const out = readRuns(dir, [p]);
+    expect(out.results.map((r) => r.file)).toEqual([
+      'e2e/a.spec.ts',
+      '../acme-other/e2e/x.spec.ts',
+      '../y.spec.ts',
+    ]);
+    expect(out.errors).toEqual([]);
+    expect(out.warnings).toEqual([
+      'r.json: 2 result file(s) escape the root (results[1] ../acme-other/e2e/x.spec.ts, results[2] ../y.spec.ts); reported as not in the tree',
+    ]);
+  });
+
   it('names a run whose results are null or missing, never a silent no-op (I2)', () => {
     const a = runFile('a.json', { contract: 'canary.run/1', results: null });
     const b = runFile('b.json', { contract: 'canary.run/1' });
     expect(readRuns(dir, [a, b])).toEqual({
       results: [],
+      warnings: [],
       errors: [
         'a.json: results is null; a coverage map needs the results array',
         'b.json: results is missing; a coverage map needs the results array',

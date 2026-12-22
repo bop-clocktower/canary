@@ -5,7 +5,7 @@
  * `features: []` stay different: the suite said nothing, or said "none".
  * P1 reads only what placement needs; P2 grades results.
  */
-import { resolve } from 'node:path';
+import { posix, resolve } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
 import { normalizePath } from '../core/stored-paths.js';
@@ -25,13 +25,16 @@ const text = (v: unknown): string | null =>
  * `paths` are absolute or relative to `root`; errors name them as given.
  * `results: null` (not carried) and a result with no `file` are errors, not
  * silent no-ops: either would read as "the suite named no features".
+ * A result file that escapes the root (`../x`) is kept, so the map lists
+ * it as not in the tree, and a warning says why.
  */
 export function readRuns(
   root: string,
   paths: readonly string[],
-): { results: RunResult[]; errors: string[] } {
+): { results: RunResult[]; errors: string[]; warnings: string[] } {
   const results: RunResult[] = [];
   const errors: string[] = [];
+  const warnings: string[] = [];
   for (const p of paths) {
     const raw = parseJsonOrNull(readTextOrNull(resolve(root, p)));
     if (!isObj(raw) || raw.contract !== 'canary.run/1') {
@@ -47,22 +50,39 @@ export function readRuns(
     }
     const runLevel = isObj(raw.run) ? text(raw.run.level) : null;
     const fileless: number[] = [];
+    const escaping: string[] = [];
     raw.results.forEach((r: unknown, i) => {
       const res = result(r, runLevel);
-      if (res === null) fileless.push(i);
-      else results.push(res);
+      if (res === null) return void fileless.push(i);
+      if (escapesRoot(res.file)) escaping.push(`results[${i}] ${res.file}`);
+      results.push(res);
     });
     if (fileless.length > 0) {
       const at = fileless.map((i) => `results[${i}]`).join(', ');
       errors.push(`${p}: ${fileless.length} result(s) without a file (${at})`);
     }
+    if (escaping.length > 0) {
+      warnings.push(
+        `${p}: ${escaping.length} result file(s) escape the root (${escaping.join(', ')}); reported as not in the tree`,
+      );
+    }
   }
-  return { results, errors };
+  return { results, errors, warnings };
 }
+
+/**
+ * Backslashes and a leading `./` (normalizePath), then `a/../b` and mid-path
+ * `./` collapsed, so the result joins the tree's own spelling of the file.
+ */
+const resultPath = (file: string): string =>
+  file === '' ? '' : posix.normalize(normalizePath(file));
+
+const escapesRoot = (file: string): boolean =>
+  file === '..' || file.startsWith('../');
 
 function result(r: unknown, runLevel: string | null): RunResult | null {
   if (!isObj(r)) return null;
-  const file = text(typeof r.file === 'string' ? normalizePath(r.file) : null);
+  const file = text(typeof r.file === 'string' ? resultPath(r.file) : null);
   if (file === null) return null;
   const features = Array.isArray(r.features)
     ? r.features.filter((f): f is string => typeof f === 'string' && f !== '')
