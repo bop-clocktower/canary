@@ -39,6 +39,21 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **Plugin hooks no longer stand down for a file on disk (#1974).** Four hooks
+  used to defer to their harness counterparts so nothing fired twice (#309).
+  Deferring needed only a file under `.harness/hooks/`, so one empty
+  `block-no-verify.js` silently let `git commit --no-verify` through. The two
+  blocking hooks, `block-no-verify` and `protect-config`, now never stand
+  down. They may fire alongside harness's own copy, so the same `BLOCKED`
+  message can appear twice. `protect-config` also stops ceding `ruff.toml` and
+  `.ruff.toml` to harness. Nothing in the project tree can prove a trusted
+  enforcement path exists: a settings entry plus a no-op hook file is as easy
+  to write as the real thing, and anyone who can write `.claude/settings.json`
+  controls the hooks anyway. The non-blocking `pre-compact-state` and
+  `quality-gate` still stand down, but only when `.claude/settings.json` or
+  `settings.local.json` registers `.harness/hooks/<name>` under the right event
+  and matcher, `disableAllHooks` is off, and the file is non-empty. When they
+  do, they print one stderr line naming the harness hook.
 - **`canary-shadow` abstains on a cases file with zero cases (#1936).** An empty
   `cases` list compared nothing, yet printed a
   `0 ok, 0 accepted, 0 DIVERGE (0 cases)` summary and exited 0. It now prints
