@@ -26,12 +26,20 @@ const text = (v: unknown): string | null =>
  * `results: null` (not carried) and a result with no `file` are errors, not
  * silent no-ops: either would read as "the suite named no features".
  * A result file that escapes the root (`../x`) is kept, so the map lists
- * it as not in the tree, and a warning says why.
+ * it as not in the tree, and a warning says why. `runs` counts the run
+ * files read; a run with `results: []` is counted and warned about, so a
+ * run that named nothing is told apart from one that was never read.
  */
 export function readRuns(
   root: string,
   paths: readonly string[],
-): { results: RunResult[]; errors: string[]; warnings: string[] } {
+): {
+  results: RunResult[];
+  errors: string[];
+  warnings: string[];
+  runs: number;
+} {
+  let runs = 0;
   const results: RunResult[] = [];
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -45,6 +53,13 @@ export function readRuns(
       const was = raw.results === null ? 'null' : 'missing';
       errors.push(
         `${p}: results is ${was}; a coverage map needs the results array`,
+      );
+      continue;
+    }
+    runs += 1;
+    if (raw.results.length === 0) {
+      warnings.push(
+        `${p}: results is []; the run contributed 0 results to the map`,
       );
       continue;
     }
@@ -67,7 +82,7 @@ export function readRuns(
       );
     }
   }
-  return { results, errors, warnings };
+  return { results, errors, warnings, runs };
 }
 
 /**

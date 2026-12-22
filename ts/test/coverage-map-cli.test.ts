@@ -86,6 +86,20 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('warns on stderr about a --runs file with results: [] (N10)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const run = join(tmp, 'empty.run.json');
+    writeFileSync(
+      run,
+      JSON.stringify({ contract: 'canary.run/1', results: [] }),
+    );
+    const r = await report(['--root', FIXTURE, '--runs', run]);
+    expect(r.code).toBe(0);
+    expect(r.err).toBe(
+      `coverage-map: warning: ${run}: results is []; the run contributed 0 results to the map`,
+    );
+  });
+
   it('prints preview JSON with --json', async () => {
     const r = await report(['--root', FIXTURE, '--json']);
     const json = JSON.parse(r.out) as {

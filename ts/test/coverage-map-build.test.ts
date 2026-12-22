@@ -118,6 +118,16 @@ describe('buildFromRoot on the monorepo fixture', () => {
     }
   });
 
+  it('returns the runs and results it read (N10)', () => {
+    const r = buildFromRoot(FIXTURE, { runs: ['runs/web-e2e.run.json'] });
+    expect(r.map === null ? null : r.runs).toEqual({ runs: 1, results: 2 });
+    const none = buildFromRoot(FIXTURE);
+    expect(none.map === null ? null : none.runs).toEqual({
+      runs: 0,
+      results: 0,
+    });
+  });
+
   it('returns every validation error instead of a map', () => {
     expect(buildFromRoot(FIXTURE, { runs: ['nope.json'] })).toEqual({
       map: null,
