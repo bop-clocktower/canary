@@ -3,7 +3,8 @@
  * result's `features` names its journeys, and its level (the result's,
  * else the run's) names its depth. Absent `features` (null) and
  * `features: []` stay different: the suite said nothing, or said "none".
- * P1 reads only what placement needs; P2 grades results.
+ * Placement reads `features` and the level; grading (P2) also reads
+ * `status` and the run's `started_at`.
  */
 import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
 
@@ -17,6 +18,10 @@ export interface RunResult {
   title: string;
   features: string[] | null;
   level: string | null;
+  /** The result's canary.run/1 status, when it carries one (P2). */
+  status?: string;
+  /** The run's `started_at`, when it has one: when the result ran. */
+  at?: string;
 }
 
 const text = (v: unknown): string | null =>
@@ -73,11 +78,13 @@ function readRun(root: string, p: string, out: RunsRead): void {
 interface RunFacts {
   root: string;
   level: string | null;
+  at: string | null;
 }
 
 const runFacts = (run: unknown, root: string): RunFacts => ({
   root,
   level: isObj(run) ? text(run.level) : null,
+  at: isObj(run) ? text(run.started_at) : null,
 });
 
 function addResults(
@@ -137,6 +144,15 @@ const featuresOf = (v: unknown): string[] | null =>
     ? v.filter((f): f is string => typeof f === 'string' && f !== '')
     : null;
 
+/** The optional P2 facts, set only when present so P1 shapes stay equal. */
+const extras = (
+  status: string | null,
+  at: string | null,
+): Pick<RunResult, 'status' | 'at'> => ({
+  ...(status === null ? {} : { status }),
+  ...(at === null ? {} : { at }),
+});
+
 function result(r: unknown, facts: RunFacts): RunResult | null {
   if (!isObj(r)) return null;
   const raw = typeof r.file === 'string' ? resultPath(r.file) : null;
@@ -147,6 +163,7 @@ function result(r: unknown, facts: RunFacts): RunResult | null {
     title: text(r.title) ?? '',
     features: featuresOf(r.features),
     level: text(r.level) ?? facts.level,
+    ...extras(text(r.status), facts.at),
   };
 }
 
