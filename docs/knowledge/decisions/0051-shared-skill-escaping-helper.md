@@ -287,3 +287,9 @@ the two must change together. `evidence/render.ts` and `gate-result.ts`
 [#2005](https://github.com/bop-clocktower/canary/issues/2005) strips an nF ESC
 sequence (ESC, intermediates 0x20-0x2F, final byte) whole in every twin and in
 `runnerOutput`, with six corpus rows.
+
+[#2011](https://github.com/bop-clocktower/canary/issues/2011) cuts an
+unterminated OSC (no BEL or ST) at a line end (LF or CR) in every twin, as
+`runnerOutput` already did, so it can no longer hide the lines after it; text on
+its own line still goes with it. Six corpus rows pin the unterminated OSC, a
+trailing lone ESC and a trailing `ESC (`.

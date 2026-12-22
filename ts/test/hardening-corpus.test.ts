@@ -131,7 +131,7 @@ describe('hardening corpus: the ts port matches the skill module byte for byte',
   ) as Array<[string, string, Row, string]>;
 
   it('checks every row of every function the corpus records', () => {
-    expect(cases.length).toBe(24 * 3 + 6 * 2);
+    expect(cases.length).toBe(30 * 3 + 6 * 2);
   });
 
   it.each(cases)('%s via %s', (_id, fn, row, want) => {
@@ -151,10 +151,10 @@ describe('hardening corpus: the ts port matches the skill module byte for byte',
 });
 
 describe('hardening corpus: read from the skills side', () => {
-  it('has the 24 terminal and 6 Markdown classes', () => {
+  it('has the 30 terminal and 6 Markdown classes', () => {
     const count = (g: Row['group']) =>
       corpus.rows.filter((r) => r.group === g).length;
-    expect([count('terminal'), count('markdown')]).toEqual([24, 6]);
+    expect([count('terminal'), count('markdown')]).toEqual([30, 6]);
   });
 
   it('names only real rows and helpers in GAPS', () => {

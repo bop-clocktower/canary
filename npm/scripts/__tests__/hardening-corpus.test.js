@@ -31,7 +31,7 @@ const RUN = { plain, md, visible };
 
 describe('hardening corpus: npm copy of the policy', () => {
   it('reads every row of the corpus', () => {
-    assert.equal(corpus.rows.length, 30);
+    assert.equal(corpus.rows.length, 36);
   });
 
   for (const row of corpus.rows) {
