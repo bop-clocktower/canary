@@ -6,8 +6,8 @@
  *
  * Exit codes:
  *   - 0: the map was printed.
- *   - 2: the manifest, a template or a `--runs` file is invalid (each
- *     problem is named on stderr).
+ *   - 2: the manifest, a template or a `--runs` file is invalid, or the
+ *     `--config` file does not exist (each problem is named on stderr).
  *   - 3 (EXIT_ABSTAINED): the root does not exist, or no journeys and no
  *     deployables. Nothing was mapped, and that is not a pass.
  */

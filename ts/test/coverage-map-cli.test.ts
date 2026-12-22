@@ -124,4 +124,11 @@ describe('canary coverage-map report', () => {
       'coverage-map: .canary/coverage.json: notApplicable[0]: "reason" required',
     );
   });
+
+  it('exits 2 and names the file when --config names a manifest that does not exist', async () => {
+    const r = await report(['--root', FIXTURE, '--config', 'no-such.json']);
+    expect(r.code).toBe(2);
+    expect(r.err).toBe('coverage-map: no-such.json: not found');
+    expect(r.out).toBe('');
+  });
 });

@@ -29,6 +29,13 @@ describe('manifest (canary.coverage-config/1)', () => {
     expect(loadManifest(root({}))).toEqual({ manifest: null, errors: [] });
   });
 
+  it('names a manifest the caller asked for that does not exist', () => {
+    expect(loadManifest(root({}), 'ops/coverage.json')).toEqual({
+      manifest: null,
+      errors: ['ops/coverage.json: not found'],
+    });
+  });
+
   it('reads extends, notApplicable, inline journeys and noUi, tolerating later-phase keys', () => {
     const r = root({
       '.canary/coverage.json': {

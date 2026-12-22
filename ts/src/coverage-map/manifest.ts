@@ -46,12 +46,19 @@ const isStrings = (v: unknown): v is string[] =>
 const filled = (v: unknown): v is string =>
   typeof v === 'string' && v.trim() !== '';
 
-export function loadManifest(
-  root: string,
-  rel: string = DEFAULT_MANIFEST,
-): ManifestResult {
+/**
+ * `config` is the path the user named (`--config`). The default manifest
+ * being absent means "no manifest"; a named one being absent is an error,
+ * or a typo would print a believable empty report and exit 0.
+ */
+export function loadManifest(root: string, config?: string): ManifestResult {
+  const rel = config ?? DEFAULT_MANIFEST;
   const text = readTextOrNull(join(root, rel));
-  if (text === null) return { manifest: null, errors: [] };
+  if (text === null) {
+    return config === undefined
+      ? { manifest: null, errors: [] }
+      : { manifest: null, errors: [`${rel}: not found`] };
+  }
   const raw = parseJsonOrNull(text);
   if (!isObj(raw))
     return { manifest: null, errors: [`${rel}: not a JSON object`] };
