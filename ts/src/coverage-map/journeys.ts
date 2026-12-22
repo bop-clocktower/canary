@@ -6,7 +6,7 @@
  * A template journey's bar can be lowered only through `notApplicable`
  * (reason + issue): `noUi` or a contradicting `ui` on one is an error.
  */
-import type { Manifest } from './manifest.js';
+import type { JourneyDecl, Manifest } from './manifest.js';
 import type { Template } from './templates.js';
 import type { Journey, JourneySource } from './types.js';
 
@@ -86,9 +86,8 @@ function addDeclared(m: Manifest, book: Book, errors: string[]): void {
       continue;
     }
     seen.add(d.id);
-    const base =
-      book.get(d.id) ?? blank(d.id, d.name ?? d.id, d.ui ?? true, 'manifest');
-    if (base.template !== null && d.ui !== null && d.ui !== base.ui) {
+    const base = declaredBase(d, book);
+    if (overridesTemplateUi(d, base)) {
       errors.push(
         `${m.path}: journey "${d.id}" takes "ui" from template ${base.template}; drop it with notApplicable instead`,
       );
@@ -101,6 +100,18 @@ function addDeclared(m: Manifest, book: Book, errors: string[]): void {
       sources: union<JourneySource>(base.sources, ['manifest']),
     });
   }
+}
+
+/** The journey a declaration merges into: the template's, or a new one. */
+function declaredBase(d: JourneyDecl, book: Book): Journey {
+  return (
+    book.get(d.id) ?? blank(d.id, d.name ?? d.id, d.ui ?? true, 'manifest')
+  );
+}
+
+/** A declared `ui` that contradicts the template journey it merges into. */
+function overridesTemplateUi(d: JourneyDecl, base: Journey): boolean {
+  return base.template !== null && d.ui !== null && d.ui !== base.ui;
 }
 
 function applyNotApplicable(m: Manifest, book: Book, errors: string[]): void {

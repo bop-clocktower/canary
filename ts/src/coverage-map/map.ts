@@ -3,14 +3,14 @@
  * unmapped, or exempt `package`), journeys x depths cells, endpoints,
  * unplaced items and template suggestions.
  */
-import { placeFile } from './attribute.js';
+import { placeFile, type PlaceContext } from './attribute.js';
 import { isTestEvidence, runnerDepths } from './depth.js';
 import { ownerOf, relativeTo, type Discovery } from './discover.js';
 import { runFinders, type EndpointFinder } from './endpoints.js';
 import { matchesAny } from './glob.js';
 import { gradeCells, type Cell } from './grade.js';
 import type { IgnoreRule } from './manifest.js';
-import type { RunResult } from './runs.js';
+import { notInTree, resultsByFile, type RunResult } from './runs.js';
 import {
   suggestTemplates,
   type Suggestion,
@@ -125,30 +125,15 @@ export interface MapInputs {
 
 export function buildMap(inp: MapInputs): CoverageMap {
   const { deployables, unclassified } = inp.discovery;
-  const results = byFile(inp.results);
+  const ignore = inp.ignore ?? [];
+  const results = resultsByFile(inp.results);
   const tests = inp.files.filter((f) => isTestEvidence(f) || results.has(f));
+  const rows = [...deployables, ...unclassified].map((r) => ({
+    id: r.id,
+    ignored: ignoredBy(r.id, ignore),
+  }));
   const ctx = { journeys: inp.journeys, deployables, results };
-  const rows = [
-    ...deployables.map((d) => ({
-      id: d.id,
-      ignored: ignoredBy(d.id, inp.ignore),
-    })),
-    ...unclassified.map((u) => ({
-      id: u.id,
-      ignored: ignoredBy(u.id, inp.ignore),
-    })),
-  ];
-  const placements: Placement[] = [];
-  const unplaced: Unplaced[] = [];
-  const ignoredTests: IgnoredTest[] = [];
-  for (const file of tests) {
-    const p = placeFile(file, runnerDepths(file, inp.read(file)), ctx);
-    const rule = 'reason' in p ? ignoredHolder(file, rows) : null;
-    if (rule !== null) ignoredTests.push({ file, ignored: rule });
-    else if ('reason' in p) unplaced.push(p);
-    else placements.push(p);
-  }
-  unplaced.push(...missing(inp.results, new Set(inp.files)));
+  const placed = placeTests(tests, inp, ctx, rows);
   const found = runFinders(
     inp.finders,
     deployables,
@@ -162,35 +147,82 @@ export function buildMap(inp: MapInputs): CoverageMap {
     testFiles: tests.length,
     journeys: inp.journeys.map((j) => ({
       ...j,
-      cells: gradeCells(j, placements),
+      cells: gradeCells(j, placed.placements),
     })),
     deployables: deployables.map((d) => ({
       ...d,
-      mapped: isMapped(d, inp.journeys, placements, deployables),
+      mapped: isMapped(d, inp.journeys, placed.placements, deployables),
       exempt: d.kind === 'package',
-      ignored: ignoredBy(d.id, inp.ignore),
+      ignored: ignoredBy(d.id, ignore),
     })),
     folded: [...inp.discovery.folded],
     unclassified: unclassified.map((u) => ({
       ...u,
-      ignored: ignoredBy(u.id, inp.ignore),
+      ignored: ignoredBy(u.id, ignore),
     })),
     endpoints: found.endpoints,
     finderFailures: found.failures,
-    placements,
-    unplaced,
-    ignoredTests,
-    pathMatches: inp.journeys.flatMap((j) =>
-      j.paths.map((path) => ({
-        journey: j.id,
-        path,
-        files: inp.files.filter((f) => matchesAny(f, [path])).length,
-      })),
-    ),
-    ignoreMatches: (inp.ignore ?? []).map((r) => ({
+    ...placed,
+    pathMatches: pathMatches(inp.journeys, inp.files),
+    ignoreMatches: ignore.map((r) => ({
       ...r,
       rows: rows.filter((row) => matchesAny(row.id, [r.path])).length,
     })),
+    ...placementNotes(placed.placements),
+    suggestions: suggestTemplates(deployables, inp.templates, inp.extended),
+  };
+}
+
+/** A deployable or unclassified row id, with the ignore rule it matched. */
+interface IgnoreRow {
+  id: string;
+  ignored: IgnoreRule | null;
+}
+
+type Placed = Pick<CoverageMap, 'placements' | 'unplaced' | 'ignoredTests'>;
+
+/**
+ * Place every test file. One the map could not place inside an ignored row
+ * is ignored with it (N5); results naming a file not in the tree are
+ * unplaced after the rest, never dropped.
+ */
+function placeTests(
+  tests: readonly string[],
+  inp: MapInputs,
+  ctx: PlaceContext,
+  rows: readonly IgnoreRow[],
+): Placed {
+  const out: Placed = { placements: [], unplaced: [], ignoredTests: [] };
+  for (const file of tests) {
+    const p = placeFile(file, runnerDepths(file, inp.read(file)), ctx);
+    const rule = 'reason' in p ? ignoredHolder(file, rows) : null;
+    if (rule !== null) out.ignoredTests.push({ file, ignored: rule });
+    else if ('reason' in p) out.unplaced.push(p);
+    else out.placements.push(p);
+  }
+  out.unplaced.push(...notInTree(inp.results, new Set(inp.files)));
+  return out;
+}
+
+/** Every journey `paths` entry with the count of listed files it matched. */
+function pathMatches(
+  journeys: readonly Journey[],
+  files: readonly string[],
+): PathMatch[] {
+  return journeys.flatMap((j) =>
+    j.paths.map((path) => ({
+      journey: j.id,
+      path,
+      files: files.filter((f) => matchesAny(f, [path])).length,
+    })),
+  );
+}
+
+/** Placements the report calls out: path overlaps (S1), unknown levels (S3). */
+function placementNotes(
+  placements: readonly Placement[],
+): Pick<CoverageMap, 'overlaps' | 'unrecognisedLevels'> {
+  return {
     overlaps: placements
       .filter((p) => p.overlappingPaths === true)
       .map((p) => ({ file: p.file, journeys: p.journeys })),
@@ -199,14 +231,13 @@ export function buildMap(inp: MapInputs): CoverageMap {
         ? []
         : [{ file: p.file, levels: p.unknownLevels }],
     ),
-    suggestions: suggestTemplates(deployables, inp.templates, inp.extended),
   };
 }
 
 /** The first `ignore` rule whose glob matches the directory `id`. */
 function ignoredBy(
   id: string,
-  rules: readonly IgnoreRule[] = [],
+  rules: readonly IgnoreRule[],
 ): IgnoreRule | null {
   return rules.find((r) => matchesAny(id, [r.path])) ?? null;
 }
@@ -219,41 +250,15 @@ function ignoredBy(
  */
 function ignoredHolder(
   file: string,
-  rows: readonly { id: string; ignored: IgnoreRule | null }[],
+  rows: readonly IgnoreRow[],
 ): IgnoreRule | null {
   const depth = (id: string): number => (id === '.' ? 0 : id.split('/').length);
-  let best: { id: string; ignored: IgnoreRule | null } | null = null;
+  let best: IgnoreRow | null = null;
   for (const r of rows) {
     if (r.id !== '.' && !file.startsWith(`${r.id}/`)) continue;
     if (best === null || depth(r.id) > depth(best.id)) best = r;
   }
   return best?.ignored ?? null;
-}
-
-function byFile(results: readonly RunResult[]): Map<string, RunResult[]> {
-  const out = new Map<string, RunResult[]>();
-  for (const r of results) {
-    const list = out.get(r.file);
-    if (list) list.push(r);
-    else out.set(r.file, [r]);
-  }
-  return out;
-}
-
-/** Results naming a file that is not in the tree: unplaced, never dropped. */
-function missing(
-  results: readonly RunResult[],
-  files: ReadonlySet<string>,
-): Unplaced[] {
-  const seen = new Set<string>();
-  const out: Unplaced[] = [];
-  for (const r of results) {
-    const key = `${r.file}\u0000${r.title}`;
-    if (files.has(r.file) || seen.has(key)) continue;
-    seen.add(key);
-    out.push({ file: r.file, title: r.title, reason: 'not-in-tree' });
-  }
-  return out;
 }
 
 function owned(

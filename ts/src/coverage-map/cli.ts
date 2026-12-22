@@ -126,10 +126,35 @@ function abstention(
 
 function runReport(opts: ReportOpts, deps: Deps): void {
   const root = resolve(opts.root ?? deps.cwd());
+  const built = buildOrAbstain(root, opts, deps);
+  if (built.map === null) {
+    for (const e of built.errors) deps.err(`coverage-map: ${e}`);
+    throw new CliExitError(2);
+  }
+  for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
+  const d = denominator(built.map, built.runs);
+  const why = nothingToMap(root, built.map, d);
+  const abstained = abstention(checkedOf(built.map), why, d, opts, deps);
+  if (abstained !== null) throw abstained;
+  deps.out(
+    opts.json === true
+      ? jsonIndent2(toJson(built.map, built.runs))
+      : renderMarkdown(built.map, built.runs),
+  );
+}
+
+/**
+ * Build the map from `root`. A missing root is thrown as the exit-3
+ * abstention; any other failure surfaces as itself.
+ */
+function buildOrAbstain(
+  root: string,
+  opts: ReportOpts,
+  deps: Deps,
+): BuildResult {
   const runs = (opts.runs ?? []).map((p) => resolve(deps.cwd(), p));
-  let built: BuildResult;
   try {
-    built = buildFromRoot(
+    return buildFromRoot(
       root,
       opts.config === undefined ? { runs } : { runs, config: opts.config },
     );
@@ -148,32 +173,22 @@ function runReport(opts: ReportOpts, deps: Deps): void {
       deps,
     )!;
   }
-  if (built.map === null) {
-    for (const e of built.errors) deps.err(`coverage-map: ${e}`);
-    throw new CliExitError(2);
-  }
-  for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
-  const d = denominator(built.map, built.runs);
-  const exempt = built.map.deployables.filter(
+}
+
+/** Why a map with nothing to map abstains, with every count behind it. */
+function nothingToMap(
+  root: string,
+  map: NonNullable<BuildResult['map']>,
+  d: Denominator,
+): Why {
+  const exempt = map.deployables.filter(
     (x) => x.exempt && x.ignored === null,
   ).length;
-  const abstained = abstention(
-    checkedOf(built.map),
-    {
-      reason: `Nothing to map under ${root} (0 journeys; 0 deployables to map: ${built.map.files} files listed; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files)`,
-      firstStep:
-        'declare journeys in .canary/coverage.json, or point --root at the repository root',
-    },
-    d,
-    opts,
-    deps,
-  );
-  if (abstained !== null) throw abstained;
-  deps.out(
-    opts.json === true
-      ? jsonIndent2(toJson(built.map, built.runs))
-      : renderMarkdown(built.map, built.runs),
-  );
+  return {
+    reason: `Nothing to map under ${root} (0 journeys; 0 deployables to map: ${map.files} files listed; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files)`,
+    firstStep:
+      'declare journeys in .canary/coverage.json, or point --root at the repository root',
+  };
 }
 
 export function buildCoverageMapCommand(deps: Deps): Command {

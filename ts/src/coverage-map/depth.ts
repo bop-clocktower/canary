@@ -66,14 +66,20 @@ const PAGE_METHOD =
 function usesPage(text: string): boolean {
   const callsPage = PAGE_METHOD.test(text);
   for (const m of text.matchAll(PARAM_LISTS)) {
-    const params = m[1] ?? m[2] ?? m[3] ?? '';
-    const braced = params.match(BRACES) ?? [];
-    if (braced.some((b) => PAGE_BINDING.test(b))) return true;
-    if (PAGE_TYPED.test(params)) return true;
-    const positional = params.replace(BRACES, '');
-    if (callsPage && PAGE_BINDING.test(positional)) return true;
+    if (bindsPage(m[1] ?? m[2] ?? m[3] ?? '', callsPage)) return true;
   }
   return false;
+}
+
+/**
+ * One parameter list binds a Playwright page: destructured (`{ page }`),
+ * typed (`p: Page`), or positional when the file calls a Page method.
+ */
+function bindsPage(params: string, callsPage: boolean): boolean {
+  const braced = params.match(BRACES) ?? [];
+  if (braced.some((b) => PAGE_BINDING.test(b))) return true;
+  if (PAGE_TYPED.test(params)) return true;
+  return callsPage && PAGE_BINDING.test(params.replace(BRACES, ''));
 }
 const imports = (pkg: string): RegExp =>
   new RegExp(`(from\\s+|require\\(\\s*)['"]${pkg}['"]`);

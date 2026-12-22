@@ -10,6 +10,7 @@ import { posix, resolve } from 'node:path';
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
 import { normalizePath } from '../core/stored-paths.js';
 import { isObj } from './json.js';
+import type { Unplaced } from './types.js';
 
 export interface RunResult {
   file: string;
@@ -113,4 +114,33 @@ function result(r: unknown, runLevel: string | null): RunResult | null {
 /** Every feature any result names, once, sorted. */
 export function suiteFeatures(results: readonly RunResult[]): string[] {
   return [...new Set(results.flatMap((r) => r.features ?? []))].sort();
+}
+
+/** Results by the file they name, in input order. */
+export function resultsByFile(
+  results: readonly RunResult[],
+): Map<string, RunResult[]> {
+  const out = new Map<string, RunResult[]>();
+  for (const r of results) {
+    const list = out.get(r.file);
+    if (list) list.push(r);
+    else out.set(r.file, [r]);
+  }
+  return out;
+}
+
+/** Results naming a file that is not in the tree: unplaced, never dropped. */
+export function notInTree(
+  results: readonly RunResult[],
+  files: ReadonlySet<string>,
+): Unplaced[] {
+  const seen = new Set<string>();
+  const out: Unplaced[] = [];
+  for (const r of results) {
+    const key = `${r.file}\u0000${r.title}`;
+    if (files.has(r.file) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ file: r.file, title: r.title, reason: 'not-in-tree' });
+  }
+  return out;
 }

@@ -69,17 +69,26 @@ export function globToRegExp(glob: string): RegExp {
 
 function compile(glob: string): RegExp {
   let re = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i]!;
-    if (c === '*' && glob[i + 1] === '*') {
-      const slash = glob[i + 2] === '/';
-      re += slash ? '(?:.*/)?' : '.*';
-      i += slash ? 2 : 1;
-    } else if (c === '*') re += '[^/]*';
-    else if (c === '?') re += '[^/]';
-    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  for (let i = 0; i < glob.length;) {
+    const [part, used] = token(glob, i);
+    re += part;
+    i += used;
   }
   return new RegExp(`^${re}$`);
+}
+
+/**
+ * The RegExp source for the glob token at `i`, and how many characters it
+ * consumed: `**` (with its trailing `/`, which may then match no
+ * directory), `*`, `?`, or one escaped literal character.
+ */
+function token(glob: string, i: number): [string, number] {
+  const c = glob[i]!;
+  if (c === '*' && glob[i + 1] === '*')
+    return glob[i + 2] === '/' ? ['(?:.*/)?', 3] : ['.*', 2];
+  if (c === '*') return ['[^/]*', 1];
+  if (c === '?') return ['[^/]', 1];
+  return [c.replace(/[.+^${}()|[\]\\]/g, '\\$&'), 1];
 }
 
 /** True when `path` matches at least one glob. */
