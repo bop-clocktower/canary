@@ -83,6 +83,17 @@ under the project's former name) are documented in the
   (#1906).** Ledger rows, unledgered markers and the trial plan's lift and
   refusal lines go through the shared `plain` on stdout. #1911 covered stderr
   only.
+- **canary-unquarantine's trial PR body, Jira comment and verdict notes hold
+  ledger text inert (#1962).** The trial PR body printed test titles raw, so a
+  title with a closing keyword before an issue number closed that issue when the
+  trial merged, and a backtick in a file name left its code span. Titles,
+  blocker ids and refusal reasons now go through the shared `md`, and a file
+  name is `plain` text in a code span fenced longer than any backtick run in it.
+  A Jira note is now written in Jira's own markup, with the title and file
+  inside `{noformat}`, so `[x|url]`, `!img!`, `[~user]` and macros no longer
+  render; its wording changes to match. The `gh`/`curl` error a `NOT told` line
+  quotes, and the ticket and note it prints, are one `plain` line. The GitHub
+  note, verdicts, exit codes and the ledger are unchanged.
 - **`canary` human output prints repository text inert (#1966, phase 1).**
   `skills list/run/verify`, `workflow *`, `heal-test`, `run` and the `migrate`
   reports printed SKILL.md frontmatter, Jira names, source lines and report
