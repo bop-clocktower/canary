@@ -25,6 +25,15 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary-shadow` abstains on a cases file with zero cases (#1936).** An empty
+  `cases` list compared nothing, yet printed a
+  `0 ok, 0 accepted, 0 DIVERGE (0 cases)` summary and exited 0. It now prints
+  `ABSTAINED: 0 cases` with the fix (add cases to the file) and exits 3, the
+  code ADR 0009 reserves for abstention. A script that relied on exit 0 for an
+  empty cases file will now see 3. A cases file with no `cases` key, or a
+  `cases` that is not an array, is now a one-line usage error with exit 2;
+  before, either crashed with a `TypeError` stack and exit 1.
+
 - **`canary-katana` no longer writes raw control characters to stderr (#1848,
   #1910).** A ledger that is not valid JSON made the error message quote the
   file's own bytes, and an error thrown mid-run (such as a failed `--record`
