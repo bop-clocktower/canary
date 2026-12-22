@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 
 import { validateText } from '../../../lib/contracts/document.mjs';
+import { systemErrorReason } from '../../../lib/hardening/errors.mjs';
 
 /** {text, error}: a file's text, or why it cannot be read. */
 export function readText(file) {
@@ -13,7 +14,10 @@ export function readText(file) {
     const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
     return { text, error: null };
   } catch (exc) {
-    return { text: '', error: `cannot read ${file}: ${exc.message}` };
+    return {
+      text: '',
+      error: `cannot read ${file}: ${systemErrorReason(exc)}`,
+    };
   }
 }
 

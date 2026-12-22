@@ -22,6 +22,7 @@ import {
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { composeFeed, gatherInputs } from './feed.mjs';
+import { plain, systemErrorReason } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-starling:';
 const EXIT_ABSTAINED = 3;
@@ -58,7 +59,7 @@ function write(out, doc) {
     fs.writeFileSync(out, JSON.stringify(doc, null, 2) + '\n', 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write ${out}: ${exc.message}`;
+    return `cannot write ${out}: ${systemErrorReason(exc)}`;
   }
 }
 
@@ -93,14 +94,16 @@ export function main(argv = []) {
   try {
     parts = gatherInputs({ ...args, records: positionals }, notes, now);
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(`${PREFIX} ${plain(exc.message, 4000)}`);
     return 1;
   }
-  for (const n of notes) console.error(`${PREFIX} ${n}`);
+  for (const n of notes) console.error(`${PREFIX} ${plain(n, 4000)}`);
   const { doc, errors } = composeFeed({ ...parts, now });
   if (errors.length) {
     for (const e of errors)
-      console.error(`${PREFIX} invalid feed: ${e.path}: ${e.message}`);
+      console.error(
+        `${PREFIX} invalid feed: ${plain(`${e.path}: ${e.message}`, 4000)}`,
+      );
     console.error(`${PREFIX} ${args.out} not written`);
     return 1;
   }
