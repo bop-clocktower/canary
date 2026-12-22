@@ -92,6 +92,11 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary migrate --adoption-report` fences the last repository values
+  (#2066).** The absent skill names and the `coverage_report_path` and
+  `sut_controllers_path` pointers now go through `mdCode`, like the overlay path
+  and workflow names before them, so a backtick in one no longer closes the code
+  span early and a newline no longer breaks the list item.
 - **MCP tool results show hidden characters in repository text as code points
   (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
   ESC/ANSI sequences, C0/C1 controls, bidi or zero-width characters, or Unicode
