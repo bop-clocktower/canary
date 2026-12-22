@@ -103,6 +103,13 @@ under the project's former name) are documented in the
   shows a hidden character as `\xHH`. `run` keeps the runner's colour and lines
   but drops OSC links, cursor moves, conceal, bidi and format characters, and a
   bare CR becomes a line break.
+- **canary-blackhawk and canary-savant show flagged source lines inertly
+  (#1959).** The text report echoed each flagged line and its file path raw, so
+  a trailing comment could put an OSC sequence, a bidi override or a zero-width
+  space into the CI log or terminal. Every report line, the baseline NEW/FIXED
+  lines included, now goes through the shared `visible()`, which shows each such
+  character as `\x1b` or `\u{202e}` rather than deleting it. Findings, verdicts,
+  exit codes, `--json` and baseline keys are unchanged.
 - **Evidence packs and skip lists follow the shared character policy (#1993).**
   `canary evidence` and every gate summary's skipped list now delete format
   characters and flatten C1 and U+2028/9 too. The evidence Markdown escapes
