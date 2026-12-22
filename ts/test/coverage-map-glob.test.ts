@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+
+import { globToRegExp, matchesAny } from '../src/coverage-map/glob.js';
+
+describe('coverage-map globs', () => {
+  it.each([
+    ['apps/web/e2e/**', 'apps/web/e2e/login.spec.ts', true],
+    ['apps/web/e2e/**', 'apps/web/e2e/a/b.spec.ts', true],
+    ['apps/web/e2e/**', 'apps/web/lib/a.test.ts', false],
+    ['**/admin', 'console/admin', true],
+    ['**/admin', 'admin', true],
+    ['**/admin', 'console/admin/app', false],
+    ['*.ts', 'a.ts', true],
+    ['*.ts', 'src/a.ts', false],
+    ['next.config.*', 'next.config.mjs', true],
+    ['next.config.*', 'nextXconfig.mjs', false],
+    ['webpack.config*', 'webpack.config.prod.js', true],
+    ['a?c', 'abc', true],
+    ['a?c', 'a/c', false],
+    ['app/(group)/route.ts', 'app/(group)/route.ts', true],
+  ] as const)('%s vs %s is %s', (glob, path, want) => {
+    expect(globToRegExp(glob).test(path)).toBe(want);
+  });
+
+  it('matchesAny is false for no globs and true when any matches', () => {
+    expect(matchesAny('a.ts', [])).toBe(false);
+    expect(matchesAny('a.ts', ['b.ts', '*.ts'])).toBe(true);
+  });
+});
