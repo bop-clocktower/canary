@@ -165,7 +165,12 @@ if command -v node >/dev/null 2>&1 && [ -f "scripts/check_removed_symbols.mjs" ]
   echo "[pre-commit] leak scan: checking the staged tree for removed symbols and company identifiers..."
   LEAK_TREE=$(git write-tree)
   LEAK_COMMIT=$(git commit-tree "$LEAK_TREE" -m "pre-commit leak scan" </dev/null)
-  if ! CANARY_LEAK_SCAN_TREE="$LEAK_COMMIT" node scripts/check_removed_symbols.mjs; then
+  # A commit has no PR range yet: authorship is judged on the PR (leak-gate.yml).
+  # Clear CI's range and event variables so a hook run inside a CI job (or a
+  # shell that exported them) cannot judge the throwaway commit against them.
+  if ! env -u GITHUB_BASE_REF -u GITHUB_EVENT_BEFORE -u GITHUB_PR_HEAD_SHA \
+    -u GITHUB_EVENT_NAME -u CANARY_AUTHOR_SCAN_RANGE -u CANARY_LEAK_SCAN_ROOT \
+    CANARY_LEAK_SCAN_TREE="$LEAK_COMMIT" node scripts/check_removed_symbols.mjs; then
     echo ""
     echo "[pre-commit] leak scan FAILED — the commit was NOT made. Replace each line above"
     echo "             with a neutral placeholder (ACME), or move it to the private overlay."
