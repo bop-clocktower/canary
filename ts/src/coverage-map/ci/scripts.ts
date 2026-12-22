@@ -1,11 +1,11 @@
 /**
  * Package scripts behind a CI command (wildcat D5, `wired`): `pnpm test`,
- * `npm run test:e2e`, `yarn workspace <name> test`, `turbo run test`,
- * `lerna run test` and `nx run-many -t test` expand to the scripts they run,
- * in the packages they select, until a runner is reached. A script that does
- * not exist runs nothing; `pnpm <bin>`/`yarn <bin>` with no such script runs
- * the binary. Expansion stops at MAX_DEPTH, so a script that calls itself
- * ends. turbo, lerna and `-r` select every package but the root.
+ * `npm run test:e2e`, `yarn workspace <name> test`, `turbo run test`, `lerna
+ * run test` and `nx run-many -t test` expand to the scripts they run, in the
+ * packages they select (turbo, lerna, `-r`: all but the root), until a runner
+ * is reached. A missing script runs nothing; `pnpm <bin>`/`yarn <bin>` with no
+ * such script runs the binary where `-C`/`--cwd` points, or in each package a
+ * filter or `-r` selects. Expansion stops at MAX_DEPTH (self-calls end).
  */
 import { parseJsonOrNull } from '../../core/fs-glob.js';
 import { globToRegExp } from '../glob.js';
@@ -21,8 +21,8 @@ export interface Pkg {
 interface Call {
   scripts: string[];
   targets: Pkg[];
-  /** `pnpm vitest run`: words to run as a binary when no target has the script. */
-  bare: string[] | null;
+  /** `pnpm vitest run`: the binary, where it runs, when no target has the script. */
+  bare: Command[] | null;
 }
 
 interface Args {
@@ -97,7 +97,7 @@ export function expand(
   const found = call.targets.some((p) =>
     call.scripts.some((s) => p.scripts.has(s)),
   );
-  if (!found && call.bare !== null) return [{ words: call.bare, dir: cmd.dir }];
+  if (!found && call.bare !== null) return call.bare;
   return call.targets.flatMap((p) =>
     call.scripts.flatMap((s) => scriptCommands(p, s, pkgs, depth)),
   );
@@ -180,7 +180,7 @@ function selected(f: string | null, dir: string, pkgs: readonly Pkg[]): Pkg[] {
 const scriptCall = (
   script: string,
   targets: Pkg[],
-  bare: string[] | null = null,
+  bare: Command[] | null = null,
 ): Call | null => (script === '' ? null : { scripts: [script], targets, bare });
 
 const npmCall: Parser = (args, dir, pkgs) => {
@@ -204,26 +204,33 @@ function scriptName(sub: string, name: string): string {
   return BUILTINS.has(sub) ? '' : sub;
 }
 
-const bareOf = (args: readonly string[], sub: string): string[] | null =>
-  RUN_FORMS.has(sub) ? null : args.slice(args.indexOf(sub));
+/** The binary in each of `dirs`: the `-C`/`--cwd` base, or each selected package. */
+const bareOf = (
+  args: readonly string[],
+  sub: string,
+  dirs: readonly string[],
+): Command[] | null => {
+  const words = args.slice(args.indexOf(sub));
+  return RUN_FORMS.has(sub) ? null : dirs.map((dir) => ({ words, dir }));
+};
 
 const pnpmCall: Parser = (args, dir, pkgs) => {
   const a = parseArgs(args, VALUED.pnpm);
   const [sub = '', name = ''] = a.positional;
-  return scriptCall(
-    scriptName(sub, name),
-    pnpmTargets(a, dir, pkgs),
-    bareOf(args, sub),
-  );
+  const base = joinDir(dir, opt(a, '-C', '--dir') ?? '.');
+  // A filter or -r runs a binary in each package it selects; else at the base.
+  const picked = pnpmSelected(a, base, pkgs);
+  const dirs = picked?.map((p) => p.dir) ?? [base];
+  const targets = picked ?? nearest(base, pkgs);
+  return scriptCall(scriptName(sub, name), targets, bareOf(args, sub, dirs));
 };
 
-function pnpmTargets(a: Args, dir: string, pkgs: readonly Pkg[]): Pkg[] {
-  const base = joinDir(dir, opt(a, '-C', '--dir') ?? '.');
+/** The packages a filter or `-r` selects; null when neither is given. */
+function pnpmSelected(a: Args, base: string, pkgs: readonly Pkg[]) {
   const filter = opt(a, '--filter', '-F');
   if (filter !== null) return selected(filter, base, pkgs);
-  if (a.opts.has('-r') || a.opts.has('--recursive'))
-    return workspaceOf(pkgs).filter((p) => contains(base, p.dir));
-  return nearest(base, pkgs);
+  if (!a.opts.has('-r') && !a.opts.has('--recursive')) return null;
+  return workspaceOf(pkgs).filter((p) => contains(base, p.dir));
 }
 
 const yarnCall: Parser = (args, dir, pkgs) => {
@@ -231,11 +238,8 @@ const yarnCall: Parser = (args, dir, pkgs) => {
   const [sub = '', ...rest] = a.positional;
   if (sub === 'workspace') return yarnWorkspace(rest, dir, pkgs);
   const base = joinDir(dir, opt(a, '--cwd') ?? '.');
-  return scriptCall(
-    scriptName(sub, rest[0] ?? ''),
-    nearest(base, pkgs),
-    bareOf(args, sub),
-  );
+  const bare = bareOf(args, sub, [base]);
+  return scriptCall(scriptName(sub, rest[0] ?? ''), nearest(base, pkgs), bare);
 };
 
 /** `yarn workspace <name> [run] <script>`. */

@@ -68,6 +68,26 @@ describe('package scripts (wildcat D5)', () => {
     expect(run(line, dir)).toEqual(want);
   });
 
+  it.each([
+    ['pnpm -C apps/web vitest run'],
+    ['pnpm --dir=apps/web vitest run'],
+    ['pnpm --filter @acme/web vitest run'],
+    ['pnpm -F ./apps/web vitest run'],
+    ['yarn --cwd apps/web vitest run'],
+  ] as const)(
+    'runs a bare binary where %s points, not where it was typed',
+    (line) => {
+      expect(run(line)).toEqual([VITEST]);
+    },
+  );
+
+  it('runs a bare binary in each package a filter selects', () => {
+    expect(run('pnpm --filter "@acme/*" vitest run')).toEqual([
+      VITEST,
+      { words: ['vitest', 'run'], dir: 'packages/ui' },
+    ]);
+  });
+
   it('runs nothing for a script that does not exist', () => {
     expect(run('npm run missing')).toEqual([]);
   });
