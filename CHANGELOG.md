@@ -99,6 +99,18 @@ under the project's former name) are documented in the
   `0 overlay(s) registered` or `0 skill(s) read across N overlay(s)`, the same
   count `canary overlay list --conflicts` uses. A pass names its denominator
   too (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
+
+- **`canary permission-matrix` abstains on a model with zero cells (#1937).** A
+  model with `endpoints: {}` passed validation, wrote a Playwright suite with no
+  tests and exited 0, so `Wrote 0 cell test(s)` read as a complete matrix. It
+  now exits 3 (abstained, ADR 0009) with
+  `0 cells: the model declares no endpoints` and the first step, and writes no
+  suite. Under `--json` it prints `"outcome": "abstained"` and exits 3. This is
+  a changed exit code: a script that ran it on an empty model and expected 0 now
+  gets 3. A model with at least one cell keeps its exit code; its `--json`
+  output gains two keys, `checked` (the cell count) and `abstained` (true when
+  it exits 3).
+
 - **`canary overlay list --conflicts` abstains when it compared nothing
   (#1938).** With no overlay registered, or overlays that ship no skills, it
   printed `No skill-name conflicts across registered overlays.` and exited 0, so
