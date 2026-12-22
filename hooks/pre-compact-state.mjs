@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import { harnessHookPresent } from './_harness_dedup.mjs';
+import { standDownFor } from './_harness_dedup.mjs';
 
 function readJsonSafe(path) {
   try {
@@ -53,8 +53,9 @@ async function readStdin() {
 
 async function main() {
   // Dedup: harness's pre-compact-state.js writes the same summary to the same
-  // path. When it is wired, defer so only one writer runs (see #309).
-  if (harnessHookPresent('pre-compact-state.js')) process.exit(0);
+  // path. When it is wired in project settings (not merely on disk, #1974),
+  // defer so only one writer runs (see #309).
+  if (standDownFor('pre-compact-state.js')) process.exit(0);
 
   let raw;
   try {
