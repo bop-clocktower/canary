@@ -103,6 +103,23 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('with --json, abstains on stderr and leaves stdout empty, so JSON consumers never parse prose (S10)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = await report(['--root', tmp, '--json']);
+    expect(empty.code).toBe(EXIT_ABSTAINED);
+    expect(empty.out).toBe('');
+    expect(empty.err).toMatch(
+      /^Abstained: 0 journeys and 0 deployables under .*; this is not a pass\.$/,
+    );
+    const missing = join(tmp, 'no-such-root');
+    const gone = await report(['--root', missing, '--json']);
+    expect(gone.code).toBe(EXIT_ABSTAINED);
+    expect(gone.out).toBe('');
+    expect(gone.err).toBe(
+      `Abstained: root does not exist or is not a directory: ${missing}; nothing was mapped, and this is not a pass.`,
+    );
+  });
+
   it('exits 2 and names the entry when notApplicable lacks a reason (criterion 18)', async () => {
     tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
     mkdirSync(join(tmp, '.canary'));
