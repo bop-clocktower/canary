@@ -20,6 +20,10 @@
 import { md, plain } from './hardening/index.js';
 import { mdCode } from './md-code.js';
 
+// Re-exported so ticket-updater's dry-run lines take `plain` over the edge
+// they already have to this module, not a new one (#2000, coupling budget).
+export { plain };
+
 export type CommentSurface = 'github' | 'jira';
 
 /** The run facts the comment prints; `RunSummary` satisfies it. */

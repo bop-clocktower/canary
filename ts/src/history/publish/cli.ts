@@ -24,7 +24,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Command, Option } from 'commander';
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from '../../cli-common.js';
+import { CliExitError, jsonIndent2, text } from '../../cli-common.js';
 import { gateOutcome } from '../../core/gate-result.js';
 import { makeRunId, type RunInput, type TestResultInput } from '../schema.js';
 import type { HistoryDeps } from '../cli-deps.js';
@@ -87,7 +87,7 @@ async function pushCmd(
   deps: HistoryDeps,
 ): Promise<void> {
   if (!existsSync(historyFile)) {
-    deps.out(`${pc.red('Not found:')} ${historyFile}`);
+    deps.out(`${pc.red('Not found:')} ${text(historyFile)}`);
     throw new CliExitError(1);
   }
 
@@ -101,7 +101,7 @@ async function pushCmd(
   if (records.length === 0) {
     const gate = gateOutcome({ checked: 0, findings: [] }, 'gate');
     deps.out(
-      `${gate.summaryLine} Nothing was pushed: ${historyFile} holds 0 runs. ` +
+      `${text(gate.summaryLine)} Nothing was pushed: ${text(historyFile)} holds 0 runs. ` +
         `Record one first with \`canary history record <results_file>\`.`,
     );
     throw new CliExitError(gate.exitCode);
@@ -120,20 +120,20 @@ async function pushCmd(
   if (!(opts.dbUrl ?? deps.env['CANARY_HISTORY_DB_URL'])) {
     const gate = gateOutcome({ checked: 0, findings: [] }, 'gate');
     deps.out(
-      `${gate.summaryLine} Nothing was pushed: no remote store is configured ` +
+      `${text(gate.summaryLine)} Nothing was pushed: no remote store is configured ` +
         `(pass --db-url or set CANARY_HISTORY_DB_URL).`,
     );
     throw new CliExitError(gate.exitCode);
   }
   if (opts.dryRun) {
     deps.out(
-      `${pc.cyan('dry-run:')} would push run ${pc.bold(run.run_id)} (${results.length} tests)`,
+      `${pc.cyan('dry-run:')} would push run ${pc.bold(text(run.run_id))} (${results.length} tests)`,
     );
     throw new CliExitError(0);
   }
   await deps.makeStore(opts.dbUrl).pushRun(run, results);
   deps.out(
-    `${pc.green('Pushed')} run ${pc.bold(run.run_id)} (${results.length} tests)`,
+    `${pc.green('Pushed')} run ${pc.bold(text(run.run_id))} (${results.length} tests)`,
   );
 }
 
@@ -152,7 +152,7 @@ async function migrateCmd(
   deps: HistoryDeps,
 ): Promise<void> {
   if (!existsSync(file)) {
-    deps.out(`${pc.red('Not found:')} ${file}`);
+    deps.out(`${pc.red('Not found:')} ${text(file)}`);
     throw new CliExitError(1);
   }
 
@@ -204,7 +204,7 @@ async function migrateCmd(
     seen.add(run.run_id);
 
     if (opts.dryRun) {
-      deps.out(`${pc.cyan('dry-run:')} ${run.run_id}`);
+      deps.out(`${pc.cyan('dry-run:')} ${text(run.run_id)}`);
       migrated += 1;
       continue;
     }
@@ -218,7 +218,7 @@ async function migrateCmd(
   if (migrated === 0) {
     const outcome = gateOutcome({ checked: 0, findings: [] }, 'advisory');
     deps.out(
-      `${outcome.summaryLine} No run in ${file} could be migrated ` +
+      `${text(outcome.summaryLine)} No run in ${text(file)} could be migrated ` +
         `(skipped ${skipped}). Check that the file is v1 history NDJSON and ` +
         `that --suite/--repo match it.`,
     );

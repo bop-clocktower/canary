@@ -26,7 +26,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError, normalizeUsageExit } from '../cli-common.js';
+import {
+  block,
+  CliExitError,
+  normalizeUsageExit,
+  text,
+} from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import {
   assembleDossier,
@@ -66,7 +71,7 @@ interface DossierOpts {
 }
 
 function usage(deps: MainDeps, message: string): never {
-  deps.err(`manhunter: ${message}`);
+  deps.err(`manhunter: ${text(message)}`);
   throw new CliExitError(EXIT_USAGE);
 }
 
@@ -132,8 +137,10 @@ function emit(deps: MainDeps, dossier: Dossier, opts: DossierOpts): void {
   if (opts.jsonOut !== undefined) {
     writeFileSync(opts.jsonOut, `${JSON.stringify(dossier, null, 2)}\n`);
   }
-  if (opts.out !== undefined) writeFileSync(opts.out, markdown);
-  else deps.out(markdown.trimEnd());
+  // #2000: the renderer flattens each field; `block` is the last line of
+  // defence for the file and the terminal alike.
+  if (opts.out !== undefined) writeFileSync(opts.out, block(markdown));
+  else deps.out(block(markdown.trimEnd()));
 }
 
 function runDossier(deps: MainDeps, opts: DossierOpts): void {
@@ -161,21 +168,21 @@ function runDossier(deps: MainDeps, opts: DossierOpts): void {
 }
 
 function runVerify(deps: MainDeps, file: string): void {
-  let text: string;
+  let body: string;
   try {
-    text = readFileSync(file, 'utf-8');
+    body = readFileSync(file, 'utf-8');
   } catch {
     usage(deps, `cannot read ${file}`);
   }
-  const result = verifyDossier(text);
+  const result = verifyDossier(body);
   if (result === 'malformed') usage(deps, `${file} is not a JSON dossier`);
   if (result === 'mismatch') {
     deps.out(
-      `${file}: digest MISMATCH, the dossier was edited after it was generated`,
+      `${text(file)}: digest MISMATCH, the dossier was edited after it was generated`,
     );
     throw new CliExitError(1);
   }
-  deps.out(`${file}: digest matches its content`);
+  deps.out(`${text(file)}: digest matches its content`);
 }
 
 const collect = (value: string, prev: string[]): string[] => [...prev, value];

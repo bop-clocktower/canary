@@ -5,7 +5,7 @@
  * unchanged. The SKILL.md body keeps its lines (it is multi-line by design)
  * but shows every hidden character instead of running it.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -121,5 +121,44 @@ describe('skills run: the SKILL.md body of a prose skill (#1966)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('skills verify: findings (#2000)', () => {
+  // One skill whose frontmatter name, and whose `cli:` target, carry the
+  // hostile value: `name-mismatch` and `cli-missing` findings quote both.
+  const verify = async (name: string) => {
+    const root = mkdtempSync(join(tmpdir(), 'canary-2000-'));
+    try {
+      const dir = join(root, 'agents', 'skills', 'host', 'demo');
+      mkdirSync(dir, { recursive: true });
+      const cli = `bin/${name.replace(/\n/g, ' ')}`;
+      writeFileSync(
+        join(dir, 'SKILL.md'),
+        `---\nname: ${JSON.stringify(name)}\ncli: ${JSON.stringify(cli)}\n---\n\n# x\n`,
+      );
+      const res = await invokeCanary([
+        ...['skills', 'verify', '--root', root, '--no-run-examples'],
+      ]);
+      return `${res.stdout}\n${res.stderr}`;
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it('prints hostile finding names and details inert', async () => {
+    const out = await verify(HOSTILE);
+    expect(out).toContain('[name-mismatch]');
+    // The detail quotes the name through `visible`, so the planted OSC shows
+    // as text: no URL check here, as for heal-test's source lines.
+    expectNoRaw(out);
+    for (const line of out.split('\n'))
+      expect(line.trimStart().startsWith(FORGED)).toBe(false);
+  });
+
+  it('prints a normal finding unchanged', async () => {
+    expect(await verify('other')).toContain(
+      '[name-mismatch] "other": frontmatter',
+    );
   });
 });

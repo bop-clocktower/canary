@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Command } from 'commander';
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from './cli-common.js';
+import { CliExitError, jsonIndent2, text } from './cli-common.js';
 import { EXIT_ABSTAINED } from './core/gate-result.js';
 import {
   expandMatrix,
@@ -45,7 +45,7 @@ function writeSuite(
   deps.out(
     `Wrote ${cells.length} cell test(s)` +
       (probes > 0 ? ` + ${probes} existence probe(s)` : '') +
-      ` to ${opts.out} ` +
+      ` to ${text(opts.out)} ` +
       pc.dim(`(${cross} cross-tenant)`),
   );
   if (undeclared.length === 0) return;
@@ -57,7 +57,7 @@ function writeSuite(
       ),
     ),
   );
-  for (const u of undeclared) deps.out(`  - ${u}`);
+  for (const u of undeclared) deps.out(`  - ${text(u)}`);
 }
 
 export function buildPermissionMatrixCommand(deps: MainDeps): Command {

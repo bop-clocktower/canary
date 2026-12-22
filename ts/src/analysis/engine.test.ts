@@ -156,7 +156,10 @@ describe('AnalysisEngine over the NDJSON store', () => {
     expect(cand!.test_name).toBe('test_reg');
     expect(cand!.green_streak).toBe(5);
     expect(cand!.first_failure_commit).toBe('fail0');
-    expect(result.artifacts['regression-candidates.md']).toContain('test_reg');
+    // Markdown-escaped since #2000.
+    expect(result.artifacts['regression-candidates.md']).toContain(
+      'test\\_reg',
+    );
   });
 });
 

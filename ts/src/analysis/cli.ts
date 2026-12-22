@@ -31,9 +31,11 @@ import { join } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 
 import {
+  block,
   CliExitError,
   jsonIndent2,
   normalizeUsageExit,
+  text,
 } from '../cli-common.js';
 import { gateOutcome } from '../core/gate-result.js';
 import {
@@ -307,8 +309,8 @@ function resolveUnitFlags<T extends object>(
   for (const alias of aliases) {
     if (merged[alias.legacy] === undefined) continue;
     deps.err(
-      `note: ${alias.legacyFlag} is deprecated; use ${alias.canonicalFlag} ` +
-        `(the value is ${alias.unit}).`,
+      `note: ${text(alias.legacyFlag)} is deprecated; use ${text(alias.canonicalFlag)} ` +
+        `(the value is ${text(alias.unit)}).`,
     );
     if (cmd.getOptionValueSource(alias.canonical) !== 'cli') {
       merged[alias.canonical] = merged[alias.legacy];
@@ -323,7 +325,8 @@ function writeArtifacts(
 ): void {
   mkdirSync(output, { recursive: true });
   for (const [name, content] of Object.entries(artifacts)) {
-    writeFileSync(join(output, name), content, 'utf-8');
+    // #2000: a report's lines are kept; hidden characters are shown.
+    writeFileSync(join(output, name), block(content), 'utf-8');
   }
 }
 
@@ -356,7 +359,7 @@ async function flakyCmd(opts: FlakyOptions, deps: AnalyzeDeps): Promise<void> {
     deps.out(jsonIndent2(buildFlakyEnvelope(rows, opts.windowRuns, win)));
   } else {
     deps.out(
-      buildFlakyTestsReport(rows, opts.windowRuns, opts.minRatePct, win),
+      block(buildFlakyTestsReport(rows, opts.windowRuns, opts.minRatePct, win)),
     );
   }
 }
@@ -414,7 +417,7 @@ async function spikesCmd(
   if (opts.json) {
     deps.out(jsonIndent2(rows));
   } else {
-    deps.out(buildFailureSpikesReport(rows, opts.deltaPp));
+    deps.out(block(buildFailureSpikesReport(rows, opts.deltaPp)));
   }
 }
 
@@ -437,7 +440,7 @@ function areaHealthCmd(opts: AreaHealthOptions, deps: AnalyzeDeps): void {
   void opts;
   const outcome = gateOutcome({ checked: 0, findings: [] }, 'advisory');
   deps.out(
-    `${outcome.summaryLine} \`analyze area-health\` computes no rows in this ` +
+    `${text(outcome.summaryLine)} \`analyze area-health\` computes no rows in this ` +
       `build -- its report is a template, not a measurement, so a clean-looking ` +
       `result here would be a fiction. Use \`analyze digest\` for the reports ` +
       `that are wired, and track the area-health row set as unimplemented.`,
@@ -487,7 +490,7 @@ async function commonFailuresCmd(
   if (opts.json) {
     deps.out(jsonIndent2(rows));
   } else {
-    deps.out(buildCommonFailuresReport(rows, opts.minSuites));
+    deps.out(block(buildCommonFailuresReport(rows, opts.minSuites)));
   }
 }
 
@@ -525,7 +528,7 @@ function ghFlakyCmd(opts: GhFlakyOptions, deps: AnalyzeDeps): void {
   if (opts.json) {
     deps.out(jsonIndent2(report));
   } else {
-    deps.out(renderGhFlaky(report).join('\n'));
+    deps.out(block(renderGhFlaky(report).join('\n')));
   }
   const code = ghFlakyExitCode(report);
   if (code !== 0) throw new CliExitError(code);
@@ -574,7 +577,7 @@ async function regressionCandidatesCmd(
   if (opts.json) {
     deps.out(jsonIndent2(candidates));
   } else {
-    deps.out(buildRegressionCandidatesReport(candidates));
+    deps.out(block(buildRegressionCandidatesReport(candidates)));
   }
 }
 
@@ -625,8 +628,8 @@ async function digestCmd(
   if (result.degraded.length > 0) {
     const outcome = gateOutcome({ checked: 0, findings: [] }, 'advisory');
     deps.err(
-      `${outcome.summaryLine} cannot verify: this history backend does not ` +
-        `expose raw run records, so ${result.degraded.join(', ')} ` +
+      `${text(outcome.summaryLine)} cannot verify: this history backend does not ` +
+        `expose raw run records, so ${text(result.degraded.join(', '))} ` +
         `${result.degraded.length === 1 ? 'is' : 'are'} UNKNOWN rather than ` +
         `clean in this digest. The flake leaderboard above is measured.`,
     );
@@ -643,8 +646,8 @@ async function digestCmd(
   } else if (opts.slack) {
     printSlack(result.flaky.length, result.regressionCandidates.length, deps);
   } else {
-    deps.out(result.digestMd);
-    deps.out(`\nArtifacts written to ${opts.output}/`);
+    deps.out(block(result.digestMd));
+    deps.out(`\nArtifacts written to ${text(opts.output)}/`);
   }
 }
 

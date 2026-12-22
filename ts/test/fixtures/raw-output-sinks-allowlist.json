@@ -1,30 +1,6 @@
 {
-  "$comment": "Raw deps.out/deps.err interpolations not yet neutralised, per file (#1966). ts/test/raw-output-sinks.test.ts requires each count EXACTLY: lower an entry when its sites are migrated, delete it at 0. Never raise one. Remaining sites are tracked in #2000.",
+  "$comment": "Raw deps.out/deps.err interpolations not yet neutralised, per file (#1966). ts/test/raw-output-sinks.test.ts requires each count EXACTLY: lower an entry when its sites are migrated, delete it at 0. Never raise one. #2000 migrated every other site; briefing-cli.ts is left to #1964, which owns ts/src/briefing/**.",
   "files": {
-    "src/adoption/adoption-cli.ts": 2,
-    "src/analysis/cli.ts": 7,
-    "src/analysis/clocktower/cli.ts": 6,
-    "src/batwoman-cli.ts": 2,
-    "src/briefing/briefing-cli.ts": 2,
-    "src/cli-commands.ts": 73,
-    "src/company-knowledge-cli.ts": 17,
-    "src/coverage-map/cli.ts": 3,
-    "src/critical-areas/critical-areas-cli.ts": 10,
-    "src/gen-data/gen-data-cli.ts": 2,
-    "src/guardian/cli.ts": 36,
-    "src/history/publish/cli.ts": 10,
-    "src/history/record/cli.ts": 7,
-    "src/history/record/outcome-cli.ts": 6,
-    "src/history/reporting/cli.ts": 3,
-    "src/history/retention/cli.ts": 2,
-    "src/inventory/inventory-cli.ts": 3,
-    "src/judomaster/judomaster-cli.ts": 4,
-    "src/judomaster/judomaster-verify-cli.ts": 3,
-    "src/manhunter/manhunter-cli.ts": 3,
-    "src/order/order-cli.ts": 4,
-    "src/permission-matrix-cli.ts": 2,
-    "src/php/php-cli.ts": 3,
-    "src/rewind/rewind-cli.ts": 2,
-    "src/scaling-curve-cli.ts": 9
+    "src/briefing/briefing-cli.ts": 2
   }
 }

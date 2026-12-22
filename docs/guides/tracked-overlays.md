@@ -121,6 +121,11 @@ canary overlay list --conflicts   # list every skill-name collision + both sourc
 canary doctor                     # fails on any UNRESOLVED collision, with a remedy
 ```
 
+A skill's name is the one the loader uses: its frontmatter `name:`, or the
+directory when `name:` is absent. Two overlays that ship `name: canary-katana`
+under different directory names collide, and the report names the directory
+wherever it differs from the name.
+
 `overlay list --conflicts` prints each colliding skill, every overlay that ships
 it (with its effective precedence), and whether it is resolved; it exits
 non-zero when any collision is unresolved, so it doubles as a CI gate.
@@ -165,6 +170,13 @@ checks, per skill under `<overlay>/.canary/skills/<name>/SKILL.md`:
 4. **Core overrides** — a skill named like a bundled skill declares
    `overrides: <name>`, or it is an **error** (ADR 0055). See
    [Replacing a bundled skill](#replacing-a-bundled-skill-needs-overrides).
+5. **Skill names** (#1973) — each a **warning**: the directory differs from
+   `name:` (the loader and `--conflicts` know the skill by `name:`); the name
+   has non-ASCII characters (a Cyrillic `а` passes for an ASCII `a`); the name
+   folds onto a bundled skill's name by case or the `canary-` prefix
+   (`Canary-Cassandra`, `savant`), or onto a core name a planned rename will add
+   (`quarantine`, from #1912, and the bare names from #1862); or two directories
+   declare the same name, so the loader keeps only one.
 
 Plus one overlay-level check: **`.canary/doctor.json`** (if present) must pass
 manifest validation — the same `loadManifest` `canary doctor` uses, so the lint
