@@ -205,3 +205,16 @@ written down — so the class was rediscovered each time.
   line starts while leaving whitespace past column 80. The guard against that
   mutation is asserting MD013 itself on the same output, not just the rendering
   property.
+
+## 2026-12-22 — Replay CI's blocking ratchets locally before a PR (wildcat P2)
+
+- [skill:harness-execution] [outcome:gotcha] Before opening a PR, replay the
+  blocking ratchets the way CI runs them, in clean detached worktrees of the
+  merge base and the branch head: `scripts/entropy-ratchet.mjs` over
+  `harness cleanup --findings-json`, `scripts/perf-ratchet.mjs` with
+  `--report-root`, `--base-report-root`, `--base-report` and `--base-baseline`,
+  and `harness check-arch --json` read by `scripts/arch-verdict.mjs`. A working
+  tree with untracked files or build output counts findings CI never sees.
+- [skill:harness-execution] [outcome:gotcha] Re-measure after every merge of
+  main. A PR that lands first can move the arch floor (module-size, coupling)
+  under you, so a number measured before the merge is stale.
