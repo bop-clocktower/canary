@@ -43,7 +43,7 @@ export interface Shape {
 export const LINEAR: Shape = { growth: 8, maxRatio: 24, minRatio: 1.5 };
 
 /** A ceiling for one call on the large input: a pathological guard only. */
-export const PATHOLOGICAL_MS = 10_000;
+const PATHOLOGICAL_MS = 10_000;
 
 /**
  * The vitest timeout for a scaling test. A reading times each size about a

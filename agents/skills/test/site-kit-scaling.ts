@@ -45,14 +45,7 @@ export interface Shape {
 export const LINEAR: Shape = { growth: 8, maxRatio: 24, minRatio: 1.5 };
 
 /** A ceiling for one call on the large input: a pathological guard only. */
-export const PATHOLOGICAL_MS = 10_000;
-
-/**
- * The vitest timeout for a scaling test. A reading times each size about a
- * dozen times, twice when it is confirmed, and v8 coverage in a loaded full
- * suite slows the code under test by up to ~30x, so the 30 s default is tight.
- */
-export const SCALING_TIMEOUT_MS = 120_000;
+const PATHOLOGICAL_MS = 10_000;
 
 const SAMPLES = 7;
 const MIN_SAMPLE_MS = 5;
