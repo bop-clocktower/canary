@@ -172,16 +172,56 @@ describe('canary coverage-map report', () => {
     expect(r.out).toBe(goneNotice(missing));
   });
 
-  it('with --json, abstains on stderr and leaves stdout empty, so JSON consumers never parse prose (S10)', async () => {
+  it('with --json, abstains with {abstained: true, reason, checked: 0} on stdout and exit 3 (N4)', async () => {
     tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    writeFileSync(join(tmp, 'package.json'), '{"name": "acme-lib"}');
     const empty = await report(['--root', tmp, '--json']);
     expect(empty.code).toBe(EXIT_ABSTAINED);
-    expect(empty.out).toBe('');
+    const json = JSON.parse(empty.out) as Record<string, unknown> & {
+      denominator: Record<string, number>;
+    };
+    expect(json).toMatchObject({
+      schema: 'canary.coverage-preview/0',
+      checked: 0,
+      abstained: true,
+      firstStep:
+        'declare journeys in .canary/coverage.json, or point --root at the repository root',
+    });
+    expect(json.reason).toMatch(
+      /^Nothing to map under .* \(0 journeys; 0 deployables to map: 1 files listed; 1 exempt, 0 ignored, 0 unclassified; 0 test files\)$/,
+    );
+    expect(json.denominator).toMatchObject({
+      journeys: 0,
+      deployables: 1,
+      unmapped: 0,
+    });
+    // The human notice stays on stderr, in the gateOutcome wording.
     expect(empty.err).toMatch(ABSTAINED);
+  });
+
+  it('with --json, a missing root prints the same JSON shape with a zero denominator (N4)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
     const missing = join(tmp, 'no-such-root');
     const gone = await report(['--root', missing, '--json']);
     expect(gone.code).toBe(EXIT_ABSTAINED);
-    expect(gone.out).toBe('');
+    const json = JSON.parse(gone.out) as Record<string, unknown> & {
+      denominator: Record<string, number>;
+    };
+    expect(json).toMatchObject({
+      checked: 0,
+      abstained: true,
+      reason: `Root does not exist or is not a directory: ${missing}`,
+      firstStep: 'point --root at an existing directory',
+    });
+    const fields = Object.keys(
+      (
+        JSON.parse((await report(['--root', FIXTURE, '--json'])).out) as {
+          denominator: Record<string, number>;
+        }
+      ).denominator,
+    );
+    expect(Object.keys(json.denominator)).toEqual(fields);
+    expect(Object.values(json.denominator).every((n) => n === 0)).toBe(true);
     expect(gone.err).toBe(goneNotice(missing));
   });
 
