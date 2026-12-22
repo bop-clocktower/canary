@@ -1974,6 +1974,16 @@ registry. Three name collisions happened while the only safeguard was a prose
 warning; when two claims collide, the better thematic fit keeps the name and the
 later claimant renames.
 
+#### `coverage-map`: coverage, not health
+
+`canary coverage-map` asks whether every journey is covered at every depth. A
+cell measures coverage, not health: `covered` means a test at that depth ran
+inside the window, and a failing test adds a marker instead of changing the
+state (ADR 0056). Health (pass rate, flakiness) belongs to `canary history` and
+`canary-flake-hunter`. Its deployable discovery is the full inventory of the
+tree; `canary-critical-areas` is the backlog view that ranks where to test next.
+Do not describe either as the other.
+
 ### Trusted MCP hierarchy
 
 When a task can be done through an MCP tool, choose in this order and stop at

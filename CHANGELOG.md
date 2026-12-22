@@ -80,29 +80,16 @@ under the project's former name) are documented in the
   also covers unclassified directories; a template's `match.paths` globs are
   checked at load; an OpenAPI `$ref` path item is reported as a finder failure,
   not read as zero methods.
-- **One shared hardening module for skill output (#1906, ADR 0051).**
-  `agents/skills/lib/hardening/` now owns how a skill makes untrusted text safe:
-  `plain`, `md`, `visible`, the `within` containment predicate with
-  `symlinkOnPath`, and content-free parse and read errors. canary-batgirl,
-  canary-ivy, canary-dev-pipeline, canary-hawk-dove and canary-harley use it,
-  and their own escaper copies are gone. A hostile-input corpus
-  (`agents/skills/test/fixtures/hardening-corpus.json`: 18 control and invisible
-  classes and 6 Markdown classes) runs against the module and against the
-  `ts/src` helpers. On the `ts/src` side, each class a helper still lets through
-  is an expected failure that names the issue that fixes it (#1956, #1993).
-
-### Changed
-
-- **Skill output now deletes format characters (#1906).** In those five skills,
-  bidi controls, U+061C, zero-width characters, U+FEFF, the soft hyphen, U+180E
-  and tag characters are deleted from printed values. Before, bidi controls
-  became a space and the rest passed through raw. canary-hawk-dove defangs
-  autolinks and mentions with escaped brackets (`https\[:\]//`, `\[@\]u`)
-  instead of a zero-width space. canary-hawk-dove and canary-dev-pipeline also
-  collapse whitespace and escape `(`, `)`, `+`, `{` and `}` in Markdown.
-  canary-harley now treats a child named `..foo` as inside its output root, and
-  keeps its narrower Markdown set and its ASCII-only comment text for generated
-  tests.
+- **`canary coverage-map report` grades each cell from test results (#1857,
+  wildcat phase 2, ADR 0056).** Results come from `--runs`, `--results` (Vitest
+  and Playwright JSON, JUnit XML) and the local history store. A cell reads
+  `covered`, `stale`, `skipped`, `waived`, `na`, `gap`, `unknown` or `excluded`;
+  a failure is a marker on a covered cell. The static level reads `wired` when a
+  GitHub Actions job runs the tests. The report leads with "N of M journeys
+  covered at every depth", abstains instead of printing 0 of 0, and exits 3 when
+  the named result files held no results. Manifest `waivers` and `window` are
+  read and checked. `--json` now prints `canary.coverage/1`, which replaces
+  `canary.coverage-preview/0`.
 
 ### Fixed
 
