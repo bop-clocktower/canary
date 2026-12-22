@@ -17,14 +17,14 @@ body {
   max-width: 72rem;
   margin: 0 auto;
   padding: var(--canary-space-2) var(--canary-space-3);
+  font-family: var(--canary-display);
   font-size: 1.35rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 .brand img {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
 }
 main {
   display: grid;
@@ -41,7 +41,9 @@ main > * {
 .page-head h1 {
   overflow-wrap: anywhere;
   margin: 0;
+  font-family: var(--canary-display);
   font-size: 1.75rem;
+  letter-spacing: -0.01em;
 }
 .page-head p {
   margin: var(--canary-space-1) 0 0;
@@ -64,6 +66,7 @@ main > * {
 }
 .brand nav {
   margin-left: auto;
+  font-family: var(--canary-font);
   font-size: 1rem;
   font-weight: 400;
 }
@@ -73,4 +76,108 @@ main > * {
 .brand a:focus-visible {
   outline: 2px solid var(--canary-accent);
   outline-offset: 4px;
+}
+
+/* The review page (#1884 phase 3). Nothing here has a fixed width, and case
+   text wraps anywhere, so a 300-character title cannot scroll a 390px page
+   sideways (criterion 15). */
+#case-review {
+  display: grid;
+  gap: var(--canary-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#case-review section {
+  min-width: 0;
+  padding: var(--canary-space-2) var(--canary-space-3);
+  background: var(--canary-surface);
+  border: 1px solid var(--canary-border);
+  border-radius: var(--canary-radius);
+  box-shadow: var(--canary-shadow);
+}
+#case-review section section {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+#case-review h2 {
+  margin: 0 0 var(--canary-space-2);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--canary-muted);
+}
+#case-review h3,
+#case-review h4 {
+  margin: var(--canary-space-2) 0 var(--canary-space-1);
+  font-size: 0.95rem;
+}
+#case-review label {
+  display: block;
+  margin-bottom: var(--canary-space-1);
+}
+#case-review input[type='text'],
+#case-review select {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: var(--canary-space-1);
+  font: inherit;
+  color: inherit;
+  background: var(--canary-page);
+  border: 1px solid var(--canary-border);
+  border-radius: var(--canary-radius);
+}
+#case-review input[type='radio'] + label,
+#case-review fieldset label {
+  display: inline;
+}
+#case-review input[type='file'] {
+  max-width: 100%;
+}
+#case-review fieldset {
+  min-width: 0;
+  margin: 0 0 var(--canary-space-2);
+  border: 1px solid var(--canary-border);
+  border-radius: var(--canary-radius);
+}
+#case-review fieldset label[for^='column-'] {
+  display: block;
+}
+#case-review .steps {
+  padding-left: var(--canary-space-3);
+}
+#case-review .step {
+  margin-bottom: var(--canary-space-2);
+}
+#case-review button,
+#case-review .download {
+  margin: var(--canary-space-1) var(--canary-space-1) var(--canary-space-1) 0;
+  padding: var(--canary-space-1) var(--canary-space-2);
+  font: inherit;
+  color: var(--canary-on-brand);
+  background: var(--canary-brand);
+  border: 0;
+  border-radius: var(--canary-radius);
+  cursor: pointer;
+}
+#case-review .download {
+  display: inline-block;
+  text-decoration: none;
+}
+#case-review .download[hidden] {
+  display: none;
+}
+#case-review :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--canary-accent);
+  outline-offset: 2px;
+}
+#case-review .written li span {
+  margin-right: var(--canary-space-2);
+}
+#case-review .expected {
+  color: var(--canary-muted);
+}
+#case-review .advice [role='status'] {
+  font-weight: 700;
 }

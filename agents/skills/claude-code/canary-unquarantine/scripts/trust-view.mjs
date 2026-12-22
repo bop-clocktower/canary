@@ -13,6 +13,7 @@ export function viewOf(work, trust, githubRepo) {
   return {
     githubRepo,
     entries: ledgerIo.load(at(work, ledger)).entries,
+    isUnit: ledgerIo.isUnit, // katana's allowlist (#1323 D7)
     locate: located,
     named: (row) => blockerRefs(row, located(row), jiraProjects).refs,
   };

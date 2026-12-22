@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
 // #608 P3: `CANARY_CRY_E2E=1 npx vitest run` runs ONLY the real-browser
-// canary-cry suite under test/e2e/ (the advisory cry-e2e workflow). It needs
+// canary-cry suite under test/e2e/ (the advisory browser-e2e workflow). It needs
 // a Playwright install this project deliberately does not have, so the
 // default suite never includes it, and it skips the engine and pytest
 // preconditions, which it does not use.
@@ -87,7 +87,7 @@ export default defineConfig({
         'claude-code/canary-blackhawk/scripts/**/*.mjs',
         'claude-code/canary-cassandra/scripts/**/*.mjs',
         // Top-level only: scripts/runtime/ drives a live browser and is
-        // proven by the cry-e2e suite (test/e2e/), like canary-misfit's
+        // proven by the browser-e2e suite (test/e2e/), like canary-misfit's
         // route fixture below.
         'claude-code/canary-cry/scripts/*.mjs',
         'claude-code/canary-katana/scripts/**/*.mjs',

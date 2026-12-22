@@ -90,6 +90,21 @@ describe('historyToRun (assumption C)', () => {
     expect(out.skipped).toMatch(/r1/);
   });
 
+  // #1151: a suite whose setup throws fails in 0 ms. Leaving it out would show
+  // the last good run as the latest.
+  it('keeps a failed run that took no time', () => {
+    const { run } = historyToRun(
+      historyRow({
+        duration_ms: 0,
+        tests: [{ test_name: 'a', test_file: 'a.ts', status: 'failed' }],
+        ...{ total: 1, passed: 0, failed: 1, flaky: 0, skipped: 0 },
+      }),
+      SCOPE,
+    );
+    expect(run!.run.status).toBe('failed');
+    expect(validateDocument(run, { layer: 'run' }).errors).toEqual([]);
+  });
+
   it.each(['2026-13-40T00:00:00Z', '2026-10-06T25:00:00Z'])(
     'leaves out a row whose ISO-shaped timestamp %s is no instant',
     (timestamp) => {

@@ -36,3 +36,8 @@
 # and `prettier --check` called the file clean while holding it that way.
 docs/roadmap.md
 docs/roadmap-archive.md
+
+# The pages canary-barda wrote before --case-review existed (#1884), compared
+# byte for byte by agents/skills/test/canary-barda.test.ts. Formatting
+# them would make that test compare against pages no build ever wrote.
+agents/skills/test/fixtures/barda-golden/

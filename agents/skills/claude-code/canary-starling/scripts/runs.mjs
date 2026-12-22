@@ -108,7 +108,9 @@ export function historyToRun(row, scope) {
   // ISO-shaped is not a date: month 13 throws at toISOString, and 02-30 is
   // what Date.parse silently rolls over to 03-02 (#1225).
   if (!isTimestamp(row.timestamp)) return why('unparseable timestamp');
-  if (!(typeof row.duration_ms === 'number' && row.duration_ms > 0))
+  // 0 is a duration: a suite whose setup throws has only instant failures, and
+  // leaving it out would show the last good run as the latest (#1151).
+  if (!(typeof row.duration_ms === 'number' && row.duration_ms >= 0))
     return why('no duration_ms, so no start time');
   const res = results(row);
   if (res.error) return why(res.error);

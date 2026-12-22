@@ -29,7 +29,6 @@ import { fetchBranchTip, withWorktree } from './git.mjs';
 import { jiraReach } from './refs.mjs';
 import { resolveGithubRepo } from './trackers.mjs';
 import { viewOf } from './trust-view.mjs';
-
 /** The identity two ledger rows share. */
 export const sameRow = (a, b) =>
   a.test === b.test &&
@@ -64,6 +63,14 @@ function trustedRow(d, view) {
   if (!row)
     throw new Error(
       `trial manifest row for "${d.test}" is not on the default branch's ledger; refusing to settle`,
+    );
+  // A parked unit is lifted by moving it, never by a trial (#1323). The
+  // trusted copy decides, whatever the manifest says. (untracked.mjs words the
+  // same rule for the audit; not imported, to keep this file's fan-out down.)
+  // The view carries katana's allowlist, so a typo `unit` is an ordinary row.
+  if (view.isUnit(row))
+    throw new Error(
+      `trial manifest row for "${d.test}" is a parked ${row.unit} on the default branch's ledger: move it out of the quarantine folder to lift it; refusing to settle`,
     );
   return row;
 }

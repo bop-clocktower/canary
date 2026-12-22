@@ -1,0 +1,25 @@
+ID,Title,Step,Action,Expected result
+QA-1,Log in with a saved password,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-2,Reset a forgotten password,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-3,Change the display name,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-4,Upload a profile picture,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-5,Remove a profile picture,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-6,Turn on two-step sign-in,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-7,Turn off email updates,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-8,Export the order history,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-9,Cancel an open order,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-10,Add a delivery address,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-11,Delete a delivery address,1,Open the account page,
+,,2,Finish the change,Works as expected.
+QA-12,Sign out of every device,1,Open the account page,
+,,2,Finish the change,Works as expected.

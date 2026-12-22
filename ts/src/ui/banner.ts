@@ -12,12 +12,13 @@ const ESC = '\u{1b}';
 const RESET = `${ESC}[0m`;
 const BOLD = `${ESC}[1m`;
 
-// Canary gold (#F0C040) and the supporting palette (true-color SGR).
-const GOLD = `${ESC}[38;2;240;192;64m`;
-const AMBER = `${ESC}[38;2;192;144;24m`;
-const WHITE = `${ESC}[38;2;245;245;245m`;
-const MUTED = `${ESC}[38;2;85;85;85m`;
-const DARK = `${ESC}[38;2;46;46;46m`;
+// Brand kit palette (docs/branding/brand-kit.md), true-color SGR: Canary
+// #F7C325, its shadow #DDA00F, Paper #F6F3EA, Idle #8C8C94, rule #2E2E34.
+const GOLD = `${ESC}[38;2;247;195;37m`;
+const AMBER = `${ESC}[38;2;221;160;15m`;
+const WHITE = `${ESC}[38;2;246;243;234m`;
+const MUTED = `${ESC}[38;2;140;140;148m`;
+const DARK = `${ESC}[38;2;46;46;52m`;
 
 // Bird mark (3-line ASCII-art): U+25B2 up-triangle, U+2588 full block,
 // U+2580 upper-half block.

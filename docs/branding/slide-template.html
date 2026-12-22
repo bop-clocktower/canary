@@ -1,560 +1,492 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Canary — Demo Deck</title>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap');
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Canary deck template</title>
+    <link rel="icon" href="../assets/favicon.png" />
+    <!--
+      A four-slide starter deck: cover, problem, how it works, get started.
+      Copy a slide's <section> to add one. Arrow keys, space or the buttons
+      move between slides; F toggles full screen. Fonts and art are local,
+      so it presents offline. No version numbers on slides: they go stale.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Montserrat';
+        font-weight: 700;
+        font-display: swap;
+        src: url('../../agents/skills/lib/site-kit/fonts/montserrat-700.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        font-display: swap;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-400.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 600;
+        font-display: swap;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-600.woff2')
+          format('woff2');
+      }
+      :root {
+        --canary: #f7c325;
+        --charcoal: #121214;
+        --line: #2e2e34;
+        --paper: #f6f3ea;
+        --pass: #2fd27a;
+        --alert: #e5484d;
+        --flaky: #f59e2b;
+        --idle: #8c8c94;
+        --muted: #a9a9b0;
+        --display: 'Montserrat', 'Inter', system-ui, sans-serif;
+        --body: 'Inter', system-ui, -apple-system, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #000;
+        color: var(--paper);
+        font-family: var(--body);
+      }
+      /* Slides are 1280x720 and scale to fit the window. */
+      .stage {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+      .slide {
+        position: absolute;
+        width: 1280px;
+        height: 720px;
+        padding: 72px 88px;
+        background: var(--charcoal);
+        transform: scale(var(--fit, 1));
+        display: none;
+        overflow: hidden;
+      }
+      .slide.active {
+        display: block;
+      }
+      .slide.paper {
+        background: var(--paper);
+        color: var(--charcoal);
+      }
+      h1,
+      h2 {
+        font-family: var(--display);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.02;
+        margin: 0;
+      }
+      h1 {
+        font-size: 84px;
+      }
+      h2 {
+        font-size: 64px;
+      }
+      .y {
+        color: var(--canary);
+      }
+      .eyebrow {
+        display: block;
+        margin-bottom: 22px;
+        color: var(--canary);
+        font: 600 16px/1 var(--body);
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      .paper .eyebrow {
+        color: #8a6400;
+      }
+      .foot {
+        position: absolute;
+        left: 88px;
+        right: 88px;
+        bottom: 40px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--idle);
+        font-size: 15px;
+      }
+      .foot img {
+        width: 28px;
+        height: 28px;
+      }
+      .foot b {
+        font: 700 17px var(--display);
+        color: var(--paper);
+      }
+      .paper .foot b {
+        color: var(--charcoal);
+      }
+      .foot .n {
+        margin-left: auto;
+        font-family: var(--mono);
+      }
 
-  :root {
-    --obsidian: #0A0A0A;
-    --ash:      #1C1C1C;
-    --smoke:    #2E2E2E;
-    --wire:     #3A3A3A;
-    --muted:    #555555;
-    --dim:      #888888;
-    --platinum: #F5F5F5;
-    --white:    #FFFFFF;
-    --canary:   #F0C040;
-    --amber:    #C09018;
-    --amber-dk: #8C6410;
-    --pass:     #28C840;
-    --fail:     #E24B4A;
-    --slide-w:  960px;
-    --slide-h:  540px;
-    --mono:     'JetBrains Mono', monospace;
-    --sans:     'Inter', sans-serif;
-  }
+      /* 1 cover */
+      #s1 .bird {
+        position: absolute;
+        right: 72px;
+        top: 96px;
+        width: 430px;
+      }
+      #s1 .copy {
+        position: absolute;
+        left: 88px;
+        top: 150px;
+        width: 660px;
+      }
+      #s1 p {
+        margin: 28px 0 0;
+        font-size: 23px;
+        line-height: 1.45;
+        color: var(--muted);
+      }
+      .chips {
+        display: flex;
+        gap: 10px;
+        margin-top: 36px;
+      }
+      .chip {
+        padding: 8px 16px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        font-size: 16px;
+        color: var(--muted);
+      }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+      /* 2 problem */
+      .two {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 64px;
+        align-items: start;
+        margin-top: 8px;
+      }
+      ul.pts {
+        list-style: none;
+        margin: 36px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 20px;
+        font-size: 24px;
+        line-height: 1.4;
+      }
+      ul.pts li {
+        display: flex;
+        gap: 16px;
+      }
+      ul.pts li::before {
+        content: '';
+        flex: none;
+        width: 12px;
+        height: 12px;
+        margin-top: 12px;
+        border-radius: 50%;
+        background: var(--alert);
+      }
+      .moods-col {
+        display: grid;
+        gap: 18px;
+        margin-top: 12px;
+      }
+      .moods-col div {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        font-size: 21px;
+      }
+      .moods-col img {
+        width: 76px;
+      }
+      .moods-col small {
+        display: block;
+        font-size: 15px;
+        color: #5c5646;
+      }
 
-  body {
-    background: #111;
-    font-family: var(--sans);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 32px;
-    padding: 40px 20px;
-    min-height: 100vh;
-  }
+      /* 3 how */
+      .steps {
+        display: flex;
+        gap: 10px;
+        margin-top: 30px;
+      }
+      .step {
+        padding: 9px 18px;
+        border-radius: 999px;
+        background: rgba(247, 195, 37, 0.12);
+        color: var(--canary);
+        font: 600 17px var(--body);
+      }
+      #s3 .two {
+        grid-template-columns: 1fr 1fr;
+      }
+      #s3 p {
+        margin: 28px 0 0;
+        font-size: 22px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      .term {
+        background: #0b0b0d;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 28px 30px;
+        font: 16px/1.85 var(--mono);
+        white-space: nowrap;
+      }
+      .term .c {
+        color: var(--paper);
+        font-weight: 600;
+      }
+      .term .o {
+        padding-left: 20px;
+        color: var(--muted);
+      }
+      .term .ok {
+        color: var(--pass);
+      }
+      .term .bad {
+        color: var(--alert);
+      }
 
-  /* ── NAV ─────────────────────────────────────────── */
-  .deck-nav {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .deck-nav button {
-    background: var(--ash);
-    border: 1px solid var(--wire);
-    color: var(--dim);
-    font-family: var(--mono);
-    font-size: 11px;
-    padding: 4px 12px;
-    cursor: pointer;
-    border-radius: 3px;
-    transition: border-color 0.15s, color 0.15s;
-  }
-  .deck-nav button:hover { border-color: var(--canary); color: var(--canary); }
-  .deck-nav .counter { color: var(--canary); min-width: 48px; text-align: center; }
+      /* 4 get started */
+      #s4 .bird {
+        position: absolute;
+        right: 88px;
+        top: 120px;
+        width: 360px;
+      }
+      .cmds {
+        margin-top: 44px;
+        display: grid;
+        gap: 16px;
+        width: 700px;
+      }
+      .cmds code {
+        display: block;
+        padding: 16px 22px;
+        border-radius: 12px;
+        background: #0b0b0d;
+        border: 1px solid var(--line);
+        font: 20px var(--mono);
+        color: var(--paper);
+      }
+      .cmds code span {
+        color: var(--idle);
+      }
 
-  /* ── SLIDE SHELL ─────────────────────────────────── */
-  .slide {
-    width: var(--slide-w);
-    height: var(--slide-h);
-    background: var(--obsidian);
-    position: relative;
-    overflow: hidden;
-    display: none;
-    border: 1px solid var(--wire);
-  }
-  .slide.active { display: block; }
+      /* controls */
+      .ctl {
+        position: fixed;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font: 13px var(--mono);
+        color: var(--idle);
+        opacity: 0.35;
+        transition: opacity 0.2s;
+      }
+      .ctl:hover,
+      .ctl:focus-within {
+        opacity: 1;
+      }
+      .ctl button {
+        background: #1c1c20;
+        color: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font: inherit;
+        cursor: pointer;
+      }
+      @media print {
+        .ctl {
+          display: none;
+        }
+        .stage {
+          position: static;
+          display: block;
+        }
+        .slide {
+          position: relative;
+          display: block;
+          transform: none;
+          break-after: page;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <section class="slide active" id="s1" aria-label="Cover">
+        <div class="copy">
+          <span class="eyebrow">Test automation agent</span>
+          <h1>Describe it.<br /><span class="y">Canary</span> tests it.</h1>
+          <p>
+            Plain words in, real tests out: Canary picks the framework, writes
+            the test, runs it and tells you what broke.
+          </p>
+          <div class="chips">
+            <span class="chip">Playwright</span>
+            <span class="chip">Vitest</span>
+            <span class="chip">Pytest</span>
+            <span class="chip">k6</span>
+            <span class="chip">PHPUnit</span>
+          </div>
+        </div>
+        <img class="bird" src="mascot/canary-watching.png" alt="" />
+        <div class="foot">
+          <img src="../assets/favicon.png" alt="" /><b>Canary</b>
+          <span class="n">01</span>
+        </div>
+      </section>
 
-  /* Grid texture */
-  .slide::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(var(--ash) 1px, transparent 1px),
-      linear-gradient(90deg, var(--ash) 1px, transparent 1px);
-    background-size: 40px 40px;
-    opacity: 0.35;
-    pointer-events: none;
-  }
+      <section class="slide paper" id="s2" aria-label="The problem">
+        <span class="eyebrow">The problem</span>
+        <div class="two">
+          <div>
+            <h2>Writing tests is the bottleneck.</h2>
+            <ul class="pts">
+              <li>Engineers stop shipping to write fixtures and boilerplate</li>
+              <li>Coverage gaps reach production unnoticed</li>
+              <li>Flaky tests teach the team to ignore red</li>
+              <li>Switching frameworks means rewriting the suite</li>
+            </ul>
+          </div>
+          <div class="moods-col">
+            <div>
+              <img src="mascot/canary-cry.png" alt="" />
+              <span
+                >A real failure<small
+                  >Canary cries out, loud and specific</small
+                ></span
+              >
+            </div>
+            <div>
+              <img src="mascot/canary-uh-oh.png" alt="" />
+              <span
+                >A flaky test<small
+                  >Flagged as flaky, not as a pass</small
+                ></span
+              >
+            </div>
+            <div>
+              <img src="mascot/canary-all-clear.png" alt="" />
+              <span
+                >All clear<small>Only when something really ran</small></span
+              >
+            </div>
+          </div>
+        </div>
+        <div class="foot">
+          <img src="../assets/favicon.png" alt="" /><b>Canary</b>
+          <span class="n">02</span>
+        </div>
+      </section>
 
-  /* Gold left rule */
-  .slide::after {
-    content: '';
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    background: var(--canary);
-  }
+      <section class="slide" id="s3" aria-label="How it works">
+        <span class="eyebrow">How it works</span>
+        <div class="two">
+          <div>
+            <h2>Plain words in.<br /><span class="y">Real tests</span> out.</h2>
+            <p>
+              Canary reads your codebase, picks the right framework for what you
+              described, writes the test in your project's style and runs it.
+            </p>
+            <div class="steps">
+              <span class="step">classify</span>
+              <span class="step">recommend</span>
+              <span class="step">generate</span>
+              <span class="step">run</span>
+            </div>
+          </div>
+          <div class="term" role="img" aria-label="Example terminal session">
+            <div class="c">$ canary recommend "a login page"</div>
+            <div class="o">Playwright: end-to-end</div>
+            <div class="c">$ canary init playwright</div>
+            <div class="o ok">Suite ready</div>
+            <div class="c">$ canary run login.spec.ts playwright</div>
+            <div class="o bad">1 failed: submit stays disabled</div>
+          </div>
+        </div>
+        <div class="foot">
+          <img src="../assets/favicon.png" alt="" /><b>Canary</b>
+          <span class="n">03</span>
+        </div>
+      </section>
 
-  /* ── COMMON ELEMENTS ─────────────────────────────── */
-  .slide-content { position: relative; z-index: 1; height: 100%; }
-
-  .canary-mark {
-    position: absolute;
-    top: 20px; right: 28px;
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--wire);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .slide-num {
-    position: absolute;
-    bottom: 20px; right: 28px;
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--wire);
-  }
-
-  .tag {
-    display: inline-block;
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--canary);
-    background: rgba(240,192,64,0.08);
-    border: 1px solid rgba(240,192,64,0.25);
-    padding: 3px 10px;
-    border-radius: 2px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  /* ── SLIDE 1: COVER ──────────────────────────────── */
-  #s1 .bird-bg {
-    position: absolute;
-    right: 60px; top: 50%;
-    transform: translateY(-50%);
-    opacity: 0.06;
-    font-size: 320px;
-    line-height: 1;
-    color: var(--canary);
-    font-family: var(--mono);
-    user-select: none;
-  }
-
-  #s1 .cover-body {
-    padding: 70px 60px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    height: 100%;
-  }
-
-  #s1 h1 {
-    font-family: var(--mono);
-    font-size: 80px;
-    font-weight: 700;
-    color: var(--white);
-    letter-spacing: -2px;
-    line-height: 0.9;
-    margin-bottom: 20px;
-  }
-
-  #s1 h1 span { color: var(--canary); }
-
-  #s1 .subtitle {
-    font-family: var(--mono);
-    font-size: 13px;
-    color: var(--dim);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    margin-bottom: 32px;
-  }
-
-  #s1 .meta {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  #s1 .version {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-  }
-
-  /* ── SLIDE 2: CONTENT ────────────────────────────── */
-  #s2 .layout {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0;
-    height: 100%;
-  }
-
-  #s2 .left {
-    padding: 52px 40px 40px 52px;
-    border-right: 1px solid var(--wire);
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  #s2 h2 {
-    font-family: var(--mono);
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--white);
-    line-height: 1.1;
-    margin-top: 12px;
-  }
-
-  #s2 .bullet-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-top: 8px;
-  }
-
-  #s2 .bullet-list li {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    font-size: 13px;
-    color: var(--platinum);
-    line-height: 1.5;
-  }
-
-  #s2 .bullet-list li .dot {
-    color: var(--canary);
-    font-family: var(--mono);
-    font-size: 16px;
-    line-height: 1;
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  #s2 .right {
-    padding: 52px 40px 40px 40px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .stat-card {
-    background: var(--ash);
-    border: 1px solid var(--wire);
-    border-radius: 4px;
-    padding: 16px 20px;
-  }
-  .stat-card .num {
-    font-family: var(--mono);
-    font-size: 32px;
-    font-weight: 700;
-    color: var(--canary);
-    line-height: 1;
-  }
-  .stat-card .stat-label {
-    font-size: 11px;
-    color: var(--dim);
-    margin-top: 4px;
-    font-family: var(--mono);
-    letter-spacing: 0.08em;
-  }
-
-  /* ── SLIDE 3: CODE ───────────────────────────────── */
-  #s3 .layout {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0;
-    height: 100%;
-  }
-
-  #s3 .left {
-    padding: 52px 40px 40px 52px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    justify-content: center;
-  }
-
-  #s3 h2 {
-    font-family: var(--mono);
-    font-size: 26px;
-    font-weight: 700;
-    color: var(--white);
-    line-height: 1.2;
-  }
-
-  #s3 p {
-    font-size: 13px;
-    color: var(--dim);
-    line-height: 1.7;
-  }
-
-  #s3 .chip-row {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-top: 4px;
-  }
-
-  #s3 .chip {
-    font-family: var(--mono);
-    font-size: 10px;
-    background: var(--ash);
-    border: 1px solid var(--wire);
-    color: var(--canary);
-    padding: 3px 8px;
-    border-radius: 2px;
-  }
-
-  #s3 .right {
-    background: #060606;
-    border-left: 1px solid var(--wire);
-    padding: 32px 28px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-  }
-
-  .code-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--wire);
-  }
-  .code-header .dot-r { width:8px; height:8px; border-radius:50%; background:#E24B4A; }
-  .code-header .dot-y { width:8px; height:8px; border-radius:50%; background:#FFBD2E; }
-  .code-header .dot-g { width:8px; height:8px; border-radius:50%; background:#28C840; }
-  .code-header .fname {
-    margin-left: 8px;
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--muted);
-  }
-
-  pre {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    line-height: 1.7;
-    color: var(--platinum);
-    overflow: hidden;
-  }
-
-  .k  { color: #C792EA; }   /* keyword  */
-  .s  { color: #C3E88D; }   /* string   */
-  .f  { color: #82AAFF; }   /* function */
-  .c  { color: #546E7A; font-style: italic; }  /* comment  */
-  .n  { color: var(--canary); }   /* name/canary gold */
-  .p  { color: var(--dim); }      /* punctuation */
-
-  /* ── SLIDE 4: CLOSING ────────────────────────────── */
-  #s4 .cover-body {
-    padding: 70px 60px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-start;
-    height: 100%;
-    gap: 16px;
-  }
-
-  #s4 h2 {
-    font-family: var(--mono);
-    font-size: 48px;
-    font-weight: 700;
-    color: var(--white);
-    line-height: 1;
-  }
-
-  #s4 h2 span { color: var(--canary); }
-
-  #s4 .links {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 16px;
-  }
-
-  #s4 .link-row {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--dim);
-  }
-
-  #s4 .link-row .lk { color: var(--canary); }
-  #s4 .link-icon { color: var(--muted); }
-
-  .rule-h { width: 48px; height: 2px; background: var(--canary); border-radius: 1px; }
-</style>
-</head>
-<body>
-
-<div class="deck-nav">
-  <button onclick="prev()">← prev</button>
-  <span class="counter" id="counter">1 / 4</span>
-  <button onclick="next()">next →</button>
-  <span style="margin-left:16px;">canary demo deck · v3.1.0</span>
-</div>
-
-<!-- ══════════════════════════════════════════════════════ -->
-<!-- SLIDE 1: COVER                                         -->
-<!-- ══════════════════════════════════════════════════════ -->
-<div class="slide active" id="s1">
-  <div class="slide-content">
-    <div class="bird-bg">▲</div>
-    <div class="cover-body">
-      <span class="tag">birds of prey network</span>
-      <h1>can<span>▲</span>ry</h1>
-      <p class="subtitle">AI-powered test automation agent</p>
-      <div class="meta">
-        <span class="tag">v3.1.0</span>
-        <span class="version">playwright · vitest · pytest · k6</span>
-      </div>
+      <section class="slide" id="s4" aria-label="Get started">
+        <span class="eyebrow">Get started</span>
+        <h2>Ship tests,<br /><span class="y">not tickets.</span></h2>
+        <div class="cmds">
+          <code>npm install -g canary-test-cli@latest</code>
+          <code>canary recommend "a login page" <span># no API key</span></code>
+          <code
+            >/canary-write-test &lt;what to test&gt;
+            <span># in Claude Code</span></code
+          >
+        </div>
+        <img class="bird" src="mascot/canary-all-clear.png" alt="" />
+        <div class="foot">
+          <img src="../assets/favicon.png" alt="" /><b>Canary</b>
+          <span>· a Birds of Prey network tool</span>
+          <span class="n">04</span>
+        </div>
+      </section>
     </div>
-    <div class="canary-mark">clocktower voice system</div>
-    <div class="slide-num">01</div>
-  </div>
-</div>
 
-<!-- ══════════════════════════════════════════════════════ -->
-<!-- SLIDE 2: CONTENT — WHY CANARY                          -->
-<!-- ══════════════════════════════════════════════════════ -->
-<div class="slide" id="s2">
-  <div class="slide-content">
-    <div class="layout">
-      <div class="left">
-        <span class="tag">the problem</span>
-        <h2>Writing tests is<br/>the bottleneck.</h2>
-        <ul class="bullet-list">
-          <li><span class="dot">◆</span> Engineers context-switch to write test fixtures</li>
-          <li><span class="dot">◆</span> Coverage gaps ship to production undetected</li>
-          <li><span class="dot">◆</span> Flaky tests erode trust in CI pipelines</li>
-          <li><span class="dot">◆</span> Migration between frameworks means rewrites</li>
-        </ul>
-      </div>
-      <div class="right">
-        <span class="tag" style="margin-bottom:4px;">impact</span>
-        <div class="stat-card">
-          <div class="num">10×</div>
-          <div class="stat-label">faster test generation</div>
-        </div>
-        <div class="stat-card">
-          <div class="num">4</div>
-          <div class="stat-label">frameworks · one command</div>
-        </div>
-        <div class="stat-card">
-          <div class="num">0</div>
-          <div class="stat-label">context switching required</div>
-        </div>
-      </div>
-    </div>
-    <div class="canary-mark">canary</div>
-    <div class="slide-num">02</div>
-  </div>
-</div>
+    <nav class="ctl" aria-label="Slide controls">
+      <button type="button" id="prev">←</button>
+      <span id="count">1 / 4</span>
+      <button type="button" id="next">→</button>
+    </nav>
 
-<!-- ══════════════════════════════════════════════════════ -->
-<!-- SLIDE 3: CODE — HOW IT WORKS                           -->
-<!-- ══════════════════════════════════════════════════════ -->
-<div class="slide" id="s3">
-  <div class="slide-content">
-    <div class="layout">
-      <div class="left">
-        <span class="tag">how it works</span>
-        <h2>Natural language<br/>→ production tests.</h2>
-        <p>Describe what to test. Canary analyzes your codebase, infers fixtures, and generates framework-appropriate tests — with the Clocktower voice system keeping output consistent.</p>
-        <div class="chip-row">
-          <span class="chip">analyze</span>
-          <span class="chip">generate</span>
-          <span class="chip">review</span>
-          <span class="chip">migrate</span>
-        </div>
-      </div>
-      <div class="right">
-        <div class="code-header">
-          <div class="dot-r"></div><div class="dot-y"></div><div class="dot-g"></div>
-          <span class="fname">terminal</span>
-        </div>
-        <pre><span class="c"># generate tests for a component</span>
-<span class="n">$</span> canary generate <span class="s">"test the login flow"</span>
-
-<span class="c"># canary analyzes, then generates:</span>
-<span class="n">◆</span>  canary__analyze_file    login.ts
-<span class="n">◆</span>  canary__generate_test   playwright
-<span class="p">✓</span>  login.spec.ts  <span class="c">847ms</span>
-
-<span class="c"># migrate a whole suite</span>
-<span class="n">$</span> canary migrate <span class="k">--from</span> jest <span class="k">--to</span> vitest
-
-<span class="p">✓</span>  28 tests migrated
-<span class="p">✓</span>  0 failures</pre>
-      </div>
-    </div>
-    <div class="canary-mark">canary</div>
-    <div class="slide-num">03</div>
-  </div>
-</div>
-
-<!-- ══════════════════════════════════════════════════════ -->
-<!-- SLIDE 4: CLOSING / CTA                                 -->
-<!-- ══════════════════════════════════════════════════════ -->
-<div class="slide" id="s4">
-  <div class="slide-content">
-    <div class="cover-body">
-      <span class="tag">get started</span>
-      <div class="rule-h"></div>
-      <h2>ship tests,<br/><span>not tickets.</span></h2>
-      <div class="links">
-        <div class="link-row">
-          <span class="link-icon">◆</span>
-          <span class="lk">pip install canary-test-ai</span>
-        </div>
-        <div class="link-row">
-          <span class="link-icon">◆</span>
-          <span class="lk">canary init</span>
-          <span>· auto-detects your stack</span>
-        </div>
-        <div class="link-row">
-          <span class="link-icon">◆</span>
-          <span>docs · github · clocktower voice system</span>
-        </div>
-      </div>
-    </div>
-    <div class="canary-mark">birds of prey network</div>
-    <div class="slide-num">04</div>
-  </div>
-</div>
-
-<script>
-  const slides = document.querySelectorAll('.slide');
-  let cur = 0;
-  const counter = document.getElementById('counter');
-
-  function show(n) {
-    slides[cur].classList.remove('active');
-    cur = (n + slides.length) % slides.length;
-    slides[cur].classList.add('active');
-    counter.textContent = (cur + 1) + ' / ' + slides.length;
-  }
-
-  function next() { show(cur + 1); }
-  function prev() { show(cur - 1); }
-
-  document.addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight' || e.key === ' ') next();
-    if (e.key === 'ArrowLeft') prev();
-  });
-</script>
-</body>
+    <script>
+      const slides = [...document.querySelectorAll('.slide')];
+      let cur = 0;
+      const show = (n) => {
+        cur = Math.max(0, Math.min(slides.length - 1, n));
+        slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+        document.getElementById('count').textContent =
+          `${cur + 1} / ${slides.length}`;
+      };
+      const fit = () =>
+        document.documentElement.style.setProperty(
+          '--fit',
+          Math.min(innerWidth / 1280, innerHeight / 720),
+        );
+      document.getElementById('prev').onclick = () => show(cur - 1);
+      document.getElementById('next').onclick = () => show(cur + 1);
+      addEventListener('keydown', (e) => {
+        if (['ArrowRight', 'PageDown', ' '].includes(e.key)) show(cur + 1);
+        else if (['ArrowLeft', 'PageUp'].includes(e.key)) show(cur - 1);
+        else if (e.key === 'Home') show(0);
+        else if (e.key === 'End') show(slides.length - 1);
+        else if (e.key === 'f') {
+          if (document.fullscreenElement) document.exitFullscreen();
+          else document.documentElement.requestFullscreen();
+        }
+      });
+      addEventListener('resize', fit);
+      fit();
+    </script>
+  </body>
 </html>

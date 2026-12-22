@@ -36,7 +36,7 @@ import {
   dedupeByFullTitle,
   fitPayload,
 } from './reporters/ingest/payload.js';
-import { quarantineResults } from './reporters/ingest/quarantine.js';
+import { quarantineResults } from './reporters/quarantine/quarantine.js';
 import { errText, push, warn } from './reporters/ingest/transport.js';
 import { runPushPerf } from './testtracker-perf.js';
 import {
