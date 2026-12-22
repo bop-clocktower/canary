@@ -11,6 +11,7 @@
 import { load as loadYaml } from 'js-yaml';
 
 import { under } from './discover.js';
+import { isObj } from './json.js';
 import type {
   Deployable,
   DeployableKind,
@@ -97,10 +98,6 @@ const HTTP_METHODS: ReadonlySet<string> = new Set([
   'patch',
   'trace',
 ]);
-
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function parseSpec(file: string, text: string | null): unknown {
   if (text === null) throw new Error(`${file}: unreadable`);

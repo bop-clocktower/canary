@@ -13,6 +13,7 @@ import { join } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
 import { globError, matchesAny } from './glob.js';
+import { isObj, type Obj } from './json.js';
 import {
   DEPLOYABLE_KINDS,
   type Deployable,
@@ -40,10 +41,6 @@ export interface Suggestion {
   kind: DeployableKind;
   template: string;
 }
-
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function entries(dir: string, dirs: boolean): string[] {
   try {

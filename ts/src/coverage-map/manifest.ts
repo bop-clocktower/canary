@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
 import { globError } from './glob.js';
+import { isObj, type Obj } from './json.js';
 
 export const MANIFEST_SCHEMA = 'canary.coverage-config/1';
 export const DEFAULT_MANIFEST = '.canary/coverage.json';
@@ -52,9 +53,6 @@ export interface ManifestResult {
   errors: string[];
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStrings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((s) => typeof s === 'string');
 const filled = (v: unknown): v is string =>

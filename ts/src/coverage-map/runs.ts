@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
 import { normalizePath } from '../core/stored-paths.js';
+import { isObj } from './json.js';
 
 export interface RunResult {
   file: string;
@@ -17,9 +18,6 @@ export interface RunResult {
   level: string | null;
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown): string | null =>
   typeof v === 'string' && v !== '' ? v : null;
 
