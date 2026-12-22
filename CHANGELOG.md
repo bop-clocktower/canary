@@ -97,6 +97,18 @@ under the project's former name) are documented in the
   `sut_controllers_path` pointers now go through `mdCode`, like the overlay path
   and workflow names before them, so a backtick in one no longer closes the code
   span early and a newline no longer breaks the list item.
+
+- **canary-fail-fast and canary-test-reporter abstain when no test executed
+  (#1934).** The exit code changed from `0` to `3` for a Playwright results file
+  with zero tests or with every test skipped. canary-fail-fast printed
+  `0 failing tests.` and canary-test-reporter wrote its report, and both exited
+  `0`, the same as a green run, after checking nothing. Both now print
+  `ABSTAINED: 0 of N tests executed` with the reason and exit `3`, per ADR 0009.
+  The denominator is tests executed, not tests listed. One executed test is
+  enough for a pass, and a failure still exits `1`. canary-test-reporter still
+  writes the reports it was asked for before it abstains. A CI step that runs
+  either skill over a fully skipped suite now fails instead of passing.
+
 - **MCP tool results show hidden characters in repository text as code points
   (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
   ESC/ANSI sequences, C0/C1 controls, bidi or zero-width characters, or Unicode

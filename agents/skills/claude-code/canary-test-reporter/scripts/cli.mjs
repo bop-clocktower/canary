@@ -9,7 +9,8 @@
 //   --no-flavor             omit the voiced Markdown footer (also
 //                           CANARY_NO_FLAVOR=1 / NO_FLAVOR=1)
 //
-// Exit code: 1 when any test failed, else 0.
+// Exit code: 1 when any test failed; 3 (abstained) when no test executed --
+// zero tests listed, or every one skipped (#1934); else 0.
 //
 // Invoked via `canary skills run canary-test-reporter -- --results <json>`.
 
@@ -27,6 +28,15 @@ import { DEFAULT_LINES_PATH, voiceFooter } from './voice.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 
 const PREFIX = 'canary-test-reporter:';
+const DASH = '\u2014'; // em dash
+
+/** Exit code reserved family-wide for "abstained" (ADR 0009, #508 D4). */
+const EXIT_ABSTAINED = 3;
+
+// #508 convention line (the same wording as ts/src/core/gate-result.ts and
+// the other skill CLIs).
+const ABSTAINED_LINE =
+  '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
 
 const USAGE =
   'usage: canary-test-reporter [-h] --results PATH [--markdown-out PATH]\n' +
@@ -98,7 +108,31 @@ export function main(argv = []) {
     fs.writeFileSync(args.jsonOut, renderJson(data), 'utf8');
   }
 
-  return data.failed > 0 ? 1 : 0;
+  return exitCodeFor(data);
+}
+
+/**
+ * 1 when any test failed; 3 (abstained) when no test executed, because a run
+ * that checked nothing is not a pass (#1934); else 0. The reports are already
+ * written, so an abstention still leaves them for the job's artifacts.
+ */
+function exitCodeFor(data) {
+  if (data.failed > 0) return 1;
+  if (data.total - data.skipped > 0) return 0;
+  console.error(`${PREFIX} ${abstainedText(data.total)}`);
+  return EXIT_ABSTAINED;
+}
+
+/** The collapsed denominator, why it collapsed, then the convention line. */
+function abstainedText(total) {
+  const why =
+    total === 0
+      ? 'the results file lists no test'
+      : 'every test in the results file was skipped';
+  return (
+    `ABSTAINED: 0 of ${total} test${total === 1 ? '' : 's'} executed ` +
+    `${DASH} ${why}.\n${ABSTAINED_LINE}`
+  );
 }
 
 // Direct execution (the skill runner execs this file via its shebang).
