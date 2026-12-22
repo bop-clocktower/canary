@@ -23,6 +23,14 @@ import { describe, expect, it } from 'vitest';
 const REPO_ROOT = join(import.meta.dirname, '..', '..');
 const CODEOWNERS_PATH = join(REPO_ROOT, '.github', 'CODEOWNERS');
 
+/**
+ * The only accepted owners. GitHub silently ignores an owner it cannot
+ * resolve (a typo, a renamed account, a handle without write access), which
+ * leaves the path unowned and drops the review requirement, so a
+ * well-formed-looking handle is not enough. Pin the exact set.
+ */
+const ALLOWED_OWNERS = new Set(['@ahhrealmonster']);
+
 interface Rule {
   pattern: string;
   owners: string[];
@@ -77,10 +85,14 @@ describe('CODEOWNERS covers the required-check trust boundary (#1983)', () => {
     expect(unsupported).toEqual([]);
   });
 
-  it('names an owner handle on every line', () => {
+  it('names only an allowed owner on every line', () => {
     for (const rule of rules) {
       expect(rule.owners.length, rule.pattern).toBeGreaterThan(0);
-      for (const owner of rule.owners) expect(owner).toMatch(/^@[\w./-]+$/);
+      for (const owner of rule.owners) {
+        expect(ALLOWED_OWNERS.has(owner), `${rule.pattern} ${owner}`).toBe(
+          true,
+        );
+      }
     }
   });
 
