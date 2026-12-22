@@ -111,6 +111,31 @@ describe('Playwright page fixture vs pagination (S2)', () => {
       `${pw}export async function signIn(page) {\n  await page.goto('/');\n}`,
       'ui_e2e',
     ],
+    [
+      'pagination arrow with a number parameter named page (T2)',
+      `${pw}const list = async (page: number) => request.get('/items?page=' + page);\ntest('x', async ({ request }) => {\n  expect((await list(2)).ok()).toBeTruthy();\n});`,
+      'api',
+    ],
+    [
+      'pagination helper with a defaulted page parameter (T2)',
+      `${pw}async function fetchPage(request, page = 1) {\n  return request.get('/items', { params: { page } });\n}\ntest('x', async ({ request }) => {\n  await fetchPage(request, 2);\n});`,
+      'api',
+    ],
+    [
+      'then callback naming a response page (T2)',
+      `${pw}test('x', async ({ request }) => {\n  await request.get('/x').then((page) => page.json());\n});`,
+      'api',
+    ],
+    [
+      'positional page typed Page, handed to a page object (T2)',
+      `${pw}export async function signIn(page: Page) {\n  await new LoginPage(page).open();\n}`,
+      'ui_e2e',
+    ],
+    [
+      'destructured page with a default, over several lines (T2)',
+      `${pw}test('x', async ({\n  page = undefined,\n  request,\n}) => {\n  await request.get('/m');\n});`,
+      'ui_e2e',
+    ],
   ] as const)('%s', (_name, text, depth) => {
     expect(runnerDepths('a/x.spec.ts', text).depths).toEqual([depth]);
   });

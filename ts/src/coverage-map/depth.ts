@@ -46,19 +46,32 @@ const A11Y = /@axe-core\/|['"]jest-axe['"]|\bexpectAccessible\b/;
 const PARAM_LISTS =
   /\(([^()]*)\)\s*(?::[^()=]*)?=>|\bfunction\b\s*\*?\s*[\w$]*\s*\(([^()]*)\)|\bconstructor\s*\(([^()]*)\)/g;
 const PAGE_BINDING = /(?<![.\w$])page\b/;
+const BRACES = /\{[^{}]*\}/g;
+const PAGE_TYPED = /(?<![.\w$])page\s*\??\s*:\s*Page\b/;
+/** A Playwright Page method called on `page` (`page.goto(`, `page.getByRole(`). */
+const PAGE_METHOD =
+  /(?<![.\w$])page\s*\.\s*(?:goto|click|dblclick|tap|fill|type|press|check|uncheck|hover|focus|selectOption|setInputFiles|locator|frameLocator|getBy\w+|waitFor\w*|reload|goBack|goForward|setContent|setViewportSize|screenshot|evaluate|title|url|route|\$\$?)\s*\(|(?<![.\w$])page\s*\.\s*(?:keyboard|mouse)\s*\./;
 
 /**
- * The Playwright `page` fixture: `page` bound in a test/hook/helper's
- * parameters, in any position, typed or not (`async ({ page }, testInfo)
- * =>`, `({ page }: { page: Page })`, `async function ({ page })`,
- * `signIn(page: Page)`). How the body uses it does not matter, so a test
- * that only hands `page` to a page object counts, and an API test's local
- * variable named `page` (`page.json()`) does not.
+ * The Playwright `page` fixture: `page` destructured in braces in a
+ * test/hook/helper's parameters, in any position, typed or not (`async ({
+ * page }, testInfo) =>`, `({ page }: { page: Page })`, `async function ({
+ * page })`), or a parameter typed `page: Page`. How the body uses those
+ * does not matter, so a test that only hands `page` to a page object
+ * counts. A plain positional `page` (`signIn(page)`) counts only when the
+ * file calls a Page method on it, so a pagination helper (`async (page:
+ * number) =>`, `fetchPage(request, page = 1)`) and an API test's local
+ * `page` (`page.json()`) do not (T2).
  */
 function usesPage(text: string): boolean {
+  const callsPage = PAGE_METHOD.test(text);
   for (const m of text.matchAll(PARAM_LISTS)) {
     const params = m[1] ?? m[2] ?? m[3] ?? '';
-    if (PAGE_BINDING.test(params)) return true;
+    const braced = params.match(BRACES) ?? [];
+    if (braced.some((b) => PAGE_BINDING.test(b))) return true;
+    if (PAGE_TYPED.test(params)) return true;
+    const positional = params.replace(BRACES, '');
+    if (callsPage && PAGE_BINDING.test(positional)) return true;
   }
   return false;
 }
