@@ -191,6 +191,11 @@ Exit codes:
 | `2`  | Usage error: unknown flag, or a path not found (`path not found: <path>`) |
 | `3`  | `--strict` and zero files scanned (abstained, not clean)                  |
 
+The text report shows a control or invisible character in a flagged line or a
+file path as an escape (`\x1b`, `\u{202e}`), never raw, so a comment on a
+scanned line cannot drive the terminal or CI log (#1959). `--json` and the
+baseline keep the snippet exactly as scanned.
+
 `--json` shape:
 
 ```json
