@@ -316,9 +316,9 @@ function shapePiece(input: AdoptionInput): AdoptionPiece {
 function pathPointersPiece(input: AdoptionInput): AdoptionPiece {
   const declared: string[] = [];
   if (input.coverageReportPath)
-    declared.push(`coverage_report_path=\`${input.coverageReportPath}\``);
+    declared.push(`coverage_report_path=${mdCode(input.coverageReportPath)}`);
   if (input.sutControllersPath)
-    declared.push(`sut_controllers_path=\`${input.sutControllersPath}\``);
+    declared.push(`sut_controllers_path=${mdCode(input.sutControllersPath)}`);
   if (declared.length > 0) {
     return {
       id: 'path_pointers',
@@ -416,7 +416,7 @@ function skillsPiece(input: AdoptionInput): AdoptionPiece {
     status: 'missing',
     detail:
       `${absent.length} of ${freshness.results.length} matching skill(s) ` +
-      `not deployed: ${absent.map((r) => `\`${r.skill_name}\``).join(', ')}`,
+      `not deployed: ${absent.map((r) => mdCode(r.skill_name)).join(', ')}`,
     remedy: 'run `canary migrate --apply` to deploy them',
   };
 }
