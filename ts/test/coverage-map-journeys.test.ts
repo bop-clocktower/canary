@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  directoryPaths,
   mergeJourneys,
   unknownDeployables,
 } from '../src/coverage-map/inputs/journeys.js';
 import type { Manifest } from '../src/coverage-map/inputs/manifest.js';
 import type { Template } from '../src/coverage-map/inputs/templates.js';
+import type { Journey } from '../src/coverage-map/types.js';
 
 const MEMBER_APP: Template = {
   id: 'acme:member-app',
@@ -247,5 +249,38 @@ describe('unknownDeployables (S5)', () => {
       features: [],
     });
     expect(unknownDeployables(journeys, ['apps/web'], 'm.json')).toEqual([]);
+  });
+});
+
+describe('directoryPaths (#1988)', () => {
+  const journey = (id: string, paths: string[]): Journey => ({
+    id,
+    name: id,
+    ui: true,
+    deployables: [],
+    paths,
+    sources: ['manifest'],
+    template: null,
+    undeclared: false,
+    excluded: null,
+  });
+  const files = ['apps/web/Dockerfile', 'apps/web/e2e/login.spec.ts'];
+
+  it('names a path that is a listed directory, suggesting dir/**', () => {
+    expect(
+      directoryPaths([journey('login', ['apps/web/e2e'])], files, 'cov.json'),
+    ).toEqual([
+      'cov.json: journey "login" path "apps/web/e2e" is a directory, which matches no file; use "apps/web/e2e/**" for every file under it',
+    ]);
+  });
+
+  it('accepts a file without an extension and a glob', () => {
+    expect(
+      directoryPaths(
+        [journey('deploy', ['apps/web/Dockerfile', 'apps/web/e2e/**'])],
+        files,
+        'cov.json',
+      ),
+    ).toEqual([]);
   });
 });
