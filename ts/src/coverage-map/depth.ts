@@ -38,13 +38,30 @@ const NEWMAN = /\.postman_collection\.json$/;
 const K6 = /(^|\/)(k6|load|perf)\/[^/]+\.[cm]?[jt]s$|\.k6\.[cm]?[jt]s$/;
 const A11Y = /@axe-core\/|['"]jest-axe['"]|\bexpectAccessible\b/;
 /**
- * The Playwright `page` fixture: destructured in a test/hook's parameters
- * (`async ({ request, page }) =>`), or a call on a bare `page` (`page.goto(`).
- * Not any object holding `page`, so `{ params: { page: 2 } }` pagination and
- * `body.page.size` leave an API test at `api`.
+ * Parameter lists of an arrow (`(...) =>`, return type allowed), a function
+ * (`function name(...)`, `async function (...)`) or a constructor. Call
+ * arguments are not parameter lists, so `request.get('/m', { params: {
+ * page: 2 } })` is never read as one.
  */
-const USES_PAGE =
-  /\(\s*\{[^{}()]*\bpage\b[^{}()]*\}\s*\)\s*=>|(?<![.\w$])page\.\w+\(/;
+const PARAM_LISTS =
+  /\(([^()]*)\)\s*(?::[^()=]*)?=>|\bfunction\b\s*\*?\s*[\w$]*\s*\(([^()]*)\)|\bconstructor\s*\(([^()]*)\)/g;
+const PAGE_BINDING = /(?<![.\w$])page\b/;
+
+/**
+ * The Playwright `page` fixture: `page` bound in a test/hook/helper's
+ * parameters, in any position, typed or not (`async ({ page }, testInfo)
+ * =>`, `({ page }: { page: Page })`, `async function ({ page })`,
+ * `signIn(page: Page)`). How the body uses it does not matter, so a test
+ * that only hands `page` to a page object counts, and an API test's local
+ * variable named `page` (`page.json()`) does not.
+ */
+function usesPage(text: string): boolean {
+  for (const m of text.matchAll(PARAM_LISTS)) {
+    const params = m[1] ?? m[2] ?? m[3] ?? '';
+    if (PAGE_BINDING.test(params)) return true;
+  }
+  return false;
+}
 const imports = (pkg: string): RegExp =>
   new RegExp(`(from\\s+|require\\(\\s*)['"]${pkg}['"]`);
 const PLAYWRIGHT = imports('@?playwright/test');
@@ -86,7 +103,7 @@ const RUNNERS: readonly RunnerRule[] = [
   {
     depth: 'ui_e2e',
     tag: null,
-    test: (_f, t) => PLAYWRIGHT.test(t) && USES_PAGE.test(t),
+    test: (_f, t) => PLAYWRIGHT.test(t) && usesPage(t),
   },
   {
     depth: 'api',
