@@ -104,6 +104,13 @@ under the project's former name) are documented in the
   trusted `batwoman.yml` log. The title, a non-oid merge SHA, the repository
   name and the register line now go through the shared `plain`. An ordinary
   title prints as before, and `--json` is unchanged.
+- **`canary batwoman` shows PR file paths inertly in the report body (#2013).**
+  Each row printed the changed file's path, and the explanation and evidence the
+  probes build from it, raw. A fork author names those files, so a merged PR
+  could put escape sequences, bidi overrides and zero-width characters into the
+  trusted `batwoman.yml` log. All three now go through the shared `visible`, so
+  a hidden byte shows as `\x1b` or `\u{202e}` and the path can still be found on
+  disk. Ordinary rows, verdicts, exit codes and `--json` are unchanged.
 - **Skill CLIs no longer echo a raw argv value in a usage error (#1906).**
   `lib/parse-args.mjs` shows a control or format character in an unknown
   argument or a bad int value as `\xHH` or `\u{H}`. Every skill CLI prints that

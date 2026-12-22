@@ -18,7 +18,7 @@
  * the difference between a verdict and a status code.
  */
 
-import { plain } from '../../core/hardening/index.js';
+import { plain, visible } from '../../core/hardening/index.js';
 import type { ResolvedPersona } from '../../core/persona.js';
 import {
   EXERCISE_STATUSES,
@@ -112,6 +112,11 @@ function inert(value: string): string {
   return plain(value, 1000);
 }
 
+// A fork-named PR path, or a probe sentence built from it, shown inert (#2013).
+// `visible`, not `plain`: the reader must find the path on disk (as #1959).
+// Unquoted, so ordinary rows are unchanged; `--json` keeps the raw text.
+const shown = (value: string): string => visible(value, { quote: false });
+
 function headerLines(options: RenderOptions): string[] {
   const { header, repo, persona } = options;
   return [
@@ -168,11 +173,11 @@ function briefRows(
 ): string[] {
   const lines: string[] = [];
   for (const verdict of verdicts) {
-    lines.push(...fitLine(`    ${verdict.file}`, WIDTH, '      '));
-    lines.push(...wrap(verdict.explanation, WIDTH, '      '));
+    lines.push(...fitLine(`    ${shown(verdict.file)}`, WIDTH, '      '));
+    lines.push(...wrap(shown(verdict.explanation), WIDTH, '      '));
     if (reasoning && verdict.evidence !== undefined) {
       lines.push(
-        ...fitLine(`      Read: ${verdict.evidence}`, WIDTH, '        '),
+        ...fitLine(`      Read: ${shown(verdict.evidence)}`, WIDTH, '        '),
       );
     }
     lines.push('');
@@ -206,12 +211,16 @@ function guidedRows(
   const lines: string[] = [];
   verdicts.forEach((verdict, index) => {
     lines.push(
-      ...fitLine(`    ${index + 1}. ${verdict.file}`, WIDTH, '       '),
+      ...fitLine(`    ${index + 1}. ${shown(verdict.file)}`, WIDTH, '       '),
     );
-    lines.push(...wrap(verdict.explanation, WIDTH, '       '));
+    lines.push(...wrap(shown(verdict.explanation), WIDTH, '       '));
     if (verdict.evidence !== undefined) {
       lines.push(
-        ...fitLine(`       Read: ${verdict.evidence}`, WIDTH, '         '),
+        ...fitLine(
+          `       Read: ${shown(verdict.evidence)}`,
+          WIDTH,
+          '         ',
+        ),
       );
     }
     const step = NEXT_STEPS[status];
@@ -225,8 +234,8 @@ function guidedRows(
 
 function terseRows(verdicts: readonly ExerciseVerdict[]): string[] {
   return verdicts.flatMap((verdict) => [
-    ...fitLine(`  - ${verdict.file}  ${verdict.status}`, WIDTH, '    '),
-    ...wrap(verdict.explanation, WIDTH, '    '),
+    ...fitLine(`  - ${shown(verdict.file)}  ${verdict.status}`, WIDTH, '    '),
+    ...wrap(shown(verdict.explanation), WIDTH, '    '),
   ]);
 }
 
