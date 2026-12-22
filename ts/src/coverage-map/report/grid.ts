@@ -49,11 +49,12 @@ export function headlineLines(h: Headline): string[] {
   ];
 }
 
-export function gradingLines(g: Grading): string[] {
+/** `runFiles`: the `--runs` files read, named beside the results they carried. */
+export function gradingLines(g: Grading, runFiles: number): string[] {
   const windows = DEPTHS.map((d) => `${d} ${g.windows[d]}`).join(', ');
   return [
     `- Cells graded: ${g.cellsGraded} (live journeys x applicable depths; na and excluded cells not counted)`,
-    resultsLine(g),
+    resultsLine(g, runFiles),
     sourcesLine(g.results),
     ciLine(g.ci),
     `- Window (days): ${windows}; measured back from ${g.now}`,
@@ -61,11 +62,12 @@ export function gradingLines(g: Grading): string[] {
   ];
 }
 
-function resultsLine(g: Grading): string {
+/** The one results-read count: from `--runs` and from the other sources. */
+function resultsLine(g: Grading, runFiles: number): string {
   const r = g.results;
   const unjoinable = r.sources.reduce((n, s) => n + s.unjoinable, 0);
-  const counts = `${r.fromRuns} from --runs; ${r.rows - r.fromRuns} from ${r.sources.length} source(s)`;
-  return `- Result rows read: ${r.rows} (${counts}); on placed test files: ${g.rowsOnPlacedFiles}; unjoinable paths: ${unjoinable}`;
+  const counts = `${r.fromRuns} from ${runFiles} --runs file(s); ${r.rows - r.fromRuns} from ${r.sources.length} source(s)`;
+  return `- Results read: ${r.rows} (${counts}); on placed test files: ${g.rowsOnPlacedFiles}; unjoinable paths: ${unjoinable}`;
 }
 
 const HISTORY: Readonly<Record<Grading['results']['defaultHistory'], string>> =

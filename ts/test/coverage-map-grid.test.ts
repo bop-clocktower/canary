@@ -147,9 +147,9 @@ describe('gradingLines (T2: every count says what it counted)', () => {
   };
 
   it('prints cells graded, rows, sources, CI, the window and unused waivers', () => {
-    expect(gradingLines(g)).toEqual([
+    expect(gradingLines(g, 1)).toEqual([
       '- Cells graded: 12 (live journeys x applicable depths; na and excluded cells not counted)',
-      '- Result rows read: 3 (1 from --runs; 2 from 2 source(s)); on placed test files: 2; unjoinable paths: 1',
+      '- Results read: 3 (1 from 1 --runs file(s); 2 from 2 source(s)); on placed test files: 2; unjoinable paths: 1',
       '- Result sources: 1 read, 1 unreadable: /ci/junit.xml (not found); default history store (test-results/reports/history-v2.jsonl): absent (optional)',
       '- CI (GitHub Actions): 2 workflow file(s); 2 job(s) on pull_request, push or schedule; 1 job(s) on other triggers, not counted; 1 unreadable (.gitlab-ci.yml); wired test files: 3',
       '- Window (days): unit 14, api 14, ui_e2e 14, manual 30, perf 14, a11y 14; measured back from 2026-12-22T00:00:00.000Z',

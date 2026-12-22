@@ -52,8 +52,7 @@ function header(m: GradedMap, runs: RunCounts): string {
     `- Endpoints: ${d.endpoints} (reachability not graded at this level${failed})`,
     `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}; in ignored directories: ${d.ignoredTests}`,
     `- Manifest globs: ${d.manifestGlobs} (${d.unmatchedGlobs} matched nothing)`,
-    `- Runs read: ${d.runsRead}; results read: ${d.resultsRead}`,
-    ...gradingLines(m.grading),
+    ...gradingLines(m.grading, d.runsRead),
   ];
   if (!m.gitignore) {
     lines.push(

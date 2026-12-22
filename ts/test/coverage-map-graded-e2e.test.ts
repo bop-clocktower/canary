@@ -79,6 +79,10 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
     expect(r.out).toContain(
       '**0 of 2 journeys covered at every depth** (0 of 2 at every automated depth, manual left out)',
     );
+    expect(r.out).toContain(
+      '- Results read: 2 (0 from 0 --runs file(s); 2 from 1 source(s)); on placed test files: 2; unjoinable paths: 0',
+    );
+    expect(r.out).not.toContain('Runs read');
     expect(r.out).toMatch(
       /\| admin-member-lookup \| covered \(1 fresh\) · files \(1\) \| gap \| gap \| unknown \(no catalog adapter\) \| gap \| gap \|/,
     );

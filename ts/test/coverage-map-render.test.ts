@@ -12,9 +12,10 @@ const FIXTURE = join(
   'coverage-map',
   'monorepo',
 );
+const NOW = '2026-12-22T00:00:00Z';
 const r = buildFromRoot(FIXTURE, {
   runs: ['runs/web-e2e.run.json'],
-  nowMs: Date.parse('2026-12-22T00:00:00Z'),
+  nowMs: Date.parse(NOW),
 });
 if (r.map === null) throw new Error(r.errors.join('\n'));
 const map = r.map;
@@ -23,9 +24,16 @@ const runs = r.runs;
 describe('renderMarkdown', () => {
   const md = renderMarkdown(map, runs);
 
-  it('prints the runs and results read, zero when no --runs was given (N10)', () => {
-    expect(md).toContain('- Runs read: 1; results read: 2');
-    expect(renderMarkdown(map)).toContain('- Runs read: 0; results read: 0');
+  it('prints one results-read count with its --runs files, zero when no --runs was given (N10)', () => {
+    expect(md).toContain(
+      '- Results read: 2 (2 from 1 --runs file(s); 0 from 0 source(s))',
+    );
+    expect(md).not.toContain('Runs read');
+    const bare = buildFromRoot(FIXTURE, { nowMs: Date.parse(NOW) });
+    if (bare.map === null) throw new Error(bare.errors.join('\n'));
+    expect(renderMarkdown(bare.map, bare.runs)).toContain(
+      '- Results read: 0 (0 from 0 --runs file(s); 0 from 0 source(s))',
+    );
   });
 
   it('prints every denominator up front', () => {
@@ -71,9 +79,9 @@ describe('renderMarkdown', () => {
   it('prints the grading counts after the P1 denominators (T2)', () => {
     expect(md).toContain(
       [
-        '- Runs read: 1; results read: 2',
+        '- Manifest globs: 0 (0 matched nothing)',
         '- Cells graded: 6 (live journeys x applicable depths; na and excluded cells not counted)',
-        '- Result rows read: 2 (2 from --runs; 0 from 0 source(s)); on placed test files: 1; unjoinable paths: 0',
+        '- Results read: 2 (2 from 1 --runs file(s); 0 from 0 source(s)); on placed test files: 1; unjoinable paths: 0',
       ].join('\n'),
     );
   });
