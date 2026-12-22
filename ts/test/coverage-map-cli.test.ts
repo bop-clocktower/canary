@@ -526,7 +526,45 @@ describe('canary coverage-map report', () => {
   });
 
   it('does not abstain when a named source could not be read: its cells read unknown (C6)', async () => {
-    const r = await report(['--root', FIXTURE, '--results', 'missing.json']);
+    const config = join(FIXTURE, '..', 'monorepo-graded', 'coverage.json');
+    const r = await report([
+      '--root',
+      FIXTURE,
+      '--config',
+      config,
+      '--results',
+      'missing.json',
+      '--json',
+    ]);
     expect(r.code).toBe(0);
+    const json = JSON.parse(r.out) as {
+      journeys: {
+        id: string;
+        cells: Record<
+          string,
+          { state: string; tests: number; source?: string }
+        >;
+      }[];
+    };
+    const withTests = json.journeys.flatMap((j) =>
+      Object.entries(j.cells)
+        .filter(([d, c]) => d !== 'manual' && c.tests > 0)
+        .map(([d, c]) => [j.id, d, c.state, c.source]),
+    );
+    // Both journeys have a placed unit test; neither ran, so each names the source.
+    expect(withTests).toEqual([
+      [
+        'admin-member-lookup',
+        'unit',
+        'unknown',
+        'results not read: missing.json (not found)',
+      ],
+      [
+        'member-points',
+        'unit',
+        'unknown',
+        'results not read: missing.json (not found)',
+      ],
+    ]);
   });
 });

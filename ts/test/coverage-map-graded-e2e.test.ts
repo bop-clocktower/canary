@@ -221,6 +221,25 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
     expect(r.err).toContain('waivers[0]: "issue" required');
   });
 
+  it('C7: ui_e2e and a11y on a ui: true journey are never na', async () => {
+    // ui omitted defaults to true; tests or none, results or none, never na.
+    const omitted = config({
+      journeys: [{ id: 'admin-member-lookup', deployables: ['console/admin'] }],
+    });
+    const runs = [
+      GRADE,
+      ['--config', CONFIG, ...NOW],
+      ['--config', omitted, '--results', VITEST, ...NOW],
+    ];
+    const states: string[] = [];
+    for (const args of runs)
+      for (const j of Object.values(await cells(args)))
+        states.push(String(j.ui_e2e?.state), String(j.a11y?.state));
+    expect(states).toHaveLength(10);
+    expect(states).not.toContain('na');
+    expect(new Set(states)).toEqual(new Set(['gap']));
+  });
+
   it('C15: manual reads unknown (no catalog adapter), never gap', async () => {
     const c = await cells(GRADE);
     for (const j of Object.values(c))
