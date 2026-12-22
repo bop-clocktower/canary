@@ -39,6 +39,117 @@ const VITEST_ASSERTION = [
   '    at file:///repo/node_modules/vitest/dist/chunks/run.js:3989:64',
 ].join('\n');
 
+// Real pytest 9.2 failures as `canary history record` stores them from JUnit
+// XML: the `message` attribute, then the longrepr (paths de-identified, long
+// pytest-internal frames cut). A plain `assert 4 == 5` raised inside
+// `fetch_with_timeout`, whose source reads `timeout=self.timeout` (#2048).
+const PYTEST_LONG_ASSERTION = [
+  'assert 4 == 5',
+  'def test_plain_assertion():',
+  '>       Client().fetch_with_timeout(4)',
+  '',
+  'tests/test_client.py:23: ',
+  '_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ',
+  '',
+  'self = <tests.test_client.Client object at 0x10afe96a0>, value = 4',
+  '',
+  '    def fetch_with_timeout(self, value):',
+  '        result = compute(value, timeout=self.timeout)',
+  '>       assert result == 5',
+  'E       assert 4 == 5',
+  '',
+  'tests/test_client.py:14: AssertionError',
+].join('\n');
+const PYTEST_SHORT_ASSERTION = [
+  'assert 4 == 5',
+  'tests/test_client.py:23: in test_plain_assertion',
+  '    Client().fetch_with_timeout(4)',
+  'tests/test_client.py:14: in fetch_with_timeout',
+  '    result = compute(value, timeout=self.timeout)',
+  'E   assert 4 == 5',
+].join('\n');
+// pytest's assertion introspection quotes the call: ` +  where 4 = …(…)`.
+const PYTEST_WHERE_ASSERTION = [
+  'assert 4 == 5',
+  ' +  where 4 = fetch_with_timeout(4, timeout=5)',
+  'def test_where_introspection():',
+  '>       assert fetch_with_timeout(4, timeout=5) == 5',
+  'E       assert 4 == 5',
+  'E        +  where 4 = fetch_with_timeout(4, timeout=5)',
+  '',
+  'tests/test_where.py:6: AssertionError',
+].join('\n');
+// `--tb=native`: CPython's own frames, with 3.11+ caret lines under the source.
+const PYTHON_NATIVE_ASSERTION = [
+  'assert 4 == 5',
+  'Traceback (most recent call last):',
+  '  File "/repo/.venv/lib/_pytest/runner.py", line 361, in from_call',
+  '    result: TResult | None = func()',
+  '                             ~~~~^^',
+  '  File "/repo/tests/test_client.py", line 14, in fetch_with_timeout',
+  '    result = compute(value, timeout=self.timeout)',
+  '  File "/repo/tests/test_client.py", line 15, in fetch_with_timeout',
+  '    assert result == 5',
+  '           ^^^^^^^^^^^',
+  'AssertionError: assert 4 == 5',
+].join('\n');
+// `--tb=native` has no `E   ` lines, but JUnit's `message` attribute still
+// carries the introspection line, unprefixed.
+const PYTHON_NATIVE_WHERE_ASSERTION = [
+  'assert 4 == 5',
+  ' +  where 4 = fetch_with_timeout(4, timeout=5)',
+  'Traceback (most recent call last):',
+  '  File "/repo/tests/test_where.py", line 6, in test_where_introspection',
+  '    assert fetch_with_timeout(4, timeout=5) == 5',
+  'AssertionError: assert 4 == 5',
+  ' +  where 4 = fetch_with_timeout(4, timeout=5)',
+].join('\n');
+
+// Real timeouts from the same run, which must still read `timeout`.
+const PYTEST_TIMEOUT_LONG = [
+  'Failed: Timeout (>1.0s) from pytest-timeout.',
+  '@pytest.mark.timeout(1)',
+  '    def test_slow():',
+  '>       time.sleep(3)',
+  'E       Failed: Timeout (>1.0s) from pytest-timeout.',
+  '',
+  'tests/test_slow.py:28: Failed',
+].join('\n');
+const SOCKET_TIMEOUT_LONG = [
+  'TimeoutError: timed out',
+  'silent_server = 57281',
+  '',
+  '    def test_socket(silent_server):',
+  '        s = socket.create_connection(("127.0.0.1", silent_server), timeout=0.5)',
+  '>       s.recv(10)',
+  'E       TimeoutError: timed out',
+  '',
+  'tests/test_socket.py:46: TimeoutError',
+].join('\n');
+const REQUESTS_READ_TIMEOUT_LINE = [
+  "requests.exceptions.ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=57298): Read timed out. (read timeout=0.5)",
+  'E   TimeoutError: timed out',
+  '',
+  'The above exception was the direct cause of the following exception:',
+  "E   urllib3.exceptions.ReadTimeoutError: HTTPConnectionPool(host='127.0.0.1', port=57298): Read timed out. (read timeout=0.5)",
+].join('\n');
+const REQUESTS_READ_TIMEOUT_NATIVE = [
+  "requests.exceptions.ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=57292): Read timed out. (read timeout=0.5)",
+  'Traceback (most recent call last):',
+  '  File "/repo/.venv/lib/urllib3/connectionpool.py", line 540, in _make_request',
+  '    response = conn.getresponse()',
+  '  File "/repo/lib/socket.py", line 729, in readinto',
+  '    return self._sock.recv_into(b)',
+  '           ~~~~~~~~~~~~~~~~~~~~^^^',
+  'TimeoutError: timed out',
+].join('\n');
+const PYTHON_TIMEOUTS = [
+  PYTEST_TIMEOUT_LONG,
+  SOCKET_TIMEOUT_LONG,
+  REQUESTS_READ_TIMEOUT_LINE,
+  REQUESTS_READ_TIMEOUT_NATIVE,
+];
+
 // Chosen so every category is produced, and so the precedence rules are
 // exercised: schema outranks server, auth outranks timeout.
 const SAMPLES = [
@@ -59,6 +170,12 @@ const SAMPLES = [
   'response 409 conflict',
   'expected 3, got 4',
   VITEST_ASSERTION,
+  PYTEST_LONG_ASSERTION,
+  PYTEST_SHORT_ASSERTION,
+  PYTEST_WHERE_ASSERTION,
+  PYTHON_NATIVE_ASSERTION,
+  PYTHON_NATIVE_WHERE_ASSERTION,
+  ...PYTHON_TIMEOUTS,
   '',
 ];
 
@@ -98,6 +215,32 @@ describe('categorizeFailure (engine port of canary-fail-fast)', () => {
     'Failed: Timeout >5.0s',
   ])('a real timeout still reads timeout: %s', (msg) => {
     expect(categorizeFailure(msg)).toBe('timeout');
+  });
+
+  it.each([
+    ['pytest --tb=long (the default)', PYTEST_LONG_ASSERTION],
+    ['pytest --tb=short', PYTEST_SHORT_ASSERTION],
+    ['pytest assertion introspection', PYTEST_WHERE_ASSERTION],
+    ['pytest --tb=native', PYTHON_NATIVE_ASSERTION],
+    ['pytest --tb=native introspection', PYTHON_NATIVE_WHERE_ASSERTION],
+  ])(
+    'ignores Python frames and source: a %s assertion is not a timeout (#2048)',
+    (_style, text) => {
+      expect(categorizeFailure(text)).toBe('other');
+    },
+  );
+
+  it.each(PYTHON_TIMEOUTS)(
+    'a real Python timeout still reads timeout: %s',
+    (msg) => {
+      expect(categorizeFailure(msg)).toBe('timeout');
+    },
+  );
+
+  it('still reads a category from a pytest E line after a source line', () => {
+    const text =
+      '>       resp.raise_for_status()\nE   requests.exceptions.HTTPError: 503 Server Error';
+    expect(categorizeFailure(text)).toBe('server');
   });
 
   it('falls back to other for missing text', () => {

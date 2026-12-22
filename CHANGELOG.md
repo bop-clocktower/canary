@@ -105,12 +105,28 @@ under the project's former name) are documented in the
   `canary migrate --adoption-report` now fences the overlay path and absent
   workflow names with `mdCode`, so a backtick in one no longer closes the code
   span.
+
+- **A pytest assertion failure is no longer recorded as a `timeout` because a
+  function name or a source line says so (#2048).** pytest's traceback quotes
+  the failing code, so `assert 4 == 5` inside `fetch_with_timeout`, or under
+  `timeout=self.timeout`, was stored with `failure_category: "timeout"`. In a
+  pytest traceback the categoriser now reads only the lines pytest marks with
+  `E`, which carry the exception. Elsewhere it drops each Python frame
+  (`File "…", line N, in …`) and the source lines under it. Either way it drops
+  pytest's `+  where …` introspection lines, which quote source expressions.
+  This covers pytest's default, `short`, `line` and `native` traceback styles.
+  Real timeouts still read `timeout`: pytest-timeout's `Timeout (>1.0s)`,
+  `requests.exceptions.ReadTimeout` and `TimeoutError: timed out`.
+  canary-fail-fast's digest and canary-question's category signal get the same
+  fix.
+
 - **The canary-setup-harness skill lists every file the leak gate needs
   (#2046).** It told an adopter to copy only
   `scripts/check_removed_symbols.mjs`, but the script imports three modules, so
   a copy made that way failed on its first run with `ERR_MODULE_NOT_FOUND`. The
   skill now gives one copy command for all four files, and a test fails CI when
   that list stops matching the script's real import closure.
+
 - **`canary doctor`'s `engine:overlay-conflicts` check skips when it compared
   nothing (#2047).** With no overlay registered, or overlays that ship no
   skills, it reported `pass` with `no overlay skill conflicts` after comparing

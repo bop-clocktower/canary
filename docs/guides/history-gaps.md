@@ -122,7 +122,13 @@ the recorder (`ts/src/history` has no arch headroom, #1074).
   writing `other` with no evidence would make `failure-categories` read `fed`
   when it is not. Stack frame lines (indented `at …`) are ignored, so a frame
   name such as vitest's `runWithTimeout` never makes an assertion a `timeout`
-  (#1947).
+  (#1947). Python tracebacks get the same treatment (#2048): in a pytest
+  traceback only the lines that start with `E` are read, elsewhere each
+  `File "…", line N, in …` frame and the source lines under it are dropped, and
+  pytest's `where …` introspection lines are dropped in both. So `assert 4 == 5`
+  in `fetch_with_timeout` stays `other`. `error_text` keeps the first 2000
+  characters, so a long pytest traceback can lose its lines that start with `E`;
+  its source lines are then read, and can still mislead.
 - **`error_text`** is redacted before it is stored or pushed (#1566), with the
   same rules the ingest reporter applies to failure text (emails, JWTs, named
   secrets from `CANARY_INGEST_REDACT_ENV`, bare credentials; see
