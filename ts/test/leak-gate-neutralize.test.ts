@@ -124,3 +124,49 @@ describe('removed-symbol hits carry no hostile character', () => {
     ).toBe(false);
   });
 });
+
+/** True when some log line would be read as a runner command. */
+const startsCommand = (out: string) =>
+  out.split(/\r?\n|\r/).some((l) => /^(?:::|##\[)/.test(l.trimStart()));
+
+describe('runner command prefixes are defanged after the character policy', () => {
+  it('an odd run of colons leaves no `::` in the matched line', () => {
+    const { status, out } = scan({
+      'README.md': `:::error::${REMOVED} odd\n`,
+    });
+
+    expect(status).toBe(1);
+    const hit = out.split('\n').find((l) => l.includes(' odd')) ?? '';
+    expect(hit).toContain(REMOVED);
+    expect(hit).not.toContain('::');
+    expect(startsCommand(out)).toBe(false);
+  });
+
+  it('the legacy `##[command]` prefix in a matched line', () => {
+    const { status, out } = scan({
+      'README.md': `##[error]${REMOVED} legacy\n`,
+    });
+
+    expect(status).toBe(1);
+    const hit = out.split('\n').find((l) => l.includes(' legacy')) ?? '';
+    expect(hit).toContain(REMOVED);
+    expect(hit).not.toContain('##[');
+    expect(startsCommand(out)).toBe(false);
+  });
+
+  // NTFS forbids "\n" in a file name, so the fixture cannot exist on Windows.
+  it.skipIf(process.platform === 'win32')(
+    'the legacy `##[command]` prefix in a fork file path',
+    () => {
+      const { status, out } = scan({
+        'docs/guides/x\n##[error]forged.md': `run ${REMOVED}\n`,
+        'docs/guides/##[error]y.md': `run ${REMOVED}\n`,
+      });
+
+      expect(status).toBe(1);
+      expect(out).toContain('forged.md');
+      expect(out).not.toContain('##[');
+      expect(startsCommand(out)).toBe(false);
+    },
+  );
+});

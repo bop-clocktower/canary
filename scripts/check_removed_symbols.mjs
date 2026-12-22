@@ -604,7 +604,10 @@ function indent(line) {
  * workflow command. Indenting alone is not a guard: the runner may honour an
  * indented `::cmd`, and `ls-tree -z` allows a newline inside a path, which
  * would put attacker text at the start of its own log line (#948 review).
- * So every `::` is split, after the character policy below.
+ * So every adjacent `::` pair is split (a lookahead, so an odd run such as
+ * `:::` leaves none behind), and so is the runner's legacy `##[command]`
+ * prefix. Both run after the character policy below, so a deleted character
+ * cannot rejoin a pair.
  *
  * ESC/OSC 8, C1, bidi and zero-width characters are head-controlled too, and
  * this half is printed even on a fork run (#1957). A matched line goes through
@@ -612,7 +615,8 @@ function indent(line) {
  * character as its code point, because the maintainer needs the real name to
  * find the file.
  */
-const splitCommands = (text) => text.replace(/::/g, ': :');
+const splitCommands = (text) =>
+  text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
 const inertPath = (rel) => splitCommands(visible(rel, { quote: false }));
 const inertLine = (line) => splitCommands(plain(line));
 
