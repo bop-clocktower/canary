@@ -1,0 +1,13 @@
+{
+  "reason": "canary coverage-map report (#1857): module-size 62553->65442 (+2889) and coupling 68->70 (+2), measured with `harness check-arch --json` (CLI 14.1.1) in clean detached worktrees of merge base d3ac4709 and of this branch at e31d720d. The verdict line prints 62168 and 69 as the left operands because those are the baselines.json floor and the highest coupling allowance, not the base tree. The module-size growth is the feature: ts/src/coverage-map/ (top level: CLI, loader, map assembly, placement and shared types; inputs/: tree, discovery, endpoints, manifest, templates, runs, journeys; report/: denominator and render). The module was split into inputs/ and report/ in code because the single directory tripped the 12-file and 1800-line module thresholds; those two violations were fixed, not allowed. coupling +2 is the three violation ids below (coverage-map/cli.ts 0.89, build.ts 0.93, map.ts 0.79: the CLI wiring module, the loader and the assembler, each named in .harness/perf-baseline.json deltaAllowances or its ts/src/**/cli.ts entry) less one paid down in ts/src/core/framework-probes.ts. render.ts and attribute.ts coupling and seven complexity and function-length findings were fixed in code. Perf: 201 against a 201 ceiling, 199 at the base. Entropy: 100 against 100 at the base (+0).",
+  "categories": {
+    "coupling": 70,
+    "module-size": 65442
+  },
+  "violationIds": [
+    "8aa1e6296a043cc6d25910c242bac41824aa5d2e24a07a5edc0f4fe5d384795e",
+    "9bcc6b43939347ac1410f45e21f9b4936f16c76ddacf4dec9f94c47598e50b6a",
+    "86fe561a09ffffb7e988a800547ed1e8c3a31434b2ca2cbbd9d4fed161b81e1f"
+  ],
+  "createdFrom": "e31d720d"
+}
