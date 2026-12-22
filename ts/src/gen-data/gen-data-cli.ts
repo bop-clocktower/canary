@@ -21,7 +21,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError, jsonIndent2 } from '../cli-common.js';
+import { CliExitError, jsonIndent2, text } from '../cli-common.js';
 import { emitVitest, fixtureNames } from '../core/gen-data/emit-vitest.js';
 import {
   generateFixtureSet,
@@ -133,7 +133,7 @@ const posixRelative = (from: string, to: string) =>
   relative(from, to).split(sep).join('/');
 
 const unresolvedLines = (set: FixtureSet) =>
-  set.unresolved.map((u) => `  - ${u.path}: ${u.reason}`);
+  set.unresolved.map((u) => `  - ${text(u.path)}: ${text(u.reason)}`);
 
 function abstainOnZero(ctx: Ctx, set: FixtureSet): void {
   if (set.fieldsResolved > 0) return;
@@ -215,7 +215,7 @@ function report(
     return;
   }
   deps.out(
-    `Wrote ${meta.output}: ${set.fieldsResolved}/${set.fieldsTotal} fields resolved, ${set.cases.length} case(s) [${set.categoriesCovered.join(', ')}]`,
+    `Wrote ${text(meta.output)}: ${set.fieldsResolved}/${set.fieldsTotal} fields resolved, ${set.cases.length} case(s) [${text(set.categoriesCovered.join(', '))}]`,
   );
   deps.out(
     'not covered: race, partial-network, accessibility (not data-expressible).',

@@ -116,6 +116,13 @@ under the project's former name) are documented in the
   trusted `batwoman.yml` log. The title, a non-oid merge SHA, the repository
   name and the register line now go through the shared `plain`. An ordinary
   title prints as before, and `--json` is unchanged.
+- **`canary batwoman` shows PR file paths inertly in the report body (#2013).**
+  Each row printed the changed file's path, and the explanation and evidence the
+  probes build from it, raw. A fork author names those files, so a merged PR
+  could put escape sequences, bidi overrides and zero-width characters into the
+  trusted `batwoman.yml` log. All three now go through the shared `visible`, so
+  a hidden byte shows as `\x1b` or `\u{202e}` and the path can still be found on
+  disk. Ordinary rows, verdicts, exit codes and `--json` are unchanged.
 - **Skill CLIs no longer echo a raw argv value in a usage error (#1906).**
   `lib/parse-args.mjs` shows a control or format character in an unknown
   argument or a bad int value as `\xHH` or `\u{H}`. Every skill CLI prints that
@@ -151,6 +158,24 @@ under the project's former name) are documented in the
   lines included, now goes through the shared `visible()`, which shows each such
   character as `\x1b` or `\u{202e}` rather than deleting it. Findings, verdicts,
   exit codes, `--json` and baseline keys are unchanged.
+- **Every `canary` command prints repository text inert (#2000, #1960, #1966
+  phase 2).** The remaining commands (`analyze`, `history`, `company-knowledge`,
+  `manhunter`, `guardian`, `review-test`, `flake-check`, `vacuity-check`,
+  `promote-check`, `rewind`, `frameworks`, `feedback`, `init`, `upgrade`,
+  `ticket-update` and the smaller subcommands) now flatten each path, test title
+  and message to one line with no escape or hidden character. A test titled with
+  an OSC 8 link or a bidi override no longer reaches the terminal or CI log raw.
+  Markdown reports (the `manhunter` dossier, every `analyze` report and digest)
+  escape test names, suites, areas and facts as Markdown, so a planted
+  `@mention`, `#N`, link, HTML tag or `|` stays text; a path or error prefix is
+  a code span no backtick inside it can close. The `vacuity-check` baseline
+  NEW/FIXED lines show hidden bytes as `\x1b` like the skills (#1959). A parse
+  error from a result file, a Stryker report, a persona registry or an OpenAPI
+  spec names its position instead of quoting the file. Colour, exit codes,
+  verdicts, baseline keys and `--json` shapes are unchanged; `--json` is now
+  ASCII-escaped everywhere. The lint guard's allowlist is down to one file
+  (`briefing`, left to #1964), so a new raw interpolation into
+  `deps.out`/`deps.err` fails CI.
 - **Evidence packs and skip lists follow the shared character policy (#1993).**
   `canary evidence` and every gate summary's skipped list now delete format
   characters and flatten C1 and U+2028/9 too. The evidence Markdown escapes with

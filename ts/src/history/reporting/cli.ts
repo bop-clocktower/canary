@@ -22,7 +22,7 @@
 import { Command, InvalidArgumentError, Option } from 'commander';
 import pc from 'picocolors';
 
-import { jsonIndent2 } from '../../cli-common.js';
+import { jsonIndent2, text } from '../../cli-common.js';
 import { gateOutcome } from '../../core/gate-result.js';
 import type { AsyncHistoryStore } from '../store.js';
 import { describeFlakyWindow } from '../flake/window.js';
@@ -122,14 +122,8 @@ async function flakyCmd(opts: FlakyOptions, deps: HistoryDeps): Promise<void> {
     deps.out(jsonIndent2(buildFlakyEnvelope(results, opts.window, win)));
     return;
   }
-  for (const line of renderFlakyReport(
-    results,
-    opts.window,
-    opts.minRate,
-    win,
-  )) {
-    deps.out(line);
-  }
+  const lines = renderFlakyReport(results, opts.window, opts.minRate, win);
+  for (const line of lines) deps.out(line);
 }
 
 // --- timeline ----------------------------------------------------------------
@@ -156,7 +150,7 @@ async function timelineCmd(
       store,
       deps,
       opts.json === true,
-      `the timeline for ${testName}`,
+      `the timeline for ${text(testName)}`,
     )
   ) {
     return;
@@ -170,19 +164,20 @@ async function timelineCmd(
   }
 
   if (rows.length === 0) {
-    deps.out(`${pc.yellow('No history found for:')} ${testName}`);
+    deps.out(`${pc.yellow('No history found for:')} ${text(testName)}`);
     return;
   }
 
+  // #2000: every cell is a history row's value, so each is one inert line.
   const dataRows = rows.map((row) => [
-    row.run_id ?? '',
-    (row.commit_sha ?? '').slice(0, 8),
-    (row.timestamp ?? '').slice(0, 19),
-    row.status ?? '',
-    row.failure_category || MDASH_CELL,
+    text(row.run_id ?? ''),
+    text((row.commit_sha ?? '').slice(0, 8)),
+    text((row.timestamp ?? '').slice(0, 19)),
+    text(row.status ?? ''),
+    row.failure_category ? text(row.failure_category) : MDASH_CELL,
   ]);
   const lines = renderTable(
-    `Timeline: ${testName}`,
+    `Timeline: ${text(testName)}`,
     ['Run ID', 'Commit', 'Timestamp', 'Status', 'Category'],
     dataRows,
     [false, false, false, false, false],
@@ -213,7 +208,7 @@ async function summaryCmd(
   if ((result.total_runs ?? 0) === 0) {
     const outcome = gateOutcome({ checked: 0, findings: [] }, 'advisory');
     const notice =
-      `${outcome.summaryLine} Suite ${suite} has no recorded runs, so its ` +
+      `${outcome.summaryLine} Suite ${text(suite)} has no recorded runs, so its ` +
       `pass rate is unknown -- not 0%. Record runs first ` +
       `(\`canary history record\`), then re-run.`;
     if (opts.json) {
@@ -232,9 +227,15 @@ async function summaryCmd(
 
   const total = result.total_runs ?? 0;
   const avg = result.avg_pass_rate ?? 0.0;
-  const colorize = avg >= 90 ? pc.green : avg >= 70 ? pc.yellow : pc.red;
+  const pct = `${formatWithDecimalPoint(avg)}%`;
+  // Inline pc.* calls, not a `colorize` variable, so the #1966 guard sees them.
   deps.out(
-    `Suite ${pc.bold(suite)} ${EM_DASH} last ${total} runs ${EM_DASH} avg pass rate: ${colorize(`${formatWithDecimalPoint(avg)}%`)}`,
+    `Suite ${pc.bold(text(suite))} ${EM_DASH} last ${total} runs ${EM_DASH} avg pass rate: ` +
+      (avg >= 90
+        ? pc.green(text(pct))
+        : avg >= 70
+          ? pc.yellow(text(pct))
+          : pc.red(text(pct))),
   );
 }
 

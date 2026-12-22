@@ -4,8 +4,8 @@
  *
  * Split from `cli.ts` for #1074 so the command module stays about the decision
  * to record and this one about describing the result. The two share
- * {@link countsLine}, which is why the shape cannot drift between `--json` and
- * the human line.
+ * {@link recordPayload}; the human lines spell the counts out inline, so the
+ * #1966 lint guard can see that each value is neutralised.
  *
  * Named `*-cli.ts` on purpose: layer binding is by filename
  * (`ts/src/**\/*cli*.ts` is the `cli` layer, first match wins), and this module
@@ -14,7 +14,7 @@
 
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from '../../cli-common.js';
+import { CliExitError, jsonIndent2, text } from '../../cli-common.js';
 import { gateOutcome } from '../../core/gate-result.js';
 import type { BuiltRun, ReportShape } from '../run-recorder.js';
 import type { KeyedRun } from '../keys/replay-context.js';
@@ -73,14 +73,6 @@ function recordPayload(
   };
 }
 
-export function countsLine(built: BuiltRun): string {
-  const { run } = built;
-  return (
-    `${built.results.length} result(s) for ${pc.bold(run.suite)} ` +
-    `(${run.passed} passed, ${run.failed} failed, ${run.skipped} skipped)`
-  );
-}
-
 export function reportDryRun(
   built: KeyedRun,
   target: string,
@@ -97,8 +89,10 @@ export function reportDryRun(
     return;
   }
   deps.out(
-    `${pc.cyan('dry-run:')} would record ${countsLine(built)} as ` +
-      `${pc.bold(built.run.run_id)} \u{2192} ${target}`,
+    `${pc.cyan('dry-run:')} would record ${built.results.length} result(s) ` +
+      `for ${pc.bold(text(built.run.suite))} (${built.run.passed} passed, ` +
+      `${built.run.failed} failed, ${built.run.skipped} skipped) as ` +
+      `${pc.bold(text(built.run.run_id))} \u{2192} ${text(target)}`,
   );
   printUnjoinable(built, deps);
   printFlakyNote(shape, deps);
@@ -115,8 +109,13 @@ export function reportRecorded(
     deps.out(jsonIndent2(recordPayload(built, target, { recorded: true })));
     return;
   }
-  deps.out(`${pc.green('Recorded')} ${countsLine(built)} \u{2192} ${target}`);
-  deps.out(`run_id: ${built.run.run_id}`);
+  deps.out(
+    `${pc.green('Recorded')} ${built.results.length} result(s) for ` +
+      `${pc.bold(text(built.run.suite))} (${built.run.passed} passed, ` +
+      `${built.run.failed} failed, ${built.run.skipped} skipped) ` +
+      `\u{2192} ${text(target)}`,
+  );
+  deps.out(`run_id: ${text(built.run.run_id)}`);
   printUnjoinable(built, deps);
   printFlakyNote(shape, deps);
 }
@@ -128,7 +127,7 @@ export function abstainOnEmptyReport(
 ): void {
   const outcome = gateOutcome({ checked: 0, findings: [] }, 'gate');
   const notice =
-    `${outcome.summaryLine} ${resultsFile} carried zero test results, so ` +
+    `${outcome.summaryLine} ${text(resultsFile)} carried zero test results, so ` +
     `nothing was recorded \u{2014} an empty run is the denominator ` +
     `collapsing, not a passing suite. Check that the runner wrote its report ` +
     `(\`vitest --reporter=json --outputFile=<path>\`, or Playwright ` +

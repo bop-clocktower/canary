@@ -11,6 +11,7 @@
 
 import pc from 'picocolors';
 
+import { text } from '../../core/hardening/human.js';
 import { formatWithDecimalPoint } from '../../util/round.js';
 import type { FlakyQueryRow } from '../ndjson-store.js';
 import {
@@ -62,11 +63,12 @@ export function renderTable(
   return lines;
 }
 
+/** Names from the history store are repository text: one inert line (#2000). */
 function flakyTableRow(r: FlakyQueryRow): string[] {
   return [
-    r.test_name,
-    r.suite ?? '',
-    r.area || MDASH_CELL,
+    text(r.test_name),
+    text(r.suite ?? ''),
+    r.area ? text(r.area) : MDASH_CELL,
     // formatWithDecimalPoint so a whole-number rate renders `10.0%` like
     // Python str(float), not `10%` (JS number has no int/float distinction).
     `${formatWithDecimalPoint(r.flake_rate_pct)}%`,

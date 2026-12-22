@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { Command } from 'commander';
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from '../cli-common.js';
+import { CliExitError, jsonIndent2, text } from '../cli-common.js';
 import {
   auditResult,
   composerAuditArgs,
@@ -81,17 +81,17 @@ function report<F>(
     deps.out(jsonIndent2({ ...opts.extra, ...result, abstained }));
   } else {
     for (const f of result.findings)
-      deps.out(`  ${pc.red(CROSS)} ${render(f)}`);
+      deps.out(`  ${pc.red(CROSS)} ${text(render(f))}`);
     const clean =
       !outcome.abstained && result.findings.length === 0 && skippedCount === 0;
     deps.out(
       opts.countOnPass && clean
         ? `${pc.green(CHECK)} 0 finding(s) across ${result.checked} checked`
-        : outcome.summaryLine,
+        : text(outcome.summaryLine),
     );
     // A partial run passes on what it judged; the skipped ones still need
     // the fix step, or they read as handled.
-    if (skippedCount > 0) deps.out(pc.yellow(`${WARN} ${remedy}`));
+    if (skippedCount > 0) deps.out(pc.yellow(`${WARN} ${text(remedy)}`));
   }
   // --strict only escalates a clean exit; findings and abstention keep the
   // code gateOutcome decided.

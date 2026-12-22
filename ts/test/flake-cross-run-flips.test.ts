@@ -48,6 +48,7 @@ import {
 } from '../src/util/alternation.js';
 import type { FlakyQueryRow } from '../src/history/ndjson-store.js';
 import type { AsyncHistoryStore } from '../src/history/store.js';
+import { md } from '../src/core/hardening/index.js';
 import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
 
 const HISTORY_REL = join('test-results', 'reports', 'history-v2.jsonl');
@@ -365,7 +366,7 @@ describe('#604 SC7 — a step change stays a regression, not a flake', () => {
       const res = await invokeCanary(['analyze', 'regression-candidates'], {
         cwd: root,
       });
-      expect(strip(res.stdout)).toContain(NAME);
+      expect(strip(res.stdout)).toContain(md(NAME)); // Markdown-escaped (#2000);
     } finally {
       rmTmp(root);
     }
@@ -465,9 +466,10 @@ describe('#604 SC9 — an alternator is not buried under a retry-flake', () => {
     try {
       seedRanking(root);
       const res = await invokeCanary(['analyze', 'flaky'], { cwd: root });
+      // The report is Markdown, so the names are escaped (#2000).
       const text = strip(res.stdout);
-      expect(text.indexOf(ALT)).toBeGreaterThan(-1);
-      expect(text.indexOf(ALT)).toBeLessThan(text.indexOf(RETRY));
+      expect(text.indexOf(md(ALT))).toBeGreaterThan(-1);
+      expect(text.indexOf(md(ALT))).toBeLessThan(text.indexOf(md(RETRY)));
     } finally {
       rmTmp(root);
     }
