@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 
-import { harnessHookPresent, ruffConfigPresent } from './_harness_dedup.mjs';
+import { ruffConfigPresent, standDownFor } from './_harness_dedup.mjs';
 
 async function readStdin() {
   const chunks = [];
@@ -16,10 +16,10 @@ async function readStdin() {
 async function main() {
   // Dedup: harness's quality-warner.js (via format-check.js) also runs ruff —
   // but only when it detects a standalone .ruff.toml/ruff.toml. When both that
-  // config and the harness hook are present, defer so ruff runs once. With ruff
-  // configured in pyproject.toml (which format-check.js can't see), this hook is
-  // the only Python linter, so it keeps running (see #309).
-  if (harnessHookPresent('quality-warner.js') && ruffConfigPresent()) {
+  // config and a WIRED harness hook (#1974) are present, defer so ruff runs
+  // once. With ruff in pyproject.toml (which format-check.js can't see), this
+  // hook is the only Python linter, so it keeps running (see #309).
+  if (ruffConfigPresent() && standDownFor('quality-warner.js')) {
     process.exit(0);
   }
 
