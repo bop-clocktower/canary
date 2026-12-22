@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CORE_FINDERS,
   nextRouteFinder,
+  openApiFinder,
   runFinders,
   type EndpointFinder,
 } from '../src/coverage-map/endpoints.js';
@@ -85,5 +86,60 @@ describe('runFinders', () => {
         },
       ],
     });
+  });
+});
+
+describe('OpenAPI paths', () => {
+  const API: Deployable = { id: 'apps/api', kind: 'service', markers: [] };
+  const yaml = [
+    'openapi: 3.0.3',
+    'paths:',
+    '  /members:',
+    '    get: {}',
+    '    post: {}',
+    '    parameters: []',
+    '  /members/{id}:',
+    '    get: {}',
+  ].join('\n');
+
+  it('lists each path and HTTP method from openapi.yaml and openapi.json', () => {
+    const tree: Record<string, string> = {
+      'apps/api/openapi.yaml': yaml,
+      'apps/api/v2/openapi.json': JSON.stringify({
+        paths: { '/v2/ping': { head: {} } },
+      }),
+    };
+    const found = openApiFinder.find({
+      deployable: API,
+      files: ['openapi.yaml', 'v2/openapi.json', 'README.md'],
+      read: (rel) => tree[`apps/api/${rel}`] ?? null,
+    });
+    expect(found).toEqual([
+      { method: 'GET', path: '/members', source: 'openapi.yaml' },
+      { method: 'POST', path: '/members', source: 'openapi.yaml' },
+      { method: 'GET', path: '/members/{id}', source: 'openapi.yaml' },
+      { method: 'HEAD', path: '/v2/ping', source: 'v2/openapi.json' },
+    ]);
+  });
+
+  it('throws, naming the file, for a document without paths or that does not parse', () => {
+    const ctx = (text: string) => ({
+      deployable: API,
+      files: ['openapi.json'],
+      read: () => text,
+    });
+    expect(() => openApiFinder.find(ctx('{"openapi": "3.0.3"}'))).toThrow(
+      /^openapi\.json: no "paths" object$/,
+    );
+    expect(() => openApiFinder.find(ctx('{not json'))).toThrow(
+      /^openapi\.json: /,
+    );
+  });
+
+  it('is a core finder', () => {
+    expect(CORE_FINDERS.map((f) => f.name)).toEqual([
+      'nextjs-routes',
+      'openapi',
+    ]);
   });
 });

@@ -6,6 +6,8 @@
  * endpoints; whether a test reaches each is graded in P3. A finder that
  * throws is recorded as a failure, so its endpoints read unknown, not absent.
  */
+import { load as loadYaml } from 'js-yaml';
+
 import { under } from './discover.js';
 import type {
   Deployable,
@@ -80,7 +82,57 @@ export const nextRouteFinder: EndpointFinder = {
     files.flatMap((f) => [...appRoute(f, read), ...pagesRoute(f)]),
 };
 
-export const CORE_FINDERS: readonly EndpointFinder[] = [nextRouteFinder];
+const OPENAPI_FILE = /(^|\/)openapi\.(json|ya?ml)$/;
+const HTTP_METHODS: ReadonlySet<string> = new Set([
+  'get',
+  'put',
+  'post',
+  'delete',
+  'options',
+  'head',
+  'patch',
+  'trace',
+]);
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function parseSpec(file: string, text: string | null): unknown {
+  if (text === null) throw new Error(`${file}: unreadable`);
+  try {
+    return file.endsWith('.json') ? JSON.parse(text) : loadYaml(text);
+  } catch (e) {
+    throw new Error(
+      `${file}: ${e instanceof Error ? (e.message.split('\n')[0] ?? '') : String(e)}`,
+    );
+  }
+}
+
+function openApiPaths(file: string, read: ReadFile): FoundEndpoint[] {
+  const doc = parseSpec(file, read(file));
+  const paths = isObj(doc) ? doc.paths : undefined;
+  if (!isObj(paths)) throw new Error(`${file}: no "paths" object`);
+  return Object.entries(paths).flatMap(([path, ops]) =>
+    Object.keys(isObj(ops) ? ops : {})
+      .filter((k) => HTTP_METHODS.has(k))
+      .map((k) => ({ method: k.toUpperCase(), path, source: file })),
+  );
+}
+
+export const openApiFinder: EndpointFinder = {
+  name: 'openapi',
+  kinds: ['web', 'service'],
+  find: ({ files, read }) =>
+    files
+      .filter((f) => OPENAPI_FILE.test(f))
+      .flatMap((f) => openApiPaths(f, read)),
+};
+
+export const CORE_FINDERS: readonly EndpointFinder[] = [
+  nextRouteFinder,
+  openApiFinder,
+];
 
 const sortKey = (e: Endpoint): string =>
   `${e.deployable} ${e.path} ${e.method}`;
