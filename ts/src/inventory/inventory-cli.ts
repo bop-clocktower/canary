@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError, jsonIndent2 } from '../cli-common.js';
+import { CliExitError, jsonIndent2, text } from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import { SCANNABLE_DESC, collectTestFiles } from '../core/test-files.js';
 import { buildInventory, inventoryTestCount } from '../core/test-inventory.js';
@@ -39,7 +39,7 @@ function runInventory(
   const tests = inventoryTestCount(inv);
   if (tests === 0) {
     deps.out(
-      `Abstained: 0 tests found under ${dir} (looked for ${SCANNABLE_DESC}); no inventory written.`,
+      `Abstained: 0 tests found under ${text(dir)} (looked for ${SCANNABLE_DESC}); no inventory written.`,
     );
     throw new CliExitError(EXIT_ABSTAINED);
   }
@@ -50,10 +50,9 @@ function runInventory(
     deps.out(jsonIndent2(inv));
     return;
   }
-  const skipped =
-    inv.skipped.length > 0 ? ` (${inv.skipped.length} skipped)` : '';
   deps.out(
-    `Wrote ${out}: ${tests} test(s) in ${inv.files.length} file(s)${skipped}.`,
+    `Wrote ${text(out)}: ${tests} test(s) in ${inv.files.length} file(s)` +
+      (inv.skipped.length > 0 ? ` (${inv.skipped.length} skipped).` : '.'),
   );
 }
 

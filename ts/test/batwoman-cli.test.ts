@@ -151,6 +151,28 @@ describe('canary batwoman', () => {
   });
 
   describe('--json', () => {
+    it('escapes every non-ASCII byte and parses back to the exact path', async () => {
+      // #2000: a PR file path or title with a bidi override, a zero-width
+      // space and a C1 CSI, none of which JSON.stringify escapes on its own.
+      const path = 'src/\u202eevil\u200b\u009bx.ts';
+      const subject = 'fix: \u202eTitle\u200b';
+      const { out } = await run(['--issue', '749', '--json'], {
+        resolveClosure: () =>
+          Promise.resolve({
+            ...CLOSURE,
+            header: { ...CLOSURE.header, mergeSubject: subject },
+            files: [path],
+          }),
+      });
+      expect(out).toMatch(/^[\x00-\x7f]*$/);
+      const parsed = JSON.parse(out) as {
+        mergeSubject: string;
+        files: Array<{ file: string }>;
+      };
+      expect(parsed.files[0]!.file).toBe(path);
+      expect(parsed.mergeSubject).toBe(subject);
+    });
+
     it('emits parseable JSON carrying every changed file', async () => {
       const { out } = await run(['--issue', '749', '--json']);
 

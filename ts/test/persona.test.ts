@@ -209,8 +209,19 @@ describe('effectivePersonaRegistry base registry', () => {
 
   it('throws naming the file when the JSON is malformed', () => {
     expect(() => load('truncated.json', '{ "personas": [')).toThrow(
-      /is not JSON/,
+      /is not valid JSON/,
     );
+  });
+
+  it('names a malformed registry without quoting its bytes (#2000)', () => {
+    let message = '';
+    try {
+      load('bad.json', '{ "personas": evil\u001b[2J }');
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toMatch(/bad\.json is not valid JSON: SyntaxError/);
+    expect(message).not.toContain('evil');
   });
 
   it('throws when the payload is not a persona registry', () => {

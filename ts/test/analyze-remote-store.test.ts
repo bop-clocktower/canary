@@ -105,7 +105,8 @@ describe('sections that ride the contract still work remotely', () => {
       ['flaky', '--db-url', DB_URL],
       remoteStore([flakyRow('test_pay')]),
     );
-    expect(res.stdout).toContain('test_pay');
+    // Markdown-escaped since #2000: renders as test_pay.
+    expect(res.stdout).toContain('test\\_pay');
   });
 
   // #604 G4/SC5: the ROWS ride the contract, but the DENOMINATOR does not.
@@ -179,7 +180,8 @@ describe('an absent denominator is UNKNOWN, not zero (ADR 0013 Decision 3)', () 
       ['flaky', '--db-url', DB_URL],
       remoteStore([flakyRow('test_pay')]),
     );
-    expect(res.stdout).toContain('test_pay');
+    // Markdown-escaped since #2000: renders as test_pay.
+    expect(res.stdout).toContain('test\\_pay');
     expect(`${res.stdout}\n${res.stderr}`).not.toContain(
       'No run history to analyze',
     );

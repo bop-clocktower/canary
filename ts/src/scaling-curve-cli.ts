@@ -14,17 +14,18 @@ import { join } from 'node:path';
 import { Command, InvalidArgumentError } from 'commander';
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from './cli-common.js';
+import { CliExitError, jsonIndent2, text } from './cli-common.js';
 import { EXIT_ABSTAINED } from './core/gate-result.js';
 import { fitScaling, parsePoints, type Point } from './core/scaling-curve.js';
 import { WARN, type MainDeps } from './main-deps.js';
 
-const MEANING: Record<string, string> = {
+// `as const`: each meaning is a literal, provably free of control characters.
+const MEANING = {
   LINEAR_OR_BETTER: 'cost grows no faster than input',
   SUPERLINEAR: 'cost grows faster than input (n log n territory)',
   STRONGLY_SUPERLINEAR:
     'cost grows much faster than input (quadratic territory) -- will buckle at peak',
-};
+} as const;
 
 function positive(raw: string): number {
   const n = Number(raw);
@@ -145,10 +146,10 @@ export function buildScalingCurveCommand(
         deps.out(jsonIndent2({ metric: metric ?? null, ...r }));
       } else {
         const label = metric ?? 'value';
-        deps.out(pc.bold(`Scaling curve: ${label} vs size`));
+        deps.out(pc.bold(`Scaling curve: ${text(label)} vs size`));
         for (const p of r.points) {
           deps.out(
-            `  ${String(p.size).padStart(10)}  ${Number(p.value.toPrecision(4))}  ${pc.dim(`(${p.samples} sample(s))`)}`,
+            `  ${text(p.size).padStart(10)}  ${Number(p.value.toPrecision(4))}  ${pc.dim(`(${p.samples} sample(s))`)}`,
           );
         }
         if (r.verdict === 'INSUFFICIENT_DATA') {
@@ -157,12 +158,13 @@ export function buildScalingCurveCommand(
               pc.yellow(`${WARN} INSUFFICIENT_DATA -- this is not a pass.`),
             ),
           );
-          for (const reason of r.reasons) deps.out(`  - ${reason}`);
+          for (const reason of r.reasons) deps.out(`  - ${text(reason)}`);
         } else {
-          const color = r.verdict === 'LINEAR_OR_BETTER' ? pc.green : pc.yellow;
+          const linear = r.verdict === 'LINEAR_OR_BETTER';
           deps.out(
-            `${color(pc.bold(r.verdict))}: exponent ${r.exponent.toFixed(2)} ` +
-              `(R² ${r.r2.toFixed(3)}) -- ${MEANING[r.verdict]}`,
+            `${linear ? pc.green(pc.bold(r.verdict)) : pc.yellow(pc.bold(r.verdict))}: ` +
+              `exponent ${text(r.exponent.toFixed(2))} ` +
+              `(R² ${text(r.r2.toFixed(3))}) -- ${MEANING[r.verdict]}`,
           );
           deps.out(
             r.knee === null
@@ -172,7 +174,7 @@ export function buildScalingCurveCommand(
           if (r.extrapolation) {
             const e = r.extrapolation;
             deps.out(
-              `  extrapolated ${label} at ${e.size}: ${e.value.toFixed(1)} ` +
+              `  extrapolated ${text(label)} at ${e.size}: ${text(e.value.toFixed(1))} ` +
                 pc.dim(
                   `(${e.multipleOfLargest}x the largest measured size -- an extrapolation, not a measurement)`,
                 ),

@@ -13,8 +13,14 @@ import { join } from 'node:path';
 import { Command, Option } from 'commander';
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2, normalizeUsageExit } from './cli-common.js';
+import {
+  CliExitError,
+  jsonIndent2,
+  normalizeUsageExit,
+  text,
+} from './cli-common.js';
 import { CompanyKnowledge } from './core/company-knowledge.js';
+import { plain } from './core/hardening/index.js';
 import { CHECK, CROSS, WARN, type MainDeps } from './main-deps.js';
 
 interface ShowOptions {
@@ -26,7 +32,7 @@ function ckShowCmd(opts: ShowOptions, deps: MainDeps): void {
   const ck = deps.loadCompanyKnowledge(opts.env ?? null);
 
   if (ck.error && ck.isEmpty) {
-    deps.out(`${pc.red(CROSS)} ${ck.error}`);
+    deps.out(`${pc.red(CROSS)} ${text(ck.error)}`);
     throw new CliExitError(1);
   }
 
@@ -42,57 +48,62 @@ function ckShowCmd(opts: ShowOptions, deps: MainDeps): void {
     return;
   }
 
-  const sourcesStr = ck.sources.length ? ck.sources.join(', ') : 'none';
   deps.out(
-    `${pc.bold(pc.green(`${CHECK} Company Knowledge`))}  ${pc.dim(`sources: ${sourcesStr}`)}\n`,
+    `${pc.bold(pc.green(`${CHECK} Company Knowledge`))}  ${pc.dim(`sources: ${ck.sources.length ? text(ck.sources.join(', ')) : 'none'}`)}\n`,
   );
   if (ck.confluence_spaces.length) {
     deps.out(
-      `${pc.bold('Confluence spaces:')} ${ck.confluence_spaces.join(', ')}`,
+      `${pc.bold('Confluence spaces:')} ${text(ck.confluence_spaces.join(', '))}`,
     );
   }
   if (ck.jira_projects.length) {
-    deps.out(`${pc.bold('Jira projects:')}     ${ck.jira_projects.join(', ')}`);
+    deps.out(
+      `${pc.bold('Jira projects:')}     ${text(ck.jira_projects.join(', '))}`,
+    );
   }
   if (ck.internal_doc_urls.length) {
     deps.out(pc.bold('Reference docs:'));
-    for (const url of ck.internal_doc_urls) deps.out(`  ${url}`);
+    for (const url of ck.internal_doc_urls) deps.out(`  ${text(url)}`);
   }
   if (ck.internal_domains.length) {
     deps.out(
-      `${pc.bold('Internal domains:')}  ${ck.internal_domains.join(', ')}`,
+      `${pc.bold('Internal domains:')}  ${text(ck.internal_domains.join(', '))}`,
     );
   }
   if (ck.mcp_servers.length) {
-    deps.out(`${pc.bold('MCP servers:')}       ${ck.mcp_servers.join(', ')}`);
+    deps.out(
+      `${pc.bold('MCP servers:')}       ${text(ck.mcp_servers.join(', '))}`,
+    );
   }
   if (ck.claude_code_skills.length) {
     deps.out(
-      `${pc.bold('Claude Code skills:')} ${ck.claude_code_skills.join(', ')}`,
+      `${pc.bold('Claude Code skills:')} ${text(ck.claude_code_skills.join(', '))}`,
     );
   }
   if (ck.dashboard_url) {
-    deps.out(`${pc.bold('Dashboard URL:')}     ${ck.dashboard_url}`);
+    deps.out(`${pc.bold('Dashboard URL:')}     ${text(ck.dashboard_url)}`);
   }
   if (ck.otel_exporter_endpoint) {
-    deps.out(`${pc.bold('OTel endpoint:')}     ${ck.otel_exporter_endpoint}`);
+    deps.out(
+      `${pc.bold('OTel endpoint:')}     ${text(ck.otel_exporter_endpoint)}`,
+    );
   }
   if (ck.notes) {
-    deps.out(`${pc.bold('Notes:')} ${ck.notes}`);
+    deps.out(`${pc.bold('Notes:')} ${plain(ck.notes, 2048)}`);
   }
   if (!ck.brand.isEmpty) {
     const label =
       (ck.brand.assets['company_name'] as string | undefined) || '(unnamed)';
     deps.out(
-      `${pc.bold('Brand:')}            ${label}  ${pc.dim('(customer-facing reports)')}`,
+      `${pc.bold('Brand:')}            ${text(label)}  ${pc.dim('(customer-facing reports)')}`,
     );
   }
   if (ck.error) {
-    deps.out(`\n${pc.yellow(WARN)} ${ck.error}`);
+    deps.out(`\n${pc.yellow(WARN)} ${text(ck.error)}`);
   }
   if (ck.warnings.length) {
     deps.out('');
-    for (const w of ck.warnings) deps.out(`${pc.yellow(WARN)} ${w}`);
+    for (const w of ck.warnings) deps.out(`${pc.yellow(WARN)} ${text(w)}`);
   }
 }
 
@@ -120,7 +131,7 @@ export function ckInitCmd(opts: InitOptions, deps: MainDeps): void {
 
   if (existsSync(outPath) && !opts.force) {
     deps.out(
-      `${pc.yellow(WARN)}  ${pc.bold(outPath)} already exists.\nExisting values will be shown as defaults. Pass ${pc.bold('--force')} to start from scratch.`,
+      `${pc.yellow(WARN)}  ${pc.bold(text(outPath))} already exists.\nExisting values will be shown as defaults. Pass ${pc.bold('--force')} to start from scratch.`,
     );
     deps.out('');
   }
@@ -168,7 +179,7 @@ export function ckInitCmd(opts: InitOptions, deps: MainDeps): void {
 
   deps.out('\nInternal doc URLs (one per line, blank line to finish):');
   const docUrls: string[] = [...existing.internal_doc_urls];
-  if (docUrls.length) deps.out(`  Current: ${docUrls.join(', ')}`);
+  if (docUrls.length) deps.out(`  Current: ${text(docUrls.join(', '))}`);
   for (;;) {
     const url = deps.prompt('  URL (or Enter to finish)', '');
     if (!url.trim()) break;
@@ -272,7 +283,7 @@ export function ckInitCmd(opts: InitOptions, deps: MainDeps): void {
 
   writeFileSync(outPath, jsonIndent2(out) + '\n', 'utf-8');
 
-  deps.out(`\n${pc.green(CHECK)} Written to ${pc.bold(outPath)}`);
+  deps.out(`\n${pc.green(CHECK)} Written to ${pc.bold(text(outPath))}`);
   deps.out(pc.dim('Verify with: canary company-knowledge show'));
 }
 

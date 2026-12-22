@@ -54,6 +54,28 @@ describe('colour survives neutralising (#1966)', () => {
     expect(line.replace(/\u001b\[[0-9;]*m/g, '')).not.toMatch(/[\u001b\u009b]/);
   });
 
+  it('keeps the severity and count colours on review-test findings (#2000)', async () => {
+    const raw: string[] = [];
+    const f = {
+      file: 'a.test.ts',
+      line: 1,
+      rule: 'R',
+      severity: 'critical',
+      message: HOSTILE,
+      suggestion: 's',
+    };
+    await invokeCanary(['review-test', __filename], {
+      deps: {
+        out: (line) => raw.push(line),
+        makeLinter: (() => ({ lint: () => [f] })) as never,
+      },
+    });
+    const out = raw.join('\n');
+    expect(out).toContain('\u001b[31m[CRITICAL]\u001b[39m');
+    expect(out).toContain('\u001b[31m1 critical\u001b[39m');
+    expect(out.replace(/\u001b\[[0-9;]*m/g, '')).not.toMatch(/[\u001b\u009b]/);
+  });
+
   it('keeps colour on a normal error line too', async () => {
     const raw: string[] = [];
     await invokeCanary(['skills', 'run', 'demo'], {

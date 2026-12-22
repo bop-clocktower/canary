@@ -1,13 +1,12 @@
 /**
  * Markdown report builders for cross-suite analysis.
  *
- * Pure functions: each builder takes pre-fetched query rows and returns
- * Markdown. No I/O.
+ * Pure functions: pre-fetched query rows in, Markdown out. No I/O. Every
+ * repository-derived cell goes through `md` or `codeSpan` (#2000).
  *
  * Number formatting:
  * - `round1` reproduces Python's round-half-to-even so `round(x, 1)` matches.
- * - Rounded values are rendered with `num1` (one decimal, trailing zero kept),
- *   matching `str(float)` for any 1-decimal-rounded float ("50.0", "33.3").
+ * - `num1` keeps one decimal ("50.0", "33.3"), matching Python `str(float)`.
  */
 
 import type {
@@ -18,15 +17,16 @@ import type {
   SpikeRow,
 } from './rows.js';
 import { num1, formatWithDecimalPoint, round1 } from '../util/round.js';
-// Re-exported so the many existing `reports.js` importers keep working; the
-// builder itself moved to `flake/report.ts` when #604 Phase 2 gave the flaky
-// table a second axis (module-size and coupling budgets, see that file).
-export { buildFlakyTestsReport } from './flake/report.js';
-import { buildFlakyTestsReport, type FlakyWindow } from './flake/report.js';
+import {
+  buildFlakyTestsReport,
+  codeSpan,
+  md,
+  type FlakyWindow,
+} from './flake/report.js';
 import { def } from '../util/coalesce.js';
 
-// Re-exported so existing callers/tests importing round1 from here still work.
-export { round1 };
+// Re-exported for the many existing `reports.js` importers and tests.
+export { buildFlakyTestsReport, round1 };
 
 // ---------------------------------------------------------------------------
 // Spikes report
@@ -99,8 +99,8 @@ export function buildFailureSpikesReport(
   ];
   for (const s of spikes.sort((a, b) => b.increasePct - a.increasePct)) {
     lines.push(
-      `| ${s.suite} | ${num1(s.earlyFailRate)}% | ${num1(s.recentFailRate)}% ` +
-        `| +${num1(s.increasePct)}pp | ${s.since} |`,
+      `| ${md(s.suite)} | ${num1(s.earlyFailRate)}% | ${num1(s.recentFailRate)}% ` +
+        `| +${num1(s.increasePct)}pp | ${md(s.since)} |`,
     );
   }
   return lines.join('\n') + '\n';
@@ -163,7 +163,7 @@ export function buildAreaHealthReport(
   for (const d of allAreas.sort((a, b) => b.dropPp - a.dropPp)) {
     const trend = d.degrading ? `↓ ${num1(d.dropPp)}pp` : '→ stable';
     lines.push(
-      `| ${d.area} | ${d.suite} | ${num1(d.startRate)}% | ${num1(d.endRate)}% | ${trend} |`,
+      `| ${md(d.area)} | ${md(d.suite)} | ${num1(d.startRate)}% | ${num1(d.endRate)}% | ${trend} |`,
     );
   }
   return lines.join('\n') + '\n';
@@ -220,11 +220,11 @@ export function buildCommonFailuresReport(
   for (const entry of crossSuite.sort(
     (a, b) => b.suites.size - a.suites.size,
   )) {
-    const suitesStr = [...entry.suites].sort(cmp).join(', ');
+    const suitesStr = md([...entry.suites].sort(cmp).join(', '));
     const testCount = new Set(entry.tests).size;
-    lines.push(`### \`${entry.errorPrefix.slice(0, 80)}…\`\n`);
+    lines.push(`### ${codeSpan(`${entry.errorPrefix.slice(0, 80)}…`)}\n`);
     lines.push(`- **Suites:** ${suitesStr}`);
-    lines.push(`- **Category:** ${entry.category}`);
+    lines.push(`- **Category:** ${md(entry.category)}`);
     lines.push(`- **Affected tests:** ${testCount}`);
     lines.push('');
   }
@@ -252,8 +252,8 @@ function regressionRow(r: RegressionRow): string {
   const commit = String(def(r.first_failure_commit, '?')).slice(0, 8);
   // `|| '—'` (not def) mirrors Python `r.get('area') or '—'`: empty string → —.
   return (
-    `| ${r.test_name} | ${def(r.suite, '')} | ${r.area || '—'} ` +
-    `| ${streak} runs | ${commit} |`
+    `| ${md(r.test_name)} | ${md(def(r.suite, ''))} | ${r.area ? md(r.area) : '—'} ` +
+    `| ${md(streak)} runs | ${md(commit)} |`
   );
 }
 

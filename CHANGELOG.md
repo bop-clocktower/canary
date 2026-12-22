@@ -146,6 +146,24 @@ under the project's former name) are documented in the
   lines included, now goes through the shared `visible()`, which shows each such
   character as `\x1b` or `\u{202e}` rather than deleting it. Findings, verdicts,
   exit codes, `--json` and baseline keys are unchanged.
+- **Every `canary` command prints repository text inert (#2000, #1960, #1966
+  phase 2).** The remaining commands (`analyze`, `history`, `company-knowledge`,
+  `manhunter`, `guardian`, `review-test`, `flake-check`, `vacuity-check`,
+  `promote-check`, `rewind`, `frameworks`, `feedback`, `init`, `upgrade`,
+  `ticket-update` and the smaller subcommands) now flatten each path, test title
+  and message to one line with no escape or hidden character. A test titled with
+  an OSC 8 link or a bidi override no longer reaches the terminal or CI log raw.
+  Markdown reports (the `manhunter` dossier, every `analyze` report and digest)
+  escape test names, suites, areas and facts as Markdown, so a planted
+  `@mention`, `#N`, link, HTML tag or `|` stays text; a path or error prefix is
+  a code span no backtick inside it can close. The `vacuity-check` baseline
+  NEW/FIXED lines show hidden bytes as `\x1b` like the skills (#1959). A parse
+  error from a result file, a Stryker report, a persona registry or an OpenAPI
+  spec names its position instead of quoting the file. Colour, exit codes,
+  verdicts, baseline keys and `--json` shapes are unchanged; `--json` is now
+  ASCII-escaped everywhere. The lint guard's allowlist is down to one file
+  (`briefing`, left to #1964), so a new raw interpolation into
+  `deps.out`/`deps.err` fails CI.
 - **Evidence packs and skip lists follow the shared character policy (#1993).**
   `canary evidence` and every gate summary's skipped list now delete format
   characters and flatten C1 and U+2028/9 too. The evidence Markdown escapes with
