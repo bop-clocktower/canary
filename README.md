@@ -271,18 +271,19 @@ Use, process, escalation) lives in
 
 ### I want to review test quality
 
-| Tool                                      | What it does                                                                     |
-| ----------------------------------------- | -------------------------------------------------------------------------------- |
-| `/canary-review-test <file\|description>` | Claude Code — `canary-test-reviewer`; brittleness, anti-patterns, coverage gaps. |
-| `canary review-test <path>`               | CLI, deterministic — static lint only, no LLM.                                   |
-| `canary vacuity-check <path>`             | CLI, deterministic — passing tests that prove nothing; `--baseline` ratchets.    |
-| `canary ci-ready`                         | CLI, deterministic — five CI-readiness checks; missing inputs skip, never pass.  |
-| `canary inventory [testDir]`              | CLI, deterministic — writes `.canary/test-inventory.json` for `ci-ready`.        |
-| `canary critical-areas`                   | CLI, deterministic — writes `.canary/critical-areas.json` for `canary-katana`.   |
-| `canary briefing [--diff <f>]`            | CLI, deterministic — a test charter for a human tester; advisory, never a gate.  |
-| `canary scaling-curve [points]`           | CLI, deterministic — growth exponent of cost vs input size (`--run` drives k6).  |
-| `canary permission-matrix <model>`        | CLI, deterministic — role × tenant × endpoint authz tests from a declared grid.  |
-| `canary promote-check <file>`             | CLI, deterministic — may this generated test enter the committed suite?          |
+| Tool                                      | What it does                                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| `/canary-review-test <file\|description>` | Claude Code — `canary-test-reviewer`; brittleness, anti-patterns, coverage gaps.       |
+| `canary review-test <path>`               | CLI, deterministic — static lint only, no LLM.                                         |
+| `canary vacuity-check <path>`             | CLI, deterministic — passing tests that prove nothing; `--baseline` ratchets.          |
+| `canary ci-ready`                         | CLI, deterministic — five CI-readiness checks; missing inputs skip, never pass.        |
+| `canary inventory [testDir]`              | CLI, deterministic — writes `.canary/test-inventory.json` for `ci-ready`.              |
+| `canary critical-areas`                   | CLI, deterministic — writes `.canary/critical-areas.json` for `canary-katana`.         |
+| `canary coverage-map report`              | CLI, deterministic — journeys x depths at the files level; lists unmapped deployables. |
+| `canary briefing [--diff <f>]`            | CLI, deterministic — a test charter for a human tester; advisory, never a gate.        |
+| `canary scaling-curve [points]`           | CLI, deterministic — growth exponent of cost vs input size (`--run` drives k6).        |
+| `canary permission-matrix <model>`        | CLI, deterministic — role × tenant × endpoint authz tests from a declared grid.        |
+| `canary promote-check <file>`             | CLI, deterministic — may this generated test enter the committed suite?                |
 
 ### I want to run the full pipeline
 

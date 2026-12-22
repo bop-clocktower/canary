@@ -1,0 +1,13 @@
+{
+  "schema": "canary.coverage-template/1",
+  "id": "acme:admin-console",
+  "match": { "kinds": ["mfe"], "paths": ["**/admin"] },
+  "journeys": [
+    { "id": "member-lookup", "name": "Member lookup", "ui": true },
+    {
+      "id": "account-adjustment",
+      "name": "Account adjustment",
+      "ui": true
+    }
+  ]
+}

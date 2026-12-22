@@ -1,0 +1,83 @@
+{
+  "schema": "canary.coverage-markers/1",
+  "kinds": [
+    {
+      "kind": "web",
+      "rules": [
+        { "file": "next.config.*" },
+        { "file": "vite.config.*", "withSiblings": ["index.html"] },
+        { "file": "remix.config.*" },
+        { "file": "astro.config.*" }
+      ]
+    },
+    {
+      "kind": "mobile",
+      "rules": [
+        { "file": "app.json", "contains": ["\"expo\"\\s*:"] },
+        { "file": "app.config.*", "contains": ["\\bexpo\\b"] },
+        {
+          "file": "package.json",
+          "contains": ["\"react-native\"\\s*:"],
+          "withSiblings": ["android", "ios"]
+        }
+      ]
+    },
+    {
+      "kind": "mfe",
+      "rules": [
+        {
+          "file": "webpack.config*",
+          "contains": ["ModuleFederationPlugin"]
+        },
+        {
+          "file": "internals/webpack/*",
+          "contains": ["ModuleFederationPlugin"]
+        }
+      ]
+    },
+    {
+      "kind": "service",
+      "rules": [
+        { "file": "*.dag.ts", "owner": "nearest-package" },
+        { "file": "serverless.*" },
+        {
+          "file": "Dockerfile",
+          "contains": ["^EXPOSE\\s", "^(CMD|ENTRYPOINT)\\s"]
+        },
+        { "file": "vercel.json", "contains": ["\"functions\"\\s*:"] }
+      ]
+    },
+    { "kind": "cms", "rules": [{ "file": "sanity.config.*" }] },
+    {
+      "kind": "cli",
+      "rules": [{ "file": "package.json", "jsonKeys": ["bin"] }]
+    },
+    {
+      "kind": "package",
+      "rules": [
+        { "file": "package.json", "jsonKeys": ["main"] },
+        { "file": "package.json", "jsonKeys": ["exports"] },
+        { "file": "package.json", "yieldsToEnclosing": true },
+        { "file": "pyproject.toml" },
+        { "file": "go.mod" }
+      ]
+    }
+  ],
+  "candidates": [
+    "webpack.config*",
+    "vite.config.*",
+    "app.json",
+    "Dockerfile",
+    "Procfile",
+    "angular.json",
+    "nuxt.config.*",
+    "svelte.config.*",
+    "gatsby-config.*",
+    "rollup.config.*",
+    "manage.py",
+    "pom.xml",
+    "Cargo.toml",
+    "Gemfile",
+    "composer.json"
+  ]
+}
