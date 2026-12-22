@@ -14,9 +14,16 @@ import {
   unmatchedIgnoresOf,
   unmatchedPathsOf,
 } from './denominator.js';
-import type { Cell } from '../grade.js';
-import type { CoverageMap, DeployableRow, JourneyRow } from '../map.js';
+import type { Cell, CoverageMap, DeployableRow, JourneyRow } from '../map.js';
 import { DEPTHS, type RunCounts, type UnplacedReason } from '../types.js';
+import { md } from '../../core/md-code.js';
+
+// Every id, path, glob, reason and error below is read from the repository,
+// so each is `md` where it is interpolated (#2015): one line, Markdown-inert,
+// `|` escaped so a table row stays one row. `block()` at the CLI only made
+// hidden bytes visible; it left a newline free to start a line.
+const names = (values: readonly string[]): string =>
+  values.map((v) => md(v)).join(', ');
 
 export function renderMarkdown(
   m: CoverageMap,
@@ -65,7 +72,7 @@ function header(m: CoverageMap, runs: RunCounts): string {
 function skippedText(m: CoverageMap, total: number): string {
   const what = `${total} tracked files skipped in dependency directories`;
   if (total === 0) return what;
-  return `${what}: ${m.skippedTracked.map((s) => `${s.dir} ${s.files}`).join(', ')}`;
+  return `${what}: ${m.skippedTracked.map((s) => `${md(s.dir)} ${s.files}`).join(', ')}`;
 }
 
 function cellText(c: Cell): string {
@@ -73,16 +80,16 @@ function cellText(c: Cell): string {
   // An ungraded cell with placed tests keeps its count visible.
   if (c.state === 'unknown' && c.tests > 0)
     return `${c.state}, files (${c.tests})`;
-  return c.source === undefined ? c.state : `${c.state} (${c.source})`;
+  return c.source === undefined ? c.state : `${c.state} (${md(c.source)})`;
 }
 
 function journeyLabel(j: JourneyRow): string {
   const notes = [
     j.undeclared ? 'undeclared' : '',
     j.ui ? '' : 'no UI',
-    j.template ?? '',
+    md(j.template ?? ''),
   ].filter((s) => s !== '');
-  return notes.length > 0 ? `${j.id} (${notes.join(', ')})` : j.id;
+  return notes.length > 0 ? `${md(j.id)} (${notes.join(', ')})` : md(j.id);
 }
 
 function journeysSection(m: CoverageMap): string {
@@ -102,7 +109,7 @@ function journeysSection(m: CoverageMap): string {
   ];
   if (m.overlaps.length > 0) {
     const list = m.overlaps
-      .map((o) => `${o.file} (${o.journeys.join(', ')})`)
+      .map((o) => `${md(o.file)} (${names(o.journeys)})`)
       .join('; ');
     lines.push(
       '',
@@ -111,7 +118,7 @@ function journeysSection(m: CoverageMap): string {
   }
   if (m.unrecognisedLevels.length > 0) {
     const list = m.unrecognisedLevels
-      .map((u) => `${u.file} (${u.levels.join(', ')})`)
+      .map((u) => `${md(u.file)} (${names(u.levels)})`)
       .join('; ');
     lines.push(
       '',
@@ -126,7 +133,7 @@ function excludedSection(m: CoverageMap): string {
     j.excluded === null
       ? []
       : [
-          `- ${j.id} (${j.template ?? 'manifest'}): ${j.excluded.reason}; ${j.excluded.issue}`,
+          `- ${md(j.id)} (${md(j.template ?? 'manifest')}): ${md(j.excluded.reason)}; ${md(j.excluded.issue)}`,
         ],
   );
   return rows.length === 0
@@ -140,29 +147,37 @@ function mappedText(d: DeployableRow): string {
   return d.mapped ? 'yes' : '**unmapped**';
 }
 
+/** Deployable and unclassified rows a manifest `ignore` rule matched. */
+function ignoredRows(m: CoverageMap): string[] {
+  return [
+    ...ignoredOf(m).map(
+      (d) => `${md(d.id)} (${md(d.ignored?.path)}: ${md(d.ignored?.reason)})`,
+    ),
+    ...ignoredUnclassifiedOf(m).map(
+      (u) =>
+        `${md(u.id)} (unclassified; ${md(u.ignored?.path)}: ${md(u.ignored?.reason)})`,
+    ),
+  ];
+}
+
 function deployablesSection(m: CoverageMap): string {
   const lines = [
     '## Deployables',
     '',
     '| Deployable | Kind | Mapped |',
     '| --- | --- | --- |',
-    ...m.deployables.map((d) => `| ${d.id} | ${d.kind} | ${mappedText(d)} |`),
+    ...m.deployables.map(
+      (d) => `| ${md(d.id)} | ${md(d.kind)} | ${mappedText(d)} |`,
+    ),
   ];
   const un = unmappedOf(m);
   if (un.length > 0) {
     lines.push(
       '',
-      `Unmapped deployables (${un.length}): ${un.map((d) => d.id).join(', ')}. No journey lists them and no test inside them is attributed to a journey.`,
+      `Unmapped deployables (${un.length}): ${names(un.map((d) => d.id))}. No journey lists them and no test inside them is attributed to a journey.`,
     );
   }
-  const ignored = [
-    ...ignoredOf(m).map(
-      (d) => `${d.id} (${d.ignored?.path}: ${d.ignored?.reason})`,
-    ),
-    ...ignoredUnclassifiedOf(m).map(
-      (u) => `${u.id} (unclassified; ${u.ignored?.path}: ${u.ignored?.reason})`,
-    ),
-  ];
+  const ignored = ignoredRows(m);
   if (ignored.length > 0) {
     lines.push(
       '',
@@ -170,20 +185,22 @@ function deployablesSection(m: CoverageMap): string {
     );
   }
   if (m.folded.length > 0) {
-    const list = m.folded.map((f) => `${f.id} (into ${f.into})`).join('; ');
+    const folded = m.folded
+      .map((f) => `${md(f.id)} (into ${md(f.into)})`)
+      .join('; ');
     lines.push(
       '',
-      `Folded into an enclosing deployable (${m.folded.length}): ${list}. A package.json with no bin, main or exports inside another deployable is part of it, so its files count there.`,
+      `Folded into an enclosing deployable (${m.folded.length}): ${folded}. A package.json with no bin, main or exports inside another deployable is part of it, so its files count there.`,
     );
   }
   const unclassified = unclassifiedOf(m);
   if (unclassified.length > 0) {
-    const list = unclassified
-      .map((u) => `${u.id} (${u.markers.join(', ')})`)
+    const named = unclassified
+      .map((u) => `${md(u.id)} (${names(u.markers)})`)
       .join('; ');
     lines.push(
       '',
-      `Unclassified (${unclassified.length}): ${list}. A marker was found that no kind rule recognises.`,
+      `Unclassified (${unclassified.length}): ${named}. A marker was found that no kind rule recognises.`,
     );
   }
   return lines.join('\n');
@@ -195,7 +212,8 @@ function endpointsSection(m: CoverageMap): string {
     '## Endpoints',
     '',
     ...m.endpoints.map(
-      (e) => `- ${e.deployable}: ${e.method} ${e.path} (${e.source})`,
+      (e) =>
+        `- ${md(e.deployable)}: ${md(e.method)} ${md(e.path)} (${md(e.source)})`,
     ),
   ];
   if (m.finderFailures.length > 0) {
@@ -203,7 +221,7 @@ function endpointsSection(m: CoverageMap): string {
       '',
       'Finders that failed (their endpoints are unknown, not absent):',
       ...m.finderFailures.map(
-        (f) => `- ${f.deployable}: ${f.finder}: ${f.error}`,
+        (f) => `- ${md(f.deployable)}: ${md(f.finder)}: ${md(f.error)}`,
       ),
     );
   }
@@ -218,6 +236,9 @@ const REASONS: Readonly<Record<UnplacedReason, string>> = {
   'unknown-level': 'suite level not recognised',
 };
 
+const quoted = (v: string | undefined): string =>
+  v === undefined ? '' : ` ("${md(v)}")`;
+
 function unplacedSection(m: CoverageMap): string {
   if (m.unplaced.length === 0) return '';
   return [
@@ -225,7 +246,7 @@ function unplacedSection(m: CoverageMap): string {
     '',
     ...m.unplaced.map(
       (u) =>
-        `- ${u.file}${u.title === undefined ? '' : ` ("${u.title}")`}: ${REASONS[u.reason]}${u.level === undefined ? '' : ` ("${u.level}")`}`,
+        `- ${md(u.file)}${quoted(u.title)}: ${REASONS[u.reason]}${quoted(u.level)}`,
     ),
   ].join('\n');
 }
@@ -236,7 +257,7 @@ function ignoredTestsSection(m: CoverageMap): string {
     `## Test files in ignored directories (${m.ignoredTests.length})`,
     '',
     ...m.ignoredTests.map(
-      (t) => `- ${t.file} (${t.ignored.path}: ${t.ignored.reason})`,
+      (t) => `- ${md(t.file)} (${md(t.ignored.path)}: ${md(t.ignored.reason)})`,
     ),
   ].join('\n');
 }
@@ -244,11 +265,12 @@ function ignoredTestsSection(m: CoverageMap): string {
 function unmatchedSection(m: CoverageMap): string {
   const rows = [
     ...unmatchedPathsOf(m).map(
-      (p) => `- journey ${p.journey} paths "${p.path}": matched 0 files`,
+      (p) =>
+        `- journey ${md(p.journey)} paths "${md(p.path)}": matched 0 files`,
     ),
     ...unmatchedIgnoresOf(m).map(
       (r) =>
-        `- ignore "${r.path}" (${r.reason}): matched 0 deployable or unclassified directories`,
+        `- ignore "${md(r.path)}" (${md(r.reason)}): matched 0 deployable or unclassified directories`,
     ),
   ];
   if (rows.length === 0) return '';
@@ -264,7 +286,7 @@ function suggestionsSection(m: CoverageMap): string {
     '',
     ...m.suggestions.map(
       (s) =>
-        `- ${s.deployable} (${s.kind}) matches ${s.template}. To require its journeys, add "${s.template}" to "extends" in .canary/coverage.json.`,
+        `- ${md(s.deployable)} (${md(s.kind)}) matches ${md(s.template)}. To require its journeys, add "${md(s.template)}" to "extends" in .canary/coverage.json.`,
     ),
   ].join('\n');
 }

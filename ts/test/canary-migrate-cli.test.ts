@@ -989,7 +989,7 @@ describe('#1207 migrate --apply: zero deployed skills is an abstention', () => {
 
       const res = await run(project, home, '--from', overlay, '--apply');
       expect(res.code).toBe(0);
-      expect(res.stdout).toContain('**Framework:** unknown');
+      expect(res.stdout).toContain('**Framework:** `unknown`');
       expect(res.stdout).not.toContain('Abstained');
     } finally {
       rmTmp(base);

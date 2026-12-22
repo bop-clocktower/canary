@@ -2,7 +2,7 @@
  * Markdown report builders for cross-suite analysis.
  *
  * Pure functions: pre-fetched query rows in, Markdown out. No I/O. Every
- * repository-derived cell goes through `md` or `codeSpan` (#2000).
+ * repository-derived cell goes through `md` or `mdCode` (#2000).
  *
  * Number formatting:
  * - `round1` reproduces Python's round-half-to-even so `round(x, 1)` matches.
@@ -19,8 +19,8 @@ import type {
 import { num1, formatWithDecimalPoint, round1 } from '../util/round.js';
 import {
   buildFlakyTestsReport,
-  codeSpan,
   md,
+  mdCode,
   type FlakyWindow,
 } from './flake/report.js';
 import { def } from '../util/coalesce.js';
@@ -222,7 +222,7 @@ export function buildCommonFailuresReport(
   )) {
     const suitesStr = md([...entry.suites].sort(cmp).join(', '));
     const testCount = new Set(entry.tests).size;
-    lines.push(`### ${codeSpan(`${entry.errorPrefix.slice(0, 80)}…`)}\n`);
+    lines.push(`### ${mdCode(`${entry.errorPrefix.slice(0, 80)}…`)}\n`);
     lines.push(`- **Suites:** ${suitesStr}`);
     lines.push(`- **Category:** ${md(entry.category)}`);
     lines.push(`- **Affected tests:** ${testCount}`);

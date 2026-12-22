@@ -36,6 +36,8 @@ export { ensureAscii };
 // import edge per module, not two, which keeps human.ts's fan-in and each
 // module's coupling where they were before #1966 made the wrappers mandatory.
 export { block, text } from './core/hardening/human.js';
+// The migrator's report view (#2015): code spans and inert prose.
+export { MARKDOWN_VIEW } from './core/md-code.js';
 
 /**
  * Map commander's usage-error exit code to typer/click's `2`. Commander defaults

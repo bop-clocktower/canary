@@ -80,7 +80,7 @@ async function deliverComment(
   const result = await postCharter(client, charter, identityFromEnv(sink.env));
   if (result.kind === 'posted') {
     sink.out(
-      `Charter posted as a PR comment (${result.action}, id ${result.commentId}).`,
+      `Charter posted as a PR comment (${text(result.action)}, id ${result.commentId}).`,
     );
     if (result.notice) sink.err(warningLine(result.notice));
     return;

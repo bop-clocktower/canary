@@ -15,7 +15,7 @@ import { isAbsolute, join } from 'node:path';
 
 import { Command } from 'commander';
 
-import { block, jsonIndent2 } from '../cli-common.js';
+import { block, jsonIndent2, text } from '../cli-common.js';
 import type { MainDeps } from '../main-deps.js';
 import { loadRecords, scanWorkflows, type WorkflowPresence } from './load.js';
 import { resolveMergeState } from './merge-state.js';
@@ -112,15 +112,22 @@ function line<T>(
 ): string {
   if (m.status === 'measured')
     return `  ${label}: ${say(m.value, m.denominator)}`;
-  if (m.status === 'abstained') return `  ${label}: abstained (${m.reason})`;
-  return `  ${label}: not measured (${m.reason})`;
+  if (m.status === 'abstained')
+    return `  ${label}: abstained (${text(m.reason)})`;
+  return `  ${label}: not measured (${text(m.reason)})`;
 }
 
+// The records directory, branch, record files, gate and tier names are read
+// from the repository and its guardian records, so each is one inert line
+// where it is interpolated (#2015); `block()` at the sink only showed hidden
+// bytes, and a newline inside a field could still start a forged line.
 function headerLines(r: AdoptionReport): string[] {
   return [
-    `canary adoption ${'\u{2014}'} ${r.records.read} guardian records in ${r.recordsDir} (latest run per PR), merge state from ${r.branch}`,
-    ...(r.records.problem === null ? [] : [`  ${r.records.problem}`]),
-    ...r.records.skipped.map((f) => `  skipped ${f.file}: ${f.reason}`),
+    `canary adoption ${'\u{2014}'} ${r.records.read} guardian records in ${text(r.recordsDir)} (latest run per PR), merge state from ${text(r.branch)}`,
+    ...(r.records.problem === null ? [] : [`  ${text(r.records.problem)}`]),
+    ...r.records.skipped.map(
+      (f) => `  skipped ${text(f.file)}: ${text(f.reason)}`,
+    ),
     '',
   ];
 }
@@ -129,7 +136,7 @@ function workflowLines(r: AdoptionReport): string[] {
   return [
     line('Guardian workflow', r.workflow.presence, (v) =>
       v.present
-        ? `present (${v.files.join(', ')})`
+        ? `present (${v.files.map((f) => text(f)).join(', ')})`
         : 'absent from .github/workflows',
     ),
     line('Workflow disabled', r.workflow.disabled, () => ''),
@@ -155,8 +162,8 @@ function signalLines(s: RecordSignals): string[] {
       s.gate,
       (v, d) =>
         `${Object.entries(v.byGate)
-          .map(([g, n]) => `${g} ${n}`)
-          .join(', ')} of ${d} runs; latest ${v.latest}`,
+          .map(([g, n]) => `${text(g)} ${n}`)
+          .join(', ')} of ${d} runs; latest ${text(v.latest)}`,
     ),
     line(
       'Degradation',
@@ -165,7 +172,7 @@ function signalLines(s: RecordSignals): string[] {
         `${v.degraded} of ${d} runs degraded, ${v.abstained} abstained; tiers ${Object.entries(
           v.byTier,
         )
-          .map(([t, n]) => `${t}:${n}`)
+          .map(([t, n]) => `${text(t)}:${n}`)
           .join(' ')}`,
     ),
     line(

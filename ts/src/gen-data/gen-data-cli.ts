@@ -109,7 +109,7 @@ function checkRoot(ctx: Ctx, shape: ShapeNode): void {
   fail(ctx, {
     exitCode: EXIT_ABSTAINED,
     outcome: 'abstained',
-    message: `Abstained: schema root is unresolved (${reason}); no fixture written.`,
+    message: `Abstained: schema root is unresolved (${text(reason)}); no fixture written.`,
   });
 }
 
@@ -137,7 +137,7 @@ const unresolvedLines = (set: FixtureSet) =>
 
 function abstainOnZero(ctx: Ctx, set: FixtureSet): void {
   if (set.fieldsResolved > 0) return;
-  const message = `Abstained: 0/${set.fieldsTotal} fields resolved in ${ctx.opts.schema}; no fixture written.`;
+  const message = `Abstained: 0/${set.fieldsTotal} fields resolved in ${text(ctx.opts.schema)}; no fixture written.`;
   fail(ctx, {
     exitCode: EXIT_ABSTAINED,
     outcome: 'abstained',
@@ -153,16 +153,16 @@ function abstainOnZero(ctx: Ctx, set: FixtureSet): void {
 
 async function checkEmitted(
   ctx: Ctx,
-  text: string,
+  emitted: string,
   outFile: string,
 ): Promise<string[]> {
   const run = ctx.deps.genDataSelfCheck ?? selfCheck;
-  const check = await run(text, basename(outFile));
+  const check = await run(emitted, basename(outFile));
   if (check.status === 'unavailable')
     fail(ctx, {
       exitCode: EXIT_ABSTAINED,
       outcome: 'abstained',
-      message: `Abstained: self-check could not run (${check.reason}); no fixture written.`,
+      message: `Abstained: self-check could not run (${text(check.reason)}); no fixture written.`,
     });
   if (check.findings.length === 0) return check.detectors;
   const message =
@@ -173,7 +173,9 @@ async function checkEmitted(
     message,
     lines: [
       ...check.findings.map(
-        (f) => `${f.detector} ${f.ruleId} line ${f.line}: ${f.snippet}`,
+        // The snippet is emitted fixture text, built from the schema (#2015).
+        (f) =>
+          `${text(f.detector)} ${text(f.ruleId)} line ${f.line}: ${text(f.snippet)}`,
       ),
       message,
     ],

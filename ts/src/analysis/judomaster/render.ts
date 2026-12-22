@@ -2,8 +2,14 @@
  * Markdown for canary-judomaster (#614): the regression brief and the verify
  * report. The verify report leads with the verdict and prints labels
  * verbatim; `unverified` and `not-reproduced` are never softened.
+ *
+ * Every path, function name, error and runner line comes from the repo or
+ * the trace, so each is neutralised here, at the source (#2015): a code span
+ * or a fence for what is shown literally, `md` for prose. None is clamped:
+ * the brief is the author's whole input.
  */
 
+import { md, mdCode, mdFence } from '../../core/md-code.js';
 import type { RegressionBrief, ResolvedFrame } from './types.js';
 import type { VerifyResult } from './verify.js';
 
@@ -11,20 +17,23 @@ const VACUITY =
   'VACUITY RED FLAG: the test passed against the code it was written to catch';
 
 function where(frame: ResolvedFrame): string {
-  return `${frame.path ?? frame.file}:${frame.line}`;
+  return mdCode(`${frame.path ?? frame.file}:${frame.line}`);
 }
+
+const prose = (value: string): string => md(value, Number.POSITIVE_INFINITY);
+const inFn = (fn: string | undefined): string =>
+  fn === undefined ? '' : ` in ${mdCode(fn)}`;
 
 function suspectLine(brief: RegressionBrief): string {
   const s = brief.suspect;
   if (s === null) return '- Suspect: none (no frame resolves inside the root)';
-  const fn = s.fn === undefined ? '' : ` in \`${s.fn}\``;
-  return `- Suspect: \`${where(s)}\`${fn} (${s.status})`;
+  return `- Suspect: ${where(s)}${inFn(s.fn)} (${s.status})`;
 }
 
 function excerptBlock(brief: RegressionBrief): string[] {
   const lines = brief.suspect?.excerpt;
   if (lines === undefined || lines.length === 0) return [];
-  return ['', '## Excerpt', '', '```text', ...lines, '```'];
+  return ['', '## Excerpt', '', ...mdFence(lines)];
 }
 
 type Link = NonNullable<RegressionBrief['chain']>[number];
@@ -32,7 +41,7 @@ const relationWord = (l: Link) =>
   l.relation === 'cause' ? 'caused by' : 'while handling';
 
 const errorText = (type: string, message: string) =>
-  message === '' ? type : `${type}: ${message}`;
+  prose(message === '' ? type : `${type}: ${message}`);
 
 const boundary = (l: Link) =>
   `- --- ${relationWord(l)} ${errorText(l.errorType, l.message)} ---`;
@@ -41,7 +50,7 @@ function chainBlock(brief: RegressionBrief): string[] {
   const chain = brief.chain;
   if (chain === undefined) return [];
   const links = chain.map((l, i) => {
-    const at = l.suspect === null ? '' : ` at \`${where(l.suspect)}\``;
+    const at = l.suspect === null ? '' : ` at ${where(l.suspect)}`;
     const root = i === chain.length - 1 ? ' (root cause)' : '';
     return `${i + 2}. ${relationWord(l)} ${errorText(l.errorType, l.message)}${at}${root}`;
   });
@@ -58,8 +67,7 @@ function frameLines(brief: RegressionBrief): string[] {
   const marks = (i: number) =>
     (brief.chain ?? []).filter((l) => l.start === i).map(boundary);
   const lines = brief.frames.flatMap((f, i) => {
-    const fn = f.fn === undefined ? '' : ` in \`${f.fn}\``;
-    return [...marks(i), `- \`${where(f)}\`${fn}: ${f.status}`];
+    return [...marks(i), `- ${where(f)}${inFn(f.fn)}: ${f.status}`];
   });
   // A frameless trailing cause starts past the last frame.
   return [...lines, ...marks(brief.frames.length)];
@@ -68,16 +76,16 @@ function frameLines(brief: RegressionBrief): string[] {
 /** Render the regression brief as markdown. */
 export function renderBrief(brief: RegressionBrief): string {
   return [
-    `# Regression brief: ${brief.errorType}`,
+    `# Regression brief: ${prose(brief.errorType)}`,
     '',
     suspectLine(brief),
-    `- Signature (${brief.signature.kind}): ${brief.signature.text}`,
+    `- Signature (${brief.signature.kind}): ${mdCode(brief.signature.text)}`,
     `- Framework: ${brief.framework}`,
-    `- Output: \`${brief.outputPath}\``,
+    `- Output: ${mdCode(brief.outputPath)}`,
     '',
     '## Requirement',
     '',
-    brief.requirement,
+    prose(brief.requirement),
     ...excerptBlock(brief),
     ...chainBlock(brief),
     '',
@@ -95,9 +103,7 @@ function tailBlock(result: VerifyResult): string[] {
   return [
     `## Runner output (last ${tail.length} lines)`,
     '',
-    '```text',
-    ...tail,
-    '```',
+    ...mdFence(tail),
     '',
   ];
 }
@@ -107,11 +113,11 @@ export function renderVerify(result: VerifyResult): string {
   const { verdict, label } = result;
   const heading = label.startsWith(verdict) ? label : `${verdict} (${label})`;
   return [
-    `# Verdict: ${heading}`,
+    `# Verdict: ${prose(heading)}`,
     '',
     ...(result.vacuity ? [VACUITY, ''] : []),
-    ...(result.warnings ?? []).flatMap((w) => [`WARNING: ${w}`, '']),
-    `Reason: ${result.reason}`,
+    ...(result.warnings ?? []).flatMap((w) => [`WARNING: ${prose(w)}`, '']),
+    `Reason: ${prose(result.reason)}`,
     '',
     ...tailBlock(result),
   ].join('\n');

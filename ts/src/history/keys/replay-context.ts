@@ -10,6 +10,7 @@
  * out of log text would be a guess stored as a fact.
  */
 
+import { text } from '../../core/hardening/human.js';
 import type { OrderOutcome, ReplayContext } from './replay-record.js';
 import { orderOutcome, readOrderPlanFile } from './order-ttff.js';
 import type { BuiltRun, ReportShape } from '../run-recorder.js';
@@ -218,7 +219,7 @@ function orderFor(
   const plan = readOrderPlanFile(path);
   if (plan === null) {
     probe.err?.(
-      `note: --order-plan ${path} is not a readable order plan; no TTFF recorded.`,
+      `note: --order-plan ${text(path)} is not a readable order plan; no TTFF recorded.`,
     );
     return {};
   }
