@@ -1,0 +1,8 @@
+{
+  "reason": "Refuse an undeclared override of a core skill (#1972, ADR 0055): module-size 62168->63070 (+902), measured with `harness check-arch --json` (CLI 14.1.1) on this branch after merging main d3ac4709. newViolations is [] and the only regression is this aggregate. main at d3ac4709, measured in a fresh worktree, shows no regressions and 0 new violations, so the whole delta is this PR's and none of it is a stale floor. The growth is the feature, and it closes a security gap where an overlay, ~/.canary/skills, the repo's .canary/skills or a migrate-vendored copy could replace a core gate's verdict without a word: ts/src/core/core-override.ts (the declare-or-refuse rule, including the fail-closed abstention when the bundled tier cannot be read), the refusal wiring in skill-registry.ts, skills-cli.ts and migrator.ts (deploySkills, checkFreshness and installWorkflows), and npm/src/core-skills.ts with its overlay-lint and doctor rows. The rule exists in both ts and npm because the packages ship separately; ADR 0055 says the two must change together. The two new modules are declared in both entryPoints arrays; new functions stay at complexity 10 or below and nesting 3 or below; no file crosses 300 lines. Perf ratchet: +0 (199 against 199). Entropy: +0 (100 against 100). maxFindings was not touched. Because +902 exceeds the 621.7 regressionTolerance, this PR also refreshes the floor in .harness/arch/baselines.json (module-size value 62168 -> 63070, violationIds untouched, so no violation is banked), as arch-baseline-freshness.test.ts (#736) requires; the allowance covers this PR only, because check-arch reads the floor from the base branch.",
+  "categories": {
+    "module-size": 63070
+  },
+  "violationIds": [],
+  "createdFrom": "d3ac4709"
+}
