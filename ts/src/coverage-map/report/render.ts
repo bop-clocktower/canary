@@ -14,8 +14,19 @@ import {
   unmatchedPathsOf,
 } from './denominator.js';
 import type { GradedMap } from '../grading/types.js';
-import type { RunCounts, UnplacedReason } from '../types.js';
 import { gradingLines, gridSection, headlineLines } from './grid.js';
+import { md } from '../../core/md-code.js';
+
+// Every id, path, glob, reason and error below is read from the repository,
+// so each is `md` where it is interpolated (#2015): one line, Markdown-inert,
+// `|` escaped so a table row stays one row. `block()` at the CLI only made
+// hidden bytes visible; it left a newline free to start a line. The grid
+// (grid.ts) follows the same rule.
+type RunCounts = GradedMap['runs'];
+type UnplacedReason = GradedMap['unplaced'][number]['reason'];
+
+const names = (values: readonly string[]): string =>
+  values.map((v) => md(v)).join(', ');
 
 export function renderMarkdown(
   m: GradedMap,
@@ -86,6 +97,19 @@ function mappedText(d: GradedMap['deployables'][number]): string {
   if (d.ignored !== null) return 'ignored';
   if (d.exempt) return 'exempt (package)';
   return d.mapped ? 'yes' : '**unmapped**';
+}
+
+/** Deployable and unclassified rows a manifest `ignore` rule matched. */
+function ignoredRows(m: GradedMap): string[] {
+  return [
+    ...ignoredOf(m).map(
+      (d) => `${md(d.id)} (${md(d.ignored?.path)}: ${md(d.ignored?.reason)})`,
+    ),
+    ...ignoredUnclassifiedOf(m).map(
+      (u) =>
+        `${md(u.id)} (unclassified; ${md(u.ignored?.path)}: ${md(u.ignored?.reason)})`,
+    ),
+  ];
 }
 
 function deployablesSection(m: GradedMap): string {
