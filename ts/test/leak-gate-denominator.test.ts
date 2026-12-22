@@ -212,6 +212,11 @@ describe('where the denylist comes from', () => {
     cpSync(join(REPO_ROOT, 'scripts'), join(wt, 'scripts'), {
       recursive: true,
     });
+    // The gate imports ADR 0051's `plain` and `visible` from here (#1957).
+    const hardening = join('agents', 'skills', 'lib', 'hardening');
+    cpSync(join(REPO_ROOT, hardening), join(wt, hardening), {
+      recursive: true,
+    });
     return wt;
   }
 
