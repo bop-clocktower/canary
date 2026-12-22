@@ -6,7 +6,7 @@ import {
   openApiFinder,
   runFinders,
   type EndpointFinder,
-} from '../src/coverage-map/endpoints.js';
+} from '../src/coverage-map/inputs/endpoints.js';
 import type { Deployable } from '../src/coverage-map/types.js';
 
 const WEB: Deployable = { id: 'apps/web', kind: 'web', markers: [] };

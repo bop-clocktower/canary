@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { WORKSPACE_SKIP_DIRS } from '../core/fs-glob.js';
+import { WORKSPACE_SKIP_DIRS } from '../../core/fs-glob.js';
 
 export interface TreeListing {
   /** Repo-relative paths with `/` separators, sorted. */

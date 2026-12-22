@@ -4,24 +4,29 @@
  * never thrown, so the CLI names every one at once. A missing root is the
  * one thing thrown: an empty map from it would read as a zero-denominator
  * result, not as "nothing was read".
+ *
+ * Layout: `inputs/` reads the root (tree, markers-based discovery,
+ * endpoints, manifest, templates, runs, the merged journeys); this
+ * directory places and grades tests into the map; `report/` counts and
+ * prints it.
  */
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { readTextOrNull } from '../core/fs-glob.js';
-import { discover } from './discover.js';
-import { CORE_FINDERS } from './endpoints.js';
-import { mergeJourneys, unknownDeployables } from './journeys.js';
+import { discover } from './inputs/discover.js';
+import { CORE_FINDERS } from './inputs/endpoints.js';
+import { mergeJourneys, unknownDeployables } from './inputs/journeys.js';
 import { buildMap, type CoverageMap } from './map.js';
-import { loadManifest } from './manifest.js';
+import { loadManifest } from './inputs/manifest.js';
 import { loadMarkers } from './markers.js';
-import { readRuns, suiteFeatures } from './runs.js';
+import { readRuns, suiteFeatures } from './inputs/runs.js';
 import {
   loadTemplates,
   resolveExtends,
   type TemplateError,
-} from './templates.js';
-import { listTreeFiles, type GitRunner } from './tree.js';
+} from './inputs/templates.js';
+import { listTreeFiles, type GitRunner } from './inputs/tree.js';
 import type { RunCounts } from './types.js';
 
 export interface BuildOptions {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { discover, ownerOf } from '../src/coverage-map/discover.js';
+import { discover, ownerOf } from '../src/coverage-map/inputs/discover.js';
 import { loadMarkers } from '../src/coverage-map/markers.js';
 
 const TABLE = loadMarkers();

@@ -5,18 +5,18 @@
  */
 import { placeFile, type PlaceContext } from './attribute.js';
 import { isTestEvidence, runnerDepths } from './depth.js';
-import { ownerOf, relativeTo, type Discovery } from './discover.js';
-import { runFinders, type EndpointFinder } from './endpoints.js';
+import { ownerOf, relativeTo, type Discovery } from './inputs/discover.js';
+import { runFinders, type EndpointFinder } from './inputs/endpoints.js';
 import { matchesAny } from './glob.js';
 import { gradeCells, type Cell } from './grade.js';
-import type { IgnoreRule } from './manifest.js';
-import { notInTree, resultsByFile, type RunResult } from './runs.js';
+import type { IgnoreRule } from './inputs/manifest.js';
+import { notInTree, resultsByFile, type RunResult } from './inputs/runs.js';
 import {
   suggestTemplates,
   type Suggestion,
   type Template,
-} from './templates.js';
-import type { SkippedTracked } from './tree.js';
+} from './inputs/templates.js';
+import type { SkippedTracked } from './inputs/tree.js';
 import type {
   Deployable,
   Depth,

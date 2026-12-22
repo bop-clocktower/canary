@@ -14,9 +14,9 @@ import {
   unmatchedIgnoresOf,
   unmatchedPathsOf,
 } from './denominator.js';
-import type { Cell } from './grade.js';
-import type { CoverageMap, DeployableRow, JourneyRow } from './map.js';
-import { DEPTHS, type RunCounts, type UnplacedReason } from './types.js';
+import type { Cell } from '../grade.js';
+import type { CoverageMap, DeployableRow, JourneyRow } from '../map.js';
+import { DEPTHS, type RunCounts, type UnplacedReason } from '../types.js';
 
 export function renderMarkdown(
   m: CoverageMap,

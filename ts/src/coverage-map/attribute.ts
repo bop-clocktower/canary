@@ -11,7 +11,7 @@
  */
 import { normalizeLevel, type DepthEvidence } from './depth.js';
 import { matchesAny } from './glob.js';
-import type { RunResult } from './runs.js';
+import type { RunResult } from './inputs/runs.js';
 import type {
   Depth,
   Journey,

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { listTreeFiles } from '../src/coverage-map/tree.js';
+import { listTreeFiles } from '../src/coverage-map/inputs/tree.js';
 
 let dir = '';
 afterEach(() => {

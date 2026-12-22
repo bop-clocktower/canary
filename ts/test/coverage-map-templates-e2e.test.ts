@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildFromRoot, type BuildResult } from '../src/coverage-map/build.js';
 import type { CoverageMap } from '../src/coverage-map/map.js';
-import { renderMarkdown } from '../src/coverage-map/render.js';
+import { renderMarkdown } from '../src/coverage-map/report/render.js';
 import { DEPTHS } from '../src/coverage-map/types.js';
 
 const FIXTURE = join(

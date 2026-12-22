@@ -74,8 +74,8 @@ export function loadMarkers(path: string = defaultMarkersPath()): MarkerTable {
       `${path}: unknown kind ${unknown.map((k) => String(k.kind)).join(', ')}`,
     );
   }
-  // A rule's directory depth is its slash count (discover.ts), which `**`
-  // makes meaningless: the owner would be the wrong ancestor.
+  // A rule's directory depth is its slash count (inputs/discover.ts), which
+  // `**` makes meaningless: the owner would be the wrong ancestor.
   const spanning = kinds.flatMap((k) =>
     k.rules.filter((r) => r.file.includes('**')).map((r) => r.file),
   );

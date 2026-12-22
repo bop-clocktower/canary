@@ -7,10 +7,10 @@
  */
 import { posix, resolve } from 'node:path';
 
-import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
-import { normalizePath } from '../core/stored-paths.js';
-import { isObj } from './json.js';
-import type { Unplaced } from './types.js';
+import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
+import { normalizePath } from '../../core/stored-paths.js';
+import { isObj } from '../json.js';
+import type { Unplaced } from '../types.js';
 
 export interface RunResult {
   file: string;

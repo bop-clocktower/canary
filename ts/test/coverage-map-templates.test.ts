@@ -9,7 +9,7 @@ import {
   resolveExtends,
   suggestTemplates,
   type Template,
-} from '../src/coverage-map/templates.js';
+} from '../src/coverage-map/inputs/templates.js';
 
 const S = 'canary.coverage-template/1';
 let dir = '';

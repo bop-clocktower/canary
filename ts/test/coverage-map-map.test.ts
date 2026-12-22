@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { discover } from '../src/coverage-map/discover.js';
-import type { EndpointFinder } from '../src/coverage-map/endpoints.js';
+import { discover } from '../src/coverage-map/inputs/discover.js';
+import type { EndpointFinder } from '../src/coverage-map/inputs/endpoints.js';
 import { buildMap, type MapInputs } from '../src/coverage-map/map.js';
 import { loadMarkers } from '../src/coverage-map/markers.js';
-import type { Template } from '../src/coverage-map/templates.js';
+import type { Template } from '../src/coverage-map/inputs/templates.js';
 import type { Journey } from '../src/coverage-map/types.js';
 
 const TREE: Record<string, string> = {

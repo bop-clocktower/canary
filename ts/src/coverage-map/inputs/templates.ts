@@ -11,14 +11,14 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
-import { globError, matchesAny } from './glob.js';
-import { isObj, type Obj } from './json.js';
+import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
+import { globError, matchesAny } from '../glob.js';
+import { isObj, type Obj } from '../json.js';
 import {
   DEPLOYABLE_KINDS,
   type Deployable,
   type DeployableKind,
-} from './types.js';
+} from '../types.js';
 
 const TEMPLATE_SCHEMA = 'canary.coverage-template/1';
 const TEMPLATES_DIR = '.canary/coverage-templates';

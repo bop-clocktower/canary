@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   mergeJourneys,
   unknownDeployables,
-} from '../src/coverage-map/journeys.js';
-import type { Manifest } from '../src/coverage-map/manifest.js';
-import type { Template } from '../src/coverage-map/templates.js';
+} from '../src/coverage-map/inputs/journeys.js';
+import type { Manifest } from '../src/coverage-map/inputs/manifest.js';
+import type { Template } from '../src/coverage-map/inputs/templates.js';
 
 const MEMBER_APP: Template = {
   id: 'acme:member-app',

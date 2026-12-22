@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MissingRootError, buildFromRoot } from '../src/coverage-map/build.js';
 import type { CoverageMap } from '../src/coverage-map/map.js';
-import { checkedOf } from '../src/coverage-map/denominator.js';
+import { checkedOf } from '../src/coverage-map/report/denominator.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),

@@ -40,8 +40,8 @@ import {
   denominator,
   toJson,
   type Denominator,
-} from './denominator.js';
-import { renderMarkdown } from './render.js';
+} from './report/denominator.js';
+import { renderMarkdown } from './report/render.js';
 
 type Deps = Pick<MainDeps, 'out' | 'err' | 'cwd'>;
 

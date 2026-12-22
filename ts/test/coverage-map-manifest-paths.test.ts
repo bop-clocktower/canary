@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { loadManifest } from '../src/coverage-map/manifest.js';
+import { loadManifest } from '../src/coverage-map/inputs/manifest.js';
 
 const S = 'canary.coverage-config/1';
 const dirs: string[] = [];

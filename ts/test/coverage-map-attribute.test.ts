@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { placeFile, type PlaceContext } from '../src/coverage-map/attribute.js';
-import { ownerOf } from '../src/coverage-map/discover.js';
-import type { RunResult } from '../src/coverage-map/runs.js';
+import { ownerOf } from '../src/coverage-map/inputs/discover.js';
+import type { RunResult } from '../src/coverage-map/inputs/runs.js';
 import type { Deployable, Journey } from '../src/coverage-map/types.js';
 
 function j(id: string, over: Partial<Journey> = {}): Journey {

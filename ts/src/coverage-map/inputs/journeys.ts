@@ -8,7 +8,7 @@
  */
 import type { JourneyDecl, Manifest } from './manifest.js';
 import type { Template } from './templates.js';
-import type { Journey, JourneySource } from './types.js';
+import type { Journey, JourneySource } from '../types.js';
 
 export interface JourneyInputs {
   extended: readonly Template[];

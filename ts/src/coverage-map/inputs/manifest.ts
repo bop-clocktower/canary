@@ -7,9 +7,9 @@
  */
 import { resolve } from 'node:path';
 
-import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
-import { globError, pathGlobError } from './glob.js';
-import { isObj, type Obj } from './json.js';
+import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
+import { globError, pathGlobError } from '../glob.js';
+import { isObj, type Obj } from '../json.js';
 
 const MANIFEST_SCHEMA = 'canary.coverage-config/1';
 const DEFAULT_MANIFEST = '.canary/coverage.json';

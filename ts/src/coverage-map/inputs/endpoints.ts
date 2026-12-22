@@ -11,14 +11,14 @@
 import { load as loadYaml } from 'js-yaml';
 
 import { under } from './discover.js';
-import { isObj } from './json.js';
+import { isObj } from '../json.js';
 import type {
   Deployable,
   DeployableKind,
   Endpoint,
   FinderFailure,
   ReadFile,
-} from './types.js';
+} from '../types.js';
 
 export interface FinderContext {
   deployable: Deployable;

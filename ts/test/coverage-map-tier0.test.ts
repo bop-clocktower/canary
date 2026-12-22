@@ -1,7 +1,8 @@
 /**
  * coverage-map is Tier-0 (wildcat CLI section, criterion 15): no model
  * import, no network, no secrets. Scans every module under
- * ts/src/coverage-map/ directly. P2 extends this to the import closure.
+ * ts/src/coverage-map/ and its subdirectories directly. P2 extends this to
+ * the import closure.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -35,7 +36,8 @@ const NETWORK = [
   /^@supabase\//,
 ];
 
-const sources = readdirSync(DIR)
+const sources = readdirSync(DIR, { recursive: true, encoding: 'utf-8' })
+  .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => f.endsWith('.ts'))
   .map((f) => ({ f, text: readFileSync(join(DIR, f), 'utf-8') }));
 const specifiers = sources.flatMap(({ f, text }) =>
@@ -69,6 +71,6 @@ describe('coverage-map is Tier-0', () => {
   it('reads the environment only in tree.ts, to drop GIT_* before git', () => {
     expect(
       sources.filter(({ text }) => /process\.env/.test(text)).map(({ f }) => f),
-    ).toEqual(['tree.ts']);
+    ).toEqual(['inputs/tree.ts']);
   });
 });

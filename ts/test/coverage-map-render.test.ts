@@ -3,8 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { buildFromRoot } from '../src/coverage-map/build.js';
-import { PREVIEW_SCHEMA, toJson } from '../src/coverage-map/denominator.js';
-import { renderMarkdown } from '../src/coverage-map/render.js';
+import {
+  PREVIEW_SCHEMA,
+  toJson,
+} from '../src/coverage-map/report/denominator.js';
+import { renderMarkdown } from '../src/coverage-map/report/render.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),

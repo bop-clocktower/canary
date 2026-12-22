@@ -4,7 +4,7 @@
  * print the same numbers. The JSON id is `canary.coverage-preview/0` until
  * P2 publishes `canary.coverage/1`.
  */
-import { gateOutcome } from '../core/gate-result.js';
+import { gateOutcome } from '../../core/gate-result.js';
 import type {
   CoverageMap,
   DeployableRow,
@@ -12,8 +12,8 @@ import type {
   JourneyRow,
   PathMatch,
   UnclassifiedRow,
-} from './map.js';
-import { DEPTHS, type RunCounts } from './types.js';
+} from '../map.js';
+import { DEPTHS, type RunCounts } from '../types.js';
 
 export const PREVIEW_SCHEMA = 'canary.coverage-preview/0';
 

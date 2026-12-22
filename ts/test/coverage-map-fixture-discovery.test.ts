@@ -3,9 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { readTextOrNull } from '../src/core/fs-glob.js';
-import { discover } from '../src/coverage-map/discover.js';
+import { discover } from '../src/coverage-map/inputs/discover.js';
 import { loadMarkers } from '../src/coverage-map/markers.js';
-import { listTreeFiles, type GitRunner } from '../src/coverage-map/tree.js';
+import {
+  listTreeFiles,
+  type GitRunner,
+} from '../src/coverage-map/inputs/tree.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),

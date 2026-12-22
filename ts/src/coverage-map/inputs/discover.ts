@@ -8,17 +8,17 @@
  * deployable, so it cannot take that deployable's files through `ownerOf`
  * (N2). Folded directories are returned, so the report counts them (T1).
  */
-import { parseJsonOrNull } from '../core/fs-glob.js';
-import { globToRegExp } from './glob.js';
-import { isObj } from './json.js';
-import type { MarkerRule, MarkerTable } from './markers.js';
+import { parseJsonOrNull } from '../../core/fs-glob.js';
+import { globToRegExp } from '../glob.js';
+import { isObj } from '../json.js';
+import type { MarkerRule, MarkerTable } from '../markers.js';
 import type {
   Deployable,
   DeployableKind,
   Folded,
   ReadFile,
   Unclassified,
-} from './types.js';
+} from '../types.js';
 
 export interface Discovery {
   deployables: Deployable[];
