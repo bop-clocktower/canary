@@ -93,6 +93,22 @@ const ROWS = [
       return { code, stdout: cap.text() };
     },
   },
+  {
+    // #1938: a skill-name comparison over zero overlays compared nothing.
+    command: 'overlay list --conflicts (zero overlays)',
+    layer: 'npm',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['No skill-name conflicts'],
+    run: async (base) => {
+      const cap = capture();
+      const code = overlay.list(
+        { homeDir: path.join(base, 'home'), out: cap.out, err: cap.err },
+        { conflicts: true },
+      );
+      return { code, stdout: cap.text() };
+    },
+  },
 ];
 
 describe('gate conformance registry -- npm layer (#508)', () => {

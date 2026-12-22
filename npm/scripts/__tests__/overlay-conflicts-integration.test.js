@@ -85,7 +85,7 @@ describe('overlay list --conflicts', () => {
   beforeEach(() => (home = fs.mkdtempSync(path.join(os.tmpdir(), 'cflist-'))));
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
-  it('reports none when there are no collisions', () => {
+  it('reports none, with its denominator, when there are no collisions', () => {
     registerOverlay(home, 'a-ov', ['alpha']);
     const cap = capture();
     const code = overlay.list(
@@ -94,6 +94,47 @@ describe('overlay list --conflicts', () => {
     );
     assert.equal(code, 0);
     assert.match(cap.text(), /No skill-name conflicts/);
+    assert.match(cap.text(), /1 skill\(s\) across 1 overlay\(s\)/);
+    assert.doesNotMatch(cap.text(), /abstained/i);
+  });
+
+  // #1938: a comparison over zero items has abstained; it must not read as a
+  // pass. Exit 3 (ADR 0009), naming the denominator and the first step.
+  it('abstains with exit 3 when no overlay is registered', () => {
+    const cap = capture();
+    const code = overlay.list(
+      { homeDir: home, out: cap.out },
+      { conflicts: true },
+    );
+    assert.equal(code, 3);
+    const text = cap.text();
+    assert.match(text, /Abstained/);
+    assert.match(text, /0 overlay\(s\) registered/);
+    assert.match(text, /canary overlay add <source>/);
+    assert.doesNotMatch(text, /No skill-name conflicts/);
+  });
+
+  it('abstains with exit 3 when the registered overlays ship no skills', () => {
+    registerOverlay(home, 'a-ov', []);
+    registerOverlay(home, 'b-ov', []);
+    const cap = capture();
+    const code = overlay.list(
+      { homeDir: home, out: cap.out },
+      { conflicts: true },
+    );
+    assert.equal(code, 3);
+    const text = cap.text();
+    assert.match(text, /Abstained/);
+    assert.match(text, /0 skill\(s\) read across 2 overlay\(s\)/);
+    assert.match(text, /canary overlay add <source>/);
+    assert.doesNotMatch(text, /No skill-name conflicts/);
+  });
+
+  it('plain overlay list (no --conflicts) still exits 0 with no overlays', () => {
+    const cap = capture();
+    const code = overlay.list({ homeDir: home, out: cap.out });
+    assert.equal(code, 0);
+    assert.match(cap.text(), /No overlays added/);
   });
 
   it('lists both sources and exits non-zero on an unresolved collision', () => {

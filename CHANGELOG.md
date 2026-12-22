@@ -92,6 +92,15 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary overlay list --conflicts` abstains when it compared nothing
+  (#1938).** With no overlay registered, or overlays that ship no skills, it
+  printed `No skill-name conflicts across registered overlays.` and exited 0, so
+  a CI gate on it passed without checking anything. It now exits 3 (abstained,
+  ADR 0009) with a line that names what it read, such as
+  `0 overlay(s) registered`, and the first step, `canary overlay add <source>`.
+  This is a changed exit code: a script that ran the flag against an empty
+  registry and expected 0 now gets 3. A clean pass names its denominator too
+  (`N skill(s) across M overlay(s)`). Plain `overlay list` is unchanged.
 - **A scanned file path can't forge a line of canary-savant or
   canary-blackhawk output (#2042).** The findings report put each path into
   the text before escaping it line by line, so a tracked file named
