@@ -150,3 +150,47 @@ gap and costs a re-run whenever `main` moves: every open PR goes stale, and
 auto-merge waits rather than updating the branch, so `gh pr update-branch` is
 part of landing any queued PR. No `merge_queue` rule is configured, which is the
 feature that would remove that step.
+
+## Code-owner review on the trust boundary (addendum, #1983)
+
+A required check is only as trustworthy as the files that define it. On a
+`pull_request` run GitHub executes the PR's own `.github/workflows/`, and the
+ruleset requires 0 approvals, so a PR could rewrite a required job to `exit 0`
+and report its own required context green. Pinning each context's
+`integration_id` to the Actions app would not stop that, because the edited
+workflow still runs as Actions.
+
+So `.github/CODEOWNERS` owns `.github/workflows/`,
+`.github/required-checks.json` and itself, and a **second** ruleset,
+`codeowners`, requires code-owner review on `main`. It is separate from `main`
+(16189198) on purpose:
+
+- A ruleset's bypass list covers only that ruleset's rules. Repository admins
+  can bypass `codeowners` when merging a PR, which a sole code owner needs,
+  because GitHub never lets an author approve their own PR. The 13 required
+  status checks stay in `main`, which still has an empty bypass list.
+- In a ruleset, code-owner review applies even with
+  `required_approving_review_count: 0`, so only PRs that touch an owned path
+  need the approval. Every other PR lands as before.
+
+```bash
+gh api -X POST repos/bop-clocktower/canary/rulesets --input - <<'JSON'
+{"name":"codeowners","target":"branch","enforcement":"active",
+ "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
+ "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"pull_request"}],
+ "rules":[{"type":"pull_request","parameters":{"required_approving_review_count":0,
+   "require_code_owner_review":true,"dismiss_stale_reviews_on_push":false,
+   "require_last_push_approval":false,"required_review_thread_resolution":false}}]}
+JSON
+# verify: the new ruleset requires code-owner review, and main's bypass list is still empty
+gh api repos/bop-clocktower/canary/rulesets --jq '.[] | "\(.id) \(.name)"'
+gh api repos/bop-clocktower/canary/rulesets/16189198 --jq '.bypass_actors'
+```
+
+This closes the direct path, editing the workflow or the required list. It does
+not close the indirect one: a required job runs repo code (`scripts/`, `ts/`,
+`agents/skills/`), and a PR can edit that code instead. Owning those paths would
+put most of the repository behind review. That path is the ordinary
+`pull_request` trust model, and the defence there is reading the diff.
+`ts/test/codeowners.test.ts` pins the CODEOWNERS half; the ruleset half is a
+live setting, checked by the commands above.
