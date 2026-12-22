@@ -15,7 +15,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { CheckResult } from './doctor-types.js';
-import { parseFrontmatter, scalarField } from './skill-frontmatter.js';
+import {
+  declaredSkillName,
+  parseFrontmatter,
+  scalarField,
+} from './skill-frontmatter.js';
 
 /**
  * Where the bundled tier can live: `<pkg>/agents/skills` in the published
@@ -94,6 +98,28 @@ export function readSkillFrontmatter(
 }
 
 /**
+ * Every readable skill under *skillsDir*, by directory, with the name the
+ * loader knows it by (#1973). Unreadable SKILL.md files are left out, as the
+ * loader leaves them out.
+ */
+export function declaredSkills(
+  skillsDir: string,
+): Array<{ name: string; directory: string }> {
+  const skills: Array<{ name: string; directory: string }> = [];
+  for (const directory of subdirs(skillsDir).sort()) {
+    const parsed = readSkillFrontmatter(
+      path.join(skillsDir, directory, 'SKILL.md'),
+    );
+    if (parsed === null) continue;
+    skills.push({
+      name: declaredSkillName(parsed.frontmatter, directory),
+      directory,
+    });
+  }
+  return skills;
+}
+
+/**
  * The names of the bundled skills (`name:` or, absent that, the directory
  * name), from the first root that holds any. Null when none does: the caller
  * cannot verify anything, and must say so rather than report a clean result.
@@ -106,8 +132,7 @@ export function bundledSkillNames(
     const names = new Set<string>();
     for (const d of subdirs(dir)) {
       const parsed = readSkillFrontmatter(path.join(dir, d, 'SKILL.md'));
-      if (parsed !== null)
-        names.add(scalarField(parsed.frontmatter, 'name') || d);
+      if (parsed !== null) names.add(declaredSkillName(parsed.frontmatter, d));
     }
     if (names.size > 0) return names;
   }
@@ -134,7 +159,7 @@ export function overrideDeclaration(
   fm: Record<string, string | string[]>,
   dirName: string,
 ): { name: string; declared: boolean } {
-  const name = scalarField(fm, 'name') || dirName;
+  const name = declaredSkillName(fm, dirName);
   return { name, declared: scalarField(fm, 'overrides') === name };
 }
 

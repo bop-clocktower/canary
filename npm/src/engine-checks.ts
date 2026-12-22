@@ -18,7 +18,7 @@ import {
   type GitResult,
 } from './overlay-commands.js';
 import * as registry from './overlays-registry.js';
-import { detectSkillConflicts } from './overlay-conflicts.js';
+import { conflictLabel, detectSkillConflicts } from './overlay-conflicts.js';
 import {
   checkCoreOverrides,
   layeredSkillRoots,
@@ -546,7 +546,7 @@ export function checkOverlayConflicts(deps: EngineCheckDeps = {}): CheckResult {
   const conflicts = detectSkillConflicts(reg);
   const unresolved = conflicts.filter((c) => !c.resolved);
   if (unresolved.length > 0) {
-    const names = unresolved.map((c) => c.skill).join(', ');
+    const names = unresolved.map(conflictLabel).join(', ');
     return {
       id: 'engine:overlay-conflicts',
       status: 'fail',

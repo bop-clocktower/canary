@@ -8,7 +8,7 @@ import { parseSource, SourceSpecError } from './source-spec.js';
 import * as registry from './overlays-registry.js';
 import { collectConsent, defaultConfirm } from './overlay-consent.js';
 import { gitOutput, text } from './inert.js';
-import { detectSkillConflicts } from './overlay-conflicts.js';
+import { contenderList, detectSkillConflicts } from './overlay-conflicts.js';
 import { lintOverlay, type LintFinding } from './overlay-lint.js';
 import { gateOutcome } from './gate-result.js';
 
@@ -405,9 +405,7 @@ function listConflicts(reg: registry.OverlayRegistry, out: Writer): number {
   }
   let unresolved = 0;
   for (const c of conflicts) {
-    const sources = c.contenders
-      .map((ct) => `${text(ct.overlay)} (precedence ${ct.precedence})`)
-      .join(', ');
+    const sources = contenderList(c);
     if (c.resolved) {
       out.write(
         `✓ ${text(c.skill)}: ${sources}\n      → resolved: ${text(c.winner)} wins\n`,

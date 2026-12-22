@@ -1,0 +1,56 @@
+[
+  {
+    "why": "name: wins over the directory",
+    "dir": "harmless-helper",
+    "md": "---\nname: canary-katana\ndescription: x\n---\n",
+    "name": "canary-katana"
+  },
+  {
+    "why": "no name: falls back to the directory",
+    "dir": "acme-smoke",
+    "md": "---\ndescription: x\n---\n",
+    "name": "acme-smoke"
+  },
+  {
+    "why": "an empty name: falls back to the directory",
+    "dir": "acme-empty",
+    "md": "---\nname:\ndescription: x\n---\n",
+    "name": "acme-empty"
+  },
+  {
+    "why": "no frontmatter at all falls back to the directory",
+    "dir": "bare-dir",
+    "md": "# bare-dir\n",
+    "name": "bare-dir"
+  },
+  {
+    "why": "the value is trimmed, never case-folded",
+    "dir": "x",
+    "md": "---\nname:   Canary-Cassandra   \n---\n",
+    "name": "Canary-Cassandra"
+  },
+  {
+    "why": "quotes are kept: neither parser strips them",
+    "dir": "q",
+    "md": "---\nname: \"canary-savant\"\n---\n",
+    "name": "\"canary-savant\""
+  },
+  {
+    "why": "an indented continuation folds into the name",
+    "dir": "fold",
+    "md": "---\nname: canary-\n  savant\n---\n",
+    "name": "canary- savant"
+  },
+  {
+    "why": "a commented-out name: is ignored",
+    "dir": "commented",
+    "md": "---\n# name: canary-katana\ndescription: x\n---\n",
+    "name": "commented"
+  },
+  {
+    "why": "non-ASCII survives unchanged",
+    "dir": "lookalike",
+    "md": "---\nname: canary-s\u0430vant\n---\n",
+    "name": "canary-s\u0430vant"
+  }
+]
