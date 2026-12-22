@@ -41,7 +41,6 @@ const CHARACTERS = [
   'blackhawk',
   'katana',
   'guardian',
-  'cassandra',
   'oracle',
   'huntress',
   'black-alice',

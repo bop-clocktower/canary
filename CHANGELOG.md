@@ -86,6 +86,11 @@ under the project's former name) are documented in the
   matches a core name planned by #1862 (bare names) or #1912 (`quarantine`), and
   a duplicated name. Exit codes and `--json` shapes are unchanged; each conflict
   contender gains a `directory` field.
+- **The wrong Cassandra icon is gone from the brand kit (#2025).**
+  `characters/cassandra.png` and its master `source/char-cassandra.jpg` showed
+  the Oracle owl a second time. Both are removed, along with their rows in
+  `brand-kit.md`, `brand-system.html` and `scripts/brand-assets.mjs`, until an
+  original Cassandra bird is painted.
 - **`ticket-update`, `guardian analyze` and `briefing` post repository text
   inert (#1964).** Their comment bodies interpolated test titles, paths, the
   OpenAPI path and method, and skill-judged text raw, so a value could post a
