@@ -18,8 +18,8 @@ describe('clean', () => {
   // Trojan Source (CWE-150): a bidi control in a ledger value or file name
   // reorders how the rest of a rendered row reads (#1818).
   const BIDI = [
-    0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067,
-    0x2068, 0x2069,
+    0x061c, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066,
+    0x2067, 0x2068, 0x2069,
   ].map((cp) => String.fromCodePoint(cp));
 
   it.each(BIDI.map((ch) => [ch.codePointAt(0)!.toString(16), ch]))(

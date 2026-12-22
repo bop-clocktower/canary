@@ -14,10 +14,12 @@ const ANSI =
   /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[ -~]?/g;
 
 // C0 and C1 controls, DEL, the Unicode line and paragraph separators, and the
-// bidi controls, which can visually reorder a rendered row (Trojan Source,
-// #1818). Each becomes a space, as in the sibling skills' helpers.
+// bidi controls, U+061C ARABIC LETTER MARK included, which can visually reorder
+// a rendered row (Trojan Source, #1818). Each becomes a space, as in the sibling
+// skills' helpers. Other format characters (U+200B-U+200D, U+2060-U+2064) still
+// pass: `breakAutolink` relies on U+200B itself.
 const CONTROL =
-  /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+  /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 // Metacharacters that open emphasis, code, a link, raw HTML, a heading, a
 // table cell or an entity. `(` only forms a link after `]`, which is escaped.
