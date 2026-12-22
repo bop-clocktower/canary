@@ -36,7 +36,7 @@ describe('tally (counts are test files)', () => {
       row('c', 'fail', '2026-11-01T00:00:00Z'),
       row('d', 'skipped'),
     ]);
-    expect(tally(['a', 'b', 'c', 'd', 'e'], rows, CUT)).toEqual<Tally>({
+    expect(tally(['a', 'b', 'c', 'd', 'e'], rows, CUT, NOW)).toEqual<Tally>({
       tests: 5,
       fresh: 2,
       failing: 1,
@@ -49,12 +49,27 @@ describe('tally (counts are test files)', () => {
 
   it('reads a file as failing when any row of its newest run failed', () => {
     const rows = rowsOf([row('a', 'pass'), row('a', 'fail')]);
-    expect(tally(['a'], rows, CUT).failing).toBe(1);
+    expect(tally(['a'], rows, CUT, NOW).failing).toBe(1);
   });
 
   it('never counts an undated result as fresh', () => {
-    const t = tally(['a'], rowsOf([row('a', 'pass', null)]), CUT);
+    const t = tally(['a'], rowsOf([row('a', 'pass', null)]), CUT, NOW);
     expect([t.ran, t.fresh, t.lastRun]).toEqual([1, 0, null]);
+  });
+
+  it('ignores a result dated after now (a --now in the past)', () => {
+    const later = rowsOf([
+      row('a', 'pass', '2026-12-25T00:00:00Z'),
+      row('b', 'fail', '2026-12-25T00:00:00Z'),
+      row('b', 'pass'),
+    ]);
+    const t = tally(['a', 'b'], later, CUT, NOW);
+    expect([t.ran, t.fresh, t.failing, t.lastRun]).toEqual([
+      1,
+      1,
+      0,
+      Date.parse(AT),
+    ]);
   });
 });
 

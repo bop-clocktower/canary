@@ -23,10 +23,15 @@ const GAP: Hit = { state: 'gap' };
 export const cutoffOf = (nowMs: number, days: number): number =>
   nowMs - days * DAY_MS;
 
+/**
+ * Count `files` against the window [cutoffMs, nowMs]. A result dated after
+ * `nowMs` (a `--now` in the past) had not run yet, so it is ignored.
+ */
 export function tally(
   files: readonly string[],
   rows: ReadonlyMap<string, readonly ResultRow[]>,
   cutoffMs: number,
+  nowMs: number,
 ): Tally {
   const t: Tally = {
     tests: files.length,
@@ -37,7 +42,9 @@ export function tally(
     skippedOnly: 0,
     lastRun: null,
   };
-  for (const f of files) addFile(t, rows.get(f) ?? [], cutoffMs);
+  const byNow = (r: ResultRow): boolean => (msOf(r) ?? nowMs) <= nowMs;
+  for (const f of files)
+    addFile(t, (rows.get(f) ?? []).filter(byNow), cutoffMs);
   return t;
 }
 

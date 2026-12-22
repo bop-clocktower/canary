@@ -154,6 +154,17 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
     });
   });
 
+  it('C6: a --now in the past ignores results dated after it', async () => {
+    const before = ['--now', '2026-12-19T00:00:00Z'];
+    const c = await cells(['--config', CONFIG, '--results', VITEST, ...before]);
+    expect(c['member-points']?.unit).toMatchObject({
+      state: 'unknown',
+      fresh: 0,
+      failing: 0,
+    });
+    expect(c['member-points']?.unit).not.toHaveProperty('marker');
+  });
+
   it('C6: a JUnit report with no timestamp is never fresh, however new its file', async () => {
     // A cached report keeps a new mtime; dating by it once made this covered.
     const junit = join(tmpDir(), 'junit.xml');

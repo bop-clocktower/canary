@@ -77,7 +77,12 @@ function gradeDepth(j: JourneyRow, depth: Depth, ctx: Context): GradedCell {
     depth,
     ui: j.ui,
     excluded: j.excluded !== null,
-    tally: tally(files, ctx.rows, cutoffOf(inp.nowMs, inp.windows[depth])),
+    tally: tally(
+      files,
+      ctx.rows,
+      cutoffOf(inp.nowMs, inp.windows[depth]),
+      inp.nowMs,
+    ),
     staticLevel: st.level,
     staticSource: st.source,
     waiver: waiver ?? null,
