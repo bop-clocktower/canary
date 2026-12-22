@@ -242,9 +242,9 @@
       "reason": "Not a gate. #1426 split the security-ledger push out of the required `security` job so the push could hold `contents: write` without the scans. It runs only on push to main and is skipped on every PR, so it has no verdict about a PR to give, and requiring it would leave every PR waiting on a skipped job."
     },
     {
-      "check": "cry-e2e (real Chromium)",
-      "workflow": "cry-e2e.yml",
-      "reason": "Path-filtered by design (#608 P3): it installs Playwright and a Chromium and drives canary-cry's fixture shop, which only means something when canary-cry, its fixture app or the e2e suite changed. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). It also depends on the npm registry and the Playwright browser CDN, and a download flake must not read as a code failure. The offline half of the same contract (verdicts, exit codes, the executor with Playwright stubbed) is in the required agents/skills suite."
+      "check": "browser-e2e (real Chromium)",
+      "workflow": "browser-e2e.yml",
+      "reason": "Path-filtered by design (#608 P3): it installs Playwright and a Chromium and drives canary-cry's fixture shop, which only means something when canary-cry, its fixture app or the e2e suite changed. Since #1884 (renamed from cry-e2e) it also drives the case-review page, so the site kit and canary-barda are in its paths too, for the same reason. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). It also depends on the npm registry and the Playwright browser CDN, and a download flake must not read as a code failure. The offline half of the same contract (verdicts, exit codes, the executor with Playwright stubbed) is in the required agents/skills suite."
     }
   ],
 
@@ -272,8 +272,13 @@
         "blocking": false,
         "expected": "none",
         "reason": [
-          "canary is a CLI and skills toolkit with no deployable web surface, so",
-          "a Vercel project connected to this repo has nothing it can build. The",
+          "The Git integration has nothing here it can build. The repo's one web",
+          "surface, the QA showcase (#1151), is built and published by",
+          "`site-deploy.yml` through the Vercel CLI, daily and on dispatch, never",
+          "on a PR, from a job with no checkout and so no git metadata to attach a",
+          "status to. Whether that deploy posts a status on `main` anyway is",
+          "unconfirmed until its first run; if it does, `expected` here must",
+          "change. The integration's own",
           "status reported FAILURE on every PR and on `main` from 3659ea9",
           "onward. It is NOT in ruleset 16189198's required contexts, so it",
           "blocks nothing — and that is the whole problem. A check that is",

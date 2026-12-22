@@ -60,10 +60,10 @@ function lineCount(file: string): number {
 function familyCliModules(): string[] {
   return readdirSync(HISTORY)
     .filter((e) => statSync(join(HISTORY, e)).isDirectory())
-    .map((e) => join(HISTORY, e, 'cli.ts'))
+    .map((e) => join(e, 'cli.ts'))
     .filter((p) => {
       try {
-        return statSync(p).isFile();
+        return statSync(join(HISTORY, p)).isFile();
       } catch {
         return false;
       }
@@ -111,7 +111,9 @@ describe('history command seam (#1074)', () => {
   it.each(familyCliModules())(
     'keeps %s under the perf file-length threshold',
     (file) => {
-      expect(lineCount(file)).toBeLessThanOrEqual(MAX_CLI_FILE_LINES);
+      expect(lineCount(join(HISTORY, file))).toBeLessThanOrEqual(
+        MAX_CLI_FILE_LINES,
+      );
     },
   );
 });

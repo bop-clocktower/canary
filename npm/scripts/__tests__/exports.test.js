@@ -13,3 +13,16 @@ test("canary-test-cli/reporter resolves via the exports map", () => {
     assert.equal(typeof mod[name], "function", `named export ${name}`);
   }
 });
+
+// The package lists its entry points, so a file that is shipped but not listed
+// cannot be imported (#1884).
+test("canary-test-cli/case-review resolves, runs and ships its types", async () => {
+  const { reviewCases } = await import("canary-test-cli/case-review");
+  const { reviewed, advice } = reviewCases([{ title: "Refund", steps: [] }]);
+  assert.equal(reviewed, 1);
+  assert.deepEqual(advice.map((a) => a.rule), ["no-steps"]);
+  const manifest = require.resolve("canary-test-cli/package.json");
+  const { types } = require(manifest).exports["./case-review"];
+  const file = require("node:path").join(manifest, "..", types);
+  assert.ok(require("node:fs").existsSync(file), file);
+});

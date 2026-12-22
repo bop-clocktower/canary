@@ -1,0 +1,223 @@
+name: QA site deploy
+
+# The public QA showcase (#1151): canary's own results beside a labelled demo
+# shop, rebuilt daily. Spec: docs/changes/qa-site-showcase/proposal.md, "Canary's
+# own feed and the deploy" (S12, criteria 22-24).
+#
+# It runs canary's suites itself. A quiet week would otherwise turn the site
+# dark, and reusing a PR's run would add time to PRs.
+#
+# WHAT FAILS THIS WORKFLOW, so a green run means the site was published:
+#   - canary's feed is invalid or has no runs, or the demo feed is invalid;
+#   - the leak check matches, read no files, or had no denylist;
+#   - any VERCEL_* secret is missing: the deploy job says NOT DEPLOYED.
+# A failing SUITE does not: it is recorded and published as failing. A suite
+# that writes no report is skipped, and its last run ages on the page.
+#
+# Never on pull requests: it publishes, and it holds a deploy token.
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false
+
+jobs:
+  # Runs repo and registry code, so it never sees the deploy token.
+  build:
+    name: Build the QA site
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      REPORTS: ${{ github.workspace }}/.site-reports
+      HISTORY: ${{ github.workspace }}/.site-history/history.jsonl
+      SITE: ${{ github.workspace }}/.site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Some ts tests read history; CI gives them the same.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Install and build
+        run: |
+          pip install -r requirements-dev.txt
+          npm ci --prefix ts
+          npm run build --prefix ts
+          npm ci --prefix agents/skills
+          npm ci --prefix npm
+          mkdir -p "$REPORTS" "$SITE" "$(dirname "$HISTORY")"
+
+      # Its own store and cache key: dogfood's holds one suite from PR branches
+      # too. Entries are immutable, so each run saves a new one.
+      - name: Restore the site's run history
+        id: history
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .site-history/history.jsonl
+          key: site-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            site-history-
+
+      - name: Say what history was restored
+        env:
+          MATCHED: ${{ steps.history.outputs.cache-matched-key }}
+        run: |
+          if [ -s "$HISTORY" ]; then
+            echo "restored $(wc -l < "$HISTORY" | tr -d ' ') run(s) from $MATCHED"
+          else
+            echo "::warning title=QA site: no history::starting from an empty store, so trends begin today."
+          fi
+
+      # Each suite's exit code is kept and not fatal (criterion 22): the page is
+      # where a failure belongs. The coverage gates are CI's business.
+      - name: Run ts-engine
+        working-directory: ts
+        run: |
+          code=0
+          timeout 12m npx vitest run --coverage.enabled=false --reporter=json --outputFile="$REPORTS/ts-engine.json" || code=$?
+          echo "$code" > "$REPORTS/ts-engine.exit"
+
+      - name: Run skills
+        working-directory: agents/skills
+        run: |
+          code=0
+          timeout 8m npx vitest run --coverage.enabled=false --reporter=json --outputFile="$REPORTS/skills.json" || code=$?
+          echo "$code" > "$REPORTS/skills.exit"
+
+      - name: Run reporter
+        working-directory: npm
+        run: |
+          code=0
+          timeout 5m node --test --test-reporter=../scripts/node-junit-reporter.mjs --test-reporter-destination="$REPORTS/reporter.xml" "scripts/__tests__/*.test.js" || code=$?
+          echo "$code" > "$REPORTS/reporter.exit"
+
+      # Same target project as browser-e2e.yml, and the same pin.
+      - name: Run skills-e2e
+        env:
+          PLAYWRIGHT_VERSION: '1.65.0'
+          CANARY_CRY_E2E: '1'
+          CRY_E2E_PROJECT: ${{ runner.temp }}/cry-target
+        run: |
+          mkdir -p "$CRY_E2E_PROJECT"
+          printf '{"private": true}\n' > "$CRY_E2E_PROJECT/package.json"
+          if node scripts/retry-fetch.mjs -- npm install --prefix "$CRY_E2E_PROJECT" --no-audit --no-fund "@playwright/test@$PLAYWRIGHT_VERSION" \
+            && node scripts/retry-fetch.mjs -- "$CRY_E2E_PROJECT/node_modules/.bin/playwright" install --with-deps chromium; then
+            cd agents/skills
+            code=0
+            timeout 10m npx vitest run --coverage.enabled=false --reporter=json --outputFile="$REPORTS/skills-e2e.json" || code=$?
+            echo "$code" > "$REPORTS/skills-e2e.exit"
+          else
+            echo "::warning title=QA site::skills-e2e did not run: its browser could not be installed"
+          fi
+
+      # A suite that broke is recorded as failed even when its report shows no
+      # failure; see the script.
+      - name: Record the runs
+        run: |
+          for report in ts-engine.json skills.json reporter.xml skills-e2e.json; do
+            node scripts/site-record.mjs "$REPORTS/$report" "$HISTORY"
+          done
+
+      # The page reads 30 runs per suite, and there are four suites.
+      - name: Trim the history
+        run: |
+          if [ -s "$HISTORY" ]; then
+            node ts/bin/canary.js history trim --keep 120 --path "$HISTORY"
+          fi
+
+      - name: Save the history
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .site-history/history.jsonl
+          key: site-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # --strict on both: a feed with no runs exits 3 and nothing is published
+      # (criterion 23).
+      - name: Build the site
+        run: |
+          cp .github/site/sites.json "$SITE/sites.json"
+          node agents/skills/claude-code/canary-starling/scripts/cli.mjs --strict --config .github/site/canary-site.config.json --history "$HISTORY" --out "$SITE/canary.site.json"
+          node scripts/demo-feed.mjs --out "$SITE/demo.site.json"
+          node agents/skills/claude-code/canary-barda/scripts/cli.mjs --strict --sites "$SITE/sites.json" --out "$SITE/.vercel/output/static"
+          cp .github/site/vercel-output.json "$SITE/.vercel/output/config.json"
+
+      - name: Leak check
+        env:
+          CANARY_PROPRIETARY_DENYLIST:
+            ${{ secrets.CANARY_PROPRIETARY_DENYLIST }}
+        # pipefail: the default shell is `bash -e`, where `tee` would turn a
+        # match into a pass.
+        run: |
+          set -o pipefail
+          node scripts/site-leak-check.mjs "$SITE/.vercel/output/static" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-site
+          path: .site/.vercel/output
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # Holds the deploy token, so it runs nothing from the repo: no checkout, only
+  # the checked artifact and one exactly pinned CLI. With no checkout there is
+  # also no git metadata for Vercel to hang a commit status on.
+  deploy:
+    name: Deploy the QA site
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: Production
+    steps:
+      # A step, not a job-level `if:`. A skipped job leaves the run green, and
+      # green here has to mean published.
+      - name: Require main and the Vercel secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          why=""
+          [ "$GITHUB_REF" = refs/heads/main ] || why="$GITHUB_REF is not main"
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            [ -n "${!name}" ] || why="${why:+$why, }$name is missing"
+          done
+          if [ -n "$why" ]; then
+            echo "NOT DEPLOYED: $why. The site was built; see the qa-site artifact." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error title=NOT DEPLOYED::$why"
+            exit 1
+          fi
+
+      - name: Download the site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qa-site
+          path: .vercel/output
+
+      # Without the token: install scripts run here.
+      - name: Install the Vercel CLI
+        run:
+          npm install --prefix "$RUNNER_TEMP/vercel" --no-audit --no-fund
+          vercel@69.5.1
+
+      - name: Deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/vercel/node_modules/.bin/vercel" deploy --prebuilt --prod --yes | tee url.txt
+          echo "Deployed: $(tail -1 url.txt)" >> "$GITHUB_STEP_SUMMARY"

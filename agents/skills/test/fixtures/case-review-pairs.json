@@ -1,0 +1,1762 @@
+[
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Update quantity in cart",
+      "steps": [
+        { "action": "Add one Cedar Nest Box to the cart" },
+        { "action": "Open the cart" },
+        {
+          "action": "Change the quantity from 1 to 3",
+          "expected": "Line total and cart total are recalculated for 3 items"
+        }
+      ]
+    },
+    "b": {
+      "title": "Cart totals are recalculated when the shopper changes how many they want",
+      "steps": [
+        { "action": "Add a Cedar Nest Box to the cart" },
+        { "action": "Go to the cart page" },
+        {
+          "action": "Change quantity from 1 to 3",
+          "expected": "The line total and the cart total are both updated for 3 items"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Forgot password - email is sent",
+      "steps": [
+        { "action": "On the login page click 'Forgot password?'" },
+        {
+          "action": "Enter robin@example.com and submit",
+          "expected": "Message says to check your inbox"
+        },
+        {
+          "action": "Open the mailbox",
+          "expected": "A reset email has arrived with a link to set a new password"
+        }
+      ]
+    },
+    "b": {
+      "title": "Customer can request a reset link",
+      "steps": [
+        { "action": "Click 'Forgot password?' on the login page" },
+        {
+          "action": "Type robin@example.com and press Submit",
+          "expected": "A message tells you to check your inbox"
+        },
+        {
+          "action": "Check the mailbox",
+          "expected": "Reset email received, containing a link to set a new password"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Export monthly sales to CSV",
+      "steps": [
+        { "action": "Log in to admin as a store manager" },
+        { "action": "Go to Reports > Sales" },
+        { "action": "Choose last month as the period" },
+        {
+          "action": "Click Export CSV",
+          "expected": "A CSV downloads and its total matches the total on screen"
+        }
+      ]
+    },
+    "b": {
+      "title": "Sales report: download as spreadsheet file",
+      "steps": [
+        { "action": "Log in to the admin area as store manager" },
+        { "action": "Open Reports > Sales" },
+        { "action": "Set the period to last month" },
+        {
+          "action": "Click the Export CSV button",
+          "expected": "CSV file is downloaded. The total in the file is the same as the on-screen total"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "tune",
+    "a": {
+      "title": "TC-114 Filter by material",
+      "steps": [
+        { "action": "Open the Birdhouses category" },
+        {
+          "action": "Tick 'Recycled plastic' in the Material filter",
+          "expected": "Only recycled plastic birdhouses are listed and the result count goes down"
+        }
+      ]
+    },
+    "b": {
+      "title": "Catalogue only lists matching products once a material is picked",
+      "steps": [
+        { "action": "Open the Birdhouses category page" },
+        {
+          "action": "In the Material filter, tick 'Recycled plastic'",
+          "expected": "List shows only birdhouses made of recycled plastic; the result count drops"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Verify full refund of a delivered order",
+      "steps": [
+        { "action": "In admin, open a delivered order that was paid by card" },
+        { "action": "Click Refund" },
+        {
+          "action": "Select 'Full amount' and give the reason 'Damaged in transit'"
+        },
+        {
+          "action": "Confirm the refund",
+          "expected": "Order status is Refunded"
+        },
+        {
+          "action": "Open the payment history of the order",
+          "expected": "A refund entry for the whole order amount is there"
+        }
+      ]
+    },
+    "b": {
+      "title": "Give a customer all their money back",
+      "steps": [
+        { "action": "Open a delivered, card-paid order in admin" },
+        { "action": "Click the Refund button" },
+        { "action": "Pick 'Full amount', reason 'Damaged in transit'" },
+        {
+          "action": "Confirm",
+          "expected": "The order status changes to Refunded"
+        },
+        {
+          "action": "Look at the order's payment history",
+          "expected": "There is a refund entry for the full order amount"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Submit a product review",
+      "steps": [
+        { "action": "Log in as a customer who has bought the Wren Cottage" },
+        {
+          "action": "Open the Wren Cottage product page and click 'Write a review'"
+        },
+        {
+          "action": "Give 4 stars, type a short comment and submit",
+          "expected": "Thank-you message is shown, saying the review is waiting for approval"
+        }
+      ]
+    },
+    "b": {
+      "title": "Buyers can leave feedback on something they purchased",
+      "steps": [
+        { "action": "Log in as a customer that bought the Wren Cottage" },
+        { "action": "On the Wren Cottage page click 'Write a review'" },
+        {
+          "action": "Select 4 stars, enter a short comment, submit",
+          "expected": "A thank-you message says the review is awaiting approval"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Edit saved delivery address",
+      "steps": [
+        { "action": "Log in and go to My account > Addresses" },
+        { "action": "Click Edit next to the home address" },
+        {
+          "action": "Change the street to 12 Finch Lane and save",
+          "expected": "The address list shows 12 Finch Lane"
+        },
+        {
+          "action": "Start a checkout",
+          "expected": "12 Finch Lane is offered as the delivery address"
+        }
+      ]
+    },
+    "b": {
+      "title": "Address book change carries through to checkout",
+      "steps": [
+        { "action": "Log in, open My account > Addresses" },
+        { "action": "Click Edit beside the home address" },
+        {
+          "action": "Change street to 12 Finch Lane, then Save",
+          "expected": "12 Finch Lane appears in the address list"
+        },
+        {
+          "action": "Begin checkout",
+          "expected": "The delivery address offered is 12 Finch Lane"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Low stock email",
+      "steps": [
+        {
+          "action": "Set the low stock level of the Slate Roof Tit Box to 5 and its stock to 6"
+        },
+        { "action": "Place an order for 2 of them" },
+        {
+          "action": "Open the stock team mailbox",
+          "expected": "An email warns that the Slate Roof Tit Box is low, with 4 left"
+        }
+      ]
+    },
+    "b": {
+      "title": "Stock team gets warned before we run out",
+      "steps": [
+        {
+          "action": "Set Slate Roof Tit Box stock to 6 and its low stock level to 5"
+        },
+        { "action": "Order 2 of them" },
+        {
+          "action": "Check the stock team mailbox",
+          "expected": "There is a warning email for Slate Roof Tit Box saying 4 are left"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Search with no matches",
+      "steps": [
+        { "action": "Type 'submarine' in the search box on the home page" },
+        {
+          "action": "Press Enter",
+          "expected": "'No birdhouses found' is shown together with a link to all products"
+        }
+      ]
+    },
+    "b": {
+      "title": "Check the empty results page is helpful",
+      "steps": [
+        { "action": "On the home page, enter 'submarine' into the search box" },
+        {
+          "action": "Hit Enter",
+          "expected": "Page says 'No birdhouses found' and links to all products"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "title-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Tracking number visible to customer",
+      "steps": [
+        { "action": "As warehouse staff, open an order with status Packed" },
+        { "action": "Enter tracking number BH-4471-X and choose the carrier" },
+        {
+          "action": "Click Mark as shipped",
+          "expected": "Status becomes Shipped"
+        },
+        { "action": "Log in to the shop as the customer who placed it" },
+        {
+          "action": "Open the order in My orders",
+          "expected": "BH-4471-X is displayed as a link to the carrier's tracking page"
+        }
+      ]
+    },
+    "b": {
+      "title": "Shipping an order - shopper can follow the parcel",
+      "steps": [
+        { "action": "Open a Packed order as a warehouse user" },
+        { "action": "Fill in tracking number BH-4471-X and select a carrier" },
+        {
+          "action": "Click 'Mark as shipped'",
+          "expected": "The order is now Shipped"
+        },
+        { "action": "Log in to the shop as the customer of that order" },
+        {
+          "action": "Go to My orders and open it",
+          "expected": "Tracking number BH-4471-X is shown and links to the carrier tracking page"
+        }
+      ]
+    }
+  },
+
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Expired discount code is rejected",
+      "steps": [
+        { "action": "Add any product to the cart" },
+        { "action": "Enter the code SPRING10, which expired yesterday" },
+        {
+          "action": "Click Apply",
+          "expected": "Error 'This code has expired'. Total does not change"
+        }
+      ]
+    },
+    "b": {
+      "title": "Shopper tries to use a voucher after its end date",
+      "steps": [
+        {
+          "action": "Make sure there is a voucher in admin whose end date has already passed"
+        },
+        { "action": "Go to the shop and put a birdhouse in the basket" },
+        {
+          "action": "On the basket page type in that voucher and submit it",
+          "expected": "We tell the shopper the voucher is no longer valid, and they still pay the normal price"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Account lockout",
+      "steps": [
+        { "action": "Go to login" },
+        { "action": "Enter a valid email with a wrong password 5 times" },
+        {
+          "action": "Enter the correct password",
+          "expected": "Login refused, account locked for 15 minutes"
+        }
+      ]
+    },
+    "b": {
+      "title": "Too many bad sign-in attempts should temporarily freeze the customer's account",
+      "steps": [
+        {
+          "action": "Using an existing customer, attempt to sign in with an incorrect password. Repeat until you have failed five times in a row.",
+          "expected": "After the fifth failure a notice appears about the account being locked"
+        },
+        {
+          "action": "Straight away, sign in again but with the right password this time",
+          "expected": "You are still kept out and asked to wait a quarter of an hour"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Guest checkout",
+      "steps": [
+        {
+          "action": "Without logging in, add a Robin Lodge to the cart and go to checkout"
+        },
+        { "action": "Choose 'Continue as guest'" },
+        { "action": "Fill in email, address and card details" },
+        {
+          "action": "Place the order",
+          "expected": "Order confirmation page with an order number"
+        }
+      ]
+    },
+    "b": {
+      "title": "Buying something without having an account",
+      "steps": [
+        {
+          "action": "Open the shop in a private window so nobody is signed in"
+        },
+        { "action": "Pick a birdhouse and proceed to pay for it" },
+        {
+          "action": "When asked to sign in, pick the option to carry on without an account"
+        },
+        { "action": "Provide contact, delivery and payment information" },
+        {
+          "action": "Finish the purchase",
+          "expected": "The purchase goes through and the visitor is given a reference for their order"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Hidden product does not appear in shop",
+      "steps": [
+        { "action": "In admin open Products > Owl Barn" },
+        { "action": "Untick 'Visible in shop' and save" },
+        {
+          "action": "Search for 'Owl Barn' in the shop",
+          "expected": "Product is not in the results"
+        },
+        { "action": "Go to the product's direct URL", "expected": "404 page" }
+      ]
+    },
+    "b": {
+      "title": "Admin takes an item off the storefront",
+      "expected": "Customers have no way to find or open the item",
+      "steps": [
+        {
+          "action": "Edit an item that is currently on sale and switch off its visibility, saving the change"
+        },
+        { "action": "As a shopper, look the item up by name" },
+        { "action": "Paste the old link to the item into the browser" }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "tune",
+    "a": {
+      "title": "Customer cancels order before dispatch",
+      "steps": [
+        { "action": "Log in as a customer with an order in status Processing" },
+        { "action": "Open My orders and select the order" },
+        {
+          "action": "Click Cancel order and confirm",
+          "expected": "Status is Cancelled"
+        },
+        { "action": "Check email", "expected": "Cancellation email received" }
+      ]
+    },
+    "b": {
+      "title": "Changed my mind - call off a purchase that hasn't been sent yet",
+      "steps": [
+        {
+          "action": "Buy something, then find the purchase in your order history while it is still being prepared"
+        },
+        {
+          "action": "Use the cancel option and say yes to the prompt",
+          "expected": "The purchase is shown as cancelled and a message confirming this lands in the customer's inbox"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Register with an email that is already used",
+      "steps": [
+        { "action": "Open Create account" },
+        {
+          "action": "Fill in the form using wren@example.com, which already has an account"
+        },
+        {
+          "action": "Click Register",
+          "expected": "Error 'An account with this email already exists'. No new account is created"
+        }
+      ]
+    },
+    "b": {
+      "title": "No two customers can sign up with the same address",
+      "steps": [
+        {
+          "action": "Pick an existing customer from the admin list and note their email"
+        },
+        { "action": "Sign out and go to the sign-up page" },
+        {
+          "action": "Try to sign up as a new person but with the email you noted",
+          "expected": "Sign-up is refused because the address is taken, and the customer list in admin still has just one entry for it"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Cart is kept after logout",
+      "steps": [
+        { "action": "Log in and add 2 products to the cart" },
+        { "action": "Log out" },
+        {
+          "action": "Log in again and open the cart",
+          "expected": "Both products are still in the cart"
+        }
+      ]
+    },
+    "b": {
+      "title": "Returning shopper finds their basket as they left it",
+      "steps": [
+        { "action": "Sign in as a regular shopper with an empty basket" },
+        { "action": "Put a couple of different birdhouses in the basket" },
+        {
+          "action": "Sign out of the shop, then sign back in with the same user"
+        },
+        {
+          "action": "View the basket",
+          "expected": "Nothing has been lost, the birdhouses chosen earlier are all there"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Partial refund",
+      "steps": [
+        { "action": "Open a paid order with 3 items in admin" },
+        { "action": "Click Refund and select one item only" },
+        {
+          "action": "Confirm",
+          "expected": "Order status is 'Partially refunded'; refunded amount equals the price of that item"
+        }
+      ]
+    },
+    "b": {
+      "title": "Refunding just one line of a bigger order should only return the money for that line",
+      "steps": [
+        {
+          "action": "Find an order in the back office where the customer paid for three different birdhouses"
+        },
+        {
+          "action": "Start a refund. Leave two of the birdhouses unselected so that only one is being refunded."
+        },
+        {
+          "action": "Complete the refund",
+          "expected": "The customer gets back what the single birdhouse cost and no more. The order is marked as refunded in part."
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Sort by price low to high",
+      "steps": [
+        { "action": "Open All products" },
+        {
+          "action": "Select 'Price: low to high' in the Sort menu",
+          "expected": "Products are in ascending price order"
+        }
+      ]
+    },
+    "b": {
+      "title": "Bargain hunters can see the cheapest birdhouses first",
+      "steps": [
+        { "action": "Browse to the full list of birdhouses" },
+        {
+          "action": "Reorder the list so the least expensive comes at the top"
+        },
+        {
+          "action": "Scroll down and compare the prices as you go",
+          "expected": "Every birdhouse costs the same as or more than the one before it"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "fully-reworded",
+    "half": "held-out",
+    "a": {
+      "title": "Admin session timeout",
+      "steps": [
+        { "action": "Log in to admin" },
+        { "action": "Leave the browser idle for 30 minutes" },
+        {
+          "action": "Click Orders in the menu",
+          "expected": "User is redirected to the login page with 'Your session has expired'"
+        }
+      ]
+    },
+    "b": {
+      "title": "Staff who walk away from their desk get signed out",
+      "steps": [
+        {
+          "action": "Sign in to the back office as any staff member and don't touch anything for half an hour"
+        },
+        {
+          "action": "Come back and try to open the order list",
+          "expected": "Instead of orders you get the sign-in screen, with a note that you were signed out for being inactive"
+        }
+      ]
+    }
+  },
+
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "tune",
+    "a": {
+      "title": "Create a new customer account",
+      "steps": [
+        { "action": "Open the shop and click Create account" },
+        { "action": "Enter first and last name" },
+        { "action": "Enter a new email address" },
+        { "action": "Enter a password and repeat it" },
+        { "action": "Tick the box to accept the terms" },
+        {
+          "action": "Click Register",
+          "expected": "Welcome page is shown and the customer is logged in"
+        }
+      ]
+    },
+    "b": {
+      "title": "New customer registration",
+      "steps": [
+        {
+          "action": "Click Create account and complete the whole form with valid details, including accepting the terms"
+        },
+        {
+          "action": "Click Register",
+          "expected": "The customer is logged in and sees the welcome page"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "tune",
+    "a": {
+      "title": "Admin creates a percentage discount code",
+      "steps": [
+        {
+          "action": "Go to Marketing > Discount codes and create a code NEST15 worth 15%, valid from today for one week"
+        },
+        {
+          "action": "Use NEST15 on a 40.00 cart in the shop",
+          "expected": "6.00 is taken off"
+        }
+      ]
+    },
+    "b": {
+      "title": "Create 15% discount code and use it",
+      "steps": [
+        { "action": "In admin, go to Marketing > Discount codes" },
+        { "action": "Click New code and enter NEST15" },
+        { "action": "Choose type Percentage and enter 15" },
+        {
+          "action": "Set start date to today and end date to a week from now, then save",
+          "expected": "NEST15 is in the list of codes"
+        },
+        { "action": "In the shop, fill a cart to a value of 40.00" },
+        {
+          "action": "Enter NEST15 and click Apply",
+          "expected": "Discount of 6.00 is shown in the totals"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "tune",
+    "a": {
+      "title": "Add product with photo",
+      "steps": [
+        { "action": "Open Products in admin" },
+        { "action": "Click Add product" },
+        { "action": "Enter the name Swift Terrace and a description" },
+        { "action": "Enter price 64.00" },
+        {
+          "action": "Upload a JPG photo",
+          "expected": "A preview of the photo is displayed"
+        },
+        { "action": "Click Publish" },
+        {
+          "action": "View the product in the shop",
+          "expected": "Name, description, price and photo are all correct"
+        }
+      ]
+    },
+    "b": {
+      "title": "Publishing a new birdhouse",
+      "steps": [
+        {
+          "action": "As admin add a product called Swift Terrace with a description, a price of 64.00 and a JPG photo"
+        },
+        { "action": "Publish it" },
+        {
+          "action": "Open it in the shop",
+          "expected": "The shop shows the right name, description, price and photo"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "tune",
+    "a": {
+      "title": "Gift message is printed on packing slip",
+      "steps": [
+        {
+          "action": "Place an order with the gift option ticked and the message 'Happy nesting!'"
+        },
+        {
+          "action": "Print the packing slip for the order from admin",
+          "expected": "'Happy nesting!' is on the slip and no prices are shown"
+        }
+      ]
+    },
+    "b": {
+      "title": "Gift order packing slip",
+      "steps": [
+        { "action": "Add a product to the cart and go to checkout" },
+        {
+          "action": "Tick 'This is a gift'",
+          "expected": "A message box appears"
+        },
+        { "action": "Type 'Happy nesting!'" },
+        { "action": "Pay and complete the order" },
+        { "action": "In admin, find the order" },
+        {
+          "action": "Click Print packing slip",
+          "expected": "Slip has the message 'Happy nesting!' and leaves out the prices"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "tune",
+    "a": {
+      "title": "Moderator approves a pending review",
+      "steps": [
+        { "action": "Log in as a moderator" },
+        { "action": "Open Reviews" },
+        { "action": "Filter the list by Pending" },
+        { "action": "Open the top review" },
+        {
+          "action": "Click Approve",
+          "expected": "Review moves out of the Pending list"
+        },
+        {
+          "action": "Open the product page in the shop",
+          "expected": "The review is visible"
+        }
+      ]
+    },
+    "b": {
+      "title": "Approve review",
+      "steps": [
+        {
+          "action": "As moderator, open the first pending review under Reviews and approve it",
+          "expected": "It is no longer pending"
+        },
+        {
+          "action": "Check the product page",
+          "expected": "Review shows up for shoppers"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "held-out",
+    "a": {
+      "title": "Change password from account settings",
+      "steps": [
+        {
+          "action": "Log in and change the password under My account > Security, giving the current one and the new one twice",
+          "expected": "'Password changed' is displayed"
+        },
+        {
+          "action": "Log out and log in with the new password",
+          "expected": "Login works"
+        }
+      ]
+    },
+    "b": {
+      "title": "Customer changes own password",
+      "steps": [
+        { "action": "Log in to the shop" },
+        { "action": "Go to My account > Security" },
+        { "action": "Type the current password" },
+        { "action": "Type the new password in both fields" },
+        {
+          "action": "Click Save",
+          "expected": "Confirmation 'Password changed'"
+        },
+        { "action": "Log out" },
+        {
+          "action": "Log in using the new password",
+          "expected": "Customer is logged in"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "held-out",
+    "a": {
+      "title": "Set up a shipping zone",
+      "steps": [
+        { "action": "Open Settings > Shipping" },
+        { "action": "Click Add zone" },
+        { "action": "Name it 'Islands'" },
+        { "action": "Add the postcodes that belong to the zone" },
+        {
+          "action": "Set the rate to 12.50 and save",
+          "expected": "Islands is listed with rate 12.50"
+        },
+        {
+          "action": "Check out with an address in one of the postcodes",
+          "expected": "Shipping costs 12.50"
+        }
+      ]
+    },
+    "b": {
+      "title": "New shipping zone rate is charged at checkout",
+      "steps": [
+        {
+          "action": "In Settings > Shipping create the zone 'Islands' with its postcodes and a 12.50 rate"
+        },
+        {
+          "action": "Go through checkout to the shipping step with an Islands postcode",
+          "expected": "12.50 shipping is charged"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "held-out",
+    "a": {
+      "title": "Manual stock correction is logged",
+      "steps": [
+        {
+          "action": "Find the Dovecote Mini under Stock and correct its count from 20 to 17 with the reason 'Breakage'",
+          "expected": "Stock is 17"
+        },
+        {
+          "action": "Open the stock history",
+          "expected": "Entry shows -3, 'Breakage', and the user's name"
+        }
+      ]
+    },
+    "b": {
+      "title": "Correct stock count after breakage",
+      "steps": [
+        { "action": "Log in to admin and open Stock" },
+        { "action": "Search for Dovecote Mini, current count 20" },
+        { "action": "Click Adjust" },
+        { "action": "Enter 17 as the new count" },
+        { "action": "Pick the reason 'Breakage'" },
+        { "action": "Save", "expected": "Count is now 17" },
+        {
+          "action": "Click the History tab",
+          "expected": "The change of -3 is recorded with reason Breakage and who did it"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "held-out",
+    "a": {
+      "title": "Request a return",
+      "steps": [
+        { "action": "Log in as a customer with a delivered order" },
+        { "action": "Open the order" },
+        { "action": "Click Return items" },
+        { "action": "Tick the item to send back" },
+        { "action": "Select the reason 'Wrong size'" },
+        {
+          "action": "Submit the request",
+          "expected": "Return number is displayed and a return label can be downloaded"
+        }
+      ]
+    },
+    "b": {
+      "title": "Customer asks to return an item from a delivered order",
+      "steps": [
+        {
+          "action": "From a delivered order, start a return for one item with the reason 'Wrong size'"
+        },
+        {
+          "action": "Submit",
+          "expected": "Customer gets a return number and can download the label"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "duplicate",
+    "type": "split-steps",
+    "half": "held-out",
+    "a": {
+      "title": "Schedule weekly best sellers report",
+      "steps": [
+        {
+          "action": "Open Reports > Best sellers and schedule it to go to reports@example.com every Monday at 08:00"
+        },
+        { "action": "Wait for the scheduled time, or move the test clock on" },
+        {
+          "action": "Open the reports@example.com mailbox",
+          "expected": "The report has arrived as a PDF"
+        }
+      ]
+    },
+    "b": {
+      "title": "Best sellers report is mailed on a weekly schedule",
+      "steps": [
+        { "action": "Open Reports and choose Best sellers" },
+        { "action": "Click Schedule" },
+        {
+          "action": "Set frequency to Weekly, day to Monday and time to 08:00"
+        },
+        { "action": "Enter reports@example.com as the recipient" },
+        {
+          "action": "Save the schedule",
+          "expected": "Next run is shown as Monday 08:00"
+        },
+        { "action": "Move the test clock to Monday 08:00" },
+        {
+          "action": "Check the recipient's mailbox",
+          "expected": "An email with the PDF report is there"
+        }
+      ]
+    }
+  },
+
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "tune",
+    "a": {
+      "title": "Support agent opens customer details",
+      "steps": [
+        { "action": "Log in to admin as a support agent" },
+        { "action": "Open any order" },
+        {
+          "action": "Click the customer's name",
+          "expected": "Customer details with email and phone number are shown"
+        }
+      ]
+    },
+    "b": {
+      "title": "Warehouse worker opens customer details",
+      "steps": [
+        { "action": "Log in to admin as a warehouse worker" },
+        { "action": "Open any order" },
+        {
+          "action": "Click the customer's name",
+          "expected": "Only name and delivery address are shown; email and phone number are masked"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "tune",
+    "a": {
+      "title": "Change delivery address on a Processing order",
+      "steps": [
+        { "action": "Open an order with status Processing in admin" },
+        { "action": "Click Edit address" },
+        {
+          "action": "Enter a new street and save",
+          "expected": "The new address is saved on the order"
+        }
+      ]
+    },
+    "b": {
+      "title": "Change delivery address on a Shipped order",
+      "steps": [
+        { "action": "Open an order with status Shipped in admin" },
+        {
+          "action": "Click Edit address",
+          "expected": "Message says the address can't be changed because the parcel has left"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "tune",
+    "a": {
+      "title": "Pay with credit card",
+      "steps": [
+        { "action": "Add a Robin Lodge to the cart and go to checkout" },
+        { "action": "Enter a delivery address" },
+        { "action": "Choose Credit card and enter the test card details" },
+        {
+          "action": "Click Pay now",
+          "expected": "Order is confirmed and its payment status is Paid"
+        }
+      ]
+    },
+    "b": {
+      "title": "Pay with bank transfer",
+      "steps": [
+        { "action": "Add a Robin Lodge to the cart and go to checkout" },
+        { "action": "Enter a delivery address" },
+        { "action": "Choose Bank transfer" },
+        {
+          "action": "Click Pay now",
+          "expected": "Order is confirmed and its payment status is Awaiting payment"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "tune",
+    "a": {
+      "title": "Product page - item in stock",
+      "steps": [
+        { "action": "Search for a birdhouse that is in stock" },
+        {
+          "action": "Open its product page",
+          "expected": "'In stock' label and an active Add to cart button"
+        }
+      ]
+    },
+    "b": {
+      "title": "Product page - item on back order",
+      "steps": [
+        { "action": "Search for a birdhouse that is on back order" },
+        {
+          "action": "Open its product page",
+          "expected": "Expected delivery date and a Pre-order button"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "tune",
+    "a": {
+      "title": "Store manager edits a price",
+      "steps": [
+        { "action": "Log in as store manager" },
+        { "action": "Go to Products and open Finch Flat" },
+        { "action": "Change the price to 29.00" },
+        { "action": "Save", "expected": "Price is saved and shown in the shop" }
+      ]
+    },
+    "b": {
+      "title": "Catalogue editor edits a price",
+      "steps": [
+        { "action": "Log in as catalogue editor" },
+        { "action": "Go to Products and open Finch Flat" },
+        { "action": "Change the price to 29.00" },
+        {
+          "action": "Save",
+          "expected": "Price is saved as a draft that needs a manager's approval"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "held-out",
+    "a": {
+      "title": "Accountant can open the tax report",
+      "steps": [
+        { "action": "Log in to admin with the accountant user" },
+        { "action": "Open Reports" },
+        { "action": "Click Tax summary", "expected": "The report opens" }
+      ]
+    },
+    "b": {
+      "title": "Auditor can open the tax report",
+      "steps": [
+        { "action": "Log in to admin with the external auditor user" },
+        { "action": "Open Reports" },
+        { "action": "Click Tax summary", "expected": "The report opens" }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "held-out",
+    "a": {
+      "title": "Refund to original card",
+      "steps": [
+        { "action": "Open a returned order in admin" },
+        { "action": "Click Refund and choose 'Original payment card'" },
+        {
+          "action": "Confirm",
+          "expected": "Refund is sent to the card and the customer is told it takes 3 to 5 days"
+        }
+      ]
+    },
+    "b": {
+      "title": "Refund as store credit",
+      "steps": [
+        { "action": "Open a returned order in admin" },
+        { "action": "Click Refund and choose 'Store credit'" },
+        {
+          "action": "Confirm",
+          "expected": "Credit is added to the customer's account and can be used right away"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "held-out",
+    "a": {
+      "title": "Login with a suspended account",
+      "steps": [
+        { "action": "Go to the login page" },
+        {
+          "action": "Enter the email and correct password of a suspended customer"
+        },
+        {
+          "action": "Click Log in",
+          "expected": "Login is refused with a message to contact support"
+        }
+      ]
+    },
+    "b": {
+      "title": "Login with an unverified account",
+      "steps": [
+        { "action": "Go to the login page" },
+        {
+          "action": "Enter the email and correct password of a customer who hasn't verified their email"
+        },
+        {
+          "action": "Click Log in",
+          "expected": "Login is refused with an option to resend the verification email"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "held-out",
+    "a": {
+      "title": "Shipping options for a small parcel",
+      "steps": [
+        { "action": "Put one Wren Cottage (0.8 kg) in the cart" },
+        { "action": "Go to checkout and enter a mainland address" },
+        {
+          "action": "Continue to the shipping step",
+          "expected": "Standard, Express and Pick-up point are offered"
+        }
+      ]
+    },
+    "b": {
+      "title": "Shipping options for an oversized item",
+      "steps": [
+        { "action": "Put one Grand Dovecote (34 kg) in the cart" },
+        { "action": "Go to checkout and enter a mainland address" },
+        {
+          "action": "Continue to the shipping step",
+          "expected": "Only Pallet delivery is offered"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "role-or-data",
+    "half": "held-out",
+    "a": {
+      "title": "Order confirmation email, registered customer",
+      "steps": [
+        { "action": "Log in as a registered customer" },
+        { "action": "Buy a Finch Flat" },
+        {
+          "action": "Open the confirmation email",
+          "expected": "Email has the order summary and a link to My orders"
+        }
+      ]
+    },
+    "b": {
+      "title": "Order confirmation email, guest",
+      "steps": [
+        { "action": "Start as a guest, not logged in" },
+        { "action": "Buy a Finch Flat" },
+        {
+          "action": "Open the confirmation email",
+          "expected": "Email has the order summary and a one-time link to view the order"
+        }
+      ]
+    }
+  },
+
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "tune",
+    "a": {
+      "title": "Add product to wish list",
+      "steps": [
+        { "action": "Log in and open the Owl Barn page" },
+        { "action": "Click the heart icon", "expected": "Heart is filled in" },
+        { "action": "Open My wish list", "expected": "Owl Barn is in the list" }
+      ]
+    },
+    "b": {
+      "title": "Remove product from wish list",
+      "steps": [
+        {
+          "action": "Log in and open the Owl Barn page, which is already on the wish list"
+        },
+        { "action": "Click the heart icon", "expected": "Heart is empty" },
+        {
+          "action": "Open My wish list",
+          "expected": "Owl Barn is not in the list"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "tune",
+    "a": {
+      "title": "Activate a discount code",
+      "steps": [
+        { "action": "In admin go to Marketing > Discount codes" },
+        { "action": "Select the inactive code TWIG5 and switch it on" },
+        {
+          "action": "Apply TWIG5 to a cart in the shop",
+          "expected": "The discount is applied"
+        }
+      ]
+    },
+    "b": {
+      "title": "Deactivate a discount code",
+      "steps": [
+        { "action": "In admin go to Marketing > Discount codes" },
+        { "action": "Select the active code TWIG5 and switch it off" },
+        {
+          "action": "Apply TWIG5 to a cart in the shop",
+          "expected": "The code is refused"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "tune",
+    "a": {
+      "title": "Subscribe to the newsletter",
+      "steps": [
+        { "action": "Go to My account > Email preferences" },
+        {
+          "action": "Tick 'Birdhouse news' and save",
+          "expected": "Preferences saved"
+        },
+        {
+          "action": "Send a test newsletter from admin",
+          "expected": "The customer receives it"
+        }
+      ]
+    },
+    "b": {
+      "title": "Unsubscribe from the newsletter",
+      "steps": [
+        { "action": "Go to My account > Email preferences" },
+        {
+          "action": "Untick 'Birdhouse news' and save",
+          "expected": "Preferences saved"
+        },
+        {
+          "action": "Send a test newsletter from admin",
+          "expected": "The customer does not receive it"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "tune",
+    "a": {
+      "title": "Approve a return request",
+      "steps": [
+        { "action": "Open Returns in admin" },
+        { "action": "Open a request with status New" },
+        {
+          "action": "Click Approve and confirm",
+          "expected": "Status is Approved and the customer is emailed a return label"
+        }
+      ]
+    },
+    "b": {
+      "title": "Decline a return request",
+      "steps": [
+        { "action": "Open Returns in admin" },
+        { "action": "Open a request with status New" },
+        {
+          "action": "Click Decline, enter a reason and confirm",
+          "expected": "Status is Declined and the customer is emailed the reason"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "tune",
+    "a": {
+      "title": "Give a staff member access to reports",
+      "steps": [
+        { "action": "Log in as admin and open Staff" },
+        { "action": "Open the user 'jay'" },
+        { "action": "Tick the Reports permission and save" },
+        { "action": "Log in as jay", "expected": "Reports is in the menu" }
+      ]
+    },
+    "b": {
+      "title": "Take away a staff member's access to reports",
+      "steps": [
+        { "action": "Log in as admin and open Staff" },
+        { "action": "Open the user 'jay'" },
+        { "action": "Untick the Reports permission and save" },
+        {
+          "action": "Log in as jay",
+          "expected": "Reports is missing from the menu"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "held-out",
+    "a": {
+      "title": "Turn on two-step login",
+      "steps": [
+        { "action": "Log in and go to My account > Security" },
+        {
+          "action": "Switch two-step login on and confirm with the code from the phone"
+        },
+        {
+          "action": "Log out and log in again",
+          "expected": "A code is asked for after the password"
+        }
+      ]
+    },
+    "b": {
+      "title": "Turn off two-step login",
+      "steps": [
+        { "action": "Log in and go to My account > Security" },
+        {
+          "action": "Switch two-step login off and confirm with the code from the phone"
+        },
+        {
+          "action": "Log out and log in again",
+          "expected": "No code is asked for after the password"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "held-out",
+    "a": {
+      "title": "Archive an old order",
+      "steps": [
+        { "action": "In admin, open Orders" },
+        {
+          "action": "Select a completed order and click Archive",
+          "expected": "The order disappears from the main list and is found under Archived"
+        }
+      ]
+    },
+    "b": {
+      "title": "Restore an archived order",
+      "steps": [
+        { "action": "In admin, open Orders > Archived" },
+        {
+          "action": "Select an order and click Restore",
+          "expected": "The order disappears from Archived and is back in the main list"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "held-out",
+    "a": {
+      "title": "Apply a discount code in the cart",
+      "steps": [
+        { "action": "Fill the cart with products worth 60.00" },
+        { "action": "Enter the valid code PERCH10" },
+        { "action": "Click Apply", "expected": "Total goes down to 54.00" }
+      ]
+    },
+    "b": {
+      "title": "Remove a discount code from the cart",
+      "steps": [
+        {
+          "action": "Fill the cart with products worth 60.00 and apply the valid code PERCH10"
+        },
+        {
+          "action": "Click the x next to PERCH10",
+          "expected": "Total goes back up to 60.00"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "held-out",
+    "a": {
+      "title": "Block a customer",
+      "steps": [
+        { "action": "Go to Customers in admin" },
+        { "action": "Open the customer martin@example.com" },
+        { "action": "Click Block and confirm" },
+        {
+          "action": "Try to place an order as this customer",
+          "expected": "Checkout is refused"
+        }
+      ]
+    },
+    "b": {
+      "title": "Unblock a customer",
+      "steps": [
+        { "action": "Go to Customers in admin" },
+        { "action": "Open the blocked customer martin@example.com" },
+        { "action": "Click Unblock and confirm" },
+        {
+          "action": "Try to place an order as this customer",
+          "expected": "The order is placed"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "opposite-action",
+    "half": "held-out",
+    "a": {
+      "title": "Show sold-out products in the catalogue",
+      "steps": [
+        { "action": "Open Settings > Catalogue" },
+        { "action": "Set 'Sold-out products' to Show and save" },
+        {
+          "action": "Browse the shop catalogue",
+          "expected": "Sold-out birdhouses are listed with a 'Sold out' badge"
+        }
+      ]
+    },
+    "b": {
+      "title": "Hide sold-out products in the catalogue",
+      "steps": [
+        { "action": "Open Settings > Catalogue" },
+        { "action": "Set 'Sold-out products' to Hide and save" },
+        {
+          "action": "Browse the shop catalogue",
+          "expected": "Sold-out birdhouses are not listed"
+        }
+      ]
+    }
+  },
+
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "tune",
+    "a": {
+      "title": "Free shipping at 50.00",
+      "steps": [
+        { "action": "Fill the cart with products for exactly 50.00" },
+        {
+          "action": "Go to the shipping step of checkout",
+          "expected": "Standard shipping is free"
+        }
+      ]
+    },
+    "b": {
+      "title": "No free shipping at 49.99",
+      "steps": [
+        { "action": "Fill the cart with products for exactly 49.99" },
+        {
+          "action": "Go to the shipping step of checkout",
+          "expected": "Standard shipping costs 4.95"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "tune",
+    "a": {
+      "title": "Register with a password of 8 characters",
+      "steps": [
+        { "action": "Open Create account and enter a valid name and email" },
+        { "action": "Enter a password of 8 characters, twice" },
+        { "action": "Click Register", "expected": "Account is created" }
+      ]
+    },
+    "b": {
+      "title": "Register with a password of 7 characters",
+      "steps": [
+        { "action": "Open Create account and enter a valid name and email" },
+        { "action": "Enter a password of 7 characters, twice" },
+        {
+          "action": "Click Register",
+          "expected": "Error: password is too short"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "tune",
+    "a": {
+      "title": "Order quantity 1",
+      "steps": [
+        { "action": "Open the Finch Flat product page" },
+        { "action": "Set the quantity to 1" },
+        {
+          "action": "Click Add to cart",
+          "expected": "The cart contains the chosen quantity"
+        }
+      ]
+    },
+    "b": {
+      "title": "Order maximum quantity",
+      "steps": [
+        { "action": "Open the Finch Flat product page" },
+        { "action": "Set the quantity to 99" },
+        {
+          "action": "Click Add to cart",
+          "expected": "The cart contains the chosen quantity"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "tune",
+    "a": {
+      "title": "Upload product photo of 5 MB",
+      "steps": [
+        { "action": "Edit a product in admin" },
+        { "action": "Go to the Photos tab" },
+        {
+          "action": "Upload a PNG file of 5 MB",
+          "expected": "Photo is uploaded and shown in the tab"
+        }
+      ]
+    },
+    "b": {
+      "title": "Upload product photo over 5 MB",
+      "steps": [
+        { "action": "Edit a product in admin" },
+        { "action": "Go to the Photos tab" },
+        {
+          "action": "Upload a PNG file of 5.1 MB",
+          "expected": "Upload is refused, message says the file is too large"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "tune",
+    "a": {
+      "title": "Sales report for a period of 12 months",
+      "steps": [
+        { "action": "Open Reports > Sales in admin" },
+        { "action": "Enter a start and end date that are 12 months apart" },
+        {
+          "action": "Click Run",
+          "expected": "Report is shown for the whole period"
+        }
+      ]
+    },
+    "b": {
+      "title": "Sales report for a period of 13 months",
+      "steps": [
+        { "action": "Open Reports > Sales in admin" },
+        { "action": "Enter a start and end date that are 13 months apart" },
+        {
+          "action": "Click Run",
+          "expected": "Warning that the period may be no longer than 12 months"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "held-out",
+    "a": {
+      "title": "Discount code with value 100%",
+      "steps": [
+        { "action": "Create a new discount code in admin" },
+        { "action": "Choose Percentage and enter 100" },
+        { "action": "Save", "expected": "The code is saved" }
+      ]
+    },
+    "b": {
+      "title": "Discount code with value 101%",
+      "steps": [
+        { "action": "Create a new discount code in admin" },
+        { "action": "Choose Percentage and enter 101" },
+        {
+          "action": "Save",
+          "expected": "Error: value must be between 1 and 100"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "held-out",
+    "a": {
+      "title": "Return on day 30",
+      "steps": [
+        {
+          "action": "Log in as a customer whose order was delivered 30 days ago"
+        },
+        {
+          "action": "Open the order in My orders",
+          "expected": "The Return items button is available"
+        }
+      ]
+    },
+    "b": {
+      "title": "Return on day 31",
+      "steps": [
+        {
+          "action": "Log in as a customer whose order was delivered 31 days ago"
+        },
+        {
+          "action": "Open the order in My orders",
+          "expected": "No Return items button; a note says the return period is over"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "held-out",
+    "a": {
+      "title": "Import a stock file with 1 row",
+      "steps": [
+        { "action": "Go to Stock > Import" },
+        { "action": "Select a CSV file with 1 product row" },
+        {
+          "action": "Click Import",
+          "expected": "Import finishes and all rows are processed"
+        }
+      ]
+    },
+    "b": {
+      "title": "Import a stock file with 500 rows",
+      "steps": [
+        { "action": "Go to Stock > Import" },
+        { "action": "Select a CSV file with 500 product rows" },
+        {
+          "action": "Click Import",
+          "expected": "Import finishes and all rows are processed"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "held-out",
+    "a": {
+      "title": "Review text of 1000 characters",
+      "steps": [
+        { "action": "Log in as a customer and open a product they bought" },
+        { "action": "Click 'Write a review' and choose a star rating" },
+        {
+          "action": "Paste a text of 1000 characters and submit",
+          "expected": "Review is accepted"
+        }
+      ]
+    },
+    "b": {
+      "title": "Review text of 1001 characters",
+      "steps": [
+        { "action": "Log in as a customer and open a product they bought" },
+        { "action": "Click 'Write a review' and choose a star rating" },
+        {
+          "action": "Paste a text of 1001 characters and submit",
+          "expected": "Review is not accepted, the counter turns red"
+        }
+      ]
+    }
+  },
+  {
+    "kind": "lookalike",
+    "type": "boundary",
+    "half": "held-out",
+    "a": {
+      "title": "Search with 2 characters",
+      "steps": [
+        { "action": "Click in the search box" },
+        {
+          "action": "Type 'ow' and wait a second",
+          "expected": "No suggestions appear"
+        }
+      ]
+    },
+    "b": {
+      "title": "Search with 3 characters",
+      "steps": [
+        { "action": "Click in the search box" },
+        {
+          "action": "Type 'owl' and wait a second",
+          "expected": "Suggestions appear, with Owl Barn among them"
+        }
+      ]
+    }
+  }
+]

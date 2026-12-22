@@ -39,7 +39,7 @@ const USAGE =
   '                     [--critical-areas PATH] [--max-age-days N] [--json]\n' +
   '                     [--strict] [--no-write]\n' +
   '       canary-katana --check [--record] [--repo PATH] [--ledger PATH] [--json]\n' +
-  '                     [PATH ...]\n' +
+  '                     [--quarantine-dirs NAMES] [PATH ...]\n' +
   '\n' +
   'Quarantine deleted and newly-skipped tests into an append-only ledger with\n' +
   'provenance, and alarm when a removal drops the last coverage of a critical\n' +
@@ -62,7 +62,8 @@ const USAGE =
   '  --check                fail (exit 1) when a static skip in the test files\n' +
   '                         has no ledger row; 3 when nothing could be checked.\n' +
   '                         PATHs narrow the scan to those files or directories\n' +
-  '  --record               with --check: append a row for each unledgered skip';
+  '  --record               with --check: append a row for each unledgered skip\n' +
+  '  --quarantine-dirs NAMES  with --check: folders a parked suite counts as a skip in (default: deferred,pending)';
 
 /**
  * Only `--check` takes positionals (#1319); anywhere else a leftover token is
@@ -86,6 +87,7 @@ export const CLI_SPEC = {
     '--ledger': { key: 'ledger' },
     '--critical-areas': { key: 'criticalAreas' },
     '--max-age-days': { key: 'maxAgeDays', type: 'int' },
+    '--quarantine-dirs': { key: 'quarantineDirs' },
   },
   defaults: { repo: '.', maxAgeDays: DEFAULT_MAX_AGE_DAYS },
   // Only --check takes PATHs; checkUsageError rejects them anywhere else.
@@ -253,11 +255,9 @@ export function main(argv = [], deps = {}) {
 }
 
 /**
- * `!= null`, not a truthiness test: "--ledger was not given" and "--ledger
- * was given an empty path" are different situations, and only the first one
- * may fall back to the default. (An empty value is rejected at parse time,
- * so this branch is now unreachable with '' -- the explicit null check keeps
- * it that way if the parser ever loosens.)
+ * `!= null`, not truthiness: only "--ledger was not given" may fall back to
+ * the default, never "--ledger was given ''" (rejected at parse time; the
+ * null check keeps it that way if the parser ever loosens).
  */
 function ledgerPathFor(args) {
   return args.ledger != null

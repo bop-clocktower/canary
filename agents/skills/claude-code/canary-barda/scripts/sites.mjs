@@ -11,12 +11,18 @@ import { readFeed, readText } from './feed.mjs';
 const SLUG = /^[a-z0-9-]+$/;
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 
-/** Why one entry cannot be built, or null. */
-function entryProblem(entry, seen) {
+/**
+ * Why one entry cannot be built, or null. `reserved` maps each slug this
+ * build writes a page at, beyond kit/, to what takes it: case-review only
+ * when the review page is built, so a build without it keeps that slug usable.
+ */
+function entryProblem(entry, seen, reserved) {
   const { slug, title, feed } = entry ?? {};
   if (!isText(slug) || !SLUG.test(slug))
     return 'slug must be lowercase letters, digits and hyphens';
   if (slug === 'kit') return 'slug "kit" is taken by the site kit';
+  if (Object.hasOwn(reserved, slug))
+    return `slug "${slug}" is taken by ${reserved[slug]}`;
   if (seen.has(slug)) return `slug "${slug}" is used twice`;
   if (!isText(title)) return 'title is missing';
   if (!isText(feed)) return 'feed is missing';
@@ -42,14 +48,14 @@ function readList(file) {
  * own document, or every problem found.
  * A feed path is relative to the list's own directory.
  */
-export function readSites(file) {
+export function readSites(file, { reserved = {} } = {}) {
   const { list, error } = readList(file);
   if (error) return { sites: null, errors: [error] };
   const seen = new Set();
   const sites = [];
   const errors = [];
   list.forEach((entry, i) => {
-    const problem = entryProblem(entry, seen);
+    const problem = entryProblem(entry, seen, reserved);
     if (problem) return errors.push(`site ${i + 1}: ${problem}`);
     seen.add(entry.slug);
     const at = path.resolve(path.dirname(file), entry.feed);
