@@ -38,6 +38,11 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **`canary trace-outline <trace.zip>` shows a trace's page structure without
+  its text.** It prints the last DOM in a Playwright trace with text, labels,
+  values and URLs masked. Text shows only when it is a literal in a file passed
+  with `--known`. A trace with no DOM snapshot exits 3. Numbers in ids and test
+  ids are masked, but a name spelled out in one (`row-jane-doe`) is not.
 - **`canary doctor` reports undeclared overlay persona overrides (#2033).** A
   new `engine:persona-overrides` row warns for each overlay `personas.json`
   entry that replaces a core persona without `"overrides": true`, and each
@@ -92,6 +97,14 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **The test healer and generator are told not to turn a product bug into a
+  green test.** `canary-test-healer` and `canary-test-generator` now stop with
+  `SUSPECTED_SUT_BUG` when the product returns something the test did not expect,
+  and change an expected value only with a cited source.
+- **The test healer no longer reads raw page HTML from a trace.** It unzipped
+  the served HTML into the session, which could include member data, and that
+  HTML was the page as first served, not as it failed. It now uses
+  `canary trace-outline`.
 - **`canary migrate --adoption-report` fences the last repository values
   (#2066).** The absent skill names and the `coverage_report_path` and
   `sut_controllers_path` pointers now go through `mdCode`, like the overlay path

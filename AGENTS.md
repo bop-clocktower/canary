@@ -160,7 +160,8 @@ remote deletion is a human act. Worktree pruning waits for #889.
   `recommend`, `frameworks`, `feedback`, `run`, `init`, `migrate`, `setup`,
   `skills list`, `env-setup` (alias for `setup`), `version`, `review-test`,
   `flake-check`, `heal-test`, `vacuity-check`, `promote-check`, `ci-ready`,
-  `inventory`, `gen-data`, `php floor`, `php audit`, `evidence export`.
+  `inventory`, `gen-data`, `php floor`, `php audit`, `evidence export`,
+  `trace-outline`.
 
 ### Core Services (`ts/src/core/`)
 
@@ -187,6 +188,14 @@ remote deletion is a human act. Worktree pruning waits for #889.
   skipped, not judged: distros backport the fix under their own suffix, so the
   upstream number proves nothing. To add an advisory, add a `PhpAdvisory` and a
   test per branch boundary.
+- **Trace outline:**
+  [ts/src/core/trace/outline.ts](ts/src/core/trace/outline.ts) — Renders the
+  last DOM in a Playwright `trace.zip` with page text masked, so the test healer
+  can fix a selector without reading member data. It fails closed: text shows
+  only when it is a literal in a `--known` file, and there is no switch to turn
+  masking off. `CANARY_INGEST_REDACT=0` does not affect it.
+  [snapshots.ts](ts/src/core/trace/snapshots.ts) follows playwright-core's
+  internal trace format, which can change between Playwright releases.
 - **Metadata Scanner:**
   [ts/src/core/metadata-scanner.ts](ts/src/core/metadata-scanner.ts) — Reads
   `package.json`, `tsconfig.json`, `requirements.txt`, and `pyproject.toml` to
