@@ -122,10 +122,29 @@ description: >
      denylist (company, client or consumer names that must never land in it). It
      reads the denylist from the `CANARY_PROPRIETARY_DENYLIST` secret and fails
      closed without it, and it runs canary's
-     `scripts/check_removed_symbols.mjs`, so copy that script too. It triggers
-     on `pull_request_target`, so keep the workflow's safety invariant intact:
-     it never checks out, installs, builds or runs the PR's head code. See
-     [canary#843][leak-gate-issue] and [ADR 0023][adr-0023].
+     `scripts/check_removed_symbols.mjs`, so copy that script too, together with
+     the modules it imports. Copying the script alone fails on its first run
+     with `ERR_MODULE_NOT_FOUND`. Run this from the root of a canary checkout,
+     with `DEST` set to the root of your repo. It keeps each file's path,
+     because the imports are relative:
+
+     <!-- leak-gate-copy-list: ts/test/leak-gate-copy-list.test.ts -->
+
+     ```bash
+     for f in \
+       scripts/check_removed_symbols.mjs \
+       scripts/lib/authorship-scan.mjs \
+       agents/skills/lib/hardening/text.mjs \
+       agents/skills/lib/hardening/visible.mjs; do
+       mkdir -p "$DEST/$(dirname "$f")" && cp "$f" "$DEST/$f"
+     done
+     ```
+
+     A canary test keeps this list equal to the script's real import closure.
+     The workflow triggers on `pull_request_target`, so keep the workflow's
+     safety invariant intact: it never checks out, installs, builds or runs the
+     PR's head code. See [canary#843][leak-gate-issue] and [ADR 0023][adr-0023].
+
    - `validate-plugin.yml` — only when the repo ships a Claude plugin (a
      `.claude-plugin/plugin.json` manifest). It validates that manifest against
      a repo-local `.claude-plugin/schemas/plugin.schema.json`, so ship that

@@ -123,6 +123,12 @@ function buildEngine() {
     );
   }
 
+  if (!existsSync(resolve(engineOut, 'coverage-map', 'markers.json'))) {
+    throw new Error(
+      `coverage-map marker table missing from staged engine at ${engineOut}/coverage-map`,
+    );
+  }
+
   process.stdout.write(`[build-engine] engine staged at ${engineOut}\n`);
 
   stageSkills();

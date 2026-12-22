@@ -166,25 +166,44 @@ So `.github/CODEOWNERS` owns `.github/workflows/`,
 (16189198) on purpose:
 
 - A ruleset's bypass list covers only that ruleset's rules. Repository admins
-  can bypass `codeowners` when merging a PR, which a sole code owner needs,
-  because GitHub never lets an author approve their own PR. The 13 required
-  status checks stay in `main`, which still has an empty bypass list.
-- In a ruleset, code-owner review applies even with
-  `required_approving_review_count: 0`, so only PRs that touch an owned path
-  need the approval. Every other PR lands as before.
+  and organization admins can bypass `codeowners` when merging a PR (both, in
+  case admin comes through owning the organization rather than the repository),
+  which a sole code owner needs, because GitHub never lets an author approve
+  their own PR. The 13 required status checks stay in `main`, which still has an
+  empty bypass list.
+- `codeowners` requires **1 approval**. Code-owner review is an option of
+  required reviews, and with `required_approving_review_count: 0` it enforces
+  nothing. That was measured, not assumed: the ruleset was first created at 0,
+  and PR #1990, which edits `.github/CODEOWNERS`, showed `reviewDecision: null`
+  and merge state `CLEAN`, so it was mergeable with no review. At 1 it showed
+  `REVIEW_REQUIRED` and `BLOCKED`.
+
+**This amends decision 3.** `main` (16189198) still requires 0 approvals, but
+the effective rule on `main` is now 1, through `codeowners`. A PR from someone
+without admin, including a fork PR that edits a workflow, waits for an approval,
+and for owned paths that approval must come from the code owner. Every PR the
+maintainer, or an agent under the maintainer's account, opens merges through the
+`codeowners` bypass (`gh pr merge --admin`), first used on #1991. Decision 3
+warned against training a self-approval reflex. This trades that for a routine
+bypass, chosen knowingly. The bypass covers only the review rule, so it never
+lets a red or missing required check through.
 
 ```bash
 gh api -X POST repos/bop-clocktower/canary/rulesets --input - <<'JSON'
 {"name":"codeowners","target":"branch","enforcement":"active",
  "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
- "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"pull_request"}],
- "rules":[{"type":"pull_request","parameters":{"required_approving_review_count":0,
+ "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"pull_request"},
+   {"actor_id":1,"actor_type":"OrganizationAdmin","bypass_mode":"pull_request"}],
+ "rules":[{"type":"pull_request","parameters":{"required_approving_review_count":1,
    "require_code_owner_review":true,"dismiss_stale_reviews_on_push":false,
    "require_last_push_approval":false,"required_review_thread_resolution":false}}]}
 JSON
 # verify: the new ruleset requires code-owner review, and main's bypass list is still empty
 gh api repos/bop-clocktower/canary/rulesets --jq '.[] | "\(.id) \(.name)"'
+gh api repos/bop-clocktower/canary/rulesets/30195401 --jq '[.bypass_actors[] | .actor_type]'
 gh api repos/bop-clocktower/canary/rulesets/16189198 --jq '.bypass_actors'
+# and that it BITES: on any open PR, reviewDecision must be REVIEW_REQUIRED
+gh pr view <n> --json reviewDecision --jq .reviewDecision
 ```
 
 This closes the direct path, editing the workflow or the required list. It does

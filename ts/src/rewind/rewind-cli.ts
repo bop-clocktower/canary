@@ -46,7 +46,7 @@ import {
   spawnExec,
   type ExecFn,
 } from '../analysis/rewind/workspace.js';
-import { CliExitError } from '../cli-common.js';
+import { CliExitError, ensureAscii, jsonIndent2, text } from '../cli-common.js';
 import type { RunRecord, TestResultRecord } from '../history/record.js';
 import { makeStore } from '../history/store.js';
 import type { MainDeps } from '../main-deps.js';
@@ -82,7 +82,9 @@ export async function runRewind(
 ): Promise<number> {
   try {
     const report = await rewind(opts, deps);
-    deps.out(renderRewind(report, opts.json));
+    // The text form is neutralised field by field in renderRewind (#2000).
+    if (opts.json) deps.out(ensureAscii(renderRewind(report, true)));
+    else deps.out(renderRewind(report, false));
     return EXIT_OK;
   } catch (err) {
     const reason =
@@ -91,8 +93,8 @@ export async function runRewind(
         : `internal error: ${(err as Error).message}`;
     deps.out(
       opts.json
-        ? JSON.stringify({ abstained: true, reason }, null, 2)
-        : `Abstained: ${reason}`,
+        ? jsonIndent2({ abstained: true, reason })
+        : `Abstained: ${text(reason)}`,
     );
     return EXIT_ABSTAINED;
   }

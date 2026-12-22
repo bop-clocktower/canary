@@ -143,7 +143,8 @@ describe('guardian mutation abstain guard (F6)', () => {
       '5.0.0',
     ]);
     expect(res.code).toBe(3);
-    expect(res.stdout).toContain(RUNNER_ISSUE);
+    // #1956: the reason is `md`, so its `#` reads escaped in the raw text.
+    expect(res.stdout).toContain(RUNNER_ISSUE.replace('#', '\\#'));
     expect(res.stdout).toContain('Abstained');
   });
 

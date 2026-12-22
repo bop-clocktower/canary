@@ -18,6 +18,8 @@
 
 import { relative, resolve, sep } from 'node:path';
 
+import { jsonErrorReason } from './hardening/index.js';
+
 const BASELINE_SCHEMA_VERSION = 1;
 
 export interface FindingIdentity {
@@ -159,7 +161,8 @@ export function parseBaseline(
   try {
     data = JSON.parse(text);
   } catch (e) {
-    return { error: `is not valid JSON (${(e as Error).message})` };
+    // Content-free (#2004): the parser's message quotes the file's bytes.
+    return { error: `is ${jsonErrorReason(e)}` };
   }
   const problem =
     shapeProblem(data, tool) ?? findingsProblem((data as Loose).findings as []);

@@ -28,6 +28,15 @@ on:
 permissions:
   contents: read
 
+# #1979: a new push to a PR cancels that PR's superseded run. Keyed per PR;
+# any other event falls back to its own SHA and never cancels, so a push to
+# `main` is never cancelled and never waits on another commit. Pinned by
+# ts/test/workflow-run-cost.test.ts.
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # --- A: canary's test-quality linter, pointed at canary's tests ------------
   test-quality:
@@ -39,6 +48,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
 
       - name: Build the engine
         run: |
@@ -139,6 +150,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
 
       # Deliberately NOT `node ts/bin/canary.js`: this installs the packed
       # tarball exactly as a consumer would, so the bundled engine, the bin
@@ -219,6 +232,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
 
       - name: Pack the npm package
         run: |
@@ -288,6 +303,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
 
       # The examples half SPAWNS the CLI, so it needs a real build. Without
       # one, `skills verify` abstains and says why rather than reporting a
@@ -297,39 +314,14 @@ jobs:
           npm --prefix ts ci
           npm --prefix ts run build
 
-      # Two denominators, checked separately. `skills verify` is advisory and
-      # exits 0 on findings, so this step reads the JSON and decides: a
-      # collapsed denominator on EITHER half is an error annotation, because a
-      # sweep that inspected nothing has abstained, not passed (#508). Findings
-      # themselves are warnings while precision is unknown (ADR 0010).
+      # Two denominators, checked separately: scripts/skill-surface-verdict.mjs
+      # errors on a collapsed denominator on EITHER half (#508) and warns on
+      # each finding (ADR 0010). It was an inline `node -e` until #1958, when
+      # its hand-built annotations had to go through the escaping helper.
       - name: Verify skill surfaces and execute documented examples
         run: |
           node ts/bin/canary.js skills verify --root . --json > surfaces.json
-          # shellcheck disable=SC2016 # single quotes on purpose: ${...} below is a JS template literal, not shell
-          node -e '
-            const r = JSON.parse(require("fs").readFileSync("surfaces.json", "utf8"));
-            let broke = 0;
-            for (const half of ["surfaces", "examples"]) {
-              const { checked, abstained, findings } = r[half];
-              console.log(`${half}: checked=${checked} findings=${findings.length}`);
-              if (abstained) {
-                console.log(`::error title=Skill surface check abstained::the ${half} half verified ZERO items, so it measured nothing. This is not a pass.`);
-                broke = 1;
-              }
-              for (const f of findings) {
-                console.log(`::warning title=${f.kind}::${f.skill ?? f.name}: ${f.detail}`);
-              }
-            }
-            // #707: the skipped bucket is TWO facts and only one is a gap —
-            // blocks nobody could run, and blocks the author declared prose
-            // with `<!-- canary:illustrative -->`. Reporting the sum alone is
-            // what let 4-executed-of-33 read as coverage for a full cycle.
-            const skipped = r.examples.skipped.length;
-            const illustrative = r.examples.illustrative ?? 0;
-            const total = r.examples.checked + skipped;
-            console.log(`::notice title=Example denominator::executed=${r.examples.checked} illustrative=${illustrative} unverifiable=${skipped - illustrative} total=${total}`);
-            process.exit(broke);
-          '
+          node scripts/skill-surface-verdict.mjs surfaces.json
 
       # The report has to outlive the runner (#588): on the failing run — the
       # only one anyone needs it for — an un-uploaded report is unreachable.
@@ -353,6 +345,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
 
       - name: Build the engine
         run: |

@@ -4,6 +4,8 @@ tests/generated/
 
 # User project Oracle config (project-local, no secrets, but personal)
 .canary/
+# coverage-map fixtures commit their .canary/ manifest and templates (wildcat).
+!ts/test/fixtures/coverage-map/**/.canary/
 
 # Harness tooling scratch
 temp_harness/

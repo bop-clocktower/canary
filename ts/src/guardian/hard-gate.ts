@@ -43,6 +43,7 @@ import {
   restPageReader,
   withPerPage,
 } from './github-paging.js';
+import { plain } from '../core/hardening/index.js';
 import { GitHubPermissionError } from './pr-comment.js';
 
 /**
@@ -246,10 +247,15 @@ export class FakeBranchProtectionClient implements BranchProtection {
  * do it (no admin, unsupported plan, bad token, network error).
  */
 export function renderPlaybook(
-  repo: string,
-  branch: string,
-  checkContext: string,
+  rawRepo: string,
+  rawBranch: string,
+  rawCheck: string,
 ): string {
+  // #2000: operator- or env-supplied names, printed bare by the CLI and
+  // carried on every HardGate exception, so each is one inert line first.
+  const [repo, branch, checkContext] = [rawRepo, rawBranch, rawCheck].map((v) =>
+    plain(v),
+  );
   return (
     `Manual steps to require the '${checkContext}' check on ` +
     `${repo}@${branch}:\n` +

@@ -36,13 +36,22 @@ export interface Cell {
 // spliced into a generated template literal.
 const ENDPOINT = /^([A-Z]+)\s+(\/[^\s`$\\]*)$/;
 
+/**
+ * A model the author must fix, as opposed to a bug in canary (#2054). The CLI
+ * matches on `name` (exit 2, usage), so this class needs no export; anything
+ * else that escapes `parseMatrix` still surfaces as a crash.
+ */
+class ModelError extends Error {
+  override name = 'PermissionMatrixModelError';
+}
+
 function stringList(v: unknown, key: string): string[] {
   if (
     !Array.isArray(v) ||
     v.length === 0 ||
     !v.every((x) => typeof x === 'string')
   ) {
-    throw new Error(`model needs a non-empty "${key}" list of names`);
+    throw new ModelError(`model needs a non-empty "${key}" list of names`);
   }
   return v as string[];
 }
@@ -57,13 +66,15 @@ export function parseMatrix(text: string): MatrixModel {
     typeof endpoints !== 'object' ||
     Array.isArray(endpoints)
   ) {
-    throw new Error(
+    throw new ModelError(
       'model needs an "endpoints" map of "METHOD /path" -> cells',
     );
   }
   for (const key of Object.keys(endpoints)) {
     if (!ENDPOINT.test(key)) {
-      throw new Error(`endpoint "${key}" must be written as "METHOD /path"`);
+      throw new ModelError(
+        `endpoint "${key}" must be written as "METHOD /path"`,
+      );
     }
   }
   return {
@@ -81,11 +92,11 @@ export function parseMatrix(text: string): MatrixModel {
 function probeList(v: unknown, endpoints: object): string[] {
   if (v === undefined || v === null) return [];
   if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) {
-    throw new Error('"existence_probes" must be a list of "METHOD /path"');
+    throw new ModelError('"existence_probes" must be a list of "METHOD /path"');
   }
   for (const p of v as string[]) {
     if (!Object.hasOwn(endpoints, p)) {
-      throw new Error(`existence probe "${p}" is not in endpoints`);
+      throw new ModelError(`existence probe "${p}" is not in endpoints`);
     }
   }
   return v as string[];

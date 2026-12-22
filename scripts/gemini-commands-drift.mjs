@@ -52,6 +52,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { isMain } from './lib/is-main.mjs';
+import { annotation, plain } from './lib/workflow-command.mjs';
 
 const SKILLS_DIR = join('agents', 'skills', 'claude-code');
 const OUT_DIR = join('agents', 'commands', 'gemini-cli', 'harness');
@@ -164,10 +165,14 @@ function run(opts, bin) {
     return 0;
   }
   console.log(
-    `::error::${OUT_DIR} has drifted from a fresh generation ` +
-      `(harness ${version}):\n  ${drift.join('\n  ')}\n` +
-      `Regenerate with: ${REGEN}`,
+    annotation(
+      'error',
+      {},
+      `${OUT_DIR} has drifted from a fresh generation (harness ${version}):`,
+    ),
   );
+  for (const line of drift) console.log(`  ${plain(line)}`);
+  console.log(`Regenerate with: ${REGEN}`);
   return 1;
 }
 
@@ -182,7 +187,7 @@ function main() {
     process.exit(run(opts, bin));
   } catch (err) {
     if (!(err instanceof Abstain)) throw err;
-    console.log(`ABSTAINED: ${err.message}. Nothing was checked.`);
+    console.log(`ABSTAINED: ${plain(err.message)}. Nothing was checked.`);
     process.exit(3);
   }
 }

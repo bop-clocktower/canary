@@ -16,8 +16,10 @@ import { basename, extname, join, resolve } from 'node:path';
 
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from './cli-common.js';
+import { CliExitError, MARKDOWN_VIEW, jsonIndent2 } from './cli-common.js';
 import { gatherAdoptionReport } from './core/adoption.js';
+import { block, runnerOutput, text, visible } from './core/hardening/human.js';
+import { jsonErrorReason, systemErrorReason } from './core/hardening/index.js';
 import {
   EXIT_ABSTAINED,
   errnoCode,
@@ -31,6 +33,7 @@ import { scanVacuity, type VacuityFinding } from './core/vacuity-scanner.js';
 import * as scanBaseline from './core/scan-baseline-run.js';
 import { ckInitCmd } from './company-knowledge-cli.js';
 import { extractFrameworkHint } from './core/classifier.js';
+import { extractPromptLanguages } from './core/prompt-languages.js';
 import { VALID_CATEGORIES, buildFeedback } from './core/feedback.js';
 import {
   OverlayNotFound,
@@ -96,9 +99,12 @@ export function recommendFrameworkCmd(
   const recommender = deps.makeRecommender();
 
   const classification = classifier.classify(promptText);
+  // The prompt's own language words stand in for project metadata, so
+  // "unit test a python function" ranks pytest over vitest (#1952).
+  const languages = extractPromptLanguages(promptText);
   const results = recommender.recommend(
     classification,
-    null,
+    languages.length > 0 ? { detected_languages: languages } : null,
     extractFrameworkHint(promptText),
   );
   const result =
@@ -141,19 +147,19 @@ export function recommendFrameworkCmd(
   }
 
   deps.out(`${pc.bold(pc.green(`${CHECK_MARK} Canary Recommendation`))}\n`);
-  deps.out(`${pc.bold('Test Type:')} ${classification.test_type}`);
+  deps.out(`${pc.bold('Test Type:')} ${text(classification.test_type)}`);
   deps.out(
-    `${pc.bold('Framework:')} ${result.framework === null ? 'None' : result.framework}`,
+    `${pc.bold('Framework:')} ${result.framework === null ? 'None' : text(result.framework)}`,
   );
   deps.out(`\n${pc.bold('Reasoning:')}`);
-  for (const r of result.reason) deps.out(` - ${r}`);
+  for (const r of result.reason) deps.out(` - ${text(r)}`);
   if ((result as { warning?: string }).warning) {
     deps.out(
-      `\n${pc.yellow(`${WARN} License: ${(result as { warning?: string }).warning}`)}`,
+      `\n${pc.yellow(`${WARN} License: ${text((result as { warning?: string }).warning)}`)}`,
     );
   }
   if (alternatives.length) {
-    deps.out(`\n${pc.bold('Alternatives:')} ${alternatives.join(', ')}`);
+    deps.out(`\n${pc.bold('Alternatives:')} ${text(alternatives.join(', '))}`);
   }
 }
 
@@ -162,12 +168,6 @@ export function recommendFrameworkCmd(
 interface FrameworksOptions {
   json?: boolean;
 }
-
-const TIER_STYLE: Record<string, (s: string) => string> = {
-  full: pc.green,
-  executable: pc.cyan,
-  catalog: pc.yellow,
-};
 
 export function listFrameworksCmd(
   opts: FrameworksOptions,
@@ -182,16 +182,23 @@ export function listFrameworksCmd(
 
   deps.out(`${pc.bold(pc.green('Canary Frameworks'))}\n`);
   for (const f of summaries) {
-    const status = f.status ? ` ${pc.dim(`(${f.status})`)}` : '';
     const tier = f.tier || 'catalog';
-    const tierLabel = (TIER_STYLE[tier] ?? pc.white)(tier);
+    // Inline pc.* calls, not a style table, so the #1966 guard can see them.
     deps.out(
-      `${pc.bold(f.name)} ${tierLabel}${status} ${EM_DASH} ${f.category || 'n/a'}`,
+      `${pc.bold(text(f.name))} ` +
+        (tier === 'full'
+          ? pc.green(text(tier))
+          : tier === 'executable'
+            ? pc.cyan(text(tier))
+            : tier === 'catalog'
+              ? pc.yellow(text(tier))
+              : pc.white(text(tier))) +
+        (f.status ? ` ${pc.dim(`(${text(f.status)})`)}` : '') +
+        ` ${EM_DASH} ${text(f.category || 'n/a')}`,
     );
-    const cmd = f.execution_command || '(no run command)';
-    deps.out(`  run: ${cmd}`);
+    deps.out(`  run: ${text(f.execution_command || '(no run command)')}`);
     if (f.ci_flags.length) {
-      deps.out(`  ci:  ${f.ci_flags.join(' ')}`);
+      deps.out(`  ci:  ${text(f.ci_flags.join(' '))}`);
     }
   }
   deps.out(
@@ -217,7 +224,7 @@ export function feedbackCmd(
 ): void {
   if (!(VALID_CATEGORIES as readonly string[]).includes(opts.category)) {
     deps.out(
-      `${pc.bold(pc.red(CROSS))} Unknown --category '${opts.category}'. Choose one of: ${VALID_CATEGORIES.join(', ')}.`,
+      `${pc.bold(pc.red(CROSS))} Unknown --category '${text(opts.category)}'. Choose one of: ${text(VALID_CATEGORIES.join(', '))}.`,
     );
     throw new CliExitError(1);
   }
@@ -236,11 +243,11 @@ export function feedbackCmd(
   }
 
   deps.out(`${pc.bold(pc.green('Canary Feedback'))}\n`);
-  deps.out(`${pc.bold('Category:')} ${fb.category}`);
-  deps.out(`${pc.bold('Message:')} ${fb.message}`);
+  deps.out(`${pc.bold('Category:')} ${text(fb.category)}`);
+  deps.out(`${pc.bold('Message:')} ${text(fb.message)}`);
   deps.out(`\n${pc.bold('Attached context')} (no env vars, no file contents):`);
   for (const [k, v] of Object.entries(fb.context)) {
-    deps.out(`  - ${k}: ${v}`);
+    deps.out(`  - ${text(k)}: ${text(v)}`);
   }
   deps.out(`\n${pc.bold('Open this pre-filled issue to submit:')}`);
   deps.out(fb.issue_url);
@@ -261,7 +268,7 @@ export function runCmd(
   deps: MainDeps,
 ): void {
   deps.out(
-    `\n${pc.bold(pc.cyan(`${ROCKET} Canary Executing ${framework} Test...`))}\n`,
+    `\n${pc.bold(pc.cyan(`${ROCKET} Canary Executing ${text(framework)} Test...`))}\n`,
   );
 
   const [exitCode, stdout, stderr] = deps
@@ -277,8 +284,10 @@ export function runCmd(
 
   // #1040: the runner's stderr is a diagnostic, not output. Echoing it on
   // stdout made it impossible for a caller to separate the two.
-  if (stderr) deps.err(`\n${pc.red('Error:')}\n${stderr}`);
-  if (stdout) deps.out(`\n${pc.dim('Output:')}\n${stdout}`);
+  // #1966: verbatim, colours and lines kept, minus what can deceive a reader
+  // (OSC links, cursor moves, bidi, a bare CR): see `runnerOutput`.
+  if (stderr) deps.err(`\n${pc.red('Error:')}\n${runnerOutput(stderr)}`);
+  if (stdout) deps.out(`\n${pc.dim('Output:')}\n${runnerOutput(stdout)}`);
   // #1007: a failed run must fail the process, so `canary run ... && deploy`
   // cannot read a red test as green. Normalized to 1 (not the runner's code).
   if (exitCode !== 0) throw new CliExitError(1);
@@ -327,7 +336,7 @@ export function initCmd(framework: string | undefined, deps: MainDeps): void {
   }
 
   deps.out(
-    `\n${pc.bold(pc.cyan(`${HAMMER} Canary Initializing ${framework} Scaffold...`))}\n`,
+    `\n${pc.bold(pc.cyan(`${HAMMER} Canary Initializing ${text(framework)} Scaffold...`))}\n`,
   );
 
   // Only scaffold() is guarded: its plain Error means an unknown framework. A
@@ -340,7 +349,7 @@ export function initCmd(framework: string | undefined, deps: MainDeps): void {
     // The scaffolder throws a plain Error for an unknown framework. #1007: that
     // is a usage error -- report it on stderr and exit 2, never exit 0.
     deps.err(
-      `\n${pc.bold(pc.red(`${REDX} Error: ${e instanceof Error ? e.message : String(e)}`))}`,
+      `\n${pc.bold(pc.red(`${REDX} Error: ${text(e instanceof Error ? e.message : String(e))}`))}`,
     );
     deps.err(pc.yellow('Supported frameworks: playwright, vitest, pytest, k6'));
     throw new CliExitError(2);
@@ -350,7 +359,7 @@ export function initCmd(framework: string | undefined, deps: MainDeps): void {
     // #1040: nothing was scaffolded, so exiting 0 told a script the opposite.
     // Exit 2 matches the unknown-framework case above -- both mean the
     // invocation has to change, not that the command half-worked.
-    deps.err(pc.bold(pc.yellow(`${WARN} ${result.guidance}`)));
+    deps.err(pc.bold(pc.yellow(`${WARN} ${text(result.guidance)}`)));
     throw new CliExitError(2);
   }
 
@@ -358,15 +367,15 @@ export function initCmd(framework: string | undefined, deps: MainDeps): void {
 
   if (result.created_dirs && result.created_dirs.length) {
     deps.out(pc.bold('Directories Created:'));
-    for (const d of result.created_dirs) deps.out(`  + ${d}`);
+    for (const d of result.created_dirs) deps.out(`  + ${text(d)}`);
   }
   if (result.created_files && result.created_files.length) {
     deps.out(`\n${pc.bold('Files Created:')}`);
-    for (const f of result.created_files) deps.out(`  + ${f}`);
+    for (const f of result.created_files) deps.out(`  + ${text(f)}`);
   }
   if (result.skipped_files && result.skipped_files.length) {
     deps.out(`\n${pc.bold(pc.yellow('Files Skipped (Already Exist):'))}`);
-    for (const f of result.skipped_files) deps.out(`  - ${f}`);
+    for (const f of result.skipped_files) deps.out(`  - ${text(f)}`);
   }
 
   deps.out(`\n${pc.bold(pc.cyan(`${NEXT} Next Steps:`))}`);
@@ -427,7 +436,7 @@ function resolveMigrateOverlay(
     } catch (e) {
       if (e instanceof OverlayNotFound) {
         // #1040: a failure report belongs on stderr.
-        deps.err(`\n${pc.bold(pc.red(CROSS))} ${e.message}`);
+        deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(e.message)}`);
         throw new CliExitError(1);
       }
       throw e;
@@ -447,15 +456,14 @@ function resolveMigrateOverlay(
   if (tracked.length === 1) {
     deps.out(
       pc.dim(
-        `Using tracked overlay '${tracked[0]}' (the only one registered).`,
+        `Using tracked overlay '${text(tracked[0])}' (the only one registered).`,
       ),
     );
     return resolveOverlay(tracked[0]!, deps.home());
   }
   if (tracked.length > 1) {
-    const names = tracked.join(', ');
     deps.err(
-      `\n${pc.bold(pc.red(CROSS))} ${tracked.length} tracked overlays registered (${names}).\nChoose one with ${pc.bold('--from <name>')}.`,
+      `\n${pc.bold(pc.red(CROSS))} ${tracked.length} tracked overlays registered (${text(tracked.join(', '))}).\nChoose one with ${pc.bold('--from <name>')}.`,
     );
     throw new CliExitError(1);
   }
@@ -480,12 +488,10 @@ function migrateAdoption(
   try {
     report = gatherAdoptionReport(migrator, root, overlayPath, deps.home());
   } catch (e) {
-    deps.err(
-      `\n${pc.bold(pc.red(CROSS))} ${e instanceof Error ? e.message : String(e)}`,
-    );
+    deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
-  deps.out(json ? jsonIndent2(report.to_dict()) : report.to_markdown());
+  deps.out(json ? jsonIndent2(report.to_dict()) : block(report.to_markdown()));
   throw new CliExitError(report.exit_code());
 }
 
@@ -523,16 +529,14 @@ function migrateCheck(
     // leaves nothing detection can find, so dropping it checks zero skills.
     report = migrator.checkFreshness(root, { overlayPath, framework });
   } catch (e) {
-    deps.err(
-      `\n${pc.bold(pc.red(CROSS))} ${e instanceof Error ? e.message : String(e)}`,
-    );
+    deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
 
   if (json) {
     deps.out(jsonIndent2(report.to_dict()));
   } else {
-    deps.out(report.to_markdown());
+    deps.out(block(report.to_markdown(MARKDOWN_VIEW)));
   }
 
   throw new CliExitError(report.exit_code());
@@ -582,7 +586,7 @@ function rejectUnknownFramework(
     ? migrator.unknownFrameworkMessage(framework)
     : null;
   if (unknown === null) return;
-  deps.err(`\n${pc.bold(pc.red(CROSS))} ${unknown}`);
+  deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(unknown)}`);
   throw new CliExitError(1);
 }
 
@@ -602,8 +606,9 @@ export function migrateCmd(rawOpts: MigrateOptions, deps: MainDeps): void {
   requireHarnessProject(migrator, root, deps);
 
   const dryRun = !opts.apply;
-  const modeLabel = dryRun ? pc.dim('(dry run)') : pc.green('(apply)');
-  deps.out(`\n${pc.bold(pc.cyan('Canary Migrate'))} ${modeLabel}\n`);
+  deps.out(
+    `\n${pc.bold(pc.cyan('Canary Migrate'))} ${dryRun ? pc.dim('(dry run)') : pc.green('(apply)')}\n`,
+  );
 
   if (!dryRun) deps.out(`${pc.yellow('Writing files to disk...')}\n`);
 
@@ -616,15 +621,16 @@ export function migrateCmd(rawOpts: MigrateOptions, deps: MainDeps): void {
       force: opts.force ?? false,
     });
   } catch (e) {
-    deps.err(`\n${pc.bold(pc.red('Error:'))} ${errText(e)}`);
+    deps.err(`\n${pc.bold(pc.red('Error:'))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
 
   emitMigrateReport(report, opts.json ?? false, dryRun, deps);
 }
 
-function errText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/** An error's raw message: wrap it in `text`, it can quote file bytes (#1966). */
+function errMessage(e: unknown): unknown {
+  return e instanceof Error ? e.message : e;
 }
 
 /** Exit 1 unless `root` is a harness project migrate can work on. */
@@ -637,14 +643,14 @@ function requireHarnessProject(
   try {
     ctx = migrator.detect(root);
   } catch (e) {
-    deps.err(`\n${pc.bold(pc.red('Detection error:'))} ${errText(e)}`);
+    deps.err(`\n${pc.bold(pc.red('Detection error:'))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
   if (ctx.is_harness_project) return;
   deps.err(
     ctx.not_test_project_reason
-      ? `\n${pc.bold(pc.red(CROSS))} ${ctx.not_test_project_reason}`
-      : `\n${pc.bold(pc.red(CROSS))} No harness project detected at ${pc.bold(root)}.\nExpected ${pc.dim('harness.config.json')} and ${pc.dim('.harness/')} directory.`,
+      ? `\n${pc.bold(pc.red(CROSS))} ${text(ctx.not_test_project_reason)}`
+      : `\n${pc.bold(pc.red(CROSS))} No harness project detected at ${pc.bold(text(root))}.\nExpected ${pc.dim('harness.config.json')} and ${pc.dim('.harness/')} directory.`,
   );
   throw new CliExitError(1);
 }
@@ -692,7 +698,7 @@ function emitMigrateReport(
       }),
     );
   } else {
-    deps.out(report.to_markdown());
+    deps.out(block(report.to_markdown(MARKDOWN_VIEW)));
     if (dryRun && report.would_create.length) {
       deps.out(
         `\n${pc.dim(`Re-run with ${pc.bold('--apply')} to write these files.`)}`,
@@ -711,11 +717,6 @@ interface LintOptions {
   json?: boolean;
 }
 
-const SEV_COLOR: Record<string, (s: string) => string> = {
-  critical: pc.red,
-  warning: pc.yellow,
-  info: pc.dim,
-};
 const SEV_ORDER: Record<string, number> = { critical: 0, warning: 1, info: 2 };
 
 function findingPayload(f: LintFinding): Record<string, unknown> {
@@ -745,10 +746,10 @@ function abstain(
   const outcome = gateOutcome(result, 'gate');
   if (json) {
     deps.out(jsonIndent2(jsonPayload));
-    deps.err(`${outcome.summaryLine} ${remedy}`);
+    deps.err(`${text(outcome.summaryLine)} ${text(remedy)}`);
   } else {
-    deps.out(pc.bold(pc.yellow(outcome.summaryLine)));
-    deps.out(`  ${remedy}`);
+    deps.out(pc.bold(pc.yellow(text(outcome.summaryLine))));
+    deps.out(`  ${text(remedy)}`);
   }
   throw new CliExitError(outcome.exitCode);
 }
@@ -874,10 +875,6 @@ function abstainOnUnreadable(
 }
 
 /** "(N file(s) checked)": the denominator a clean tick states (#1748). */
-function checkedSuffix(sweep: LintSweep): string {
-  return `(${sweep.checked} file(s) checked)`;
-}
-
 /**
  * D7 for the partial read: a file dropped from a run that still had a
  * denominator stays visible, or "clean" silently covers less than it claims.
@@ -886,8 +883,8 @@ function checkedSuffix(sweep: LintSweep): string {
 function reportSkips(sweep: LintSweep, deps: MainDeps, json: boolean): void {
   if (sweep.skipped.length === 0) return;
   const line = `${WARN} Not every collected file was read${skippedSuffix(sweep.skipped)}`;
-  if (json) deps.err(line);
-  else deps.out(pc.yellow(line));
+  if (json) deps.err(text(line));
+  else deps.out(pc.yellow(text(line)));
 }
 
 export function reviewTestCmd(
@@ -929,7 +926,9 @@ export function reviewTestCmd(
   if (allFindings.length === 0) {
     deps.out(
       pc.bold(
-        pc.green(`${CHECK_MARK} No issues found ${checkedSuffix(sweep)}.`),
+        pc.green(
+          `${CHECK_MARK} No issues found (${sweep.checked} file(s) checked).`,
+        ),
       ),
     );
     return;
@@ -945,20 +944,21 @@ export function reviewTestCmd(
   const counts: Record<string, number> = { critical: 0, warning: 0, info: 0 };
   for (const f of allFindings) {
     counts[f.severity] = (counts[f.severity] ?? 0) + 1;
-    const color = SEV_COLOR[f.severity] ?? pc.white;
+    const tag = `[${f.severity.toUpperCase()}]`;
     deps.out(
-      `${color(`[${f.severity.toUpperCase()}]`)} ${f.file}:${f.line} ${pc.dim(`(${f.rule})`)}`,
+      `${f.severity === 'critical' ? pc.red(text(tag)) : f.severity === 'warning' ? pc.yellow(text(tag)) : pc.dim(text(tag))} ${text(f.file)}:${f.line} ${pc.dim(`(${text(f.rule)})`)}`,
     );
-    deps.out(`  ${f.message}`);
-    deps.out(`  ${pc.dim(`${ARROW} ${f.suggestion}`)}\n`);
+    deps.out(`  ${text(f.message)}`);
+    deps.out(`  ${pc.dim(`${ARROW} ${text(f.suggestion)}`)}\n`);
   }
 
-  const parts: string[] = [];
-  if (counts['critical']) parts.push(pc.red(`${counts['critical']} critical`));
-  if (counts['warning']) parts.push(pc.yellow(`${counts['warning']} warning`));
-  if (counts['info']) parts.push(pc.dim(`${counts['info']} info`));
+  // Each count inline as a pc.* call, so the #1966 guard can see them.
+  const { critical: c = 0, warning: w = 0, info: i = 0 } = counts;
   deps.out(
-    `${pc.bold(`${allFindings.length} finding(s):`)} ${parts.join(', ')}`,
+    `${pc.bold(`${allFindings.length} finding(s):`)} ` +
+      `${c ? pc.red(`${c} critical`) : ''}${c && (w || i) ? ', ' : ''}` +
+      `${w ? pc.yellow(`${w} warning`) : ''}${w && i ? ', ' : ''}` +
+      `${i ? pc.dim(`${i} info`) : ''}`,
   );
 
   if (counts['critical']) throw new CliExitError(1);
@@ -990,7 +990,7 @@ export function flakeCheckCmd(
     deps.out(
       pc.bold(
         pc.green(
-          `${CHECK_MARK} No flakiness patterns detected ${checkedSuffix(sweep)}.`,
+          `${CHECK_MARK} No flakiness patterns detected (${sweep.checked} file(s) checked).`,
         ),
       ),
     );
@@ -998,12 +998,12 @@ export function flakeCheckCmd(
   }
 
   for (const f of allFindings) {
-    const color = f.severity === 'critical' ? pc.red : pc.yellow;
+    const tag = `[${f.severity.toUpperCase()}]`;
     deps.out(
-      `${color(`[${f.severity.toUpperCase()}]`)} ${f.file}:${f.line} ${pc.dim(`(${f.rule})`)}`,
+      `${f.severity === 'critical' ? pc.red(text(tag)) : pc.yellow(text(tag))} ${text(f.file)}:${f.line} ${pc.dim(`(${text(f.rule)})`)}`,
     );
-    deps.out(`  ${f.message}`);
-    deps.out(`  ${pc.dim(`${ARROW} ${f.suggestion}`)}\n`);
+    deps.out(`  ${text(f.message)}`);
+    deps.out(`  ${pc.dim(`${ARROW} ${text(f.suggestion)}`)}\n`);
   }
 
   deps.out(pc.bold(`${allFindings.length} flakiness pattern(s) found.`));
@@ -1037,7 +1037,7 @@ function vacuityBaseline(
     : scanBaseline.runBaseline('canary vacuity-check', opts, checked, ids);
   const error = usage ?? run?.error;
   if (error) {
-    deps.err(`canary vacuity-check: ${error}`);
+    deps.err(`canary vacuity-check: ${text(error)}`);
     throw new CliExitError(2);
   }
   return run;
@@ -1108,12 +1108,9 @@ export function vacuityCheckCmd(
   // zero. Both denominators therefore travel on every verdict, pass or
   // abstention: a collapsed one has to be locatable, not merely loud.
   const denominator = `[${files.length} file(s) resolved, ${checked} test(s) scanned]`;
-  const verdictLine = `${outcome.summaryLine} ${denominator}`;
   const summaryLine =
-    skipped.length === 0
-      ? verdictLine
-      : `${verdictLine} (${skipped.length} skipped: ${groups})` +
-        (verbose ? '' : ` ${pc.dim('(--verbose to list skipped tests)')}`);
+    `${outcome.summaryLine} ${denominator}` +
+    (skipped.length === 0 ? '' : ` (${skipped.length} skipped: ${groups})`);
   // `advisory` keeps findings at exit 0; the abstention still has to be loud, so
   // the exit code for a zero denominator is taken from the gate contract. A
   // baseline run owns the exit code instead (0 / 1 new / 3 abstained).
@@ -1136,25 +1133,67 @@ export function vacuityCheckCmd(
   }
 
   for (const f of findings) {
-    const color = f.severity === 'critical' ? pc.red : pc.yellow;
-    const tier = f.fidelity ? pc.dim(` [${f.fidelity}]`) : '';
+    const tag = `[${f.severity.toUpperCase()}]`;
     deps.out(
-      `${color(`[${f.severity.toUpperCase()}]`)} ${f.file}:${f.line} ${pc.dim(`(${f.rule})`)}${tier}`,
+      `${f.severity === 'critical' ? pc.red(text(tag)) : pc.yellow(text(tag))} ${text(f.file)}:${f.line} ${pc.dim(`(${text(f.rule)})`)}` +
+        (f.fidelity ? pc.dim(` [${text(f.fidelity)}]`) : ''),
     );
-    deps.out(`  ${f.test}: ${f.message}`);
-    deps.out(`  ${pc.dim(`${ARROW} ${f.suggestion}`)}\n`);
+    deps.out(`  ${text(f.test)}: ${text(f.message)}`);
+    deps.out(`  ${pc.dim(`${ARROW} ${text(f.suggestion)}`)}\n`);
   }
   if (verbose && skipped.length > 0) {
     deps.out(pc.bold('Skipped:'));
-    for (const s of skipped) deps.out(`  ${s.name} ${pc.dim(`[${s.reason}]`)}`);
+    for (const s of skipped)
+      deps.out(`  ${text(s.name)} ${pc.dim(`[${text(s.reason)}]`)}`);
   }
   deps.out(
-    outcome.abstained
-      ? pc.bold(pc.yellow(summaryLine))
-      : `${pc.bold(summaryLine)}`,
+    (outcome.abstained
+      ? pc.bold(pc.yellow(text(summaryLine)))
+      : pc.bold(text(summaryLine))) +
+      (skipped.length > 0 && !verbose
+        ? ` ${pc.dim('(--verbose to list skipped tests)')}`
+        : ''),
   );
-  if (bl) deps.out(scanBaseline.renderBaselineText(bl));
+  // #1960: the NEW/FIXED lines echo flagged source; like the skills twin
+  // (#1959) each line shows its hidden bytes (`\x1b`). Output only: the
+  // baseline keys keep the raw anchor.
+  if (bl) {
+    const lines = scanBaseline
+      .renderBaselineText(shownBaseline(bl))
+      .split('\n');
+    deps.out(lines.map((l) => visible(l, { quote: false })).join('\n'));
+  }
   if (exitCode !== 0) throw new CliExitError(exitCode);
+}
+
+/**
+ * The run with each listed field shown on one line (#2015): `visible` turns a
+ * newline into `\x0a`. A stored baseline's anchor, file or rule may hold one,
+ * which split its FIXED line and let the rest pass for a line of canary's own;
+ * the per-line `visible` above only saw each half. Output only, as above.
+ */
+function shownBaseline(bl: scanBaseline.BaselineRun): scanBaseline.BaselineRun {
+  const esc = (v: string): string => visible(v, { quote: false });
+  const entry = <E extends { file: string; rule: string; anchor: string }>(
+    e: E,
+  ): E => ({
+    ...e,
+    file: esc(e.file),
+    rule: esc(e.rule),
+    anchor: esc(e.anchor),
+  });
+  const { cmp, shown, error } = bl;
+  return {
+    ...bl,
+    file: esc(bl.file),
+    ...(error !== undefined && { error: esc(error) }),
+    ...(cmp && {
+      cmp: { ...cmp, new: cmp.new.map(entry), fixed: cmp.fixed.map(entry) },
+    }),
+    ...(shown && {
+      shown: new Map([...shown].map(([k, v]) => [esc(k), esc(v)])),
+    }),
+  };
 }
 
 // --- promote-check (#477) ----------------------------------------------------
@@ -1183,27 +1222,22 @@ export function promoteCheckCmd(
   for (const axis of verdict.axes) {
     for (const f of axis.findings) {
       const blocking = axis.gating && verdict.blocked.includes(f.rule);
-      const label = blocking ? pc.red('[BLOCK]') : pc.yellow('[ADVISORY]');
-      const tier = f.fidelity ? pc.dim(` [${f.fidelity}]`) : '';
       deps.out(
-        `${label} ${verdict.file}:${f.line} ${pc.dim(`(${f.rule}/${axis.axis})`)}${tier}`,
+        `${blocking ? pc.red('[BLOCK]') : pc.yellow('[ADVISORY]')} ${text(verdict.file)}:${f.line} ${pc.dim(`(${text(f.rule)}/${text(axis.axis)})`)}` +
+          (f.fidelity ? pc.dim(` [${text(f.fidelity)}]`) : ''),
       );
-      deps.out(`  ${f.message}`);
-      deps.out(`  ${pc.dim(`${ARROW} ${f.suggestion}`)}\n`);
+      deps.out(`  ${text(f.message)}`);
+      deps.out(`  ${pc.dim(`${ARROW} ${text(f.suggestion)}`)}\n`);
     }
   }
 
   // No glyph on `abstain`: `gateOutcome` already opens its summary line with the
   // warning sign, and two in a row read as a rendering bug rather than emphasis.
-  const banner: Record<string, string> = {
-    promote: pc.green(`${CHECK_MARK} PROMOTE`),
-    block: pc.red(`${REDX} BLOCK`),
-    abstain: pc.yellow('ABSTAIN'),
-  };
+  const d = verdict.decision;
   deps.out(
-    `${pc.bold(banner[verdict.decision]!)} ${EM_DASH} ${verdict.summaryLine}`,
+    `${pc.bold(d === 'promote' ? pc.green(`${CHECK_MARK} PROMOTE`) : d === 'block' ? pc.red(`${REDX} BLOCK`) : pc.yellow('ABSTAIN'))} ${EM_DASH} ${text(verdict.summaryLine)}`,
   );
-  if (verdict.remedy) deps.out(`  ${verdict.remedy}`);
+  if (verdict.remedy) deps.out(`  ${text(verdict.remedy)}`);
   if (verdict.exitCode !== 0) throw new CliExitError(verdict.exitCode);
 }
 
@@ -1222,7 +1256,7 @@ export function healTestCmd(
 ): void {
   if (!isFile(path)) {
     // #1040: an error report belongs on stderr.
-    deps.err(pc.red(`Error: ${path} is not a file.`));
+    deps.err(pc.red(`Error: ${text(path)} is not a file.`));
     throw new CliExitError(1);
   }
 
@@ -1253,22 +1287,28 @@ export function healTestCmd(
       pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
     );
     for (const s of result.skipped) {
-      deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${s}`);
+      deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${text(s)}`);
     }
     return;
   }
 
-  deps.out(`${pc.bold(pc.cyan(`${WRENCH} Pattern fixes for ${path}`))}\n`);
+  deps.out(
+    `${pc.bold(pc.cyan(`${WRENCH} Pattern fixes for ${text(path)}`))}\n`,
+  );
   for (const c of result.changes) {
     deps.out(
-      `${pc.green(`line ${c.line}`)} ${pc.dim(`(${c.rule})`)} ${c.description}`,
+      `${pc.green(`line ${c.line}`)} ${pc.dim(`(${text(c.rule)})`)} ${text(c.description)}`,
     );
-    deps.out(`  ${pc.red(`- ${c.before.trim()}`)}`);
-    deps.out(`  ${pc.green(`+ ${c.after.trim()}`)}\n`);
+    // Raw source lines from the test file (#1966): spacing kept, and a
+    // hidden character (a Trojan Source bidi override) shown, not run.
+    deps.out(`  ${pc.red(`- ${visible(c.before.trim(), { quote: false })}`)}`);
+    deps.out(
+      `  ${pc.green(`+ ${visible(c.after.trim(), { quote: false })}`)}\n`,
+    );
   }
 
   for (const s of result.skipped) {
-    deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${s}\n`);
+    deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${text(s)}\n`);
   }
 
   if (opts.dryRun) {
@@ -1282,7 +1322,7 @@ export function healTestCmd(
     deps.out(
       pc.bold(
         pc.green(
-          `${CHECK_MARK} ${result.changes.length} fix(es) applied to ${path}`,
+          `${CHECK_MARK} ${result.changes.length} fix(es) applied to ${text(path)}`,
         ),
       ),
     );
@@ -1301,7 +1341,7 @@ interface UpgradeOptions {
 
 export function upgradeCmd(opts: UpgradeOptions, deps: MainDeps): void {
   const current = resolveVersion(deps);
-  deps.out(pc.dim(`Current version: ${current}`));
+  deps.out(pc.dim(`Current version: ${text(current)}`));
 
   if (opts.dryRun) {
     deps.out(
@@ -1331,7 +1371,7 @@ export function upgradeCmd(opts: UpgradeOptions, deps: MainDeps): void {
   if (res.status !== 0) {
     const detail =
       res.stderr.trim() || res.stdout.trim() || `npm exited ${res.status}.`;
-    deps.err(`${pc.red('Upgrade failed.')}\n${detail}`);
+    deps.err(`${pc.red('Upgrade failed.')}\n${runnerOutput(detail)}`);
     throw new CliExitError(1);
   }
 
@@ -1404,7 +1444,8 @@ export async function ticketUpdateCmd(
       // #1040: an error report belongs on stderr.
       deps.err(
         pc.red(
-          `Could not read result file '${opts.result}': ${exc instanceof Error ? exc.message : String(exc)}`,
+          // #2004: a parse or read error quotes the file, so name its kind.
+          `Could not read result file '${text(opts.result)}': ${exc instanceof SyntaxError ? jsonErrorReason(exc) : exc instanceof Error && 'code' in exc ? systemErrorReason(exc) : text(exc instanceof Error ? exc.message : String(exc))}`,
         ),
       );
       throw new CliExitError(1);
@@ -1477,7 +1518,8 @@ export async function ticketUpdateCmd(
     transitionOnly: opts.transitionOnly ?? false,
   });
 
-  for (const msg of updateResult.messages) deps.out(msg);
+  // #2000: a message quotes the ticket key and the comment body: keep lines.
+  for (const msg of updateResult.messages) deps.out(block(msg));
 
   if (!opts.dryRun) renderTicketUpdate(updateResult, opts, deps);
 
@@ -1501,18 +1543,20 @@ function renderTicketUpdate(
   deps: MainDeps,
 ): void {
   if (res.comment_posted) {
-    deps.out(`${pc.green(CHECK)} Comment posted to ${res.ticket_key}`);
+    deps.out(`${pc.green(CHECK)} Comment posted to ${text(res.ticket_key)}`);
   } else if (commentMissing(res, opts)) {
     // #1040: a failure report belongs on stderr.
-    deps.err(`${pc.yellow(WARN)}  Comment not posted to ${res.ticket_key}`);
+    deps.err(
+      `${pc.yellow(WARN)}  Comment not posted to ${text(res.ticket_key)}`,
+    );
   }
   const tr = res.transition;
   if (tr.attempted && tr.succeeded) {
     deps.out(
-      `${pc.green(CHECK)} Transitioned ${res.ticket_key}: "${tr.from_status}" ${ARROW} "${tr.to_status}"`,
+      `${pc.green(CHECK)} Transitioned ${text(res.ticket_key)}: "${text(tr.from_status)}" ${ARROW} "${text(tr.to_status)}"`,
     );
   } else if (tr.attempted && !tr.succeeded) {
-    deps.out(`${pc.yellow(WARN)}  Transition failed: ${tr.reason}`);
+    deps.out(`${pc.yellow(WARN)}  Transition failed: ${text(tr.reason)}`);
   }
 }
 

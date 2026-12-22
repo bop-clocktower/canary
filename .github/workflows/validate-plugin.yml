@@ -14,6 +14,15 @@ on:
 permissions:
   contents: read
 
+# #1979: a new push to a PR cancels that PR's superseded run. Keyed per PR;
+# any other event falls back to its own SHA and never cancels, so a push to
+# `main` is never cancelled and never waits on another commit. Pinned by
+# ts/test/workflow-run-cost.test.ts.
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
     name: Validate plugin.json against schema
@@ -28,7 +37,9 @@ jobs:
 
       - name: Validate plugin manifest (ajv, draft-07)
         # ajv-cli (ajv v8) validates the draft-07 schema natively; no Python.
+        # Exact version (#1977): this is a required check, so a floating
+        # range could turn it red, or change what it accepts, overnight.
         run: |
-          npx --yes ajv-cli@5 validate \
+          npx --yes ajv-cli@5.0.0 validate \
             -s .claude-plugin/schemas/plugin.schema.json \
             -d .claude-plugin/plugin.json

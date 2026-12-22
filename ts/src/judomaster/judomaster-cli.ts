@@ -18,7 +18,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError, normalizeUsageExit } from '../cli-common.js';
+import {
+  block,
+  CliExitError,
+  jsonIndent2,
+  normalizeUsageExit,
+  text,
+} from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import { buildBrief } from '../analysis/judomaster/brief.js';
 import { parseTrace } from '../analysis/judomaster/parse.js';
@@ -36,12 +42,12 @@ interface BriefOpts {
 }
 
 function usage(deps: MainDeps, message: string): never {
-  deps.err(`judomaster: ${message}`);
+  deps.err(`judomaster: ${text(message)}`);
   throw new CliExitError(EXIT_USAGE);
 }
 
 function abstain(deps: MainDeps, message: string): never {
-  deps.err(`judomaster: ${message}`);
+  deps.err(`judomaster: ${text(message)}`);
   throw new CliExitError(EXIT_ABSTAINED);
 }
 
@@ -76,7 +82,9 @@ function runBrief(
   }
   const json = `${JSON.stringify(brief, null, 2)}\n`;
   if (opts.jsonOut !== undefined) writeFileSync(opts.jsonOut, json);
-  deps.out(opts.json ? json.trimEnd() : renderBrief(brief).trimEnd());
+  deps.out(
+    opts.json ? jsonIndent2(brief) : block(renderBrief(brief).trimEnd()),
+  );
 }
 
 function buildBriefCommand(deps: MainDeps): Command {

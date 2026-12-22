@@ -19,11 +19,10 @@
  */
 
 import * as os from 'node:os';
-import type { CommandDeps } from './overlay-commands.js';
+import { defaultGit, type CommandDeps } from './overlay-commands.js';
 import { runEngineChecks, type EngineCheckDeps } from './engine-checks.js';
 import {
   collectAudiences,
-  commandSucceedsHash,
   filterByAudience,
   loadManifest,
   runCheck,
@@ -31,6 +30,12 @@ import {
   type ManifestCheck,
   type UrlProbe,
 } from './doctor-manifest.js';
+import { textLines, text } from './inert.js';
+import {
+  cloneHead,
+  commandSucceedsHash,
+  staleConsentReason,
+} from './overlay-consent.js';
 import * as registry from './overlays-registry.js';
 import * as voice from './voice.js';
 import {
@@ -39,7 +44,6 @@ import {
   skippedSuffix,
   type SkipEntry,
 } from './gate-result.js';
-
 import type { CheckResult, CheckStatus } from './doctor-types.js';
 
 export { EXIT_ABSTAINED };
@@ -166,9 +170,9 @@ export function unknownAudienceHint(
 }
 
 function renderCheck(r: CheckResult): string {
-  const line = `  ${SYMBOL[r.status]} ${r.label}\n`;
+  const line = `  ${SYMBOL[r.status]} ${text(r.label)}\n`;
   return (r.status === 'fail' || r.status === 'warn') && r.remedy
-    ? `${line}      → ${r.remedy}\n`
+    ? `${line}      → ${textLines(r.remedy)}\n`
     : line;
 }
 
@@ -183,15 +187,19 @@ async function overlayResults(
   if (!load.ok) {
     return { group: { header, results: [load.failure] }, loadedChecks: [] };
   }
-  const granted = registry.consentGranted(
-    entry,
-    commandSucceedsHash(load.checks),
-  );
+  const hash = commandSucceedsHash(load.checks);
+  // #2029: consent covers the commands at a commit. HEAD is read only when
+  // there is approved consent to check it against.
+  const commit =
+    hash !== null && entry.consent === true
+      ? cloneHead(entry.path, deps.git ?? defaultGit).commit
+      : null;
   const checks = filterByAudience(load.checks, audience);
   const ctx = {
     cloneDir: entry.path,
     invocationDir: deps.cwd ?? process.cwd(),
-    consentGranted: granted,
+    consentGranted: registry.consentGranted(entry, hash, commit),
+    consentReason: staleConsentReason(entry, hash, commit),
     timeoutMs: deps.timeoutMs,
     probeUrl: deps.probeUrl,
     runCommand: deps.runCommand,
@@ -394,10 +402,10 @@ export async function runDoctor(
 
   out.write('canary doctor\n');
   if (audienceHint) {
-    out.write(`\n! ${audienceHint}\n`);
+    out.write(`\n! ${text(audienceHint)}\n`);
   }
   for (const group of groups) {
-    out.write(`\n${group.header}\n`);
+    out.write(`\n${text(group.header)}\n`);
     for (const result of group.results) {
       out.write(renderCheck(result));
     }

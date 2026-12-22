@@ -1,0 +1,185 @@
+[
+  {
+    "why": "an undeclared core replacement is refused",
+    "file": {
+      "personas": [
+        {
+          "id": "sdet",
+          "label": "Overlay SDET",
+          "audience": "x",
+          "depth": "terse",
+          "formats": ["bullets"],
+          "reasoning": false
+        }
+      ]
+    },
+    "refused": [{ "kind": "persona", "id": "sdet" }]
+  },
+  {
+    "why": "a core id matches case-insensitively",
+    "file": {
+      "personas": [
+        {
+          "id": "SDET",
+          "label": "Overlay SDET",
+          "audience": "x",
+          "depth": "terse",
+          "formats": ["bullets"],
+          "reasoning": false
+        }
+      ]
+    },
+    "refused": [{ "kind": "persona", "id": "SDET" }]
+  },
+  {
+    "why": "a core id matches after trimming",
+    "file": {
+      "personas": [
+        {
+          "id": "  Manual ",
+          "label": "Overlay manual",
+          "audience": "x",
+          "depth": "guided",
+          "formats": ["rationale"],
+          "reasoning": true
+        }
+      ]
+    },
+    "refused": [{ "kind": "persona", "id": "Manual" }]
+  },
+  {
+    "why": "\"overrides\": true declares the replacement",
+    "file": {
+      "personas": [
+        {
+          "id": "sdet",
+          "overrides": true,
+          "label": "Overlay SDET",
+          "audience": "x",
+          "depth": "terse",
+          "formats": ["bullets"],
+          "reasoning": false
+        }
+      ]
+    },
+    "refused": []
+  },
+  {
+    "why": "only the boolean true declares; the string \"true\" does not",
+    "file": {
+      "personas": [
+        {
+          "id": "junior",
+          "overrides": "true",
+          "label": "Overlay junior",
+          "audience": "x",
+          "depth": "brief",
+          "formats": ["code"],
+          "reasoning": true
+        }
+      ]
+    },
+    "refused": [{ "kind": "persona", "id": "junior" }]
+  },
+  {
+    "why": "a declaration is per id, so it covers a duplicate entry with any casing",
+    "file": {
+      "personas": [
+        {
+          "id": "Manual",
+          "overrides": true,
+          "label": "Overlay manual",
+          "audience": "x",
+          "depth": "guided",
+          "formats": ["rationale"],
+          "reasoning": true
+        },
+        {
+          "id": "manual",
+          "label": "Overlay manual again",
+          "audience": "x",
+          "depth": "guided",
+          "formats": ["rationale"],
+          "reasoning": true
+        }
+      ]
+    },
+    "refused": []
+  },
+  {
+    "why": "a new id needs no declaration",
+    "file": {
+      "personas": [
+        {
+          "id": "lead",
+          "label": "Test lead",
+          "audience": "x",
+          "depth": "brief",
+          "formats": ["bullets"],
+          "reasoning": true
+        }
+      ]
+    },
+    "refused": []
+  },
+  {
+    "why": "an undeclared fallback change is refused",
+    "file": {
+      "fallback": "lead",
+      "personas": [
+        {
+          "id": "lead",
+          "label": "Test lead",
+          "audience": "x",
+          "depth": "brief",
+          "formats": ["bullets"],
+          "reasoning": true
+        }
+      ]
+    },
+    "refused": [{ "kind": "fallback", "id": "lead" }]
+  },
+  {
+    "why": "\"overridesFallback\": true declares the fallback change",
+    "file": {
+      "fallback": "lead",
+      "overridesFallback": true,
+      "personas": [
+        {
+          "id": "lead",
+          "label": "Test lead",
+          "audience": "x",
+          "depth": "brief",
+          "formats": ["bullets"],
+          "reasoning": true
+        }
+      ]
+    },
+    "refused": []
+  },
+  {
+    "why": "naming the core fallback in another case is no change",
+    "file": { "fallback": "JUNIOR", "personas": [] },
+    "refused": []
+  },
+  {
+    "why": "a replacement and a fallback change are each reported",
+    "file": {
+      "fallback": "manual",
+      "personas": [
+        {
+          "id": "junior",
+          "label": "Overlay junior",
+          "audience": "x",
+          "depth": "brief",
+          "formats": ["code"],
+          "reasoning": true
+        }
+      ]
+    },
+    "refused": [
+      { "kind": "persona", "id": "junior" },
+      { "kind": "fallback", "id": "manual" }
+    ]
+  }
+]

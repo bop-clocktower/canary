@@ -374,7 +374,7 @@ describe('escaping end to end (SC9)', () => {
     }
     const md = run(['--repo', dir]).stdout;
     expect(md).not.toMatch(/(^|[^\\])\[a\]/);
-    expect(md).toContain('src/x \\# Owned \\[a\\](evil) red\\|.ts');
+    expect(md).toContain('src/x \\# Owned \\[a\\]\\(evil\\) red\\|.ts');
   });
 
   it('builds no regular expression from input outside escape.mjs', () => {

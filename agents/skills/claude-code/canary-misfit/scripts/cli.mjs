@@ -26,13 +26,13 @@ import {
 import { validateProfile } from './profiles.mjs';
 import { readFlows } from './flows.mjs';
 import { readLedger, assessRun } from './verdict.mjs';
-import {
-  buildArtifact,
-  renderMarkdown,
-  annotations,
-  ABSTAINED_LINE,
-} from './report.mjs';
+import { buildArtifact, renderMarkdown, annotations } from './report.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
+import { plain } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-misfit:';
 
@@ -80,7 +80,12 @@ function loadProfile(profilePath, seedOverride) {
   try {
     raw = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
   } catch (exc) {
-    return { errors: [`cannot read profile ${profilePath}: ${exc.message}`] };
+    // Either message quotes file bytes or a path; keep a fixed reason (#1965).
+    const why =
+      exc instanceof SyntaxError
+        ? jsonErrorReason(exc)
+        : systemErrorReason(exc);
+    return { errors: [`cannot read profile ${profilePath}: ${why}`] };
   }
   const { profile, errors } = validateProfile(raw);
   if (errors.length) return { errors };
@@ -91,7 +96,9 @@ function loadProfile(profilePath, seedOverride) {
 
 /** `--profile` with no `--results`: show what would be injected, and stop. */
 function describeProfile(profile) {
-  console.log(`${PREFIX} profile "${profile.name}", seed ${profile.seed}`);
+  console.log(
+    `${PREFIX} profile "${plain(profile.name)}", seed ${profile.seed}`,
+  );
   for (const fault of profile.faults) {
     const detail =
       fault.kind === 'network'
@@ -99,7 +106,8 @@ function describeProfile(profile) {
           `${fault.envelope.bandwidth_kbps}kbps, loss ${fault.envelope.loss_rate})`
         : `${fault.delay_ms ?? fault.status ?? fault.reason}`;
     console.log(
-      `  ${fault.id}: ${fault.kind} ${detail} on ${fault.match} at rate ${fault.rate}`,
+      `  ${plain(fault.id)}: ${fault.kind} ${plain(detail)} on ` +
+        `${plain(fault.match)} at rate ${fault.rate}`,
     );
   }
   console.log(
@@ -114,7 +122,7 @@ function writeReport(outPath, markdown) {
     fs.writeFileSync(outPath, markdown, 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write report: ${exc.message}`;
+    return `cannot write report: ${systemErrorReason(exc)}`;
   }
 }
 
@@ -132,7 +140,8 @@ function emit(artifact, args) {
   } else if (artifact.abstained) {
     // The JSON consumer gets the artifact's `abstained` flag, but a human
     // tailing the log would otherwise see a clean payload and read it as a pass.
-    console.log(`::warning::${ABSTAINED_LINE}`);
+    // annotations() of an abstained artifact is exactly that one warning.
+    for (const annotation of annotations(artifact)) console.log(annotation);
   }
   return markdown;
 }
@@ -176,7 +185,9 @@ export function main(argv = []) {
 
   const loaded = loadProfile(args.profile, args.seed);
   if (loaded.errors) {
-    for (const message of loaded.errors) console.error(`${PREFIX} ${message}`);
+    // A message can quote a profile value (an id, a kind); flatten it.
+    for (const message of loaded.errors)
+      console.error(`${PREFIX} ${plain(message, 4000)}`);
     return 1;
   }
   if (!args.results) return describeProfile(loaded.profile);

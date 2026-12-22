@@ -5,6 +5,8 @@
 
 import fs from 'node:fs';
 
+import { jsonErrorReason } from '../../../lib/hardening/errors.mjs';
+
 // Ids feed scenario ids `<flow>:<pattern>:i<n>:s<step>`, so ':' is never legal.
 export const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const PLAIN_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -65,8 +67,9 @@ export function readJsonFile(file, label) {
   try {
     return { doc: JSON.parse(fs.readFileSync(file, 'utf8')) };
   } catch (exc) {
-    return {
-      error: `${label} file is not valid JSON: ${file}: ${exc.message}`,
-    };
+    // Node 22's message quotes the failing bytes, ESC included, so the
+    // fixed reason (#1965), minus the prefix this line already says.
+    const why = jsonErrorReason(exc).replace(/^not valid JSON: /, '');
+    return { error: `${label} file is not valid JSON: ${file}: ${why}` };
   }
 }

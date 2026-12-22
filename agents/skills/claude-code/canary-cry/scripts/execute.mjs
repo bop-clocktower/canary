@@ -20,7 +20,12 @@
 //      playwright crashed (+ its last stderr), keeping what completed
 //   6. results.json, findings.json, the verdict text, and the exit code
 
-import { buildFindings, exitCode, renderFindings } from './findings.mjs';
+import {
+  buildFindings,
+  crashLines,
+  exitCode,
+  renderFindings,
+} from './findings.mjs';
 import {
   preflight,
   resolvePlaywright,
@@ -119,7 +124,7 @@ async function execute({ opts, plan, dir, env, pw, now, resume }) {
     maxWall: opts.maxWall ?? null,
   });
   if (out.stop !== 'crashed') return finish(ctx, { out });
-  for (const line of out.crash.stderr) console.error(line);
+  for (const line of crashLines(out.crash.stderr)) console.error(line);
   return finish(ctx, {
     reason: `playwright crashed (exit ${out.crash.code})`,
     out,

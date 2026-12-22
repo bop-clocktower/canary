@@ -6,9 +6,8 @@
  *
  * The internal implementation functions (`analyzeFileImpl`, ...) are exported
  * so unit tests can exercise them without a live MCP client. The thin tool
- * wrappers only JSON-wrap the
- * dict the impl returns; the returned dict SHAPE (field names + values) is the
- * MCP contract and is preserved byte-for-byte with the original contract.
+ * wrappers JSON-wrap the dict the impl returns, whose SHAPE is the MCP
+ * contract; only hidden characters in its strings change (#2044, `mcpResult`).
  *
  * Python->TS nuances:
  *   - **AST-free function extraction.** Python `_extract_file_functions`
@@ -73,6 +72,7 @@ import {
 } from './core/persona.js';
 import { CanaryTestExecutor } from './core/executor.js';
 import { FrameworkRegistry } from './core/framework-registry.js';
+import { mcpResult } from './core/hardening/mcp.js';
 import { HarnessMigrator } from './core/migrator.js';
 import { findTestFiles, PatternMatcher } from './core/pattern-matcher.js';
 import { Scaffolder } from './core/scaffolder.js';
@@ -1028,13 +1028,25 @@ export function migrateImpl(
 // ---------------------------------------------------------------------------
 
 /** A single JSON-text tool result (mirrors FastMCP's dict-return handling). */
-export type ToolResult = { content: { type: 'text'; text: string }[] };
+export type ToolResult = {
+  content: { type: 'text'; text: string }[];
+  isError?: true;
+};
 
-/** Wrap an impl's return dict as a JSON-text MCP tool result. */
-function toToolResult(result: Record<string, unknown>): ToolResult {
-  return {
-    content: [{ type: 'text', text: ensureAscii(JSON.stringify(result)) }],
-  };
+const asText = (dict: Record<string, unknown>): ToolResult['content'] => [
+  { type: 'text', text: ensureAscii(JSON.stringify(mcpResult(dict))) },
+];
+
+/**
+ * An impl's dict as JSON text, every tool through `mcpResult` (#2044). A
+ * throw is caught here too, or the SDK would send its raw message.
+ */
+function toToolResult(run: () => Record<string, unknown>): ToolResult {
+  try {
+    return { content: asText(run()) };
+  } catch (err) {
+    return { content: asText({ error: errStr(err) }), isError: true };
+  }
 }
 
 /**
@@ -1055,7 +1067,7 @@ export const CANARY_TOOL_NAMES = [
 // thin `@mcp.tool()` functions). Exported for direct delegation tests.
 
 export function analyzeFileTool(args: { file_path: string }): ToolResult {
-  return toToolResult(analyzeFileImpl(args.file_path));
+  return toToolResult(() => analyzeFileImpl(args.file_path));
 }
 
 export function writeTestFileTool(args: {
@@ -1063,31 +1075,31 @@ export function writeTestFileTool(args: {
   content: string;
   framework: string;
 }): ToolResult {
-  return toToolResult(
+  return toToolResult(() =>
     writeTestFileImpl(args.file_path, args.content, args.framework),
   );
 }
 
 export function runTestsTool(args: { test_file: string }): ToolResult {
-  return toToolResult(runTestsImpl(args.test_file));
+  return toToolResult(() => runTestsImpl(args.test_file));
 }
 
 export function initSuiteTool(args: {
   framework: string;
   target_dir: string;
 }): ToolResult {
-  return toToolResult(initSuiteImpl(args.framework, args.target_dir));
+  return toToolResult(() => initSuiteImpl(args.framework, args.target_dir));
 }
 
 export function listFrameworksTool(): ToolResult {
-  return toToolResult(listFrameworksImpl());
+  return toToolResult(() => listFrameworksImpl());
 }
 
 export function migrateTool(args: {
   target_dir: string;
   apply: boolean;
 }): ToolResult {
-  return toToolResult(migrateImpl(args.target_dir, args.apply));
+  return toToolResult(() => migrateImpl(args.target_dir, args.apply));
 }
 
 /**

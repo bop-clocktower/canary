@@ -84,9 +84,10 @@ describe('untrusted text in the Markdown pack', () => {
   it('keeps a trailing backslash and a pipe inside one table cell', () => {
     const row = lineWith(render([], 'tail\\|more|end\\'), 'katana (');
     expect(row).toContain('tail');
-    // Five cells: six pipes, and no backslash left to un-escape one of them.
-    expect(row.split('|')).toHaveLength(7);
-    expect(row).not.toContain('\\');
+    // Five cells: six unescaped pipes once every `\x` escape pair is set
+    // aside, so the input's own backslash cannot un-escape a pipe (#1993).
+    expect(row.replace(/\\./g, '').split('|')).toHaveLength(7);
+    expect(row).toContain('tail\\\\\\|more\\|end\\\\');
   });
 
   it('keeps a newline followed by a heading on the row it came from', () => {
@@ -98,9 +99,11 @@ describe('untrusted text in the Markdown pack', () => {
 
   it('renders an HTML tag and an entity as text', () => {
     const md = render([item('<img src=x onerror=alert(1)> &lt;b&gt;', {})]);
-    expect(md).not.toContain('<img');
-    expect(md).not.toContain('&lt;b');
-    expect(lineWith(md, 'onerror')).toContain('&#60;img');
+    expect(md).not.toMatch(/(?<!\\)<img/);
+    // `\&` keeps the entity from decoding: it shows as typed (#1993).
+    expect(md).not.toMatch(/(?<!\\)&lt;b/);
+    expect(md).toContain('\\&lt;b');
+    expect(lineWith(md, 'onerror')).toContain('\\<img');
   });
 
   it('renders Markdown link, image and emphasis syntax as text', () => {
@@ -113,30 +116,28 @@ describe('untrusted text in the Markdown pack', () => {
     expect(md).not.toContain('_c_');
   });
 
-  // #1780: GFM autolinks need no metacharacter, and a viewer decodes entities
-  // before it looks for them, so each trigger is broken with brackets.
+  // #1780: GFM autolinks need no metacharacter, so each trigger is broken
+  // with escaped brackets, the ADR 0051 policy's style (#1993).
   it.each([
     [
       'a scheme URL',
       'see https://evil.example/x',
-      'https&#91;:&#93;//evil.example/x',
+      'https\\[:\\]//evil.example/x',
     ],
-    ['a www host', 'see www.evil.example', 'www&#91;.&#93;evil.example'],
+    ['a www host', 'see www.evil.example', 'www\\[.\\]evil.example'],
     [
       'a WWW host in capitals',
       'see WWW.evil.example',
-      'WWW&#91;.&#93;evil.example',
+      'WWW\\[.\\]evil.example',
     ],
-    ['a bare e-mail address', 'ask a@b.example', 'a&#91;@&#93;b.example'],
-    ['a mailto link', 'mailto:a@b.example', 'mailto:a&#91;@&#93;b.example'],
+    ['a bare e-mail address', 'ask a@b.example', 'a\\[@\\]b.example'],
+    ['a mailto link', 'mailto:a@b.example', 'mailto:a\\[@\\]b.example'],
   ])('defangs %s so no viewer autolinks it', (_name, summary, shown) => {
     const md = render([item(summary, {})]);
     expect(md).toContain(shown);
     expect(md).not.toContain('://');
     expect(md).not.toMatch(/www\.evil/i);
-    expect(md.replaceAll('&#91;@&#93;', '')).not.toContain('@');
-    expect(md).not.toContain('&#64;');
-    expect(md).not.toContain('&#58;//');
+    expect(md.replaceAll('\\[@\\]', '')).not.toContain('@');
   });
 
   it('keeps a backtick in a ledger id or a commit inside its code span', () => {

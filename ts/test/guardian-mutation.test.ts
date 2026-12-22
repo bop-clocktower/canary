@@ -346,7 +346,8 @@ describe('renderMutationReport', () => {
       abstainedReport(`runner incompatible, ${RUNNER_ISSUE}`, NO_EXCLUSIONS),
     );
     expect(text).toContain('Abstained');
-    expect(text).toContain(RUNNER_ISSUE);
+    // #1956: the reason is `md`, so its `#` reads escaped in the raw text.
+    expect(text).toContain(RUNNER_ISSUE.replace('#', '\\#'));
     expect(text).not.toContain('0 survived');
     expect(text).not.toContain('mutants killed');
   });
@@ -865,13 +866,21 @@ describe('renderMutationReport neutralizes autolinks (#1673)', () => {
       '\n',
     )[1]!;
 
-  it('renders the abstain reason as one code span, not raw Markdown', () => {
+  /** The reason as GitHub displays it: `md`'s escapes and defangs undone. */
+  const shownReason = (line: string): string =>
+    /^Abstained \u{2014} (.*)\. This is not a pass\.$/u
+      .exec(line)![1]!
+      .replace(/\\\[([:.@])\\\]/g, '$1')
+      .replace(/\\(.)/g, '$1');
+
+  // #1956: the reason goes through the shared `md`, not a code span: escaped,
+  // with `@user`, `#N` and URLs defanged, and no control character left.
+  it('renders the abstain reason as inert Markdown on one line', () => {
     const line = abstainLine(HOSTILE_ERROR);
-    const span = /^Abstained \u{2014} `([^`]*)`\. This is not a pass\.$/u.exec(
-      line,
-    );
-    expect(span).not.toBeNull();
-    expect(span![1]).toMatch(
+    expect(line).not.toMatch(/(?<!\\\[)@octocat/);
+    expect(line).not.toMatch(/(?<!\\)#9/);
+    expect(line).not.toMatch(/(?<!\\)\]\(/);
+    expect(shownReason(line)).toMatch(
       /^the stryker report at \/tmp\/@octocat\/report\.json could not be read: Unexpected token in JSON see #9 and \[docs\]\(https:\/\/evil\.example\) # not a heading x+/,
     );
     expect(
@@ -880,20 +889,20 @@ describe('renderMutationReport neutralizes autolinks (#1673)', () => {
   });
 
   it('truncates a long abstain reason to 200 characters with an ellipsis', () => {
-    const span = /`([^`]*)`/.exec(abstainLine(HOSTILE_ERROR))![1]!;
-    expect(span).toHaveLength(200);
-    expect(span.endsWith('\u{2026}')).toBe(true);
+    const shown = shownReason(abstainLine(HOSTILE_ERROR));
+    expect(shown).toHaveLength(200);
+    expect(shown.endsWith('\u{2026}')).toBe(true);
   });
 
   it('leaves a short abstain reason whole, with no ellipsis', () => {
     expect(abstainLine('no diff')).toBe(
-      'Abstained \u{2014} `no diff`. This is not a pass.',
+      'Abstained \u{2014} no diff. This is not a pass.',
     );
   });
 
   it('keeps a backtick in the abstain reason inert', () => {
     expect(abstainLine('bad `files` map')).toBe(
-      'Abstained \u{2014} ``bad `files` map``. This is not a pass.',
+      'Abstained \u{2014} bad \\`files\\` map. This is not a pass.',
     );
   });
 });

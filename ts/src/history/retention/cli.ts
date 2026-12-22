@@ -19,6 +19,7 @@ import {
   CliExitError,
   jsonIndent2,
   normalizeUsageExit,
+  text,
 } from '../../cli-common.js';
 import { trimStoreToNewest } from './trim.js';
 
@@ -81,13 +82,13 @@ function trimCmd(opts: TrimOptions, deps: TrimDeps): void {
   }
   if (result.removed === 0) {
     deps.out(
-      `${storePath}: ${result.before} run(s), within the ${opts.keep}-run ` +
+      `${text(storePath)}: ${result.before} run(s), within the ${opts.keep}-run ` +
         `retention ${EM_DASH} nothing removed.`,
     );
     return;
   }
   deps.out(
-    `${storePath}: trimmed ${result.before} run(s) to ${result.after} ` +
+    `${text(storePath)}: trimmed ${result.before} run(s) to ${result.after} ` +
       `${EM_DASH} removed the ${result.removed} oldest.`,
   );
 }

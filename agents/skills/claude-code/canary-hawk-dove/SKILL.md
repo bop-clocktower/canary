@@ -109,8 +109,11 @@ explicit `label` overrides it, and the derived line stays in the ledger.
 - git is run through argv only, with validated revisions.
 - The ledger is only ever appended to. A malformed line is counted and left in
   place.
-- Every printed value is escaped. Controls (bidi included) and ANSI are
-  stripped, Markdown is escaped, autolinks are broken and lengths are clamped.
+- Every printed value is escaped by the shared hardening module
+  (`agents/skills/lib/hardening/text.mjs`, ADR 0051). ANSI and controls are
+  stripped, bidi and every other format character are deleted, Markdown is
+  escaped, autolinks are defanged (`https[:]//`, `www[.]`, `a[@]b`) and lengths
+  are clamped.
 - It is not a gate and never tunes anything. For the guardian's own derived
   precision, see `canary guardian precision`.
 
@@ -120,4 +123,4 @@ explicit `label` overrides it, and the derived line stays in the ledger.
 [ingest](scripts/ingest.mjs) · [derive](scripts/derive.mjs) ·
 [ledger](scripts/ledger.mjs) · [report](scripts/report.mjs) ·
 [files](scripts/files.mjs) · [git](scripts/git.mjs) ·
-[escape](scripts/escape.mjs)
+[hardening](../../lib/hardening/text.mjs)

@@ -145,7 +145,11 @@ describe('a hostile diff path forges no workflow command (#1756)', () => {
       const out = renderFindings([finding], fmt);
       expect(out).not.toMatch(/\r/);
       expectNoForgedCommand(out);
-      expect(out).toContain('\\x0a::error::pwned');
+      // #1956: the sticky puts the path through `plain` (LF -> space); the
+      // terminal shows it with `visible`.
+      expect(out).toContain(
+        fmt === 'text' ? '\\x0a::error::pwned' : 'src/a ::error::pwned',
+      );
     }
   });
 

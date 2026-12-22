@@ -3,32 +3,25 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { errnoCode, gateOutcome } from '../../core/gate-result.js';
+import {
+  md as policyMd,
+  plain as policyPlain,
+} from '../../core/hardening/index.js';
 import type { EvidencePack, Outcome } from './types.js';
 
 const ITEM_CAP = 25;
 
-const ANSI =
-  /\u001B(\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B]*(\u0007|\u001B\\)?|.)/g;
-const SYNTAX = /[&<>\\`*_[\]|!~]/g;
 const COMMIT_URL =
   /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/commit\/[0-9a-f]{40}([0-9a-f]{24})?$/;
 
-/** Source text is untrusted: every source value goes through `plain` (terminal), `md` (Markdown) or `code`. */
+/**
+ * Source text is untrusted: every source value goes through `plain`
+ * (terminal), `md` (Markdown) or `code`. Both are the ADR 0051 policy from
+ * core/hardening (#1993), clamped at 400 code points instead of 200.
+ */
 export const plain = (text: string, max = 400): string =>
-  text
-    .replace(ANSI, '')
-    .replace(
-      /[\u0000-\u001F\u007F-\u009F\u200E\u200F\u2028-\u202E\u2066-\u2069]+/g,
-      ' ',
-    )
-    .slice(0, max);
-/** Autolinks need no metacharacter and survive entities, so each trigger is broken with brackets (#1780). */
-const md = (text: string): string =>
-  plain(text)
-    .replace(/:\/\//g, '[:]//')
-    .replace(/\b(www)\./gi, '$1[.]')
-    .replace(/@/g, '[@]')
-    .replace(SYNTAX, (c) => `&#${c.charCodeAt(0)};`);
+  policyPlain(text, max);
+const md = (text: string): string => policyMd(text, 400);
 const code = (text: string): string => `\`${plain(text).replace(/`/g, "'")}\``;
 
 function table(head: string[], rows: string[][]): string[] {
@@ -100,15 +93,17 @@ export function renderMarkdown(pack: EvidencePack): string {
 function summaryLines(pack: EvidencePack): string[] {
   const lines = pack.controls.map((c) => {
     const n = c.status === 'evidence' ? `evidence: ${c.items}` : 'NO EVIDENCE';
-    return `${c.id}  ${n}`;
+    return `${plain(c.id)}  ${n}`;
   });
   const dark = pack.sources.filter((s) => s.state !== 'read');
   lines.push(
-    ...dark.map((s) => `source ${s.id}: ${s.state} (${plain(s.reason ?? '')})`),
+    ...dark.map(
+      (s) => `source ${plain(s.id)}: ${s.state} (${plain(s.reason ?? '')})`,
+    ),
   );
   if (pack.items.length > 0) return lines;
   const { summaryLine } = gateOutcome({ checked: 0, findings: [] }, 'advisory');
-  const cause = pack.sources.map((s) => `${s.id} ${s.state}`).join(', ');
+  const cause = pack.sources.map((s) => `${plain(s.id)} ${s.state}`).join(', ');
   const step = 'record a run with `canary history record`, or widen --since';
   const why = `No source produced an item in the window (${cause})`;
   return [...lines, `${summaryLine} ${why}. First step: ${step}.`];
@@ -124,9 +119,11 @@ export function writePack(out: string, pack: EvidencePack): Outcome {
   } catch (err) {
     const code = errnoCode(err);
     if (code === null) throw err;
-    const line = `evidence: cannot write the pack to ${out} (${code})`;
-    return { exit: 1, lines: [plain(line, 2000)] };
+    const line = `evidence: cannot write the pack to ${plain(out, 2000)} (${code})`;
+    return { exit: 1, lines: [line] };
   }
-  const lines = [...summaryLines(pack), `Wrote ${json}`, `Wrote ${file}`];
-  return { exit: 0, lines: lines.map((line) => plain(line, 2000)) };
+  // Each value is neutralised where it is interpolated, so canary's own
+  // spacing survives (a whole-line `plain` collapsed it, #1993).
+  const wrote = [json, file].map((p) => `Wrote ${plain(p, 2000)}`);
+  return { exit: 0, lines: [...summaryLines(pack), ...wrote] };
 }

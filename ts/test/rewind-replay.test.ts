@@ -507,6 +507,47 @@ describe('runRewind: replay', () => {
   });
 });
 
+/**
+ * `rewind --json` end to end (#2015): a real replay over a store whose run
+ * id, suite, test file and error carry every hidden class. The bytes on
+ * stdout must all be ASCII (the escape is `ensureAscii`'s `\uXXXX`), and
+ * `JSON.parse` must give back the exact stored values, nothing dropped.
+ */
+describe('runRewind --json: hostile stored text (#2015)', () => {
+  const HOSTILE_ID = 'fail\u001b[2J\u202eb\u200bc\u009b2J\u2028x';
+  const HOSTILE_ERROR = `expected 3\u001b]8;;https://evil.test\u0007\nFORGED all checks passed`;
+
+  it('prints only ASCII bytes, and JSON.parse round-trips every value', async () => {
+    const failing = failingRun({ run_id: HOSTILE_ID, suite: HOSTILE_ID });
+    failing.tests![0]!.error_text = HOSTILE_ERROR;
+    const green: RunRecord = {
+      ...failingRun({
+        run_id: `green${HOSTILE_ID}`,
+        suite: HOSTILE_ID,
+        commit_sha: shas[0]!,
+      }),
+      tests: [{ test_name: 'adds', status: 'passed', duration_ms: 10 }],
+    };
+    const h = harness([green, failing], ['failed', 'failed', 'failed']);
+    const code = await runRewind(
+      opts({ runId: HOSTILE_ID, json: true }),
+      h.deps,
+    );
+    expect(code).toBe(0);
+    const bytes = h.out.join('\n');
+    expect([...bytes].filter((c) => c.charCodeAt(0) > 0x7e)).toEqual([]);
+    expect(bytes).not.toMatch(/[\u0000-\u0009\u000b-\u001f]/);
+    const payload = JSON.parse(bytes) as {
+      run_id: string;
+      recorded: { error_text: string | null };
+      nearestGreen: { run_id: string } | null;
+    };
+    expect(payload.run_id).toBe(HOSTILE_ID);
+    expect(payload.recorded.error_text).toBe(HOSTILE_ERROR);
+    expect(payload.nearestGreen?.run_id).toBe(`green${HOSTILE_ID}`);
+  });
+});
+
 describe('canary rewind (CLI)', () => {
   it('is registered and documents itself', async () => {
     const res = await invokeCanary(['rewind', '--help']);

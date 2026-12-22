@@ -6,7 +6,6 @@
  * the direction has to stay leafward.
  */
 
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -87,7 +86,6 @@ export type ProbeTier =
 /** Tier 2a -- pyproject.toml section markers, then its dependency scan. */
 function probePyproject(root: string): ProbeResult | null {
   const pyproject = join(root, 'pyproject.toml');
-  if (!existsSync(pyproject)) return null;
   const content = readTextOrNull(pyproject);
   if (content === null) return null;
   for (const [marker, framework, shape] of _PYPROJECT_MARKERS) {
@@ -111,7 +109,6 @@ function probeRequirements(root: string): ProbeResult | null {
     'requirements-dev.txt',
   ]) {
     const reqPath = join(root, reqFile);
-    if (!existsSync(reqPath)) continue;
     const content = readTextOrNull(reqPath);
     if (content === null) continue;
     for (const [pattern, framework, shape] of _PYTHON_DEP_PATTERNS) {

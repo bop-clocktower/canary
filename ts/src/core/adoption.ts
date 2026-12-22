@@ -42,6 +42,8 @@ import { join } from 'node:path';
 
 import { CompanyKnowledge } from './company-knowledge.js';
 import { gateOutcome, type SkipEntry } from './gate-result.js';
+import { text } from './hardening/human.js';
+import { mdCode } from './md-code.js';
 import {
   DEPLOY_MANIFEST_NAME,
   type FreshnessReport,
@@ -219,8 +221,10 @@ export class AdoptionReport {
     };
     const lines: string[] = ['# Canary Adoption', ''];
     for (const p of this.pieces) {
-      lines.push(`- ${symbol[p.status]} **${p.label}** ${EMDASH} ${p.detail}`);
-      if (p.remedy) lines.push(`  - fix: ${p.remedy}`);
+      lines.push(
+        `- ${symbol[p.status]} **${p.label}** ${EMDASH} ${text(p.detail)}`,
+      );
+      if (p.remedy) lines.push(`  - fix: ${text(p.remedy)}`);
     }
     lines.push('');
     if (this.unverifiable.length > 0) {
@@ -284,7 +288,9 @@ function shapePiece(input: AdoptionInput): AdoptionPiece {
         id: 'shape',
         label: 'Test shape resolved',
         status: 'present',
-        detail: input.shapes.map((s) => `\`${s}\``).join(', '),
+        // A shape is repository text (`canary_shape`): `mdCode` fences it past
+        // its own backticks, so one cannot close the span (#2035).
+        detail: input.shapes.map((s) => mdCode(s)).join(', '),
       }
     : {
         id: 'shape',
@@ -310,9 +316,9 @@ function shapePiece(input: AdoptionInput): AdoptionPiece {
 function pathPointersPiece(input: AdoptionInput): AdoptionPiece {
   const declared: string[] = [];
   if (input.coverageReportPath)
-    declared.push(`coverage_report_path=\`${input.coverageReportPath}\``);
+    declared.push(`coverage_report_path=${mdCode(input.coverageReportPath)}`);
   if (input.sutControllersPath)
-    declared.push(`sut_controllers_path=\`${input.sutControllersPath}\``);
+    declared.push(`sut_controllers_path=${mdCode(input.sutControllersPath)}`);
   if (declared.length > 0) {
     return {
       id: 'path_pointers',
@@ -343,7 +349,7 @@ function overlayPiece(input: AdoptionInput): AdoptionPiece {
         id: 'overlay',
         label: 'Overlay resolved',
         status: 'present',
-        detail: `\`${input.overlayPath}\``,
+        detail: mdCode(input.overlayPath),
       }
     : {
         id: 'overlay',
@@ -410,7 +416,7 @@ function skillsPiece(input: AdoptionInput): AdoptionPiece {
     status: 'missing',
     detail:
       `${absent.length} of ${freshness.results.length} matching skill(s) ` +
-      `not deployed: ${absent.map((r) => `\`${r.skill_name}\``).join(', ')}`,
+      `not deployed: ${absent.map((r) => mdCode(r.skill_name)).join(', ')}`,
     remedy: 'run `canary migrate --apply` to deploy them',
   };
 }
@@ -488,7 +494,7 @@ function workflowsPiece(input: AdoptionInput): AdoptionPiece {
     label,
     status: 'missing',
     detail: absent
-      .map((w) => `\`${w.workflow}\` (${w.status}) ${EMDASH} ${w.detail}`)
+      .map((w) => `${mdCode(w.workflow)} (${w.status}) ${EMDASH} ${w.detail}`)
       .join('; '),
     remedy: 'run `canary migrate --apply` to install the declared workflow(s)',
   };

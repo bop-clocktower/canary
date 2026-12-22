@@ -73,6 +73,7 @@ import {
   decideBlock,
 } from './agent-tier.js';
 import { deriveReport, renderReport } from './adjudication.js';
+import { configWarning } from './safe-text.js';
 import {
   AdjudicationSource,
   GitHubAdjudicationSource,
@@ -106,6 +107,8 @@ import {
   renderPlaybook,
 } from './hard-gate.js';
 import { CoverageRow, mapImpact } from './impact-mapper.js';
+import { block, text } from '../core/hardening/human.js';
+import { jsonErrorReason, systemErrorReason } from '../core/hardening/index.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
 import { readStdinToEof } from '../util/read-stdin.js';
 import { CliExitError } from '../util/exit-error.js';
@@ -147,7 +150,7 @@ import {
 } from './mutation.js';
 import { MutationEngine, defaultMutationEngine } from './mutation-engine.js';
 import { runMutation } from './mutation-run.js';
-import { withinCommentBudget } from './mutation-text.js';
+import { restoredNotice, withinCommentBudget } from './mutation-text.js';
 import {
   abstainedReport,
   applyMutantSuppressions,
@@ -813,18 +816,18 @@ export function warnIfEmptyCiDiff(
 
 function loadSpec(path: string, deps: GuardianDeps): Record<string, unknown> {
   if (!existsSync(path)) {
-    deps.err(`Spec file not found: ${path}`);
+    deps.err(`Spec file not found: ${text(path)}`);
     throw new CliExitError(2);
   }
-  const text = readFileSync(path, 'utf-8');
+  const source = readFileSync(path, 'utf-8');
   // Python `_load_spec`: `.json` -> json.loads; otherwise yaml.safe_load (with a
   // json.loads fallback only if PyYAML is absent, which it isn't in practice).
   // YAML is a JSON superset, so js-yaml `load` parses .yaml/.yml OpenAPI specs
   // Python accepted. A parse error propagates (Python lets it raise too).
   if (path.endsWith('.json')) {
-    return JSON.parse(text) as Record<string, unknown>;
+    return JSON.parse(source) as Record<string, unknown>;
   }
-  return (loadYaml(text) ?? {}) as Record<string, unknown>;
+  return (loadYaml(source) ?? {}) as Record<string, unknown>;
 }
 
 /**
@@ -864,7 +867,7 @@ function tryPostPrComment(
     deps.out(pc.green('Posted impact summary as PR comment.'));
   } else {
     deps.out(
-      `${pc.yellow('Could not post PR comment:')} ${result.stderr.trim()}`,
+      `${pc.yellow('Could not post PR comment:')} ${text(result.stderr.trim())}`,
     );
   }
 }
@@ -910,7 +913,7 @@ function analyzeCmd(
       opts.emitDiff,
     );
     deps.out(
-      `${pc.green('Wrote api-delta.json')} ${RIGHT_ARROW} ${opts.emitDiff}`,
+      `${pc.green('Wrote api-delta.json')} ${RIGHT_ARROW} ${text(opts.emitDiff)}`,
     );
   }
 
@@ -996,30 +999,31 @@ function validateCoverageCmd(
   opts: ValidateCoverageOptions,
   deps: GuardianDeps,
 ): void {
-  let text: string;
+  let body: string;
   try {
     const st = statSync(path);
     if (st.isDirectory() || st.size > MAX_COVERAGE_BYTES) {
       deps.out(
-        `${pc.red(pc.bold(`${CROSS} cannot read ${path}:`))} not a readable file within the size limit`,
+        `${pc.red(pc.bold(`${CROSS} cannot read ${text(path)}:`))} not a readable file within the size limit`,
       );
       throw new CliExitError(2);
     }
-    text = readFileSync(path, 'utf-8');
+    body = readFileSync(path, 'utf-8');
   } catch (exc) {
     if (exc instanceof CliExitError) throw exc;
-    const msg = exc instanceof Error ? exc.message : String(exc);
-    deps.out(`${pc.red(pc.bold(`${CROSS} cannot read ${path}:`))} ${msg}`);
+    deps.out(
+      `${pc.red(pc.bold(`${CROSS} cannot read ${text(path)}:`))} ${systemErrorReason(exc)}`,
+    );
     throw new CliExitError(2);
   }
 
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(body);
   } catch (exc) {
-    const msg = exc instanceof Error ? exc.message : String(exc);
+    // #2004: the parser's message quotes the file; name its position only.
     deps.out(
-      `${pc.red(pc.bold(`${CROSS} ${path} is not valid JSON:`))} ${msg}`,
+      `${pc.red(pc.bold(`${CROSS} ${text(path)}:`))} ${jsonErrorReason(exc)}`,
     );
     throw new CliExitError(2);
   }
@@ -1057,23 +1061,29 @@ function validateCoverageCmd(
     );
   } else {
     for (const pr of errors) {
-      deps.out(`${pc.red(pc.bold('error'))} ${pr.location}: ${pr.message}`);
+      deps.out(
+        `${pc.red(pc.bold('error'))} ${text(pr.location)}: ${text(pr.message)}`,
+      );
     }
     for (const pr of warnings) {
-      deps.out(`${pc.yellow('warning')} ${pr.location}: ${pr.message}`);
+      deps.out(
+        `${pc.yellow('warning')} ${text(pr.location)}: ${text(pr.message)}`,
+      );
     }
     if (valid && warnings.length === 0) {
       if (outcome.abstained) {
         deps.out(outcome.summaryLine);
         deps.out(
-          `guardian: ${path} carries zero file entries ${EM_DASH} nothing ` +
+          `guardian: ${text(path)} carries zero file entries ${EM_DASH} nothing ` +
             'was validated. Check that the producer wrote a non-empty ' +
             "'files' map.",
         );
       } else {
         deps.out(
           pc.green(
-            pc.bold(`${CHECK} ${path} is a valid coverage-json document.`),
+            pc.bold(
+              `${CHECK} ${text(path)} is a valid coverage-json document.`,
+            ),
           ),
         );
       }
@@ -1116,6 +1126,8 @@ async function hardenGateCmd(
     throw new CliExitError(2);
   }
 
+  // #2000: renderPlaybook flattens repo, branch and check itself, so this
+  // playbook and the one a HardGate exception carries are both inert.
   const playbook = renderPlaybook(repo, opts.branch, opts.check);
 
   // ADR 0025: precision is derived from merged PRs, not stored locally.
@@ -1128,7 +1140,7 @@ async function hardenGateCmd(
 
   if (!opts.apply) {
     deps.out(
-      `${pc.bold('Dry run')} ${EM_DASH} would require the '${opts.check}' check on ${repo}@${opts.branch}.`,
+      `${pc.bold('Dry run')} ${EM_DASH} would require the '${text(opts.check)}' check on ${text(repo)}@${text(opts.branch)}.`,
     );
     deps.out(
       'On --apply this merges into existing protection (or creates minimal ' +
@@ -1164,12 +1176,12 @@ async function hardenGateCmd(
         noun: 'check context(s)',
       });
       deps.out(outcome.summaryLine);
-      deps.out(`${pc.red(pc.bold(`${CROSS} ${exc.reason}`))}\n`);
+      deps.out(`${pc.red(pc.bold(`${CROSS} ${text(exc.reason)}`))}\n`);
       deps.out(exc.playbook);
       throw new CliExitError(outcome.exitCode); // 3, never 1
     }
     if (exc instanceof HardGateBlocked) {
-      deps.out(`${pc.red(pc.bold(`${CROSS} ${exc.reason}`))}\n`);
+      deps.out(`${pc.red(pc.bold(`${CROSS} ${text(exc.reason)}`))}\n`);
       deps.out(exc.playbook);
       throw new CliExitError(1);
     }
@@ -1179,7 +1191,7 @@ async function hardenGateCmd(
   if (plan.already_required) {
     deps.out(
       pc.green(
-        `${CHECK} '${opts.check}' is already required on ${repo}@${opts.branch} ${EM_DASH} nothing to do.`,
+        `${CHECK} '${text(opts.check)}' is already required on ${text(repo)}@${text(opts.branch)} ${EM_DASH} nothing to do.`,
       ),
     );
   } else {
@@ -1188,7 +1200,9 @@ async function hardenGateCmd(
       : 'required';
     deps.out(
       pc.green(
-        pc.bold(`${CHECK} ${verb} '${opts.check}' on ${repo}@${opts.branch}.`),
+        pc.bold(
+          `${CHECK} ${verb} '${text(opts.check)}' on ${text(repo)}@${text(opts.branch)}.`,
+        ),
       ),
     );
   }
@@ -1238,8 +1252,8 @@ async function precisionCmd(
   const report = deriveReport(evidence, scanned);
   deps.out(
     opts.json
-      ? JSON.stringify({ since, ...report }, null, 2)
-      : `${renderReport(report)}\nwindow: merged since ${since}`,
+      ? ensureAscii(JSON.stringify({ since, ...report }, null, 2))
+      : `${block(renderReport(report))}\nwindow: merged since ${text(since)}`,
   );
 }
 
@@ -1364,10 +1378,10 @@ function announceUnverifiedCode(
   say: (line: string) => void,
   deps: GuardianDeps,
 ): void {
-  const { line, notice } = unverifiedCodeAnnouncement(paths);
+  const { line, notice, summary } = unverifiedCodeAnnouncement(paths);
   say(line);
   say(notice);
-  appendStepSummary(deps.env, line);
+  appendStepSummary(deps.env, summary);
 }
 
 /**
@@ -1556,7 +1570,9 @@ function mappedStrykerReport(
   } catch (error) {
     return abstainedReport(
       `the stryker report at ${path} could not be read: ` +
-        `${(error as Error).message}`,
+        (error instanceof SyntaxError
+          ? jsonErrorReason(error)
+          : systemErrorReason(error)),
       excluded,
     );
   }
@@ -1703,7 +1719,10 @@ function savedMutationReport(path: string): MutationReport {
     parsed = JSON.parse(readFileSync(path, 'utf-8'));
   } catch (error) {
     return abstainedReport(
-      `the mutation report at ${path} could not be read: ${(error as Error).message}`,
+      `the mutation report at ${path} could not be read: ` +
+        (error instanceof SyntaxError
+          ? jsonErrorReason(error)
+          : systemErrorReason(error)),
       [],
     );
   }
@@ -1752,11 +1771,7 @@ async function runOnDiff(
     deps.mutationEngine,
   );
   if (result.restored.length > 0) {
-    deps.err(
-      degradationAnnotation(
-        `guardian mutation: Stryker left ${result.restored.map((p) => `ts/${p}`).join(', ')} mutated; restored the pre-run contents`,
-      ),
-    );
+    deps.err(degradationAnnotation(restoredNotice(result.restored)));
   }
   if (result.kind === 'abstained') return abstainedReport(result.reason, []);
   try {
@@ -1844,7 +1859,7 @@ async function mutationCmd(
   deps.out(
     opts.json
       ? ensureAscii(JSON.stringify(report, null, 2))
-      : renderMutationReport(report),
+      : block(renderMutationReport(report)),
   );
   if (opts.postComment) await postMutationComment(report, deps);
   throw new CliExitError(mutationExitCode(report));
@@ -1877,8 +1892,8 @@ function gateOverride(
   const normalized = raw.trim().toLowerCase();
   if (normalized === 'soft' || normalized === 'hard') return normalized;
   deps.err(
-    `WARNING: guardian --gate must be 'soft' or 'hard', got "${raw}"; ` +
-      `using the configured gate (${configGate})`,
+    `WARNING: guardian --gate must be 'soft' or 'hard', got "${text(raw)}"; ` +
+      `using the configured gate (${text(configGate)})`,
   );
   return configGate;
 }
@@ -1890,7 +1905,7 @@ async function prCheckCmd(
   const [config, warning] = loadGuardianConfig(opts.config);
   if (warning !== null) {
     // SC-8: surface the malformed-config warning loudly, never silently.
-    deps.err(`WARNING: ${warning}`);
+    deps.err(`WARNING: ${configWarning(warning)}`);
   }
 
   // OT-5: while pr.enabled == false, `--post-comment` skips the PR surface
@@ -2104,13 +2119,15 @@ async function prCheckCmd(
       provenance,
     });
     if (res.action === 'emitted') {
-      deps.out(`guardian: wrote analysis record ${RIGHT_ARROW} ${res.path}`);
+      deps.out(
+        `guardian: wrote analysis record ${RIGHT_ARROW} ${text(res.path)}`,
+      );
     } else {
       // LOUD fallback: `::warning::` + step-summary + stderr, then the Phase-2
       // sticky comment so findings stay visible (SC-10 fallback).
       deps.out(degradationAnnotation(res.notice!));
       appendStepSummary(deps.env, res.notice!);
-      deps.err(res.notice!);
+      deps.err(text(res.notice!));
       await postStickyComment(findings, resolution, deps, gateMeta);
       commentPosted = true;
     }
@@ -2208,7 +2225,7 @@ function authorPlanOutcome(
   });
   if (outcome.abstained) {
     deps.err(
-      `${outcome.summaryLine} guardian author-plan scoped zero coverage ` +
+      `${text(outcome.summaryLine)} guardian author-plan scoped zero coverage ` +
         'gaps, so "nothing to author" here means nothing was EXAMINED, not ' +
         'that everything is covered. Confirm the diff is non-empty and that ' +
         'skipGlobs is not filtering every path.',
@@ -2220,7 +2237,7 @@ function authorPlanOutcome(
 function authorPlanCmd(opts: AuthorPlanOptions, deps: GuardianDeps): void {
   const [config, warning] = loadGuardianConfig(opts.config);
   if (warning !== null) {
-    deps.err(`WARNING: ${warning}`);
+    deps.err(`WARNING: ${configWarning(warning)}`);
   }
 
   const diffText = readDiff(opts.diff ?? null, deps);
@@ -2291,7 +2308,7 @@ function markAuthoredCmd(opts: MarkAuthoredOptions, deps: GuardianDeps): void {
   const body = header + opts.path.map((p) => `${p}\n`).join('');
   writeFileSync(sentinel, body, 'utf-8');
   deps.out(
-    `guardian: recorded ${opts.path.length} authored path(s) ${RIGHT_ARROW} ${sentinel}`,
+    `guardian: recorded ${opts.path.length} authored path(s) ${RIGHT_ARROW} ${text(sentinel)}`,
   );
 }
 

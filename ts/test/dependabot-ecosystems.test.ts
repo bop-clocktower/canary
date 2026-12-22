@@ -25,7 +25,8 @@
  *    a matching `npm` entry. A lockfile is the tell that a directory has
  *    resolved dependencies worth updating — `.harness/hooks/package.json`
  *    declares none and has none, so it is correctly out of scope. This is what
- *    the missing `npm` entries violated.
+ *    the missing `npm` entries violated. The same holds for pip (#1977): a
+ *    tracked `requirements*.txt` outside test fixtures needs a `pip` entry.
  *
  * Offline: parses the config with js-yaml and asks git for its index.
  */
@@ -59,7 +60,13 @@ interface DependabotConfig {
  * silently, which is the whole point.
  */
 const MANIFESTS: Record<string, string[]> = {
-  pip: ['requirements.txt', 'pyproject.toml', 'setup.py', 'Pipfile'],
+  pip: [
+    'requirements.txt',
+    'requirements-dev.txt',
+    'pyproject.toml',
+    'setup.py',
+    'Pipfile',
+  ],
   npm: ['package.json'],
   'github-actions': ['.github/workflows'],
 };
@@ -107,6 +114,23 @@ function npmProjectDirs(): string[] {
   );
 }
 
+/**
+ * Directories with a tracked `requirements*.txt`, which Dependabot's pip
+ * updater reads (#1977). Test fixtures are excluded: they are inputs to the
+ * framework probes, not dependencies anything installs.
+ */
+function pipProjectDirs(): string[] {
+  return [
+    ...new Set(
+      TRACKED.filter(
+        (f) =>
+          /(?:^|\/)requirements[^/]*\.txt$/.test(f) &&
+          !/(?:^|\/)(?:test|tests|fixtures)\//.test(f),
+      ).map((f) => f.slice(0, f.lastIndexOf('/') + 1)),
+    ),
+  ];
+}
+
 describe('dependabot ecosystems match the repo (#752)', () => {
   it('parses as a v2 config with at least one update entry', () => {
     const parsed = config();
@@ -141,6 +165,22 @@ describe('dependabot ecosystems match the repo (#752)', () => {
         .map((p) => asPrefix(p.directory)),
     );
     const uncovered = npmProjectDirs().filter((d) => !covered.has(d));
+    expect(uncovered).toEqual([]);
+  });
+
+  it('enumerates a non-empty set of pip requirements directories', () => {
+    expect(pipProjectDirs().length).toBeGreaterThan(0);
+  });
+
+  // #1977: requirements-dev.txt arrived with #1239 and had no entry, so its
+  // pytest pin had nothing to bump it.
+  it('covers every pip requirements directory with a pip entry', () => {
+    const covered = new Set(
+      declaredPairs()
+        .filter((p) => p.ecosystem === 'pip')
+        .map((p) => asPrefix(p.directory)),
+    );
+    const uncovered = pipProjectDirs().filter((d) => !covered.has(d));
     expect(uncovered).toEqual([]);
   });
 

@@ -43,6 +43,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { isMain } from './lib/is-main.mjs';
+import { annotation, plain } from './lib/workflow-command.mjs';
 
 /** New violations listed before the remainder is summarised. */
 const NEW_DETAIL_CAP = 25;
@@ -183,8 +184,8 @@ function archVerdictFor(fields, shape) {
 }
 
 function describeViolation(v) {
-  const where = v?.file ? `${v.file} — ` : '';
-  return `  ${where}${v?.detail ?? JSON.stringify(v)}`;
+  const where = v?.file ? `${plain(v.file)} — ` : '';
+  return `  ${where}${plain(v?.detail ?? JSON.stringify(v))}`;
 }
 
 // #689 trap 1. This line used to read `module-size 26965 -> 28178`, and the
@@ -199,11 +200,11 @@ function describeViolation(v) {
 // out loud what the number is not.
 function describeRegression(r) {
   if (r?.metric === undefined)
-    return `  metric regression: ${JSON.stringify(r)}`;
-  const from = r.from ?? '?';
-  const to = r.to ?? '?';
+    return `  metric regression: ${plain(JSON.stringify(r))}`;
+  const from = plain(r.from ?? '?');
+  const to = plain(r.to ?? '?');
   return (
-    `  metric regression: ${r.metric} is ${to} now, against ${from} recorded in ${BASELINE_PATH}.` +
+    `  metric regression: ${plain(r.metric)} is ${to} now, against ${from} recorded in ${BASELINE_PATH}.` +
     ` That pair is NOT this change's delta — the left operand is the baseline, which every allowance` +
     ` merged since it was last refreshed already sits above. Measure your own contribution against the` +
     ` merge base before believing the gap.`
@@ -331,18 +332,34 @@ export function archVerdictLines(v) {
 export function archAnnotations(v) {
   if (v.verdict === 'regression') {
     return [
-      `::error title=harness arch::${v.newCount} new architecture violation(s) introduced by this change — fix the code, do not refresh the baseline`,
+      annotation(
+        'error',
+        { title: 'harness arch' },
+        `${v.newCount} new architecture violation(s) introduced by this change — fix the code, do not refresh the baseline`,
+      ),
     ];
   }
   if (v.verdict === 'baseline') {
     return [
-      `::warning title=harness arch::baseline trip — 0 new violations, ${v.totalViolations} pre-existing; record a per-PR allowance in ${ALLOWANCE_DIR} (the refresh-baseline label is the rarer maintainer escalation, not the default)`,
+      annotation(
+        'warning',
+        { title: 'harness arch' },
+        `baseline trip — 0 new violations, ${v.totalViolations} pre-existing; record a per-PR allowance in ${ALLOWANCE_DIR} (the refresh-baseline label is the rarer maintainer escalation, not the default)`,
+      ),
     ];
   }
   return [];
 }
 
 const EXIT_BY_VERDICT = { clean: 0, baseline: 0, regression: 1, unknown: 3 };
+
+function abstain(reason) {
+  console.log(
+    annotation('error', { title: 'Arch verdict unavailable' }, reason),
+  );
+  console.error(`ABSTAINED: ${plain(reason)}`);
+  process.exit(3);
+}
 
 function main() {
   const path = process.argv[2] ?? 'arch-report.json';
@@ -351,18 +368,9 @@ function main() {
     process.exit(2);
   }
   const loaded = loadArchReport(path);
-  if (!loaded.ok) {
-    console.log(`::error title=Arch verdict unavailable::${loaded.reason}`);
-    console.error(`ABSTAINED: ${loaded.reason}`);
-    process.exit(3);
-  }
+  if (!loaded.ok) abstain(loaded.reason);
   const verdict = classifyArchReport(loaded.report);
-  if (verdict.verdict === 'unknown') {
-    const reason = `${path}: ${verdict.reason}`;
-    console.log(`::error title=Arch verdict unavailable::${reason}`);
-    console.error(`ABSTAINED: ${reason}`);
-    process.exit(3);
-  }
+  if (verdict.verdict === 'unknown') abstain(`${path}: ${verdict.reason}`);
   for (const line of archVerdictLines(verdict)) console.log(line);
   for (const line of archAnnotations(verdict)) console.log(line);
   process.exit(EXIT_BY_VERDICT[verdict.verdict]);

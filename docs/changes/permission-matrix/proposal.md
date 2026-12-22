@@ -70,7 +70,10 @@ are relative, so the consuming Playwright config sets `use.baseURL`.
   pure parse, expand and render. No I/O.
 - [`ts/src/permission-matrix-cli.ts`](../../../ts/src/permission-matrix-cli.ts):
   the `canary permission-matrix` command. Reads the model, writes the suite, and
-  exits 3 on undeclared cells.
+  exits 3 on undeclared cells. A model that expands to zero cells (for example
+  `endpoints: {}`) also exits 3, and writes no suite (#1937). A model it cannot
+  read, parse or validate exits 2 (usage) with one stderr line and writes no
+  suite (#2054).
 
 ## Phase 2: existence-oracle probe
 
@@ -108,4 +111,7 @@ probed, because a caller who may read the record may also know it exists.
 - A 3-role × 2-endpoint × 2-tenant model expands to 24 cells, cross-tenant cells
   denied under `own-tenant`.
 - A missing cell or an unknown value is reported by name and exits 3.
+- A model with zero cells exits 3 and writes no suite (#1937).
+- An invalid, missing or unparseable model exits 2, never 1, with no stack trace
+  and no suite written (#2054).
 - The generated file is valid Playwright and names each cell in its title.

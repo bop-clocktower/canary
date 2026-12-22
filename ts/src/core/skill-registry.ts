@@ -37,6 +37,7 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { coreOverrideRefusal, shadowsBundled } from './core-override.js';
 import { registryPrecedence } from './overlays.js';
 
 // ---------------------------------------------------------------------------
@@ -126,6 +127,15 @@ export class SkillInfo {
   deploy_to: string[];
   // Runtime tools the skill needs (#336), e.g. ["python3>=3.10", "node>=20"].
   requires: string[];
+  // `overrides:` frontmatter (#1972): the bundled name this layered copy
+  // declares it replaces. Only meaningful when it equals `name`.
+  overrides: string | null;
+  // Set by discovery: this copy won over a bundled skill of the same name
+  // and declared it, so `skills run` prints a notice and `list` marks it.
+  overridesBundled: boolean;
+  // Set by discovery on a layered skill when the bundled tier was missing or
+  // empty: the core-override check abstained for it (#1972).
+  coreCheckAbstained: boolean;
   // Validation error captured at discovery time; when set the skill is still
   // listed but `canary skills run` refuses to invoke it.
   error: string | null;
@@ -139,6 +149,7 @@ export class SkillInfo {
     entry?: string | null;
     deploy_to?: string[];
     requires?: string[];
+    overrides?: string | null;
     error?: string | null;
   }) {
     this.name = init.name;
@@ -149,6 +160,9 @@ export class SkillInfo {
     this.entry = init.entry ?? null;
     this.deploy_to = init.deploy_to ?? [];
     this.requires = init.requires ?? [];
+    this.overrides = init.overrides ?? null;
+    this.overridesBundled = false;
+    this.coreCheckAbstained = false;
     this.error = init.error ?? null;
   }
 
@@ -184,6 +198,7 @@ export class SkillRegistry {
     for (const info of this.bundledHarnessSkills()) {
       if (!skills.has(info.name)) skills.set(info.name, info); // setdefault: first-wins among same-named nested skills
     }
+    const bundledNames = namesOrNull(skills.keys());
 
     for (const info of this.overlaySkills()) {
       skills.set(info.name, info); // overlay wins over bundled
@@ -200,7 +215,7 @@ export class SkillRegistry {
       }
     }
 
-    return [...skills.values()].sort((a, b) =>
+    return withCorePolicy([...skills.values()], bundledNames).sort((a, b) =>
       codePointCompare(a.name, b.name),
     );
   }
@@ -246,6 +261,24 @@ export class SkillRegistry {
         exists: localDirs.some((d) => existsSync(d)),
       },
     ];
+  }
+
+  /**
+   * Names of the bundled skills: the set a layered copy must not shadow
+   * silently. Null when the tier is missing or empty -- an abstention, which
+   * callers must not read as "nothing shadows core".
+   */
+  bundledNames(): Set<string> | null {
+    return namesOrNull(this.bundledHarnessSkills().map((s) => s.name));
+  }
+
+  /**
+   * The core-override refusal (#1972) bound to this registry's bundled tier,
+   * for callers that judge skills outside {@link discover} (`migrate`).
+   */
+  coreOverrideRefuser(): (info: SkillInfo) => string | null {
+    const bundled = this.bundledNames();
+    return (info) => coreOverrideRefusal(info, bundled);
   }
 
   /** Return the SkillInfo for `name` honoring precedence, or null. */
@@ -424,6 +457,7 @@ export class SkillRegistry {
       entry: SkillRegistry.scalar(fm['entry']),
       deploy_to: SkillRegistry.parseDeployTo(fm),
       requires: SkillRegistry.parseStrList(fm, 'requires'),
+      overrides: SkillRegistry.scalar(fm['overrides']),
       error: SkillRegistry.discoveryError(fm, errors),
     });
   }
@@ -613,6 +647,39 @@ export class SkillRegistry {
     }
     return quoteLines.join(' ');
   }
+}
+
+/**
+ * The core-override policy (#1972) applied to one discovery winner. An
+ * undeclared shadow gets the refusal as its error (an earlier error, e.g. a
+ * parse failure, is kept); a declared one is flagged for the run notice.
+ */
+function applyCorePolicy(
+  info: SkillInfo,
+  bundledNames: Set<string> | null,
+): void {
+  if (bundledNames === null) {
+    info.coreCheckAbstained = info.source !== 'bundled';
+    return;
+  }
+  if (!shadowsBundled(info, bundledNames)) return;
+  const refusal = coreOverrideRefusal(info, bundledNames);
+  if (refusal === null) info.overridesBundled = true;
+  else info.error ??= refusal;
+}
+
+/** The bundled names, or null for a missing/empty tier (an abstention). */
+function namesOrNull(names: Iterable<string>): Set<string> | null {
+  const set = new Set(names);
+  return set.size > 0 ? set : null;
+}
+
+function withCorePolicy(
+  skills: SkillInfo[],
+  bundledNames: Set<string> | null,
+): SkillInfo[] {
+  for (const info of skills) applyCorePolicy(info, bundledNames);
+  return skills;
 }
 
 /**

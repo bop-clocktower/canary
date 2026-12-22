@@ -9,13 +9,13 @@
  * a single failing {@link CheckResult} so `doctor` can report it and carry on.
  */
 
-import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import type { CheckResult } from './doctor-types.js';
+import { commandProblem, manifestIdProblem, text } from './inert.js';
 
 const CHECK_TYPES = [
   'file-exists',
@@ -57,22 +57,6 @@ export function manifestPath(cloneDir: string): string {
   return path.join(cloneDir, '.canary', 'doctor.json');
 }
 
-/**
- * Stable fingerprint of a manifest's `command-succeeds` checks — the (id,
- * command) pairs, sorted by id. Returns null when there are no such checks
- * (nothing to gate). Consent is re-requested when this value changes.
- */
-export function commandSucceedsHash(checks: ManifestCheck[]): string | null {
-  const cmds = checks
-    .filter((c) => c.type === 'command-succeeds')
-    .map((c) => ({ id: c.id, command: c.command ?? [] }))
-    .sort((a, b) => a.id.localeCompare(b.id));
-  if (cmds.length === 0) {
-    return null;
-  }
-  return createHash('sha256').update(JSON.stringify(cmds)).digest('hex');
-}
-
 /** True when `v` is a non-empty array of strings. */
 function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((a) => typeof a === 'string');
@@ -92,13 +76,7 @@ function validateTypeField(
   if (type === 'url-reachable' && typeof c.url !== 'string') {
     return `check "${c.id}" (url-reachable) is missing a string "url"`;
   }
-  if (
-    type === 'command-succeeds' &&
-    !(isStringArray(c.command) && c.command.length > 0)
-  ) {
-    return `check "${c.id}" (command-succeeds) needs a non-empty string[] "command"`;
-  }
-  return null;
+  return type === 'command-succeeds' ? commandProblem(c.id, c.command) : null;
 }
 
 /** The audience tags on a raw check: `audience:` (canonical) or `persona:` (legacy). */
@@ -106,14 +84,8 @@ function rawAudience(c: Record<string, unknown>): unknown {
   return c.audience !== undefined ? c.audience : c.persona;
 }
 
-/** Validate the id/type/remedy/audience fields common to every check type. */
-function validateCommonFields(
-  c: Record<string, unknown>,
-  index: number,
-): string | null {
-  if (typeof c.id !== 'string' || c.id === '') {
-    return `check[${index}] is missing a string "id"`;
-  }
+/** Validate the type/remedy/audience fields (run after the id is known good). */
+function validateCommonFields(c: Record<string, unknown>): string | null {
   if (
     typeof c.type !== 'string' ||
     !CHECK_TYPES.includes(c.type as CheckType)
@@ -136,7 +108,7 @@ function validateCheck(raw: unknown, index: number): ManifestCheck | string {
     return `check[${index}] is not an object`;
   }
   const c = raw as Record<string, unknown>;
-  const commonError = validateCommonFields(c, index);
+  const commonError = manifestIdProblem(c.id, index) ?? validateCommonFields(c);
   if (commonError) {
     return commonError;
   }
@@ -164,8 +136,8 @@ function manifestFailure(cloneDir: string, detail: string): ManifestLoad {
     failure: {
       id: `manifest:${file}`,
       status: 'fail',
-      label: `doctor.json is invalid (${file})`,
-      remedy: detail,
+      label: text(`doctor.json is invalid (${file})`),
+      remedy: text(detail),
     },
   };
 }
@@ -278,6 +250,8 @@ export interface RunContext {
   invocationDir?: string;
   /** Whether this overlay's `command-succeeds` checks may execute. */
   consentGranted: boolean;
+  /** Why approved consent lapsed (#2029: the commit moved), when it did. */
+  consentReason?: string | null;
   timeoutMs?: number;
   probeUrl?: UrlProbe;
   runCommand?: CommandRunner;
@@ -336,10 +310,15 @@ const defaultRunCommand: CommandRunner = (
 };
 
 function pass(check: ManifestCheck, label: string): CheckResult {
-  return { id: check.id, status: 'pass', label };
+  return { id: check.id, status: 'pass', label: text(label) };
 }
 function fail(check: ManifestCheck, label: string): CheckResult {
-  return { id: check.id, status: 'fail', label, remedy: check.remedy };
+  return {
+    id: check.id,
+    status: 'fail',
+    label: text(label),
+    remedy: text(check.remedy),
+  };
 }
 
 function runFileExists(check: ManifestCheck, cloneDir: string): CheckResult {
@@ -365,7 +344,7 @@ function skipped(check: ManifestCheck, reason: string): CheckResult {
   return {
     id: check.id,
     status: 'skip',
-    label: `${check.id}: skipped (${reason})`,
+    label: text(`${check.id}: skipped (${reason})`),
   };
 }
 
@@ -380,7 +359,8 @@ function runCommandSucceeds(
       // #505: name the overlay's source, and say the re-add is safe. The bare
       // "re-run 'canary overlay add'" read as "reinstall it", which is the
       // one thing a user with a working overlay will not risk.
-      "command checks need consent — re-run 'canary overlay add <source>' " +
+      (ctx.consentReason ? `${ctx.consentReason}; ` : '') +
+        "command checks need consent — re-run 'canary overlay add <source>' " +
         '(safe on an installed overlay: it re-asks consent, never re-clones)',
     );
   }

@@ -23,7 +23,12 @@
  *   - `gate-result.ts` — the abstention doctrine helper (#508 D2);
  *   - `test-shapes.ts` — the shape vocabulary `overlay lint` validates
  *     `deploy_to` against, so the lint can never again fall behind the shapes
- *     the classifier and probes emit (#1206).
+ *     the classifier and probes emit (#1206);
+ *   - `hardening/text.ts` and `hardening/visible.ts` — the ADR 0051 character
+ *     policy (#1963), so overlay text and ingest annotations are made inert by
+ *     the exact bytes the engine and the skills use. They land under
+ *     `src/reporters/` because the `npm-reporter` layer may import nothing
+ *     outside it, while `npm-cli` may import the reporter layer.
  *
  * Usage:
  *   node scripts/sync-gate-result.mjs            # write the copies
@@ -34,7 +39,13 @@
  * and exits 0.
  */
 
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,10 +71,16 @@ function insideRepo() {
 }
 
 /** Each mirrored module: its engine source of truth and generated CJS copy. */
-export const MIRRORS = ['gate-result.ts', 'test-shapes.ts'].map((file) => ({
+export const MIRRORS = [
+  ['gate-result.ts', ''],
+  ['test-shapes.ts', ''],
+  ['hardening/text.ts', 'reporters'],
+  ['hardening/visible.ts', 'reporters'],
+].map(([file, under]) => ({
   file,
   source: join(engineCore, file),
-  target: join(npmRoot, 'src', file),
+  target: join(npmRoot, 'src', under, file),
+  shown: ['npm/src', under, file].filter(Boolean).join('/'),
 }));
 
 const banner = (file) => `// GENERATED FILE — DO NOT EDIT.
@@ -80,7 +97,7 @@ export function render(source, file) {
 }
 
 /** Sync (or, with `check`, verify) one mirror. Returns an exit code. */
-function syncOne({ file, source: sourcePath, target }, check) {
+function syncOne({ file, source: sourcePath, target, shown }, check) {
   let source;
   try {
     source = readFileSync(sourcePath, 'utf-8');
@@ -92,13 +109,13 @@ function syncOne({ file, source: sourcePath, target }, check) {
     if (insideRepo()) {
       process.stderr.write(
         `sync-gate-result: ABSTAINED — cannot read ${sourcePath}, so ` +
-          `npm/src/${file} was not checked.\n` +
+          `${shown} was not checked.\n` +
           '  Restore the engine source (or update MIRRORS if it moved).\n',
       );
       return EXIT_ABSTAINED;
     }
     process.stdout.write(
-      `sync-gate-result: skipped npm/src/${file} — no engine source ` +
+      `sync-gate-result: skipped ${shown} — no engine source ` +
         'outside a canary checkout.\n',
     );
     return 0;
@@ -114,7 +131,7 @@ function syncOne({ file, source: sourcePath, target }, check) {
     }
     if (actual === expected) return 0;
     process.stderr.write(
-      `sync-gate-result: npm/src/${file} has drifted from ` +
+      `sync-gate-result: ${shown} has drifted from ` +
         `ts/src/core/${file}.\n` +
         '  A mirrored engine module must have one source of truth ' +
         '(#508 D2, #1206).\n' +
@@ -124,6 +141,7 @@ function syncOne({ file, source: sourcePath, target }, check) {
     return 1;
   }
 
+  mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, expected, 'utf-8');
   process.stdout.write(`sync-gate-result: wrote ${target}\n`);
   return 0;

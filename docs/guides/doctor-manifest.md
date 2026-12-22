@@ -55,12 +55,12 @@ simply contributes no tier-2 checks).
 
 ## Common fields (every check)
 
-| Field      | Required | Description                                                                                                                                                                                                                                             |
-| ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | yes      | Non-empty string. Stable identifier shown on the check line.                                                                                                                                                                                            |
-| `type`     | yes      | One of `file-exists`, `url-reachable`, `command-succeeds`.                                                                                                                                                                                              |
-| `remedy`   | yes      | Non-empty string. Shown indented under the line when the check fails.                                                                                                                                                                                   |
-| `audience` | no       | Array of free-form strings (canary check-grouping tags — **not** harness personas). A check with no `audience` runs for every audience; otherwise it runs only when `--audience <tag>` matches one of them (case-insensitive). Legacy alias: `persona`. |
+| Field      | Required | Description                                                                                                                                                                                                                                                                                                      |
+| ---------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | yes      | Non-empty string. Stable identifier shown on the check line. ASCII letters, digits, `.`, `_` and `-`, with `:` between parts (`^[a-z0-9][a-z0-9._-]*(:[a-z0-9._-]+)*$`, any case). Must not start with `engine:`, `overlay:` or `manifest:`: those are canary's own row ids. Either way the manifest is refused. |
+| `type`     | yes      | One of `file-exists`, `url-reachable`, `command-succeeds`.                                                                                                                                                                                                                                                       |
+| `remedy`   | yes      | Non-empty string. Shown indented under the line when the check fails.                                                                                                                                                                                                                                            |
+| `audience` | no       | Array of free-form strings (canary check-grouping tags — **not** harness personas). A check with no `audience` runs for every audience; otherwise it runs only when `--audience <tag>` matches one of them (case-insensitive). Legacy alias: `persona`.                                                          |
 
 ---
 
@@ -89,6 +89,13 @@ simply contributes no tier-2 checks).
 > overlay ships (e.g. `["npm", "run", "smoke"]`), not with `&&`, pipes, or
 > globs.
 >
+> **Printable text only.** No element may hold a control character (TAB, CR, LF,
+> ESC and the rest of C0/C1), a format character such as a bidi override, or a
+> line or paragraph separator. canary refuses such a manifest as invalid, so
+> `canary doctor` runs none of its checks, because those characters can make the
+> consent list show a different command from the one that runs (#1963). A script
+> the overlay ships can contain anything; its argv cannot.
+>
 > **Reaching the consuming repo.** The command runs with cwd = the overlay
 > clone, so a relative path resolves inside the clone — not the repo where
 > `canary doctor` was invoked. To validate a consuming-repo artifact (e.g. a
@@ -105,8 +112,11 @@ simply contributes no tier-2 checks).
 repository, so it executes **only with recorded consent**:
 
 - On `canary overlay add`, if the manifest declares any `command-succeeds`
-  checks, the command list is printed and you must confirm. The decision is
-  stored in `overlays.json` alongside a fingerprint of the command set.
+  checks, the command list is printed and you must confirm. Each check id and
+  each argv element is shown quoted, as in `- "smoke": "npm" "run" "smoke"`, so
+  one element holding a space cannot pass for two. A manifest canary refuses is
+  named instead, and nothing is asked. The decision is stored in `overlays.json`
+  alongside a fingerprint of the command set.
 - Without consent, those checks are reported as **skipped**, not failed — every
   other check type still runs.
 - If a later `canary overlay update` changes the `command-succeeds` set, the

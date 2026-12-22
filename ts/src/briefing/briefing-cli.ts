@@ -15,7 +15,7 @@
 import { resolve } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError } from '../cli-common.js';
+import { CliExitError, text } from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import {
   type DiffResolutionDeps,
@@ -171,7 +171,7 @@ function measureCoverage(
 }
 
 function abstain(reason: string, deps: MainDeps): never {
-  deps.out(`Abstained: ${reason}; no charter written.`);
+  deps.out(`Abstained: ${text(reason)}; no charter written.`);
   throw new CliExitError(EXIT_ABSTAINED);
 }
 
@@ -224,7 +224,7 @@ function resolveBriefingDiff(
 async function runBriefing(opts: BriefingOpts, deps: MainDeps): Promise<void> {
   const root = resolve(opts.root ?? deps.cwd());
   const [config, warning] = loadGuardianConfig(opts.config);
-  if (warning !== null) deps.err(`WARNING: ${warning}`);
+  if (warning !== null) deps.err(`WARNING: ${text(warning)}`);
 
   const resolver = diffDeps(deps);
   const diff = resolveBriefingDiff(opts, resolver, deps);

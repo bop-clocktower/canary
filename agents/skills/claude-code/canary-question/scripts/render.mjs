@@ -4,7 +4,12 @@
 // guarded by the SC9 test: no verdict language anywhere in the output, the
 // banner included -- there is no carve-out.
 
+import { codeSpan, md } from '../../../lib/hardening/output.mjs';
 import { THIN_OBSERVATIONS } from './brief.mjs';
+
+// The test name, run ids, commits and every evidence row are history-store
+// text, which a pull request's suite writes (#1965): each goes through `md`,
+// and a signal name sits in a fence-safe code span.
 
 export const BANNER = 'Evidence brief — hypotheses and evidence, no call made';
 
@@ -14,7 +19,8 @@ const LABELS = {
   environment: 'Environment or infrastructure',
 };
 
-const bullet = (r) => `- \`${r.signal}\` (${r.source}): ${r.detail}`;
+const bullet = (r) =>
+  `- ${codeSpan(r.signal)} (${md(r.source)}): ${md(r.detail, 400)}`;
 const bullets = (rows) =>
   rows.length ? rows.map(bullet) : ['- none recorded'];
 
@@ -24,7 +30,7 @@ function denominatorLine({ observations, failures, runs_in_store }) {
 
 function headerLines(brief) {
   const lines = [
-    `# canary-question: ${brief.test}`,
+    `# canary-question: ${md(brief.test, 400)}`,
     '',
     `> **${BANNER}.** Each hypothesis lists what the stored evidence says for and against it, in a fixed order. Advisory only.`,
     '',
@@ -37,17 +43,17 @@ function headerLines(brief) {
     );
   }
   if (brief.abstained) {
-    lines.push('', `> **ABSTAINED:** ${brief.abstained.reason}.`);
+    lines.push('', `> **ABSTAINED:** ${md(brief.abstained.reason, 400)}.`);
   }
   return lines;
 }
 
 function targetLines({ target }) {
   if (!target.run_id) return [];
-  const pass = target.last_pass_commit_sha ?? 'none recorded';
+  const pass = md(target.last_pass_commit_sha ?? 'none recorded');
   return [
     '',
-    `**Target failure:** run ${target.run_id} at ${target.commit_sha ?? 'an unrecorded commit'} (${target.timestamp ?? 'no timestamp'}), status ${target.status}; last pass: ${pass}`,
+    `**Target failure:** run ${md(target.run_id)} at ${md(target.commit_sha ?? 'an unrecorded commit')} (${md(target.timestamp ?? 'no timestamp')}), status ${md(target.status)}; last pass: ${pass}`,
   ];
 }
 
@@ -81,7 +87,7 @@ function emptyNotChecked(brief) {
 function notCheckedLines(brief) {
   const rows = brief.not_checked;
   const body = rows.length
-    ? rows.map((n) => `- ${n.source}: ${n.reason}`)
+    ? rows.map((n) => `- ${md(n.source)}: ${md(n.reason, 400)}`)
     : [emptyNotChecked(brief)];
   return ['', '## Not checked', '', ...body];
 }
@@ -91,7 +97,7 @@ function disambiguateLines({ disambiguate }) {
     '',
     '## What would disambiguate',
     '',
-    ...disambiguate.map((s, i) => `${i + 1}. ${s}`),
+    ...disambiguate.map((s, i) => `${i + 1}. ${md(s, 400)}`),
   ];
 }
 

@@ -40,6 +40,21 @@ on:
       - 'agents/skills/lib/site-kit/**'
       - 'agents/skills/claude-code/canary-barda/**'
       - 'agents/skills/vitest.config.ts'
+      # The suite's own dependencies (#1978), derived and pinned by
+      # ts/test/workflow-path-coverage.test.ts: what canary-barda's CLI imports,
+      # the fixture the case-review test feeds it, the npm ci manifest and
+      # lockfile, setup-node's .nvmrc, and the retry wrapper and its import.
+      - 'agents/skills/lib/contracts/**'
+      - 'agents/skills/lib/hardening/**'
+      - 'agents/skills/lib/is-main.mjs'
+      - 'agents/skills/lib/parse-args.mjs'
+      - 'agents/skills/test/fixtures/contracts/site.optional-fields.valid.json'
+      - 'agents/skills/package.json'
+      - 'agents/skills/package-lock.json'
+      - '.nvmrc'
+      - 'scripts/retry-fetch.mjs'
+      - 'scripts/lib/is-main.mjs'
+      - 'scripts/lib/workflow-command.mjs'
       # Self-test: a path-filtered workflow must list its own file (#549).
       - '.github/workflows/browser-e2e.yml'
   push:
@@ -53,15 +68,30 @@ on:
       - 'agents/skills/lib/site-kit/**'
       - 'agents/skills/claude-code/canary-barda/**'
       - 'agents/skills/vitest.config.ts'
+      - 'agents/skills/lib/contracts/**'
+      - 'agents/skills/lib/hardening/**'
+      - 'agents/skills/lib/is-main.mjs'
+      - 'agents/skills/lib/parse-args.mjs'
+      - 'agents/skills/test/fixtures/contracts/site.optional-fields.valid.json'
+      - 'agents/skills/package.json'
+      - 'agents/skills/package-lock.json'
+      - '.nvmrc'
+      - 'scripts/retry-fetch.mjs'
+      - 'scripts/lib/is-main.mjs'
+      - 'scripts/lib/workflow-command.mjs'
       - '.github/workflows/browser-e2e.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# #2024: a new push to a PR cancels that PR's superseded run. Keyed per PR; a
+# push to `main` or a workflow_dispatch has no PR number, so it falls back to
+# its own SHA and never cancels. Pinned by ts/test/workflow-run-cost.test.ts.
 concurrency:
-  group: browser-e2e-${{ github.ref }}
-  cancel-in-progress: true
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Exact pin, never a range: the browser build is part of what is tested.

@@ -15,6 +15,15 @@ permissions:
 env:
   HARNESS_CLI: '@harness-engineering/cli@14'
 
+# #1979: a new push to a PR cancels that PR's superseded run. Keyed per PR;
+# any other event falls back to its own SHA and never cancels, so a push to
+# `main` is never cancelled and never waits on another commit. Pinned by
+# ts/test/workflow-run-cost.test.ts.
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -408,6 +417,8 @@ jobs:
           # Node 22+ required: @supabase/supabase-js's realtime client needs a
           # native global WebSocket (absent in Node 20).
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
       # Python + pytest are installed on purpose, the same as the Skills (JS)
       # job below: `ts/test/order-pytest-conftest.test.ts` (#1030) EXECUTES the
       # conftest snippet documented in docs/guides/order.md against a real
@@ -470,6 +481,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
 
       - name: Install npm package deps
         working-directory: npm
@@ -491,6 +504,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            ts/package-lock.json
+            agents/skills/package-lock.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'

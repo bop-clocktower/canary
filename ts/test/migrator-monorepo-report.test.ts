@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { MARKDOWN_VIEW } from '../src/core/md-code.js';
 
 import { HarnessMigrator, MigrationReport } from '../src/core/migrator.js';
 
@@ -150,24 +151,24 @@ describe('monorepo detection reports what it walked (#504 part 1)', () => {
   it('names every package suite it found, with the scanned denominator', () =>
     withTmp((root) => {
       monorepo(root);
-      const md = report(root).to_markdown();
+      const md = report(root).to_markdown(MARKDOWN_VIEW);
 
       expect(md).toContain('## Workspace');
       expect(md).toContain(
         'pnpm workspace — 3 packages scanned, 2 carrying a test config.',
       );
       expect(md).toContain(
-        '`apps/web-e2e/` — playwright / e2e_ui (`playwright.config.ts`)',
+        '`apps/web-e2e/` — `playwright` / `e2e_ui` (`playwright.config.ts`)',
       );
       expect(md).toContain(
-        '`apps/web/` — vitest / frontend_unit (`vitest.config.ts`)',
+        '`apps/web/` — `vitest` / `frontend_unit` (`vitest.config.ts`)',
       );
     }));
 
   it('explains an unresolved framework by the disagreement, not by silence', () =>
     withTmp((root) => {
       monorepo(root);
-      const md = report(root).to_markdown();
+      const md = report(root).to_markdown(MARKDOWN_VIEW);
 
       // The old text claimed nothing matched, of a run that matched twice.
       expect(md).not.toContain(
@@ -177,24 +178,24 @@ describe('monorepo detection reports what it walked (#504 part 1)', () => {
       expect(md).toContain(
         "this workspace's packages declare 2 different framework/shape " +
           'combinations across 2 packages ' +
-          '(vitest/frontend_unit, playwright/e2e_ui)',
+          '(`vitest/frontend_unit`, `playwright/e2e_ui`)',
       );
       // The route that needs no override at all is offered by name.
       expect(md).toContain(
         'Or re-run `canary migrate` from inside a package — ' +
-          '`apps/web/` (vitest), `apps/web-e2e/` (playwright).',
+          '`apps/web/` (`vitest`), `apps/web-e2e/` (`playwright`).',
       );
     }));
 
   it('does not claim a monorepo with no canary config is already migrated', () =>
     withTmp((root) => {
       monorepo(root);
-      const md = report(root).to_markdown();
+      const md = report(root).to_markdown(MARKDOWN_VIEW);
 
       expect(md).not.toContain('project already has all Canary config files');
       expect(md).toContain(
         "_Nothing — this workspace's packages declare more than one " +
-          'framework: `apps/web/` (vitest), `apps/web-e2e/` (playwright). ' +
+          'framework: `apps/web/` (`vitest`), `apps/web-e2e/` (`playwright`). ' +
           'Re-run `canary migrate` from inside a package, or pass ' +
           '`--framework <name>` to pick one._',
       );
@@ -210,7 +211,7 @@ describe('monorepo detection reports what it walked (#504 part 1)', () => {
       expect(r.shape).toBe('e2e_ui');
       expect(r.detection_source).toBe('workspace (1 package)');
       expect(r.manual_followups).toEqual([]);
-      expect(r.to_markdown()).toContain(
+      expect(r.to_markdown(MARKDOWN_VIEW)).toContain(
         'pnpm workspace — 2 packages scanned, 1 carrying a test config.',
       );
     }));
@@ -228,8 +229,8 @@ describe('--framework override on a monorepo (#504 parts 2 and 3)', () => {
       expect(r.shape).toBe('e2e_ui');
       expect(r.shapes).toContain('e2e_ui');
       expect(r.detection_source).toBe('CLI override');
-      const md = r.to_markdown();
-      expect(md).toContain('**Shape:** e2e_ui');
+      const md = r.to_markdown(MARKDOWN_VIEW);
+      expect(md).toContain('**Shape:** `e2e_ui`');
       expect(md).toContain(
         '**Confidence:** high — explicit `--framework` flag',
       );
@@ -258,7 +259,7 @@ describe('--framework override on a monorepo (#504 parts 2 and 3)', () => {
       expect(r.existing_suites.map((s) => [s.dir, s.config])).toEqual([
         ['apps/web-e2e', 'playwright.config.ts'],
       ]);
-      const md = r.to_markdown();
+      const md = r.to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('## Existing Suites Found');
       expect(md).toContain(
         '`apps/web-e2e/` — `playwright.config.ts` (1 test file)',
@@ -295,7 +296,7 @@ describe('dry-run status copy (#504 part 4)', () => {
       const r = report(root, 'playwright');
 
       expect(r.would_create.length).toBeGreaterThan(0);
-      const md = r.to_markdown();
+      const md = r.to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('## Status');
       expect(md).not.toContain('Migration complete');
       expect(md).toMatch(/Dry run — would migrate \d+ item\(s\)/);
@@ -307,7 +308,7 @@ describe('dry-run status copy (#504 part 4)', () => {
       const r = report(root, 'playwright');
 
       expect(r.would_migrate_count).toBe(0);
-      const md = r.to_markdown();
+      const md = r.to_markdown(MARKDOWN_VIEW);
       expect(md).not.toContain('Migration complete');
       expect(md).toContain('would migrate zero item(s)');
       expect(md).toContain('already exists in `apps/web-e2e/`');
@@ -334,7 +335,7 @@ describe('JS package evidence beside a workspace (#1205)', () => {
         scripts: { build: 'tsc -p .' },
         dependencies: { lodash: '*' },
       });
-      const md = report(root).to_markdown();
+      const md = report(root).to_markdown(MARKDOWN_VIEW);
 
       expect(md).toContain(`Reason: ${NOTHING_MATCHED}.`);
     }));
@@ -380,7 +381,7 @@ describe('JS package evidence beside a workspace (#1205)', () => {
       const r = report(root);
 
       expect(r.detection_source).toBe('workspace (mixed)');
-      expect(r.to_markdown()).toContain(
+      expect(r.to_markdown(MARKDOWN_VIEW)).toContain(
         "this workspace's packages declare 2 different framework/shape",
       );
     }));
@@ -402,7 +403,7 @@ describe('JS package evidence beside a workspace (#1205)', () => {
       const r = report(root);
 
       expect(r.detection_source).toBe('workspace (mixed)');
-      expect(r.to_markdown()).toContain(
+      expect(r.to_markdown(MARKDOWN_VIEW)).toContain(
         "this workspace's packages declare 2 different framework/shape",
       );
     }));
@@ -440,7 +441,7 @@ describe('nested test configs (#1212)', () => {
       monorepo(root, { vitestPackage: false });
       rmSync(join(root, 'apps', 'web-e2e', 'playwright.config.ts'));
       writeJson(join(root, 'apps', 'web-e2e', 'package.json'), { name: 'e' });
-      const md = report(root).to_markdown();
+      const md = report(root).to_markdown(MARKDOWN_VIEW);
 
       expect(md).toContain('Reason: no root-level config file, ');
       expect(md).not.toContain('directories below it');
@@ -471,10 +472,10 @@ describe('nested test configs (#1212)', () => {
       const r = report(root);
 
       expect(r.detection_source).toMatch(/^nested configs \(mixed: /);
-      expect(r.to_markdown()).toContain(
+      expect(r.to_markdown(MARKDOWN_VIEW)).toContain(
         'Reason: the test configs below the root declare different ' +
-          'frameworks (e2e/wdio.conf.ts (wdio/mobile), ' +
-          'web/vitest.config.ts (vitest/frontend_unit)), so no single ' +
+          'frameworks (`e2e/wdio.conf.ts (wdio/mobile), ' +
+          'web/vitest.config.ts (vitest/frontend_unit)`), so no single ' +
           'framework applies at the root.',
       );
     }));

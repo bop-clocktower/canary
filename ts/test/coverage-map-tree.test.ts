@@ -1,0 +1,126 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { listTreeFiles } from '../src/coverage-map/inputs/tree.js';
+
+let dir = '';
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function write(files: Record<string, string>): string {
+  dir = mkdtempSync(join(tmpdir(), 'cm-tree-'));
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), body);
+  }
+  return dir;
+}
+
+function gitInit(root: string): void {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+  );
+  execFileSync('git', ['init', '-q'], { cwd: root, env });
+}
+
+describe('listTreeFiles (wildcat D6)', () => {
+  it('honours .gitignore in a git checkout and skips build and vendored dirs', () => {
+    const root = write({
+      '.gitignore': 'ignored/\n',
+      'apps/web/next.config.mjs': '',
+      'ignored/next.config.mjs': '',
+      'node_modules/x/next.config.js': '',
+      'vendor/y/next.config.js': '',
+      'console/admin/package.json': '{}',
+    });
+    gitInit(root);
+    const tree = listTreeFiles(root);
+    expect(tree.gitignore).toBe(true);
+    expect(tree.files).toEqual([
+      '.gitignore',
+      'apps/web/next.config.mjs',
+      'console/admin/package.json',
+    ]);
+  });
+
+  it('keeps tracked files in a directory named like build output (I3)', () => {
+    const root = write({
+      'packages/build/package.json': '{"main":"i.js"}',
+      'services/out/serverless.yml': '',
+      'dist/stray.js': '',
+    });
+    gitInit(root);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['add', 'packages', 'services'], { cwd: root, env });
+    expect(listTreeFiles(root).files).toEqual([
+      'packages/build/package.json',
+      'services/out/serverless.yml',
+    ]);
+  });
+
+  it('skips tracked dependency dirs, counting them by name (N1)', () => {
+    const root = write({
+      'package.json': '{"main":"i.js"}',
+      'node_modules/semver/package.json': '{"bin":{"semver":"b.js"}}',
+      'node_modules/lodash/package.json': '{"main":"l.js"}',
+      'apps/go/vendor/x/go.mod': '',
+      'third_party/y/BUILD': '',
+      'web/bower_components/z/bower.json': '{}',
+      'packages/build/package.json': '{"main":"i.js"}',
+    });
+    gitInit(root);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['add', '-f', '.'], { cwd: root, env });
+    const tree = listTreeFiles(root);
+    expect(tree.files).toEqual(['package.json', 'packages/build/package.json']);
+    expect(tree.skippedTracked).toEqual([
+      { dir: 'bower_components', files: 1 },
+      { dir: 'node_modules', files: 2 },
+      { dir: 'third_party', files: 1 },
+      { dir: 'vendor', files: 1 },
+    ]);
+  });
+
+  it('reports no skipped tracked files when none sit in a dependency dir', () => {
+    const root = write({ 'a/next.config.mjs': '', 'node_modules/x/i.js': '' });
+    gitInit(root);
+    expect(listTreeFiles(root).skippedTracked).toEqual([]);
+  });
+
+  it('falls back to a walk and says .gitignore was not applied', () => {
+    const root = write({
+      '.gitignore': 'ignored/\n',
+      'apps/web/next.config.mjs': '',
+      'ignored/next.config.mjs': '',
+      'dist/next.config.js': '',
+    });
+    const tree = listTreeFiles(root, () => ({ status: 128, stdout: '' }));
+    expect(tree.gitignore).toBe(false);
+    expect(tree.files).toEqual([
+      '.gitignore',
+      'apps/web/next.config.mjs',
+      'ignored/next.config.mjs',
+    ]);
+  });
+
+  it('ignores a GIT_DIR inherited from a hook', () => {
+    const root = write({ 'a/next.config.mjs': '' });
+    gitInit(root);
+    const saved = process.env.GIT_DIR;
+    process.env.GIT_DIR = join(tmpdir(), 'cm-not-a-repo');
+    try {
+      expect(listTreeFiles(root).files).toEqual(['a/next.config.mjs']);
+    } finally {
+      if (saved === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = saved;
+    }
+  });
+});

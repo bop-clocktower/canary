@@ -13,6 +13,16 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf-8');
 }
 
+// ruff missing or unspawnable: the hook stays advisory (exit 0) but says so,
+// or a lint that never ran is indistinguishable from a clean one (#1946).
+// Only the error code is printed, never raw spawn output.
+function skippedLine(error) {
+  const code = error.code ?? 'unknown error';
+  return code === 'ENOENT'
+    ? '[quality-gate] ruff not found: Python lint skipped\n'
+    : `[quality-gate] ruff could not run (${code}): Python lint skipped\n`;
+}
+
 async function main() {
   // Dedup: harness's quality-warner.js (via format-check.js) also runs ruff —
   // but only when it detects a standalone .ruff.toml/ruff.toml. When both that
@@ -39,29 +49,37 @@ async function main() {
   }
 
   try {
-    const filePath = data?.tool_input?.file_path ?? '';
-    if (typeof filePath !== 'string' || !filePath) process.exit(0);
-    if (!filePath.endsWith('.py')) process.exit(0);
-    if (!existsSync(filePath) || !statSync(filePath).isFile()) process.exit(0);
-
-    const result = spawnSync('ruff', ['check', filePath], {
-      encoding: 'utf-8',
-      timeout: 30_000,
-    });
-    // ruff not installed (ENOENT) or any spawn error → stay silent, exit 0.
-    if (result.error) process.exit(0);
-
-    if (result.status !== 0) {
-      process.stderr.write(
-        `[quality-gate] ruff found issues:\n${(result.stdout ?? '').slice(0, 500)}\n`,
-      );
-    } else {
-      process.stderr.write('[quality-gate] ruff check passed\n');
-    }
+    const filePath = pythonFileFrom(data);
+    if (filePath === null) process.exit(0);
+    process.stderr.write(ruffReport(filePath));
     process.exit(0);
   } catch {
     process.exit(0);
   }
+}
+
+/** The edited file's path when it is an existing `.py` file, else null. */
+function pythonFileFrom(data) {
+  const filePath = data?.tool_input?.file_path ?? '';
+  if (typeof filePath !== 'string' || !filePath.endsWith('.py')) return null;
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) return null;
+  return filePath;
+}
+
+/**
+ * Run ruff on one file and return the line(s) to print. A ruff that could not
+ * run says so (#1946), so a skipped lint never reads like a clean one.
+ */
+function ruffReport(filePath) {
+  const result = spawnSync('ruff', ['check', filePath], {
+    encoding: 'utf-8',
+    timeout: 30_000,
+  });
+  if (result.error) return skippedLine(result.error);
+  if (result.status !== 0) {
+    return `[quality-gate] ruff found issues:\n${(result.stdout ?? '').slice(0, 500)}\n`;
+  }
+  return '[quality-gate] ruff check passed\n';
 }
 
 main();

@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { MANAGED_LABEL, planBackfill } from './lib/type-label-infer.mjs';
+import { plain } from './lib/workflow-command.mjs';
 
 function fail(code, msg) {
   process.stderr.write(`backfill-type-labels: ${msg}\n`);
@@ -81,7 +82,9 @@ if (opts.json) {
       `${plan.length} lack a type label.`,
   );
   for (const p of plan) {
-    console.log(`  #${p.number}  +${p.label}  (${p.reason})  ${p.title}`);
+    console.log(
+      `  #${p.number}  +${p.label}  (${p.reason})  ${plain(p.title)}`,
+    );
   }
 }
 

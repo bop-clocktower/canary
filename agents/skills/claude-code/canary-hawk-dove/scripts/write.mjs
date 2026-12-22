@@ -8,13 +8,13 @@
 //           no finding id -- a gate cannot have an id for what it never saw
 //
 // Each returns `{code}` or `{usage}` (the CLI formats usage errors). Every
-// value printed goes through escape.mjs. Validation is a table of checks per
+// value printed goes through lib/hardening/text.mjs. Validation is a table of checks per
 // command, so no command function branches on its options itself.
 
 import { appendRecords, loadLedger } from './ledger.mjs';
 import { readRun } from './ingest.mjs';
 import { deriveLabels } from './derive.mjs';
-import { clean } from './escape.mjs';
+import { plain } from '../../../lib/hardening/text.mjs';
 
 const PREFIX = 'canary-hawk-dove:';
 const EXIT_WRITE = 1;
@@ -30,7 +30,7 @@ const MAX_EVIDENCE = 300;
 const MAX_NOTE = 500;
 
 const fail = (msg, code = EXIT_REJECTED) => {
-  console.error(`${PREFIX} ${clean(msg, 400)}`);
+  console.error(`${PREFIX} ${plain(msg, 400)}`);
   return { code };
 };
 
@@ -106,7 +106,7 @@ function open(opts) {
 function commit(opts, led, records, done) {
   const err = appendRecords(opts.repo, opts.ledger, records, led.endsClean);
   if (err) return fail(`ledger ${err}`, EXIT_WRITE);
-  console.log(clean(done, 400));
+  console.log(plain(done, 400));
   return { code: 0 };
 }
 
@@ -128,7 +128,7 @@ function runRecord(state, parsed, meta) {
     pr: meta.pr ?? null,
     at: meta.at,
     by: meta.by ?? null,
-    source: clean(parsed.source, 300),
+    source: plain(parsed.source, 300),
     findings: parsed.findings.map(({ id, suppressed, reason }) => ({
       id,
       suppressed,
@@ -174,8 +174,8 @@ function labelRecord(opts, at, finding, gate, outcome) {
     outcome,
     by: opts.by,
     at,
-    evidence: clean(opts.evidence, MAX_EVIDENCE),
-    note: opts.note ? clean(opts.note, MAX_NOTE) : null,
+    evidence: plain(opts.evidence, MAX_EVIDENCE),
+    note: opts.note ? plain(opts.note, MAX_NOTE) : null,
   };
 }
 

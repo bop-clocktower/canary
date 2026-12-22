@@ -97,7 +97,7 @@ describe('evidence by source', () => {
   it('prints the time, summary, link kind, id and commit of an item', () => {
     const [line] = itemLines(render([runItem(1)]));
     expect(line).toBe(
-      '- 2026-02-01T00:01:00.000Z: run r1 (api): 3 passed, 0 failed, 0 flaky of 3 ' +
+      '- 2026-02-01T00:01:00.000Z: run r1 \\(api\\): 3 passed, 0 failed, 0 flaky of 3 ' +
         `(run \`r1\`, commit \`${'a'.repeat(40)}\`)`,
     );
   });
@@ -115,7 +115,7 @@ describe('evidence by source', () => {
       summary: 'skipped a | b\n## Forged heading',
     };
     const md = render([hostile]);
-    expect(md).toContain('skipped a &#124; b ## Forged heading');
+    expect(md).toContain('skipped a \\| b \\#\\# Forged heading');
     expect(md.split('\n')).not.toContain('## Forged heading');
   });
 });

@@ -6,6 +6,8 @@
  * test suite.
  */
 
+import { extractPromptLanguages } from './prompt-languages.js';
+import { matchesAny, matchesUnnegated } from './prompt-negation.js';
 import type { TestShape } from './test-shapes.js';
 
 // HTTP verb + slash-prefixed path: "GET /users", "POST /items/{id}".
@@ -165,6 +167,8 @@ export interface ClassificationResult {
   intent: string;
   test_type: string;
   confidence: number;
+  /** Why a hedged pick is hedged; absent on a confident one (#2058). */
+  reason?: string;
 }
 
 /** The lowercase framework name explicitly named in the prompt, if any. */
@@ -173,91 +177,120 @@ export function extractFrameworkHint(prompt: string): string | null {
   return m ? m[1]!.toLowerCase() : null;
 }
 
-function result(testType: TestShape, confidence: number): ClassificationResult {
-  return { intent: 'generate_tests', test_type: testType, confidence };
+function result(
+  testType: TestShape,
+  confidence: number,
+  reason?: string,
+): ClassificationResult {
+  const r = { intent: 'generate_tests', test_type: testType, confidence };
+  return reason === undefined ? r : { ...r, reason };
 }
 
-// Words that turn a following phrase into an exclusion ("no snapshot test").
-// Deliberately a short, closed list of the forms that actually appear in test
-// prompts — this is a guard against one substring-matching failure mode, not
-// general negation parsing.
-const NEGATION_CUES: ReadonlySet<string> = new Set([
-  'no',
-  'not',
-  'without',
-  'avoid',
-  'never',
-  "don't",
-  'dont',
-]);
+// Global (for matchAll), so never call .test() on these: lastIndex is shared.
+// "fuzzy" is not "fuzz".
+const FUZZ_RE = /\bfuzz(ing|ers?|ed)?\b/g;
+const SMOKE_RE = /\bsmoke(-?test(s|ing)?)?\b/g;
+// What a smoke test is OF decides its type (#2058). Word-bounded, so "ui" does
+// not fire inside "build" nor "rest" inside "interest".
+const UI_SUBJECT_RE =
+  /\b(ui|browser|pages?|frontend|website|web ?app|site|screens?|login|checkout|e2e)\b/g;
+const HTTP_SUBJECT_RE =
+  /\b(apis?|endpoints?|https?|rest|graphql|grpc|(micro)?services?|servers?|backend|health ?checks?|requests?)\b/g;
 
-// How many words before a match may carry the negation. Three covers
-// "never use a snapshot test" without reaching back into an unrelated clause.
-const NEGATION_WINDOW = 3;
+const FUZZ_REASON =
+  'fuzz prompt: no fuzz framework is registered, so this routes to ' +
+  'property-based testing (fast-check, Hypothesis)';
+const SMOKE_REASON =
+  'smoke test names no subject: guessed a browser smoke test; name an ' +
+  'HTTP service or a UI for a confident pick';
 
-/**
- * Is the occurrence at `index` preceded by a negation cue?
- *
- * Only the current clause is considered — a cue on the far side of sentence
- * punctuation ("No. We decided to add a snapshot test") does not negate.
- */
-function isNegatedAt(haystack: string, index: number): boolean {
-  const clause =
-    haystack
-      .slice(0, index)
-      .split(/[.!?;\n]/)
-      .pop() ?? '';
-  const words = clause.match(/[a-z']+/g) ?? [];
-  return words.slice(-NEGATION_WINDOW).some((word) => NEGATION_CUES.has(word));
-}
+const namesHttp = (prompt: string, lower: string): boolean =>
+  HTTP_VERB_RE.test(prompt) || matchesUnnegated(lower, HTTP_SUBJECT_RE);
 
-/** True when `needle` occurs in `haystack` at least once un-negated. */
-function includesUnnegated(haystack: string, needle: string): boolean {
-  for (
-    let i = haystack.indexOf(needle);
-    i !== -1;
-    i = haystack.indexOf(needle, i + 1)
-  ) {
-    if (!isNegatedAt(haystack, i)) return true;
-  }
-  return false;
-}
+const FRONTEND_KEYWORDS = ['component', 'react', 'frontend'];
 
-function matchesAny(haystack: string, needles: readonly string[]): boolean {
-  return needles.some((n) => includesUnnegated(haystack, n));
-}
+// "unit test" names a LEVEL; it outranks subject words like "api" (#1952).
+const UNIT_KEYWORDS = ['unit test', 'unit-test', 'unittest'];
 
-const PERFORMANCE_KEYWORDS = ['performance', 'load test', 'stress test'];
+// Hints that are their language's unit runner but whose hint type is not a unit
+// shape: "pytest unit tests" is unit, not api. vitest already maps to a unit.
+// With no HTTP words at all ("write pytest tests") they are unit too (#2058).
+const UNIT_CAPABLE_HINTS: ReadonlySet<string> = new Set(['pytest']);
 
-// [keywords, testType, confidence] — the generic fallbacks checked after the
-// framework-hint and HTTP-signal rules; first match wins.
+// [keywords, testType, confidence]: fallbacks after the hint and HTTP rules.
 const TRAILING_RULES: ReadonlyArray<
   readonly [readonly string[], TestShape, number]
 > = [
   [['api', 'endpoint', 'request'], 'api', 0.85],
-  [['component', 'react', 'frontend'], 'frontend_unit', 0.9],
+  [FRONTEND_KEYWORDS, 'frontend_unit', 0.9],
   [['login', 'checkout', 'user flow'], 'e2e_ui', 0.8],
+  [['e2e', 'end to end', 'end-to-end', 'browser'], 'e2e_ui', 0.8],
+];
+
+// A rule answers or passes (null); RULES is ordered, first match wins (#1952).
+type Rule = (prompt: string, lower: string) => ClassificationResult | null;
+
+const keywordRule =
+  (words: readonly string[], type: TestShape, confidence: number): Rule =>
+  (_, lower) =>
+    matchesAny(lower, words) ? result(type, confidence) : null;
+
+const isUnit = (lower: string): boolean => matchesAny(lower, UNIT_KEYWORDS);
+
+const unitLevelHint = (name: string, prompt: string, lower: string): boolean =>
+  UNIT_CAPABLE_HINTS.has(name) && (isUnit(lower) || !namesHttp(prompt, lower));
+
+const hintRule: Rule = (prompt, lower) => {
+  const name = extractFrameworkHint(prompt);
+  if (name === null) return null;
+  if (unitLevelHint(name, prompt, lower)) return result('unit', 0.95);
+  return result(HINT_TYPE.get(name)!, 0.95);
+};
+
+const unitRule: Rule = (_, lower) => {
+  if (!isUnit(lower)) return null;
+  const frontend = matchesAny(lower, FRONTEND_KEYWORDS);
+  return result(frontend ? 'frontend_unit' : 'unit', 0.9);
+};
+
+// The registry has no fuzz category but has `property`, the nearest match; the
+// language filter then picks fast-check or Hypothesis. Hedged, and says so.
+const fuzzRule: Rule = (_, lower) =>
+  matchesUnnegated(lower, FUZZ_RE)
+    ? result('property', 0.75, FUZZ_REASON)
+    : null;
+
+// A smoke test is a level, not a type: its subject decides. UI words win a tie.
+const smokeRule: Rule = (prompt, lower) => {
+  if (!matchesUnnegated(lower, SMOKE_RE)) return null;
+  if (matchesUnnegated(lower, UI_SUBJECT_RE)) return result('e2e_ui', 0.8);
+  if (namesHttp(prompt, lower)) return result('api', 0.8);
+  return result('e2e_ui', 0.4, SMOKE_REASON);
+};
+
+const RULES: readonly Rule[] = [
+  keywordRule(['performance', 'load test', 'stress test'], 'performance', 0.95),
+  ...CATEGORY_KEYWORDS.map(([type, words]) => keywordRule(words, type, 0.88)),
+  fuzzRule,
+  hintRule,
+  unitRule,
+  (prompt) => (HTTP_VERB_PATH_RE.test(prompt) ? result('api', 0.95) : null),
+  (prompt) => (HTTP_VERB_RE.test(prompt) ? result('api', 0.85) : null),
+  smokeRule,
+  ...TRAILING_RULES.map(([words, type, conf]) =>
+    keywordRule(words, type, conf),
+  ),
+  // Only a language named ("test a python function"): code-level (#1952).
+  (prompt) =>
+    extractPromptLanguages(prompt).length > 0 ? result('unit', 0.6) : null,
 ];
 
 export class TestClassifier {
   classify(prompt: string): ClassificationResult {
     const lower = prompt.toLowerCase();
-
-    if (matchesAny(lower, PERFORMANCE_KEYWORDS))
-      return result('performance', 0.95);
-
-    for (const [testType, keywords] of CATEGORY_KEYWORDS) {
-      if (matchesAny(lower, keywords)) return result(testType, 0.88);
-    }
-
-    const hint = FRAMEWORK_HINT_RE.exec(prompt);
-    if (hint) return result(HINT_TYPE.get(hint[1]!.toLowerCase())!, 0.95);
-
-    if (HTTP_VERB_PATH_RE.test(prompt)) return result('api', 0.95);
-    if (HTTP_VERB_RE.test(prompt)) return result('api', 0.85);
-
-    for (const [keywords, testType, confidence] of TRAILING_RULES) {
-      if (matchesAny(lower, keywords)) return result(testType, confidence);
+    for (const rule of RULES) {
+      const hit = rule(prompt, lower);
+      if (hit !== null) return hit;
     }
     return result('e2e_ui', 0.5);
   }

@@ -49,6 +49,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 import { isMain } from './lib/is-main.mjs';
+import { annotation, plain } from './lib/workflow-command.mjs';
 
 /**
  * `DEFAULT_SKIP_DIRS` as of `@harness-engineering/cli@11.1.1`
@@ -292,11 +293,8 @@ function ignoredPaths(root, paths) {
 
 class Abstention extends Error {}
 
-/**
- * Classifies one root. Throws `Abstention` rather than returning a clean
- * report whenever the thing it would have inspected is empty.
- */
-export function auditSourceVisibility(root, skipDirs) {
+/** The tracked source files, or an `Abstention` when there is nothing to check. */
+function requireInputs(root, skipDirs) {
   if (skipDirs.size === 0) {
     throw new Abstention(
       'the analyzer skip list is empty, so every collision check would pass vacuously',
@@ -308,23 +306,76 @@ export function auditSourceVisibility(root, skipDirs) {
       `${root} is not a git working tree — the index and .gitignore arms of this check cannot run, and the half that can is not the half that caught #688`,
     );
   }
+  return tracked;
+}
 
-  const filesByDir = walkSourceDirs(root);
-  const walked = [...filesByDir.values()].flat();
-
-  // A staged copy is excused only where git agrees it is generated, so the
-  // exclusion cannot widen into "anything gitignored is fine".
-  const ignored = new Set(ignoredPaths(root, walked));
+/**
+ * The walked files that are staging copies of a tracked original. A staged
+ * copy is excused only where git agrees it is generated, so the exclusion
+ * cannot widen into "anything gitignored is fine". No tracked original means
+ * this is not a copy of anything the guard already measures, so it stays a
+ * finding. Split out of `auditSourceVisibility` with the two below to bring
+ * it under the perf complexity and length thresholds (#1958).
+ */
+function stagedCopies(walked, ignored, tracked) {
   const trackedSet = new Set(tracked);
-  const stagedSourceFiles = walked
+  return walked
     .filter((f) => {
       if (!ignored.has(f)) return false;
       const origin = stagedOrigin(f);
-      // No tracked original means this is not a copy of anything the guard
-      // already measures, so it stays a finding.
       return origin !== undefined && trackedSet.has(origin);
     })
     .sort();
+}
+
+/**
+ * Walked dirs a skip segment hides; adds their visible files to `hidden`.
+ *
+ * The staging excusal suppresses the NAME-COLLISION arm inside a staging
+ * tree as well as the gitignore arm, which is a second widening and is
+ * stated here rather than left to be discovered. It is sound only because of
+ * the tracked-original requirement: a staged `.../coverage/x.ts` mirrors a
+ * tracked `agents/skills/.../coverage/x.ts`, and that original is caught by
+ * the tracked-file arm (`hiddenFilesOf`). Reporting the copy too would be a
+ * duplicate, not extra safety. Remove the tracked-original check and this
+ * stops being true — the two are load-bearing together.
+ */
+function hiddenDirsOf(filesByDir, staged, skipDirs, hidden) {
+  const hiddenDirs = [];
+  for (const [dir, files] of filesByDir) {
+    const visible = files.filter((f) => !staged.has(f));
+    if (visible.length === 0) continue;
+    const hiddenBy = hidingSegment(`${dir}/x`, skipDirs);
+    if (hiddenBy === undefined) continue;
+    hiddenDirs.push({ path: dir, hiddenBy });
+    for (const f of visible) hidden.add(f);
+  }
+  return hiddenDirs;
+}
+
+/** Tracked files a skip segment hides; adds each to `hidden`. */
+function hiddenFilesOf(tracked, skipDirs, hidden) {
+  const hiddenFiles = [];
+  for (const file of tracked) {
+    const hiddenBy = hidingSegment(file, skipDirs);
+    if (hiddenBy === undefined) continue;
+    hiddenFiles.push({ path: file, hiddenBy });
+    hidden.add(file);
+  }
+  return hiddenFiles;
+}
+
+/**
+ * Classifies one root. Throws `Abstention` rather than returning a clean
+ * report whenever the thing it would have inspected is empty.
+ */
+export function auditSourceVisibility(root, skipDirs) {
+  const tracked = requireInputs(root, skipDirs);
+  const filesByDir = walkSourceDirs(root);
+  const walked = [...filesByDir.values()].flat();
+
+  const ignored = new Set(ignoredPaths(root, walked));
+  const stagedSourceFiles = stagedCopies(walked, ignored, tracked);
   const staged = new Set(stagedSourceFiles);
 
   // Excused files are not inspected files. A tree holding nothing but a
@@ -339,32 +390,9 @@ export function auditSourceVisibility(root, skipDirs) {
     );
   }
 
-  // The staging excusal suppresses the NAME-COLLISION arm inside a staging
-  // tree as well as the gitignore arm, which is a second widening and is
-  // stated here rather than left to be discovered. It is sound only because of
-  // the tracked-original requirement: a staged `.../coverage/x.ts` mirrors a
-  // tracked `agents/skills/.../coverage/x.ts`, and that original is caught by
-  // the tracked-file arm below. Reporting the copy too would be a duplicate,
-  // not extra safety. Remove the tracked-original check and this stops being
-  // true — the two are load-bearing together.
-  const hiddenDirs = [];
   const hidden = new Set();
-  for (const [dir, files] of filesByDir) {
-    const visible = files.filter((f) => !staged.has(f));
-    if (visible.length === 0) continue;
-    const hiddenBy = hidingSegment(`${dir}/x`, skipDirs);
-    if (hiddenBy === undefined) continue;
-    hiddenDirs.push({ path: dir, hiddenBy });
-    for (const f of visible) hidden.add(f);
-  }
-
-  const hiddenFiles = [];
-  for (const file of tracked) {
-    const hiddenBy = hidingSegment(file, skipDirs);
-    if (hiddenBy === undefined) continue;
-    hiddenFiles.push({ path: file, hiddenBy });
-    hidden.add(file);
-  }
+  const hiddenDirs = hiddenDirsOf(filesByDir, staged, skipDirs, hidden);
+  const hiddenFiles = hiddenFilesOf(tracked, skipDirs, hidden);
 
   const ignoredSourceFiles = [...ignored].filter((f) => !staged.has(f));
   for (const f of ignoredSourceFiles) hidden.add(f);
@@ -467,10 +495,11 @@ function main() {
     );
   } catch (error) {
     if (!(error instanceof Abstention)) throw error;
+    const why = plain(error.message);
     console.log(
-      `::error title=Source visibility unavailable::${error.message}`,
+      annotation('error', { title: 'Source visibility unavailable' }, why),
     );
-    console.error(`ABSTAINED: ${error.message}`);
+    console.error(`ABSTAINED: ${why}`);
     process.exit(3);
   }
 
@@ -479,7 +508,11 @@ function main() {
 
   if (report.verdict === 'hidden') {
     console.log(
-      `::error title=source visibility::${report.hiddenLoc} line(s) of source are invisible to the arch analyzer — the gate is reporting better than reality`,
+      annotation(
+        'error',
+        { title: 'source visibility' },
+        `${report.hiddenLoc} line(s) of source are invisible to the arch analyzer — the gate is reporting better than reality`,
+      ),
     );
     process.exit(1);
   }
