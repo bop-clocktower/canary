@@ -1,0 +1,88 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+import { buildFromRoot } from '../src/coverage-map/build.js';
+import {
+  PREVIEW_SCHEMA,
+  renderMarkdown,
+  toJson,
+} from '../src/coverage-map/render.js';
+
+const FIXTURE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'fixtures',
+  'coverage-map',
+  'monorepo',
+);
+const r = buildFromRoot(FIXTURE, { runs: ['runs/web-e2e.run.json'] });
+if (r.map === null) throw new Error(r.errors.join('\n'));
+const map = r.map;
+
+describe('renderMarkdown', () => {
+  const md = renderMarkdown(map);
+
+  it('prints every denominator up front', () => {
+    expect(md).toContain(
+      [
+        '# Coverage map (static level: files)',
+        '',
+        '- Journeys: 1 (1 undeclared; 0 excluded, not counted)',
+        '- Deployables: 4 (2 unmapped; 1 unclassified)',
+        '- Endpoints: 5 (reachability not graded at this level)',
+        '- Test files: 5; unplaced: 5',
+      ].join('\n'),
+    );
+  });
+
+  it('prints the journey grid', () => {
+    expect(md).toContain(
+      '| Journey | unit | api | ui_e2e | manual | perf | a11y |',
+    );
+    expect(md).toContain(
+      '| member-login (undeclared) | gap | gap | files (1) | unknown (no catalog adapter) | gap | gap |',
+    );
+  });
+
+  it('flags unmapped and unclassified deployables', () => {
+    expect(md).toContain('| console/admin | mfe | **unmapped** |');
+    expect(md).toContain('| packages/ui | package | exempt (package) |');
+    expect(md).toContain('Unmapped deployables (2): apps/api, console/admin.');
+    expect(md).toContain(
+      'Unclassified (1): tools/legacy-widget (webpack.config.js).',
+    );
+  });
+
+  it('lists unplaced items with their reason', () => {
+    expect(md).toContain('## Unplaced (5)');
+    expect(md).toContain('- apps/web/lib/points.test.ts: no journey');
+    expect(md).toContain(
+      '- apps/web/e2e/reset.spec.ts ("member resets a password"): result names a file not in the tree',
+    );
+  });
+});
+
+describe('toJson', () => {
+  const json = toJson(map) as Record<string, unknown>;
+
+  it('carries the preview schema id and the denominators', () => {
+    expect(json.schema).toBe(PREVIEW_SCHEMA);
+    expect(json.static).toBe('files');
+    expect(json.denominator).toEqual({
+      journeys: 1,
+      excludedJourneys: 0,
+      undeclaredJourneys: 1,
+      deployables: 4,
+      unmapped: 2,
+      unclassified: 1,
+      endpoints: 5,
+      finderFailures: 0,
+      testFiles: 5,
+      unplaced: 5,
+    });
+  });
+
+  it('does not claim an unmapped-endpoint count it did not grade', () => {
+    expect(JSON.stringify(json)).not.toContain('unmappedEndpoints');
+  });
+});

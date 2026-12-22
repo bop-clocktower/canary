@@ -1,0 +1,243 @@
+/**
+ * The P1 report: Markdown for people, preview JSON for tools. Both print
+ * every denominator. The JSON id is `canary.coverage-preview/0` until P2
+ * publishes `canary.coverage/1`; there is no "N of M" headline until cells
+ * are graded from runs (P2).
+ */
+import type { Cell } from './grade.js';
+import type { CoverageMap, DeployableRow, JourneyRow } from './map.js';
+import { DEPTHS, type UnplacedReason } from './types.js';
+
+export const PREVIEW_SCHEMA = 'canary.coverage-preview/0';
+
+export interface Denominator {
+  journeys: number;
+  excludedJourneys: number;
+  undeclaredJourneys: number;
+  deployables: number;
+  unmapped: number;
+  unclassified: number;
+  endpoints: number;
+  finderFailures: number;
+  testFiles: number;
+  unplaced: number;
+}
+
+const live = (m: CoverageMap): JourneyRow[] =>
+  m.journeys.filter((j) => j.excluded === null);
+
+export const unmappedOf = (m: CoverageMap): DeployableRow[] =>
+  m.deployables.filter((d) => !d.mapped && !d.exempt);
+
+export function denominator(m: CoverageMap): Denominator {
+  const counted = live(m);
+  return {
+    journeys: counted.length,
+    excludedJourneys: m.journeys.length - counted.length,
+    undeclaredJourneys: counted.filter((j) => j.undeclared).length,
+    deployables: m.deployables.length,
+    unmapped: unmappedOf(m).length,
+    unclassified: m.unclassified.length,
+    endpoints: m.endpoints.length,
+    finderFailures: m.finderFailures.length,
+    testFiles: m.testFiles,
+    unplaced: m.unplaced.length,
+  };
+}
+
+export function toJson(m: CoverageMap): Record<string, unknown> {
+  return {
+    schema: PREVIEW_SCHEMA,
+    static: 'files',
+    gitignore: m.gitignore,
+    depths: [...DEPTHS],
+    denominator: denominator(m),
+    journeys: m.journeys.map((j) => ({
+      id: j.id,
+      name: j.name,
+      ui: j.ui,
+      sources: j.sources,
+      template: j.template,
+      undeclared: j.undeclared,
+      excluded: j.excluded,
+      deployables: j.deployables,
+      paths: j.paths,
+      cells: j.cells,
+    })),
+    deployables: m.deployables.map((d) => ({
+      id: d.id,
+      kind: d.kind,
+      markers: d.markers,
+      mapped: d.mapped,
+      exempt: d.exempt,
+    })),
+    unclassified: m.unclassified,
+    endpoints: m.endpoints,
+    finderFailures: m.finderFailures,
+    unplaced: m.unplaced,
+    suggestions: m.suggestions,
+  };
+}
+
+export function renderMarkdown(m: CoverageMap): string {
+  return [
+    header(m),
+    journeysSection(m),
+    excludedSection(m),
+    deployablesSection(m),
+    endpointsSection(m),
+    unplacedSection(m),
+    suggestionsSection(m),
+  ]
+    .filter((s) => s !== '')
+    .join('\n\n');
+}
+
+function header(m: CoverageMap): string {
+  const d = denominator(m);
+  const failed =
+    d.finderFailures > 0 ? `; ${d.finderFailures} finder failure(s)` : '';
+  const lines = [
+    '# Coverage map (static level: files)',
+    '',
+    `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,
+    `- Deployables: ${d.deployables} (${d.unmapped} unmapped; ${d.unclassified} unclassified)`,
+    `- Endpoints: ${d.endpoints} (reachability not graded at this level${failed})`,
+    `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}`,
+  ];
+  if (!m.gitignore) {
+    lines.push(
+      '',
+      'Note: not a git checkout, so .gitignore was not applied (dependency, build and vendor directories were still skipped).',
+    );
+  }
+  return lines.join('\n');
+}
+
+function cellText(c: Cell): string {
+  if (c.state === undefined) return `files (${c.tests})`;
+  return c.source === undefined ? c.state : `${c.state} (${c.source})`;
+}
+
+function journeyLabel(j: JourneyRow): string {
+  const notes = [
+    j.undeclared ? 'undeclared' : '',
+    j.ui ? '' : 'no UI',
+    j.template ?? '',
+  ].filter((s) => s !== '');
+  return notes.length > 0 ? `${j.id} (${notes.join(', ')})` : j.id;
+}
+
+function journeysSection(m: CoverageMap): string {
+  const rows = live(m);
+  if (rows.length === 0) {
+    return '## Journeys\n\nNo journey is declared or named by a test. Declare journeys in .canary/coverage.json, or report `features` from the suite (ADR 0052).';
+  }
+  return [
+    '## Journeys',
+    '',
+    `| Journey | ${DEPTHS.join(' | ')} |`,
+    `| --- |${' --- |'.repeat(DEPTHS.length)}`,
+    ...rows.map(
+      (j) =>
+        `| ${journeyLabel(j)} | ${DEPTHS.map((d) => cellText(j.cells[d])).join(' | ')} |`,
+    ),
+  ].join('\n');
+}
+
+function excludedSection(m: CoverageMap): string {
+  const rows = m.journeys.flatMap((j) =>
+    j.excluded === null
+      ? []
+      : [
+          `- ${j.id} (${j.template ?? 'manifest'}): ${j.excluded.reason}; ${j.excluded.issue}`,
+        ],
+  );
+  return rows.length === 0
+    ? ''
+    : ['## Excluded journeys (not counted)', '', ...rows].join('\n');
+}
+
+function mappedText(d: DeployableRow): string {
+  if (d.exempt) return 'exempt (package)';
+  return d.mapped ? 'yes' : '**unmapped**';
+}
+
+function deployablesSection(m: CoverageMap): string {
+  const lines = [
+    '## Deployables',
+    '',
+    '| Deployable | Kind | Mapped |',
+    '| --- | --- | --- |',
+    ...m.deployables.map((d) => `| ${d.id} | ${d.kind} | ${mappedText(d)} |`),
+  ];
+  const un = unmappedOf(m);
+  if (un.length > 0) {
+    lines.push(
+      '',
+      `Unmapped deployables (${un.length}): ${un.map((d) => d.id).join(', ')}. No journey lists them and no test inside them is attributed to a journey.`,
+    );
+  }
+  if (m.unclassified.length > 0) {
+    const list = m.unclassified
+      .map((u) => `${u.id} (${u.markers.join(', ')})`)
+      .join('; ');
+    lines.push(
+      '',
+      `Unclassified (${m.unclassified.length}): ${list}. A marker was found that no kind rule recognises.`,
+    );
+  }
+  return lines.join('\n');
+}
+
+function endpointsSection(m: CoverageMap): string {
+  if (m.endpoints.length === 0 && m.finderFailures.length === 0) return '';
+  const lines = [
+    '## Endpoints',
+    '',
+    ...m.endpoints.map(
+      (e) => `- ${e.deployable}: ${e.method} ${e.path} (${e.source})`,
+    ),
+  ];
+  if (m.finderFailures.length > 0) {
+    lines.push(
+      '',
+      'Finders that failed (their endpoints are unknown, not absent):',
+      ...m.finderFailures.map(
+        (f) => `- ${f.deployable}: ${f.finder}: ${f.error}`,
+      ),
+    );
+  }
+  return lines.join('\n');
+}
+
+const REASONS: Readonly<Record<UnplacedReason, string>> = {
+  'no-journey': 'no journey',
+  'no-depth': 'no depth',
+  'ambiguous-deployable': 'more than one journey lists its deployable',
+  'not-in-tree': 'result names a file not in the tree',
+};
+
+function unplacedSection(m: CoverageMap): string {
+  if (m.unplaced.length === 0) return '';
+  return [
+    `## Unplaced (${m.unplaced.length})`,
+    '',
+    ...m.unplaced.map(
+      (u) =>
+        `- ${u.file}${u.title === undefined ? '' : ` ("${u.title}")`}: ${REASONS[u.reason]}`,
+    ),
+  ].join('\n');
+}
+
+function suggestionsSection(m: CoverageMap): string {
+  if (m.suggestions.length === 0) return '';
+  return [
+    '## Suggested templates (not applied)',
+    '',
+    ...m.suggestions.map(
+      (s) =>
+        `- ${s.deployable} (${s.kind}) matches ${s.template}. To require its journeys, add "${s.template}" to "extends" in .canary/coverage.json.`,
+    ),
+  ].join('\n');
+}
