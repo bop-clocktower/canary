@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { DEPLOYABLE_KINDS, type DeployableKind } from './types.js';
 
-export const MARKERS_SCHEMA = 'canary.coverage-markers/1';
+const MARKERS_SCHEMA = 'canary.coverage-markers/1';
 
 export interface MarkerRule {
   /**
@@ -53,7 +53,7 @@ export interface MarkerTable {
 }
 
 /** src/coverage-map under vitest; dist/coverage-map at runtime (copy-data). */
-export function defaultMarkersPath(): string {
+function defaultMarkersPath(): string {
   return join(dirname(fileURLToPath(import.meta.url)), 'markers.json');
 }
 

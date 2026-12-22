@@ -102,7 +102,7 @@ export const unclassifiedOf = (m: CoverageMap): UnclassifiedRow[] =>
  * ignored. Zero of these and zero journeys is the abstention denominator, so
  * a repo whose only marker is a root package.json maps nothing.
  */
-export const mappableOf = (m: CoverageMap): DeployableRow[] =>
+const mappableOf = (m: CoverageMap): DeployableRow[] =>
   m.deployables.filter((d) => !d.exempt && d.ignored === null);
 
 /**

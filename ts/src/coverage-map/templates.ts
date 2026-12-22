@@ -20,8 +20,8 @@ import {
   type DeployableKind,
 } from './types.js';
 
-export const TEMPLATE_SCHEMA = 'canary.coverage-template/1';
-export const TEMPLATES_DIR = '.canary/coverage-templates';
+const TEMPLATE_SCHEMA = 'canary.coverage-template/1';
+const TEMPLATES_DIR = '.canary/coverage-templates';
 
 export interface TemplateJourney {
   id: string;

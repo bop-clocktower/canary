@@ -22,7 +22,7 @@ export interface Cell {
   source?: string;
 }
 
-export const NO_ADAPTER = 'no catalog adapter';
+const NO_ADAPTER = 'no catalog adapter';
 
 export function gradeCells(
   j: Journey,

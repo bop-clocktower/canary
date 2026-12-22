@@ -66,7 +66,7 @@ const SKIP_DIRS: ReadonlySet<string> = new Set([
  * git with every `GIT_*` variable dropped: inside a hook, `GIT_DIR` points
  * at the hook's repository and would list its files instead of `cwd`'s.
  */
-export const gitRunner: GitRunner = (args, cwd) => {
+const gitRunner: GitRunner = (args, cwd) => {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
   );

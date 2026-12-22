@@ -11,8 +11,8 @@ import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
 import { globError, pathGlobError } from './glob.js';
 import { isObj, type Obj } from './json.js';
 
-export const MANIFEST_SCHEMA = 'canary.coverage-config/1';
-export const DEFAULT_MANIFEST = '.canary/coverage.json';
+const MANIFEST_SCHEMA = 'canary.coverage-config/1';
+const DEFAULT_MANIFEST = '.canary/coverage.json';
 
 export interface JourneyDecl {
   id: string;
