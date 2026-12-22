@@ -25,8 +25,9 @@ import {
   renderDenominator,
   renderViolations,
 } from './lib/authorship-scan.mjs';
-import { plain } from './lib/workflow-command.mjs';
-// ADR 0051's `visible`, imported as workflow-command.mjs imports `plain`.
+// ADR 0051's `plain` and `visible`, imported from the shared hardening
+// modules directly: workflow-command.mjs is at the perf fan-in limit.
+import { plain } from '../agents/skills/lib/hardening/text.mjs';
 import { visible } from '../agents/skills/lib/hardening/visible.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -618,7 +619,7 @@ function indent(line) {
 const splitCommands = (text) =>
   text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
 const inertPath = (rel) => splitCommands(visible(rel, { quote: false }));
-const inertLine = (line) => splitCommands(plain(line));
+const inertLine = (line) => splitCommands(plain(line, 4000));
 
 function main() {
   if (SCAN_ROOT_IS_OVERRIDDEN) {
