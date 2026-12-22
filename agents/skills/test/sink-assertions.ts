@@ -50,7 +50,10 @@ function rendered(markdown: string): string {
 
 /** Inert Markdown: no forged heading, mention, `#N`, link or image. */
 export function expectInertMarkdown(markdown: string): void {
-  expectInertLines(markdown);
+  // Per line, not expectInertLines: a `## Owned` line inside a fence is
+  // literal text, so the heading check runs on the rendered view below.
+  for (const line of markdown.split('\n')) expect(line).not.toMatch(TERMINAL);
+  expect(markdown).not.toMatch(/^::warning title=Forged/m);
   const live = rendered(markdown);
   expect(live).not.toMatch(/^#+ Owned/m);
   expect(live).not.toMatch(/(?<!\\\[)@alice/);

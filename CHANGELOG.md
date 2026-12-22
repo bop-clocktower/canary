@@ -86,6 +86,18 @@ under the project's former name) are documented in the
   matches a core name planned by #1862 (bare names) or #1912 (`quarantine`), and
   a duplicated name. Exit codes and `--json` shapes are unchanged; each conflict
   contender gains a `directory` field.
+- **The wrong Cassandra icon is gone from the brand kit (#2025).**
+  `characters/cassandra.png` and its master `source/char-cassandra.jpg` showed
+  the Oracle owl a second time. Both are removed, along with their rows in
+  `brand-kit.md`, `brand-system.html` and `scripts/brand-assets.mjs`, until an
+  original Cassandra bird is painted.
+- **The leak gate's desk/CI authorship test no longer times out under load
+  (#2021).** It ran the gate in place, so each of its two spawns file-scanned
+  the whole repository, including a maintainer's private denylist when one was
+  present. That took 5.6s alone and 29.3-30.3s against the 30s limit under heavy
+  parallel load. It now runs a copy of the gate installed in a fixture repo, so
+  the scan root is still not overridden. The case takes about 0.3s and asserts
+  what it did before.
 - **`ticket-update`, `guardian analyze` and `briefing` post repository text
   inert (#1964).** Their comment bodies interpolated test titles, paths, the
   OpenAPI path and method, and skill-judged text raw, so a value could post a
@@ -110,6 +122,21 @@ under the project's former name) are documented in the
   on Node 22 quotes the bytes it failed on: they print a fixed reason, with at
   most a position or an errno code. Ordinary values render as before; an empty
   annotation `file=` is now left out, and `--json` is unchanged.
+- **Seven more skills print repository text inert (#1965, CWE-150).**
+  test-reporter, signal, sweep and question wrote test titles, ledger kinds,
+  branches, scanned-app DOM text, axe help and history rows into their
+  Markdown raw, so a title could add a heading, a live link or an `@` mention
+  to a PR comment. Those values now go through `md`, with locations, rules,
+  selectors and URLs in code spans and test-reporter's error text in a fence no
+  backtick run can close. cassandra, shadow and cry printed test names, case
+  labels, targets.json fields, probe errors and Playwright stderr to the
+  terminal raw; they now go through `plain` (`plainSpaced` where a stack
+  frame's indentation matters), and shadow shows a diff line's escapes and
+  hidden characters as code points with `visible`. The seven no longer echo a
+  JSON.parse or filesystem `err.message`, and shadow reports an unparseable
+  cases file instead of crashing on it. Ordinary values render as before,
+  except that Markdown punctuation such as `>` in a title is now escaped;
+  verdicts, exit codes and `--json` are unchanged.
 - **`canary batwoman` prints the merged PR's title inert (#1961).** The report's
   "Closed by" line printed the `gh` title raw, so a fork PR merged to `main`
   could put escape sequences, bidi overrides and zero-width characters into the

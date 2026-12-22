@@ -1,8 +1,18 @@
-// canary-cry text output -- PURE, no imports (#608). Everything a human reads
+// canary-cry text output -- PURE, no I/O (#608). Everything a human reads
 // on stdout: the --help text, the matrix, the live-run manifest, and the
 // abstention lines both commands share so an empty matrix reads the same on
 // either path (#508 convention, SC24). Kept apart from cli.mjs so the wiring
-// module stays small and this one stays import-free.
+// module stays small. Its one import is the shared hardening policy: target
+// names, URLs, hosts, flow and step names and selectors are targets.json and
+// flows-file text, so a pull request's, and each is printed through `plain`
+// (#1965) -- the manifest is what an operator reads before confirming.
+
+import { plain } from '../../../lib/hardening/output.mjs';
+
+const t = (value) => plain(value, 4000);
+
+/** An error or refusal line's text, inert: it quotes the input files. */
+export const inertText = t;
 
 const PROG = 'canary-cry';
 
@@ -83,10 +93,10 @@ function unscheduledLines(unscheduled) {
   );
 }
 
-const scenarioLine = (s) => `  ${String(s.score).padStart(3)}  ${s.id}`;
+const scenarioLine = (s) => `  ${String(s.score).padStart(3)}  ${t(s.id)}`;
 
 export function renderMatrix(m, declaredFlows) {
-  const where = m.target === null ? '' : `, target ${m.target}`;
+  const where = m.target === null ? '' : `, target ${t(m.target)}`;
   const lines = [
     `${PROG} matrix -- amplitude ${m.amplitude}, seed ${m.seed}, ` +
       `ranking: ${m.ranking}${where}`,
@@ -108,33 +118,33 @@ export function renderMatrix(m, declaredFlows) {
 /** `run --live` over an empty matrix: no manifest, so nothing to confirm. */
 export function renderRunAbstained(m, targetName, declaredFlows) {
   return [
-    `${PROG} run --live ${targetName} -- amplitude ${m.amplitude}, seed ${m.seed}`,
+    `${PROG} run --live ${t(targetName)} -- amplitude ${m.amplitude}, seed ${m.seed}`,
     ...abstainedLines(m, declaredFlows),
   ].join('\n');
 }
 
 const probeText = (probe) =>
   probe.shell
-    ? `shell ${JSON.stringify(probe.shell.argv)}`
-    : `http ${probe.http.method} ${probe.http.path}`;
+    ? `shell ${t(JSON.stringify(probe.shell.argv))}`
+    : `http ${t(probe.http.method)} ${t(probe.http.path)}`;
 
-const stepText = (w) => [w.action, w.selector ?? w.url].join(' ');
+const stepText = (w) => t([w.action, w.selector ?? w.url].join(' '));
 
 /** The manifest as an operator reads it before confirming (ADR 0046). */
 export function renderManifest(m, sha, file) {
-  const accounts = m.accounts.map((a) => `${a.account}=${a.env}`);
+  const accounts = m.accounts.map((a) => t(`${a.account}=${a.env}`));
   return [
-    `${PROG} run --live ${m.target.name} -- manifest (no request has been sent)`,
-    `target: ${m.target.name} (${m.target.environment}) ${m.target.baseURL}`,
-    `egress hosts: ${m.egressHosts.join(', ')}`,
+    `${PROG} run --live ${t(m.target.name)} -- manifest (no request has been sent)`,
+    `target: ${t(m.target.name)} (${t(m.target.environment)}) ${t(m.target.baseURL)}`,
+    `egress hosts: ${m.egressHosts.map(t).join(', ')}`,
     `accounts (env var names): ${accounts.join(', ') || 'none'}`,
     `amplitude ${m.amplitude}, seed ${m.seed}; scenario(s): ${m.scenarios.length}`,
     ...m.scenarios.map(scenarioLine),
-    ...m.writes.map((w) => `write: ${w.flow}/${w.step} ${stepText(w)}`),
+    ...m.writes.map((w) => `write: ${t(`${w.flow}/${w.step}`)} ${stepText(w)}`),
     ...m.probes.map(
       (p) =>
-        `probe: ${p.flow}/${p.invariant} ${probeText(p.probe)} ` +
-        `-> expect ${JSON.stringify(p.expect)}`,
+        `probe: ${t(`${p.flow}/${p.invariant}`)} ${probeText(p.probe)} ` +
+        `-> expect ${t(JSON.stringify(p.expect))}`,
     ),
     m.serverSideLimit,
     `manifest: ${file}`,
