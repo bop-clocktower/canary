@@ -148,6 +148,28 @@ describe('OpenAPI paths', () => {
     ]);
   });
 
+  it('names a JSON or YAML parse failure without quoting the spec (#2000)', () => {
+    const failed = (file: string, text: string): string[] => {
+      const out: string[] = [];
+      openApiFinder.find({
+        deployable: API,
+        files: [file],
+        read: () => text,
+        fail: (e) => out.push(e),
+      });
+      return out;
+    };
+    const json = failed('openapi.json', '{"paths": evil\u001b[2J}');
+    expect(json).toEqual([
+      expect.stringMatching(/^openapi\.json: not valid JSON: SyntaxError/),
+    ]);
+    const yaml = failed('openapi.yaml', 'paths:\n  a: [evil\u001b[2J\n');
+    expect(yaml).toEqual([
+      expect.stringMatching(/^openapi\.yaml: not valid YAML at line \d+$/),
+    ]);
+    expect([...json, ...yaml].join('\n')).not.toContain('evil');
+  });
+
   it('records a $ref path item as a failure naming the file and path, keeping the other paths', () => {
     const out: string[] = [];
     const found = openApiFinder.find({

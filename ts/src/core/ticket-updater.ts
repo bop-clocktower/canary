@@ -39,7 +39,11 @@ import {
   type SubprocessRun,
 } from './workflow-discovery.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
-import { type CommentSurface, renderRunComment } from './ticket-comment.js';
+import {
+  type CommentSurface,
+  plain,
+  renderRunComment,
+} from './ticket-comment.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -380,14 +384,16 @@ export class TicketUpdater {
         commentPosted = this.postGithubComment(issueRef, commentBody, dryRun);
       } else {
         messages.push(
-          `Unrecognised ticket key format: ${quoteValue(ticketKey!)}. ` +
+          `Unrecognised ticket key format: ${quoteValue(plain(ticketKey!))}. ` +
             'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).',
         );
       }
 
       if (dryRun) {
+        // #2000: the key, statuses and project come from frontmatter and Jira,
+        // so each is one inert line; the comment body is already inert.
         messages.push(
-          `Would post comment to ${ticketKey} ` +
+          `Would post comment to ${plain(ticketKey)} ` +
             `(${ticketKey!.includes('-') ? 'Jira' : 'GitHub Issue'}):\n` +
             `${commentBody}`,
         );
@@ -413,17 +419,17 @@ export class TicketUpdater {
       );
       if (transitionResult.reason === DRY_RUN_REASON) {
         messages.push(
-          `Would transition ${ticketKey}:\n` +
-            `  "${transitionResult.from_status}" \u2192 "${transitionResult.to_status}"\n` +
+          `Would transition ${plain(ticketKey)}:\n` +
+            `  "${plain(transitionResult.from_status)}" \u2192 "${plain(transitionResult.to_status)}"\n` +
             '  (resolved via qa_passed role in ' +
-            `.canary/workflow-${projectKey}.json)\n\n` +
+            `.canary/workflow-${plain(projectKey)}.json)\n\n` +
             'Re-run without --dry-run to apply.',
         );
       } else if (dryRun || !transitionResult.attempted) {
         // A live attempted failure is rendered by the CLI as "Transition
         // failed"; a dry run has no such line, so an unreachable target has to
         // be stated here or the dry run says nothing about it.
-        messages.push(transitionResult.reason);
+        messages.push(plain(transitionResult.reason));
       }
     }
 

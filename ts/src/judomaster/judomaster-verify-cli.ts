@@ -14,7 +14,13 @@ import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError, normalizeUsageExit } from '../cli-common.js';
+import {
+  block,
+  CliExitError,
+  jsonIndent2,
+  normalizeUsageExit,
+  text,
+} from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import type { ExecuteResult } from '../core/executor.js';
 import { renderVerify } from '../analysis/judomaster/render.js';
@@ -31,7 +37,7 @@ import type { MainDeps } from '../main-deps.js';
 const EXIT_USAGE = 2;
 
 function usage(deps: MainDeps, message: string): never {
-  deps.err(`judomaster: ${message}`);
+  deps.err(`judomaster: ${text(message)}`);
   throw new CliExitError(EXIT_USAGE);
 }
 
@@ -223,9 +229,7 @@ function runVerify(deps: MainDeps, test: string, opts: VerifyOpts): void {
     signature,
   };
   deps.out(
-    opts.json
-      ? JSON.stringify(payload, null, 2)
-      : renderVerify(result).trimEnd(),
+    opts.json ? jsonIndent2(payload) : block(renderVerify(result).trimEnd()),
   );
   const code = exitFor(result);
   if (code !== 0) throw new CliExitError(code);

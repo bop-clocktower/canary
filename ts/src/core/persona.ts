@@ -47,6 +47,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { uncertainDetectionMessage } from './detection.js';
+import { jsonErrorReason, systemErrorReason } from './hardening/index.js';
 import {
   listOverlays,
   registryPrecedence,
@@ -245,10 +246,10 @@ function loadPersonaRegistry(
   try {
     text = readFileSync(registryPath, 'utf-8');
   } catch (err) {
-    // `String(err)` rather than `err.message`: both throwers here raise real
-    // Errors, so an `instanceof` guard would only add an unreachable branch.
+    // #2004: the errno code and the parser position only, never a message
+    // that quotes the registry's bytes (an override can be repository text).
     throw new Error(
-      `could not read persona registry ${registryPath}: ${String(err)}`,
+      `could not read persona registry ${registryPath}: ${systemErrorReason(err)}`,
     );
   }
   let raw: unknown;
@@ -256,7 +257,7 @@ function loadPersonaRegistry(
     raw = JSON.parse(text);
   } catch (err) {
     throw new Error(
-      `persona registry ${registryPath} is not JSON: ${String(err)}`,
+      `persona registry ${registryPath} is ${jsonErrorReason(err)}`,
     );
   }
   if (!isRecord(raw)) {

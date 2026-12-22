@@ -27,7 +27,7 @@ import {
 import { renderReport } from './analysis/batwoman/render.js';
 import { tallyVerdicts } from './analysis/batwoman/verdict.js';
 import { resolvePersona, type PersonaRegistry } from './core/persona.js';
-import { CliExitError } from './cli-common.js';
+import { CliExitError, jsonIndent2, text } from './cli-common.js';
 import type { MainDeps } from './main-deps.js';
 
 /** The seams a test replaces so no suite reaches the network. */
@@ -62,30 +62,28 @@ function repoFromEnv(env: NodeJS.ProcessEnv): string {
 /** The machine shape. Deliberately flat, and deliberately without a verdict. */
 function toJson({ closure, verdicts }: Audit, repo: string): string {
   const tally = tallyVerdicts(verdicts);
-  return JSON.stringify(
-    {
-      issue: closure.header.issue,
-      pullRequest: closure.pullRequest,
-      repo,
-      mergeSha: closure.header.mergeSha,
-      mergeSubject: closure.header.mergeSubject,
-      mergedAt: closure.header.mergedAt.toISOString(),
-      // `changed` and `byStatus` only. There is no `assessed`, no `passed`,
-      // and no score: a consumer wanting a subtotal has to add the statuses up
-      // in the open, where a reviewer can see which ones it folded together.
-      summary: { changed: tally.changed, byStatus: tally.byStatus },
-      files: verdicts.map((v) => ({
-        file: v.file,
-        status: v.status,
-        explanation: v.explanation,
-        ...('evidence' in v && v.evidence !== undefined
-          ? { evidence: v.evidence }
-          : {}),
-      })),
-    },
-    null,
-    2,
-  );
+  // jsonIndent2 ASCII-escapes like every other `--json` (#2000): a path or
+  // title's bidi, zero-width or C1 character stays out of the raw bytes.
+  return jsonIndent2({
+    issue: closure.header.issue,
+    pullRequest: closure.pullRequest,
+    repo,
+    mergeSha: closure.header.mergeSha,
+    mergeSubject: closure.header.mergeSubject,
+    mergedAt: closure.header.mergedAt.toISOString(),
+    // `changed` and `byStatus` only. There is no `assessed`, no `passed`,
+    // and no score: a consumer wanting a subtotal has to add the statuses up
+    // in the open, where a reviewer can see which ones it folded together.
+    summary: { changed: tally.changed, byStatus: tally.byStatus },
+    files: verdicts.map((v) => ({
+      file: v.file,
+      status: v.status,
+      explanation: v.explanation,
+      ...('evidence' in v && v.evidence !== undefined
+        ? { evidence: v.evidence }
+        : {}),
+    })),
+  });
 }
 
 /** Build the `batwoman` subcommand. */
@@ -129,7 +127,7 @@ export function buildBatwomanCommand(
         // report would be read as a whole one. Only a failure to resolve the
         // closure lands here -- an unreadable run history becomes per-file
         // abstentions inside the audit, which are worth printing.
-        deps.err(err instanceof Error ? err.message : String(err));
+        deps.err(text(err instanceof Error ? err.message : String(err)));
         throw new CliExitError(1);
       }
 

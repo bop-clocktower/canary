@@ -14,10 +14,14 @@ import { maxFlakeOrFlipRate } from '../../util/alternation.js';
 import { formatWithDecimalPoint, num1 } from '../../util/round.js';
 import type { FlakyRow } from '../rows.js';
 import { flipCountCell, flipRateCell } from './cells.js';
+import { codeSpan, md } from '../md-code.js';
 
 // Re-exported so `reports.ts` can type the digest's flake-window argument
 // without a second edge to `util/flake-window` (coupling budget).
 export type { FlakyWindow };
+// Likewise the Markdown neutralisers (#2000), so `reports.ts` takes them over
+// the edge it already has instead of a new one.
+export { codeSpan, md };
 
 // ---------------------------------------------------------------------------
 // Flaky report
@@ -53,7 +57,7 @@ export function buildFlakyTestsReport(
   ];
   for (const r of sorted) {
     lines.push(
-      `| ${r.test_name} | ${r.suite ?? ''} | ${r.area || '—'} ` +
+      `| ${md(r.test_name)} | ${md(r.suite ?? '')} | ${r.area ? md(r.area) : '—'} ` +
         `| ${num1(r.flake_rate_pct)}% | ${r.flake_count}/${r.total_runs} ` +
         `| ${flipRateCell(r)} | ${flipCountCell(r)} |`,
     );

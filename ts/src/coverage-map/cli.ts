@@ -27,9 +27,11 @@ import { resolve } from 'node:path';
 import { Command } from 'commander';
 
 import {
+  block,
   CliExitError,
   jsonIndent2,
   normalizeUsageExit,
+  text,
 } from '../cli-common.js';
 import { gateOutcome } from '../core/gate-result.js';
 import type { MainDeps } from '../main-deps.js';
@@ -128,10 +130,10 @@ function runReport(opts: ReportOpts, deps: Deps): void {
   const root = resolve(opts.root ?? deps.cwd());
   const built = buildOrAbstain(root, opts, deps);
   if (built.map === null) {
-    for (const e of built.errors) deps.err(`coverage-map: ${e}`);
+    for (const e of built.errors) deps.err(`coverage-map: ${text(e)}`);
     throw new CliExitError(2);
   }
-  for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
+  for (const w of built.warnings) deps.err(`coverage-map: warning: ${text(w)}`);
   const d = denominator(built.map, built.runs);
   const why = nothingToMap(root, built.map, d);
   const abstained = abstention(checkedOf(built.map), why, d, opts, deps);
@@ -139,7 +141,7 @@ function runReport(opts: ReportOpts, deps: Deps): void {
   deps.out(
     opts.json === true
       ? jsonIndent2(toJson(built.map, built.runs))
-      : renderMarkdown(built.map, built.runs),
+      : block(renderMarkdown(built.map, built.runs)),
   );
 }
 

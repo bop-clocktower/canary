@@ -30,6 +30,12 @@ import { CommanderError } from 'commander';
 import { ensureAscii } from './util/ensure-ascii.js';
 
 export { CliExitError } from './util/exit-error.js';
+export { ensureAscii };
+// #2000: the human-output wrappers (core/hardening/human.ts), re-exported so a
+// command module takes them with the CLI plumbing it already imports: one
+// import edge per module, not two, which keeps human.ts's fan-in and each
+// module's coupling where they were before #1966 made the wrappers mandatory.
+export { block, text } from './core/hardening/human.js';
 
 /**
  * Map commander's usage-error exit code to typer/click's `2`. Commander defaults
