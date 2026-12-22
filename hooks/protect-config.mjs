@@ -5,7 +5,7 @@
 // Exit codes: 0 = allow, 2 = block
 import { basename } from 'node:path';
 
-import { harnessHookPresent } from './_harness_dedup.mjs';
+import { standDownFor } from './_harness_dedup.mjs';
 
 const PROTECTED_PATTERNS = [
   /^pyproject\.toml$/,
@@ -20,20 +20,22 @@ const PROTECTED_PATTERNS = [
 ];
 
 // Patterns harness's protect-config.js already guards. When that hook is wired
-// we cede these to it and enforce only the Python-unique configs, so ruff.toml
-// edits aren't double-blocked (see #309).
+// in project settings (not merely on disk, #1974) we cede these to it and
+// enforce only the Python-unique configs, so ruff.toml edits aren't
+// double-blocked (see #309). The wiring is checked only for a ceded file, so
+// the stand-down line appears only when the hand-over actually happens.
 const HARNESS_COVERED = new Set(['^\\.ruff\\.toml$', '^ruff\\.toml$']);
 
-function effectivePatterns() {
-  if (harnessHookPresent('protect-config.js')) {
-    return PROTECTED_PATTERNS.filter((p) => !HARNESS_COVERED.has(p.source));
-  }
-  return PROTECTED_PATTERNS;
+function matching(filePath) {
+  const base = basename(filePath);
+  return PROTECTED_PATTERNS.filter((p) => p.test(base));
 }
 
-function isProtected(filePath, patterns = PROTECTED_PATTERNS) {
-  const base = basename(filePath);
-  return patterns.some((p) => p.test(base));
+function isProtected(filePath) {
+  const hits = matching(filePath);
+  if (hits.length === 0) return false;
+  const ceded = hits.every((p) => HARNESS_COVERED.has(p.source));
+  return !(ceded && standDownFor('protect-config.js'));
 }
 
 async function readStdin() {
@@ -70,7 +72,7 @@ async function main() {
       allow('Missing file_path in tool input');
     }
 
-    if (isProtected(filePath, effectivePatterns())) {
+    if (isProtected(filePath)) {
       process.stderr.write(
         `BLOCKED: Modification to protected config file: ${basename(filePath)}. ` +
           'Project config files must not be weakened.\n',

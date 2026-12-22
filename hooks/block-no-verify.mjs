@@ -5,7 +5,7 @@
 // harness-ignore SEC-AGT-006: definitional — this IS the detection pattern.
 // Blocks git commands that use --no-verify to skip hooks.
 // Exit codes: 0 = allow, 2 = block
-import { harnessHookPresent } from './_harness_dedup.mjs';
+import { standDownFor } from './_harness_dedup.mjs';
 
 function stripStringsAndComments(cmd) {
   let c = cmd;
@@ -40,8 +40,9 @@ async function readStdin() {
 
 async function main() {
   // Dedup: harness's block-no-verify.js enforces the identical policy. When it
-  // is wired, defer to it so the bypass check runs exactly once (see #309).
-  if (harnessHookPresent('block-no-verify.js')) process.exit(0);
+  // is wired in project settings (not merely on disk, #1974), defer to it so
+  // the bypass check runs exactly once (see #309).
+  if (standDownFor('block-no-verify.js')) process.exit(0);
 
   let raw;
   try {

@@ -7,8 +7,9 @@
  *   * protect-config — exit 2 on a protected Python config, else 0; fail-open 0;
  *   * quality-gate — never blocks (exit 0); runs ruff on .py edits (ruff-gated);
  *   * pre-compact-state — writes the summary file, exit 0;
- *   * dedup — each hook defers (exit 0) when its `.harness/hooks/*.js`
- *     counterpart is present in the project.
+ *   * dedup — a `.harness/hooks/*.js` file on disk alone does NOT make a hook
+ *     defer (#1974). Deferral needs the counterpart wired in project settings;
+ *     the full wired/decoy matrix lives in plugin-hooks-dedup.test.ts.
  *
  * Hooks run with a temp project as cwd so the harness-JS dedup does not
  * short-circuit the real logic (there is no `.harness/hooks/` there unless a
@@ -111,7 +112,7 @@ describe('block-no-verify.mjs', () => {
     expect(p.status).toBe(0);
   });
 
-  it('defers when the harness JS counterpart is present', () => {
+  it('still blocks when the harness counterpart is on disk but unwired (#1974)', () => {
     const proj = mkProject({
       '.harness/hooks/block-no-verify.js': '// harness hook',
     });
@@ -120,7 +121,9 @@ describe('block-no-verify.mjs', () => {
       { tool_input: { command: 'git commit --no-verify -m x' } },
       proj,
     );
-    expect(p.status).toBe(0); // deferred, so the bypass is NOT blocked here
+    // No settings wiring, so nothing else blocks the bypass: canary must.
+    expect(p.status).toBe(2);
+    expect(p.stderr).toContain('--no-verify flag detected');
   });
 });
 
@@ -184,15 +187,14 @@ describe('pre-compact-state.mjs', () => {
     ).toBe(true);
   });
 
-  it('defers when the harness JS counterpart is present', () => {
+  it('still writes when the harness counterpart is on disk but unwired (#1974)', () => {
     const proj = mkProject({
       '.harness/hooks/pre-compact-state.js': '// harness hook',
     });
     const p = runHook('pre-compact-state.mjs', {}, proj);
     expect(p.status).toBe(0);
-    // deferred: no summary written by the plugin hook
     expect(
       existsSync(join(proj, '.harness', 'state', 'pre-compact-summary.json')),
-    ).toBe(false);
+    ).toBe(true);
   });
 });

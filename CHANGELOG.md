@@ -25,6 +25,18 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **Plugin hooks stand down only for a wired harness hook, not a file on disk
+  (#1974).** `block-no-verify`, `protect-config`, `pre-compact-state` and
+  `quality-gate` defer to their harness counterparts so a hook does not fire
+  twice (#309). Deferring used to need only a file under `.harness/hooks/`, so
+  one empty `block-no-verify.js` silently let `git commit --no-verify` through.
+  A hook now stands down only when `.claude/settings.json` or
+  `settings.local.json` registers `.harness/hooks/<name>` under the right event
+  and matcher, `disableAllHooks` is off, and the file is non-empty. When it
+  stands down it prints one stderr line naming the harness hook. Wiring that
+  cannot be checked from the project, such as the `harness-claude` plugin's
+  own `hooks.json`, keeps canary's hook running. That can mean a duplicate
+  block, which is harmless.
 - **`canary-shadow` abstains on a cases file with zero cases (#1936).** An empty
   `cases` list compared nothing, yet printed a
   `0 ok, 0 accepted, 0 DIVERGE (0 cases)` summary and exited 0. It now prints
