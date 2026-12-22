@@ -20,6 +20,7 @@ import {
 import * as registry from './overlays-registry.js';
 import { conflictLabel, detectSkillConflicts } from './overlay-conflicts.js';
 import { checkMcpConfig, checkMcpIdentity } from './mcp-config.js';
+import { checkPersonaOverrides } from './persona-overrides.js';
 import {
   checkCoreOverrides,
   layeredSkillRoots,
@@ -625,6 +626,7 @@ export async function runEngineChecks(
     ...checkOverlays(deps),
     checkOverlayConflicts(deps),
     checkCoreOverrides({ ...deps, ...dirs }),
+    checkPersonaOverrides(dirs),
     checkSkillRequirements(deps),
     checkProjectConfig(deps),
     checkMcpConfig(dirs),
