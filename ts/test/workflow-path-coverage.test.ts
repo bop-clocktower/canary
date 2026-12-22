@@ -49,31 +49,48 @@ const WORKFLOW = '.github/workflows/browser-e2e.yml';
 const E2E_DIR = 'agents/skills/test/e2e';
 const CODE = /\.(?:mjs|cjs|js|ts|mts)$/;
 
-/** Relative module specifiers and URL/path literals a source file names. */
-function referencedSpecifiers(source: string): string[] {
+/** Relative specifiers a source file imports or resolves against its URL. */
+const SPECIFIER_PATTERNS = [
+  // import x from '…', export { y } from '…', import '…'
+  /(?:^|[\s;])(?:import|export)\s+(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g,
+  // import('…') with a literal argument
+  /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
+  // new URL('…', import.meta.url)
+  /\bnew\s+URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/g,
+];
+
+function moduleSpecifiers(source: string): string[] {
+  return SPECIFIER_PATTERNS.flatMap((re) =>
+    [...source.matchAll(re)].map((m) => m[1] ?? ''),
+  ).filter((s) => s.startsWith('.'));
+}
+
+/** One string literal, quotes included, with nothing else around it. */
+const STRING_LITERAL = /^['"]([^'"]*)['"]$/;
+
+/**
+ * path.join(HERE, '..', 'x', 'cli.mjs') or path.join(HERE, '../x/cli.mjs'), only
+ * when every argument after HERE is a string literal. The argument list is
+ * split and checked in code rather than by one nested-quantifier regex, which
+ * would backtrack on a long unterminated call (CodeQL js/redos).
+ */
+function hereJoins(source: string): string[] {
   const found: string[] = [];
-  const patterns = [
-    // import x from '…', export { y } from '…', import '…'
-    /(?:^|[\s;])(?:import|export)\s+(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g,
-    // import('…') with a literal argument
-    /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g,
-    // new URL('…', import.meta.url)
-    /\bnew\s+URL\(\s*['"]([^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/g,
-  ];
-  for (const re of patterns)
-    for (const m of source.matchAll(re))
-      if (m[1]?.startsWith('.')) found.push(m[1]);
-  // path.join(HERE, '..', 'x', 'cli.mjs') or path.join(HERE, '../x/cli.mjs'):
-  // only when every argument after HERE is a string literal.
-  for (const m of source.matchAll(
-    /\bpath\.join\(\s*HERE\s*,((?:\s*['"][^'"]*['"]\s*,?)+)\s*\)/g,
-  )) {
-    const parts = [...(m[1] ?? '').matchAll(/['"]([^'"]*)['"]/g)].map(
-      (p) => p[1] ?? '',
-    );
-    found.push(join('.', ...parts));
+  for (const m of source.matchAll(/\bpath\.join\(\s*HERE\s*,([^)]*)\)/g)) {
+    const args = (m[1] ?? '')
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean);
+    const parts = args.map((a) => STRING_LITERAL.exec(a)?.[1]);
+    if (parts.length > 0 && parts.every((p) => p !== undefined))
+      found.push(join('.', ...(parts as string[])));
   }
   return found;
+}
+
+/** Relative module specifiers and URL/path literals a source file names. */
+function referencedSpecifiers(source: string): string[] {
+  return [...moduleSpecifiers(source), ...hereJoins(source)];
 }
 
 /** Every file under a directory, recursively. */
@@ -110,27 +127,39 @@ function loadWorkflow(): Workflow {
   return loadYaml(readFileSync(join(REPO_ROOT, WORKFLOW), 'utf-8')) as Workflow;
 }
 
+/** Files actions/setup-node reads: the Node version and the cache key. */
+function setupNodeInputs(step: Step): string[] {
+  if (!step.uses?.startsWith('actions/setup-node@')) return [];
+  return ['node-version-file', 'cache-dependency-path'].flatMap((key) => {
+    const v = step.with?.[key];
+    return typeof v === 'string' ? v.split('\n').filter(Boolean) : [];
+  });
+}
+
+/** A run-script command, and the files (relative to its directory) it reads. */
+const RUN_READS: Array<[RegExp, string[]]> = [
+  // npm ci / npm install in the step's directory (not --prefix elsewhere)
+  [
+    /(?:^|[\s;&|])npm\s+(?:ci|install|i)\b(?![^\n]*--prefix)/m,
+    ['package.json', 'package-lock.json'],
+  ],
+  [/(?:^|[\s;&|])(?:npx\s+)?vitest\b/m, ['vitest.config.ts']],
+];
+const NODE_SCRIPT = /(?:^|[\s;&|])node\s+([\w./-]+\.m?js)\b/gm;
+
+/** Files a run script reads: an install's manifests, vitest's config, scripts. */
+function runInputs(run: string, wd: string): string[] {
+  const read = RUN_READS.filter(([re]) => re.test(run)).flatMap(([, f]) => f);
+  const scripts = [...run.matchAll(NODE_SCRIPT)].map((m) => m[1] ?? '');
+  return [...read, ...scripts].map((f) => join(wd, f));
+}
+
 /** Inputs the workflow's own steps declare: installs, scripts, Node files. */
 function stepInputs(steps: Step[]): string[] {
-  const inputs: string[] = [];
-  for (const step of steps) {
-    const wd = step['working-directory'] ?? '.';
-    if (step.uses?.startsWith('actions/setup-node@')) {
-      for (const key of ['node-version-file', 'cache-dependency-path']) {
-        const v = step.with?.[key];
-        if (typeof v === 'string')
-          inputs.push(...v.split('\n').filter(Boolean));
-      }
-    }
-    const run = step.run ?? '';
-    if (/(?:^|[\s;&|])npm\s+(?:ci|install|i)\b(?![^\n]*--prefix)/m.test(run))
-      inputs.push(join(wd, 'package.json'), join(wd, 'package-lock.json'));
-    if (/(?:^|[\s;&|])(?:npx\s+)?vitest\b/m.test(run))
-      inputs.push(join(wd, 'vitest.config.ts'));
-    for (const m of run.matchAll(/(?:^|[\s;&|])node\s+([\w./-]+\.m?js)\b/gm))
-      if (m[1]) inputs.push(join(wd, m[1]));
-  }
-  return inputs;
+  return steps.flatMap((step) => [
+    ...setupNodeInputs(step),
+    ...runInputs(step.run ?? '', step['working-directory'] ?? '.'),
+  ]);
 }
 
 describe('#1978 browser-e2e.yml gates every file its job reads', () => {

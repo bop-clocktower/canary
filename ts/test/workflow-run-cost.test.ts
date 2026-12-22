@@ -194,19 +194,18 @@ const UNCACHED: Record<string, string> = {
 
 const NPM_CI = /\bnpm(?:\s+--prefix[=\s]+\S+)?\s+ci(?![\w-])/;
 
+/** The directories one step runs `npm ci` in. */
+function stepInstallDirs(step: Step): string[] {
+  const wd = step['working-directory'] ?? '.';
+  return (step.run ?? '')
+    .split(/\n|&&|;/)
+    .filter((cmd) => NPM_CI.test(cmd))
+    .map((cmd) => /--prefix[=\s]+(\S+)/.exec(cmd)?.[1] ?? wd);
+}
+
 /** The directories a job runs `npm ci` in, repo-relative. */
 function installDirs(job: Job): string[] {
-  const dirs = new Set<string>();
-  for (const step of job.steps ?? []) {
-    for (const line of (step.run ?? '').split('\n')) {
-      for (const cmd of line.split(/&&|;/)) {
-        if (!NPM_CI.test(cmd)) continue;
-        const prefix = /--prefix[=\s]+(\S+)/.exec(cmd)?.[1];
-        dirs.add(prefix ?? step['working-directory'] ?? '.');
-      }
-    }
-  }
-  return [...dirs].sort();
+  return [...new Set((job.steps ?? []).flatMap(stepInstallDirs))].sort();
 }
 
 const npmCiJobs = workflows.flatMap(([file, wf]) =>
