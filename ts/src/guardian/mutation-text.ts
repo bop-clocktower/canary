@@ -11,24 +11,13 @@
  */
 
 import { md, plain } from '../core/hardening/index.js';
+import { mdCode } from '../core/md-code.js';
 import type { MutationReport } from './mutation.js';
 import { UNCLAMPED } from './safe-text.js';
 
-/**
- * Text as an inert Markdown code span. The fence is one backtick longer than
- * the longest run inside it, padded when the text starts or ends with one: a
- * StringLiteral mutant's replacement is often exactly two backticks.
- */
-export function mdCode(raw: string): string {
-  // One line, no escape or format character: a newline inside a list item
-  // could end it (#1568 review), and a bidi control reorders the span (#1956).
-  const text = plain(raw, UNCLAMPED);
-  if (text === '') return '(empty)';
-  const runs = text.match(/`+/g) ?? [];
-  const fence = '`'.repeat(Math.max(0, ...runs.map((r) => r.length)) + 1);
-  const pad = /^`|`$/.test(text) ? ' ' : '';
-  return `${fence}${pad}${text}${pad}${fence}`;
-}
+// The code span moved to core for ticket-update (#1964); guardian's callers
+// keep importing it from here.
+export { mdCode };
 
 /**
  * The warning for sources Stryker left mutated, with each path as `plain`

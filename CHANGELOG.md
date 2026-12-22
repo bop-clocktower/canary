@@ -74,6 +74,17 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`ticket-update`, `guardian analyze` and `briefing` post repository text
+  inert (#1964).** Their comment bodies interpolated test titles, paths, the
+  OpenAPI path and method, and skill-judged text raw, so a value could post a
+  live `@`-mention, issue reference, link or image under the operator's token.
+  On GitHub each value is now the shared `md`, and each path or endpoint a
+  fence-safe code span; a `ticket-update` report URL is an autolink only when it
+  parses as http(s). The Jira comment is one ADF text node, where wiki markup
+  never renders, so its values are only made one `plain` line. `briefing` prints
+  its stdout fallback with hidden characters shown, and its `::warning::` notice
+  is encoded as workflow-command data. Ordinary values render as before;
+  verdicts, exit codes and `--json` are unchanged.
 - **`canary batwoman` prints the merged PR's title inert (#1961).** The report's
   "Closed by" line printed the `gh` title raw, so a fork PR merged to `main`
   could put escape sequences, bidi overrides and zero-width characters into the
