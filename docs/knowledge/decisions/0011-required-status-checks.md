@@ -166,9 +166,11 @@ So `.github/CODEOWNERS` owns `.github/workflows/`,
 (16189198) on purpose:
 
 - A ruleset's bypass list covers only that ruleset's rules. Repository admins
-  can bypass `codeowners` when merging a PR, which a sole code owner needs,
-  because GitHub never lets an author approve their own PR. The 13 required
-  status checks stay in `main`, which still has an empty bypass list.
+  and organization admins can bypass `codeowners` when merging a PR (both, in
+  case admin comes through owning the organization rather than the repository),
+  which a sole code owner needs, because GitHub never lets an author approve
+  their own PR. The 13 required status checks stay in `main`, which still has an
+  empty bypass list.
 - In a ruleset, code-owner review applies even with
   `required_approving_review_count: 0`, so only PRs that touch an owned path
   need the approval. Every other PR lands as before.
@@ -177,13 +179,15 @@ So `.github/CODEOWNERS` owns `.github/workflows/`,
 gh api -X POST repos/bop-clocktower/canary/rulesets --input - <<'JSON'
 {"name":"codeowners","target":"branch","enforcement":"active",
  "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
- "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"pull_request"}],
+ "bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"pull_request"},
+   {"actor_id":1,"actor_type":"OrganizationAdmin","bypass_mode":"pull_request"}],
  "rules":[{"type":"pull_request","parameters":{"required_approving_review_count":0,
    "require_code_owner_review":true,"dismiss_stale_reviews_on_push":false,
    "require_last_push_approval":false,"required_review_thread_resolution":false}}]}
 JSON
 # verify: the new ruleset requires code-owner review, and main's bypass list is still empty
 gh api repos/bop-clocktower/canary/rulesets --jq '.[] | "\(.id) \(.name)"'
+gh api repos/bop-clocktower/canary/rulesets/30195401 --jq '[.bypass_actors[] | .actor_type]'
 gh api repos/bop-clocktower/canary/rulesets/16189198 --jq '.bypass_actors'
 ```
 
