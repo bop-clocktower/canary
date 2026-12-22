@@ -13,6 +13,7 @@ import path from 'node:path';
 import { audit } from '../claude-code/canary-unquarantine/scripts/audit.mjs';
 import { main } from '../claude-code/canary-unquarantine/scripts/cli.mjs';
 import { planVerdict } from '../claude-code/canary-unquarantine/scripts/verdict.mjs';
+import { plainLine } from '../claude-code/canary-unquarantine/scripts/report.mjs';
 
 const tmps: string[] = [];
 afterEach(() => {
@@ -209,5 +210,28 @@ describe('trial and verdict refuse a unit row', () => {
       '<testsuite><testcase name="Checkout API" classname="x"/></testsuite>';
     fs.writeFileSync(path.join(dir, 'r.xml'), junit);
     expect(() => planVerdict(trial, dir)).toThrow(LIFT_BY_MOVING);
+  });
+});
+
+describe('plainLine: text a terminal shows as written (#1549)', () => {
+  it('flattens ESC, CSI, OSC 8, C1 and line breaks to spaces, keeping the words', () => {
+    expect(
+      plainLine(
+        'a\u001b[31mred\u001b]8;;https://x.example\u001b\\link\u0007\u009bz\r\nb\u2028c',
+      ),
+    ).toBe('a [31mred ]8;;https://x.example \\link z b c');
+  });
+
+  it('drops invisible and reordering characters', () => {
+    expect(plainLine('safe\u202Eevil\u200B\u2066x')).toBe('safeevilx');
+  });
+
+  it('leaves ordinary text, quotes and non-ASCII letters alone', () => {
+    const text = 'trial manifest ledger "café/ü.json" is not the ledger';
+    expect(plainLine(text)).toBe(text);
+  });
+
+  it('reads a missing message as empty', () => {
+    expect(plainLine(undefined)).toBe('');
   });
 });

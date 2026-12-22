@@ -160,16 +160,25 @@ export function renderTrialAbstained(why, refused) {
 const MAX_NOTE_FIELD = 200;
 
 /**
+ * Text as one line a terminal shows as written: every run of control or
+ * line-breaking characters becomes a space (so no ESC, CSI or OSC sequence
+ * reaches the terminal, #1549) and invisible or reordering characters are
+ * dropped. The words around them are kept, so a refusal stays readable.
+ */
+export function plainLine(text) {
+  return String(text ?? '')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/\p{Cf}/gu, '');
+}
+
+/**
  * A manifest string as one bounded line of inline code. It comes from the PR
  * body and lands in a ticket comment and the operator's report, so it cannot
  * leave a code span, start a new line, carry invisible or reordering
  * characters, or run on.
  */
 export function noteField(text) {
-  const plain = String(text ?? '')
-    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-    .replace(/\p{Cf}/gu, '')
-    .replace(/`/g, "'");
+  const plain = plainLine(text).replace(/`/g, "'");
   const chars = Array.from(plain);
   return chars.length > MAX_NOTE_FIELD
     ? `${chars.slice(0, MAX_NOTE_FIELD).join('')}…`
