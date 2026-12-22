@@ -20,8 +20,9 @@
  *     and no deployables to map (exempt `package` and ignored deployables do
  *     not count, so a lone root package.json abstains). Nothing was mapped,
  *     and that is not a pass. Also when `--results` or `--history` named
- *     sources and every one read cleanly with 0 result rows: nothing was
- *     graded from them. The decision and summary line come from
+ *     sources, every one read cleanly with 0 result rows, and no `--runs`
+ *     file or default history store held a row: nothing was graded. The
+ *     decision and summary line come from
  *     `gateOutcome`; the next line says why and gives the first fix step.
  *     With `--json`, stdout carries `{ schema, checked: 0,
  *     abstained: true, reason, firstStep, denominator }` (an object payload
@@ -232,16 +233,20 @@ function nothingToMap(
 }
 
 /**
- * Named result sources that all read cleanly with 0 rows graded nothing
- * (T3). A source that failed is not this case: its cells read
- * `unknown` and name it (criterion 6).
+ * Named result sources that all read cleanly with 0 rows, when no other
+ * source (`--runs`, the default history store) held a row either: nothing
+ * was graded (T3). Rows from those other sources grade cells, so that is
+ * not this case; nor is a source that failed: its cells read `unknown` and
+ * name it (criterion 6).
  */
 function noResults(map: NonNullable<BuildResult['map']>): Why | null {
-  const named = map.grading.results.sources.filter((s) => s.named);
-  if (named.length === 0 || named.some((s) => s.error !== null || s.rows > 0))
+  const r = map.grading.results;
+  const named = r.sources.filter((s) => s.named);
+  const total = r.sources.reduce((n, s) => n + s.rows, r.fromRuns);
+  if (named.length === 0 || named.some((s) => s.error !== null) || total > 0)
     return null;
   return {
-    reason: `The named result sources read 0 result rows (${named.map((s) => s.path).join(', ')}), so no cell was graded from them`,
+    reason: `The named result sources read 0 result rows (${named.map((s) => s.path).join(', ')}) and no --runs file or default history store held any, so no cell was graded`,
     firstStep:
       'point --results at the report your test run wrote, or run the suite first',
   };

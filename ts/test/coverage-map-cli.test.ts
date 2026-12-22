@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CliExitError } from '../src/cli-common.js';
 import { EXIT_ABSTAINED } from '../src/core/gate-result.js';
 import { buildCoverageMapCommand } from '../src/coverage-map/cli.js';
+import { DEFAULT_HISTORY } from '../src/coverage-map/results/collect.js';
+import { NdjsonHistoryStore } from '../src/history/ndjson-store.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -450,8 +452,77 @@ describe('canary coverage-map report', () => {
     const r = await report(['--root', FIXTURE, '--results', empty]);
     expect(r.code).toBe(EXIT_ABSTAINED);
     expect(r.out).toBe(
-      `${SUMMARY}\nThe named result sources read 0 result rows (${relative(FIXTURE, empty)}), so no cell was graded from them. First step: point --results at the report your test run wrote, or run the suite first.`,
+      `${SUMMARY}\nThe named result sources read 0 result rows (${relative(FIXTURE, empty)}) and no --runs file or default history store held any, so no cell was graded. First step: point --results at the report your test run wrote, or run the suite first.`,
     );
+  });
+
+  it('does not abstain on an empty named source when --runs results graded cells', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = join(tmp, 'vitest.json');
+    writeFileSync(empty, JSON.stringify({ numTotalTests: 0, testResults: [] }));
+    const runs = ['--runs', 'runs/web-e2e.run.json'];
+    const now = ['--now', '2026-12-22T00:00:00Z'];
+    const r = await report([
+      '--root',
+      FIXTURE,
+      '--results',
+      empty,
+      ...runs,
+      ...now,
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('covered (1 fresh) · files (1)');
+  });
+
+  it('does not abstain on an empty named source when the default history store graded cells', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const files: Record<string, string> = {
+      'apps/web/next.config.mjs': 'export default {};\n',
+      'apps/web/package.json': '{"name": "acme-web"}',
+      'apps/web/lib/a.test.ts':
+        "import { it } from 'vitest';\nit('a', () => {});",
+      '.canary/coverage.json': JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        journeys: [{ id: 'points', name: 'Points', deployables: ['apps/web'] }],
+      }),
+      'empty.json': JSON.stringify({ numTotalTests: 0, testResults: [] }),
+    };
+    for (const [rel, body] of Object.entries(files)) {
+      mkdirSync(dirname(join(tmp, rel)), { recursive: true });
+      writeFileSync(join(tmp, rel), body);
+    }
+    const ids = { run_id: 'r1', suite: 'unit', repo: 'acme/app' };
+    new NdjsonHistoryStore(join(tmp, DEFAULT_HISTORY)).pushRun(
+      {
+        ...ids,
+        branch: 'main',
+        commit_sha: 'abc1234',
+        timestamp: '2026-12-20T08:00:00+00:00',
+        total: 1,
+        passed: 1,
+        failed: 0,
+        flaky: 0,
+        skipped: 0,
+      },
+      [
+        {
+          ...ids,
+          test_name: 'a',
+          test_file: 'apps/web/lib/a.test.ts',
+          status: 'passed',
+        },
+      ],
+    );
+    const now = ['--now', '2026-12-22T00:00:00Z'];
+    const r = await report([
+      '--root',
+      tmp,
+      '--results',
+      join(tmp, 'empty.json'),
+      ...now,
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('| points | covered (1 fresh)');
   });
 
   it('does not abstain when a named source could not be read: its cells read unknown (C6)', async () => {

@@ -586,8 +586,10 @@ const ROWS: GateRow[] = [
   },
   {
     // wildcat P2: a DIFFERENT zero. There is a deployable to map, so the
-    // map is not empty, but the one named results file holds no results.
-    // A printed map would read as "results considered".
+    // map is not empty, but the one named results file holds no results,
+    // and no --runs file or default history store holds any either (rows
+    // from those would grade cells, so they would not abstain). A printed
+    // map would read as "results considered".
     command: 'coverage-map report (named results file holds 0 results)',
     layer: 'engine',
     kind: 'gate',
