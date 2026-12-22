@@ -42,8 +42,19 @@ canary skills run canary-test-reporter -- \
 canary skills run canary-test-reporter -- --help
 ```
 
-**Exit code:** `1` when any test failed; `0` otherwise. Flaky tests and skipped
-tests never affect the exit code.
+**Exit codes:**
+
+| Code | Meaning                                                                       |
+| ---- | ----------------------------------------------------------------------------- |
+| `0`  | At least one test executed and none failed                                    |
+| `1`  | A test failed, or the results file is missing or unreadable                   |
+| `2`  | Usage error: `--results` missing, or an unknown flag                          |
+| `3`  | Abstained: no test executed — zero tests listed, or every one skipped (#1934) |
+
+Flaky tests never affect the exit code, and neither do skipped tests while at
+least one test executed. An abstention still writes every report it was asked
+for, then prints `ABSTAINED: 0 of N tests executed` to stderr: a run that
+checked nothing is not a pass.
 
 **Voice footer (#340).** When a run has failures or flakes, the Markdown ends
 with one voiced line in Black Canary's voice, under an attribution line:

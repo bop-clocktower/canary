@@ -41,6 +41,8 @@ import { main as devPipelineMain } from '../claude-code/canary-dev-pipeline/scri
 import { main as ivyMain } from '../claude-code/canary-ivy/scripts/cli.mjs';
 import { main as hawkDoveMain } from '../claude-code/canary-hawk-dove/scripts/cli.mjs';
 import { main as shadowMain } from '../claude-code/canary-shadow/scripts/cli.mjs';
+import { main as failFastMain } from '../claude-code/canary-fail-fast/scripts/cli.mjs';
+import { main as reporterMain } from '../claude-code/canary-test-reporter/scripts/cli.mjs';
 
 // Only a confirmed `run` returns a Promise; these argv never confirm.
 const cryMain = (argv: string[]) => cryMainAny(argv) as number;
@@ -294,6 +296,43 @@ const ROWS: SkillGateRow[] = [
     run: (base) => runShadowZeroCases(base),
   },
   {
+    // No --strict: the digest's exit code IS its contract (1 on a failure),
+    // so the abstention exit is its default. Zero tests listed is no run at
+    // all, never the "0 failing tests" pass it printed with exit 0 (#1934).
+    command: 'canary-fail-fast --results (zero tests)',
+    forbid: ['0 failing tests'],
+    require: ['0 of 0 tests executed'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) =>
+      run(failFastMain, ['--results', playwrightResults(base, [])]),
+  },
+  {
+    // Every test skipped: listed 1, executed 0. The denominator is tests
+    // executed, not tests listed (#1934).
+    command: 'canary-fail-fast --results (every test skipped)',
+    forbid: ['0 failing tests'],
+    require: ['0 of 1 test executed'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) =>
+      run(failFastMain, ['--results', playwrightResults(base, ['skipped'])]),
+  },
+  {
+    // The reporter printed no success copy; its false pass was exit 0, which
+    // advisoryCode now pins. The JSON goes to a file so stdout stays quiet.
+    command: 'canary-test-reporter (zero tests)',
+    forbid: [],
+    require: ['0 of 0 tests executed'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) => run(reporterMain, reporterArgs(base, [])),
+  },
+  {
+    command: 'canary-test-reporter (every test skipped)',
+    forbid: [],
+    require: ['0 of 1 test executed'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) => run(reporterMain, reporterArgs(base, ['skipped'])),
+  },
+  {
     // flows.json parses and validates but declares no flow, so the matrix
     // holds zero scenarios. The tempting read is "nothing to attack, the
     // flows are safe"; in fact nothing was scheduled at all (#608, SC24).
@@ -320,6 +359,26 @@ const ROWS: SkillGateRow[] = [
     strict: (base) => run(cryMain, [...cryReportArgs(base), '--strict']),
   },
 ];
+
+/** A Playwright results file holding one test per given status (#1934). */
+function playwrightResults(base: string, statuses: string[]): string {
+  const tests = statuses.map((status) => ({
+    title: `t-${status}`,
+    status,
+    results: [{ status }],
+  }));
+  const specs = [{ title: 'spec', tests }];
+  const suites = tests.length ? [{ title: 'root', specs }] : [];
+  const file = path.join(base, 'results.json');
+  fs.writeFileSync(file, JSON.stringify({ suites }));
+  return file;
+}
+
+/** canary-test-reporter argv over those results, JSON to a file. */
+function reporterArgs(base: string, statuses: string[]): string[] {
+  const results = playwrightResults(base, statuses);
+  return ['--results', results, '--json-out', path.join(base, 'report.json')];
+}
 
 /** `report` over a findings.json whose run abstained with zero scenarios. */
 function cryReportArgs(base: string): string[] {
