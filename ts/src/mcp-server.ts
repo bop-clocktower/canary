@@ -55,6 +55,7 @@ import {
   resolve,
   sep,
 } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -674,19 +675,156 @@ export function writeTestFileImpl(
   return { written_path: contained.path };
 }
 
-/**
- * The runner's own passed count: the number in the LAST "<n> passed" of the
- * output, which is the summary line for pytest ("3 passed in 0.1s"),
- * Playwright ("  3 passed (1.2s)") and vitest ("Tests  3 passed (3)", after
- * its "Test Files" line). The Python port counted " passed" substrings and
- * added one on exit 0, so "3 passed" came back as 2. With no summary at all,
- * the old fallback stands: one on a clean exit, else zero.
- */
-function passedFromOutput(output: string, exitCode: number): number {
-  const counts = [...output.matchAll(/(\d+) passed/g)];
-  const last = counts[counts.length - 1];
-  if (last === undefined) return exitCode === 0 ? 1 : 0;
-  return Number(last[1]);
+interface RunnerCounts {
+  passed: number;
+  failed: number;
+  skipped: number;
+  executed: number;
+  errors: number;
+  deselected: number;
+  notRun: number;
+}
+
+// Only accept a complete test summary. In particular, "Test Files 1 passed"
+// and progress messages containing a count do not measure test execution.
+function tally(tokens: string[], errors = 0): RunnerCounts | null {
+  const result = {
+    passed: 0,
+    failed: 0,
+    skipped: 0,
+    executed: 0,
+    errors,
+    deselected: 0,
+    notRun: 0,
+  };
+  let measured = false;
+  for (const token of tokens) {
+    const match = /^(\d+)\s+([a-z ]+)$/.exec(token.trim());
+    if (!match) return null;
+    const n = Number(match[1]);
+    if (!Number.isSafeInteger(n)) return null;
+    switch (match[2]) {
+      case 'passed':
+        result.passed += n;
+        result.executed += n;
+        break;
+      case 'failed':
+        result.failed += n;
+        result.executed += n;
+        break;
+      case 'flaky':
+      case 'xpassed':
+      case 'xfailed':
+        result.executed += n;
+        break;
+      case 'skipped':
+      case 'todo':
+      case 'pending':
+        result.skipped += n;
+        break;
+      case 'error':
+      case 'errors':
+      case 'interrupted':
+        result.errors += n;
+        break;
+      case 'deselected':
+        result.deselected += n;
+        break;
+      case 'did not run':
+        result.notRun += n;
+        break;
+      case 'total':
+      case 'rerun':
+      case 'reruns':
+      case 'warning':
+      case 'warnings':
+        continue;
+      default:
+        return null;
+    }
+    measured = true;
+  }
+  return measured ? result : null;
+}
+
+function summary(text: string): RunnerCounts | null {
+  const lines = stripVTControlCharacters(text).trimEnd().split(/\r?\n/);
+  const last = lines.at(-1)!.trim();
+  // pytest, including the quiet and banner forms.
+  const pytest = last
+    .replace(/^=+\s*|\s*=+$/g, '')
+    .replace(/\s+in\s+\d+(?:\.\d+)?s(?:\s+\(\d+:\d{2}:\d{2}\))?$/, '');
+  if (pytest === 'no tests ran') return tally(['0 passed']);
+  if (pytest !== last || /^\d+ \w+,/.test(last))
+    return tally(pytest.split(','));
+
+  // Vitest and Jest put the test row before timings. Playwright can
+  // interleave failed test names with its multi-line status footer.
+  const statuses: string[] = [];
+  let errors = 0;
+  for (const line of lines.reverse()) {
+    const row = line.trim();
+    if (
+      !row ||
+      /^(?:Start at\s|Duration\s|Snapshots:?\s|Time:\s|Ran all test suites\b|To open last HTML report run:|npx playwright show-report)/.test(
+        row,
+      )
+    )
+      continue;
+    const errorRow = /^Errors\s+(\d+) errors?$/.exec(row);
+    if (errorRow) {
+      errors = Number(errorRow[1]);
+      continue;
+    }
+    if (/^Tests\s+no tests$/.test(row)) return tally(['0 passed'], errors);
+    const vitest = /^Tests\s+(.+?)\s+\((\d+)\)$/.exec(row);
+    if (vitest) {
+      const counts = tally(vitest[1]!.split('|'), errors);
+      return counts && counts.executed + counts.skipped === Number(vitest[2])
+        ? counts
+        : null;
+    }
+    if (row.startsWith('Tests:')) return tally(row.slice(6).split(','), errors);
+    if (/^\s{4,}.*(?:\s›\s|:\d+:\d+)/.test(line)) continue;
+    const pw =
+      /^(\d+\s+(?:passed|failed|skipped|interrupted|did not run|flaky))(?:\s+\([\d.hms ]+\))?$/.exec(
+        row,
+      );
+    if (!pw) break;
+    statuses.push(pw[1]!);
+  }
+  return statuses.length ? tally(statuses, errors) : null;
+}
+
+function runCounts(stdout: string, stderr: string, exitCode: number) {
+  const counts = summary(stdout) ?? summary(stderr);
+  const standalone = counts
+    ? null
+    : /^\s*Errors\s+(\d+) errors?\s*$/m.exec(
+        stripVTControlCharacters(stdout + '\n' + stderr),
+      );
+  const errors = counts?.errors ?? (standalone ? Number(standalone[1]) : null);
+  const noTests = exitCode === 5 && counts?.executed === 0 && !counts.skipped;
+  const runnerError = Boolean(
+    errors || (exitCode !== 0 && !counts?.failed && !noTests),
+  );
+  const abstained = counts?.executed === 0 && !runnerError;
+  const reasons: string[] = [];
+  if (counts?.skipped) reasons.push(counts.skipped + ' skipped');
+  if (counts?.deselected) reasons.push(counts.deselected + ' deselected');
+  if (counts?.notRun) reasons.push(counts.notRun + ' did not run');
+  return {
+    passed: counts?.passed ?? null,
+    failed: counts?.failed ?? null,
+    skipped: counts?.skipped ?? null,
+    executed: counts?.executed ?? null,
+    errors,
+    abstained,
+    abstention_reason: abstained
+      ? '0 tests executed (' + (reasons.join(', ') || 'no tests ran') + ')'
+      : null,
+    runner_error: runnerError,
+  };
 }
 
 /** Python: `_run_tests_impl`. */
@@ -712,12 +850,13 @@ export function runTestsImpl(
   try {
     [exitCode, stdout, stderr] = executor.execute(testFile, framework);
   } catch (exc) {
-    return { passed: 0, failed: 0, output: errStr(exc), exit_code: 1 };
+    return { ...runCounts('', '', 1), output: errStr(exc), exit_code: 1 };
   }
-  const output = (stdout || '') + (stderr || '');
-  const passed = passedFromOutput(output, exitCode);
-  const failed = exitCode === 0 ? 0 : 1;
-  return { passed, failed, output, exit_code: exitCode };
+  return {
+    ...runCounts(stdout, stderr, exitCode),
+    output: stdout + stderr,
+    exit_code: exitCode,
+  };
 }
 
 /** Python: `_init_suite_impl`. `targetDir` is contained to `root`. */
@@ -900,7 +1039,7 @@ export function createServer(): McpServer {
     'canary__run_tests',
     {
       description:
-        'Run a test file and return exit code and output without raising.',
+        'Run a test file and return raw exit_code, output, and parsed runner counts (passed, failed, skipped, executed and errors). Unknown counts are null. Reports abstained with abstention_reason when zero tests executed, and runner_error on runner or collection errors, without raising.',
       inputSchema: { test_file: z.string() },
     },
     runTestsTool,

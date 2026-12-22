@@ -239,15 +239,147 @@ describe('containment refuses when the served root itself does not exist', () =>
   });
 });
 
-describe('runTestsImpl passed count without a runner summary', () => {
-  it('reports zero passed on a failing exit', () => {
-    vi.spyOn(CanaryTestExecutor.prototype, 'execute').mockReturnValue([
-      1,
-      'collection error',
-      '',
+describe('runTestsImpl summary counts (#1939)', () => {
+  function run(stdout: string, exitCode = 0, stderr = '') {
+    vi.spyOn(CanaryTestExecutor.prototype, 'execute').mockReturnValueOnce([
+      exitCode,
+      stdout,
+      stderr,
     ]);
     const root = tmp();
-    expect(runTestsImpl(join(root, 'test_a.py'), root)['passed']).toBe(0);
+    const result = runTestsImpl(join(root, 'test_a.py'), root);
+    expect(result['exit_code']).toBe(exitCode);
+    expect(result['output']).toBe(stdout + stderr);
+    return result;
+  }
+
+  it.each([
+    ['1 skipped in 0.02s', 0, 1, '1 skipped'],
+    ['=== no tests ran in 0.01s ===', 5, 0, 'no tests'],
+    ['=== 3 deselected in 0.03s ===', 5, 0, '3 deselected'],
+    ['  2 skipped (50ms)', 0, 2, '2 skipped'],
+    ['  2 did not run', 0, 0, '2 did not run'],
+    [
+      ' Test Files  1 passed (1)\n Tests  2 skipped (2)\n Duration  0.2s',
+      0,
+      2,
+      '2 skipped',
+    ],
+    [
+      'Test Suites: 1 skipped, 1 total\nTests: 2 skipped, 2 total\nTime: 0.3s',
+      0,
+      2,
+      '2 skipped',
+    ],
+  ] as const)('abstains on %s', (stdout, exit, skipped, reason) => {
+    expect(run(stdout, exit)).toMatchObject({
+      passed: 0,
+      failed: 0,
+      skipped,
+      executed: 0,
+      errors: 0,
+      runner_error: false,
+      abstained: true,
+      abstention_reason: expect.stringContaining(reason),
+    });
+  });
+
+  it.each([
+    '',
+    'INFO: 2 passed checks',
+    '3 passed\nTraceback\nRuntimeError: boom',
+    ' Test Files 1 passed (1)\n Duration 1s',
+    '=== 2 warnings in 0.01s ===',
+    ' Tests 2 passed (4)',
+    'Tests: 2 total',
+    'unknown status in 0.02s',
+    'Tests 1 unknown (1)',
+    '99999999999999999999 passed in 0.1s',
+  ])('leaves the counts unknown without a test summary (%s)', (stdout) => {
+    expect(run(stdout)).toMatchObject({
+      passed: null,
+      failed: null,
+      skipped: null,
+      executed: null,
+      errors: null,
+      abstained: false,
+      abstention_reason: null,
+      runner_error: false,
+    });
+  });
+
+  it('counts tests independently of exit status, ANSI formatting and diagnostic output', () => {
+    const output =
+      '\u001b[33m=== 2 failed, 3 passed, 1 skipped, 1 xfailed, 1 warning in 0.02s ===\u001b[0m\n';
+    expect(run(output, 1, 'an unrelated diagnostic')).toMatchObject({
+      passed: 3,
+      failed: 2,
+      skipped: 1,
+      executed: 6,
+      errors: 0,
+      abstained: false,
+      runner_error: false,
+    });
+    expect(run('', 0, '1 xpassed in 0.01s')).toMatchObject({
+      passed: 0,
+      executed: 1,
+      abstained: false,
+    });
+  });
+
+  it('recognizes the final Vitest summary and the multi-line Playwright footer', () => {
+    const vt =
+      ' Tests 0 passed (0)\n Test Files 1 failed (1)\n Tests 1 failed | 3 passed | 1 skipped (5)\n Snapshots 1 passed (1)\n Duration 210ms';
+    expect(run(vt, 1)).toMatchObject({
+      passed: 3,
+      failed: 1,
+      skipped: 1,
+      executed: 4,
+    });
+    const pw =
+      '  1 failed\n    [chromium] › a.spec.ts:3:1 › breaks\n  1 skipped\n  2 passed (1.5s)\n\nTo open last HTML report run:\n\n  npx playwright show-report\n';
+    expect(run(pw, 1)).toMatchObject({
+      passed: 2,
+      failed: 1,
+      skipped: 1,
+      executed: 3,
+    });
+  });
+
+  it('distinguishes collection errors, interruptions and runner failures from abstentions', () => {
+    for (const stdout of [
+      '=== 1 skipped, 1 error in 0.01s ===',
+      '  1 interrupted (200ms)',
+    ]) {
+      expect(run(stdout, 1)).toMatchObject({
+        passed: 0,
+        failed: 0,
+        errors: 1,
+        executed: 0,
+        abstained: false,
+        runner_error: true,
+      });
+    }
+    expect(
+      run(' Test Files  1 failed (1)\n Errors  1 error\n Duration  120ms', 1),
+    ).toMatchObject({
+      passed: null,
+      failed: null,
+      executed: null,
+      errors: 1,
+      runner_error: true,
+    });
+    expect(run(' Tests  no tests\n Duration  120ms', 1)).toMatchObject({
+      executed: 0,
+      abstained: false,
+      runner_error: true,
+    });
+    expect(run('collection error', 1)).toMatchObject({
+      passed: null,
+      executed: null,
+      runner_error: true,
+      abstained: false,
+    });
   });
 });
 

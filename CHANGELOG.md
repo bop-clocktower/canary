@@ -25,6 +25,10 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **MCP test counts (#1939).** `canary__run_tests` reports the number of
+  executed tests and flags skipped-only runs with `abstained` and a reason.
+  Missing summaries return null counts. The tool keeps the raw exit code
+  and output and reports runner errors separately from failed tests.
 - **`canary-katana` no longer writes raw control characters to stderr (#1848,
   #1910).** A ledger that is not valid JSON made the error message quote the
   file's own bytes, and an error thrown mid-run (such as a failed `--record`

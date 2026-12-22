@@ -698,7 +698,8 @@ describe('runTestsImpl', () => {
     const root = mkroot();
     const result = runTestsImpl(join(root, 'test_bad.py'), root);
     expect(result['exit_code']).toBe(1);
-    expect(result['failed']).toBe(1);
+    expect(result['failed']).toBeNull();
+    expect(result['runner_error']).toBe(true);
   });
 
   it('converts an executor exception into a degraded result', () => {
@@ -707,9 +708,11 @@ describe('runTestsImpl', () => {
     });
     const root = mkroot();
     const result = runTestsImpl(join(root, 'test_x.spec.ts'), root);
-    expect(result).toEqual({
-      passed: 0,
-      failed: 0,
+    expect(result).toMatchObject({
+      passed: null,
+      failed: null,
+      runner_error: true,
+      executed: null,
       output: 'boom',
       exit_code: 1,
     });
