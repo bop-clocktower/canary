@@ -35,7 +35,11 @@ const USAGE =
   'options:\n' +
   '  -h, --help    show this help message and exit\n' +
   '  --cases PATH  cases file describing baseline, candidate, and cases\n' +
-  '  --verbose     print a line per matching case, not just divergences';
+  '  --verbose     print a line per matching case, not just divergences\n' +
+  '\n' +
+  'exit codes: 0 every case matched or was accepted, 1 an un-accepted\n' +
+  'divergence remains, 2 usage error (including an unreadable cases file),\n' +
+  '3 abstained (no case to compare)';
 
 /**
  * canary-shadow shipped BEFORE the family had a shared contract, and it showed:
@@ -66,7 +70,7 @@ const ABSTAINED_LINE =
  * as cases; both are a malformed input file, so both are usage errors (#1936).
  */
 function casesProblem(cfg, casesPath) {
-  const where = JSON.stringify(casesPath);
+  const where = visible(casesPath);
   if (cfg === null || typeof cfg !== 'object' || !('cases' in cfg)) {
     return `${where} has no "cases" key; add a "cases" array`;
   }
@@ -171,7 +175,9 @@ function unifiedDiff(a, b, max = 30) {
 /**
  * The cases file, or an Error naming why it is unreadable. Node 22's
  * JSON.parse message quotes the bytes it failed on, ESC included, so the
- * reason is a fixed one (#1965); an uncaught throw used to print it raw.
+ * reason is a fixed one (#1965); an uncaught throw used to print it raw. The
+ * path is the operator's argument, shown with `visible` so a control
+ * character in it reads as its code point.
  */
 function readCases(casesPath) {
   try {
@@ -181,7 +187,7 @@ function readCases(casesPath) {
       exc instanceof SyntaxError
         ? jsonErrorReason(exc)
         : systemErrorReason(exc);
-    return new Error(`cannot read ${JSON.stringify(casesPath)}: ${why}`);
+    return new Error(`cannot read ${visible(casesPath)}: ${why}`);
   }
 }
 
@@ -236,12 +242,16 @@ export function main(argv = []) {
   return typeof cfg === 'number' ? cfg : runCases(cfg, opts.verbose);
 }
 
-/** The cases file, or the exit code of one that cannot produce a verdict. */
+/**
+ * The cases file, or the exit code of one that cannot produce a verdict. A
+ * file that is missing or does not parse is a usage error: exit 1 means a
+ * divergence was found, and a typo in the config is not one (#1971).
+ */
 function loadCases(casesPath) {
   const cfg = readCases(casesPath);
   if (cfg instanceof Error) {
-    console.error(`${CLI_SPEC.prog}: ${cfg.message}`);
-    return 1;
+    console.error(formatUsageError(CLI_SPEC.prog, cfg.message));
+    return EXIT_USAGE;
   }
   return refuseCases(cfg, casesPath) ?? cfg;
 }
