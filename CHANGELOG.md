@@ -92,6 +92,13 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **A stored baseline anchor can't forge a line of canary-savant or
+  canary-blackhawk output (#2034).** The baseline report split each line before
+  escaping it, so a `file`, `rule` or `anchor` in a `--baseline` file that held
+  a newline printed its tail as a line of its own, for example
+  `No new findings.`. Each listed field, and the baseline path, now shows a
+  newline as `\x0a`, as `canary vacuity-check` does (#2015). The baseline is
+  still keyed on the raw anchor; only the text report changes.
 - **`doctor` checks that the canary MCP server is canary (#1975).** A
   `.mcp.json` server named `canary` or `canary-mcp` that ran anything else, such
   as `sh -c curl …`, used to get `✓ MCP config resolves`. A new
