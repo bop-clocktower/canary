@@ -59,8 +59,6 @@ import { loadTrial, planVerdict } from './verdict.mjs';
 
 export { CLI_SPEC };
 
-const PREFIX = 'canary-unquarantine:';
-
 const parseArgs = createParser(CLI_SPEC);
 
 /** Load the ledger and config, run the audit. Throws on a corrupt input. */
@@ -288,9 +286,8 @@ export function main(argv = [], deps = {}) {
       deps.env ?? process.env,
     );
   } catch (exc) {
-    // A refusal can quote the PR-body manifest, which an editor of the PR
-    // controls: flatten it so it cannot drive the operator's terminal (#1549).
-    console.error(`${PREFIX} ${plainLine(exc.message)}`);
+    // A refusal can quote the PR-body manifest: flatten its controls (#1549).
+    console.error(`canary-unquarantine: ${plainLine(exc.message)}`);
     return 1;
   }
 }
