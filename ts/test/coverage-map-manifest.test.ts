@@ -36,7 +36,7 @@ describe('manifest (canary.coverage-config/1)', () => {
     });
   });
 
-  it('reads extends, notApplicable, inline journeys and noUi, tolerating later-phase keys', () => {
+  it('reads extends, notApplicable, journeys, noUi, waivers and window, tolerating links', () => {
     const r = root({
       '.canary/coverage.json': {
         schema: S,
@@ -58,7 +58,14 @@ describe('manifest (canary.coverage-config/1)', () => {
           },
         ],
         noUi: ['feed-ingest'],
-        waivers: [{}],
+        waivers: [
+          {
+            journey: 'login',
+            depth: 'manual',
+            reason: 'Exploratory only',
+            issue: ISSUE,
+          },
+        ],
         window: { manual: '30d' },
         links: [],
       },
@@ -93,6 +100,15 @@ describe('manifest (canary.coverage-config/1)', () => {
         ],
         noUi: ['feed-ingest'],
         ignore: [],
+        waivers: [
+          {
+            journey: 'login',
+            depth: 'manual',
+            reason: 'Exploratory only',
+            issue: ISSUE,
+          },
+        ],
+        window: { manual: 30 },
       },
     });
   });
@@ -252,5 +268,22 @@ describe('manifest (canary.coverage-config/1)', () => {
     expect(loadManifest(r, 'cfg/cov.json').manifest?.extends).toEqual([
       'acme:x',
     ]);
+  });
+
+  it('fails validation when a waiver lacks its issue (criterion 7)', () => {
+    const r = root({
+      '.canary/coverage.json': {
+        schema: S,
+        waivers: [{ journey: 'login', depth: 'ui_e2e', reason: 'SSO' }],
+        window: { unit: '2w' },
+      },
+    });
+    expect(loadManifest(r)).toEqual({
+      manifest: null,
+      errors: [
+        '.canary/coverage.json: waivers[0]: "issue" required',
+        '.canary/coverage.json: window.unit: must be "<days>d" with 1 to 9999 days, e.g. "30d"',
+      ],
+    });
   });
 });

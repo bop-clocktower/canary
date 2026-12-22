@@ -29,6 +29,8 @@ function manifest(over: Partial<Manifest> = {}): Manifest {
     journeys: [],
     noUi: [],
     ignore: [],
+    waivers: [],
+    window: {},
     ...over,
   };
 }
