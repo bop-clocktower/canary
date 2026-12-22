@@ -16,6 +16,11 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **canary-hawk-dove flattens bidi controls in printed values (#1818).** A
+  ledger value, gate field or file name holding U+061C, U+200E, U+200F,
+  U+202A–U+202E or U+2066–U+2069 could visually reorder a Markdown row or
+  terminal line (Trojan Source). `escape.mjs` now turns each into a space, as
+  the other skills' escaping helpers already do for all but U+061C.
 - **canary-unquarantine refusals can no longer drive the operator's terminal
   (#1549, CWE-150).** A refusal such as "trial manifest ledger … is not the
   ledger this verdict was told to trust" quotes the trial manifest, which lives
