@@ -1,0 +1,17 @@
+# Code owners for the required-check trust boundary (#1983).
+#
+# On a pull_request run GitHub executes the PR's own copy of the workflows, so
+# a PR that edits a required job could report its own required check green.
+# The "codeowners" ruleset on main requires a code-owner approval for any PR
+# that touches these paths. Repository admins can bypass that ruleset (and only
+# that one) when merging a PR; the required status checks stay unbypassable.
+#
+# GitHub uses the LAST matching line, and a line with no owner unassigns its
+# path. ts/test/codeowners.test.ts checks every workflow still resolves to an
+# owner, so keep new lines anchored (starting with /) and give each an owner.
+#
+# This file owns itself, or a PR could drop a rule in the same change.
+
+/.github/workflows/            @ahhrealmonster
+/.github/required-checks.json  @ahhrealmonster
+/.github/CODEOWNERS            @ahhrealmonster

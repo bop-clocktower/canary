@@ -25,10 +25,37 @@ under the project's former name) are documented in the
 
 ### Fixed
 
-- **MCP test counts (#1939).** `canary__run_tests` reports the number of
-  executed tests and flags skipped-only runs with `abstained` and a reason.
-  Missing summaries return null counts. The tool keeps the raw exit code
-  and output and reports runner errors separately from failed tests.
+- **Plugin hooks no longer stand down for a file on disk (#1974).** Four hooks
+  used to defer to their harness counterparts so nothing fired twice (#309).
+  Deferring needed only a file under `.harness/hooks/`, so one empty
+  `block-no-verify.js` silently let `git commit --no-verify` through. The two
+  blocking hooks, `block-no-verify` and `protect-config`, now never stand
+  down. They may fire alongside harness's own copy, so the same `BLOCKED`
+  message can appear twice. `protect-config` also stops ceding `ruff.toml` and
+  `.ruff.toml` to harness. Nothing in the project tree can prove a trusted
+  enforcement path exists: a settings entry plus a no-op hook file is as easy
+  to write as the real thing, and anyone who can write `.claude/settings.json`
+  controls the hooks anyway. The non-blocking `pre-compact-state` and
+  `quality-gate` still stand down, but only when `.claude/settings.json` or
+  `settings.local.json` registers `.harness/hooks/<name>` under the right event
+  and matcher, `disableAllHooks` is off, and the file is non-empty. When they
+  do, they print one stderr line naming the harness hook.
+- **`canary-shadow` abstains on a cases file with zero cases (#1936).** An empty
+  `cases` list compared nothing, yet printed a
+  `0 ok, 0 accepted, 0 DIVERGE (0 cases)` summary and exited 0. It now prints
+  `ABSTAINED: 0 cases` with the fix (add cases to the file) and exits 3, the
+  code ADR 0009 reserves for abstention. A script that relied on exit 0 for an
+  empty cases file will now see 3. A cases file with no `cases` key, or a
+  `cases` that is not an array, is now a one-line usage error with exit 2;
+  before, either crashed with a `TypeError` stack and exit 1.
+
+- **`canary history push` no longer passes on a history file with zero runs
+  (#1940).** It printed `No runs found in history file.` and exited 0, so a CI
+  step that pushes history went green while the remote store stayed empty. It
+  now abstains with exit 3 and says to record a run first, on every path (a
+  store, no store, and `--dry-run`), as `canary testtracker push` already does.
+  A CI step that pushes a fresh, empty history file will now fail.
+
 - **`canary-katana` no longer writes raw control characters to stderr (#1848,
   #1910).** A ledger that is not valid JSON made the error message quote the
   file's own bytes, and an error thrown mid-run (such as a failed `--record`
@@ -59,6 +86,10 @@ under the project's former name) are documented in the
   locally with `BASE_REF=develop`, instead of editing its vendored copy. A
   `BASE_REF` that does not resolve is an error, not a silent fall-back to
   `main`.
+- **MCP test counts (#1939).** `canary__run_tests` reports the number of
+  executed tests and flags skipped-only runs with `abstained` and a reason.
+  Missing summaries return null counts. The tool keeps the raw exit code
+  and output and reports runner errors separately from failed tests.
 
 ## [10.2.0] - 2026-12-21
 

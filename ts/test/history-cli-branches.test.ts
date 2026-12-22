@@ -464,19 +464,29 @@ describe('history push', () => {
     }
   });
 
-  it('exits 0 with a notice when the file holds no records', async () => {
-    const tmp = mkTmp();
-    try {
-      const path = join(tmp, 'history.jsonl');
-      writeFileSync(path, '\n\n  \n', 'utf-8');
-      const res = await runHistory(['push', path]);
-      expect(res.code).toBe(0);
-      expect(res.pushed).toEqual([]);
-      expect(res.stdout).toContain('No runs found in history file.');
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
-  });
+  // #1940: a file of zero runs pushes nothing, so it abstains (exit 3, ADR
+  // 0009) on every path: no store, a real store, and a dry run. It used to
+  // exit 0, and a CI push step went green while the remote stayed dark.
+  it.each([[[]], [['--db-url', DB_URL]], [['--dry-run', '--db-url', DB_URL]]])(
+    'abstains with exit 3 when the file holds no runs (%j)',
+    async (extra: string[]) => {
+      const tmp = mkTmp();
+      try {
+        const path = join(tmp, 'history.jsonl');
+        writeFileSync(path, '\n\n  \n', 'utf-8');
+        const res = await runHistory(['push', path, ...extra]);
+        expect(res.code).toBe(3);
+        expect(res.pushed).toEqual([]);
+        expect(res.stdout).toMatch(/ABSTAINED/i);
+        expect(res.stdout).toContain('0 runs');
+        expect(res.stdout).toContain(path);
+        expect(res.stdout).toContain('canary history record');
+        expect(res.stdout).not.toMatch(/Pushed run|would push run/);
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe('history migrate', () => {

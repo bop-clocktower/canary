@@ -46,6 +46,51 @@ export const CLI_SPEC = {
 
 const parseArgs = createParser(CLI_SPEC);
 
+/** Exit code reserved CLI-wide for "abstained" (ADR 0009, gate-result.ts). */
+const EXIT_ABSTAINED = 3;
+
+// #508 convention line, written as escapes so this source stays ASCII (the
+// same wording as ts/src/core/gate-result.ts and the other skill CLIs).
+const ABSTAINED_LINE =
+  '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
+
+/**
+ * Why `cfg.cases` cannot be run, or null when it can. A missing key used to
+ * crash the loop with a TypeError stack, and a string iterated its characters
+ * as cases; both are a malformed input file, so both are usage errors (#1936).
+ */
+function casesProblem(cfg, casesPath) {
+  const where = JSON.stringify(casesPath);
+  if (cfg === null || typeof cfg !== 'object' || !('cases' in cfg)) {
+    return `${where} has no "cases" key; add a "cases" array`;
+  }
+  if (!Array.isArray(cfg.cases)) {
+    return `${where}: "cases" must be an array`;
+  }
+  return null;
+}
+
+/**
+ * The exit code for a cases file that cannot produce a verdict, or null when
+ * it can: a malformed `cases` is a usage error, and an empty one abstains. A
+ * parity check that compared zero cases verified nothing, so it must never
+ * print the zero-count pass summary it used to print with exit 0 (#1936).
+ */
+function refuseCases(cfg, casesPath) {
+  const problem = casesProblem(cfg, casesPath);
+  if (problem) {
+    console.error(formatUsageError(CLI_SPEC.prog, problem));
+    return EXIT_USAGE;
+  }
+  if (cfg.cases.length > 0) return null;
+  process.stdout.write(
+    'ABSTAINED: 0 cases -- the cases file lists no case to compare; ' +
+      'add cases to its "cases" array.\n' +
+      `${ABSTAINED_LINE}\n`,
+  );
+  return EXIT_ABSTAINED;
+}
+
 // --- built-in normalization masks (name -> {re, replace}). Each records
 // whether it fired so the reviewer can see what was hidden. Extend/override per
 // project via the cases file's `normalize` list. ---
@@ -131,6 +176,8 @@ export function main(argv = []) {
 
   const { cases: casesPath, verbose } = opts;
   const cfg = JSON.parse(readFileSync(casesPath, 'utf-8'));
+  const refused = refuseCases(cfg, casesPath);
+  if (refused !== null) return refused;
   const masks = buildMasks(cfg.normalize);
   // Null-prototype: `accept` comes straight from JSON, so on a plain object a
   // case labelled `toString` resolved to Object.prototype.toString and was

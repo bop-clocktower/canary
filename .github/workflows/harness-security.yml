@@ -104,10 +104,13 @@ jobs:
       - name: Check dependencies
         run: npx --yes -p "$HARNESS_CLI_EXACT" harness check-deps
 
+      # #1942: without --fail-on-empty, a scan that matched 0 files exits 0, so
+      # this required check would pass having read nothing. The flag turns that
+      # zero denominator into a failure (exit 1).
       - name: Run security scan
         run: |
           npx --yes -p "$HARNESS_CLI_EXACT" harness check-security \
-            --severity error
+            --severity error --fail-on-empty
 
       # #1436: harness never fills a snapshot's `supplyChain`, so this is the
       # only real measurement. It audits every tracked lockfile into a sidecar

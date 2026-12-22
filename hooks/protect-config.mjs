@@ -5,8 +5,6 @@
 // Exit codes: 0 = allow, 2 = block
 import { basename } from 'node:path';
 
-import { harnessHookPresent } from './_harness_dedup.mjs';
-
 const PROTECTED_PATTERNS = [
   /^pyproject\.toml$/,
   /^setup\.cfg$/,
@@ -19,21 +17,13 @@ const PROTECTED_PATTERNS = [
   /^tox\.ini$/,
 ];
 
-// Patterns harness's protect-config.js already guards. When that hook is wired
-// we cede these to it and enforce only the Python-unique configs, so ruff.toml
-// edits aren't double-blocked (see #309).
-const HARNESS_COVERED = new Set(['^\\.ruff\\.toml$', '^ruff\\.toml$']);
-
-function effectivePatterns() {
-  if (harnessHookPresent('protect-config.js')) {
-    return PROTECTED_PATTERNS.filter((p) => !HARNESS_COVERED.has(p.source));
-  }
-  return PROTECTED_PATTERNS;
-}
-
-function isProtected(filePath, patterns = PROTECTED_PATTERNS) {
+// No dedup with harness's protect-config.js (#1974): this hook BLOCKS, so it
+// enforces every pattern above even when harness's hook also guards ruff.toml.
+// A project-tree signal cannot prove harness is really enforcing, and a
+// doubled BLOCKED message is harmless where a missing one is the bug.
+function isProtected(filePath) {
   const base = basename(filePath);
-  return patterns.some((p) => p.test(base));
+  return PROTECTED_PATTERNS.some((p) => p.test(base));
 }
 
 async function readStdin() {
@@ -70,7 +60,7 @@ async function main() {
       allow('Missing file_path in tool input');
     }
 
-    if (isProtected(filePath, effectivePatterns())) {
+    if (isProtected(filePath)) {
       process.stderr.write(
         `BLOCKED: Modification to protected config file: ${basename(filePath)}. ` +
           'Project config files must not be weakened.\n',
