@@ -1,9 +1,6 @@
 /**
- * canary-batgirl's escaping helper and bounded reads (#619, spec D9, D10).
- *
- * Every value that reaches batgirl's output came from a file a branch controls:
- * a path, a branch name, a ledger or history value. `plain` makes it one inert
- * line; `md` additionally makes it inert Markdown, including GFM autolinks.
+ * canary-batgirl's bounded reads (#619, spec D9). Its escaping moved to the
+ * shared lib/hardening module (ADR 0051, #1906), tested in hardening-*.test.ts.
  * The bounded reads keep a hostile input from making any later scan large, and
  * keep every read inside the working directory: a symlink is never followed,
  * and a parse error never quotes the file it failed on.
@@ -15,11 +12,6 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  MAX_TEXT,
-  md,
-  plain,
-} from '../claude-code/canary-batgirl/scripts/text.mjs';
 import {
   LIMITS,
   overEntries,
@@ -40,72 +32,6 @@ function tmp(): string {
   dirs.push(d);
   return d;
 }
-
-const ESC = '\u001b';
-
-describe('plain', () => {
-  it('strips ANSI CSI and OSC sequences', () => {
-    expect(plain(`${ESC}[31mred${ESC}[0m`)).toBe('red');
-    expect(plain(`${ESC}]8;;http://x${ESC}\\link`)).toBe('link');
-  });
-
-  it('turns control characters and line breaks into one line', () => {
-    const out = plain('a\nb\r\nc\u0000d\u2028e\u202ef');
-    expect(out).toBe('a b c d e f');
-    expect(out).not.toMatch(/[\u0000-\u001f\u2028\u202e]/);
-  });
-
-  it('clamps to the limit in code points', () => {
-    const out = plain('x'.repeat(MAX_TEXT + 50));
-    expect([...out].length).toBe(MAX_TEXT);
-    expect(out.endsWith('...')).toBe(true);
-    expect(plain('abcdef', 4)).toBe('a...');
-  });
-
-  it('renders null and undefined as empty', () => {
-    expect(plain(null)).toBe('');
-    expect(plain(undefined)).toBe('');
-  });
-});
-
-describe('md', () => {
-  it('escapes every Markdown metacharacter batgirl prints mid-line', () => {
-    const out = md('a|b*c_d`e[f](g)#h<i>!j~k{l}&m\\n+o');
-    for (const ch of '|*_`[]()#<>!~{}&+') {
-      expect(out).toContain(`\\${ch}`);
-    }
-  });
-
-  it('escapes after flattening, so an injected line cannot start a heading', () => {
-    expect(md('ok\n# Injected')).toBe('ok \\# Injected');
-  });
-
-  it('defangs a scheme URL, so GFM cannot autolink it', () => {
-    const out = md('see https://evil.example/x');
-    expect(out).not.toContain('://');
-    expect(out).toBe('see https\\[:\\]//evil.example/x');
-  });
-
-  it('defangs a www. link, at the start and mid-text, any case', () => {
-    for (const text of ['www.evil.example', 'go WWW.evil.example']) {
-      const out = md(text);
-      expect(out).not.toMatch(/www\./i);
-      expect(out).toMatch(/www\\\[\.\\\]/i);
-    }
-  });
-
-  it('defangs a bare email address', () => {
-    const out = md('mail someone@evil.example');
-    expect(out).not.toContain('someone@');
-    expect(out).toBe('mail someone\\[@\\]evil.example');
-  });
-
-  it('leaves plain() untouched by the defanging (JSON stays exact)', () => {
-    expect(plain('https://a.example someone@b.example')).toBe(
-      'https://a.example someone@b.example',
-    );
-  });
-});
 
 describe('parseJson', () => {
   it('parses JSON', () => {

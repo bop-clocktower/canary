@@ -119,14 +119,16 @@ The script is the deterministic half. When an agent runs this skill:
 
 ## Output safety
 
-Every value taken from git, a file name or a member's finding passes through
-`scripts/escape.mjs` before it is printed. ANSI, control and bidi characters are
-stripped, newlines are flattened, the length is clamped, and Markdown
-metacharacters are escaped. URLs, `www.` hosts and emails are defanged
-(`https[:]//`, `www[.]`, `a[@]b`), so nothing autolinks. A file name cannot
-forge a row, a heading or a link. Git runs with an argv array, never a shell,
-and with `GIT_DIR` removed from its environment, so `--repo` decides the
-repository.
+Every value taken from git, a file name or a member's finding passes through the
+shared hardening module (`agents/skills/lib/hardening/text.mjs`, ADR 0051)
+before it is printed; `scripts/escape.mjs` keeps only the JSON key handling.
+ANSI is stripped, control characters and newlines become a space, bidi and every
+other format character are deleted, whitespace is collapsed, the length is
+clamped, and Markdown metacharacters are escaped. URLs, `www.` hosts and emails
+are defanged (`https[:]//`, `www[.]`, `a[@]b`), so nothing autolinks. A file
+name cannot forge a row, a heading or a link. Git runs with an argv array, never
+a shell, and with `GIT_DIR` removed from its environment, so `--repo` decides
+the repository.
 
 Every file the pipeline reads is resolved first. A changed file, a named path or
 the critical-areas map that is a symlink (or sits under a symlinked directory)

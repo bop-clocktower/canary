@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { within } from '../../../lib/hardening/paths.mjs';
 import { EXIT_USAGE, fail } from './failure.mjs';
 
 const GENERATED = ['tests', 'generated'];
@@ -15,11 +16,6 @@ const DEFAULT_OUT_DIR = [...GENERATED, 'property'].join('/');
 
 // C0 and C1 controls, DEL and the Unicode line and paragraph separators.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
-
-const isInside = (parent, child) => {
-  const relative = path.relative(parent, child);
-  return !relative.startsWith('..') && !path.isAbsolute(relative);
-};
 
 /** The real path of `target`, resolved through its deepest existing ancestor. */
 function realTarget(target) {
@@ -42,8 +38,8 @@ function realTarget(target) {
  */
 export function leavesRootBySymlink(root, file) {
   const target = path.resolve(file);
-  if (!isInside(root, target) || !fs.existsSync(target)) return false;
-  return !isInside(fs.realpathSync(root), fs.realpathSync(target));
+  if (!within(root, target) || !fs.existsSync(target)) return false;
+  return !within(fs.realpathSync(root), fs.realpathSync(target));
 }
 
 /**
@@ -59,11 +55,11 @@ export function resolveOutDir(root, outDir) {
     `argument --out-dir: ${outDir} is outside ${GENERATED.join('/')}/ ` +
       'under the root; generated tests are written only there',
   );
-  if (!isInside(path.join(root, ...GENERATED), target)) {
+  if (!within(path.join(root, ...GENERATED), target)) {
     return { error: refusal };
   }
   const realBase = path.join(fs.realpathSync(root), ...GENERATED);
-  if (!isInside(realBase, realTarget(target))) return { error: refusal };
+  if (!within(realBase, realTarget(target))) return { error: refusal };
   return { dir: target, error: null };
 }
 

@@ -10,16 +10,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** Is `p` strictly inside `root`? */
-function within(root, p) {
-  const rel = path.relative(root, p);
-  const up = rel === '..' || rel.startsWith(`..${path.sep}`);
-  return Boolean(rel) && !up && !path.isAbsolute(rel);
-}
+import { symlinkOnPath, within } from '../../../lib/hardening/paths.mjs';
 
 /**
  * Resolve `rel` under `root`, or the reason it cannot be used. Every segment
- * is `lstat`ed from the root down (never `stat`, which follows a link), so a
+ * is `lstat`ed from the root down (lib/hardening/paths.mjs, ADR 0051), so a
  * symlinked parent is caught as surely as a symlinked file. A missing segment
  * ends the walk: nothing below it can be a link yet.
  */
@@ -31,15 +26,13 @@ function locate(root, rel) {
     return { reason: 'repository not found' };
   }
   const abs = path.resolve(realRoot, String(rel ?? ''));
-  if (!within(realRoot, abs)) return { reason: 'outside the repository' };
-  let cur = realRoot;
-  for (const seg of path.relative(realRoot, abs).split(path.sep)) {
-    cur = path.join(cur, seg);
-    const st = fs.lstatSync(cur, { throwIfNoEntry: false });
-    if (!st) return { abs, realRoot, exists: false };
-    if (st.isSymbolicLink()) return { reason: 'symlink' };
+  // Strictly inside: the root itself is not a file to read or append to.
+  if (abs === realRoot || !within(realRoot, abs)) {
+    return { reason: 'outside the repository' };
   }
-  return { abs, realRoot, exists: true };
+  const link = symlinkOnPath(realRoot, path.relative(realRoot, abs));
+  if (link) return { reason: 'symlink' };
+  return { abs, realRoot, exists: link === false };
 }
 
 /** The repository-relative POSIX spelling of `abs`. */

@@ -15,12 +15,12 @@
 // below the root may be a symlink: each is `lstat`ed from the root down, never
 // `stat`ed, because a symlinked parent reaches the same place a symlinked
 // file does. A realpath check then confirms the read stays under the
-// realpath'd root. Same convention as canary-unquarantine (`within` in
-// markers.mjs, `symlinkOnPath` in git.mjs).
+// realpath'd root. The predicate and the walk are the shared ones in
+// lib/hardening/paths.mjs (ADR 0051).
 //
 // NO CONTENT IN ERRORS. A JSON parse error is reported by name and position
 // only: the parser's own message quotes the bytes it failed on. A filesystem
-// error is reported by its code.
+// error is reported by its code (lib/hardening/errors.mjs).
 //
 // BOUNDS. An input over a limit is not read at all: a value computed from its
 // first N rows would misrepresent the whole, and the bound keeps every later
@@ -28,6 +28,16 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
+import {
+  realWithin,
+  symlinkOnPath,
+  within,
+} from '../../../lib/hardening/paths.mjs';
 
 /**
  * @typedef {{bytes: number, entries: number, lines: number, files: number}} Limits
@@ -51,27 +61,8 @@ const NOT_REGULAR = { kind: 'unreadable', reason: 'not a regular file' };
 
 const cannot = (exc) => ({
   kind: 'unreadable',
-  reason: `cannot read: ${exc.code ?? exc.name}`,
+  reason: `cannot read: ${systemErrorReason(exc)}`,
 });
-
-/** `p` relative to `base` when it is `base` or inside it; null otherwise. */
-function within(base, p) {
-  const rel = path.relative(base, p);
-  const up = rel === '..' || rel.startsWith(`..${path.sep}`);
-  return up || path.isAbsolute(rel) ? null : rel;
-}
-
-/** Whether a segment of `rel` below `root` is a symlink; null if missing. */
-function symlinkOnPath(root, rel) {
-  let cur = root;
-  for (const seg of rel.split(path.sep).filter(Boolean)) {
-    cur = path.join(cur, seg);
-    const st = fs.lstatSync(cur, { throwIfNoEntry: false });
-    if (!st) return null;
-    if (st.isSymbolicLink()) return true;
-  }
-  return false;
-}
 
 /**
  * Resolve `file` against `root` and judge it before anything is read.
@@ -82,14 +73,10 @@ function locate(file, root) {
   try {
     const base = path.resolve(root);
     const abs = path.resolve(base, String(file));
-    const rel = within(base, abs);
-    if (rel === null) return { result: OUTSIDE };
-    const link = symlinkOnPath(base, rel);
+    if (!within(base, abs)) return { result: OUTSIDE };
+    const link = symlinkOnPath(base, path.relative(base, abs));
     if (link === null) return { result: { kind: 'missing' } };
-    if (link) return { result: SYMLINK };
-    if (within(fs.realpathSync(base), fs.realpathSync(abs)) === null) {
-      return { result: SYMLINK };
-    }
+    if (link || !realWithin(base, abs)) return { result: SYMLINK };
     return { abs, stat: fs.lstatSync(abs) };
   } catch (exc) {
     return { result: cannot(exc) };
@@ -125,9 +112,6 @@ export function readText(file, ctx = {}) {
   }
 }
 
-/** Only a number is taken from the parser's message, never its text. */
-const POSITION = /position (\d+)/;
-
 /**
  * JSON.parse, tagged. A failure names the error and the position, and quotes
  * none of the input.
@@ -136,9 +120,7 @@ export function parseJson(text) {
   try {
     return { kind: 'ok', value: JSON.parse(text) };
   } catch (exc) {
-    const at = POSITION.exec(String(exc.message));
-    const where = at ? `at position ${at[1]}` : '(no position given)';
-    return { kind: 'invalid', reason: `not valid JSON: ${exc.name} ${where}` };
+    return { kind: 'invalid', reason: jsonErrorReason(exc) };
   }
 }
 

@@ -92,6 +92,7 @@ Every path is read inside the working directory, and no symlink is followed, in
 the named path or in a directory being listed. Inputs are bounded (32 MiB per
 file, 100 000 entries, 200 000 history lines, 500 files per directory); an input
 over a limit is reported as not read, never partly scored. Parse errors name the
-error and position and quote no file content. Every value from an input is
-stripped of control characters and escaped for Markdown, with autolinks
-defanged.
+error and position and quote no file content. Every value from an input goes
+through the shared hardening module (`agents/skills/lib/hardening/`, ADR 0051):
+control characters are flattened, bidi and other format characters deleted, and
+Markdown escaped with autolinks defanged.

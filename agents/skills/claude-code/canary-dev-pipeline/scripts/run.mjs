@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { clean } from './escape.mjs';
+import { plain } from '../../../lib/hardening/text.mjs';
 import { produce } from './brief.mjs';
 
 const PREFIX = 'canary-dev-pipeline:';
@@ -39,10 +39,10 @@ export function execute(opts, deps) {
   console.log(text);
   // The abstention goes to stderr as well: a brief redirected to a file must
   // still say, where a person will see it, that nothing was checked.
-  if (alert) console.error(`${PREFIX} ${clean(alert, 1000)}`);
+  if (alert) console.error(`${PREFIX} ${plain(alert, 1000)}`);
   const failure = opts.out ? writeArtifact(opts.out, text) : null;
   if (failure) {
-    console.error(`${PREFIX} ${clean(failure)}`);
+    console.error(`${PREFIX} ${plain(failure)}`);
     return EXIT_WRITE;
   }
   return alert ? EXIT_ABSTAINED : 0;

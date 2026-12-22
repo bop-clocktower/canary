@@ -48,8 +48,41 @@ under the project's former name) are documented in the
   also covers unclassified directories; a template's `match.paths` globs are
   checked at load; an OpenAPI `$ref` path item is reported as a finder failure,
   not read as zero methods.
+- **One shared hardening module for skill output (#1906, ADR 0051).**
+  `agents/skills/lib/hardening/` now owns how a skill makes untrusted text safe:
+  `plain`, `md`, `visible`, the `within` containment predicate
+  with `symlinkOnPath`, and content-free parse and read errors. canary-batgirl,
+  canary-ivy, canary-dev-pipeline, canary-hawk-dove and canary-harley use it,
+  and their own escaper copies are gone. A hostile-input corpus
+  (`agents/skills/test/fixtures/hardening-corpus.json`: 18 control and
+  invisible classes and 6 Markdown classes) runs
+  against the module and against the `ts/src` helpers. On the `ts/src` side,
+  each class a helper still lets through is an expected failure that names the
+  issue that fixes it (#1956, #1993).
+
+### Changed
+
+- **Skill output now deletes format characters (#1906).** In those five skills,
+  bidi controls, U+061C, zero-width characters, U+FEFF, the soft hyphen, U+180E
+  and tag characters are deleted from printed values. Before, bidi controls
+  became a space and the rest passed through raw. canary-hawk-dove defangs
+  autolinks and mentions with escaped brackets (`https\[:\]//`, `\[@\]u`)
+  instead of a zero-width space. canary-hawk-dove and canary-dev-pipeline also
+  collapse whitespace and escape `(`, `)`, `+`, `{` and `}` in Markdown.
+  canary-harley now treats a child named `..foo` as inside its output root, and
+  keeps its narrower Markdown set and its ASCII-only comment text for generated
+  tests.
 
 ### Fixed
+
+- **Skill CLIs no longer echo a raw argv value in a usage error (#1906).**
+  `lib/parse-args.mjs` shows a control or format character in an unknown
+  argument or a bad int value as `\xHH` or `\u{H}`. Every skill CLI prints that
+  error on stderr. An ordinary value prints as before.
+- **canary-unquarantine's audit and trial plan print repository text inert
+  (#1906).** Ledger rows, unledgered markers and the trial plan's lift and
+  refusal lines go through the shared `plain` on stdout. #1911 covered stderr
+  only.
 
 - **Plugin hooks no longer stand down for a file on disk (#1974).** Four hooks
   used to defer to their harness counterparts so nothing fired twice (#309).
