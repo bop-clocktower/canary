@@ -160,15 +160,25 @@ function fixtureHistory(idents: string[]): Fixture {
  * location, so the copy scans the fixture with the root NOT overridden. That is
  * the production branch, at fixture cost.
  *
- * Only the gate and the one module it imports are copied. If the gate gains
- * another import, the copy fails with ERR_MODULE_NOT_FOUND. That is a loud red,
- * never a silent green.
+ * Only the gate and the modules it imports are copied: since #1957 that
+ * includes ADR 0051's `plain` and `visible`. If the gate gains another import,
+ * the copy fails with ERR_MODULE_NOT_FOUND. That is a loud red, never a silent
+ * green.
  */
+const GATE_FILES = [
+  'scripts/check_removed_symbols.mjs',
+  'scripts/lib/authorship-scan.mjs',
+  'scripts/lib/workflow-command.mjs',
+  'scripts/lib/is-main.mjs',
+  'agents/skills/lib/hardening/text.mjs',
+  'agents/skills/lib/hardening/visible.mjs',
+];
+
 function installedGate(f: Fixture): string {
-  for (const rel of ['check_removed_symbols.mjs', 'lib/authorship-scan.mjs']) {
-    const dest = join(f.root, 'scripts', rel);
+  for (const rel of GATE_FILES) {
+    const dest = join(f.root, rel);
     mkdirSync(dirname(dest), { recursive: true });
-    copyFileSync(join(REPO_ROOT, 'scripts', rel), dest);
+    copyFileSync(join(REPO_ROOT, rel), dest);
   }
   f.git('add', '-A');
   commitAs(f.git, CLEAN_IDENT, 'install the gate');

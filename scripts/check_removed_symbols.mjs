@@ -25,6 +25,10 @@ import {
   renderDenominator,
   renderViolations,
 } from './lib/authorship-scan.mjs';
+// ADR 0051's `plain` and `visible`, imported from the shared hardening
+// modules directly: workflow-command.mjs is at the perf fan-in limit.
+import { plain } from '../agents/skills/lib/hardening/text.mjs';
+import { visible } from '../agents/skills/lib/hardening/visible.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -375,7 +379,7 @@ function checkRemovedSymbols() {
         if (rx.test(line)) {
           violations.push(
             indent(
-              `${inert(rel)}:${i + 1}: ${inert(line.trim())}\n    → ${reason}`,
+              `${inertPath(rel)}:${i + 1}: ${inertLine(line)}\n    → ${reason}`,
             ),
           );
         }
@@ -553,7 +557,7 @@ function matchLines(text, patterns, rel) {
       if (rx.test(lines[i])) {
         hits.push(
           indent(
-            `${inert(rel)}:${i + 1}: ${inert(lines[i].trim())}\n    → ${reason}`,
+            `${inertPath(rel)}:${i + 1}: ${inertLine(lines[i])}\n    → ${reason}`,
           ),
         );
       }
@@ -601,14 +605,21 @@ function indent(line) {
  * workflow command. Indenting alone is not a guard: the runner may honour an
  * indented `::cmd`, and `ls-tree -z` allows a newline inside a path, which
  * would put attacker text at the start of its own log line (#948 review).
- * Line breaks become visible escapes and every `::` is split.
+ * So every adjacent `::` pair is split (a lookahead, so an odd run such as
+ * `:::` leaves none behind), and so is the runner's legacy `##[command]`
+ * prefix. Both run after the character policy below, so a deleted character
+ * cannot rejoin a pair.
+ *
+ * ESC/OSC 8, C1, bidi and zero-width characters are head-controlled too, and
+ * this half is printed even on a fork run (#1957). A matched line goes through
+ * ADR 0051's `plain`; a path through `visible`, which shows each such
+ * character as its code point, because the maintainer needs the real name to
+ * find the file.
  */
-function inert(text) {
-  return String(text)
-    .replace(/\r/g, '\\r')
-    .replace(/\n/g, '\\n')
-    .replace(/::/g, ': :');
-}
+const splitCommands = (text) =>
+  text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
+const inertPath = (rel) => splitCommands(visible(rel, { quote: false }));
+const inertLine = (line) => splitCommands(plain(line, 4000));
 
 function main() {
   if (SCAN_ROOT_IS_OVERRIDDEN) {

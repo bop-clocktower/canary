@@ -50,11 +50,18 @@ const RULES = [
   ],
 ];
 
+// A JS stack frame line: indentation, then `at `. Frames name runner internals
+// that say nothing about why a test failed: every vitest stack passes through
+// `runWithTimeout`, which read as `timeout` (#1947). They are dropped before
+// matching; the message, a Playwright call log and any `Caused by:` line stay.
+const STACK_FRAME = /^[ \t]+at .*$/gm;
+
 /** Return the category of a failure error message ('other' when unknown). */
 export function categorizeFailure(error) {
   if (!error) return 'other';
+  const message = error.replace(STACK_FRAME, '');
   for (const [category, pattern] of RULES) {
-    if (pattern.test(error)) return category;
+    if (pattern.test(message)) return category;
   }
   return 'other';
 }

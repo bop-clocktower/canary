@@ -50,10 +50,27 @@ describe('checkOverlayConflicts (doctor engine check)', () => {
   beforeEach(() => (home = fs.mkdtempSync(path.join(os.tmpdir(), 'cflict-'))));
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 
-  it('passes when no overlays are registered', () => {
+  // #2047: comparing zero skill names proves nothing, so the check abstains
+  // (skip) and names the denominator, as `overlay list --conflicts` does.
+  it('skips, naming the denominator, when no overlays are registered', () => {
+    const r = checkOverlayConflicts({ homeDir: home });
+    assert.equal(r.status, 'skip');
+    assert.match(r.label, /0 overlay\(s\) registered/);
+  });
+
+  it('skips when the registered overlays ship zero skills', () => {
+    registerOverlay(home, 'a-ov', []);
+    registerOverlay(home, 'b-ov', []);
+    const r = checkOverlayConflicts({ homeDir: home });
+    assert.equal(r.status, 'skip');
+    assert.match(r.label, /0 skill\(s\) read across 2 overlay\(s\)/);
+  });
+
+  it('passes, with its count, for one skill and no conflict', () => {
+    registerOverlay(home, 'a-ov', ['alpha']);
     const r = checkOverlayConflicts({ homeDir: home });
     assert.equal(r.status, 'pass');
-    assert.match(r.label, /no overlay skill conflicts/);
+    assert.match(r.label, /no overlay skill conflicts: 1 skill\(s\) across 1/);
   });
 
   it('passes when two overlays ship disjoint skills', () => {
