@@ -28,6 +28,15 @@ on:
 permissions:
   contents: read
 
+# #1979: a new push to a PR cancels that PR's superseded run. Keyed per PR;
+# any other event falls back to its own SHA and never cancels, so a push to
+# `main` is never cancelled and never waits on another commit. Pinned by
+# ts/test/workflow-run-cost.test.ts.
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # --- A: canary's test-quality linter, pointed at canary's tests ------------
   test-quality:
@@ -39,6 +48,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
 
       - name: Build the engine
         run: |
@@ -139,6 +150,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
 
       # Deliberately NOT `node ts/bin/canary.js`: this installs the packed
       # tarball exactly as a consumer would, so the bundled engine, the bin
@@ -219,6 +232,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: npm/package-lock.json
 
       - name: Pack the npm package
         run: |
@@ -288,6 +303,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
 
       # The examples half SPAWNS the CLI, so it needs a real build. Without
       # one, `skills verify` abstains and says why rather than reporting a
@@ -328,6 +345,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
 
       - name: Build the engine
         run: |
