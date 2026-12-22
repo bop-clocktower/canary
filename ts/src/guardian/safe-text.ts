@@ -21,23 +21,14 @@ export const UNCLAMPED = Number.POSITIVE_INFINITY;
 /** A config warning stays one bounded line: values are clamped one by one. */
 const WARNING_MAX = 2000;
 
-/** The JSON.parse message, which on Node 22 quotes the file bytes it hit. */
-const JSON_FAILURE = /is not valid JSON: [\s\S]*$/;
-
-/** Only a number is taken from the parser's message, never its text. */
-const POSITION = /position (\d+)/;
-
 /**
- * A config warning safe for stderr: the JSON.parse message replaced by a
- * content-free reason (as `agents/skills/lib/hardening/errors.mjs`'s
- * `jsonErrorReason`), then `plain`. A malformed `harness.config.json` is PR
- * content, so its bytes must not reach the job log as escape sequences.
+ * A config warning safe for stderr, as one bounded `plain` line. A malformed
+ * `harness.config.json` is PR content, but its parse warning is already
+ * content-free at the source: `readJsonWithWarning` words it with the shared
+ * `jsonErrorReason` (#2004), so guardian no longer rewrites it here. The
+ * coercion warnings joined into the same slot quote config values, which
+ * `plain` neutralises.
  */
 export function configWarning(warning: string): string {
-  const safe = warning.replace(JSON_FAILURE, (failure) => {
-    const at = POSITION.exec(failure);
-    const where = at ? `at position ${at[1]}` : '(no position given)';
-    return `is not valid JSON: SyntaxError ${where}`;
-  });
-  return plain(safe, WARNING_MAX);
+  return plain(warning, WARNING_MAX);
 }

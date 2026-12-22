@@ -19,9 +19,21 @@
  * new failure mode. Callers are responsible for surfacing the warning message
  * (CLI output, log line, etc.) — this module only detects and describes the
  * problem.
+ *
+ * The description is content-free (#2004): on Node 22 a JSON.parse message
+ * quotes the file's bytes and an fs message quotes the path, and a config file
+ * is repository content. So the warning carries a fixed reason with at most a
+ * position or an errno code (`../hardening`'s `jsonErrorReason`,
+ * `systemErrorReason`), and the path label goes through `plain`.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
+
+import {
+  jsonErrorReason,
+  plain,
+  systemErrorReason,
+} from './hardening/index.js';
 
 /** `[data, warning]` — the Python `tuple[Optional[dict], Optional[str]]`. */
 export type ReadJsonResult = readonly [
@@ -50,7 +62,7 @@ export function readJsonWithWarning(path: string): ReadJsonResult {
   } catch {
     // A broken symlink or similar can make even existence checks raise on some
     // platforms; treat it as "can't confirm presence" -> warn, don't crash.
-    return [null, `${path} could not be accessed`];
+    return [null, `${label(path)} could not be accessed`];
   }
 
   if (!exists) {
@@ -67,16 +79,22 @@ export function readJsonWithWarning(path: string): ReadJsonResult {
     // crashing. We intentionally KEEP the safe behavior over the latent crash.
     text = readFileSync(path, 'utf-8');
   } catch (e) {
-    return [null, `${path} exists but could not be read: ${errMessage(e)}`];
+    return [
+      null,
+      `${label(path)} exists but could not be read: ${systemErrorReason(e)}`,
+    ];
   }
 
   try {
     return [JSON.parse(text) as Record<string, unknown>, null];
   } catch (e) {
-    return [null, `${path} exists but is not valid JSON: ${errMessage(e)}`];
+    return [null, `${label(path)} exists but is ${jsonErrorReason(e)}`];
   }
 }
 
-function errMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/** A path bound, wider than plain's default so a deep path stays whole. */
+const PATH_MAX = 1000;
+
+function label(path: string): string {
+  return plain(path, PATH_MAX);
 }
