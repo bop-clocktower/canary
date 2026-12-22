@@ -144,6 +144,13 @@ names the overlay whenever an overlay supplied the persona or set the fallback.
 An id that another overlay added is not core, so replacing it needs no
 declaration.
 
+`canary doctor` reports the same refusals before any resolution does (#2033).
+Its `engine:persona-overrides` row warns for each undeclared replacement and
+each undeclared fallback change, naming the overlay and the id. A
+`personas.json` that is not a JSON object is skipped as `cannot verify`. Doctor
+counts any entry with a core id, even one the engine would drop for a missing
+field, because core is kept either way.
+
 ---
 
 ## Arbitration: when two overlays ship the same skill name
