@@ -16,6 +16,8 @@ export interface Denominator {
   undeclaredJourneys: number;
   deployables: number;
   unmapped: number;
+  /** Deployables a manifest `ignore` rule leaves out of `unmapped`. */
+  ignored: number;
   unclassified: number;
   endpoints: number;
   finderFailures: number;
@@ -27,7 +29,10 @@ const live = (m: CoverageMap): JourneyRow[] =>
   m.journeys.filter((j) => j.excluded === null);
 
 export const unmappedOf = (m: CoverageMap): DeployableRow[] =>
-  m.deployables.filter((d) => !d.mapped && !d.exempt);
+  m.deployables.filter((d) => !d.mapped && !d.exempt && d.ignored === null);
+
+export const ignoredOf = (m: CoverageMap): DeployableRow[] =>
+  m.deployables.filter((d) => d.ignored !== null);
 
 export function denominator(m: CoverageMap): Denominator {
   const counted = live(m);
@@ -37,6 +42,7 @@ export function denominator(m: CoverageMap): Denominator {
     undeclaredJourneys: counted.filter((j) => j.undeclared).length,
     deployables: m.deployables.length,
     unmapped: unmappedOf(m).length,
+    ignored: ignoredOf(m).length,
     unclassified: m.unclassified.length,
     endpoints: m.endpoints.length,
     finderFailures: m.finderFailures.length,
@@ -70,6 +76,7 @@ export function toJson(m: CoverageMap): Record<string, unknown> {
       markers: d.markers,
       mapped: d.mapped,
       exempt: d.exempt,
+      ignored: d.ignored,
     })),
     unclassified: m.unclassified,
     endpoints: m.endpoints,

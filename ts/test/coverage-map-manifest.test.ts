@@ -92,7 +92,43 @@ describe('manifest (canary.coverage-config/1)', () => {
           },
         ],
         noUi: ['feed-ingest'],
+        ignore: [],
       },
+    });
+  });
+
+  it('reads ignore entries, each with a glob and a reason (I5)', () => {
+    const r = root({
+      '.canary/coverage.json': {
+        schema: S,
+        ignore: [{ path: 'test/fixtures/**', reason: 'Fixture apps' }],
+      },
+    });
+    expect(loadManifest(r).manifest?.ignore).toEqual([
+      { path: 'test/fixtures/**', reason: 'Fixture apps' },
+    ]);
+  });
+
+  it('names the ignore entry missing a reason, and a bad ignore glob (I5, I6)', () => {
+    const r = root({
+      '.canary/coverage.json': {
+        schema: S,
+        ignore: [
+          { path: 'examples/**' },
+          { path: './fixtures/**', reason: 'Fixtures' },
+          'demo/**',
+        ],
+      },
+    });
+    expect(loadManifest(r)).toEqual({
+      manifest: null,
+      errors: [
+        '.canary/coverage.json: ignore[0] ("examples/**"): "reason" required',
+        expect.stringMatching(
+          /^\.canary\/coverage\.json: ignore\[1\]\.path: unsupported glob "\.\/fixtures\/\*\*" \(leading/,
+        ),
+        '.canary/coverage.json: ignore[2]: "path" and "reason" required',
+      ],
     });
   });
 

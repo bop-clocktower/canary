@@ -1,6 +1,7 @@
 /**
  * `.canary/coverage.json` (`canary.coverage-config/1`), the optional
- * manifest. P1 reads `extends`, `notApplicable`, `journeys` and `noUi`.
+ * manifest. P1 reads `extends`, `notApplicable`, `journeys`, `noUi` and
+ * `ignore`.
  * Keys later phases own (`waivers`, `window`, `links`) are tolerated, not
  * read. Every problem is returned, so the CLI can name them all at once.
  */
@@ -26,12 +27,23 @@ export interface NotApplicable {
   issue: string;
 }
 
+/**
+ * A deployable glob to leave out of the unmapped count (committed fixture
+ * or example apps). The reason is required so the report can say why each
+ * one is not counted; there are no default ignores.
+ */
+export interface IgnoreRule {
+  path: string;
+  reason: string;
+}
+
 export interface Manifest {
   path: string;
   extends: string[];
   notApplicable: NotApplicable[];
   journeys: JourneyDecl[];
   noUi: string[];
+  ignore: IgnoreRule[];
 }
 
 export interface ManifestResult {
@@ -73,6 +85,7 @@ export function loadManifest(root: string, config?: string): ManifestResult {
     notApplicable: readNotApplicable(raw.notApplicable, rel, errors),
     journeys: readJourneys(root, raw.journeys, rel, errors),
     noUi: stringList(raw, 'noUi', rel, errors),
+    ignore: readIgnore(raw.ignore, rel, errors),
   };
   return errors.length > 0 ? { manifest: null, errors } : { manifest, errors };
 }
@@ -116,6 +129,27 @@ function readNotApplicable(
         reason: String(entry.reason),
         issue: String(entry.issue),
       });
+    }
+  });
+  return out;
+}
+
+function readIgnore(v: unknown, rel: string, errors: string[]): IgnoreRule[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) {
+    errors.push(`${rel}: "ignore" must be an array`);
+    return [];
+  }
+  const out: IgnoreRule[] = [];
+  v.forEach((e: unknown, i) => {
+    const entry: Obj = isObj(e) ? e : {};
+    const { path, reason } = entry;
+    if (!filled(path)) {
+      errors.push(`${rel}: ignore[${i}]: "path" and "reason" required`);
+    } else if (!filled(reason)) {
+      errors.push(`${rel}: ignore[${i}] ("${path}"): "reason" required`);
+    } else if (globsValid([path], `${rel}: ignore[${i}].path`, errors)) {
+      out.push({ path, reason });
     }
   });
   return out;

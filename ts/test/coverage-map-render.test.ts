@@ -74,12 +74,33 @@ describe('toJson', () => {
       undeclaredJourneys: 1,
       deployables: 5,
       unmapped: 2,
+      ignored: 0,
       unclassified: 1,
       endpoints: 5,
       finderFailures: 0,
       testFiles: 5,
       unplaced: 5,
     });
+  });
+
+  it('counts ignored deployables apart from unmapped ones (I5)', () => {
+    const why = { path: 'console/**', reason: 'Demo console' };
+    const ignoring = {
+      ...map,
+      deployables: map.deployables.map((d) =>
+        d.id === 'console/admin' ? { ...d, ignored: why } : d,
+      ),
+    };
+    const out = toJson(ignoring) as {
+      denominator: Record<string, number>;
+      deployables: { id: string; ignored: unknown }[];
+    };
+    expect(out.denominator.deployables).toBe(5);
+    expect(out.denominator.unmapped).toBe(1);
+    expect(out.denominator.ignored).toBe(1);
+    expect(
+      out.deployables.find((d) => d.id === 'console/admin')?.ignored,
+    ).toEqual(why);
   });
 
   it('does not claim an unmapped-endpoint count it did not grade', () => {
