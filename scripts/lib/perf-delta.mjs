@@ -22,7 +22,7 @@ import {
   reportUnusedAllowances,
 } from './perf-findings.mjs';
 import { fail, readReportText, readViolations } from './perf-report.mjs';
-import { annotation, plain } from './workflow-command.mjs';
+import { annotation, logLine, plain } from './workflow-command.mjs';
 
 /**
  * Validate the allowance list, and refuse one that cannot be reviewed.
@@ -123,7 +123,7 @@ function partition(added, allowances) {
 /** Name every blocking finding, so the author fixes rather than guesses. */
 function failWithBlocking(blocking) {
   const listed = blocking
-    .map((f) => `  * ${plain(f.path)}\n    ${plain(f.message)}`)
+    .map((f) => `  * ${plain(f.path)}\n    ${logLine(f.message)}`)
     .join('\n');
   fail(
     1,

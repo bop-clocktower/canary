@@ -25,9 +25,13 @@ import {
   renderDenominator,
   renderViolations,
 } from './lib/authorship-scan.mjs';
-// ADR 0051's `plain` and `visible`, imported from the shared hardening
-// modules directly: workflow-command.mjs is at the perf fan-in limit.
-import { plain } from '../agents/skills/lib/hardening/text.mjs';
+// ADR 0051's `logLine`, `splitCommands` and `visible`, imported from the
+// shared hardening modules directly: workflow-command.mjs is at the perf
+// fan-in limit.
+import {
+  logLine,
+  splitCommands,
+} from '../agents/skills/lib/hardening/text.mjs';
 import { visible } from '../agents/skills/lib/hardening/visible.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -605,21 +609,18 @@ function indent(line) {
  * workflow command. Indenting alone is not a guard: the runner may honour an
  * indented `::cmd`, and `ls-tree -z` allows a newline inside a path, which
  * would put attacker text at the start of its own log line (#948 review).
- * So every adjacent `::` pair is split (a lookahead, so an odd run such as
- * `:::` leaves none behind), and so is the runner's legacy `##[command]`
- * prefix. Both run after the character policy below, so a deleted character
- * cannot rejoin a pair.
+ * So every adjacent `::` pair is split, and so is the runner's legacy
+ * `##[command]` prefix, by the shared `splitCommands` (#2053), after the
+ * character policy so a deleted character cannot rejoin a pair.
  *
  * ESC/OSC 8, C1, bidi and zero-width characters are head-controlled too, and
  * this half is printed even on a fork run (#1957). A matched line goes through
- * ADR 0051's `plain`; a path through `visible`, which shows each such
- * character as its code point, because the maintainer needs the real name to
- * find the file.
+ * ADR 0051's `logLine` (`plain`, then the split); a path through `visible`,
+ * which shows each such character as its code point, because the maintainer
+ * needs the real name to find the file.
  */
-const splitCommands = (text) =>
-  text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
 const inertPath = (rel) => splitCommands(visible(rel, { quote: false }));
-const inertLine = (line) => splitCommands(plain(line, 4000));
+const inertLine = (line) => logLine(line, 4000);
 
 function main() {
   if (SCAN_ROOT_IS_OVERRIDDEN) {

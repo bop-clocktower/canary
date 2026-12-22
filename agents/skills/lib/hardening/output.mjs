@@ -16,9 +16,9 @@
 // so it cannot add a line, an escape sequence or a hidden character either.
 // It generalises canary-unquarantine's lift.mjs#codeSpan.
 
-import { MAX_TEXT, md, plain } from './text.mjs';
+import { MAX_TEXT, logLine, md, plain, splitCommands } from './text.mjs';
 
-export { md, plain };
+export { logLine, md, plain, splitCommands };
 // errors.mjs's two reasons, for a printer whose module has no edge to spare.
 export { jsonErrorReason, systemErrorReason } from './errors.mjs';
 export { visible } from './visible.mjs';
@@ -48,8 +48,12 @@ export function codeSpan(value, max = MAX_TEXT) {
  * it where `plain`'s whitespace collapse would change an ordinary line.
  *
  * Such a line is printed as a line of its own, so one that would open with
- * `::` gets a space between the colons: on a CI log the runner would read it
- * as a workflow command, whatever fence it sits in.
+ * `::` (any run, `:::` included) or the legacy `##[` gets a space inside the
+ * prefix: on a CI log the runner would read it as a workflow command,
+ * whatever fence it sits in (#2053). Only the line start is split, after the
+ * policy so a deleted character cannot rejoin it; a mid-line `Foo::bar` frame
+ * stays readable, since this line is never wrapped. Text that can be wrapped
+ * takes `logLine`, which splits every pair.
  *
  * @param {unknown} line
  * @param {number} [max] code points kept per chunk
@@ -60,5 +64,5 @@ export function plainSpaced(line, max = 4000) {
     .split(/( +)/)
     .map((part, i) => (i % 2 ? part : plain(part, max)))
     .join('')
-    .replace(/^( *):(?=:)/, '$1: ');
+    .replace(/^ *(?::(?=:)|##(?=\[))/, '$& ');
 }

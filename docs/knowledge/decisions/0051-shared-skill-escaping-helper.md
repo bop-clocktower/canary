@@ -294,6 +294,22 @@ unterminated OSC (no BEL or ST) at a line end (LF or CR) in every twin, as
 its own line still goes with it. Six corpus rows pin the unterminated OSC, a
 trailing lone ESC and a trailing `ESC (`.
 
+[#2053](https://github.com/bop-clocktower/canary/issues/2053): **runner command
+prefixes.** `plain` does not touch `::` or `##[`, by design, so a value that
+opens a CI log line (an indented `${plain(path)}`) can still be read by the
+Actions runner as a workflow command (`:::error::x`, `##[error]x`). Two helpers
+now sit next to `plain` in both twins: `splitCommands` spaces every adjacent
+`::` pair and every `##[` in text that is already inert, and `logLine` is
+`plain` followed by `splitCommands`. Use `logLine` for a value that starts its
+own line or that a wrap can move to the start of one. Use `splitCommands` after
+`visible`, for a path. A value that follows fixed text on its line keeps
+`plain`. The split runs after the character policy, so a deleted ESC or ZWSP
+between the two colons cannot rejoin them. `plainSpaced` splits only a leading
+`::` run or `##[`, because its lines are never wrapped and a mid-line `Foo::bar`
+frame has to stay readable. `annotation()` needs neither helper: its line opens
+with its own `::cmd`. The bytes are pinned for both twins by
+`agents/skills/test/fixtures/runner-prefix-corpus.json`.
+
 ## Addendum: MCP tool results (#2044, option C)
 
 **Decided:** 2026-12-22 by the maintainer, recorded on

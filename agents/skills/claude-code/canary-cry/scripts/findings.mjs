@@ -7,7 +7,7 @@
 // manifest's scenario list, not whatever the browser happened to write.
 
 import { fileStem } from './codegen.mjs';
-import { plain, plainSpaced } from '../../../lib/hardening/output.mjs';
+import { logLine, plain, plainSpaced } from '../../../lib/hardening/output.mjs';
 import { ABSTAINED_LINE } from './render.mjs';
 import { abstained, summarize } from './verdict.mjs';
 
@@ -104,8 +104,10 @@ const byRank = (a, b) =>
 
 // Scenario ids, invariant ids, probe errors, fingerprints, blocked hosts and
 // the target name are flows-file, targets.json or target-response text, so
-// each is printed through `plain` (#1965).
+// each is printed through `plain` (#1965). One that opens its own line takes
+// `logLine`, so a leading `::cmd` or `##[cmd]` is split too (#2053).
 const t = (value) => plain(value, 4000);
+const lead = (value) => logLine(value, 4000);
 const valueText = (v) => t(JSON.stringify(v));
 
 /**
@@ -121,8 +123,8 @@ function invariantLines(s) {
     .filter((inv) => inv.breached === true || inv.error !== undefined)
     .map((inv) =>
       inv.error !== undefined
-        ? `      ${t(inv.id)}: probe failed: ${t(inv.error)}`
-        : `      ${t(inv.id)}: before ${valueText(inv.before)} -> after ` +
+        ? `      ${lead(inv.id)}: probe failed: ${t(inv.error)}`
+        : `      ${lead(inv.id)}: before ${valueText(inv.before)} -> after ` +
           `${valueText(inv.after)} (expect ${valueText(inv.expect)})`,
     );
 }
@@ -157,7 +159,7 @@ export function renderFindings(doc, where) {
     );
   }
   // `converged after round <n>`, the ceiling's line, or PARTIAL's (#608 P4).
-  if (doc.stop?.line) lines.push(t(doc.stop.line));
+  if (doc.stop?.line) lines.push(lead(doc.stop.line));
   if (doc.status === 'abstained') {
     lines.push(`ABSTAINED: ${t(doc.reason)}`, ABSTAINED_LINE);
   }

@@ -23,7 +23,10 @@
 // CLI, for workflow shell steps that have no other safe way to do it:
 //   node scripts/lib/workflow-command.mjs <cmd> [key=value ...] [-- message]
 
-import { plain as sharedPlain } from '../../agents/skills/lib/hardening/text.mjs';
+import {
+  plain as sharedPlain,
+  splitCommands,
+} from '../../agents/skills/lib/hardening/text.mjs';
 import { isMain } from './is-main.mjs';
 
 const COMMANDS = new Set([
@@ -49,6 +52,19 @@ const MAX = 4000;
  */
 export function plain(text, max = MAX) {
   return sharedPlain(text, max);
+}
+
+/**
+ * `plain`, then the shared `splitCommands` (#2053): for a value printed at
+ * the start of its own log line (`  ${logLine(path)}`), where `plain` alone
+ * would leave a leading `::cmd` or `##[cmd]` for the runner to execute. Only
+ * a value that follows fixed text on its line can take bare `plain`.
+ *
+ * @param {unknown} text
+ * @param {number} [max] code points kept, the `...` included
+ */
+export function logLine(text, max = MAX) {
+  return splitCommands(sharedPlain(text, max));
 }
 
 const escapeData = (s) =>

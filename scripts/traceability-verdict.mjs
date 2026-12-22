@@ -44,7 +44,7 @@
 import { readFileSync } from 'node:fs';
 
 import { isMain } from './lib/is-main.mjs';
-import { annotation, plain } from './lib/workflow-command.mjs';
+import { annotation, logLine, plain } from './lib/workflow-command.mjs';
 
 /** Untraced requirements listed before the remainder is summarised. */
 const UNTRACED_DETAIL_CAP = 10;
@@ -225,7 +225,7 @@ export function traceabilityVerdictLines(v) {
       `  ${v.untraced.length} requirement(s) with neither code nor test traced:`,
     );
     for (const item of v.untraced.slice(0, UNTRACED_DETAIL_CAP)) {
-      lines.push(`    ${item.spec} — ${item.name}`);
+      lines.push(`    ${logLine(item.spec)} — ${item.name}`);
     }
     const hidden = v.untraced.length - UNTRACED_DETAIL_CAP;
     if (hidden > 0) lines.push(`    … +${hidden} more`);
