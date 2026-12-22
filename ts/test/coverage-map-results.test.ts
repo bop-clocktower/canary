@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readRuns } from '../src/coverage-map/inputs/runs.js';
+import {
+  DEFAULT_HISTORY,
+  collectResults,
+} from '../src/coverage-map/results/collect.js';
 import { readHistory } from '../src/coverage-map/results/history.js';
 import { readReportFile } from '../src/coverage-map/results/reports.js';
 import {
@@ -214,5 +218,70 @@ describe('readHistory', () => {
     expect(h.rows).toEqual([]);
     expect(h.source.error).not.toBeNull();
     expect(h.source.named).toBe(false);
+  });
+});
+
+describe('collectResults', () => {
+  it('collects --runs rows, report files and the default store, counting each', () => {
+    const report = write('vitest.json', vitest(write('src/a.test.ts', '')));
+    const runRows: ResultRow[] = [
+      { file: 'e2e/a.spec.ts', outcome: 'pass', at: null },
+    ];
+    const r = collectResults({
+      root: dir,
+      results: [report],
+      history: { path: join(dir, DEFAULT_HISTORY), named: false },
+      runRows,
+    });
+    expect(r.fromRuns).toBe(1);
+    expect(r.rows).toHaveLength(3);
+    expect(r.sources.map((s) => [s.kind, s.rows, s.error])).toEqual([
+      ['report', 2, null],
+    ]);
+    expect(r.defaultHistory).toBe('absent');
+  });
+
+  it('keeps a named source it cannot read, with its error (criterion 6)', () => {
+    const missing = join(dir, 'missing.json');
+    const store = join(dir, 'h.jsonl');
+    const r = collectResults({
+      root: dir,
+      results: [missing],
+      history: { path: store, named: true },
+      runRows: [],
+    });
+    expect(r.sources).toEqual([
+      {
+        path: missing,
+        kind: 'report',
+        named: true,
+        rows: 0,
+        unjoinable: 0,
+        error: 'not found',
+      },
+      {
+        path: store,
+        kind: 'history',
+        named: true,
+        rows: 0,
+        unjoinable: 0,
+        error: 'not found',
+      },
+    ]);
+    expect(r.defaultHistory).toBe('replaced');
+  });
+
+  it('reads the default store when it exists', () => {
+    write(DEFAULT_HISTORY, '');
+    const r = collectResults({
+      root: dir,
+      results: [],
+      history: { path: join(dir, DEFAULT_HISTORY), named: false },
+      runRows: [],
+    });
+    expect(r.defaultHistory).toBe('read');
+    expect(r.sources.map((s) => [s.kind, s.named, s.rows])).toEqual([
+      ['history', false, 0],
+    ]);
   });
 });
