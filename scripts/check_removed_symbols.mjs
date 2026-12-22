@@ -25,9 +25,8 @@ import {
   renderDenominator,
   renderViolations,
 } from './lib/authorship-scan.mjs';
-// ADR 0051's `logLine`, `splitCommands` and `visible`, imported from the
-// shared hardening modules directly: workflow-command.mjs is at the perf
-// fan-in limit.
+// ADR 0051's helpers, imported from the shared hardening modules directly:
+// workflow-command.mjs is at the perf fan-in limit.
 import {
   logLine,
   splitCommands,

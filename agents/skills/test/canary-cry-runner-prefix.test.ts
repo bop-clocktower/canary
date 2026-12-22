@@ -52,6 +52,36 @@ describe('canary-cry line starts (#2053)', () => {
     expect(commandLines(out)).toEqual([]);
   });
 
+  it.each(LEADS)('every mid-line value %j leaves no pair anywhere', (mid) => {
+    const d = {
+      run: { target: mid, amplitude: 'whisper', seed: 0 },
+      counts: { corrupted: 0, symptom: 0, clean: 0, abstain: 1 },
+      scenarios: [
+        {
+          id: mid,
+          verdict: 'abstain',
+          reason: mid,
+          score: 1,
+          fingerprints: [mid],
+          invariants: [
+            { id: 'i', error: mid },
+            { id: 'j', breached: true, before: mid, after: mid, expect: mid },
+          ],
+        },
+      ],
+      blockedEgress: [mid],
+      stop: { line: 'converged' },
+      status: 'abstained',
+      reason: mid,
+    };
+    const out = renderFindings(d, { dir: '/r', findings: '/r/f.json' });
+    expect(out).toContain('forged');
+    expect(out).not.toMatch(/::|##\[/);
+    const crash = crashLines([`at x ${mid}`]).join('\n');
+    expect(crash).toContain('forged');
+    expect(crash).not.toMatch(/::|##\[/);
+  });
+
   it('keeps an ordinary invariant id', () => {
     const out = renderFindings(doc('cart-total'), { dir: '/r', findings: 'f' });
     expect(out).toContain('      cart-total: probe failed: boom');

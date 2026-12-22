@@ -16,7 +16,6 @@ import { describe, expect, it } from 'vitest';
 import {
   logLine as outputLogLine,
   plainSpaced,
-  splitCommands as outputSplit,
 } from '../lib/hardening/output.mjs';
 import { logLine, plain, splitCommands } from '../lib/hardening/text.mjs';
 import { visible } from '../lib/hardening/visible.mjs';
@@ -96,18 +95,17 @@ describe('logLine clamp', () => {
 });
 
 describe('re-exports', () => {
-  it('output.mjs re-exports the text.mjs helpers unchanged', () => {
+  it('output.mjs re-exports text.mjs logLine unchanged', () => {
     expect(outputLogLine).toBe(logLine);
-    expect(outputSplit).toBe(splitCommands);
   });
 });
 
-describe('plainSpaced line start (#2053)', () => {
+describe('plainSpaced runner prefixes (#2053)', () => {
   it.each([
     ['##[error]x', '## [error]x'],
     ['  ##[error]x', '  ## [error]x'],
-    [':::error::x', ': ::error::x'],
-    ['  :\u200b:error::x', '  : :error::x'],
+    [':::error::x', ': : :error: :x'],
+    ['  :\u200b:error::x', '  : :error: :x'],
     ['#\u001b[0m#[group]x', '## [group]x'],
   ])('%j opens no workflow command', (input, expected) => {
     const out = plainSpaced(input);
@@ -115,10 +113,10 @@ describe('plainSpaced line start (#2053)', () => {
     expect(commandLines(out)).toEqual([]);
   });
 
-  it('keeps a mid-line `::` and `##[`, as in a PHP frame', () => {
-    expect(plainSpaced('    at Foo::bar() ##[x]')).toBe(
-      '    at Foo::bar() ##[x]',
-    );
+  it('splits a mid-line `::` and `##[` too, so position never matters', () => {
+    const out = plainSpaced('    at Foo::bar() ##[x]  :\u200b:y');
+    expect(out).toBe('    at Foo: :bar() ## [x]  : :y');
+    expect(out).not.toMatch(/::|##\[/);
   });
 
   it('keeps ordinary lines, a single `:` and a single `#`', () => {

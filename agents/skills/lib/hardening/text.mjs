@@ -25,9 +25,9 @@
 //
 // Source stays ASCII: every special character is written as an escape.
 //
-// `plain` leaves GitHub Actions runner prefixes (`::`, `##[`) alone; a value
-// that starts, or can be wrapped onto the start of, a CI log line goes
-// through `logLine` instead (#2053). ts/src/core/hardening/text.ts is the
+// `plain` leaves GitHub Actions runner prefixes (`::`, `##[`) alone; repository
+// text printed in a CI log goes through `logLine` instead (#2053), wherever on
+// the line it lands. ts/src/core/hardening/text.ts is the
 // byte-identical twin of all four helpers.
 //
 // The repo scripts' CI annotations use this `plain` too, through

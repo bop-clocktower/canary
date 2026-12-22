@@ -55,10 +55,10 @@ export function plain(text, max = MAX) {
 }
 
 /**
- * `plain`, then the shared `splitCommands` (#2053): for a value printed at
- * the start of its own log line (`  ${logLine(path)}`), where `plain` alone
- * would leave a leading `::cmd` or `##[cmd]` for the runner to execute. Only
- * a value that follows fixed text on its line can take bare `plain`.
+ * `plain`, then the shared `splitCommands` (#2053): every `::` pair and
+ * `##[` split, so the runner cannot read a `::cmd` or `##[cmd]` in the value,
+ * wherever on its log line it lands. Use it for any repository text a script
+ * prints, so no call site has to reason about position.
  *
  * @param {unknown} text
  * @param {number} [max] code points kept, the `...` included

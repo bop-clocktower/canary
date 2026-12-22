@@ -1,7 +1,7 @@
 // hardening/output -- the helpers a skill's printers import, for #1965.
 //
-// `plain` and `md` are text.mjs's, re-exported unchanged (ADR 0051); this
-// file adds `codeSpan`. A renderer imports them from here, in one edge,
+// `plain`, `md` and `logLine` are text.mjs's, re-exported unchanged (ADR
+// 0051); this file adds `codeSpan`. A renderer imports them from here, in one edge,
 // rather than from text.mjs. That is deliberate: every skill that prints
 // repository text needs the policy, and the perf gate flags a file imported
 // by more than 20 others, so text.mjs (at 15 before #1965) would cross it
@@ -16,9 +16,9 @@
 // so it cannot add a line, an escape sequence or a hidden character either.
 // It generalises canary-unquarantine's lift.mjs#codeSpan.
 
-import { MAX_TEXT, logLine, md, plain, splitCommands } from './text.mjs';
+import { MAX_TEXT, logLine, md, plain } from './text.mjs';
 
-export { logLine, md, plain, splitCommands };
+export { logLine, md, plain };
 // errors.mjs's two reasons, for a printer whose module has no edge to spare.
 export { jsonErrorReason, systemErrorReason } from './errors.mjs';
 export { visible } from './visible.mjs';
@@ -47,13 +47,12 @@ export function codeSpan(value, max = MAX_TEXT) {
  * stack frame keeps its indent and an aligned report keeps its columns. Use
  * it where `plain`'s whitespace collapse would change an ordinary line.
  *
- * Such a line is printed as a line of its own, so one that would open with
- * `::` (any run, `:::` included) or the legacy `##[` gets a space inside the
- * prefix: on a CI log the runner would read it as a workflow command,
- * whatever fence it sits in (#2053). Only the line start is split, after the
- * policy so a deleted character cannot rejoin it; a mid-line `Foo::bar` frame
- * stays readable, since this line is never wrapped. Text that can be wrapped
- * takes `logLine`, which splits every pair.
+ * Such a line is printed as a line of its own, and a CI log runner reads one
+ * that opens with `::` or the legacy `##[` as a workflow command, whatever
+ * fence it sits in. So each chunk goes through `logLine`, which splits every
+ * `::` pair and `##[` wherever it sits (#2053), after the policy so a deleted
+ * character cannot rejoin one. Position never matters; the cost is that a PHP
+ * frame's `Foo::bar` reads `Foo: :bar`.
  *
  * @param {unknown} line
  * @param {number} [max] code points kept per chunk
@@ -62,7 +61,6 @@ export function codeSpan(value, max = MAX_TEXT) {
 export function plainSpaced(line, max = 4000) {
   return String(line ?? '')
     .split(/( +)/)
-    .map((part, i) => (i % 2 ? part : plain(part, max)))
-    .join('')
-    .replace(/^ *(?::(?=:)|##(?=\[))/, '$& ');
+    .map((part, i) => (i % 2 ? part : logLine(part, max)))
+    .join('');
 }

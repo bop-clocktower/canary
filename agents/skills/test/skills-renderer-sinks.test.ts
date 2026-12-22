@@ -209,6 +209,7 @@ describe('plainSpaced (#1965)', () => {
   });
 
   it('flattens everything else as plain does', () => {
-    expect(plainSpaced('  a\u001b[2J\n::x  \u202eb')).toBe('  a ::x  b');
+    // The `::` is split as well, wherever it sits (#2053).
+    expect(plainSpaced('  a\u001b[2J\n::x  \u202eb')).toBe('  a : :x  b');
   });
 });
