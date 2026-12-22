@@ -29,10 +29,15 @@ import { assess, notAssessedToDict } from './alarm.mjs';
 import { DEFAULT_MAX_AGE_DAYS, loadMapFor, mapFreshness } from './areas.mjs';
 import * as ledger from './ledger.mjs';
 import { checkUsageError, runCheck } from './check.mjs';
-import { abstains, renderText } from './verdict-text.mjs';
+import { abstains, renderText, visible } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 
 const PREFIX = 'canary-katana:';
+
+// Every diagnostic goes through `visible()` (#1848, #1910, CWE-150): a ledger
+// parse error quotes the file's own bytes and a path comes from the repo or
+// argv, so either can carry an ESC sequence into a terminal or CI log.
+const warn = (msg) => console.error(visible(`${PREFIX} ${msg}`));
 
 const USAGE =
   'usage: canary-katana [-h] [--repo PATH] [--diff-file PATH] [--ledger PATH]\n' +
@@ -223,15 +228,13 @@ export function main(argv = [], deps = {}) {
     try {
       ledger.appendEntries(ledgerPath, entries);
     } catch (exc) {
-      console.error(`${PREFIX} ${exc.message}`);
+      warn(exc.message);
       return 1;
     }
   }
 
   const areas = loadMapFor(repo, args.criticalAreas, (file) =>
-    console.error(
-      `${PREFIX} using ${file} (pass --critical-areas to override)`,
-    ),
+    warn(`using ${file} (pass --critical-areas to override)`),
   );
   const verdict = assess(deletions, areas, repo, diff);
   const freshness = areas.available
@@ -270,11 +273,7 @@ function readDiff(repo, diffFile) {
   try {
     return loadDiff(repo, diffFile);
   } catch (exc) {
-    console.error(
-      exc.notFound
-        ? `${PREFIX} ${exc.message}`
-        : `${PREFIX} could not read diff: ${exc.message}`,
-    );
+    warn(exc.notFound ? exc.message : `could not read diff: ${exc.message}`);
     return null;
   }
 }
