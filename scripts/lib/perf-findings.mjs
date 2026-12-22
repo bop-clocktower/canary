@@ -287,10 +287,8 @@ export function diffFindings(headText, baseText, headCount, baseCount, roots) {
   const { head, base } = parsed;
   for (const f of head) f.path = relativize(f.file, roots.head);
   const moved = readRenames(roots.renames ?? null);
-  for (const f of base) {
-    const path = relativize(f.file, roots.base);
-    f.path = moved.get(path) ?? path;
-  }
+  const rekey = (path) => moved.get(path) ?? path;
+  for (const f of base) f.path = rekey(relativize(f.file, roots.base));
   if (!aligned(head, base)) return 'unaligned';
   return {
     head,
