@@ -153,6 +153,16 @@ states, the control catalogue and why an empty control still prints.
 **Best for:** Handing an auditor or a procurement reviewer the record of what
 ran, without claiming a control is met.
 
+### [Coverage Map Guide](./coverage-map.md)
+
+`canary coverage-map report` lists every deployable in the tree from framework
+markers, places tests on journeys and depths, and prints the map with every
+denominator. Covers the manifest, templates, unmapped and unclassified
+deployables, and unplaced tests.
+
+**Best for:** Asking "which journeys have no browser test?" in any repo shape,
+including apps outside the workspace.
+
 ### [LLM Providers Guide](./llm-providers.md)
 
 **Removed in v3.0.** The `agent/llm/` provider layer was deleted — there are no
