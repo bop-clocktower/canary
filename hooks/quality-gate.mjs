@@ -13,6 +13,16 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf-8');
 }
 
+// ruff missing or unspawnable: the hook stays advisory (exit 0) but says so,
+// or a lint that never ran is indistinguishable from a clean one (#1946).
+// Only the error code is printed, never raw spawn output.
+function skippedLine(error) {
+  const code = error.code ?? 'unknown error';
+  return code === 'ENOENT'
+    ? '[quality-gate] ruff not found: Python lint skipped\n'
+    : `[quality-gate] ruff could not run (${code}): Python lint skipped\n`;
+}
+
 async function main() {
   // Dedup: harness's quality-warner.js (via format-check.js) also runs ruff —
   // but only when it detects a standalone .ruff.toml/ruff.toml. When both that
@@ -48,8 +58,10 @@ async function main() {
       encoding: 'utf-8',
       timeout: 30_000,
     });
-    // ruff not installed (ENOENT) or any spawn error → stay silent, exit 0.
-    if (result.error) process.exit(0);
+    if (result.error) {
+      process.stderr.write(skippedLine(result.error));
+      process.exit(0);
+    }
 
     if (result.status !== 0) {
       process.stderr.write(
