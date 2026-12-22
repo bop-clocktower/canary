@@ -6,7 +6,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { parseSource, SourceSpecError } from './source-spec.js';
 import * as registry from './overlays-registry.js';
-import { commandSucceedsHash, loadManifest } from './doctor-manifest.js';
+import { collectConsent, defaultConfirm } from './overlay-consent.js';
+import { gitOutput, text } from './inert.js';
 import { detectSkillConflicts } from './overlay-conflicts.js';
 import { lintOverlay, type LintFinding } from './overlay-lint.js';
 import { gateOutcome } from './gate-result.js';
@@ -56,62 +57,6 @@ const defaultGit: GitRunner = (args, opts = {}) => {
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
-}
-
-/** Default consent prompt: reads a line from the TTY; declines when non-interactive. */
-function defaultConfirm(question: string): boolean {
-  if (!process.stdin.isTTY) {
-    return false;
-  }
-  process.stdout.write(question);
-  const buf = Buffer.alloc(256);
-  try {
-    const n = fs.readSync(0, buf, 0, buf.length, null);
-    const answer = buf.toString('utf8', 0, n).trim().toLowerCase();
-    return answer === 'y' || answer === 'yes';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Consent for an overlay's `command-succeeds` doctor checks, collected at add
- * time. Overlays with no such checks (or a malformed manifest) record no
- * consent (`null`) — there is nothing to gate, and a bad manifest surfaces
- * later in `doctor`. Otherwise the check list is printed and confirmed.
- */
-function collectConsent(
-  dest: string,
-  name: string,
-  confirm: (question: string) => boolean,
-  out: Writer,
-): { consent: boolean | null; consentCommandsHash: string | null } {
-  const load = loadManifest(dest);
-  if (!load.ok) {
-    return { consent: null, consentCommandsHash: null };
-  }
-  const hash = commandSucceedsHash(load.checks);
-  if (hash === null) {
-    return { consent: null, consentCommandsHash: null };
-  }
-  const cmds = load.checks.filter((c) => c.type === 'command-succeeds');
-  out.write(
-    `Overlay "${name}" ships ${cmds.length} command check(s) that 'canary doctor' can run:\n`,
-  );
-  for (const c of cmds) {
-    out.write(`  - ${c.id}: ${(c.command ?? []).join(' ')}\n`);
-  }
-  const granted = confirm(
-    `Allow 'canary doctor' to run these commands for "${name}"? [y/N] `,
-  );
-  if (!granted) {
-    out.write(
-      "Declined — 'canary doctor' will skip these command checks. Run the same " +
-        "'canary overlay add' again to change this; it re-asks consent and " +
-        'never re-clones.\n',
-    );
-  }
-  return { consent: granted, consentCommandsHash: hash };
 }
 
 /** Ordered stderr-substring signatures for `git clone` failure classification. */
@@ -261,7 +206,7 @@ export function add(
     const reason = classifyCloneFailure(res);
     err.write(
       `canary overlay add: clone failed (${reason}).\n` +
-        (res.stderr.trim() ? `${res.stderr.trim()}\n` : '') +
+        gitOutput(res.stderr) +
         `Nothing was registered. Check the overlay's access docs and your git credentials.\n`,
     );
     return 1;
@@ -461,16 +406,16 @@ function listConflicts(reg: registry.OverlayRegistry, out: Writer): number {
   let unresolved = 0;
   for (const c of conflicts) {
     const sources = c.contenders
-      .map((ct) => `${ct.overlay} (precedence ${ct.precedence})`)
+      .map((ct) => `${text(ct.overlay)} (precedence ${ct.precedence})`)
       .join(', ');
     if (c.resolved) {
       out.write(
-        `✓ ${c.skill}: ${sources}\n      → resolved: ${c.winner} wins\n`,
+        `✓ ${text(c.skill)}: ${sources}\n      → resolved: ${text(c.winner)} wins\n`,
       );
     } else {
       unresolved += 1;
       out.write(
-        `✗ ${c.skill}: ${sources}\n      → UNRESOLVED (tie) — set a higher ` +
+        `✗ ${text(c.skill)}: ${sources}\n      → UNRESOLVED (tie) — set a higher ` +
           `precedence on the overlay you want to win in overlays.json\n`,
       );
     }
@@ -569,7 +514,7 @@ export function lint(
     return 0;
   }
   for (const f of result.findings) {
-    out.write(`  ${symbol(f)} ${f.skill}: ${f.message}\n`);
+    out.write(`  ${symbol(f)} ${text(f.skill)}: ${text(f.message)}\n`);
   }
   const warnings = result.findings.length - errors.length;
   out.write(
@@ -614,13 +559,15 @@ function updateOne(
       cwd: o.path,
     });
     if (fetch.status !== 0) {
-      err.write(`overlay "${o.name}": fetch failed.\n${fetch.stderr.trim()}\n`);
+      err.write(
+        `overlay "${o.name}": fetch failed.\n${gitOutput(fetch.stderr)}`,
+      );
       return 1;
     }
     const co = git(['checkout', '--quiet', o.ref], { cwd: o.path });
     if (co.status !== 0) {
       err.write(
-        `overlay "${o.name}": checkout ${o.ref} failed.\n${co.stderr.trim()}\n`,
+        `overlay "${o.name}": checkout ${o.ref} failed.\n${gitOutput(co.stderr)}`,
       );
       return 1;
     }
@@ -633,7 +580,7 @@ function updateOne(
     err.write(
       `overlay "${o.name}": cannot fast-forward ${o.path} ` +
         `(diverged or rewritten history) — 'canary overlay remove ${o.name}' and re-add.\n` +
-        (pull.stderr.trim() ? `${pull.stderr.trim()}\n` : ''),
+        gitOutput(pull.stderr),
     );
     return 1;
   }
