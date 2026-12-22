@@ -14,6 +14,16 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Fixed
+
+- **`canary-katana --check` no longer writes raw control characters to stderr
+  (#1848).** A ledger that is not valid JSON made the error message quote the
+  file's own bytes, and an error thrown mid-run (such as a failed `--record`
+  write) named the path, so an ESC or OSC 8 sequence in either reached the
+  terminal unescaped (CWE-150). Both messages now show every control character
+  as a visible escape, the same way `--check` already prints paths and titles on
+  stdout.
+
 ## [10.2.0] - 2026-12-21
 
 ### Added

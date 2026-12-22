@@ -260,16 +260,20 @@ function quarantineDirsError(args) {
     : null;
 }
 
-/** Run check mode; returns the exit code. */
+/**
+ * Run check mode; returns the exit code. Both stderr echoes go through
+ * `visible()` (#1848, CWE-150): a JSON parse error quotes the ledger's own
+ * bytes and an OS error names the path, so either can carry an ESC sequence.
+ */
 export function runCheck(args, positionals, ledgerPath) {
   let r;
   try {
     r = evaluate(args, positionals, ledgerPath);
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(visible(`${PREFIX} ${exc.message}`));
     return 1;
   }
-  if (r.error) console.error(`${PREFIX} ${r.error}`);
+  if (r.error) console.error(visible(`${PREFIX} ${r.error}`));
   console.log(
     args.json
       ? JSON.stringify(jsonDoc(args, r, ledgerPath), null, 2)
