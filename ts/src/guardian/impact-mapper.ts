@@ -14,6 +14,9 @@
 
 import { ApiDiff, ChangeType } from './diff-extractor.js';
 
+// Re-exported for summary-emitter, which stays at two imports (#1964).
+export { ChangeType };
+
 /** Python: `Severity(str, Enum)`. */
 export enum Severity {
   CRITICAL = 'critical',

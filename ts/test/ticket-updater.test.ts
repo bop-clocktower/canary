@@ -264,7 +264,9 @@ describe('build_comment', () => {
       }),
     );
     expect(body).toContain('FAIL (1/2 tests)');
-    expect(body).toContain(`${CROSS} checkout ${DASH} assertion_error`);
+    // The category is result-JSON text, so it is Markdown-escaped (#1964);
+    // `\_` renders as `_`.
+    expect(body).toContain(`${CROSS} checkout ${DASH} assertion\\_error`);
     expect(body).toContain(`${CHECK} login`);
   });
 
