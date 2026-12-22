@@ -138,6 +138,117 @@ describe('loadManifest', () => {
     assert.equal(r.ok, false);
     assert.match(r.failure.remedy, /"checks" array/);
   });
+
+  it('still rejects a missing id', () => {
+    writeManifest(clone, {
+      checks: [{ type: 'file-exists', path: '.', remedy: 'r' }],
+    });
+    const r = loadManifest(clone);
+    assert.equal(r.ok, false);
+    assert.match(r.failure.remedy, /check\[0\] is missing a string "id"/);
+  });
+
+  // #1975: an overlay row must not pass for one of canary's own.
+  const reserved = [
+    ['engine:version', 'engine:'],
+    ['engine:overlay-conflicts', 'engine:'],
+    ['overlay:evil:fresh', 'overlay:'],
+    ['manifest:x', 'manifest:'],
+    ['Engine:Version', 'engine:'],
+  ];
+  for (const [id, prefix] of reserved) {
+    it(`rejects the reserved id ${JSON.stringify(id)} and names ${prefix}`, () => {
+      writeManifest(clone, {
+        checks: [
+          { id: 'ok', type: 'file-exists', path: '.', remedy: 'r' },
+          { id, type: 'file-exists', path: '.', remedy: 'r' },
+        ],
+      });
+      const r = loadManifest(clone);
+      assert.equal(r.ok, false);
+      assert.equal(r.failure.status, 'fail');
+      assert.ok(
+        r.failure.remedy.includes(`reserved id prefix "${prefix}"`),
+        r.failure.remedy,
+      );
+    });
+  }
+
+  // #1975 review: no normalisation folds every homoglyph, so an id outside
+  // the ASCII class is refused rather than compared with the prefixes.
+  for (const id of [
+    '\u0435ngine:version', // Cyrillic ie
+    '\u0441anary:x', // Cyrillic es
+    '\uFF45ngine:version', // fullwidth e
+    'manifest\uFF1Ax', // fullwidth colon
+    ' engine:mcp',
+    '\u3000engine:mcp',
+    '\u00A0engine:mcp',
+    'a b',
+    'x::y',
+    ':x',
+    '-x',
+  ]) {
+    it(`rejects the id ${JSON.stringify(id)} outside the id class`, () => {
+      writeManifest(clone, {
+        checks: [{ id, type: 'file-exists', path: '.', remedy: 'r' }],
+      });
+      const r = loadManifest(clone);
+      assert.equal(r.ok, false);
+      assert.match(r.failure.remedy, /has an id canary does not accept/);
+      assert.doesNotMatch(r.failure.remedy, /[\p{Cc}\p{Cf}]/u);
+    });
+  }
+
+  it('names the lookalike character by code point', () => {
+    writeManifest(clone, {
+      checks: [
+        { id: '\u0435ngine:x', type: 'file-exists', path: '.', remedy: 'r' },
+      ],
+    });
+    assert.match(loadManifest(clone).failure.remedy, /U\+0435 is not/);
+  });
+
+  // #1975 review: a hidden character can split a prefix the eye joins, so an
+  // id holding a control or format character is refused outright.
+  for (const id of [
+    '\u200Bengine:version',
+    'en\u200Dgine:version',
+    '\uFEFFoverlay:x',
+    'engine\u202E:x',
+    'ok\u0007',
+    'safe-id\u2028',
+  ]) {
+    it(`rejects the id ${JSON.stringify(id)} for its hidden character`, () => {
+      writeManifest(clone, {
+        checks: [{ id, type: 'file-exists', path: '.', remedy: 'r' }],
+      });
+      const r = loadManifest(clone);
+      assert.equal(r.ok, false);
+      assert.match(r.failure.remedy, /control or format character in its "id"/);
+      assert.doesNotMatch(
+        r.failure.remedy + r.failure.label,
+        /[\u200B\u200D\uFEFF\u202E\u0007\u2028]/,
+      );
+    });
+  }
+
+  it('accepts ids that only contain a reserved word', () => {
+    writeManifest(clone, {
+      checks: [
+        { id: 'my-engine:x', type: 'file-exists', path: '.', remedy: 'r' },
+        { id: 'engine', type: 'file-exists', path: '.', remedy: 'r' },
+        { id: 'overlay-ready', type: 'file-exists', path: '.', remedy: 'r' },
+        // The ids the guides and fixtures use, which the class must keep.
+        ...['L1', 's1', 'smoke-test', 'api-reachable', 'web-app', '1']
+          .concat(['my_check.v2:sub-part'])
+          .map((id) => ({ id, type: 'file-exists', path: '.', remedy: 'r' })),
+      ],
+    });
+    const r = loadManifest(clone);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.checks.length, 10);
+  });
 });
 
 describe('filterByAudience', () => {

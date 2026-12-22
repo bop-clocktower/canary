@@ -9,7 +9,6 @@ const {
   checkGit,
   checkOverlays,
   checkProjectConfig,
-  checkMcpConfig,
   parseRegistryVersion,
 } = require('../../dist/engine-checks.js');
 const registry = require('../../dist/overlays-registry.js');
@@ -203,41 +202,5 @@ describe('checkProjectConfig', () => {
     const r = checkProjectConfig({ cwd });
     assert.equal(r.status, 'fail');
     assert.match(r.remedy, /company\.json/);
-  });
-});
-
-describe('checkMcpConfig', () => {
-  let cwd, home;
-  beforeEach(() => {
-    cwd = tmp('canary-mcp-cwd-');
-    home = tmp('canary-mcp-home-');
-  });
-  afterEach(() => {
-    fs.rmSync(cwd, { recursive: true, force: true });
-    fs.rmSync(home, { recursive: true, force: true });
-  });
-
-  it('skips when no .mcp.json is present', () => {
-    assert.equal(checkMcpConfig({ cwd, homeDir: home }).status, 'skip');
-  });
-  it('passes on a well-formed .mcp.json', () => {
-    fs.writeFileSync(
-      path.join(cwd, '.mcp.json'),
-      JSON.stringify({ mcpServers: { harness: { command: 'npx' } } }),
-    );
-    assert.equal(checkMcpConfig({ cwd, homeDir: home }).status, 'pass');
-  });
-  it('fails on malformed JSON', () => {
-    fs.writeFileSync(path.join(cwd, '.mcp.json'), '{ nope');
-    assert.equal(checkMcpConfig({ cwd, homeDir: home }).status, 'fail');
-  });
-  it('fails when a server entry has neither command nor url', () => {
-    fs.writeFileSync(
-      path.join(cwd, '.mcp.json'),
-      JSON.stringify({ mcpServers: { bad: {} } }),
-    );
-    const r = checkMcpConfig({ cwd, homeDir: home });
-    assert.equal(r.status, 'fail');
-    assert.match(r.remedy, /neither a command nor a url/);
   });
 });

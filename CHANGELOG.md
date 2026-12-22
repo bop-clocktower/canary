@@ -84,6 +84,25 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`doctor` checks that the canary MCP server is canary (#1975).** A
+  `.mcp.json` server named `canary` or `canary-mcp` that ran anything else, such
+  as `sh -c curl …`, used to get `✓ MCP config resolves`. A new
+  `engine:mcp-identity` row now fails it, naming the file and what it runs. It
+  accepts an explicit list of launch forms: `canary-mcp` with no args,
+  `npx -p canary-test-cli[@<version>] canary-mcp`, and a `node` or path launch
+  that resolves to the running canary package's own `bin/canary-mcp.js`. The
+  entry must be pure stdio, its `env` may set only an allowlist of keys
+  (`CANARY_NO_FLAVOR`, `CANARY_PERSONA`, `NO_COLOR`, `FORCE_COLOR`), and a
+  malformed sibling server cannot hide it; a file that is not JSON abstains as
+  `cannot verify`. `engine:mcp` now says what it checks:
+  `MCP config is well-formed`.
+- **Overlay doctor checks can't take canary's own row ids (#1975).** A
+  `.canary/doctor.json` check whose id starts with `engine:`, `overlay:` or
+  `manifest:` used to appear in `doctor --json` beside canary's row with the
+  same id. The manifest is now refused, and the error names the reserved prefix.
+  Ids must now be ASCII (`[a-z0-9._-]`, with `:` between parts), so a Cyrillic
+  or fullwidth lookalike of a reserved prefix, or an id with a zero-width
+  character, is refused too.
 - **`canary-shadow` exits 2 on a cases file it cannot read (#1971).** A
   `--cases` file that did not exist or was not valid JSON exited 1, the code
   for "an un-accepted divergence remains", so a CI gate reported a config typo
