@@ -44,7 +44,7 @@ export interface GradedCell {
   blocked: number;
   /** UTC day of the newest result that ran. */
   lastRun?: string;
-  /** Why the state is `unknown`, naming the source. */
+  /** Why the state is `unknown`, naming the source; on `waived`, a source it could not read. */
   source?: string;
   /** The `<workflow>#<job>` for `wired`; the unread CI files for `unknown`. */
   staticSource?: string;

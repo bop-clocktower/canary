@@ -173,6 +173,30 @@ describe('gradeCell (wildcat D3)', () => {
     expect(gradeCell(c)).toMatchObject(want);
   });
 
+  it('keeps naming an unreadable source on a waived cell with test files (C6)', () => {
+    const unreadable = [
+      {
+        path: 'ci/vitest.json',
+        kind: 'report' as const,
+        named: true,
+        rows: 0,
+        unjoinable: 0,
+        undated: 0,
+        error: 'not found',
+      },
+    ];
+    const waived = { depth: 'ui_e2e' as const, waiver: WAIVER, unreadable };
+    expect(gradeCell(input(waived, { tests: 1 }))).toMatchObject({
+      state: 'waived',
+      waiver: { reason: WAIVER.reason, issue: WAIVER.issue },
+      source: 'results not read: ci/vitest.json (not found)',
+    });
+    expect(gradeCell(input(waived))).not.toHaveProperty('source');
+    expect(
+      gradeCell(input({ depth: 'ui_e2e', waiver: WAIVER }, { tests: 1 })),
+    ).not.toHaveProperty('source');
+  });
+
   it('puts no marker on a cell with no failure', () => {
     expect(
       gradeCell(input({}, { tests: 1, fresh: 1, ran: 1 })),

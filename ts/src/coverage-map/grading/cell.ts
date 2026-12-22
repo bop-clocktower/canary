@@ -107,29 +107,35 @@ const covered = (c: CellInput): Hit =>
         marker: c.depth === 'perf' ? 'slo-breach' : 'failure',
       };
 
-const unread = (sources: CellInput['unreadable']): Hit => ({
-  state: 'unknown',
-  source: `results not read: ${sources.map(named).join('; ')}`,
-});
+const unreadSource = (sources: CellInput['unreadable']): string =>
+  `results not read: ${sources.map(named).join('; ')}`;
 
 const named = (s: SourceRead): string =>
   `${s.path} (${s.error ?? 'unreadable'})`;
+
+/** Test files whose results a source that could not be read may hold. */
+const unreadHere = (c: CellInput): boolean =>
+  c.tally.tests > 0 && c.unreadable.length > 0;
+
+/** A waived cell still names a source it could not read (criterion 6). */
+function waived(c: CellInput): Hit | null {
+  if (c.waiver === null) return null;
+  const { reason, issue } = c.waiver;
+  const source = unreadHere(c) ? { source: unreadSource(c.unreadable) } : {};
+  return { state: 'waived', waiver: { reason, issue }, ...source };
+}
 
 const RULES: readonly Rule[] = [
   (c) => (c.excluded ? { state: 'excluded' } : null),
   (c) => (applies(c.depth, c.ui) ? null : { state: 'na' }),
   (c) => (c.depth !== 'manual' && c.tally.fresh > 0 ? covered(c) : null),
-  (c) =>
-    c.waiver === null
-      ? null
-      : {
-          state: 'waived',
-          waiver: { reason: c.waiver.reason, issue: c.waiver.issue },
-        },
+  waived,
   (c) =>
     c.depth === 'manual' ? { state: 'unknown', source: NO_ADAPTER } : null,
   (c) =>
-    c.tally.tests > 0 && c.unreadable.length > 0 ? unread(c.unreadable) : null,
+    unreadHere(c)
+      ? { state: 'unknown', source: unreadSource(c.unreadable) }
+      : null,
   (c) => (c.tally.ran > 0 ? { state: 'stale' } : null),
   (c) => (c.tally.skippedOnly > 0 ? { state: 'skipped' } : null),
   (c) =>
