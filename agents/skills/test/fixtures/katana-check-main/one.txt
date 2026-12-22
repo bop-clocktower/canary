@@ -1,0 +1,3 @@
+canary-katana --check: 1 static skip(s) in 1 test file(s); 0 ledgered, 1 unledgered; 0 focused; 0 runtime-conditional skip(s) exempt.
+✗ tests/cart.test.ts:5  "parks the cart"  (it.skip) has no ledger row
+  fix: canary skills run canary-katana -- --check --record --repo one tests/cart.test.ts

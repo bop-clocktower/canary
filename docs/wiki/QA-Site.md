@@ -77,6 +77,26 @@ Feed paths are relative to the list. One invalid feed builds nothing, and the
 error names it. The sites share no data, but anyone who can open the front page
 can open all of them: do not put two clients in one build.
 
+## Reviewing manual test cases
+
+`--case-review` adds a "Review cases" page to the build:
+
+```bash
+canary skills run canary-barda -- --feed site.json --out site-out --case-review
+```
+
+Someone writes a manual case, or opens a CSV file exported from a test case
+tool, and sees what would stop a tester from running it: no steps, a last step
+that does not say what should happen, a vague result such as "works as
+expected", or the same case twice. The page shows its guess at the file's
+columns and layout, with the first three cases as read, and either can be
+changed. Notes are advice: nothing is blocked and there is no score.
+
+The cases never leave the computer. The page sends nothing, saves nothing and
+uses no cookies. Written cases can be downloaded as a CSV file, and the page
+asks before closing while some have not been. How to use it is in
+[For Manual Testers](For-Manual-Testers.md#reviewing-your-cases).
+
 ## Canary's own site
 
 [`site-deploy.yml`](../../.github/workflows/site-deploy.yml) builds canary's

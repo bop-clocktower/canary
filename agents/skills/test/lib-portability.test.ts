@@ -92,9 +92,16 @@ const KNOWN_NODE = [
 
 const KNOWN_BROWSER = [
   'site-kit/canary-site.js',
+  'site-kit/case-review-advice.js',
+  'site-kit/case-review-choices.js',
+  'site-kit/case-review-download.js',
+  'site-kit/case-review-file.js',
+  'site-kit/case-review-form.js',
+  'site-kit/case-review-page.js',
   'site-kit/case-review/cases.js',
   'site-kit/case-review/columns.js',
   'site-kit/case-review/csv.js',
+  'site-kit/case-review/notes.js',
   'site-kit/case-review/review.js',
   'site-kit/case-review/similar.js',
   'site-kit/case-review/wording.js',
@@ -143,11 +150,17 @@ describe('agents/skills/lib is portable to a consumer lint config', () => {
   );
 
   // Other programs import these rules (#1884), so they get neither browser nor
-  // Node globals.
-  const rules = browserModules.filter((f) => f.includes('case-review'));
+  // Node globals. Only the case-review/ directory: the review page's own
+  // case-review-*.js files beside it are browser code.
+  const rules = browserModules.filter((f) =>
+    f.startsWith(`site-kit${path.sep}case-review${path.sep}`),
+  );
 
-  it('finds the case review rules', () => {
-    expect(rules).not.toEqual([]);
+  it('finds the case review rules, and only them', () => {
+    const at = (f: string) => f.split('/').join(path.sep);
+    expect(rules).toContain(at('site-kit/case-review/notes.js'));
+    expect(rules).not.toContain(at('site-kit/case-review-file.js'));
+    expect(browserModules).toContain(at('site-kit/case-review-file.js'));
   });
 
   it.each(rules)('%s lints clean with ES builtins only', (rel) => {

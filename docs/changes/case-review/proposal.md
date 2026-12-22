@@ -67,20 +67,24 @@ the same rules later.
 
 ## Decisions
 
-| #   | Decision                                                                                                                                             | Why                                                                                                                                                           |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | Review happens **in the browser**, and nothing is saved.                                                                                             | It shows advice while someone writes, keeps cases private, and keeps the site static. The cost: it cannot find a duplicate of a case it was not given.        |
-| C2  | **CSV only.**                                                                                                                                        | Every spreadsheet can write it. The kit has no runtime dependencies, so each format is a parser to write and test.                                            |
-| C3  | Duplicates are **the same case, or the same title**. Same titles show the words that differ. (Changed in phase 1; it was similar wording.)           | Similar wording was measured and does not work: lookalikes share more words than real duplicates. A quiet check that is right beats a noisy one.              |
-| C4  | Only the **last step** needs an expected result.                                                                                                     | Setup steps such as "Open the login page" are often left blank on purpose. The end of the case is where a tester must be able to decide.                      |
-| C5  | The page is part of the canary site, behind `--case-review`.                                                                                         | Same look and same deploy. A site that did not ask for it gains no page and no link.                                                                          |
-| C6  | The rules live in `lib/site-kit/case-review/` and use ES builtins only.                                                                              | `canary-barda` already copies the kit into each site, so there is no second copy step. Without browser or Node globals, any JavaScript program can call them. |
-| C7  | Advice only. Every note names its case and step and says what to add.                                                                                | A score invites gaming and arguments (ADR 0036). A specific note can be acted on.                                                                             |
-| C8  | Counts come first, and zero cases is never "no problems".                                                                                            | An empty review is an abstention, not a pass.                                                                                                                 |
-| C9  | "N/A" or "-" on a step that is **not** last counts as blank.                                                                                         | It says the same as leaving the cell empty, which C4 allows. On the last step it is filler. "TBD" is filler anywhere, because it marks unfinished work.       |
-| C10 | When a file has no expected-result column, the page says so **once**.                                                                                | Otherwise every case in the file would get the same note.                                                                                                     |
-| C11 | Download holds the cases **written in the page**, not the uploaded ones.                                                                             | The uploaded cases already exist in their own file. Writing them out again would lose every column the page did not read.                                     |
-| C12 | Notes about something **missing** wait until the person adds the case to the list. Notes about filler and duplicates appear when they leave a field. | A case is always incomplete while it is being written. Telling someone their new case has no steps before they reach the steps is noise.                      |
+| #   | Decision                                                                                                                                                               | Why                                                                                                                                                           |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | Review happens **in the browser**, and nothing is saved.                                                                                                               | It shows advice while someone writes, keeps cases private, and keeps the site static. The cost: it cannot find a duplicate of a case it was not given.        |
+| C2  | **CSV only.**                                                                                                                                                          | Every spreadsheet can write it. The kit has no runtime dependencies, so each format is a parser to write and test.                                            |
+| C3  | Duplicates are **the same case, or the same title**. Same titles show the words that differ. (Changed in phase 1; it was similar wording.)                             | Similar wording was measured and does not work: lookalikes share more words than real duplicates. A quiet check that is right beats a noisy one.              |
+| C4  | Only the **last step** needs an expected result.                                                                                                                       | Setup steps such as "Open the login page" are often left blank on purpose. The end of the case is where a tester must be able to decide.                      |
+| C5  | The page is part of the canary site, behind `--case-review`.                                                                                                           | Same look and same deploy. A site that did not ask for it gains no page and no link.                                                                          |
+| C6  | The rules live in `lib/site-kit/case-review/` and use ES builtins only.                                                                                                | `canary-barda` already copies the kit into each site, so there is no second copy step. Without browser or Node globals, any JavaScript program can call them. |
+| C7  | Advice only. Every note names its case and step and says what to add.                                                                                                  | A score invites gaming and arguments (ADR 0036). A specific note can be acted on.                                                                             |
+| C8  | Counts come first, and zero cases is never "no problems".                                                                                                              | An empty review is an abstention, not a pass.                                                                                                                 |
+| C9  | "N/A" or "-" on a step that is **not** last counts as blank.                                                                                                           | It says the same as leaving the cell empty, which C4 allows. On the last step it is filler. "TBD" is filler anywhere, because it marks unfinished work.       |
+| C10 | When a file has no expected-result column, the page says so **once**.                                                                                                  | Otherwise every case in the file would get the same note.                                                                                                     |
+| C11 | Download holds the cases **written in the page**, not the uploaded ones.                                                                                               | The uploaded cases already exist in their own file. Writing them out again would lose every column the page did not read.                                     |
+| C12 | Notes about something **missing** wait until the person adds the case to the list. Notes about filler and duplicates appear when they leave a field.                   | A case is always incomplete while it is being written. Telling someone their new case has no steps before they reach the steps is noise.                      |
+| C13 | The page's code is split: one script the page loads, five browser files beside it, and `case-review/notes.js` for its words. (Phase 3, P7.)                            | The performance check fails a new file over 300 lines or a function over 50 lines or 10 branches. `notes.js` has no browser globals, so it is tested in Node. |
+| C14 | The browser-only criteria (13, 15, 19, 21) are tested in Chromium, in the real-browser suite renamed `browser-e2e`. (Phase 3, P8.)                                     | happy-dom has no network, layout or closing tab. The suite stays path-filtered and not required (ADR 0011).                                                   |
+| C15 | Written cases and an opened file are reviewed together. With no expected column, only the file's cases lose `no-final-expected`. (Phase 3, P9.)                        | Duplicates across the two are found, and written cases still get every note.                                                                                  |
+| C16 | A note about several cases is shown under the case `reviewCases` files it under, the second of the group; headings use its "Case 2" or "Row 14" names. (Phase 3, P10.) | The note's text names the others, so each name can be found on the page.                                                                                      |
 
 ## Technical design
 
@@ -95,7 +99,13 @@ agents/skills/lib/site-kit/
     wording.js    tidying, filler, word sets
     similar.js    groups of the same case or title
     review.js     cases → advice
-  case-review-page.js   the page; the only file that touches the browser
+    notes.js      what the page says: counts, headings, the quiet line
+  case-review-page.js      the page's one script: state, and the parts below
+  case-review-form.js      writing and editing a case
+  case-review-file.js      opening a file, and its column and layout choices
+  case-review-choices.js   the column and layout controls
+  case-review-advice.js    the advice, in a live region
+  case-review-download.js  written cases as a CSV file
 
 agents/skills/claude-code/canary-barda/scripts/
   page.mjs, build.mjs, jobs.mjs, sites.mjs, cli.mjs   the --case-review option
@@ -277,16 +287,21 @@ The page has three parts: **write a case**, **open a file**, and **advice**.
   then notes grouped by case, ten cases at a time using the kit's existing list
   helper. With no notes it says "42 cases reviewed. No notes from 6 checks."
 - **Leaving.** The browser asks before closing the tab while written cases have
-  not been downloaded.
+  not been downloaded. Clicking download counts as saved, even if the save is
+  then cancelled.
+- **Links.** Every page links to the review page relatively: `case-review/` from
+  the top of the build, `../case-review/` from a site under `--sites`, and the
+  review page links back with `../`. (Phase 3, P12.)
 
-**Download** writes one row per step: ID, Title, Step, Action, Expected result,
-Case expected result. A case with no steps gets one row with step number 0,
-which always starts a new case when read. A cell that a spreadsheet would run as
-a formula (it starts with `=`, `+`, `-`, `@`, their full-width forms, a tab, a
-carriage return or a line feed) gets a leading apostrophe, and so does a cell
-that already starts with an apostrophe and one of those. Reading a file with the
-download's own header row removes exactly one; other files keep their
-apostrophes.
+**Download** is a link to a `blob:` address made in the page, which is not a
+request (phase 3, P11). It writes one row per step: ID, Title, Step, Action,
+Expected result, Case expected result. A case with no steps gets one row with
+step number 0, which always starts a new case when read. A cell that a
+spreadsheet would run as a formula (it starts with `=`, `+`, `-`, `@`, their
+full-width forms, a tab, a carriage return or a line feed) gets a leading
+apostrophe, and so does a cell that already starts with an apostrophe and one of
+those. Reading a file with the download's own header row removes exactly one;
+other files keep their apostrophes.
 
 ### Privacy and safety
 
@@ -297,7 +312,10 @@ default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self';
 font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'
 ```
 
-The browser then refuses any request the page's code tries to make. The page
+The browser then refuses any connection the page's code tries to open (fetch,
+XHR, WebSocket, beacon). A load from the page's own host, such as an image or
+`import()`, and a navigation are not connections; the page's code makes none,
+and a test refuses the names that would (`site-kit-rules.test.ts`). The page
 uses no cookies and no browser storage. Case text reaches the page only as text
 nodes through `el()`, never as HTML.
 
@@ -346,8 +364,8 @@ nodes through `el()`, never as HTML.
 ### Documentation updates
 
 - `canary-barda/SKILL.md`: the option, the output and the reserved slug.
-- `docs/wiki/QA-Site.md`: arrives with [#1879]. If that is still open at phase
-  3, its section moves to phase 4.
+- `docs/wiki/QA-Site.md`: a "Reviewing manual test cases" section (phase 3;
+  [#1879] merged first).
 - `docs/wiki/For-Manual-Testers.md`: how to review cases, and what each note
   means.
 - `CHANGELOG.md`.

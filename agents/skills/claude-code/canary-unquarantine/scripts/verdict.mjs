@@ -13,6 +13,7 @@
 
 import { readManifest } from './lift.mjs';
 import { judge, readCases } from './results.mjs';
+import { refuseUnit } from './untracked.mjs';
 
 /** The trial PR: its manifest and head. Throws when no trial opened it. */
 export function loadTrial(run, pr, repo) {
@@ -53,6 +54,12 @@ export function loadTrial(run, pr, repo) {
  * no test case at all -- a run nobody can read proves nothing.
  */
 export function planVerdict(trial, source) {
+  // `trial` never lifts a parked unit (#1323), so a manifest claiming one was
+  // edited: refuse before any result is judged.
+  for (const l of trial.manifest.lifts) {
+    refuseUnit(l);
+    (l.ledgerRows ?? []).forEach(refuseUnit);
+  }
   const { cases, read } = readCases(source);
   if (!cases.length)
     return {

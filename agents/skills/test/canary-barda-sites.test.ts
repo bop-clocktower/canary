@@ -52,6 +52,26 @@ const two = [
   { slug: 'demo', title: 'Demo shop', feed: sample },
 ];
 
+describe('canary-barda --sites --case-review (criterion 18)', () => {
+  const taken = [two[0], { ...two[1], slug: 'case-review' }];
+
+  it('refuses the slug case-review and builds nothing', () => {
+    const { code, stderr, out } = build(taken, ['--case-review']);
+    expect(code).toBe(1);
+    expect(stderr).toContain(
+      'site 2: slug "case-review" is taken by the review page',
+    );
+    expect(stderr).toContain('nothing built');
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  it('leaves the slug free without the option', () => {
+    const { code, stderr, read } = build(taken);
+    expect(code, stderr).toBe(0);
+    expect(read('case-review/index.html')).toContain('<title>Demo shop');
+  });
+});
+
 describe('canary-barda --sites (criterion 17)', () => {
   it('builds a picker and two complete sites, each with its own kit', () => {
     const { code, stdout, stderr, out, read } = build(two);

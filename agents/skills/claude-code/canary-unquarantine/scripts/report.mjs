@@ -18,6 +18,7 @@ const ORDER = [
   'stale',
   'unlinked',
   'removed',
+  'unit',
 ];
 
 const HEADINGS = {
@@ -27,13 +28,15 @@ const HEADINGS = {
   stale: 'Stale (ledger row, no marker in code)',
   unlinked: 'Unlinked (no blocker named anywhere)',
   removed: 'Removed (deletion records, nothing to lift)',
+  unit: 'Parked units (a collection or flow in a quarantine folder \u{2014} actionable once expired)',
 };
 
 function denominatorLine(den) {
+  const units = den.units_expired === undefined ? '' : '/unit';
   return (
     `Denominator: ${den.rows_read} ledger row(s) read \u{b7} ${den.resolved} resolved by a tracker ` +
     `\u{b7} ${den.abstained} abstained \u{b7} ${den.not_tracker_questions} answered from the code alone ` +
-    `(stale/unlinked/removed)`
+    `(stale/unlinked/removed${units})`
   );
 }
 
@@ -101,8 +104,11 @@ function verdictLines({ verdict, denominator, counts }) {
     ];
   }
   if (verdict.status === 'action') {
+    const expired = denominator.units_expired
+      ? `, ${denominator.units_expired} expired parked unit(s)`
+      : '';
     return [
-      `${verdict.actionable} item(s) need action: ${counts.candidate} candidate(s), ${counts.stale} stale, ${counts.unlinked} unlinked row(s), plus any unledgered markers above.`,
+      `${verdict.actionable} item(s) need action: ${counts.candidate} candidate(s), ${counts.stale} stale, ${counts.unlinked} unlinked row(s)${expired}, plus any unledgered markers above.`,
     ];
   }
   return [CLEAR_LINE(counts.blocked)];
@@ -154,16 +160,25 @@ export function renderTrialAbstained(why, refused) {
 const MAX_NOTE_FIELD = 200;
 
 /**
+ * Text as one line a terminal shows as written: every run of control or
+ * line-breaking characters becomes a space (so no ESC, CSI or OSC sequence
+ * reaches the terminal, #1549) and invisible or reordering characters are
+ * dropped. The words around them are kept, so a refusal stays readable.
+ */
+export function plainLine(text) {
+  return String(text ?? '')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/\p{Cf}/gu, '');
+}
+
+/**
  * A manifest string as one bounded line of inline code. It comes from the PR
  * body and lands in a ticket comment and the operator's report, so it cannot
  * leave a code span, start a new line, carry invisible or reordering
  * characters, or run on.
  */
 export function noteField(text) {
-  const plain = String(text ?? '')
-    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-    .replace(/\p{Cf}/gu, '')
-    .replace(/`/g, "'");
+  const plain = plainLine(text).replace(/`/g, "'");
   const chars = Array.from(plain);
   return chars.length > MAX_NOTE_FIELD
     ? `${chars.slice(0, MAX_NOTE_FIELD).join('')}…`

@@ -27,16 +27,18 @@ const EXIT_ABSTAINED = 3;
 
 const USAGE =
   'usage: canary-barda [-h] (--feed PATH | --sites PATH) --out DIR\n' +
-  '                    [--title TEXT] [--strict]\n' +
+  '                    [--title TEXT] [--strict] [--case-review]\n' +
   '\n' +
   'Build a static QA site (index.html, site.json, kit/) from a canary.site/1\n' +
   'feed, or with --sites a picker page and one site per entry of a JSON list:\n' +
   '[{"slug": "web", "title": "Web shop", "feed": "web.site.json"}]\n' +
-  'Feeds are validated first; one invalid feed builds nothing.';
+  'Feeds are validated first; one invalid feed builds nothing.\n' +
+  '--case-review adds case-review/, a page that reviews manual test cases\n' +
+  'in the browser, and links every page to it.';
 
 export const CLI_SPEC = {
   prog: 'canary-barda',
-  booleans: { '--strict': 'strict' },
+  booleans: { '--strict': 'strict', '--case-review': 'caseReview' },
   values: {
     '--feed': { key: 'feed' },
     '--sites': { key: 'sites' },
