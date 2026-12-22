@@ -60,6 +60,13 @@ export const unclassifiedOf = (m: CoverageMap): UnclassifiedRow[] =>
 export const mappableOf = (m: CoverageMap): DeployableRow[] =>
   m.deployables.filter((d) => !d.exempt && d.ignored === null);
 
+/**
+ * The gate denominator: live journeys plus deployables to map. Zero means
+ * nothing was mapped, which `gateOutcome` turns into an abstention.
+ */
+export const checkedOf = (m: CoverageMap): number =>
+  live(m).length + mappableOf(m).length;
+
 export function denominator(m: CoverageMap): Denominator {
   const counted = live(m);
   return {
@@ -83,6 +90,10 @@ export function toJson(m: CoverageMap): Record<string, unknown> {
   return {
     schema: PREVIEW_SCHEMA,
     static: 'files',
+    // Additive gate fields (AGENTS.md new-gate checklist). An abstention
+    // prints no JSON at all (S10), so a payload always says false here.
+    checked: checkedOf(m),
+    abstained: false,
     gitignore: m.gitignore,
     depths: [...DEPTHS],
     denominator: denominator(m),

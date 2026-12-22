@@ -14,9 +14,18 @@ const FIXTURE = join(
   'coverage-map',
   'monorepo',
 );
-/** The zero-denominator notice: why it collapsed, then the first fix step. */
-const ABSTAINED =
-  /^Abstained: 0 journeys and 0 deployables to map under .* \(\d+ files listed; \d+ exempt, \d+ ignored, \d+ unclassified; \d+ test files\); this is not a pass\. First step: declare journeys in \.canary\/coverage\.json, or point --root at the repository root\.$/;
+/**
+ * The zero-denominator notice: gateOutcome's summary line, then why the
+ * denominator collapsed and the first fix step (AGENTS.md new-gate checklist).
+ */
+const SUMMARY =
+  '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
+const ABSTAINED = new RegExp(
+  `^${SUMMARY}\\nNothing to map under .* \\(0 journeys; 0 deployables to map: \\d+ files listed; \\d+ exempt, \\d+ ignored, \\d+ unclassified; \\d+ test files\\)\\. First step: declare journeys in \\.canary/coverage\\.json, or point --root at the repository root\\.$`,
+  'u',
+);
+const goneNotice = (root: string): string =>
+  `${SUMMARY}\nRoot does not exist or is not a directory: ${root}. First step: point --root at an existing directory.`;
 let tmp = '';
 afterEach(() => {
   if (tmp !== '') rmSync(tmp, { recursive: true, force: true });
@@ -89,6 +98,14 @@ describe('canary coverage-map report', () => {
     ).toMatchObject({ kind: 'mfe', mapped: false });
   });
 
+  it('carries checked and abstained in --json, counting journeys and deployables to map', async () => {
+    const r = await report(['--root', FIXTURE, '--json']);
+    const json = JSON.parse(r.out) as { checked: number; abstained: boolean };
+    // 0 journeys + 3 deployables to map (apps/api, apps/web, console/admin).
+    expect(json.checked).toBe(3);
+    expect(json.abstained).toBe(false);
+  });
+
   it('abstains with exit 3, never a pass, when there is nothing to map', async () => {
     tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
     const r = await report(['--root', tmp]);
@@ -138,9 +155,7 @@ describe('canary coverage-map report', () => {
     const missing = join(tmp, 'no-such-root');
     const r = await report(['--root', missing]);
     expect(r.code).toBe(EXIT_ABSTAINED);
-    expect(r.out).toBe(
-      `Abstained: root does not exist or is not a directory: ${missing}; nothing was mapped, and this is not a pass.`,
-    );
+    expect(r.out).toBe(goneNotice(missing));
   });
 
   it('with --json, abstains on stderr and leaves stdout empty, so JSON consumers never parse prose (S10)', async () => {
@@ -153,9 +168,7 @@ describe('canary coverage-map report', () => {
     const gone = await report(['--root', missing, '--json']);
     expect(gone.code).toBe(EXIT_ABSTAINED);
     expect(gone.out).toBe('');
-    expect(gone.err).toBe(
-      `Abstained: root does not exist or is not a directory: ${missing}; nothing was mapped, and this is not a pass.`,
-    );
+    expect(gone.err).toBe(goneNotice(missing));
   });
 
   it('exits 2 and names the entry when notApplicable lacks a reason (criterion 18)', async () => {

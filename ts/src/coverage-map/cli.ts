@@ -16,8 +16,10 @@
  *   - 3 (EXIT_ABSTAINED): the root does not exist, or there are no journeys
  *     and no deployables to map (exempt `package` and ignored deployables do
  *     not count, so a lone root package.json abstains). Nothing was mapped,
- *     and that is not a pass. With
- *     `--json` the notice goes to stderr and stdout stays empty.
+ *     and that is not a pass. The decision and summary line come from
+ *     `gateOutcome`; the next line says why and gives the first fix step.
+ *     With `--json` the notice goes to stderr and stdout stays empty; a
+ *     printed payload carries `checked` and `abstained: false`.
  */
 import { resolve } from 'node:path';
 import { Command } from 'commander';
@@ -27,13 +29,13 @@ import {
   jsonIndent2,
   normalizeUsageExit,
 } from '../cli-common.js';
-import { EXIT_ABSTAINED } from '../core/gate-result.js';
+import { gateOutcome } from '../core/gate-result.js';
 import type { MainDeps } from '../main-deps.js';
 import { MissingRootError, buildFromRoot, type BuildResult } from './build.js';
 import {
   PREVIEW_SCHEMA,
+  checkedOf,
   denominator,
-  mappableOf,
   renderMarkdown,
   toJson,
 } from './render.js';
@@ -45,6 +47,25 @@ interface ReportOpts {
   config?: string;
   runs?: string[];
   json?: boolean;
+}
+
+/**
+ * The decision comes from `gateOutcome`, never re-derived here. On an
+ * abstention this prints its summary line, then why the denominator
+ * collapsed and the first fix step, and returns the exit-3 error to throw.
+ * A clean outcome prints no pass line: nothing is graded at this level, so
+ * the map itself is the result.
+ */
+function abstention(
+  checked: number,
+  why: string,
+  say: (s: string) => void,
+): CliExitError | null {
+  const outcome = gateOutcome({ checked, findings: [] }, 'gate');
+  if (!outcome.abstained) return null;
+  say(outcome.summaryLine);
+  say(why);
+  return new CliExitError(outcome.exitCode);
 }
 
 function runReport(opts: ReportOpts, deps: Deps): void {
@@ -61,10 +82,13 @@ function runReport(opts: ReportOpts, deps: Deps): void {
     );
   } catch (e) {
     if (!(e instanceof MissingRootError)) throw e;
-    abstain(
-      `Abstained: root does not exist or is not a directory: ${root}; nothing was mapped, and this is not a pass.`,
-    );
-    throw new CliExitError(EXIT_ABSTAINED);
+    // A missing root verified zero items, and gateOutcome always abstains
+    // on zero, so the error is never null here.
+    throw abstention(
+      0,
+      `Root does not exist or is not a directory: ${root}. First step: point --root at an existing directory.`,
+      abstain,
+    )!;
   }
   if (built.map === null) {
     for (const e of built.errors) deps.err(`coverage-map: ${e}`);
@@ -72,15 +96,15 @@ function runReport(opts: ReportOpts, deps: Deps): void {
   }
   for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
   const d = denominator(built.map);
-  if (d.journeys === 0 && mappableOf(built.map).length === 0) {
-    const exempt = built.map.deployables.filter(
-      (x) => x.exempt && x.ignored === null,
-    ).length;
-    abstain(
-      `Abstained: 0 journeys and 0 deployables to map under ${root} (${built.map.files} files listed; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files); this is not a pass. First step: declare journeys in .canary/coverage.json, or point --root at the repository root.`,
-    );
-    throw new CliExitError(EXIT_ABSTAINED);
-  }
+  const exempt = built.map.deployables.filter(
+    (x) => x.exempt && x.ignored === null,
+  ).length;
+  const abstained = abstention(
+    checkedOf(built.map),
+    `Nothing to map under ${root} (0 journeys; 0 deployables to map: ${built.map.files} files listed; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files). First step: declare journeys in .canary/coverage.json, or point --root at the repository root.`,
+    abstain,
+  );
+  if (abstained !== null) throw abstained;
   deps.out(
     opts.json === true
       ? jsonIndent2(toJson(built.map))

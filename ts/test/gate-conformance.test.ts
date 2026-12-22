@@ -549,6 +549,35 @@ const ROWS: GateRow[] = [
     run: (base) => invokeCanary(['critical-areas', '--root', base]),
   },
   {
+    // #1857: a root holding no marker and no manifest, so 0 journeys and 0
+    // deployables to map. Nothing was mapped; a printed map would be a count
+    // of nothing.
+    command: 'coverage-map report (root holding no marker)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['# Coverage map'],
+    run: (base) => invokeCanary(['coverage-map', 'report', '--root', base]),
+  },
+  {
+    // #1857: a DIFFERENT zero. The only marker is a root package.json, an
+    // exempt `package` deployable, so the deployable count is 1 while the
+    // count the map can owe coverage for is 0.
+    command: 'coverage-map report (only marker is a root package.json)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['# Coverage map'],
+    run: (base) => {
+      writeFileSync(
+        join(base, 'package.json'),
+        '{"name": "acme-lib"}',
+        'utf-8',
+      );
+      return invokeCanary(['coverage-map', 'report', '--root', base]);
+    },
+  },
+  {
     // #855: no source holds a record, so the pack lists six controls and no
     // evidence. It is still written, but an "evidence: N" line here would be a
     // count of nothing.
