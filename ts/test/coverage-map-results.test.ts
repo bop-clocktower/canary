@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readRuns } from '../src/coverage-map/inputs/runs.js';
+import { readReportFile } from '../src/coverage-map/results/reports.js';
 import {
   fromRunResults,
   outcomeOf,
@@ -70,5 +71,91 @@ describe('result rows (wildcat D3)', () => {
         at: '2026-12-20T10:00:00Z',
       },
     ]);
+  });
+});
+
+/** A Vitest JSON report with one passing and one failing test in src/a.test.ts. */
+const vitest = (file: string): string =>
+  JSON.stringify({
+    numTotalTests: 2,
+    startTime: Date.parse('2026-12-20T10:00:00Z'),
+    testResults: [
+      {
+        name: file,
+        assertionResults: [
+          {
+            fullName: 'a passes',
+            title: 'a passes',
+            status: 'passed',
+            duration: 1,
+          },
+          {
+            fullName: 'a fails',
+            title: 'a fails',
+            status: 'failed',
+            duration: 1,
+            failureMessages: ['expected 1 to be 2'],
+          },
+        ],
+      },
+    ],
+  });
+
+describe('readReportFile', () => {
+  it('reads a Vitest report, keyed repo-relative and dated by its start', () => {
+    const test = write('src/a.test.ts', '');
+    const p = write('vitest.json', vitest(test));
+    const r = readReportFile(p, dir, 0);
+    expect(r.source).toEqual({
+      path: p,
+      kind: 'report',
+      named: true,
+      rows: 2,
+      unjoinable: 0,
+      error: null,
+    });
+    expect(r.rows).toEqual([
+      {
+        file: 'src/a.test.ts',
+        outcome: 'pass',
+        at: '2026-12-20T10:00:00.000+00:00',
+      },
+      {
+        file: 'src/a.test.ts',
+        outcome: 'fail',
+        at: '2026-12-20T10:00:00.000+00:00',
+      },
+    ]);
+  });
+
+  it('dates an undated JUnit report by the time it is given (the file mtime)', () => {
+    write('src/b.test.ts', '');
+    const p = write(
+      'junit.xml',
+      '<testsuites><testsuite name="acme" tests="1"><testcase classname="b" name="adds points" file="src/b.test.ts"/></testsuite></testsuites>',
+    );
+    const r = readReportFile(p, dir, Date.parse('2026-12-01T00:00:00Z'));
+    expect(r.rows).toEqual([
+      {
+        file: 'src/b.test.ts',
+        outcome: 'pass',
+        at: '2026-12-01T00:00:00.000+00:00',
+      },
+    ]);
+  });
+
+  it('counts a row whose path cannot be made relative as unjoinable', () => {
+    const p = write('vitest.json', vitest('/elsewhere/src/a.test.ts'));
+    expect(readReportFile(p, dir, 0).source.unjoinable).toBe(2);
+  });
+
+  it('keeps a report it cannot read, with the reason, and no rows', () => {
+    const p = write('other.json', '{"hello": 1}');
+    const r = readReportFile(p, dir, 0);
+    expect(r.rows).toEqual([]);
+    expect(r.source.error).toBe('not a Vitest, Playwright or JUnit report');
+    expect(
+      readReportFile(write('bad.json', '{'), dir, 0).source.error,
+    ).not.toBeNull();
   });
 });
