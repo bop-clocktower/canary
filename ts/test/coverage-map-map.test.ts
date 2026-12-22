@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+
+import { discover } from '../src/coverage-map/discover.js';
+import type { EndpointFinder } from '../src/coverage-map/endpoints.js';
+import { buildMap } from '../src/coverage-map/map.js';
+import { loadMarkers } from '../src/coverage-map/markers.js';
+import type { Template } from '../src/coverage-map/templates.js';
+import type { Journey } from '../src/coverage-map/types.js';
+
+const TREE: Record<string, string> = {
+  'apps/web/next.config.mjs': '',
+  'apps/web/e2e/login.spec.ts':
+    "import { test } from '@playwright/test';\ntest('x', async ({ page }) => {});",
+  'console/admin/internals/webpack/w.js': 'ModuleFederationPlugin',
+  'console/admin/app/a.test.js': "test('x', () => {});",
+  'packages/ui/package.json': '{"exports": "./i.js"}',
+};
+const FILES = Object.keys(TREE).sort();
+const read = (rel: string): string | null => TREE[rel] ?? null;
+
+function journey(id: string, over: Partial<Journey> = {}): Journey {
+  return {
+    id,
+    name: id,
+    ui: true,
+    deployables: [],
+    paths: [],
+    sources: ['manifest'],
+    template: null,
+    undeclared: false,
+    excluded: null,
+    ...over,
+  };
+}
+
+const ADMIN: Template = {
+  id: 'acme:admin-console',
+  source: 'x',
+  match: { kinds: ['mfe'], paths: [] },
+  journeys: [{ id: 'member-lookup', name: 'Member lookup', ui: true }],
+};
+const BOOM: EndpointFinder = {
+  name: 'boom',
+  kinds: ['web'],
+  find: () => {
+    throw new Error('bad');
+  },
+};
+
+function build() {
+  return buildMap({
+    files: FILES,
+    gitignore: true,
+    discovery: discover(FILES, loadMarkers(), read),
+    journeys: [
+      journey('login', { paths: ['apps/web/e2e/**'] }),
+      journey('feed-ingest', { ui: false }),
+    ],
+    results: [
+      {
+        file: 'apps/web/e2e/gone.spec.ts',
+        title: 'gone',
+        features: ['login'],
+        level: null,
+      },
+    ],
+    templates: [ADMIN],
+    extended: [],
+    finders: [BOOM],
+    read,
+  });
+}
+
+describe('buildMap', () => {
+  const map = build();
+
+  it('maps a deployable through a placed test, and lists the rest unmapped (criterion 1)', () => {
+    expect(map.deployables.map((d) => [d.id, d.mapped, d.exempt])).toEqual([
+      ['apps/web', true, false],
+      ['console/admin', false, false],
+      ['packages/ui', false, true],
+    ]);
+  });
+
+  it('maps a deployable a journey lists', () => {
+    const m = buildMap({
+      files: FILES,
+      gitignore: true,
+      discovery: discover(FILES, loadMarkers(), read),
+      journeys: [journey('lookup', { deployables: ['console/admin'] })],
+      results: [],
+      templates: [],
+      extended: [],
+      finders: [],
+      read,
+    });
+    expect(m.deployables.find((d) => d.id === 'console/admin')?.mapped).toBe(
+      true,
+    );
+  });
+
+  it('lists unplaced test files and results not in the tree (criterion 4)', () => {
+    expect(map.testFiles).toBe(2);
+    expect(map.unplaced).toEqual([
+      { file: 'console/admin/app/a.test.js', reason: 'no-journey' },
+      {
+        file: 'apps/web/e2e/gone.spec.ts',
+        title: 'gone',
+        reason: 'not-in-tree',
+      },
+    ]);
+  });
+
+  it('grades cells for every journey', () => {
+    const login = map.journeys.find((j) => j.id === 'login');
+    expect(login?.cells.ui_e2e).toEqual({ static: 'files', tests: 1 });
+    expect(
+      map.journeys.find((j) => j.id === 'feed-ingest')?.cells.ui_e2e.state,
+    ).toBe('na');
+  });
+
+  it('records a failed finder and suggests, never applies, a matching template (criterion 19)', () => {
+    expect(map.finderFailures).toEqual([
+      { deployable: 'apps/web', finder: 'boom', error: 'bad' },
+    ]);
+    expect(map.suggestions).toEqual([
+      {
+        deployable: 'console/admin',
+        kind: 'mfe',
+        template: 'acme:admin-console',
+      },
+    ]);
+    expect(map.journeys.map((j) => j.id)).toEqual(['login', 'feed-ingest']);
+  });
+});
