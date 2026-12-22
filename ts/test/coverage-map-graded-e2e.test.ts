@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -169,16 +169,18 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
       fresh: 0,
     });
     expect(r.out).toContain(
-      `1 with no timestamp, so never fresh: ${junit} (1 row(s))`,
+      `1 with no timestamp, so never fresh: ${relative(ROOT, junit)} (1 row(s))`,
     );
   });
 
   it('C6: a source that cannot be read makes the cell unknown and names it', async () => {
+    // Outside --root, so named relative to the working directory (ROOT here).
     const missing = join(GRADED, 'no-such-report.json');
     const c = await cells(['--config', CONFIG, '--results', missing, ...NOW]);
     expect(c['admin-member-lookup']?.unit).toMatchObject({
       state: 'unknown',
-      source: `results not read: ${missing} (not found)`,
+      source:
+        'results not read: ../monorepo-graded/no-such-report.json (not found)',
     });
   });
 

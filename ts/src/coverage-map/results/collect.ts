@@ -12,6 +12,7 @@ import { readReportFile } from './reports.js';
 import {
   failedSource,
   fromRunResults,
+  shownPath,
   type ResultRow,
   type Results,
   type SourceRead,
@@ -31,6 +32,8 @@ interface CollectOptions {
   history: { path: string; named: boolean; prefix: string };
   /** Results already read from the `--runs` files. */
   runs: Parameters<typeof fromRunResults>[0];
+  /** The working directory: a source outside the root is named from it. */
+  cwd: string;
 }
 
 interface Read {
@@ -44,10 +47,17 @@ export function collectResults(opts: CollectOptions): Results {
   const all = history === null ? reads : [...reads, history];
   return {
     rows: [...fromRunResults(opts.runs), ...all.flatMap((r) => r.rows)],
-    sources: all.map((r) => r.source),
+    sources: all.map((r) => shown(r.source, opts)),
     fromRuns: opts.runs.length,
     defaultHistory: defaultState(opts.history.named, history),
   };
+}
+
+/** The source as output names it: no absolute path, in its path or its error. */
+function shown(s: SourceRead, o: CollectOptions): SourceRead {
+  const path = shownPath(s.path, o.root, o.cwd);
+  const error = s.error === null ? null : s.error.split(s.path).join(path);
+  return { ...s, path, error };
 }
 
 const defaultState = (

@@ -206,17 +206,18 @@ describe('buildFromRoot on the monorepo fixture', () => {
     expect(r.map.grading.ci.workflows).toBe(0);
   });
 
-  it('keeps a named --results file that is missing, with its error (C6)', () => {
+  it('keeps a named --results file that is missing, with its error, named relative to the working directory (C6)', () => {
     const missing = join(tmpdir(), 'cm-build-missing', 'vitest.json');
     const r = buildFromRoot(FIXTURE, {
       config: GRADED,
       results: [missing],
       nowMs: NOW,
+      cwd: tmpdir(),
     });
     if (r.map === null) throw new Error(r.errors.join('\n'));
     expect(r.map.grading.results.sources).toEqual([
       {
-        path: missing,
+        path: 'cm-build-missing/vitest.json',
         kind: 'report',
         named: true,
         rows: 0,
@@ -228,7 +229,7 @@ describe('buildFromRoot on the monorepo fixture', () => {
     const points = r.map.journeys.find((j) => j.id === 'member-points');
     expect(points?.graded.unit).toMatchObject({
       state: 'unknown',
-      source: `results not read: ${missing} (not found)`,
+      source: 'results not read: cm-build-missing/vitest.json (not found)',
     });
   });
 

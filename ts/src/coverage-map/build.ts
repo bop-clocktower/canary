@@ -56,6 +56,8 @@ export interface BuildOptions {
   history?: string;
   /** When each window is measured back from (ms); default now. */
   nowMs?: number;
+  /** Names a result source outside the root; default the process's. */
+  cwd?: string;
   git?: GitRunner;
 }
 
@@ -208,6 +210,7 @@ function gradeInputs({ root, opts, i, m, tests, runs }: GradeSource) {
         prefix: rootPrefix(root, opts.git),
       },
       runs: i.runs.results,
+      cwd: opts.cwd ?? process.cwd(),
     }),
     wiring: wireFiles(tests, i.tree.files, i.read),
     waivers: m.waivers,

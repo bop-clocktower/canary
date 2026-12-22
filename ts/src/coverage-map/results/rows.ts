@@ -3,6 +3,8 @@
  * files, test reports or the local history store, reduced to what a cell
  * needs: the test file it joins on, an outcome, and when it ran.
  */
+import { isAbsolute, relative, sep } from 'node:path';
+
 import type { RunResult } from '../inputs/runs.js';
 
 /** `blocked` comes from catalog adapters (P6); automated readers never emit it. */
@@ -71,6 +73,19 @@ export function failedSource(
   error: string,
 ): SourceRead {
   return { path, kind, named, rows: 0, unjoinable: 0, undated: 0, error };
+}
+
+/**
+ * A source path for output: relative to the root when under it, else to the
+ * working directory. `canary.coverage/1` and the report never carry an
+ * absolute machine path (a home directory names its owner).
+ */
+export function shownPath(abs: string, root: string, cwd: string): string {
+  const under = relative(root, abs);
+  const up = under === '..' || under.startsWith(`..${sep}`);
+  const rel =
+    under === '' || up || isAbsolute(under) ? relative(cwd, abs) : under;
+  return rel.split(sep).join('/') || '.';
 }
 
 /** Rows a source left undated (`at: null`). */

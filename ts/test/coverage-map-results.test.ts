@@ -264,6 +264,7 @@ describe('collectResults', () => {
     ];
     const r = collectResults({
       root: dir,
+      cwd: dir,
       results: [report],
       history: { path: join(dir, DEFAULT_HISTORY), named: false, prefix: '' },
       runs,
@@ -286,13 +287,14 @@ describe('collectResults', () => {
     const store = join(dir, 'h.jsonl');
     const r = collectResults({
       root: dir,
+      cwd: dir,
       results: [missing],
       history: { path: store, named: true, prefix: '' },
       runs: [],
     });
     expect(r.sources).toEqual([
       {
-        path: missing,
+        path: 'missing.json',
         kind: 'report',
         named: true,
         rows: 0,
@@ -301,7 +303,7 @@ describe('collectResults', () => {
         error: 'not found',
       },
       {
-        path: store,
+        path: 'h.jsonl',
         kind: 'history',
         named: true,
         rows: 0,
@@ -313,10 +315,26 @@ describe('collectResults', () => {
     expect(r.defaultHistory).toBe('replaced');
   });
 
+  it('names a source outside the root from the working directory, in its error too', () => {
+    const bad = write('ci/reports/bad.json', '{');
+    const r = collectResults({
+      root: join(dir, 'app'),
+      cwd: join(dir, 'ci'),
+      results: [bad],
+      history: { path: join(dir, 'none.jsonl'), named: false, prefix: '' },
+      runs: [],
+    });
+    const [s] = r.sources;
+    expect(s?.path).toBe('reports/bad.json');
+    expect(s?.error).toContain('reports/bad.json');
+    expect(s?.error).not.toContain(dir);
+  });
+
   it('reads the default store when it exists', () => {
     write(DEFAULT_HISTORY, '');
     const r = collectResults({
       root: dir,
+      cwd: dir,
       results: [],
       history: { path: join(dir, DEFAULT_HISTORY), named: false, prefix: '' },
       runs: [],

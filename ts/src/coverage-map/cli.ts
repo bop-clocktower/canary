@@ -197,6 +197,7 @@ function buildOptions(opts: ReportOpts, deps: Deps): BuildOptions {
     runs: (opts.runs ?? []).map(abs),
     results: (opts.results ?? []).map(abs),
     nowMs: nowOf(opts.now, deps),
+    cwd: deps.cwd(),
     ...(opts.config === undefined ? {} : { config: opts.config }),
     ...(opts.history === undefined ? {} : { history: abs(opts.history) }),
   };

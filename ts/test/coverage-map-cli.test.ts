@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -397,11 +397,30 @@ describe('canary coverage-map report', () => {
       };
     };
     expect(json.grading.results.sources).toEqual([
-      expect.objectContaining({
-        path: join(FIXTURE, 'missing.json'),
-        error: 'not found',
-      }),
+      expect.objectContaining({ path: 'missing.json', error: 'not found' }),
     ]);
+  });
+
+  it('prints no absolute path for a result source under the root (JSON)', async () => {
+    const config = join(FIXTURE, '..', 'monorepo-graded', 'coverage.json');
+    const missing = join(FIXTURE, 'reports', 'missing.json');
+    const args = ['--config', config, '--results', missing, '--json'];
+    const r = await report(['--root', FIXTURE, ...args]);
+    expect(r.code).toBe(0);
+    const json = JSON.parse(r.out) as {
+      grading: { results: { sources: { path: string }[] } };
+      journeys: { cells: Record<string, { source?: string }> }[];
+    };
+    expect(json.grading.results.sources.map((s) => s.path)).toEqual([
+      'reports/missing.json',
+    ]);
+    const named = json.journeys.flatMap((j) =>
+      Object.values(j.cells).flatMap((c) => c.source ?? []),
+    );
+    expect(named).toContain(
+      'results not read: reports/missing.json (not found)',
+    );
+    expect(r.out).not.toContain(FIXTURE);
   });
 
   it('grades against --now: the 2026-12-20 run is stale by 2027-01-10 (C6)', async () => {
@@ -431,7 +450,7 @@ describe('canary coverage-map report', () => {
     const r = await report(['--root', FIXTURE, '--results', empty]);
     expect(r.code).toBe(EXIT_ABSTAINED);
     expect(r.out).toBe(
-      `${SUMMARY}\nThe named result sources read 0 result rows (${empty}), so no cell was graded from them. First step: point --results at the report your test run wrote, or run the suite first.`,
+      `${SUMMARY}\nThe named result sources read 0 result rows (${relative(FIXTURE, empty)}), so no cell was graded from them. First step: point --results at the report your test run wrote, or run the suite first.`,
     );
   });
 
