@@ -39,6 +39,7 @@ import {
   type SubprocessRun,
 } from './workflow-discovery.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
+import { type CommentSurface, renderRunComment } from './ticket-comment.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -82,17 +83,6 @@ function jsonWithSpacedSeparators(value: unknown): string {
     ([k, v]) => `${JSON.stringify(k)}: ${jsonWithSpacedSeparators(v)}`,
   );
   return '{' + parts.join(', ') + '}';
-}
-
-/**
- * Python `str(float)`: an integral float still renders a trailing `.0`
- * (`str(12.0) === '12.0'`, `str(0.0) === '0.0'`), but JS `String(12)` -> `'12'`.
- * duration_s is a float interpolated into the posted comment, and its default
- * (`0.0`) and whole-second values are integral and reachable, so restore `.0`.
- * Non-integral values match `String(d)` for the realistic seconds domain.
- */
-function withTrailingDecimal(value: number): string {
-  return Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
 
 /** Python `str.rstrip(ch)` -- remove all trailing runs of `ch`. */
@@ -362,15 +352,16 @@ export class TicketUpdater {
       projectKey = m ? m[1]! : null;
     }
 
-    // 3. Build run comment.
-    const commentBody = this.buildComment(summary);
+    // 3. Build run comment, escaped for the surface it posts to (#1964).
+    const jiraKey = /^[A-Z][A-Z0-9]*-\d+$/.test(ticketKey!);
+    const commentBody = this.buildComment(summary, jiraKey ? 'jira' : 'github');
 
     // 4. Post comment.
     let commentPosted = false;
     let commentCredentialsMissing = false;
     if (!transitionOnly) {
       // Determine surface: Jira for PROJ-NNN keys, GitHub for owner/repo#NNN.
-      if (/^[A-Z][A-Z0-9]*-\d+$/.test(ticketKey!)) {
+      if (jiraKey) {
         // Asked up front, not read off a false return, so a dry run (which
         // posts nothing and always "succeeds") still learns the real run could
         // not post. Same project inference as postJiraComment.
@@ -490,43 +481,12 @@ export class TicketUpdater {
 
   // -- private: comment building ---------------------------------------------
 
-  /** Python: `TicketUpdater._build_comment`. */
-  buildComment(summary: RunSummary): string {
-    const flags = `--result ${summary.result.toLowerCase()}`;
-
-    const lines: string[] = [
-      `\u{1F9EA} Canary Test Run \u2014 ${summary.suite_name}`,
-      '',
-      `Environment: ${summary.env}`,
-      `Result: ${summary.result} (${summary.passed}/${summary.total} tests)`,
-      `Flaky: ${summary.flaky_count}`,
-      `Duration: ${withTrailingDecimal(summary.duration_s)}s`,
-      `Run by: canary report ${flags}`,
-      '',
-      `Test file: ${summary.test_file}`,
-    ];
-
-    if (isTruthy(summary.report_url)) {
-      lines.push(`Report: ${summary.report_url}`);
-    }
-
-    lines.push('', '---');
-
-    if (isTruthy(summary.passed_names)) {
-      lines.push('Passed:');
-      for (const name of summary.passed_names) {
-        lines.push(`  \u2713 ${name}`);
-      }
-    }
-
-    if (isTruthy(summary.failed_names)) {
-      lines.push('Failed:');
-      for (const [name, category] of summary.failed_names) {
-        lines.push(`  \u2717 ${name} \u2014 ${category}`);
-      }
-    }
-
-    return lines.join('\n');
+  /** Python: `TicketUpdater._build_comment`; `surface` picks the escaping (#1964). */
+  buildComment(
+    summary: RunSummary,
+    surface: CommentSurface = 'github',
+  ): string {
+    return renderRunComment(summary, surface);
   }
 
   // -- private: Jira ---------------------------------------------------------

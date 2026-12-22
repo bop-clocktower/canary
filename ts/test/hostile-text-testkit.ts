@@ -8,6 +8,9 @@
  * planted, so any SGR left in the output is canary's own (picocolors turns
  * colour on under `CI`), and `expectInert` sets those aside first.
  *
+ * {@link MD_PROBE} and {@link expectInertMarkdown} do the same for a Markdown
+ * comment body (#1964).
+ *
  * Not named `*.test.ts` so vitest's `test/*.test.ts` glob never collects it.
  */
 import { expect } from 'vitest';
@@ -24,6 +27,32 @@ const RAW = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b\u202e\u2028]/u;
 /** No raw escape or hidden character survives (a body may keep its lines). */
 export function expectNoRaw(output: string): void {
   expect(output.replace(CANARY_SGR, '')).not.toMatch(RAW);
+}
+
+/**
+ * A Markdown probe for comment bodies (#1964), #1956's p04 shape: a mention,
+ * an issue reference, an inline link, a raw tag and the invisible classes.
+ */
+export const MD_PROBE =
+  'x @octocat see #12 [docs](https://e.test) <img src=x> ' +
+  '\u202e rev \u200b zw \u009b 2J';
+
+/** The invisible classes MD_PROBE carries, and every other Cc/Cf but LF. */
+const INVISIBLE = /(?!\n)[\p{Cc}\p{Cf}\u2028\u2029]/u;
+
+/** Body text outside every code span: the only text GitHub can link. */
+function outsideCode(body: string): string {
+  return body.replace(/(`+)[^`][\s\S]*?\1/g, ' ');
+}
+
+/** No live mention, issue reference, inline link or raw tag; nothing hidden. */
+export function expectInertMarkdown(body: string): void {
+  expect(body).not.toMatch(INVISIBLE);
+  const live = outsideCode(body);
+  expect(live).not.toMatch(/(?<!\\\[)@octocat/);
+  expect(live).not.toMatch(/(?<!\\)#12/);
+  expect(live).not.toMatch(/(?<!\\)\]\(/);
+  expect(live).not.toMatch(/(?<!\\)<img/);
 }
 
 /** No escape, hidden character or forged line from {@link HOSTILE} survives. */
