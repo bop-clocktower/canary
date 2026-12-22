@@ -74,6 +74,18 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **Overlay skill conflicts are found by the name the loader uses (#1973).**
+  `overlay list --conflicts` and doctor's `engine:overlay-conflicts` keyed on
+  the skill's directory, while the loader keys on `name:`, so two overlays
+  shipping `name: canary-katana` under different directories collided with no
+  report and the loader dropped one. Both now key on `name:` (else the
+  directory), name the directory where it differs, and also report two
+  directories of one overlay that declare the same name. `overlay lint` adds
+  warnings for a directory that differs from `name:`, a non-ASCII name, a name
+  that folds onto a bundled skill by case or the `canary-` prefix, a name that
+  matches a core name planned by #1862 (bare names) or #1912 (`quarantine`), and
+  a duplicated name. Exit codes and `--json` shapes are unchanged; each conflict
+  contender gains a `directory` field.
 - **`ticket-update`, `guardian analyze` and `briefing` post repository text
   inert (#1964).** Their comment bodies interpolated test titles, paths, the
   OpenAPI path and method, and skill-judged text raw, so a value could post a

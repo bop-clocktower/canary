@@ -114,6 +114,18 @@ export function scalarField(fm: Frontmatter, key: string): string | undefined {
   return typeof v === 'string' && v ? v : undefined;
 }
 
+/**
+ * The name a skill is known by: frontmatter `name:`, else its directory. The
+ * engine loader's rule (`SkillRegistry.parseNested`, which `skills run`,
+ * `migrate` and the overlay tier all go through), restated because npm cannot
+ * import the ESM engine. Pinned by scripts/__tests__/skill-name-parity.test.js
+ * (#1973). One divergence: a list-valued `name:` reads as the directory here,
+ * where the loader takes the list; `overlay lint` errors on it either way.
+ */
+export function declaredSkillName(fm: Frontmatter, dirName: string): string {
+  return scalarField(fm, 'name') || dirName;
+}
+
 /** An entry normalized to `string[]` (a bare scalar becomes a one-item list). */
 export function listField(fm: Frontmatter, key: string): string[] {
   const v = fm[key];

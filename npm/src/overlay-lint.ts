@@ -18,6 +18,9 @@
  *   3. `cli:` script paths exist inside the skill dir (no escape);
  *   3b. a skill named like a bundled skill declares `overrides: <name>`
  *       (#1972), or `canary skills run` refuses it -- an error here too;
+ *   3c. name warnings (#1973, skill-name-lint.ts): the directory differs
+ *       from `name:`, the name is not ASCII, it folds onto a current or
+ *       planned core name, or two directories declare the same name;
  * plus one overlay-level check:
  *   4. `.canary/doctor.json` (if present) passes manifest validation — reuses
  *      `loadManifest` so the lint and `canary doctor` never disagree.
@@ -33,11 +36,17 @@ import {
 } from './core-skills.js';
 import { loadManifest } from './doctor-manifest.js';
 import {
+  declaredSkillName,
   type Frontmatter,
   listField,
   parseFrontmatter,
   scalarField,
 } from './skill-frontmatter.js';
+import {
+  duplicateNameFinding,
+  plannedCoreNames,
+  skillNameFindings,
+} from './skill-name-lint.js';
 import { TEST_SHAPES, type TestShape } from './test-shapes.js';
 
 /**
@@ -143,19 +152,35 @@ function coreOverrideFinding(
   return { skill, level: 'error', message: missingOverrideMessage(decl.name) };
 }
 
+/** What lint compares a skill's name against (#1972, #1973). */
+interface CoreNames {
+  bundled: ReadonlySet<string> | null;
+  planned: ReadonlyMap<string, string>;
+}
+
+/** A skill's findings, and its loader name (null when unreadable). */
 function lintSkill(
   name: string,
   skillDir: string,
-  bundled: ReadonlySet<string> | null,
-): LintFinding[] {
+  core: CoreNames,
+): { findings: LintFinding[]; declared: string | null } {
   let text: string;
   try {
     text = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
   } catch {
-    return [{ skill: name, level: 'error', message: 'SKILL.md is unreadable' }];
+    const unreadable: LintFinding = {
+      skill: name,
+      level: 'error',
+      message: 'SKILL.md is unreadable',
+    };
+    return { findings: [unreadable], declared: null };
   }
   const { frontmatter: fm, errors } = parseFrontmatter(text);
   const findings = frontmatterFindings(name, fm, errors);
+  const declared = declaredSkillName(fm, name);
+  findings.push(
+    ...skillNameFindings(name, declared, core.bundled, core.planned),
+  );
 
   // 3. cli path (entry is a module ref, not a filesystem path — not checked here).
   const cli = scalarField(fm, 'cli');
@@ -163,9 +188,11 @@ function lintSkill(
     const f = cliFinding(name, skillDir, cli);
     if (f) findings.push(f);
   }
-  const core = bundled === null ? null : coreOverrideFinding(name, fm, bundled);
-  if (core) findings.push(core);
-  return findings;
+  const bundled = core.bundled;
+  const override =
+    bundled === null ? null : coreOverrideFinding(name, fm, bundled);
+  if (override) findings.push(override);
+  return { findings, declared };
 }
 
 /**
@@ -176,8 +203,11 @@ function lintSkill(
 export function lintOverlay(
   overlayPath: string,
   bundled: ReadonlySet<string> | null = bundledSkillNames(),
+  planned: ReadonlyMap<string, string> = plannedCoreNames(bundled),
 ): LintResult {
   const findings: LintFinding[] = [];
+  /** Declared name -> the first directory that declared it. */
+  const declaredBy = new Map<string, string>();
   if (bundled === null) {
     // Cannot verify is a finding, not a skip (#1972).
     findings.push({
@@ -213,7 +243,12 @@ export function lintOverlay(
       });
       continue;
     }
-    findings.push(...lintSkill(name, skillDir, bundled));
+    const skill = lintSkill(name, skillDir, { bundled, planned });
+    findings.push(...skill.findings);
+    if (skill.declared === null) continue; // the loader skips it too
+    const first = declaredBy.get(skill.declared);
+    if (first === undefined) declaredBy.set(skill.declared, name);
+    else findings.push(duplicateNameFinding(name, skill.declared, first));
   }
 
   // 4. Overlay-level doctor.json validation (reuse loadManifest).
