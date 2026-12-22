@@ -55,6 +55,11 @@ function makeRepo(): string {
     '.githooks/pre-commit',
     'scripts/check_removed_symbols.mjs',
     'scripts/lib/authorship-scan.mjs',
+    // The gate's ADR 0051 output policy (#1957).
+    'scripts/lib/workflow-command.mjs',
+    'scripts/lib/is-main.mjs',
+    'agents/skills/lib/hardening/text.mjs',
+    'agents/skills/lib/hardening/visible.mjs',
   ]) {
     mkdirSync(join(dir, dirname(rel)), { recursive: true });
     cpSync(join(REPO_ROOT, rel), join(dir, rel));

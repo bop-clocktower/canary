@@ -41,6 +41,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
+import { md } from '../agents/skills/lib/hardening/text.mjs';
 import { assess } from './lib/changelog-entry.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { annotation } from './lib/workflow-command.mjs';
@@ -93,12 +94,16 @@ const RENDER = {
   }),
 };
 
+// The job summary renders as Markdown. An abstain reason can quote the PR
+// title or a git error, so it goes through ADR 0051's `md`: a title such as
+// `<img src=//x> @org/team` showed the image and linked the team (#1957).
+// The other reasons are this script's own text and a regex-checked type.
 const SUMMARY = {
   ok: (r) => `${r.added} line(s) added under \`[Unreleased]\`.`,
   exempt: (r) => `Exempt: ${r.reason}.`,
   'opted-out': () => 'Opted out with a `Changelog: none` line in the PR body.',
   missing: (r) => `**Missing.** ${r.reason} ${HOW_TO}`,
-  abstain: (r) => `**ABSTAINED:** ${r.reason}. ${FIX_STEP}`,
+  abstain: (r) => `**ABSTAINED:** ${md(r.reason, 4000)}. ${FIX_STEP}`,
 };
 
 /**

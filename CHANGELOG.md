@@ -128,6 +128,20 @@ under the project's former name) are documented in the
   echoes the file's bytes (ADR 0051). `{"points": []}` and non-numeric points
   still abstain with exit 3.
 
+- **A PR's files or title can't put terminal escapes or live Markdown in the
+  leak-gate and changelog-entry output (#1957).** The leak gate runs under
+  `pull_request_target` and prints a fork's file path and matched doc line for
+  each removed-symbol hit with only CR, LF and `::` handled, so ESC, OSC 8
+  links, C1, bidi and zero-width characters reached the Actions log raw. A
+  matched line now goes through the shared `plain` policy (ADR 0051), and a path
+  shows each such character as its code point, so a file named with a newline
+  now reads `\x0a` where it read `\n`. An odd run such as `:::` no longer leaves
+  a `::` behind, and the legacy `##[command]` prefix is split too. The changelog
+  check's job summary quoted a title that failed the Conventional Commit check
+  as Markdown, so `<img src=//x> @org/team` rendered the image and linked the
+  team; that reason now goes through `md`. Its `::notice` and `::error` lines
+  were already flattened by `annotation` (#1958) and are now pinned by tests.
+
 - **A scanned file path can't forge a line of canary-savant or
   canary-blackhawk output (#2042).** The findings report put each path into
   the text before escaping it line by line, so a tracked file named
