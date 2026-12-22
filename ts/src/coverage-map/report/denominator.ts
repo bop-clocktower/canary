@@ -1,10 +1,8 @@
 /**
- * The P1 report's counts and its preview JSON for tools. Every denominator
- * is computed here once, so the Markdown header (render.ts) and the JSON
- * print the same numbers. The JSON id is `canary.coverage-preview/0` until
- * P2 publishes `canary.coverage/1`.
+ * The report's counts. Every denominator is computed here once, so the
+ * Markdown header (render.ts) and `canary.coverage/1` (export.ts) print
+ * the same numbers.
  */
-import { gateOutcome } from '../../core/gate-result.js';
 import type {
   CoverageMap,
   DeployableRow,
@@ -13,9 +11,7 @@ import type {
   PathMatch,
   UnclassifiedRow,
 } from '../map.js';
-import { DEPTHS, type RunCounts } from '../types.js';
-
-export const PREVIEW_SCHEMA = 'canary.coverage-preview/0';
+import type { RunCounts } from '../types.js';
 
 interface Denominator {
   /** Files the tree listing returned (N9). */
@@ -142,56 +138,5 @@ export function denominator(
     unmatchedGlobs: unmatchedPathsOf(m).length + unmatchedIgnoresOf(m).length,
     runsRead: runs.runs,
     resultsRead: runs.results,
-  };
-}
-
-export function toJson(
-  m: CoverageMap,
-  runs: RunCounts = NO_RUNS,
-): Record<string, unknown> {
-  const checked = checkedOf(m);
-  return {
-    schema: PREVIEW_SCHEMA,
-    static: 'files',
-    // Additive gate fields (AGENTS.md new-gate checklist), decided by
-    // gateOutcome. The CLI prints its own abstention payload (with reason
-    // and first step) instead of this one, so a printed map says false.
-    checked,
-    abstained: gateOutcome({ checked, findings: [] }, 'gate').abstained,
-    gitignore: m.gitignore,
-    depths: [...DEPTHS],
-    denominator: denominator(m, runs),
-    journeys: m.journeys.map((j) => ({
-      id: j.id,
-      name: j.name,
-      ui: j.ui,
-      sources: j.sources,
-      template: j.template,
-      undeclared: j.undeclared,
-      excluded: j.excluded,
-      deployables: j.deployables,
-      paths: j.paths,
-      cells: j.cells,
-    })),
-    deployables: m.deployables.map((d) => ({
-      id: d.id,
-      kind: d.kind,
-      markers: d.markers,
-      mapped: d.mapped,
-      exempt: d.exempt,
-      ignored: d.ignored,
-    })),
-    folded: m.folded,
-    unclassified: m.unclassified,
-    skippedTracked: m.skippedTracked,
-    endpoints: m.endpoints,
-    finderFailures: m.finderFailures,
-    unplaced: m.unplaced,
-    ignoredTests: m.ignoredTests,
-    pathMatches: m.pathMatches,
-    ignoreMatches: m.ignoreMatches,
-    overlaps: m.overlaps,
-    unrecognisedLevels: m.unrecognisedLevels,
-    suggestions: m.suggestions,
   };
 }

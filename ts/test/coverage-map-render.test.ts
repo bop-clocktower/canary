@@ -3,10 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { buildFromRoot } from '../src/coverage-map/build.js';
-import {
-  PREVIEW_SCHEMA,
-  toJson,
-} from '../src/coverage-map/report/denominator.js';
+import { COVERAGE_SCHEMA, toJson } from '../src/coverage-map/report/export.js';
 import { renderMarkdown } from '../src/coverage-map/report/render.js';
 
 const FIXTURE = join(
@@ -293,9 +290,9 @@ describe('toJson', () => {
     expect(empty.abstained).toBe(true);
   });
 
-  it('carries the preview schema id and the denominators', () => {
-    expect(json.schema).toBe(PREVIEW_SCHEMA);
-    expect(json.static).toBe('files');
+  it('carries the schema id and the denominators', () => {
+    expect(json.schema).toBe(COVERAGE_SCHEMA);
+    expect(json).not.toHaveProperty('static');
     expect(json.denominator).toEqual({
       journeys: 1,
       excludedJourneys: 0,
@@ -322,6 +319,8 @@ describe('toJson', () => {
       unmatchedGlobs: 0,
       runsRead: 1,
       resultsRead: 2,
+      cellsGraded: 6,
+      unmappedEndpoints: null,
     });
     expect(json.folded).toEqual([]);
     expect(json.skippedTracked).toEqual([]);
@@ -402,7 +401,9 @@ describe('toJson', () => {
     expect(out.unclassified[0]?.ignored).toEqual(why);
   });
 
-  it('does not claim an unmapped-endpoint count it did not grade', () => {
-    expect(JSON.stringify(json)).not.toContain('unmappedEndpoints');
+  it('prints the unmapped-endpoint count as null: not graded until P3', () => {
+    expect(
+      (json.denominator as Record<string, unknown>).unmappedEndpoints,
+    ).toBeNull();
   });
 });
