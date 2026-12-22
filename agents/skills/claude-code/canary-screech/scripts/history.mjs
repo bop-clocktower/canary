@@ -12,6 +12,8 @@
 
 import fs from 'node:fs';
 
+import { jsonErrorReason } from '../../../lib/hardening/errors.mjs';
+
 /** The fields this skill reads. Everything else in the record is ignored. */
 
 /**
@@ -34,7 +36,7 @@ export function loadRuns(file) {
       record = JSON.parse(line);
     } catch (exc) {
       throw new Error(
-        `malformed history record at line ${i + 1}: ${exc.message}`,
+        `malformed history record at line ${i + 1}: ${jsonErrorReason(exc)}`,
       );
     }
     if (

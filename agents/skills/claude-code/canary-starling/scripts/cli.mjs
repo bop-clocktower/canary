@@ -12,9 +12,6 @@
 //
 // Invoked via `canary skills run canary-starling -- --config <file> --out <file> [...]`.
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import {
   createParser,
   formatUsageError,
@@ -22,6 +19,8 @@ import {
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { composeFeed, gatherInputs } from './feed.mjs';
+import { writeJson } from './config.mjs';
+import { plain } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-starling:';
 const EXIT_ABSTAINED = 3;
@@ -50,17 +49,6 @@ export const CLI_SPEC = {
 };
 
 const parseArgs = createParser(CLI_SPEC);
-
-/** Writes the feed; returns why it could not, or null. */
-function write(out, doc) {
-  try {
-    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    fs.writeFileSync(out, JSON.stringify(doc, null, 2) + '\n', 'utf8');
-    return null;
-  } catch (exc) {
-    return `cannot write ${out}: ${exc.message}`;
-  }
-}
 
 /** The written feed's one-line summary; the exit code. */
 function summarize(args, doc) {
@@ -93,18 +81,20 @@ export function main(argv = []) {
   try {
     parts = gatherInputs({ ...args, records: positionals }, notes, now);
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(`${PREFIX} ${plain(exc.message, 4000)}`);
     return 1;
   }
-  for (const n of notes) console.error(`${PREFIX} ${n}`);
+  for (const n of notes) console.error(`${PREFIX} ${plain(n, 4000)}`);
   const { doc, errors } = composeFeed({ ...parts, now });
   if (errors.length) {
     for (const e of errors)
-      console.error(`${PREFIX} invalid feed: ${e.path}: ${e.message}`);
+      console.error(
+        `${PREFIX} invalid feed: ${plain(`${e.path}: ${e.message}`, 4000)}`,
+      );
     console.error(`${PREFIX} ${args.out} not written`);
     return 1;
   }
-  const failed = write(args.out, doc);
+  const failed = writeJson(args.out, doc);
   if (failed) {
     console.error(`${PREFIX} ${failed}`);
     return 1;

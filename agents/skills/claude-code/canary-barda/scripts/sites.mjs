@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import { hasResults, trimFeed } from '../../../lib/site-kit/site-card.js';
 import { standardItems } from '../../../lib/site-kit/standard.js';
-import { readFeed, readText } from './feed.mjs';
+import { readFeed, readJson } from './feed.mjs';
 
 const SLUG = /^[a-z0-9-]+$/;
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -30,14 +30,8 @@ function entryProblem(entry, seen, reserved) {
 }
 
 function readList(file) {
-  const { text, error } = readText(file);
+  const { value: list, error } = readJson(file);
   if (error) return { list: null, error };
-  let list;
-  try {
-    list = JSON.parse(text);
-  } catch (exc) {
-    return { list: null, error: `${file} is not JSON: ${exc.message}` };
-  }
   if (!Array.isArray(list) || list.length === 0)
     return { list: null, error: `${file} must be a list of at least one site` };
   return { list, error: null };
