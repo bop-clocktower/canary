@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { readTextOrNull } from '../core/fs-glob.js';
 import { discover } from './discover.js';
 import { CORE_FINDERS } from './endpoints.js';
-import { mergeJourneys } from './journeys.js';
+import { mergeJourneys, unknownDeployables } from './journeys.js';
 import { buildMap, type CoverageMap } from './map.js';
 import { loadManifest } from './manifest.js';
 import { loadMarkers } from './markers.js';
@@ -54,20 +54,26 @@ export function buildFromRoot(
     manifest: manifest.manifest,
     features: suiteFeatures(runs.results),
   });
+  const tree = listTreeFiles(root, opts.git);
+  const read = (rel: string): string | null => readTextOrNull(join(root, rel));
+  const discovery = discover(tree.files, loadMarkers(), read);
   const errors = [
     ...manifest.errors,
     ...templates.errors,
     ...runs.errors,
     ...ext.errors,
     ...merged.errors,
+    ...unknownDeployables(
+      merged.journeys,
+      discovery.deployables.map((d) => d.id),
+      manifest.manifest?.path ?? '',
+    ),
   ];
   if (errors.length > 0) return { map: null, errors };
-  const tree = listTreeFiles(root, opts.git);
-  const read = (rel: string): string | null => readTextOrNull(join(root, rel));
   const map = buildMap({
     files: tree.files,
     gitignore: tree.gitignore,
-    discovery: discover(tree.files, loadMarkers(), read),
+    discovery,
     journeys: merged.journeys,
     results: runs.results,
     templates: templates.templates,
