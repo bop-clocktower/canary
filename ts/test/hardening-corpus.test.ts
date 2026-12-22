@@ -152,13 +152,14 @@ for (const [name, helper] of Object.entries(HELPERS)) {
   describe(`hardening corpus: ${name}`, () => {
     const gaps = new Set(GAPS[name]?.rows ?? []);
     for (const row of rowsFor(helper.kind)) {
-      const check = () =>
+      // A known gap is `it.fails`: it passes while the helper still fails.
+      const test = gaps.has(row.id) ? it.fails : it;
+      const label = gaps.has(row.id)
+        ? `${row.id} (known gap, ${GAPS[name]!.issue})`
+        : row.id;
+      test(label, () => {
         expect(meetsProperty(helper, row, helper.run(row.input))).toBe(true);
-      if (gaps.has(row.id)) {
-        it.fails(`${row.id} (known gap, ${GAPS[name]!.issue})`, check);
-      } else {
-        it(row.id, check);
-      }
+      });
     }
   });
 }
