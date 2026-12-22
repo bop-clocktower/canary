@@ -1,5 +1,5 @@
 /**
- * `audit` sub-app registry for `canary` (#988). History-driven audits: closure, rewind, test order, critical areas.
+ * `audit` sub-app registry for `canary` (#988). History-driven audits: closure, rewind, test order, critical areas, evidence, coverage map.
  *
  * Rule: a new sub-app joins the domain registry it belongs to, appended where
  * it should appear in help. Each registry is capped at 12 imports by
@@ -14,6 +14,7 @@ import { buildRewindCommand } from '../../rewind/rewind-cli.js';
 import { buildOrderCommand } from '../../order/order-cli.js';
 import { buildCriticalAreasCommand } from '../../critical-areas/critical-areas-cli.js';
 import { buildEvidenceCommand } from '../../evidence/cli.js';
+import { buildCoverageMapCommand } from '../../coverage-map/cli.js';
 import type { MainDeps } from '../../main-deps.js';
 
 export const AUDIT_COMMANDS: ReadonlyArray<(deps: MainDeps) => Command> = [
@@ -22,4 +23,5 @@ export const AUDIT_COMMANDS: ReadonlyArray<(deps: MainDeps) => Command> = [
   (deps) => buildOrderCommand(deps),
   (deps) => buildCriticalAreasCommand(deps),
   (deps) => buildEvidenceCommand(deps),
+  (deps) => buildCoverageMapCommand(deps),
 ];
