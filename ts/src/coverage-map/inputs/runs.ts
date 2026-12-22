@@ -5,7 +5,7 @@
  * `features: []` stay different: the suite said nothing, or said "none".
  * P1 reads only what placement needs; P2 grades results.
  */
-import { posix, resolve } from 'node:path';
+import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
 import { normalizePath } from '../../core/stored-paths.js';
@@ -22,68 +22,89 @@ export interface RunResult {
 const text = (v: unknown): string | null =>
   typeof v === 'string' && v !== '' ? v : null;
 
-/**
- * `paths` are absolute or relative to `root`; errors name them as given.
- * `results: null` (not carried) and a result with no `file` are errors, not
- * silent no-ops: either would read as "the suite named no features".
- * A result file that escapes the root (`../x`) is kept, so the map lists
- * it as not in the tree, and a warning says why. `runs` counts the run
- * files read; a run with `results: []` is counted and warned about, so a
- * run that named nothing is told apart from one that was never read.
- */
-export function readRuns(
-  root: string,
-  paths: readonly string[],
-): {
+interface RunsRead {
   results: RunResult[];
   errors: string[];
   warnings: string[];
   runs: number;
-} {
-  let runs = 0;
-  const results: RunResult[] = [];
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  for (const p of paths) {
-    const raw = parseJsonOrNull(readTextOrNull(resolve(root, p)));
-    if (!isObj(raw) || raw.contract !== 'canary.run/1') {
-      errors.push(`${p}: not a canary.run/1 file`);
-      continue;
-    }
-    if (!Array.isArray(raw.results)) {
-      const was = raw.results === null ? 'null' : 'missing';
-      errors.push(
-        `${p}: results is ${was}; a coverage map needs the results array`,
-      );
-      continue;
-    }
-    runs += 1;
-    if (raw.results.length === 0) {
-      warnings.push(
-        `${p}: results is []; the run contributed 0 results to the map`,
-      );
-      continue;
-    }
-    const runLevel = isObj(raw.run) ? text(raw.run.level) : null;
-    const fileless: number[] = [];
-    const escaping: string[] = [];
-    raw.results.forEach((r: unknown, i) => {
-      const res = result(r, runLevel);
-      if (res === null) return void fileless.push(i);
-      if (escapesRoot(res.file)) escaping.push(`results[${i}] ${res.file}`);
-      results.push(res);
-    });
-    if (fileless.length > 0) {
-      const at = fileless.map((i) => `results[${i}]`).join(', ');
-      errors.push(`${p}: ${fileless.length} result(s) without a file (${at})`);
-    }
-    if (escaping.length > 0) {
-      warnings.push(
-        `${p}: ${escaping.length} result file(s) escape the root (${escaping.join(', ')}); reported as not in the tree`,
-      );
-    }
+}
+
+/**
+ * `paths` are absolute or relative to `root`; errors name them as given.
+ * `results: null` (not carried) and a result with no `file` are errors, not
+ * silent no-ops: either would read as "the suite named no features".
+ * A result file that escapes the root (`../x`, or an absolute path outside
+ * it) is kept, so the map lists it as not in the tree, and a warning says
+ * why. An absolute path under the root is made relative (#1988). `runs`
+ * counts the run files read; a run with `results: []` is counted and warned
+ * about, so a run that named nothing is told apart from one that was never
+ * read.
+ */
+export function readRuns(root: string, paths: readonly string[]): RunsRead {
+  const out: RunsRead = { results: [], errors: [], warnings: [], runs: 0 };
+  for (const p of paths) readRun(root, p, out);
+  return out;
+}
+
+function readRun(root: string, p: string, out: RunsRead): void {
+  const raw = parseJsonOrNull(readTextOrNull(resolve(root, p)));
+  if (!isObj(raw) || raw.contract !== 'canary.run/1') {
+    out.errors.push(`${p}: not a canary.run/1 file`);
+    return;
   }
-  return { results, errors, warnings, runs };
+  if (!Array.isArray(raw.results)) {
+    const was = raw.results === null ? 'null' : 'missing';
+    out.errors.push(
+      `${p}: results is ${was}; a coverage map needs the results array`,
+    );
+    return;
+  }
+  out.runs += 1;
+  if (raw.results.length === 0) {
+    out.warnings.push(
+      `${p}: results is []; the run contributed 0 results to the map`,
+    );
+    return;
+  }
+  addResults(p, raw.results, runFacts(raw.run, root), out);
+}
+
+/** What every result of one run shares. */
+interface RunFacts {
+  root: string;
+  level: string | null;
+}
+
+const runFacts = (run: unknown, root: string): RunFacts => ({
+  root,
+  level: isObj(run) ? text(run.level) : null,
+});
+
+function addResults(
+  p: string,
+  results: readonly unknown[],
+  facts: RunFacts,
+  out: RunsRead,
+): void {
+  const fileless: number[] = [];
+  const escaping: string[] = [];
+  results.forEach((r: unknown, i) => {
+    const res = result(r, facts);
+    if (res === null) return void fileless.push(i);
+    if (escapes(res.file)) escaping.push(`results[${i}] ${res.file}`);
+    out.results.push(res);
+  });
+  if (fileless.length > 0) {
+    const at = fileless.map((i) => `results[${i}]`).join(', ');
+    out.errors.push(
+      `${p}: ${fileless.length} result(s) without a file (${at})`,
+    );
+  }
+  if (escaping.length > 0) {
+    out.warnings.push(
+      `${p}: ${escaping.length} result file(s) escape the root (${escaping.join(', ')}); reported as not in the tree`,
+    );
+  }
 }
 
 /**
@@ -96,18 +117,36 @@ const resultPath = (file: string): string =>
 const escapesRoot = (file: string): boolean =>
   file === '..' || file.startsWith('../');
 
-function result(r: unknown, runLevel: string | null): RunResult | null {
-  if (!isObj(r)) return null;
-  const file = text(typeof r.file === 'string' ? resultPath(r.file) : null);
-  if (file === null) return null;
-  const features = Array.isArray(r.features)
-    ? r.features.filter((f): f is string => typeof f === 'string' && f !== '')
+/** Outside the root: `../x`, or an absolute path not under it. */
+const escapes = (file: string): boolean =>
+  escapesRoot(file) || isAbsolute(file);
+
+/**
+ * An absolute result path under the root becomes repo-relative, so it joins
+ * the tree (#1988). One outside the root stays as written and is warned
+ * about as escaping, never silently read as not in the tree.
+ */
+function underRoot(file: string, root: string): string {
+  if (!isAbsolute(file)) return file;
+  const rel = relative(resolve(root), file).split(sep).join('/');
+  return rel === '' || escapesRoot(rel) || isAbsolute(rel) ? file : rel;
+}
+
+const featuresOf = (v: unknown): string[] | null =>
+  Array.isArray(v)
+    ? v.filter((f): f is string => typeof f === 'string' && f !== '')
     : null;
+
+function result(r: unknown, facts: RunFacts): RunResult | null {
+  if (!isObj(r)) return null;
+  const raw = typeof r.file === 'string' ? resultPath(r.file) : null;
+  const file = text(raw === null ? null : underRoot(raw, facts.root));
+  if (file === null) return null;
   return {
     file,
     title: text(r.title) ?? '',
-    features,
-    level: text(r.level) ?? runLevel,
+    features: featuresOf(r.features),
+    level: text(r.level) ?? facts.level,
   };
 }
 
