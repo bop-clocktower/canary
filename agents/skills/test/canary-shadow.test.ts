@@ -156,3 +156,69 @@ describe('zero denominator (#1936)', () => {
     expect(r.stderr).toBe('');
   });
 });
+
+describe('unreadable cases file (#1971)', () => {
+  // The bug: a cases file that does not parse, or is not there, exited 1 --
+  // the code that means "divergence found" -- so a CI gate read a typo in the
+  // config as a parity failure. Both are usage errors, like a bad `cases`.
+  it('is a usage error naming the file when it is not valid JSON', () => {
+    const dir = tmp();
+    const file = path.join(dir, 'broken-cases.json');
+    // An ESC and a marker in the bytes: neither may reach stderr (#1965).
+    fs.writeFileSync(file, '{"cases": [\x1b[31mSECRET-BYTES');
+    const r = run(['--cases', file]);
+    expect(r.code).toBe(2);
+    expect(r.stderr.split('\n')).toHaveLength(1);
+    expect(r.stderr).toContain('canary-shadow: error:');
+    expect(r.stderr).toContain('broken-cases.json');
+    expect(r.stderr).toContain('not valid JSON');
+    expect(r.stderr).not.toContain('SECRET-BYTES');
+    expect(r.stderr).not.toContain('\x1b');
+    expect(r.stdout).toBe('');
+  });
+
+  it('is a usage error naming the file when it does not exist', () => {
+    const file = path.join(tmp(), 'missing-cases.json');
+    const r = run(['--cases', file]);
+    expect(r.code).toBe(2);
+    expect(r.stderr.split('\n')).toHaveLength(1);
+    expect(r.stderr).toContain('canary-shadow: error:');
+    expect(r.stderr).toContain('missing-cases.json');
+    expect(r.stderr).toContain('ENOENT');
+    expect(r.stdout).toBe('');
+  });
+
+  it('shows a control character in the path as its code point', () => {
+    const file = path.join(tmp(), 'gone\x1b[2J.json');
+    const r = run(['--cases', file]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).not.toContain('\x1b');
+    expect(r.stderr).toContain('gone\\x1b[2J.json');
+  });
+
+  it('control: a real divergence still exits 1', () => {
+    const r = run(['--cases', casesFile('drift')]);
+    expect(r.code).toBe(1);
+    expect(r.stdout).toContain('DIVERGE drift');
+    expect(r.stderr).toBe('');
+  });
+
+  it('control: a clean run still exits 0', () => {
+    const body = { ...AGREEING, cases: [{ label: 'same', argv: [] }] };
+    const r = run(['--cases', rawCasesFile(body)]);
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe('');
+  });
+});
+
+describe('--help', () => {
+  it('lists every exit code, matching SKILL.md Phase 2', () => {
+    const r = run(['--help']);
+    expect(r.code).toBe(0);
+    const help = r.stdout.replace(/\s+/g, ' ');
+    expect(help).toMatch(/exit codes: 0 [^,]+, 1 [^,]+, 2 [^,]+, 3 /);
+    expect(help).toContain('1 an un-accepted divergence remains');
+    expect(help).toContain('2 usage error');
+    expect(help).toContain('3 abstained');
+  });
+});

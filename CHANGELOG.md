@@ -74,6 +74,15 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary-shadow` exits 2 on a cases file it cannot read (#1971).** A
+  `--cases` file that did not exist or was not valid JSON exited 1, the code
+  for "an un-accepted divergence remains", so a CI gate reported a config typo
+  as a parity failure. Both are now usage errors: exit 2 with one line naming
+  the file and a fixed reason (`ENOENT`, `not valid JSON ... at position N`),
+  never the file's bytes. The path is shown through `visible`, so a control
+  character in it reads as its code point. `--help` now lists exit codes 0, 1,
+  2 and 3, matching SKILL.md.
+
 - **Overlay skill conflicts are found by the name the loader uses (#1973).**
   `overlay list --conflicts` and doctor's `engine:overlay-conflicts` keyed on
   the skill's directory, while the loader keys on `name:`, so two overlays
