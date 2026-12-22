@@ -28,9 +28,10 @@ export interface NotApplicable {
 }
 
 /**
- * A deployable glob to leave out of the unmapped count (committed fixture
- * or example apps). The reason is required so the report can say why each
- * one is not counted; there are no default ignores.
+ * A directory glob to leave out of the unmapped and unclassified counts
+ * (committed fixture or example apps, a retired widget). It matches
+ * deployable and unclassified ids alike. The reason is required so the
+ * report can say why each one is not counted; there are no default ignores.
  */
 export interface IgnoreRule {
   path: string;

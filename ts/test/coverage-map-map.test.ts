@@ -121,6 +121,29 @@ describe('buildMap', () => {
     ]);
   });
 
+  it('marks an unclassified row an ignore glob matches, with its reason', () => {
+    const files = [...FILES, 'tools/legacy/webpack.config.js'].sort();
+    const m = buildMap({
+      files,
+      gitignore: true,
+      discovery: discover(files, loadMarkers(), read),
+      journeys: [],
+      results: [],
+      templates: [],
+      extended: [],
+      finders: [],
+      read,
+      ignore: [{ path: 'tools/**', reason: 'Retired widget' }],
+    });
+    expect(m.unclassified).toEqual([
+      {
+        id: 'tools/legacy',
+        markers: ['webpack.config.js'],
+        ignored: { path: 'tools/**', reason: 'Retired widget' },
+      },
+    ]);
+  });
+
   // @covers buildMap
   it('lists unplaced test files and results not in the tree (criterion 4)', () => {
     const map = buildMap(inputs());

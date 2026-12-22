@@ -5,7 +5,12 @@
  * are graded from runs (P2).
  */
 import type { Cell } from './grade.js';
-import type { CoverageMap, DeployableRow, JourneyRow } from './map.js';
+import type {
+  CoverageMap,
+  DeployableRow,
+  JourneyRow,
+  UnclassifiedRow,
+} from './map.js';
 import { DEPTHS, type UnplacedReason } from './types.js';
 
 export const PREVIEW_SCHEMA = 'canary.coverage-preview/0';
@@ -16,8 +21,12 @@ export interface Denominator {
   undeclaredJourneys: number;
   deployables: number;
   unmapped: number;
-  /** Deployables a manifest `ignore` rule leaves out of `unmapped`. */
+  /**
+   * Deployables and unclassified rows a manifest `ignore` rule leaves out of
+   * `unmapped` and `unclassified`.
+   */
   ignored: number;
+  /** Unclassified rows no `ignore` rule matched. */
   unclassified: number;
   endpoints: number;
   finderFailures: number;
@@ -37,6 +46,12 @@ export const unmappedOf = (m: CoverageMap): DeployableRow[] =>
 export const ignoredOf = (m: CoverageMap): DeployableRow[] =>
   m.deployables.filter((d) => d.ignored !== null);
 
+export const ignoredUnclassifiedOf = (m: CoverageMap): UnclassifiedRow[] =>
+  m.unclassified.filter((u) => u.ignored !== null);
+
+export const unclassifiedOf = (m: CoverageMap): UnclassifiedRow[] =>
+  m.unclassified.filter((u) => u.ignored === null);
+
 /**
  * Deployables the map can owe coverage for: not an exempt `package` and not
  * ignored. Zero of these and zero journeys is the abstention denominator, so
@@ -53,8 +68,8 @@ export function denominator(m: CoverageMap): Denominator {
     undeclaredJourneys: counted.filter((j) => j.undeclared).length,
     deployables: m.deployables.length,
     unmapped: unmappedOf(m).length,
-    ignored: ignoredOf(m).length,
-    unclassified: m.unclassified.length,
+    ignored: ignoredOf(m).length + ignoredUnclassifiedOf(m).length,
+    unclassified: unclassifiedOf(m).length,
     endpoints: m.endpoints.length,
     finderFailures: m.finderFailures.length,
     testFiles: m.testFiles,
@@ -223,23 +238,28 @@ function deployablesSection(m: CoverageMap): string {
       `Unmapped deployables (${un.length}): ${un.map((d) => d.id).join(', ')}. No journey lists them and no test inside them is attributed to a journey.`,
     );
   }
-  const ignored = ignoredOf(m);
+  const ignored = [
+    ...ignoredOf(m).map(
+      (d) => `${d.id} (${d.ignored?.path}: ${d.ignored?.reason})`,
+    ),
+    ...ignoredUnclassifiedOf(m).map(
+      (u) => `${u.id} (unclassified; ${u.ignored?.path}: ${u.ignored?.reason})`,
+    ),
+  ];
   if (ignored.length > 0) {
-    const list = ignored
-      .map((d) => `${d.id} (${d.ignored?.path}: ${d.ignored?.reason})`)
-      .join('; ');
     lines.push(
       '',
-      `Ignored (${ignored.length}): ${list}. Listed by the manifest \`ignore\`; not counted as unmapped.`,
+      `Ignored (${ignored.length}): ${ignored.join('; ')}. Listed by the manifest \`ignore\`; not counted as unmapped or unclassified.`,
     );
   }
-  if (m.unclassified.length > 0) {
-    const list = m.unclassified
+  const unclassified = unclassifiedOf(m);
+  if (unclassified.length > 0) {
+    const list = unclassified
       .map((u) => `${u.id} (${u.markers.join(', ')})`)
       .join('; ');
     lines.push(
       '',
-      `Unclassified (${m.unclassified.length}): ${list}. A marker was found that no kind rule recognises.`,
+      `Unclassified (${unclassified.length}): ${list}. A marker was found that no kind rule recognises.`,
     );
   }
   return lines.join('\n');

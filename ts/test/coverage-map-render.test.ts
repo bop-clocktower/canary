@@ -95,6 +95,21 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('lists an ignored unclassified row under Ignored, not Unclassified', () => {
+    const why = { path: 'tools/**', reason: 'Retired widget' };
+    const out = renderMarkdown({
+      ...map,
+      unclassified: map.unclassified.map((u) => ({ ...u, ignored: why })),
+    });
+    expect(out).toContain(
+      '- Deployables: 5 (2 unmapped; 1 ignored; 0 unclassified)',
+    );
+    expect(out).toContain(
+      'Ignored (1): tools/legacy-widget (unclassified; tools/**: Retired widget). Listed by the manifest `ignore`; not counted as unmapped or unclassified.',
+    );
+    expect(out).not.toContain('Unclassified (');
+  });
+
   it('flags unmapped and unclassified deployables', () => {
     expect(md).toContain('| console/admin | mfe | **unmapped** |');
     expect(md).toContain('| packages/ui | package | exempt (package) |');
@@ -116,7 +131,7 @@ describe('renderMarkdown', () => {
     expect(out).toContain('| console/admin | mfe | ignored |');
     expect(out).toContain('Unmapped deployables (1): apps/api.');
     expect(out).toContain(
-      'Ignored (1): console/admin (console/**: Demo console). Listed by the manifest `ignore`; not counted as unmapped.',
+      'Ignored (1): console/admin (console/**: Demo console). Listed by the manifest `ignore`; not counted as unmapped or unclassified.',
     );
     expect(md).toContain(
       'Unclassified (1): tools/legacy-widget (webpack.config.js).',
@@ -185,6 +200,20 @@ describe('toJson', () => {
     expect(
       out.deployables.find((d) => d.id === 'console/admin')?.ignored,
     ).toEqual(why);
+  });
+
+  it('counts an ignored unclassified row as ignored, not unclassified', () => {
+    const why = { path: 'tools/**', reason: 'Retired widget' };
+    const out = toJson({
+      ...map,
+      unclassified: map.unclassified.map((u) => ({ ...u, ignored: why })),
+    }) as {
+      denominator: Record<string, number>;
+      unclassified: { id: string; ignored: unknown }[];
+    };
+    expect(out.denominator.ignored).toBe(1);
+    expect(out.denominator.unclassified).toBe(0);
+    expect(out.unclassified[0]?.ignored).toEqual(why);
   });
 
   it('does not claim an unmapped-endpoint count it did not grade', () => {

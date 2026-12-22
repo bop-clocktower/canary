@@ -40,6 +40,11 @@ export interface DeployableRow extends Deployable {
   ignored: IgnoreRule | null;
 }
 
+/** An unclassified directory, with the manifest `ignore` rule that matched. */
+export interface UnclassifiedRow extends Unclassified {
+  ignored: IgnoreRule | null;
+}
+
 /** A test file more than one journey's `paths` match; it counts for each. */
 export interface PathOverlap {
   file: string;
@@ -58,7 +63,7 @@ export interface CoverageMap {
   testFiles: number;
   journeys: JourneyRow[];
   deployables: DeployableRow[];
-  unclassified: Unclassified[];
+  unclassified: UnclassifiedRow[];
   endpoints: Endpoint[];
   finderFailures: FinderFailure[];
   placements: Placement[];
@@ -78,7 +83,7 @@ export interface MapInputs {
   extended: readonly string[];
   finders: readonly EndpointFinder[];
   read: ReadFile;
-  /** Manifest `ignore` rules, matched against deployable ids. */
+  /** Manifest `ignore` rules, matched against deployable and unclassified ids. */
   ignore?: readonly IgnoreRule[];
 }
 
@@ -113,10 +118,12 @@ export function buildMap(inp: MapInputs): CoverageMap {
       ...d,
       mapped: isMapped(d, inp.journeys, placements, deployables),
       exempt: d.kind === 'package',
-      ignored:
-        (inp.ignore ?? []).find((r) => matchesAny(d.id, [r.path])) ?? null,
+      ignored: ignoredBy(d.id, inp.ignore),
     })),
-    unclassified,
+    unclassified: unclassified.map((u) => ({
+      ...u,
+      ignored: ignoredBy(u.id, inp.ignore),
+    })),
     endpoints: found.endpoints,
     finderFailures: found.failures,
     placements,
@@ -131,6 +138,14 @@ export function buildMap(inp: MapInputs): CoverageMap {
     ),
     suggestions: suggestTemplates(deployables, inp.templates, inp.extended),
   };
+}
+
+/** The first `ignore` rule whose glob matches the directory `id`. */
+function ignoredBy(
+  id: string,
+  rules: readonly IgnoreRule[] = [],
+): IgnoreRule | null {
+  return rules.find((r) => matchesAny(id, [r.path])) ?? null;
 }
 
 function byFile(results: readonly RunResult[]): Map<string, RunResult[]> {
