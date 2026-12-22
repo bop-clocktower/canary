@@ -2415,6 +2415,8 @@ function makeWorkflowSkill(
     install?: string[];
     version?: string;
     templates?: Record<string, string>;
+    /** Declare `overrides: <name>` (#1972) -- needed when *name* is bundled. */
+    overrides?: boolean;
   } = {},
 ): string {
   const skillDir = join(overlay, '.canary', 'skills', name);
@@ -2425,6 +2427,7 @@ function makeWorkflowSkill(
   ];
   if (opts.install) fm.push(`install_workflows: [${opts.install.join(', ')}]`);
   if (opts.version) fm.push(`workflow_template_version: ${opts.version}`);
+  if (opts.overrides) fm.push(`overrides: ${name}`);
   write(
     join(skillDir, 'SKILL.md'),
     `---\n${fm.join('\n')}\n---\n\n# ${name}\n`,
@@ -2469,6 +2472,8 @@ describe('TestInstallWorkflows', () => {
     makeWorkflowSkill(overlay, 'canary-pr-guardian', {
       install: ['templates/canary-guardian.yml'],
       templates: { 'templates/canary-guardian.yml': GUARDIAN_YML },
+      // A bundled name: an overlay replacing it must say so (#1972).
+      overrides: true,
       ...extra,
     });
 
@@ -2495,7 +2500,7 @@ describe('TestInstallWorkflows', () => {
       mkdirSync(skillDir, { recursive: true });
       write(
         join(skillDir, 'SKILL.md'),
-        '---\nname: canary-pr-guardian\ndeploy_to: [all]\ninstall_workflows:\n' +
+        '---\nname: canary-pr-guardian\noverrides: canary-pr-guardian\ndeploy_to: [all]\ninstall_workflows:\n' +
           '  [templates/canary-guardian.yml, templates/guardian-precision.yml]\n---\n\n# g\n',
       );
       const tpl = join(skillDir, 'templates');
@@ -2613,6 +2618,7 @@ describe('TestInstallWorkflows', () => {
       // Overlay ships a corrected v2.
       const fixed = GUARDIAN_YML.replace('jobs: {}', 'jobs:\n  gate: {}');
       makeWorkflowSkill(overlay, 'canary-pr-guardian', {
+        overrides: true, // a bundled name (#1972)
         install: ['templates/canary-guardian.yml'],
         version: '2',
         templates: { 'templates/canary-guardian.yml': fixed },
@@ -2784,6 +2790,8 @@ describe('TestWorkflowWithheldForLocallyEditedSkill', () => {
     makeWorkflowSkill(overlay, 'canary-pr-guardian', {
       install: ['templates/canary-guardian.yml'],
       templates: { 'templates/canary-guardian.yml': GUARDIAN_YML },
+      // A bundled name: an overlay replacing it must say so (#1972).
+      overrides: true,
     });
 
   const editDeployedSkill = (target: string, body: string): void => {
@@ -2923,6 +2931,7 @@ describe('TestWorkflowWithheldForLocallyEditedSkill', () => {
       makeWorkflowSkill(overlay, 'canary-pr-guardian', {
         install: ['templates/canary-guardian.yml'],
         templates: { 'templates/canary-guardian.yml': GUARDIAN_YML },
+        overrides: true, // a bundled name (#1972)
       });
       const m = mig();
       m.migrate(root, { dryRun: false, overlayPath: overlay });
@@ -2952,6 +2961,8 @@ describe('TestMigrateInstallsWorkflows', () => {
     makeWorkflowSkill(overlay, 'canary-pr-guardian', {
       install: ['templates/canary-guardian.yml'],
       templates: { 'templates/canary-guardian.yml': GUARDIAN_YML },
+      // A bundled name: an overlay replacing it must say so (#1972).
+      overrides: true,
     });
   }
 
@@ -3018,6 +3029,7 @@ describe('TestMigrateInstallsWorkflows', () => {
       // harness project with no framework marker at all -> framework unknown.
       harnessProject(root, { version: 1, name: 'x' });
       makeWorkflowSkill(overlay, 'canary-pr-guardian', {
+        overrides: true, // a bundled name (#1972)
         install: ['templates/canary-guardian.yml'],
         templates: { 'templates/canary-guardian.yml': GUARDIAN_YML },
       });
@@ -3459,6 +3471,7 @@ describe('TestPluralShapeDeployment', () => {
   it('installs the shape-prefixed workflow variants for every shape', () =>
     run(({ target, overlay }) => {
       makeWorkflowSkill(overlay, 'canary-pr-guardian', {
+        overrides: true, // a bundled name (#1972)
         install: ['e2e_ui:templates/e2e.yml', 'frontend_unit:templates/fu.yml'],
         templates: {
           'templates/e2e.yml': GUARDIAN_YML,
@@ -3483,6 +3496,7 @@ describe('TestPluralShapeDeployment', () => {
   it('still skips a prefixed variant for a shape outside the set', () =>
     run(({ target, overlay }) => {
       makeWorkflowSkill(overlay, 'canary-pr-guardian', {
+        overrides: true, // a bundled name (#1972)
         install: ['api:templates/api.yml'],
         templates: { 'templates/api.yml': GUARDIAN_YML },
       });
@@ -3683,6 +3697,7 @@ describe('TestInstallWorkflowsBasenameCollision', () => {
   /** Two DIFFERENT templates that both resolve to `guardian.yml`. */
   const collidingSkill = (overlay: string) =>
     makeWorkflowSkill(overlay, 'canary-pr-guardian', {
+      overrides: true, // a bundled name (#1972)
       install: [
         'api:templates/api/guardian.yml',
         'e2e_ui:templates/e2e/guardian.yml',
@@ -3696,6 +3711,7 @@ describe('TestInstallWorkflowsBasenameCollision', () => {
   /** ONE template declared under two shapes -- not a collision. */
   const sharedSkill = (overlay: string) =>
     makeWorkflowSkill(overlay, 'canary-pr-guardian', {
+      overrides: true, // a bundled name (#1972)
       install: ['api:templates/guardian.yml', 'e2e_ui:templates/guardian.yml'],
       templates: { 'templates/guardian.yml': 'name: shared\n' },
     });
@@ -3858,6 +3874,7 @@ describe('TestInstallWorkflowsBasenameCollision', () => {
       // Unprefixed entries apply under every detected shape, so the collision
       // does not depend on which shape this bare project resolves to.
       makeWorkflowSkill(overlay, 'canary-pr-guardian', {
+        overrides: true, // a bundled name (#1972)
         install: ['templates/api/guardian.yml', 'templates/e2e/guardian.yml'],
         templates: {
           'templates/api/guardian.yml': 'name: api\n',

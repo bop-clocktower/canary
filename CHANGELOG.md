@@ -14,6 +14,18 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **A layered skill that replaces a bundled skill must declare it (#1972, ADR
+  0055).** An overlay, `~/.canary/skills/` or `.canary/skills/` skill whose
+  `name:` is a bundled skill's name used to replace it silently, so a stub could
+  turn a `cli:` gate like `canary-blackhawk --strict` green. `skills run` now
+  refuses an undeclared one with exit 2, `overlay lint` reports it as an error,
+  and `migrate --apply` does not deploy it (`--check` reports it as `refused`,
+  exit 1). A declared override runs and prints a one-line notice to stderr;
+  `skills list` marks it and `doctor` lists it in a new `engine:core-overrides`
+  row. To migrate, add `overrides: <name>` to the skill's frontmatter.
+
 ### Added
 
 - **Leak scan before every commit.** `.githooks/pre-commit` now runs the leak

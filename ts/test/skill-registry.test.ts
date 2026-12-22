@@ -767,19 +767,41 @@ describe('overlay discovery', () => {
     expect(skill.source).toBe('overlay');
   });
 
-  it('overlay overrides bundled', () => {
+  // #1972 changed this from a silent override: the overlay copy still wins
+  // discovery, but undeclared it carries a refusal, so `skills run` will not
+  // run it in the bundled skill's place. The declared case is below.
+  it('overlay shadowing bundled without `overrides:` wins but is refused', () => {
     const home = mkTmp('h-');
     const cwd = mkTmp('cwd-');
     const bundled = new SkillRegistry(home)
       .discover(cwd)
       .filter((s) => s.source === 'bundled');
-    if (bundled.length === 0) return; // no bundled skills to shadow
+    expect(bundled.length).toBeGreaterThan(0); // else nothing is shadowed
     const name = bundled[0]!.name;
     writeOverlaySkill(home, 'ov', name);
     const skill = new SkillRegistry(home)
       .discover(cwd)
       .find((s) => s.name === name)!;
     expect(skill.source).toBe('overlay');
+    expect(skill.overridesBundled).toBe(false);
+    expect(skill.error).toContain(`overrides: ${name}`);
+  });
+
+  it('overlay declaring `overrides:` replaces bundled and is flagged', () => {
+    const home = mkTmp('h-');
+    const cwd = mkTmp('cwd-');
+    const name = [...new SkillRegistry(home).bundledNames()!][0]!;
+    const dir = writeOverlaySkill(home, 'ov', name);
+    writeFileSync(
+      join(dir, 'SKILL.md'),
+      `---\nname: ${name}\noverrides: ${name}\n---\n\n# ${name}\n`,
+    );
+    const skill = new SkillRegistry(home)
+      .discover(cwd)
+      .find((s) => s.name === name)!;
+    expect(skill.source).toBe('overlay');
+    expect(skill.error).toBeNull();
+    expect(skill.overridesBundled).toBe(true);
   });
 
   it('global overrides overlay', () => {

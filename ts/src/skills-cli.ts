@@ -21,7 +21,15 @@ import { Command } from 'commander';
 import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2, normalizeUsageExit } from './cli-common.js';
-import { gateOutcome, type GateResult } from './core/gate-result.js';
+import {
+  BUNDLED_UNAVAILABLE,
+  coreOverrideNotice,
+} from './core/core-override.js';
+import {
+  EXIT_ABSTAINED,
+  gateOutcome,
+  type GateResult,
+} from './core/gate-result.js';
 import {
   checkExamples,
   countDeclaredIllustrative,
@@ -68,6 +76,7 @@ function formatSkill(skill: SkillInfo, verbose: boolean): string {
   if (skill.error) marker = ' [error]';
   else if (skill.cli) marker = ' [cli]';
   else if (skill.entry) marker = ' [entry]';
+  if (skill.overridesBundled) marker += ' [overrides bundled]';
   const desc = skill.description ? `  ${skill.description}` : '';
   let line = `  /${skill.name}${marker}${desc}`;
   if (verbose) line += `\n    ${pc.dim(skill.path)}`;
@@ -154,6 +163,9 @@ function listCmd(opts: ListOptions, deps: MainDeps): void {
   const verbose = opts.verbose === true;
   const registry = deps.makeSkillRegistry();
   const skills = registry.discover();
+  if (skills.some((s) => s.coreCheckAbstained)) {
+    deps.err(`skills list: ${BUNDLED_UNAVAILABLE}`);
+  }
   if (skills.length === 0) {
     reportEmptyDiscovery(registry, deps);
     return;
@@ -287,6 +299,22 @@ function cliCommand(
   return [process.execPath, CANARY_BIN, ...sub.argv];
 }
 
+/**
+ * The bundled tier was missing or empty, so whether this layered skill
+ * replaces a core gate is unknown (#1972). Say so; and since an executable
+ * skill's exit code may be standing in for a core gate's verdict, abstain
+ * (ADR 0009) rather than run it. A prose skill only loads instructions.
+ */
+function abstainOnCoreCheck(skill: SkillInfo, deps: MainDeps): void {
+  deps.err(`${skill.name}: ${BUNDLED_UNAVAILABLE}`);
+  if (!skill.isExecutable) return;
+  const outcome = gateOutcome({ checked: 0, findings: [] }, 'gate', {
+    noun: 'bundled skill(s)',
+  });
+  deps.err(outcome.summaryLine);
+  throw new CliExitError(EXIT_ABSTAINED);
+}
+
 async function runCmd(
   name: string,
   args: string[],
@@ -303,6 +331,10 @@ async function runCmd(
     deps.out(`${pc.red(CROSS)} Skill ${pc.bold(name)}: ${skill.error}`);
     throw new CliExitError(2);
   }
+  // #1972: a declared replacement of a bundled skill always says so, so a
+  // gate verdict can be traced to the file that produced it.
+  if (skill.overridesBundled) deps.err(coreOverrideNotice(skill));
+  if (skill.coreCheckAbstained) abstainOnCoreCheck(skill, deps);
   // Tier 2 (#756): a skill with no cli:/entry: is dispatched, not refused.
   if (!skill.isExecutable) {
     runProseSkill(skill, args, opts, deps);

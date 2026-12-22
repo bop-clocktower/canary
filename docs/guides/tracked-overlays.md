@@ -72,9 +72,30 @@ Overlay skills are one tier in Canary's skill precedence chain:
 bundled  <  overlay  <  global (~/.canary/skills/)  <  local (.canary/skills/)
 ```
 
-A skill defined in your project (`local`) always wins; an overlay skill
-overrides a bundled one of the same name. See
-[Skill Discovery](../specs/skill-discovery.md) for the full rules.
+A skill defined in your project (`local`) always wins over the tiers below it.
+See [Skill Discovery](../specs/skill-discovery.md) for the full rules.
+
+### Replacing a bundled skill needs `overrides:`
+
+A skill in any tier above bundled can take a bundled skill's name, but it has to
+say so in its frontmatter (ADR 0055, #1972):
+
+```yaml
+---
+name: canary-blackhawk
+overrides: canary-blackhawk
+---
+```
+
+Without that line, `canary skills run` refuses the skill and exits `2`,
+`canary skills list` marks it `[error]`, `canary overlay lint` reports an error,
+and `migrate --apply` does not deploy it (`--check` reports it as `refused` and
+exits `1`). With it, every `skills run` prints
+`<name>: running <tier> copy <path>, overriding the bundled skill` to stderr,
+`skills list` marks the row `[overrides bundled]`, and `canary doctor` lists it
+under `engine:core-overrides`. The rule exists because a replaced `cli:` gate's
+exit code becomes the gate's verdict; the declaration makes that a visible
+choice.
 
 `canary skills list` shows overlay skills under an `Overlay skills (<name>)`
 group, one per overlay.
@@ -141,6 +162,9 @@ checks, per skill under `<overlay>/.canary/skills/<name>/SKILL.md`:
    otherwise.
 3. **`cli:` paths** — the script exists and resolves _inside_ the skill
    directory (a path that escapes is rejected).
+4. **Core overrides** — a skill named like a bundled skill declares
+   `overrides: <name>`, or it is an **error** (ADR 0055). See
+   [Replacing a bundled skill](#replacing-a-bundled-skill-needs-overrides).
 
 Plus one overlay-level check: **`.canary/doctor.json`** (if present) must pass
 manifest validation — the same `loadManifest` `canary doctor` uses, so the lint
@@ -353,6 +377,7 @@ rather than skills and no CI. Declare them in the skill's frontmatter:
 ```yaml
 ---
 name: canary-pr-guardian
+overrides: canary-pr-guardian # a bundled name, so the override is declared
 deploy_to: [api, e2e_ui]
 install_workflows: [templates/canary-guardian.yml]
 workflow_template_version: 2

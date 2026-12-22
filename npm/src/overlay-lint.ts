@@ -16,6 +16,8 @@
  *      `deploy_to` against the consuming repo's resolved `canary_shape` by
  *      plain string comparison, so a custom shape is legitimate (#501);
  *   3. `cli:` script paths exist inside the skill dir (no escape);
+ *   3b. a skill named like a bundled skill declares `overrides: <name>`
+ *       (#1972), or `canary skills run` refuses it -- an error here too;
  * plus one overlay-level check:
  *   4. `.canary/doctor.json` (if present) passes manifest validation — reuses
  *      `loadManifest` so the lint and `canary doctor` never disagree.
@@ -23,6 +25,12 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {
+  BUNDLED_UNAVAILABLE,
+  bundledSkillNames,
+  missingOverrideMessage,
+  overrideDeclaration,
+} from './core-skills.js';
 import { loadManifest } from './doctor-manifest.js';
 import {
   type Frontmatter,
@@ -124,7 +132,22 @@ function frontmatterFindings(
   return findings;
 }
 
-function lintSkill(name: string, skillDir: string): LintFinding[] {
+/** Check 3b: an undeclared replacement of a bundled skill (#1972). */
+function coreOverrideFinding(
+  skill: string,
+  fm: Frontmatter,
+  bundled: ReadonlySet<string>,
+): LintFinding | null {
+  const decl = overrideDeclaration(fm, skill);
+  if (!bundled.has(decl.name) || decl.declared) return null;
+  return { skill, level: 'error', message: missingOverrideMessage(decl.name) };
+}
+
+function lintSkill(
+  name: string,
+  skillDir: string,
+  bundled: ReadonlySet<string> | null,
+): LintFinding[] {
   let text: string;
   try {
     text = fs.readFileSync(path.join(skillDir, 'SKILL.md'), 'utf8');
@@ -140,6 +163,8 @@ function lintSkill(name: string, skillDir: string): LintFinding[] {
     const f = cliFinding(name, skillDir, cli);
     if (f) findings.push(f);
   }
+  const core = bundled === null ? null : coreOverrideFinding(name, fm, bundled);
+  if (core) findings.push(core);
   return findings;
 }
 
@@ -148,8 +173,19 @@ function lintSkill(name: string, skillDir: string): LintFinding[] {
  * decides how to render/exit. Never throws on a malformed overlay — a missing
  * skills dir is itself an error finding.
  */
-export function lintOverlay(overlayPath: string): LintResult {
+export function lintOverlay(
+  overlayPath: string,
+  bundled: ReadonlySet<string> | null = bundledSkillNames(),
+): LintResult {
   const findings: LintFinding[] = [];
+  if (bundled === null) {
+    // Cannot verify is a finding, not a skip (#1972).
+    findings.push({
+      skill: '(overlay)',
+      level: 'warning',
+      message: BUNDLED_UNAVAILABLE,
+    });
+  }
   const skillsDir = path.join(overlayPath, '.canary', 'skills');
 
   let skillNames: string[] = [];
@@ -177,7 +213,7 @@ export function lintOverlay(overlayPath: string): LintResult {
       });
       continue;
     }
-    findings.push(...lintSkill(name, skillDir));
+    findings.push(...lintSkill(name, skillDir, bundled));
   }
 
   // 4. Overlay-level doctor.json validation (reuse loadManifest).

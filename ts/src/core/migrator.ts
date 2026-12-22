@@ -924,7 +924,7 @@ export class WorkflowInstallResult {
 export class SkillFreshnessResult {
   skill_name: string;
   dir_name: string;
-  /** "current" | "stale" | "missing" | "local_edit" */
+  /** "current" | "stale" | "missing" | "local_edit" | "refused" (#1972) */
   status: string;
   detail: string;
 
@@ -993,6 +993,15 @@ export class FreshnessReport {
     return this.stale.length > 0;
   }
 
+  /**
+   * Overlay skills `migrate` will not vendor: undeclared core overrides
+   * (#1972). Never "in sync" -- the overlay ships something the target
+   * cannot carry until the overlay declares `overrides:` or renames it.
+   */
+  get refused(): SkillFreshnessResult[] {
+    return this.results.filter((r) => r.status === 'refused');
+  }
+
   get has_local_edits(): boolean {
     return this.local_edits.length > 0;
   }
@@ -1020,7 +1029,12 @@ export class FreshnessReport {
   }
 
   get in_sync(): boolean {
-    return !this.has_drift && !this.has_local_edits && !this.has_collisions;
+    return (
+      !this.has_drift &&
+      !this.has_local_edits &&
+      !this.has_collisions &&
+      this.refused.length === 0
+    );
   }
 
   /**
@@ -1031,7 +1045,7 @@ export class FreshnessReport {
   private gateResult(): GateResult<SkillFreshnessResult> {
     return {
       checked: this.results.length,
-      findings: [...this.stale, ...this.local_edits],
+      findings: [...this.stale, ...this.local_edits, ...this.refused],
     };
   }
 
@@ -1057,7 +1071,7 @@ export class FreshnessReport {
    * consumers already parse 0/1/2/3, and a collision is drift in the overlay.
    */
   exit_code(): number {
-    if (this.has_collisions) return 1;
+    if (this.has_collisions || this.refused.length > 0) return 1;
     if (this.abstained) return EXIT_ABSTAINED;
     if (this.has_local_edits) return 2;
     if (this.has_drift) return 1;
@@ -1119,6 +1133,7 @@ export class FreshnessReport {
     const missing = this.results.filter((r) => r.status === 'missing');
     const edits = this.local_edits;
 
+    lines.push(...refusedMarkdown(this.refused));
     if (missing.length > 0) {
       lines.push('## Missing (overlay ships, target does not carry)', '');
       lines.push(...missing.map((r) => `- \`${r.skill_name}\``), '');
@@ -1157,6 +1172,24 @@ export class FreshnessReport {
     lines.push(...workflowMarkdown(this.workflows, false));
     return lines.join('\n');
   }
+}
+
+/** `--apply`'s lines for overlay skills it would not vendor (#1972). */
+function refusedDeployLines(deployed: SkillDeployResult[]): string[] {
+  return deployed
+    .filter((d) => d.status === 'refused')
+    .map((r) => `- \`${r.skill_name}\` ${EMDASH} not deployed: ${r.note}`);
+}
+
+/** `--check`'s section for overlay skills it will not vendor (#1972). */
+function refusedMarkdown(refused: SkillFreshnessResult[]): string[] {
+  if (refused.length === 0) return [];
+  return [
+    '## Refused (undeclared core override, #1972)',
+    '',
+    ...refused.map((r) => `- \`${r.skill_name}\` ${EMDASH} ${r.detail}`),
+    '',
+  ];
 }
 
 /**
@@ -1566,6 +1599,7 @@ export class MigrationReport {
       for (const r of skipped) {
         lines.push(`- \`${r.skill_name}\` ${EMDASH} skipped (${r.note})`);
       }
+      lines.push(...refusedDeployLines(this.deployed_skills));
       lines.push('');
     }
 
@@ -1649,8 +1683,14 @@ export interface CheckFreshnessOptions {
 export class HarnessMigrator {
   private readonly home: string;
 
-  /** `home` is a TS-only test seam (Python patches `Path.home()`). */
-  constructor(home?: string) {
+  /**
+   * `home` is a TS-only test seam (Python patches `Path.home()`), and so is
+   * `agentsSkillsDir`, the bundled tier the core-override check reads (#1972).
+   */
+  constructor(
+    home?: string,
+    private readonly agentsSkillsDir?: string,
+  ) {
     this.home = home ?? homedir();
   }
 
@@ -2008,6 +2048,10 @@ export class HarnessMigrator {
   ): SkillDeployResult[] {
     const results: SkillDeployResult[] = [];
     const skillsToDeploy = this.collectOverlaySkills(shapes, overlayPath);
+    const refuse = new SkillRegistry(
+      this.home,
+      this.agentsSkillsDir,
+    ).coreOverrideRefuser();
 
     const targetSkillsDir = join(targetRoot, '.canary', 'skills');
     const doc = readManifestDoc(targetSkillsDir);
@@ -2015,6 +2059,13 @@ export class HarnessMigrator {
     let manifestDirty = false;
 
     for (const [info, skillDir] of skillsToDeploy) {
+      // #1972: vendoring an undeclared core override would plant a copy that
+      // keeps shadowing the bundled gate after the overlay is gone.
+      const refusal = refuse(info);
+      if (refusal !== null) {
+        results.push(new SkillDeployResult(info.name, 'refused', refusal));
+        continue;
+      }
       const dirName = basename(skillDir);
       const dest = join(targetSkillsDir, dirName);
       const overlayHash = hashSkillDir(skillDir);
@@ -2171,8 +2222,21 @@ export class HarnessMigrator {
     // source, so a repeat here is the SAME template declared under a second
     // shape: install it once and say nothing.
     const installed = new Set<string>();
+    const refuse = new SkillRegistry(
+      this.home,
+      this.agentsSkillsDir,
+    ).coreOverrideRefuser();
 
     for (const [info, skillDir] of skills) {
+      // #1972: a skill `migrate` will not vendor does not get to vendor its
+      // workflows either; `--force` does not lift this, it is not a local edit.
+      const refusal = refuse(info);
+      if (refusal !== null) {
+        results.push(
+          new WorkflowInstallResult('(all)', info.name, 'withheld', refusal),
+        );
+        continue;
+      }
       const { entries, version } = readWorkflowDeclaration(info.path);
       // Hashing a skill directory is not free, so only skills that actually
       // declare templates pay for the local-edit lookup.
@@ -2359,9 +2423,20 @@ export class HarnessMigrator {
     const targetSkillsDir = join(projectRoot, '.canary', 'skills');
     const manifest = readManifestDoc(targetSkillsDir).skills;
 
+    const refuse = new SkillRegistry(
+      this.home,
+      this.agentsSkillsDir,
+    ).coreOverrideRefuser();
     const results: SkillFreshnessResult[] = [];
     for (const [info, skillDir] of skills) {
       const dirName = basename(skillDir);
+      const refusal = refuse(info);
+      if (refusal !== null) {
+        results.push(
+          new SkillFreshnessResult(info.name, dirName, 'refused', refusal),
+        );
+        continue;
+      }
       const dest = join(targetSkillsDir, dirName);
       if (!existsSync(dest)) {
         results.push(
