@@ -1,10 +1,17 @@
-// Shared dedup guard for canary's plugin hooks (#309, #1974).
+// Shared dedup guard for canary's NON-BLOCKING plugin hooks (#309, #1974).
 //
 // Canary ships hooks (wired via `.claude-plugin/hooks.json`) that overlap with
-// harness's JS hooks. When both are active in one project, each overlapping
-// hook would fire twice, so a canary hook stands down when its harness
-// counterpart is demonstrably WIRED. Hooks that own unique surface stand down
-// only for the overlapping slice.
+// harness's JS hooks. `pre-compact-state` (a snapshot) and `quality-gate` (a
+// ruff warning) stand down when their harness counterpart is demonstrably
+// WIRED, so the work runs once.
+//
+// The BLOCKING hooks, `block-no-verify` and `protect-config`, never stand down
+// and do not use this module (#1974). Everything checked here lives in the
+// project tree, so a settings entry plus a one-line no-op hook file passes it.
+// That cannot prove a trusted enforcement path exists, and anyone who can write
+// `.claude/settings.json` controls the hooks anyway. For a blocker the trade is
+// lopsided: a doubled BLOCKED message is harmless, a missing one is the bug.
+// For the two hooks here a decoy only costs a missing snapshot or warning.
 //
 // "Wired" is NOT "a file exists under .harness/hooks/" (#1974: one empty file
 // switched off the --no-verify blocker). All of these must hold:
@@ -21,8 +28,7 @@
 // canary's hook. The harness Claude Code plugin (`harness-claude`) wires its
 // hooks from `${CLAUDE_PLUGIN_ROOT}/.harness/hooks/` in the plugin's own
 // hooks.json, and user-level settings live outside the project. Neither is
-// read here, so both double-fire. A duplicate block is harmless. A missing
-// block is the bug.
+// read here, so both run twice. A duplicate is the safe failure.
 //
 // Claude Code runs hooks with the project root as cwd, so `process.cwd()` is
 // the right anchor.
@@ -32,8 +38,6 @@ import { basename, resolve } from 'node:path';
 // The event and the tools each harness counterpart must cover to stand in for
 // the canary hook. PreCompact matchers are `manual` / `auto`.
 const COUNTERPARTS = {
-  'block-no-verify.js': { event: 'PreToolUse', tools: ['Bash'] },
-  'protect-config.js': { event: 'PreToolUse', tools: ['Edit', 'Write'] },
   'quality-warner.js': { event: 'PostToolUse', tools: ['Edit', 'Write'] },
   'pre-compact-state.js': { event: 'PreCompact', tools: ['manual', 'auto'] },
 };

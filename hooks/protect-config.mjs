@@ -5,8 +5,6 @@
 // Exit codes: 0 = allow, 2 = block
 import { basename } from 'node:path';
 
-import { standDownFor } from './_harness_dedup.mjs';
-
 const PROTECTED_PATTERNS = [
   /^pyproject\.toml$/,
   /^setup\.cfg$/,
@@ -19,23 +17,13 @@ const PROTECTED_PATTERNS = [
   /^tox\.ini$/,
 ];
 
-// Patterns harness's protect-config.js already guards. When that hook is wired
-// in project settings (not merely on disk, #1974) we cede these to it and
-// enforce only the Python-unique configs, so ruff.toml edits aren't
-// double-blocked (see #309). The wiring is checked only for a ceded file, so
-// the stand-down line appears only when the hand-over actually happens.
-const HARNESS_COVERED = new Set(['^\\.ruff\\.toml$', '^ruff\\.toml$']);
-
-function matching(filePath) {
-  const base = basename(filePath);
-  return PROTECTED_PATTERNS.filter((p) => p.test(base));
-}
-
+// No dedup with harness's protect-config.js (#1974): this hook BLOCKS, so it
+// enforces every pattern above even when harness's hook also guards ruff.toml.
+// A project-tree signal cannot prove harness is really enforcing, and a
+// doubled BLOCKED message is harmless where a missing one is the bug.
 function isProtected(filePath) {
-  const hits = matching(filePath);
-  if (hits.length === 0) return false;
-  const ceded = hits.every((p) => HARNESS_COVERED.has(p.source));
-  return !(ceded && standDownFor('protect-config.js'));
+  const base = basename(filePath);
+  return PROTECTED_PATTERNS.some((p) => p.test(base));
 }
 
 async function readStdin() {

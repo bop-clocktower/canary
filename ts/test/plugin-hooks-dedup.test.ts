@@ -2,13 +2,17 @@
  * #1974: the #309 dedup between canary's plugin hooks (`hooks/*.mjs`) and their
  * harness counterparts (`.harness/hooks/*.js`).
  *
- * A canary hook stands down only when its harness counterpart is demonstrably
- * WIRED: the project's `.claude/settings.json` or `.claude/settings.local.json`
- * registers a command hook that references `.harness/hooks/<name>`, under the
- * right event and a matcher covering the tool, hooks are not disabled, and the
- * file exists and is non-empty. A file on disk alone is a decoy, and canary's
- * guard keeps running. On stand-down the hook prints exactly one stderr line
- * naming the harness hook it handed over to.
+ * The BLOCKING hooks (block-no-verify, protect-config) never stand down, not
+ * even for a fully wired harness counterpart: nothing in the project tree can
+ * prove a trusted enforcement path, and a doubled BLOCKED is harmless.
+ *
+ * The non-blocking hooks (pre-compact-state, quality-gate) stand down only
+ * when the counterpart is demonstrably WIRED: `.claude/settings.json` or
+ * `settings.local.json` registers a command hook referencing
+ * `.harness/hooks/<name>` under the right event and a covering matcher, hooks
+ * are not disabled, and the file is non-empty. A file on disk alone is a
+ * decoy. On stand-down the hook prints exactly one stderr line naming the
+ * harness hook it handed over to.
  *
  * Each hook runs as a subprocess with a temp project as cwd. Nothing here
  * reads or writes a real settings file.
@@ -96,138 +100,155 @@ function expectOneStandDownLine(stderr: string, name: string): void {
 }
 
 const NVB = 'block-no-verify.js';
-const wiredNvb = (cmd = harnessInitCmd(NVB), file = 'settings.json') => ({
-  [`.harness/hooks/${NVB}`]: HOOK_BODY,
-  [`.claude/${file}`]: settings('PreToolUse', 'Bash', cmd),
-});
-/** The file on disk, plus a settings.json registering it as given. */
-const nvbAs = (event: string, matcher: string, extra = {}) => ({
-  ...wiredNvb(),
-  '.claude/settings.json': settings(event, matcher, harnessInitCmd(NVB), extra),
-});
+const PC = 'protect-config.js';
+const PCS = 'pre-compact-state.js';
 
-describe('block-no-verify.mjs: decoys still block', () => {
-  const decoys: Array<[string, Record<string, string>]> = [
-    ['an empty file, no wiring', { [`.harness/hooks/${NVB}`]: '' }],
+/** A fully wired harness counterpart: settings entry plus a non-empty file. */
+function wired(name: string, event: string, matcher: string) {
+  return {
+    [`.harness/hooks/${name}`]: HOOK_BODY,
+    '.claude/settings.json': settings(event, matcher, harnessInitCmd(name)),
+  };
+}
+
+describe('blocking hooks never stand down (#1974)', () => {
+  const nvbCases: Array<[string, Record<string, string>]> = [
+    ['an empty decoy file', { [`.harness/hooks/${NVB}`]: '' }],
     ['a one-line comment file', { [`.harness/hooks/${NVB}`]: '// harness' }],
     [
       'a vendored .harness/ with no settings',
       {
         [`.harness/hooks/${NVB}`]: HOOK_BODY,
         '.harness/hooks/profile.json': '{"profile":"standard"}',
-        '.harness/hooks/package.json': '{"type":"module"}',
       },
     ],
+    ['a fully wired harness counterpart', wired(NVB, 'PreToolUse', 'Bash')],
+  ];
+
+  it.each(nvbCases)('block-no-verify, %s → exit 2, BLOCKED', (_l, files) => {
+    const p = runHook('block-no-verify.mjs', BYPASS, mkProject(files));
+    expect(p.status).toBe(2);
+    expect(p.stderr).toContain('BLOCKED');
+    expect(p.stderr).not.toContain('standing down');
+  });
+
+  const pcCases: Array<[string, Record<string, string>]> = [
+    ['an empty decoy file', { [`.harness/hooks/${PC}`]: '' }],
+    [
+      'a fully wired harness counterpart',
+      wired(PC, 'PreToolUse', 'Write|Edit'),
+    ],
+  ];
+  const files = ['ruff.toml', '.ruff.toml', 'pyproject.toml'];
+  const pcMatrix = pcCases.flatMap(([l, f]) =>
+    files.map((file) => [file, l, f] as const),
+  );
+
+  it.each(pcMatrix)('protect-config, %s Edit, %s → exit 2', (file, _l, f) => {
+    const edit = { tool_input: { file_path: `/x/${file}` } };
+    const p = runHook('protect-config.mjs', edit, mkProject(f));
+    expect(p.status).toBe(2);
+    expect(p.stderr).toContain('BLOCKED');
+  });
+});
+
+describe('pre-compact-state.mjs: decoys do not stand down', () => {
+  const wiredPcs = wired(PCS, 'PreCompact', '*');
+  const as = (event: string, matcher: string, extra = {}) => ({
+    ...wiredPcs,
+    '.claude/settings.json': settings(
+      event,
+      matcher,
+      harnessInitCmd(PCS),
+      extra,
+    ),
+  });
+  const decoys: Array<[string, Record<string, string>]> = [
+    ['an empty file, no wiring', { [`.harness/hooks/${PCS}`]: '' }],
+    ['a non-empty file, no wiring', { [`.harness/hooks/${PCS}`]: HOOK_BODY }],
     [
       'wiring with no file on disk',
-      { '.claude/settings.json': settings('PreToolUse', 'Bash', 'x') },
+      {
+        '.claude/settings.json': as('PreCompact', '*')['.claude/settings.json'],
+      },
     ],
     [
       'wired, but the file is empty',
-      { ...wiredNvb(), [`.harness/hooks/${NVB}`]: '' },
+      { ...wiredPcs, [`.harness/hooks/${PCS}`]: '' },
     ],
     [
       'wired, but disableAllHooks is on',
-      nvbAs('PreToolUse', 'Bash', { disableAllHooks: true }),
+      as('PreCompact', '*', { disableAllHooks: true }),
     ],
-    ['wired under the wrong event', nvbAs('PostToolUse', 'Bash')],
-    [
-      'wired under a matcher that misses Bash',
-      nvbAs('PreToolUse', 'Write|Edit'),
-    ],
+    ['wired under the wrong event', as('PostToolUse', '*')],
+    ['wired under a matcher that misses auto', as('PreCompact', 'manual')],
     [
       'a command naming a different file',
-      wiredNvb(`node .harness/hooks/${NVB}.bak`),
+      {
+        ...wiredPcs,
+        '.claude/settings.json': settings(
+          'PreCompact',
+          '*',
+          `node .harness/hooks/${PCS}.bak`,
+        ),
+      },
     ],
     [
       'malformed settings.json',
-      { ...wiredNvb(), '.claude/settings.json': '{ "hooks": ' },
+      { ...wiredPcs, '.claude/settings.json': '{ "hooks": ' },
     ],
     [
-      'settings.json whose hooks is not an object',
-      { ...wiredNvb(), '.claude/settings.json': '{"hooks":"PreToolUse"}' },
+      'hooks that is not an object',
+      { ...wiredPcs, '.claude/settings.json': '{"hooks":"x"}' },
     ],
   ];
 
-  it.each(decoys)('%s → exit 2, BLOCKED', (_label, files) => {
-    const p = runHook('block-no-verify.mjs', BYPASS, mkProject(files));
-    expect(p.status).toBe(2);
-    expect(p.stderr).toContain('BLOCKED');
+  it.each(decoys)('%s → summary still written', (_label, files) => {
+    const proj = mkProject(files);
+    const p = runHook('pre-compact-state.mjs', {}, proj);
+    expect(p.status).toBe(0);
     expect(p.stderr).not.toContain('standing down');
+    expect(existsSync(join(proj, SUMMARY))).toBe(true);
   });
 });
 
-describe('block-no-verify.mjs: a wired harness hook still dedupes (#309)', () => {
+describe('pre-compact-state.mjs: a wired harness hook still dedupes (#309)', () => {
+  const local = {
+    [`.harness/hooks/${PCS}`]: HOOK_BODY,
+    '.claude/settings.local.json': settings(
+      'PreCompact',
+      '*',
+      harnessInitCmd(PCS),
+    ),
+  };
   const wirings: Array<[string, Record<string, string>]> = [
-    ['`harness hooks init` form in settings.json', wiredNvb()],
-    ['repo-style form in settings.json', wiredNvb(repoStyleCmd(NVB))],
     [
-      'settings.local.json',
-      wiredNvb(harnessInitCmd(NVB), 'settings.local.json'),
+      '`harness hooks init` form in settings.json',
+      wired(PCS, 'PreCompact', '*'),
     ],
     [
-      'disableAllHooks true in settings.json, false in settings.local.json',
+      'repo-style form in settings.json',
       {
-        ...nvbAs('PreToolUse', 'Bash', { disableAllHooks: true }),
-        '.claude/settings.local.json': '{"disableAllHooks":false}',
+        [`.harness/hooks/${PCS}`]: HOOK_BODY,
+        '.claude/settings.json': settings('PreCompact', '', repoStyleCmd(PCS)),
+      },
+    ],
+    ['settings.local.json', local],
+    [
+      'local disableAllHooks:false overriding project true',
+      {
+        ...local,
+        '.claude/settings.json': '{"disableAllHooks":true}',
+        '.claude/settings.local.json': JSON.stringify({
+          ...JSON.parse(local['.claude/settings.local.json']),
+          disableAllHooks: false,
+        }),
       },
     ],
   ];
 
-  it.each(wirings)('%s → exit 0, one stand-down line', (_label, files) => {
-    const p = runHook('block-no-verify.mjs', BYPASS, mkProject(files));
-    expect(p.status).toBe(0);
-    expectOneStandDownLine(p.stderr, NVB);
-  });
-});
-
-describe('protect-config.mjs', () => {
-  const PC = 'protect-config.js';
-  const ruffEdit = { tool_input: { file_path: '/x/ruff.toml' } };
-  const wired = {
-    [`.harness/hooks/${PC}`]: HOOK_BODY,
-    '.claude/settings.json': settings(
-      'PreToolUse',
-      'Write|Edit',
-      harnessInitCmd(PC),
-    ),
-  };
-
-  it('an empty decoy file still blocks a ruff.toml Edit', () => {
-    const proj = mkProject({ [`.harness/hooks/${PC}`]: '' });
-    const p = runHook('protect-config.mjs', ruffEdit, proj);
-    expect(p.status).toBe(2);
-    expect(p.stderr).toContain('BLOCKED');
-  });
-
-  it('a wired harness hook takes ruff.toml, with one stand-down line', () => {
-    const p = runHook('protect-config.mjs', ruffEdit, mkProject(wired));
-    expect(p.status).toBe(0);
-    expectOneStandDownLine(p.stderr, PC);
-  });
-
-  it('a wired harness hook does not take pyproject.toml', () => {
-    const edit = { tool_input: { file_path: '/x/pyproject.toml' } };
-    const p = runHook('protect-config.mjs', edit, mkProject(wired));
-    expect(p.status).toBe(2);
-    expect(p.stderr).not.toContain('standing down');
-  });
-});
-
-describe('pre-compact-state.mjs', () => {
-  const PCS = 'pre-compact-state.js';
-
-  it('an empty decoy file does not stop the summary being written', () => {
-    const proj = mkProject({ [`.harness/hooks/${PCS}`]: '' });
-    expect(runHook('pre-compact-state.mjs', {}, proj).status).toBe(0);
-    expect(existsSync(join(proj, SUMMARY))).toBe(true);
-  });
-
-  it('a wired harness hook is the only writer, with one stand-down line', () => {
-    const proj = mkProject({
-      [`.harness/hooks/${PCS}`]: HOOK_BODY,
-      '.claude/settings.json': settings('PreCompact', '*', harnessInitCmd(PCS)),
-    });
+  it.each(wirings)('%s → one stand-down line, no summary', (_label, files) => {
+    const proj = mkProject(files);
     const p = runHook('pre-compact-state.mjs', {}, proj);
     expect(p.status).toBe(0);
     expectOneStandDownLine(p.stderr, PCS);
