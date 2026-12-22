@@ -25,6 +25,20 @@ const SCRIPT = join(
 );
 const skill = (await import(pathToFileURL(SCRIPT).href)) as SkillFailures;
 
+// A real vitest 4 failure message for `expect(2 + 2).toBe(5)` (paths
+// de-identified). Every vitest stack runs through `runWithTimeout`, which is
+// how a plain assertion was recorded as `timeout` (#1947).
+const VITEST_ASSERTION = [
+  'AssertionError: expected 4 to be 5 // Object.is equality',
+  '    at /repo/tests/fail.test.js:3:17',
+  '    at file:///repo/node_modules/vitest/dist/chunks/run.js:1695:35',
+  '    at new Promise (<anonymous>)',
+  '    at runWithCancel (file:///repo/node_modules/vitest/dist/chunks/run.js:3397:10)',
+  '    at new Promise (<anonymous>)',
+  '    at runWithTimeout (file:///repo/node_modules/vitest/dist/chunks/run.js:3339:10)',
+  '    at file:///repo/node_modules/vitest/dist/chunks/run.js:3989:64',
+].join('\n');
+
 // Chosen so every category is produced, and so the precedence rules are
 // exercised: schema outranks server, auth outranks timeout.
 const SAMPLES = [
@@ -44,6 +58,7 @@ const SAMPLES = [
   '422 Unprocessable Entity',
   'response 409 conflict',
   'expected 3, got 4',
+  VITEST_ASSERTION,
   '',
 ];
 
@@ -64,6 +79,25 @@ describe('categorizeFailure (engine port of canary-fail-fast)', () => {
   it('produces all seven categories over the samples (parity is not vacuous)', () => {
     const seen = new Set(SAMPLES.map((s) => categorizeFailure(s)));
     expect([...seen].sort()).toEqual([...FAILURE_CATEGORIES].sort());
+  });
+
+  it('ignores stack frames: a vitest assertion is not a timeout (#1947)', () => {
+    expect(categorizeFailure(VITEST_ASSERTION)).toBe('other');
+  });
+
+  it('still reads a category stated after the frames, as in a cause', () => {
+    const caused = `Error: fetch failed\n    at run (/repo/a.js:1:1)\nCaused by: connect ETIMEDOUT 10.0.0.1:443\n    at x (/repo/b.js:2:2)`;
+    expect(categorizeFailure(caused)).toBe('timeout');
+  });
+
+  it.each([
+    'Error: Test timed out in 5000ms.\nIf this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".\n    at runWithTimeout (file:///repo/node_modules/vitest/dist/chunks/run.js:3339:10)',
+    "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button')\n    at /repo/e2e/login.spec.ts:12:3",
+    'Error: connect ETIMEDOUT 10.0.0.1:443\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1555:16)',
+    '13 DEADLINE_EXCEEDED: deadline exceeded after 4.999s',
+    'Failed: Timeout >5.0s',
+  ])('a real timeout still reads timeout: %s', (msg) => {
+    expect(categorizeFailure(msg)).toBe('timeout');
   });
 
   it('falls back to other for missing text', () => {

@@ -120,7 +120,9 @@ the recorder (`ts/src/history` has no arch headroom, #1074).
   using canary-fail-fast's vocabulary (`schema`, `auth`, `server`, `client`,
   `timeout`, `network`, `other`). A failure with no error text gets no category:
   writing `other` with no evidence would make `failure-categories` read `fed`
-  when it is not.
+  when it is not. Stack frame lines (indented `at …`) are ignored, so a frame
+  name such as vitest's `runWithTimeout` never makes an assertion a `timeout`
+  (#1947).
 - **`error_text`** is redacted before it is stored or pushed (#1566), with the
   same rules the ingest reporter applies to failure text (emails, JWTs, named
   secrets from `CANARY_INGEST_REDACT_ENV`, bare credentials; see
