@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { readRuns } from '../src/coverage-map/inputs/runs.js';
+import { readRuns, type RunResult } from '../src/coverage-map/inputs/runs.js';
 import {
   DEFAULT_HISTORY,
   collectResults,
@@ -224,17 +224,29 @@ describe('readHistory', () => {
 describe('collectResults', () => {
   it('collects --runs rows, report files and the default store, counting each', () => {
     const report = write('vitest.json', vitest(write('src/a.test.ts', '')));
-    const runRows: ResultRow[] = [
-      { file: 'e2e/a.spec.ts', outcome: 'pass', at: null },
+    const runs: RunResult[] = [
+      {
+        file: 'e2e/a.spec.ts',
+        title: 't',
+        features: null,
+        level: null,
+        status: 'passed',
+        at: '2026-12-01T00:00:00Z',
+      },
     ];
     const r = collectResults({
       root: dir,
       results: [report],
       history: { path: join(dir, DEFAULT_HISTORY), named: false },
-      runRows,
+      runs,
     });
     expect(r.fromRuns).toBe(1);
     expect(r.rows).toHaveLength(3);
+    expect(r.rows[0]).toEqual({
+      file: 'e2e/a.spec.ts',
+      outcome: 'pass',
+      at: '2026-12-01T00:00:00Z',
+    });
     expect(r.sources.map((s) => [s.kind, s.rows, s.error])).toEqual([
       ['report', 2, null],
     ]);
@@ -248,7 +260,7 @@ describe('collectResults', () => {
       root: dir,
       results: [missing],
       history: { path: store, named: true },
-      runRows: [],
+      runs: [],
     });
     expect(r.sources).toEqual([
       {
@@ -277,7 +289,7 @@ describe('collectResults', () => {
       root: dir,
       results: [],
       history: { path: join(dir, DEFAULT_HISTORY), named: false },
-      runRows: [],
+      runs: [],
     });
     expect(r.defaultHistory).toBe('read');
     expect(r.sources.map((s) => [s.kind, s.named, s.rows])).toEqual([

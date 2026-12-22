@@ -14,13 +14,11 @@
  * rows; `ci/` reads the `wired` level; `grading/` sets cell states and the
  * headline; `report/` counts and prints it.
  */
-import { statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { readTextOrNull } from '../core/fs-glob.js';
 import { wireFiles } from './ci/wired.js';
 import { gradeMap } from './grading/grade-map.js';
-import type { GradedMap } from './grading/types.js';
 import { discover } from './inputs/discover.js';
 import { CORE_FINDERS } from './inputs/endpoints.js';
 import {
@@ -37,11 +35,14 @@ import {
   resolveExtends,
   type TemplateError,
 } from './inputs/templates.js';
-import { headCommit, listTreeFiles, type GitRunner } from './inputs/tree.js';
+import {
+  headCommit,
+  isDirectory,
+  listTreeFiles,
+  type GitRunner,
+} from './inputs/tree.js';
 import { waiverErrors, windows } from './inputs/waivers.js';
 import { DEFAULT_HISTORY, collectResults } from './results/collect.js';
-import { fromRunResults } from './results/rows.js';
-import type { RunCounts } from './types.js';
 
 export interface BuildOptions {
   /** Manifest path: relative to the root, or absolute. */
@@ -56,6 +57,9 @@ export interface BuildOptions {
   nowMs?: number;
   git?: GitRunner;
 }
+
+type GradedMap = ReturnType<typeof gradeMap>;
+type RunCounts = GradedMap['runs'];
 
 export type BuildResult =
   | { map: GradedMap; errors: []; warnings: string[]; runs: RunCounts }
@@ -152,8 +156,7 @@ export function buildFromRoot(
   root: string,
   opts: BuildOptions = {},
 ): BuildResult {
-  if (statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true)
-    throw new MissingRootError(root);
+  if (!isDirectory(root)) throw new MissingRootError(root);
   const i = readInputs(root, opts);
   const m = i.manifest.manifest ?? NO_MANIFEST;
   const errors = errorsOf(i, m);
@@ -202,7 +205,7 @@ function gradeInputs({ root, opts, i, m, tests, runs }: GradeSource) {
         path: resolve(root, history),
         named: opts.history !== undefined,
       },
-      runRows: fromRunResults(i.runs.results),
+      runs: i.runs.results,
     }),
     wiring: wireFiles(tests, i.tree.files, i.read),
     waivers: m.waivers,

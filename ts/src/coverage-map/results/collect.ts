@@ -11,6 +11,7 @@ import { readHistory } from './history.js';
 import { readReportFile } from './reports.js';
 import {
   failedSource,
+  fromRunResults,
   type ResultRow,
   type Results,
   type SourceRead,
@@ -25,8 +26,8 @@ interface CollectOptions {
   results: readonly string[];
   /** The store to read, absolute, and whether --history named it. */
   history: { path: string; named: boolean };
-  /** Rows already read from the `--runs` files. */
-  runRows: readonly ResultRow[];
+  /** Results already read from the `--runs` files. */
+  runs: Parameters<typeof fromRunResults>[0];
 }
 
 interface Read {
@@ -39,9 +40,9 @@ export function collectResults(opts: CollectOptions): Results {
   const history = historyAt(opts.history);
   const all = history === null ? reads : [...reads, history];
   return {
-    rows: [...opts.runRows, ...all.flatMap((r) => r.rows)],
+    rows: [...fromRunResults(opts.runs), ...all.flatMap((r) => r.rows)],
     sources: all.map((r) => r.source),
-    fromRuns: opts.runRows.length,
+    fromRuns: opts.runs.length,
     defaultHistory: defaultState(opts.history.named, history),
   };
 }

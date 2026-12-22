@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { headCommit, listTreeFiles } from '../src/coverage-map/inputs/tree.js';
+import {
+  headCommit,
+  isDirectory,
+  listTreeFiles,
+} from '../src/coverage-map/inputs/tree.js';
 
 let dir = '';
 afterEach(() => {
@@ -171,5 +175,14 @@ describe('headCommit', () => {
     );
     expect(headCommit('.', () => ({ status: 128, stdout: '' }))).toBeNull();
     expect(headCommit('.', () => ({ status: 0, stdout: 'HEAD\n' }))).toBeNull();
+  });
+});
+
+describe('isDirectory', () => {
+  it('is true only for an existing directory', () => {
+    const root = write({ 'a.txt': 'x' });
+    expect(isDirectory(root)).toBe(true);
+    expect(isDirectory(join(root, 'a.txt'))).toBe(false);
+    expect(isDirectory(join(root, 'missing'))).toBe(false);
   });
 });

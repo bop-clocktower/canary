@@ -16,7 +16,7 @@
  * as complete.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { WORKSPACE_SKIP_DIRS } from '../../core/fs-glob.js';
@@ -186,3 +186,7 @@ export function headCommit(
   const sha = res.stdout.trim();
   return res.status === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
 }
+
+/** True only for an existing directory (not a file, not a missing path). */
+export const isDirectory = (path: string): boolean =>
+  statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
