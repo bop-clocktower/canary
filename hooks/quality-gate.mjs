@@ -54,26 +54,27 @@ async function main() {
     if (!filePath.endsWith('.py')) process.exit(0);
     if (!existsSync(filePath) || !statSync(filePath).isFile()) process.exit(0);
 
-    const result = spawnSync('ruff', ['check', filePath], {
-      encoding: 'utf-8',
-      timeout: 30_000,
-    });
-    if (result.error) {
-      process.stderr.write(skippedLine(result.error));
-      process.exit(0);
-    }
-
-    if (result.status !== 0) {
-      process.stderr.write(
-        `[quality-gate] ruff found issues:\n${(result.stdout ?? '').slice(0, 500)}\n`,
-      );
-    } else {
-      process.stderr.write('[quality-gate] ruff check passed\n');
-    }
+    process.stderr.write(ruffReport(filePath));
     process.exit(0);
   } catch {
     process.exit(0);
   }
+}
+
+/**
+ * Run ruff on one file and return the line(s) to print. A ruff that could not
+ * run says so (#1946), so a skipped lint never reads like a clean one.
+ */
+function ruffReport(filePath) {
+  const result = spawnSync('ruff', ['check', filePath], {
+    encoding: 'utf-8',
+    timeout: 30_000,
+  });
+  if (result.error) return skippedLine(result.error);
+  if (result.status !== 0) {
+    return `[quality-gate] ruff found issues:\n${(result.stdout ?? '').slice(0, 500)}\n`;
+  }
+  return '[quality-gate] ruff check passed\n';
 }
 
 main();
