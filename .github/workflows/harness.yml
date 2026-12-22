@@ -6,9 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# #2024: a new push to a PR cancels that PR's superseded run. Keyed per PR; a
+# push to `main` falls back to its own SHA and never cancels, so two close
+# merges each keep a finished post-merge run. Pinned by
+# ts/test/workflow-run-cost.test.ts.
 concurrency:
-  group: harness-${{ github.ref }}
-  cancel-in-progress: true
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Read-only (#1267): the job reads the checkout, runs the CLI, and uploads an
 # artifact, which authenticates with the runtime token, not GITHUB_TOKEN.

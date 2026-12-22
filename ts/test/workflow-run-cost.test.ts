@@ -89,13 +89,6 @@ const GROUPED_BY_1979 = [
   'workflow-lint.yml',
 ];
 
-/**
- * Keyed on `github.ref` with an unconditional cancel, so on `main` two close
- * merges share `refs/heads/main` and the second cancels the first. Tracked in
- * #2024. Fixing one must also remove it here, or the last test below fails.
- */
-const KNOWN_PUSH_CANCELLERS = ['browser-e2e.yml', 'harness.yml'];
-
 /** A key that differs per PR on a `pull_request` event. */
 const PER_PR_KEY =
   /\$\{\{[^}]*\bgithub\.(?:event\.pull_request\.number|ref|head_ref)\b/;
@@ -150,16 +143,41 @@ describe('#1979 a superseded PR push is cancelled', () => {
   });
 
   // Scoped to PR-check workflows, whose push run is the post-merge record of
-  // a merged SHA. schedule-watchdog.yml cancels on a static group by design:
-  // only the newest staleness reading matters, and it reports no PR check.
-  it('only the tracked PR workflows can cancel a push run (#2024)', () => {
-    const cancellers = prWorkflows
-      .map(([f, wf]) => [f, wf] as const)
-      .filter(([, wf]) => events(wf).includes('push'))
+  // a merged SHA. A group keyed on `github.ref` with an unconditional cancel
+  // lets two close merges to `main` share `refs/heads/main`, so the second
+  // cancels the first and the first SHA never gets a finished run (#2024).
+  // schedule-watchdog.yml cancels on a static group by design: only the newest
+  // staleness reading matters, and it reports no PR check.
+  const pushPrWorkflows = prWorkflows.filter(([, wf]) =>
+    events(wf).includes('push'),
+  );
+
+  it('finds the PR workflows that also run on push (zero would pass vacuously)', () => {
+    const names = pushPrWorkflows.map(([f]) => f);
+    expect(names).toEqual(
+      expect.arrayContaining(['browser-e2e.yml', 'harness.yml']),
+    );
+  });
+
+  it('no PR workflow can cancel a push run (#2024)', () => {
+    const cancellers = pushPrWorkflows
       .filter(([, wf]) => cancelsOutsidePrs(wf))
       .map(([f]) => f);
-    expect(cancellers).toEqual(KNOWN_PUSH_CANCELLERS);
+    expect(cancellers).toEqual([]);
   });
+
+  // browser-e2e.yml also runs on workflow_dispatch. A dispatch has no PR
+  // number, so it keys on its SHA, and the cancel expression is false for it.
+  it.each(['browser-e2e.yml', 'harness.yml'])(
+    '%s uses the per-PR, PR-only-cancel form (#2024)',
+    (f) => {
+      const wf = workflows.find(([name]) => name === f)![1];
+      expect(concurrencyOf(wf)).toEqual({
+        group: PER_PR_GROUP,
+        'cancel-in-progress': CANCEL_ON_PR_ONLY,
+      });
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

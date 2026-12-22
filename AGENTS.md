@@ -1680,17 +1680,18 @@ bare remote, including a racing run.
 
 **A superseded PR push is cancelled, and npm installs are cached (#1979).**
 Every `pull_request` workflow declares a group keyed per PR. The eight that
-gained one in this change use
+gained one in this change, plus `harness.yml` and `browser-e2e.yml` (#2024), use
 `${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}`
 with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, so a push
-to `main` is never cancelled. `leak-gate.yml` keeps its non-cancelling group
-(#1582). `harness.yml` and `browser-e2e.yml` still cancel on `main` (#2024).
-Every job that runs `npm ci` either restores `cache: npm`, keyed on the
-lockfiles it installs, or is listed as deliberately uncached with its reason:
-`release.yml` `publish` (`id-token: write`, #1977), both `guardian.yml` jobs
-(`pull-requests: write`), and `site-deploy.yml` `build` (it builds what gets
-published). `ts/test/workflow-run-cost.test.ts` fails on a new `npm ci` job that
-is in neither list, and on a cached job that holds a write scope.
+to `main` or a dispatch keys on its SHA and is never cancelled.
+`workflow-run-cost.test.ts` fails if any PR workflow can cancel a push run.
+`leak-gate.yml` keeps its non-cancelling group (#1582). Every job that runs
+`npm ci` either restores `cache: npm`, keyed on the lockfiles it installs, or is
+listed as deliberately uncached with its reason: `release.yml` `publish`
+(`id-token: write`, #1977), both `guardian.yml` jobs (`pull-requests: write`),
+and `site-deploy.yml` `build` (it builds what gets published).
+`ts/test/workflow-run-cost.test.ts` fails on a new `npm ci` job that is in
+neither list, and on a cached job that holds a write scope.
 `ts/test/workflow-path-coverage.test.ts` (#1978) walks what `browser-e2e.yml`'s
 job reads, and fails when a file is outside its `paths:` globs.
 

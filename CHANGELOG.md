@@ -112,6 +112,14 @@ under the project's former name) are documented in the
   character in it reads as its code point. `--help` now lists exit codes 0, 1,
   2 and 3, matching SKILL.md.
 
+- **Close merges to `main` no longer cancel each other's post-merge runs
+  (#2024).** `harness.yml` and `browser-e2e.yml` grouped on `github.ref` with an
+  unconditional cancel, so a second merge cancelled the first merge's run and a
+  red on `main` could not be bisected to its merge. Both now use the per-PR
+  group from #1979: a PR push still cancels its superseded run, while a push to
+  `main` or a `workflow_dispatch` keys on its SHA and never cancels. The
+  required `harness` check keeps its name. `ts/test/workflow-run-cost.test.ts`
+  now fails if any PR workflow can cancel a push run.
 - **Overlay skill conflicts are found by the name the loader uses (#1973).**
   `overlay list --conflicts` and doctor's `engine:overlay-conflicts` keyed on
   the skill's directory, while the loader keys on `name:`, so two overlays
