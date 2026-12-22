@@ -242,6 +242,11 @@ read it before believing a zero.
 The summary line always carries the denominator and the skips. A finding count
 with no denominator is not a result.
 
+Test names, messages and suggestions quote the suite under review, so the text
+report prints each through the shared `plain` (ADR 0051, issue 1965): a test
+name cannot add a line, an escape sequence or a hidden character. `--json`
+carries the values unchanged.
+
 ## Rationalizations to reject
 
 | Rationalization                                          | Why it is wrong                                                                                                                                   |

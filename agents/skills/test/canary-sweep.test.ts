@@ -271,7 +271,8 @@ describe('WCAG mapping (D3) and fix snippets (D4)', () => {
     );
     expect(fix).toMatch(/no canary snippet/i);
     expect(fix).toContain('Use a thing');
-    expect(fix).toContain('https://example.invalid/x');
+    // In a code span (#1965): copyable verbatim, never a live link.
+    expect(fix).toContain('`https://example.invalid/x`');
   });
 });
 

@@ -13,6 +13,11 @@
 
 import fs from 'node:fs';
 
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
+
 /** Where canary-katana writes its ledger, relative to the working directory. */
 export const DEFAULT_LEDGER = '.canary/quarantine.json';
 
@@ -48,7 +53,7 @@ function parseRecord(line, lineNo) {
     record = JSON.parse(line);
   } catch (exc) {
     throw new Error(
-      `malformed history record at line ${lineNo}: ${exc.message}`,
+      `malformed history record at line ${lineNo}: ${jsonErrorReason(exc)}`,
     );
   }
   const problem = recordProblem(record);
@@ -81,7 +86,12 @@ function parseLedger(file) {
   try {
     doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (exc) {
-    throw new Error(`malformed quarantine ledger ${file}: ${exc.message}`);
+    // Either message quotes file bytes or a path; keep a fixed reason (#1965).
+    const why =
+      exc instanceof SyntaxError
+        ? jsonErrorReason(exc)
+        : systemErrorReason(exc);
+    throw new Error(`malformed quarantine ledger ${file}: ${why}`);
   }
   if (!isPlainObject(doc)) {
     throw new Error(`malformed quarantine ledger ${file}: not an object`);

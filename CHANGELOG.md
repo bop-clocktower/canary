@@ -98,6 +98,21 @@ under the project's former name) are documented in the
   on Node 22 quotes the bytes it failed on: they print a fixed reason, with at
   most a position or an errno code. Ordinary values render as before; an empty
   annotation `file=` is now left out, and `--json` is unchanged.
+- **Seven more skills print repository text inert (#1965, CWE-150).**
+  test-reporter, signal, sweep and question wrote test titles, ledger kinds,
+  branches, scanned-app DOM text, axe help and history rows into their
+  Markdown raw, so a title could add a heading, a live link or an `@` mention
+  to a PR comment. Those values now go through `md`, with locations, rules,
+  selectors and URLs in code spans and test-reporter's error text in a fence no
+  backtick run can close. cassandra, shadow and cry printed test names, case
+  labels, targets.json fields, probe errors and Playwright stderr to the
+  terminal raw; they now go through `plain` (`plainSpaced` where a stack
+  frame's indentation matters), and shadow shows a diff line's escapes and
+  hidden characters as code points with `visible`. The seven no longer echo a
+  JSON.parse or filesystem `err.message`, and shadow reports an unparseable
+  cases file instead of crashing on it. Ordinary values render as before,
+  except that Markdown punctuation such as `>` in a title is now escaped;
+  verdicts, exit codes and `--json` are unchanged.
 - **`canary batwoman` prints the merged PR's title inert (#1961).** The report's
   "Closed by" line printed the `gh` title raw, so a fork PR merged to `main`
   could put escape sequences, bidi overrides and zero-width characters into the

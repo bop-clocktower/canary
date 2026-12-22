@@ -32,6 +32,7 @@ import { gateLive } from './gate.mjs';
 import { planRun } from './manifest.mjs';
 import { amplitudeError, buildMatrix, matrixJson } from './matrix.mjs';
 import {
+  inertText,
   renderManifest,
   renderMatrix,
   renderRunAbstained,
@@ -97,7 +98,8 @@ function usageError(error, positionals) {
 }
 
 function fail(lines) {
-  for (const line of lines) console.error(formatUsageError(PROG, line));
+  for (const line of lines.map(inertText))
+    console.error(formatUsageError(PROG, line));
   return EXIT_USAGE;
 }
 
@@ -180,12 +182,11 @@ function matrixCommand(opts) {
 // --- run: the two-step gate of ADR 0046 ------------------------------------
 // Order is load-bearing: inputs (exit 2); the target gate (exit 4) before any
 // credential is read; the account env vars (exit 2); then the run dir. With
-// --confirm the manifest is REBUILT from the files, never read back from the
-// run dir; only a matching sha loads the executor, by a lazy import: SC6.
-// --resume rebuilds it the same way, from the parameters its run recorded.
+// --confirm or --resume the manifest is REBUILT from the files (and the run's
+// parameters), never read back; a matching sha alone lazy-loads the executor.
 
 function refused(reason) {
-  console.error(`${PROG}: refused: ${reason}`);
+  console.error(`${PROG}: refused: ${inertText(reason)}`);
   return EXIT_REFUSED;
 }
 
@@ -287,13 +288,12 @@ export function main(argv = [], deps = {}) {
   try {
     return COMMANDS[positionals[0]](opts, ctx, positionals.slice(1));
   } catch (exc) {
-    console.error(`${PROG}: ${exc.message}`);
+    console.error(`${PROG}: ${inertText(exc.message)}`);
     return 1;
   }
 }
 
-// `process.exitCode`, not `process.exit()`: a large `--json` payload must
-// drain before the process ends (#791).
+// process.exitCode, not process.exit(): a big --json must drain first (#791).
 if (isMain(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2));
 }

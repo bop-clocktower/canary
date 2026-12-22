@@ -10,6 +10,11 @@
 
 import fs from 'node:fs';
 
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
+
 import { row, samePath } from './signals.mjs';
 
 const SOURCE = 'detector findings';
@@ -26,7 +31,12 @@ export function loadFindings(file) {
   try {
     doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (exc) {
-    throw new Error(`malformed findings file ${file}: ${exc.message}`);
+    // Either message quotes file bytes or a path; keep a fixed reason (#1965).
+    const why =
+      exc instanceof SyntaxError
+        ? jsonErrorReason(exc)
+        : systemErrorReason(exc);
+    throw new Error(`malformed findings file ${file}: ${why}`);
   }
   if (!isPlainObject(doc) || !Array.isArray(doc.findings)) {
     throw new Error(`malformed findings file ${file}: no findings array`);

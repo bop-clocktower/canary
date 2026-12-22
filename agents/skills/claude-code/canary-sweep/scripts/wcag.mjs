@@ -7,6 +7,8 @@
 // snippet generated from the failing HTML. A generated snippet that is subtly
 // wrong is worse than no snippet, because it gets pasted.
 
+import { codeSpan, md } from '../../../lib/hardening/output.mjs';
+
 /** `wcag143` -> `1.4.3`; `wcag1410` -> `1.4.10`. */
 const CRITERION_RE = /^wcag(\d)(\d)(\d+)$/;
 
@@ -100,7 +102,8 @@ export function fixFor(rule, help, helpUrl) {
   // into the report as a fix.
   if (Object.hasOwn(SNIPPETS, rule)) return SNIPPETS[rule];
   return (
-    `No canary snippet for \`${rule}\` — axe says: ${help ?? 'no help text'}. ` +
-    `See ${helpUrl ?? 'the axe rule documentation'}.`
+    // rule, help and helpUrl come from the scanned app's axe run (#1965).
+    `No canary snippet for ${codeSpan(rule)} — axe says: ${md(help ?? 'no help text', 400)}. ` +
+    `See ${helpUrl ? codeSpan(helpUrl) : 'the axe rule documentation'}.`
   );
 }
