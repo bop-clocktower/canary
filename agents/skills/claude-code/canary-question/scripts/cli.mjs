@@ -33,6 +33,7 @@ import { loadFindings } from './findings.mjs';
 import { abstentionFor, assembleBrief } from './brief.mjs';
 import { renderJson, renderMarkdown } from './render.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { systemErrorReason } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-question:';
 
@@ -69,7 +70,7 @@ function writeArtifact(out, text) {
     fs.writeFileSync(out, text, 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write artifact: ${exc.message}`;
+    return `cannot write artifact: ${systemErrorReason(exc)}`;
   }
 }
 

@@ -1,4 +1,4 @@
-// hardening/output -- what a skill's printers import (#1965).
+// hardening/output -- the helpers a skill's printers import, for #1965.
 //
 // `plain` and `md` are text.mjs's, re-exported unchanged (ADR 0051); this
 // file adds `codeSpan`. A renderer imports them from here, in one edge,
@@ -20,7 +20,8 @@ import { MAX_TEXT, md, plain } from './text.mjs';
 
 export { md, plain };
 // errors.mjs's two reasons, for a printer whose module has no edge to spare.
-export { systemErrorReason } from './errors.mjs';
+export { jsonErrorReason, systemErrorReason } from './errors.mjs';
+export { visible } from './visible.mjs';
 
 /**
  * `value` as one inline code span no character inside can close early.
@@ -38,4 +39,26 @@ export function codeSpan(value, max = MAX_TEXT) {
   const pad = longest ? ' ' : '';
   const bar = '`'.repeat(longest + 1);
   return `${bar}${pad}${text}${pad}${bar}`;
+}
+
+/**
+ * One terminal or fenced line made inert by `plain`, chunk by chunk between
+ * runs of spaces, so the line's indentation and column alignment survive: a
+ * stack frame keeps its indent and an aligned report keeps its columns. Use
+ * it where `plain`'s whitespace collapse would change an ordinary line.
+ *
+ * Such a line is printed as a line of its own, so one that would open with
+ * `::` gets a space between the colons: on a CI log the runner would read it
+ * as a workflow command, whatever fence it sits in.
+ *
+ * @param {unknown} line
+ * @param {number} [max] code points kept per chunk
+ * @returns {string}
+ */
+export function plainSpaced(line, max = 4000) {
+  return String(line ?? '')
+    .split(/( +)/)
+    .map((part, i) => (i % 2 ? part : plain(part, max)))
+    .join('')
+    .replace(/^( *):(?=:)/, '$1: ');
 }

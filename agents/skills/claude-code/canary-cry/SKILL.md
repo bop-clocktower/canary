@@ -442,6 +442,10 @@ verdict; it ranks the ones the run recorded.
   error is the target's own output) and is rendered inert: backticks and line
   breaks become spaces and it is cut at 300 characters, so no value can close a
   code span, start a heading, or forge a `- replay:` line.
+- The terminal output is held to the same rule (ADR 0051, issue 1965): the
+  manifest, the run summary, refusals and errors print targets.json and
+  flows-file text, probe errors and Playwright's stderr through the shared
+  `plain`, so none can add a line, an escape sequence or a forged `::` command.
 
 ## Abuse patterns
 

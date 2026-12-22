@@ -88,7 +88,6 @@ Some skills have their own icon in [`characters/`](characters/).
 | `blackhawk.png`   | `canary-blackhawk`   |
 | `katana.png`      | `canary-katana`      |
 | `guardian.png`    | `canary-pr-guardian` |
-| `cassandra.png`   | `canary-cassandra`   |
 | `oracle.png`      | none yet             |
 | `huntress.png`    | none yet             |
 | `black-alice.png` | none yet             |

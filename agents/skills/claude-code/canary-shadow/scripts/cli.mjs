@@ -19,6 +19,12 @@ import {
   EXIT_USAGE,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import {
+  jsonErrorReason,
+  plain,
+  systemErrorReason,
+  visible,
+} from '../../../lib/hardening/output.mjs';
 
 const USAGE =
   'usage: canary-shadow [-h] --cases PATH [--verbose]\n' +
@@ -162,6 +168,58 @@ function unifiedDiff(a, b, max = 30) {
   return out.slice(0, max);
 }
 
+/**
+ * The cases file, or an Error naming why it is unreadable. Node 22's
+ * JSON.parse message quotes the bytes it failed on, ESC included, so the
+ * reason is a fixed one (#1965); an uncaught throw used to print it raw.
+ */
+function readCases(casesPath) {
+  try {
+    return JSON.parse(readFileSync(casesPath, 'utf-8'));
+  } catch (exc) {
+    const why =
+      exc instanceof SyntaxError
+        ? jsonErrorReason(exc)
+        : systemErrorReason(exc);
+    return new Error(`cannot read ${JSON.stringify(casesPath)}: ${why}`);
+  }
+}
+
+/**
+ * Run one case on both sides and say what to print. A label and an accept
+ * reason are the cases file's text and go through `plain`; a diff line is the
+ * subprocess's output, shown with `visible` so an escape or hidden character
+ * reads as its code point instead of acting, and the line itself is kept
+ * (#1965). A diff line never holds a newline: unifiedDiff splits on them.
+ */
+function compareCase(cfg, c, { masks, fired, accept }) {
+  const cwd = c.isolate ? mkdtempSync(join(tmpdir(), 'shadow-')) : cfg.cwd;
+  try {
+    const base = run(cfg.baseline, c.argv, cwd, cfg.env);
+    const cand = run(cfg.candidate, c.argv, cwd, cfg.env);
+    const bOut = normalize(base.stdout, masks, fired);
+    const cOut = normalize(cand.stdout, masks, fired);
+    const label = plain(c.label, 4000);
+    if (base.code === cand.code && bOut === cOut) {
+      return { kind: 'ok', lines: [`ok     ${label}  (exit ${base.code})\n`] };
+    }
+    if (accept[c.label]) {
+      const why = plain(accept[c.label], 4000);
+      return { kind: 'accept', lines: [`accept ${label}  — ${why}\n`] };
+    }
+    const lines = [
+      `DIVERGE ${label}  (exit base=${base.code} cand=${cand.code})\n`,
+    ];
+    if (base.code !== cand.code)
+      lines.push(`        exit differs: base=${base.code} cand=${cand.code}\n`);
+    for (const line of unifiedDiff(bOut, cOut))
+      lines.push(`        ${visible(line, { quote: false })}\n`);
+    return { kind: 'diverge', lines };
+  } finally {
+    if (c.isolate) rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
 export function main(argv = []) {
   const { opts, help, error } = parseArgs(argv);
 
@@ -174,10 +232,22 @@ export function main(argv = []) {
     return EXIT_USAGE;
   }
 
-  const { cases: casesPath, verbose } = opts;
-  const cfg = JSON.parse(readFileSync(casesPath, 'utf-8'));
-  const refused = refuseCases(cfg, casesPath);
-  if (refused !== null) return refused;
+  const cfg = loadCases(opts.cases);
+  return typeof cfg === 'number' ? cfg : runCases(cfg, opts.verbose);
+}
+
+/** The cases file, or the exit code of one that cannot produce a verdict. */
+function loadCases(casesPath) {
+  const cfg = readCases(casesPath);
+  if (cfg instanceof Error) {
+    console.error(`${CLI_SPEC.prog}: ${cfg.message}`);
+    return 1;
+  }
+  return refuseCases(cfg, casesPath) ?? cfg;
+}
+
+/** Compare every case, print the report, and return the exit code. */
+function runCases(cfg, verbose) {
   const masks = buildMasks(cfg.normalize);
   // Null-prototype: `accept` comes straight from JSON, so on a plain object a
   // case labelled `toString` resolved to Object.prototype.toString and was
@@ -186,46 +256,13 @@ export function main(argv = []) {
   // have landed (#479).
   const accept = Object.assign(Object.create(null), cfg.accept ?? {});
   const fired = new Set();
-
-  let ok = 0;
-  let accepted = 0;
-  let diverged = 0;
+  const tally = { ok: 0, accept: 0, diverge: 0 };
   for (const c of cfg.cases) {
-    let cwd = cfg.cwd;
-    let tmp;
-    if (c.isolate) {
-      tmp = mkdtempSync(join(tmpdir(), 'shadow-'));
-      cwd = tmp;
-    }
-    try {
-      const base = run(cfg.baseline, c.argv, cwd, cfg.env);
-      const cand = run(cfg.candidate, c.argv, cwd, cfg.env);
-      const bOut = normalize(base.stdout, masks, fired);
-      const cOut = normalize(cand.stdout, masks, fired);
-      const match = base.code === cand.code && bOut === cOut;
-      if (match) {
-        ok++;
-        if (verbose)
-          process.stdout.write(`ok     ${c.label}  (exit ${base.code})\n`);
-      } else if (accept[c.label]) {
-        accepted++;
-        process.stdout.write(`accept ${c.label}  — ${accept[c.label]}\n`);
-      } else {
-        diverged++;
-        process.stdout.write(
-          `DIVERGE ${c.label}  (exit base=${base.code} cand=${cand.code})\n`,
-        );
-        if (base.code !== cand.code)
-          process.stdout.write(
-            `        exit differs: base=${base.code} cand=${cand.code}\n`,
-          );
-        for (const line of unifiedDiff(bOut, cOut))
-          process.stdout.write('        ' + line + '\n');
-      }
-    } finally {
-      if (tmp) rmSync(tmp, { recursive: true, force: true });
-    }
+    const { kind, lines } = compareCase(cfg, c, { masks, fired, accept });
+    tally[kind]++;
+    if (kind !== 'ok' || verbose) process.stdout.write(lines.join(''));
   }
+  const { ok, accept: accepted, diverge: diverged } = tally;
   process.stdout.write(
     `\n=== ${ok} ok, ${accepted} accepted, ${diverged} DIVERGE ` +
       `(${cfg.cases.length} cases) — masks fired: ${[...fired].join(', ') || 'none'} ===\n`,

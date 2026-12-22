@@ -16,6 +16,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
+
 /** The four arrays axe fills; their combined length is the rule denominator. */
 const RESULT_ARRAYS = ['violations', 'passes', 'incomplete', 'inapplicable'];
 
@@ -78,7 +83,12 @@ export function ingest(target) {
     try {
       parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (exc) {
-      throw new Error(`cannot parse ${file}: ${exc.message}`);
+      // Node 22's message quotes the bytes it failed on (#1965).
+      const why =
+        exc instanceof SyntaxError
+          ? jsonErrorReason(exc)
+          : systemErrorReason(exc);
+      throw new Error(`cannot parse ${file}: ${why}`);
     }
     documents.push(...documentsIn(parsed).map(normalise));
   }
