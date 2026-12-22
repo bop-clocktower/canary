@@ -102,7 +102,7 @@ describe('pre-commit leak scan', () => {
 
     const { code, out } = runHook(dir);
 
-    expect(code).toBe(1);
+    expect(code, out).toBe(1);
     expect(out).toContain(`${FILE}:1`);
     expect(out).toContain('leak scan FAILED');
   });
@@ -114,7 +114,7 @@ describe('pre-commit leak scan', () => {
 
     const { code, out } = runHook(dir);
 
-    expect(code).toBe(0);
+    expect(code, out).toBe(0);
     expect(out).toContain('check_removed_symbols: clean');
   });
 
@@ -124,7 +124,10 @@ describe('pre-commit leak scan', () => {
     git(dir, 'add', FILE);
     writeFileSync(join(dir, FILE), 'name: acme\n');
 
-    expect(runHook(dir).code).toBe(1);
+    {
+      const r = runHook(dir);
+      expect(r.code, r.out).toBe(1);
+    }
   });
 
   it('does not fail a clean commit over an unstaged leak', () => {
@@ -133,7 +136,10 @@ describe('pre-commit leak scan', () => {
     git(dir, 'add', 'other.yml');
     writeFileSync(join(dir, FILE), `name: ${TERM}\n`);
 
-    expect(runHook(dir).code).toBe(0);
+    {
+      const r = runHook(dir);
+      expect(r.code, r.out).toBe(0);
+    }
   });
 
   it('says DEGRADED, not clean, when no denylist is available', () => {
@@ -143,7 +149,7 @@ describe('pre-commit leak scan', () => {
 
     const { code, out } = runHook(dir, null);
 
-    expect(code).toBe(0);
+    expect(code, out).toBe(0);
     expect(out).toContain('DEGRADED');
     expect(out).not.toContain('check_removed_symbols: clean');
   });
