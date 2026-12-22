@@ -112,6 +112,15 @@ under the project's former name) are documented in the
   `Timeout >5.0s`) still read `timeout`. canary-fail-fast's digest and
   canary-question's category signal share the rules and get the same fix.
 
+- **`canary scaling-curve` exits 2, not 1, on a points file it can't read
+  (#1944).** A malformed file, such as a bare JSON array `[]`, CSV with no
+  `size,value` header, invalid JSON, or a point that isn't an object, crashed
+  with a stack trace and exit 1, which is what a real finding looks like. A
+  missing or unreadable file did the same. Each now prints one line to stderr
+  and exits 2 (usage, ADR 0009). The line names the path as inert text and never
+  echoes the file's bytes (ADR 0051). `{"points": []}` and non-numeric points
+  still abstain with exit 3.
+
 - **A scanned file path can't forge a line of canary-savant or
   canary-blackhawk output (#2042).** The findings report put each path into
   the text before escaping it line by line, so a tracked file named
