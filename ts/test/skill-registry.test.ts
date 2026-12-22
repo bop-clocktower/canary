@@ -790,7 +790,7 @@ describe('overlay discovery', () => {
   it('overlay declaring `overrides:` replaces bundled and is flagged', () => {
     const home = mkTmp('h-');
     const cwd = mkTmp('cwd-');
-    const name = [...new SkillRegistry(home).bundledNames()][0]!;
+    const name = [...new SkillRegistry(home).bundledNames()!][0]!;
     const dir = writeOverlaySkill(home, 'ov', name);
     writeFileSync(
       join(dir, 'SKILL.md'),

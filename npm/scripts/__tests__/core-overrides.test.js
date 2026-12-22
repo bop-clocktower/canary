@@ -13,6 +13,9 @@ const {
   checkCoreOverrides,
 } = require('../../dist/core-skills.js');
 
+const UNAVAILABLE =
+  'bundled skill list unavailable, so the core-override check could not run';
+
 /** A real bundled `cli:` gate. */
 const CORE = 'canary-blackhawk';
 
@@ -60,6 +63,12 @@ describe('overlay lint: core overrides', () => {
   it('a declared core override is clean', () => {
     writeSkill(skillsOf(ov), CORE, [`overrides: ${CORE}`]);
     assert.deepEqual(errors(lintOverlay(ov)), []);
+  });
+
+  it('an unreadable bundled tier prints the diagnostic', () => {
+    writeSkill(skillsOf(ov), CORE);
+    const r = lintOverlay(ov, null);
+    assert.ok(r.findings.some((f) => f.message.includes(UNAVAILABLE)));
   });
 
   it('control: a skill with no bundled namesake is unaffected', () => {
@@ -134,9 +143,31 @@ describe('doctor: engine:core-overrides', () => {
     assert.match(r.label, /1 layered skill\(s\) in 3 folder\(s\)/);
   });
 
-  it('skips, never passes, when the bundled tier cannot be read', () => {
+  it('abstains (skip, denominator 0), never passes, when the bundled tier cannot be read', () => {
     writeSkill(skillsOf(cwd), CORE);
     const r = checkCoreOverrides({ homeDir: home, cwd, bundledNames: null });
     assert.equal(r.status, 'skip');
+    assert.match(r.label, /abstained/i);
+    assert.match(r.label, /0 compared/);
+    assert.match(r.label, new RegExp(UNAVAILABLE));
+  });
+
+  it('abstains for a bundled root that exists but holds zero skills', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'empty-bundled-'));
+    fs.mkdirSync(path.join(root, 'agents', 'skills', 'claude-code'), {
+      recursive: true,
+    });
+    try {
+      const bundled = bundledSkillNames([root]);
+      assert.equal(bundled, null);
+      const r = checkCoreOverrides({
+        homeDir: home,
+        cwd,
+        bundledNames: bundled,
+      });
+      assert.equal(r.status, 'skip');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

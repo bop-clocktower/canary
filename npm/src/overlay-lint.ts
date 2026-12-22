@@ -26,6 +26,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+  BUNDLED_UNAVAILABLE,
   bundledSkillNames,
   missingOverrideMessage,
   overrideDeclaration,
@@ -182,8 +183,7 @@ export function lintOverlay(
     findings.push({
       skill: '(overlay)',
       level: 'warning',
-      message:
-        'bundled skill list unavailable; the core-override check (overrides:) did not run',
+      message: BUNDLED_UNAVAILABLE,
     });
   }
   const skillsDir = path.join(overlayPath, '.canary', 'skills');

@@ -114,6 +114,13 @@ export function bundledSkillNames(
   return null;
 }
 
+/**
+ * The diagnostic for a missing or empty bundled tier; worded as in the engine
+ * (`ts/src/core/core-override.ts`) so every surface says the same thing.
+ */
+export const BUNDLED_UNAVAILABLE =
+  'bundled skill list unavailable, so the core-override check could not run';
+
 /** One layered skill that shares its name with a bundled skill. */
 export interface CoreOverride {
   name: string;
@@ -190,7 +197,10 @@ export function checkCoreOverrides(deps: CoreOverrideDeps): CheckResult {
     return {
       id,
       status: 'skip',
-      label: 'core overrides: bundled skill list unavailable, nothing compared',
+      label: `core overrides abstained: 0 compared; ${BUNDLED_UNAVAILABLE}`,
+      remedy:
+        'Reinstall canary, or run from a checkout: the bundled skills ' +
+        '(agents/skills/claude-code) are missing from this install.',
     };
   }
   const roots = layeredSkillRoots(deps.homeDir, deps.cwd);

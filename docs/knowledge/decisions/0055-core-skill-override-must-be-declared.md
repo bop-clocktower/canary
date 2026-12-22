@@ -55,6 +55,13 @@ CI has to pass it for the real gate.
    skill that `skills run` would refuse anyway, and it keeps shadowing core
    after the overlay is removed. Deploying it would plant a broken gate in the
    consumer's repo and wait for someone to notice.
+5. **No bundled tier, no verdict.** When the bundled tier is missing or holds
+   zero skills, the check compared nothing, and that is an abstention (ADR
+   0009), not "nothing shadows core". Every surface prints
+   `bundled skill list unavailable, so the core-override check could not run`.
+   `skills run` abstains with exit 3 on an executable layered skill and still
+   loads a prose one, `migrate` vendors nothing, and the doctor row is a `skip`
+   that names its 0 denominator.
 
 ## Consequences
 

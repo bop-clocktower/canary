@@ -16,6 +16,13 @@
  * SKILL.md cannot carry a stale permission along with it.
  */
 
+/**
+ * The diagnostic when the bundled tier is missing or holds zero skills. The
+ * policy then compared nothing: an abstention, never "nothing shadows core".
+ */
+export const BUNDLED_UNAVAILABLE =
+  'bundled skill list unavailable, so the core-override check could not run';
+
 /** The fields the policy reads; a structural slice of `SkillInfo`. */
 export interface LayeredSkill {
   name: string;
@@ -44,8 +51,14 @@ export function declaresOverride(skill: LayeredSkill): boolean {
  */
 export function coreOverrideRefusal(
   skill: LayeredSkill,
-  bundledNames: ReadonlySet<string>,
+  bundledNames: ReadonlySet<string> | null,
 ): string | null {
+  if (bundledNames === null) {
+    // Fail closed for callers that act on the answer (`migrate`).
+    return skill.source === 'bundled'
+      ? null
+      : `refusing ${skill.source} copy ${skill.path}: ${BUNDLED_UNAVAILABLE}`;
+  }
   if (!shadowsBundled(skill, bundledNames) || declaresOverride(skill)) {
     return null;
   }

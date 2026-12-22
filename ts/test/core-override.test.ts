@@ -46,6 +46,8 @@ type Tier = 'overlay' | 'global' | 'local';
 interface Scratch {
   home: string;
   repo: string;
+  /** Override the bundled tier's directory (default: the shipped one). */
+  agentsDir?: string;
 }
 
 /** A HOME and a consumer repo (its own git root, so discovery stops there). */
@@ -86,7 +88,7 @@ async function canary(s: Scratch, args: string[]) {
     cwd: s.repo,
     env: { CI: 'true' },
     deps: {
-      makeSkillRegistry: () => new SkillRegistry(s.home),
+      makeSkillRegistry: () => new SkillRegistry(s.home, s.agentsDir),
       runSubprocess: (cmd, a): SubprocessResult => {
         spawned.push([cmd, ...a]);
         return { status: 0, stdout: '0 findings', stderr: '' };
@@ -303,5 +305,88 @@ describe('migrate withholds the workflows of an undeclared core override', () =>
     );
     expect(results.map((r) => r.status)).toEqual(['installed']);
     expect(existsSync(workflowFile(s))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Bundled tier unreadable: the check abstains, never passes (review of #1972)
+// ---------------------------------------------------------------------------
+
+const UNAVAILABLE = 'bundled skill list unavailable';
+
+/** A bundled tier that is missing, or present with zero skills. */
+const BROKEN_TIERS: [string, (s: Scratch) => string][] = [
+  ['missing', (s) => join(s.home, 'no-such-agents-skills')],
+  [
+    'empty',
+    (s) => {
+      const d = join(s.home, 'empty-agents-skills', 'claude-code');
+      mkdirSync(d, { recursive: true });
+      return join(s.home, 'empty-agents-skills');
+    },
+  ],
+];
+
+describe.each(BROKEN_TIERS)('bundled tier %s', (_label, dirFor) => {
+  function broken(): Scratch {
+    const s = scratch();
+    return { ...s, agentsDir: dirFor(s) };
+  }
+
+  it('an executable layered skill is refused with exit 3 (abstained)', async () => {
+    const s = broken();
+    writeStub(skillsDirFor(s, 'local'), CORE);
+    const res = await runCore(s);
+    expect(res.code).toBe(3);
+    expect(res.spawned).toEqual([]);
+    expect(res.stderr).toContain('Abstained');
+    expect(res.stderr).toContain(UNAVAILABLE);
+  });
+
+  it('skills list prints the diagnostic', async () => {
+    const s = broken();
+    writeStub(skillsDirFor(s, 'local'), 'acme-gate');
+    const res = await canary(s, ['skills', 'list']);
+    expect(res.stderr).toContain(UNAVAILABLE);
+  });
+
+  it('migrate refuses to vendor, since nothing was compared', () => {
+    const s = broken();
+    const overlay = deployable(s);
+    const results = new HarnessMigrator(s.home, s.agentsDir).deploySkills(
+      ['api'],
+      overlay,
+      s.repo,
+      false,
+    );
+    expect(results.map((r) => r.status)).toEqual(['refused']);
+    expect(results[0]!.note).toContain(UNAVAILABLE);
+  });
+});
+
+describe('a prose layered skill loads when the bundled tier is unreadable', () => {
+  it('runs, with the diagnostic on stderr', async () => {
+    const s = { ...scratch() };
+    s.agentsDir = join(s.home, 'no-such-agents-skills');
+    const dir = join(skillsDirFor(s, 'local'), 'acme-prose');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'SKILL.md'),
+      '---\nname: acme-prose\ndescription: p\n---\n# Do the thing\n',
+    );
+    const res = await canary(s, ['skills', 'run', 'acme-prose']);
+    expect(res.code).toBe(0);
+    expect(res.stderr).toContain(UNAVAILABLE);
+  });
+});
+
+describe('control: the shipped bundled tier prints no diagnostic', () => {
+  it('skills list and a run stay quiet', async () => {
+    const s = scratch();
+    writeStub(skillsDirFor(s, 'local'), 'acme-gate');
+    expect((await canary(s, ['skills', 'list'])).stderr).not.toContain(
+      UNAVAILABLE,
+    );
+    expect((await runCore(s, 'acme-gate')).stderr).not.toContain(UNAVAILABLE);
   });
 });

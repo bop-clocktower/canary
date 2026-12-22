@@ -1683,8 +1683,14 @@ export interface CheckFreshnessOptions {
 export class HarnessMigrator {
   private readonly home: string;
 
-  /** `home` is a TS-only test seam (Python patches `Path.home()`). */
-  constructor(home?: string) {
+  /**
+   * `home` is a TS-only test seam (Python patches `Path.home()`), and so is
+   * `agentsSkillsDir`, the bundled tier the core-override check reads (#1972).
+   */
+  constructor(
+    home?: string,
+    private readonly agentsSkillsDir?: string,
+  ) {
     this.home = home ?? homedir();
   }
 
@@ -2042,7 +2048,10 @@ export class HarnessMigrator {
   ): SkillDeployResult[] {
     const results: SkillDeployResult[] = [];
     const skillsToDeploy = this.collectOverlaySkills(shapes, overlayPath);
-    const refuse = new SkillRegistry(this.home).coreOverrideRefuser();
+    const refuse = new SkillRegistry(
+      this.home,
+      this.agentsSkillsDir,
+    ).coreOverrideRefuser();
 
     const targetSkillsDir = join(targetRoot, '.canary', 'skills');
     const doc = readManifestDoc(targetSkillsDir);
@@ -2213,7 +2222,10 @@ export class HarnessMigrator {
     // source, so a repeat here is the SAME template declared under a second
     // shape: install it once and say nothing.
     const installed = new Set<string>();
-    const refuse = new SkillRegistry(this.home).coreOverrideRefuser();
+    const refuse = new SkillRegistry(
+      this.home,
+      this.agentsSkillsDir,
+    ).coreOverrideRefuser();
 
     for (const [info, skillDir] of skills) {
       // #1972: a skill `migrate` will not vendor does not get to vendor its
@@ -2411,7 +2423,10 @@ export class HarnessMigrator {
     const targetSkillsDir = join(projectRoot, '.canary', 'skills');
     const manifest = readManifestDoc(targetSkillsDir).skills;
 
-    const refuse = new SkillRegistry(this.home).coreOverrideRefuser();
+    const refuse = new SkillRegistry(
+      this.home,
+      this.agentsSkillsDir,
+    ).coreOverrideRefuser();
     const results: SkillFreshnessResult[] = [];
     for (const [info, skillDir] of skills) {
       const dirName = basename(skillDir);
