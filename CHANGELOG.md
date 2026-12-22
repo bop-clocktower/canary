@@ -25,6 +25,15 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary-katana` no longer writes raw control characters to stderr (#1848,
+  #1910).** A ledger that is not valid JSON made the error message quote the
+  file's own bytes, and an error thrown mid-run (such as a failed `--record`
+  write) named the path, so an ESC or OSC 8 sequence in either reached the
+  terminal unescaped (CWE-150). The default diff mode, which CI runs on every
+  PR, had the same hole in its ledger-write error, its `using <file>` note for a
+  found critical-areas map, and its diff-read error. Every one of these
+  messages, in `--check` and in diff mode, now shows each control character as a
+  visible escape, the same way katana already prints paths and titles on stdout.
 - **canary-hawk-dove flattens bidi controls in printed values (#1818).** A
   ledger value, gate field or file name holding U+061C, U+200E, U+200F,
   U+202A–U+202E or U+2066–U+2069 could visually reorder a Markdown row or
@@ -39,6 +48,13 @@ under the project's former name) are documented in the
   prints, including an echoed unknown command, now has control and line-breaking
   characters flattened to spaces and invisible or reordering characters dropped.
   The words of the message are kept.
+- **canary-katana no longer assumes `main` is the mainline (#1858).** Its diff
+  base now comes from `BASE_REF`, then `GITHUB_BASE_REF`, then the remote's
+  default branch (`origin/HEAD`), before the old built-in list. A repo that
+  integrates on `develop` gets the right base in PR CI with no setup, and
+  locally with `BASE_REF=develop`, instead of editing its vendored copy. A
+  `BASE_REF` that does not resolve is an error, not a silent fall-back to
+  `main`.
 
 ## [10.2.0] - 2026-12-21
 
