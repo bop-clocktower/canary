@@ -30,19 +30,30 @@ const rowsOf = (run: Run): ResultRow[] =>
       : [],
   );
 
+/**
+ * `record` keys rows from the git top-level; the tree is keyed from the
+ * root. `prefix` (the root under the top-level, `git rev-parse
+ * --show-prefix`, e.g. `apps/web/`) rebases them. A row outside the root
+ * joins nothing and is counted unjoinable, so a top-level `src/a.test.ts`
+ * never credits the root's own `src/a.test.ts`.
+ */
 export function readHistory(
   path: string,
   named: boolean,
+  prefix = '',
 ): { source: SourceRead; rows: ResultRow[] } {
   try {
-    const rows = new NdjsonHistoryStore(path).readAll().flatMap(rowsOf);
+    const all = new NdjsonHistoryStore(path).readAll().flatMap(rowsOf);
+    const rows = all
+      .filter((r) => r.file.startsWith(prefix))
+      .map((r) => ({ ...r, file: r.file.slice(prefix.length) }));
     const source: SourceRead = {
       path,
       kind: 'history',
       named,
-      rows: rows.length,
-      unjoinable: 0,
-      undated: undatedOf(rows),
+      rows: all.length,
+      unjoinable: all.length - rows.length,
+      undated: undatedOf(all),
       error: null,
     };
     return { source, rows };

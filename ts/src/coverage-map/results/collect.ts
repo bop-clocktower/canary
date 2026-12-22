@@ -24,8 +24,11 @@ interface CollectOptions {
   root: string;
   /** Report files, absolute. */
   results: readonly string[];
-  /** The store to read, absolute, and whether --history named it. */
-  history: { path: string; named: boolean };
+  /**
+   * The store to read, absolute, whether --history named it, and the root
+   * under the git top-level its rows are keyed from (`apps/web/`, or '').
+   */
+  history: { path: string; named: boolean; prefix: string };
   /** Results already read from the `--runs` files. */
   runs: Parameters<typeof fromRunResults>[0];
 }
@@ -63,7 +66,7 @@ function reportAt(path: string, root: string): Read {
 }
 
 function historyAt(h: CollectOptions['history']): Read | null {
-  if (existsSync(h.path)) return readHistory(h.path, h.named);
+  if (existsSync(h.path)) return readHistory(h.path, h.named, h.prefix);
   if (!h.named) return null;
   return {
     source: failedSource(h.path, 'history', true, 'not found'),

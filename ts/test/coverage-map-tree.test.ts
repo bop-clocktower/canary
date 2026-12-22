@@ -8,6 +8,7 @@ import {
   headCommit,
   isDirectory,
   listTreeFiles,
+  rootPrefix,
 } from '../src/coverage-map/inputs/tree.js';
 
 let dir = '';
@@ -175,6 +176,19 @@ describe('headCommit', () => {
     );
     expect(headCommit('.', () => ({ status: 128, stdout: '' }))).toBeNull();
     expect(headCommit('.', () => ({ status: 0, stdout: 'HEAD\n' }))).toBeNull();
+  });
+});
+
+describe('rootPrefix', () => {
+  it('reads the root under the git top-level, or "" when git fails', () => {
+    const asked: string[][] = [];
+    const git = (args: string[]) => {
+      asked.push(args);
+      return { status: 0, stdout: 'apps/web/\n' };
+    };
+    expect(rootPrefix('.', git)).toBe('apps/web/');
+    expect(asked).toEqual([['rev-parse', '--show-prefix']]);
+    expect(rootPrefix('.', () => ({ status: 128, stdout: 'x' }))).toBe('');
   });
 });
 

@@ -187,6 +187,16 @@ export function headCommit(
   return res.status === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
 }
 
+/**
+ * The root under the git top-level (`apps/web/`, or '' at the top-level),
+ * which history keys start with. Outside git there is no top-level to
+ * rebase from, so '' reads history keys as root-relative.
+ */
+export function rootPrefix(root: string, run: GitRunner = gitRunner): string {
+  const res = run(['rev-parse', '--show-prefix'], root);
+  return res.status === 0 ? res.stdout.trim() : '';
+}
+
 /** True only for an existing directory (not a file, not a missing path). */
 export const isDirectory = (path: string): boolean =>
   statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;

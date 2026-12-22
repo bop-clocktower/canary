@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { MissingRootError, buildFromRoot } from '../src/coverage-map/build.js';
 import type { CoverageMap } from '../src/coverage-map/map.js';
 import { checkedOf } from '../src/coverage-map/report/denominator.js';
+import { DEFAULT_HISTORY } from '../src/coverage-map/results/collect.js';
+import { NdjsonHistoryStore } from '../src/history/ndjson-store.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -323,6 +325,55 @@ describe('buildFromRoot on a git checkout', () => {
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('rebases history rows from the git top-level to --root; rows outside it join nothing', () => {
+    const repo = trackedRepo({
+      'apps/web/next.config.js': 'module.exports = {};',
+      'apps/web/src/a.test.ts':
+        "import { it } from 'vitest';\nit('a', () => {});",
+      'apps/web/.canary/coverage.json': JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        journeys: [{ id: 'points', name: 'Points', deployables: ['.'] }],
+      }),
+    });
+    const root = join(repo, 'apps', 'web');
+    const ids = { run_id: 'r1', suite: 'unit', repo: 'acme/app' };
+    const row = (test_file: string, status: string) => ({
+      ...ids,
+      test_name: test_file,
+      test_file,
+      status,
+    });
+    new NdjsonHistoryStore(join(root, DEFAULT_HISTORY)).pushRun(
+      {
+        ...ids,
+        branch: 'main',
+        commit_sha: 'abc1234',
+        timestamp: '2026-12-20T08:00:00+00:00',
+        total: 2,
+        passed: 1,
+        failed: 1,
+        flaky: 0,
+        skipped: 0,
+      },
+      // The store keys from the top-level: the first row is this root's
+      // src/a.test.ts; the second is a different, top-level src/a.test.ts.
+      [row('apps/web/src/a.test.ts', 'passed'), row('src/a.test.ts', 'failed')],
+    );
+    try {
+      const r = buildFromRoot(root, { nowMs: Date.parse('2026-12-22') });
+      if (r.map === null) throw new Error(r.errors.join('\n'));
+      expect(r.map.grading.results.rows).toBe(1);
+      expect(r.map.grading.results.sources[0]?.unjoinable).toBe(1);
+      expect(r.map.journeys[0]?.graded.unit).toMatchObject({
+        state: 'covered',
+        fresh: 1,
+        failing: 0,
+      });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
     }
   });
 

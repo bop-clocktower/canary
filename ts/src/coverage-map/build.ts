@@ -39,6 +39,7 @@ import {
   headCommit,
   isDirectory,
   listTreeFiles,
+  rootPrefix,
   type GitRunner,
 } from './inputs/tree.js';
 import { waiverErrors, windows } from './inputs/waivers.js';
@@ -204,6 +205,7 @@ function gradeInputs({ root, opts, i, m, tests, runs }: GradeSource) {
       history: {
         path: resolve(root, history),
         named: opts.history !== undefined,
+        prefix: rootPrefix(root, opts.git),
       },
       runs: i.runs.results,
     }),

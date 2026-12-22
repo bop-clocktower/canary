@@ -212,6 +212,35 @@ describe('readHistory', () => {
     expect(h.rows[0]?.at).toMatch(/^2026-12-19T08:00:00/);
   });
 
+  it('rebases rows from the git top-level to the root, counting the rest unjoinable', () => {
+    const path = join(dir, 'history-v2.jsonl');
+    const ids = { run_id: 'r1', suite: 'unit', repo: 'acme/app' };
+    const run = {
+      ...ids,
+      branch: 'main',
+      commit_sha: 'abc1234',
+      timestamp: '2026-12-19T08:00:00+00:00',
+      total: 2,
+      passed: 2,
+      failed: 0,
+      flaky: 0,
+      skipped: 0,
+    };
+    const files = ['apps/web/src/a.test.ts', 'src/a.test.ts'];
+    new NdjsonHistoryStore(path).pushRun(
+      run,
+      files.map((f) => ({
+        ...ids,
+        test_name: f,
+        test_file: f,
+        status: 'passed',
+      })),
+    );
+    const h = readHistory(path, true, 'apps/web/');
+    expect(h.rows.map((r) => r.file)).toEqual(['src/a.test.ts']);
+    expect([h.source.rows, h.source.unjoinable]).toEqual([2, 1]);
+  });
+
   it('keeps a store it cannot read, with the reason, and no rows', () => {
     const h = readHistory(write('history-v2.jsonl', '{not json}\n'), false);
     expect(h.rows).toEqual([]);
@@ -236,7 +265,7 @@ describe('collectResults', () => {
     const r = collectResults({
       root: dir,
       results: [report],
-      history: { path: join(dir, DEFAULT_HISTORY), named: false },
+      history: { path: join(dir, DEFAULT_HISTORY), named: false, prefix: '' },
       runs,
     });
     expect(r.fromRuns).toBe(1);
@@ -258,7 +287,7 @@ describe('collectResults', () => {
     const r = collectResults({
       root: dir,
       results: [missing],
-      history: { path: store, named: true },
+      history: { path: store, named: true, prefix: '' },
       runs: [],
     });
     expect(r.sources).toEqual([
@@ -289,7 +318,7 @@ describe('collectResults', () => {
     const r = collectResults({
       root: dir,
       results: [],
-      history: { path: join(dir, DEFAULT_HISTORY), named: false },
+      history: { path: join(dir, DEFAULT_HISTORY), named: false, prefix: '' },
       runs: [],
     });
     expect(r.defaultHistory).toBe('read');
