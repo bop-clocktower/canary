@@ -44,7 +44,7 @@ Rules:
   job turns that into a PR-time failure. Preview locally with:
 
   ```bash
-  npx --yes @mermaid-js/mermaid-cli@11 -i docs/wiki/<Page>.md -o /tmp/out.md
+  npx --yes @mermaid-js/mermaid-cli@11.17.1 -i docs/wiki/<Page>.md -o /tmp/out.md
   ```
 
 Beware the failure mode this repo has already hit: a doc sweep once refreshed
@@ -405,6 +405,18 @@ via slash commands.
     `canary ci-ready --json` report, and writes one `canary.site/1` `site.json`,
     validated before it is written (an invalid feed is never written). Absent
     inputs become `not-assessed` assessments; zero runs abstains.
+  - `agents/skills/lib/hardening/` (#1906, ADR 0051): the one place skill output
+    is made safe. `plain` (terminal, logs, JSON for people), `md` (Markdown),
+    `visible` (operator diagnostics), the `within` containment predicate with
+    `symlinkOnPath`, and content-free parse/read error reasons. Import it; never
+    copy an escaper. `agents/skills/test/fixtures/hardening-corpus.json` holds
+    every class it must neutralise, and `ts/test` runs the same corpus against
+    the `ts/src` helpers. Its `ts/src` twin is `ts/src/core/hardening/` (#1966):
+    the same `plain`/`md`/`visible`, byte-for-byte by the corpus, so change both
+    together. `canary` human output wraps each repository value in `text`,
+    `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
+    whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw
+    `deps.out`/`deps.err` interpolation and on a stale allowlist count.
   - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
     custom elements (needs attention, summary, feature matrix, tag groups,
     pipeline health, pass rate, failures by area, pillars, flaky, register,
@@ -622,6 +634,18 @@ that is when the shim shipped; the action has done nothing useful since v3.0. Do
 not add steps to it. Use the Claude Code plugin (`/canary-write-test`) instead;
 generation runs in the developer's own authenticated session with no API key
 required.
+
+**Workflow commands (`::error`, `::warning`, `::group`, …) are never built by
+hand (#1958).** A newline followed by `::` in any repository text they carry
+starts a new command, so a file name can forge an annotation. In `scripts/`,
+call `annotation(cmd, props, message)` from `scripts/lib/workflow-command.mjs`,
+and pass log text through its `plain`. In a workflow `run:` block, call the same
+file as a CLI (`node scripts/lib/workflow-command.mjs error file=$f -- msg`). A
+job that must not run repo code escapes in shell, as
+`refresh-arch-baseline.yml`'s `wc_data` and `code_span` do. The guard test
+`ts/test/workflow-command-guard.test.ts` fails on a raw sink. A workflow
+variable may appear raw in a `::cmd` line only if it is listed there with the
+reason it cannot carry author text.
 
 ### Mutation testing (advisory, #486)
 

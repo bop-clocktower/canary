@@ -6,12 +6,14 @@
  * write failure degrades: the charter is advisory, so a missing comment
  * must never turn into an exit 1.
  */
+import { plain } from '../core/hardening/index.js';
 import { prContextFromEnv } from '../guardian/cli.js';
 import {
   type GitHubClient,
   type GuardianIdentity,
   GitHubPermissionError,
   RestGitHubClient,
+  degradationAnnotation,
   upsertStickyComment,
 } from '../guardian/pr-comment.js';
 
@@ -89,6 +91,15 @@ export async function postCharter(
         : couldNotPost((e as Error).message);
     return { kind: 'degraded', notice };
   }
+}
+
+/**
+ * The `::warning::` line for a notice (#1964): one `plain` line, then
+ * workflow-command data, so a reason that quotes an error message (a URL, a
+ * GitHub response) cannot end the command or start another.
+ */
+export function warningLine(notice: string): string {
+  return degradationAnnotation(plain(notice, Number.POSITIVE_INFINITY));
 }
 
 function couldNotPost(why: string): string {

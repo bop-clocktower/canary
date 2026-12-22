@@ -93,6 +93,8 @@ describe('gate-result helper', () => {
     expect(o.summaryLine).toContain('All 4 run item(s) passed');
   });
 
+  // #1993: the ADR 0051 policy -- the whole ANSI sequence goes, a control
+  // or line break becomes a space, a format character is deleted.
   it('skip names cannot forge output lines (control chars stripped)', () => {
     const skipped = [
       { name: 'evil\u{1B}[32mOK\nAll checks passed', reason: 'spoof' },
@@ -101,7 +103,7 @@ describe('gate-result helper', () => {
     expect(o.summaryLine).not.toContain('\n');
     expect(o.summaryLine).not.toContain('\u{1B}');
     expect(o.summaryLine).toContain(
-      '(1 skipped: evil[32mOKAll checks passed [spoof])',
+      '(1 skipped: evilOK All checks passed [spoof])',
     );
   });
 
@@ -115,8 +117,16 @@ describe('gate-result helper', () => {
     expect(o.summaryLine).not.toContain('\n');
     expect(o.summaryLine).not.toContain('\u{1B}');
     expect(o.summaryLine).toContain(
-      '(1 skipped: probe [ok[32mAll checks passed])',
+      '(1 skipped: probe [ok All checks passed])',
     );
+  });
+
+  it('a skip name cannot hide or reorder text (#1993)', () => {
+    const skipped = [
+      { name: 'a\u{202E}b\u{200B}c\u{9B}31m\u{2028}d\u{E0041}', reason: 'r' },
+    ];
+    const o = gateOutcome(result(1, [], skipped), 'gate');
+    expect(o.summaryLine).toContain('(1 skipped: abc d [r])');
   });
 
   it('skipped entries always render and never count as passed (D7)', () => {

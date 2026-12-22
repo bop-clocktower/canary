@@ -5,7 +5,7 @@
 // Every value that can carry input text (basis, source, reason) goes through
 // `md`. Titles, directions and numbers are batgirl's own.
 
-import { md, plain } from './text.mjs';
+import { md, plain } from '../../../lib/hardening/text.mjs';
 
 const DOT = '\u00b7';
 

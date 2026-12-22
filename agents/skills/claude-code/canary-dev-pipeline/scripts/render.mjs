@@ -1,12 +1,13 @@
 // render -- assemble the brief and print it as Markdown or JSON (#666).
 //
-// Every dynamic value goes through escape.mjs: `md` for Markdown, `cleanDeep`
+// Every dynamic value goes through lib/hardening `md` for Markdown, `cleanDeep`
 // for JSON. The brief never carries a verdict or a pass line. On abstention it
 // carries the family's ABSTAINED_LINE (mirrors gateOutcome in
 // ts/src/core/gate-result.ts; U+26A0 and U+2014 written as escapes so this
 // source stays ASCII).
 
-import { cleanDeep, md } from './escape.mjs';
+import { md } from '../../../lib/hardening/text.mjs';
+import { cleanDeep } from './escape.mjs';
 
 const SCHEMA_VERSION = 1;
 

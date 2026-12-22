@@ -18,6 +18,7 @@
  * the difference between a verdict and a status code.
  */
 
+import { plain } from '../../core/hardening/index.js';
 import type { ResolvedPersona } from '../../core/persona.js';
 import {
   EXERCISE_STATUSES,
@@ -94,25 +95,41 @@ function labelled(label: string, value: string): string[] {
  * abbreviated non-hash would be a lie about what it is.
  */
 function abbreviate(sha: string): string {
-  return /^[0-9a-f]{40}$/i.test(sha) ? sha.slice(0, 7) : sha;
+  return /^[0-9a-f]{40}$/i.test(sha) ? sha.slice(0, 7) : inert(sha);
+}
+
+/**
+ * One header value canary did not write, made inert (#1961): the ADR 0051
+ * `plain` policy, so no escape sequence, control, bidi or zero-width character
+ * reaches the terminal or a CI log. `batwoman.yml` runs on push to `main`, and
+ * the merge subject is a fork PR's title -- attacker text in a trusted run.
+ *
+ * Applied here, before `labelled`, so `wrap` measures what is printed. The
+ * clamp is a terminal line's, not `plain`'s default 200: an ordinary long PR
+ * title or a persona reason naming every candidate must print whole.
+ */
+function inert(value: string): string {
+  return plain(value, 1000);
 }
 
 function headerLines(options: RenderOptions): string[] {
   const { header, repo, persona } = options;
   return [
-    `canary batwoman — ${repo}#${header.issue}`,
+    `canary batwoman — ${inert(repo)}#${header.issue}`,
     '',
     ...labelled(
       'Closed by',
-      `${abbreviate(header.mergeSha)}  ${header.mergeSubject}`,
+      `${abbreviate(header.mergeSha)}  ${inert(header.mergeSubject)}`,
     ),
     ...labelled('Merged', stamp(header.mergedAt)),
     // Printed so a reader who got terse output when they wanted guided output
-    // can tell a short report from a truncated one (spec criterion 9).
+    // can tell a short report from a truncated one (spec criterion 9). The
+    // registry and an explicit register can come from user config, so the
+    // persona's own text is neutralised too; `source` is a literal union.
     ...labelled(
       'Register',
-      `${persona.persona.id} (${persona.persona.label}) — ` +
-        `${persona.source}: ${persona.reason}`,
+      `${inert(persona.persona.id)} (${inert(persona.persona.label)}) — ` +
+        `${persona.source}: ${inert(persona.reason)}`,
     ),
     '',
   ];

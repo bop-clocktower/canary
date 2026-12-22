@@ -32,6 +32,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { visible } from './hardening/visible.mjs';
 import {
   buildBaseline,
   compareBaseline,
@@ -269,7 +270,19 @@ export function skillBaseline(tool, opts, result) {
   });
 }
 
-/** `text` with the baseline report appended, when there is one. */
+/**
+ * `text` with the baseline report appended, when there is one, made inert for
+ * a terminal or CI log (#1959, CWE-150). Every skill text report passes
+ * through here, and it echoes source lines and file paths a pull request
+ * controls, so each line is `visible()`: an ESC, bidi or zero-width character
+ * is shown as `\x1b` / `\u{202e}`, not dropped, so the reader still sees the
+ * bytes the scanner flagged. Only the rendering changes; findings, `--json`
+ * and baseline identity keep the snippet as scanned.
+ */
 export function withBaselineText(text, r) {
-  return r ? `${text}\n\n${renderBaselineText(r)}` : text;
+  const full = r ? `${text}\n\n${renderBaselineText(r)}` : text;
+  return full
+    .split('\n')
+    .map((line) => visible(line, { quote: false }))
+    .join('\n');
 }

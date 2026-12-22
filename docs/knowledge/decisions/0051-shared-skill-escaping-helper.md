@@ -262,3 +262,34 @@ override.
       implementer — by: with the first migration.
 - [ ] Update AGENTS.md to name the lib module as the place skill output is made
       safe — owner: follow-up implementer — by: with the module PR.
+
+## Implemented
+
+Implemented in [#1906](https://github.com/bop-clocktower/canary/issues/1906).
+The module is
+[`agents/skills/lib/hardening/`](../../../agents/skills/lib/hardening/)
+(`text.mjs`, `visible.mjs`, `paths.mjs`, `errors.mjs`). It adopts the character
+policy of the output-sink audit
+([`docs/changes/audit-output-sinks/report.md`](../../changes/audit-output-sinks/report.md),
+"Recommended character policy"). The corpus is
+[`agents/skills/test/fixtures/hardening-corpus.json`](../../../agents/skills/test/fixtures/hardening-corpus.json).
+`agents/skills/test/hardening-corpus.test.ts` runs it against the module, and
+`ts/test/hardening-corpus.test.ts` runs it against the `ts/src` helpers, with
+each known gap marked as an expected failure.
+
+[#1966](https://github.com/bop-clocktower/canary/issues/1966) (phase 1) added
+the `ts/src` port, `ts/src/core/hardening/`. It departs from decision 3 on
+purpose: the CLI needed the exact policy, so the port is a copy held to the
+skill module's exact bytes by the same corpus, not only to its properties, and
+the two must change together. `evidence/render.ts` and `gate-result.ts`
+`skippedSuffix` now use the policy too (#1993).
+
+[#2005](https://github.com/bop-clocktower/canary/issues/2005) strips an nF ESC
+sequence (ESC, intermediates 0x20-0x2F, final byte) whole in every twin and in
+`runnerOutput`, with six corpus rows.
+
+[#2011](https://github.com/bop-clocktower/canary/issues/2011) cuts an
+unterminated OSC (no BEL or ST) at a line end (LF or CR) in every twin, as
+`runnerOutput` already did, so it can no longer hide the lines after it; text on
+its own line still goes with it. Six corpus rows pin the unterminated OSC, a
+trailing lone ESC and a trailing `ESC (`.

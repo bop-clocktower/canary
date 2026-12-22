@@ -10,8 +10,9 @@
  * — "nothing covers it" and "nothing measured it" are different sentences.
  */
 
+import { mdCode, mdProse } from '../guardian/mutation-text.js';
 import type { BriefingFacts, BriefingUnit } from './facts.js';
-import { droppedLines, judgmentLines } from './judgment-sections.js';
+import { droppedLines, judgmentLines, mdText } from './judgment-sections.js';
 import type { JudgmentResult } from './judgment.js';
 
 /** The charter's own heading — deliberately carries its own disclaimer. */
@@ -24,13 +25,13 @@ const ADVISORY_LINE =
 /** What a unit's coverage cell says, in the charter's own vocabulary. */
 function coverageCell(unit: BriefingUnit): string {
   if (unit.coverage === 'unknown') return 'coverage unknown';
-  return unit.execution_evidence ?? 'coverage unknown';
+  return mdText(unit.execution_evidence ?? 'coverage unknown');
 }
 
 function importsCell(unit: BriefingUnit): string {
   if (unit.imported_by === null) return 'inventory unavailable';
   if (unit.imported_by.length === 0) return 'none found';
-  return unit.imported_by.map((p) => `\`${p}\``).join(', ');
+  return unit.imported_by.map(mdCode).join(', ');
 }
 
 function rangesText(unit: BriefingUnit): string {
@@ -50,7 +51,7 @@ function headerLines(facts: BriefingFacts): string[] {
     '',
     ADVISORY_LINE,
     '',
-    facts.provenance,
+    mdProse(facts.provenance),
     '',
     `Coverage: ${facts.coverage.status} \u{b7} Inventory: ${facts.inventory} ` +
       `\u{b7} Risk ranking: ${ranking}`,
@@ -60,7 +61,7 @@ function headerLines(facts: BriefingFacts): string[] {
 /** Section 5: one row per unit, execution and static imports kept apart. */
 function existingTestLines(facts: BriefingFacts): string[] {
   const rows = facts.units.map(
-    (u) => `| \`${u.path}\` | ${coverageCell(u)} | ${importsCell(u)} |`,
+    (u) => `| ${mdCode(u.path)} | ${coverageCell(u)} | ${importsCell(u)} |`,
   );
   return [
     '### Existing tests',
@@ -99,12 +100,12 @@ function nothingCoversLines(facts: BriefingFacts): string[] {
         : rangesText(unit);
     const noun = unit.uncovered_lines.length === 1 ? 'line' : 'lines';
     lines.push(
-      `- \`${unit.path}\` ${noun} ${lineList} \u{2014} measured, not executed`,
+      `- ${mdCode(unit.path)} ${noun} ${lineList} \u{2014} measured, not executed`,
     );
   }
   for (const unit of unknown) {
     lines.push(
-      `- \`${unit.path}\` lines ${rangesText(unit)} \u{2014} coverage unknown; ` +
+      `- ${mdCode(unit.path)} lines ${rangesText(unit)} \u{2014} coverage unknown; ` +
         'nothing measured these lines, so this is not a claim about them',
     );
   }
@@ -121,7 +122,7 @@ function outOfCharterLines(
     lines.push('Nothing the diff touched was filtered out.', '');
   } else {
     for (const skip of facts.skipped) {
-      lines.push(`- \`${skip.path}\` \u{2014} ${skip.reason}`);
+      lines.push(`- ${mdCode(skip.path)} \u{2014} ${mdProse(skip.reason)}`);
     }
   }
   if (facts.inventory === 'unavailable') {

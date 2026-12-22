@@ -62,7 +62,9 @@ jobs:
       # SILENTLY -- it ships and simply shows as a code block or an error box to
       # readers. Rendering every chart here turns that into a hard failure at PR
       # time. Output goes to a temp dir and is discarded; only the exit code
-      # matters.
+      # matters. mermaid-cli is an exact version (#1977), as markdownlint is
+      # (#1750): this is a required check, and a floating major could change
+      # what renders with no change in this repo.
       - name: Render every Mermaid chart in docs/wiki
         run: |
           set -uo pipefail
@@ -78,17 +80,21 @@ jobs:
           PUPPETEER
           status=0
           found=0
-          # NUL-delimited so a filename with spaces cannot split the loop. Paths
-          # come from the checkout, never from event payload, so there is no
-          # untrusted interpolation here.
+          # NUL-delimited so a filename with spaces cannot split the loop. The
+          # paths come from the checkout, not the event payload, but on a fork
+          # PR the wiki file NAMES are the author's content: a `,line=`, a `::`
+          # or a newline in one would inject annotation properties or a whole
+          # forged command (#1958). So every workflow command naming "$f" is
+          # built by scripts/lib/workflow-command.mjs, which escapes it.
+          wfcmd() { node scripts/lib/workflow-command.mjs "$@"; }
           while IFS= read -r -d '' f; do
             grep -q '^```mermaid' "$f" || continue
             found=1
-            echo "::group::$f"
-            if ! npx --yes @mermaid-js/mermaid-cli@11 \
+            wfcmd group -- "$f"
+            if ! npx --yes @mermaid-js/mermaid-cli@11.17.1 \
                   -p "$RUNNER_TEMP/puppeteer.json" \
                   -i "$f" -o "$RUNNER_TEMP/mermaid/$(basename "$f")"; then
-              echo "::error file=$f::Mermaid chart failed to render"
+              wfcmd error "file=$f" -- "Mermaid chart failed to render"
               status=1
             fi
             echo "::endgroup::"

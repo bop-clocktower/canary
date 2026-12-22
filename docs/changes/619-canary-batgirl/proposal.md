@@ -192,7 +192,7 @@ never a string from an input.
 | [scorecard.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/scorecard.mjs)   | assembles the report                                         |
 | [render.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/render.mjs)         | Markdown and JSON rendering                                  |
 | [output.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/output.mjs)         | produce the printed text, write `--out`                      |
-| [text.mjs](../../../agents/skills/claude-code/canary-batgirl/scripts/text.mjs)             | the one escaping helper (D10)                                |
+| [lib/hardening/text.mjs](../../../agents/skills/lib/hardening/text.mjs)                    | the one escaping helper (D10); shared since #1906 (ADR 0051) |
 
 ## Integration points
 

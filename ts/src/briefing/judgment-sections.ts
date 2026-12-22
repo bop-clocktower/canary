@@ -1,15 +1,29 @@
-/** Markdown for charter sections 2-4 and the dropped-judgment lines (#593). */
+/**
+ * Markdown for charter sections 2-4 and the dropped-judgment lines (#593).
+ *
+ * Judged text comes from a skill that reads PR content, so a PR can steer
+ * it: every text is `md` and every cite a fence-safe code span (#1964).
+ */
+import { md } from '../core/hardening/index.js';
+import { mdCode } from '../guardian/mutation-text.js';
 import {
   EDGE_CASE_CATEGORIES,
   type DroppedItem,
   type JudgmentResult,
 } from './judgment.js';
 
+/** Judged or PR-sourced text as inert Markdown, kept whole (#1964). */
+export const mdText = (text: string): string =>
+  md(text, Number.POSITIVE_INFINITY);
+
 function verifyLines(r: JudgmentResult): string[] {
   const lines = ['### Verify by hand', ''];
   if (r.verify.length === 0)
     return [...lines, 'No verify item cited a changed line.'];
-  return [...lines, ...r.verify.map((v) => `- [ ] ${v.text} (\`${v.cite}\`)`)];
+  return [
+    ...lines,
+    ...r.verify.map((v) => `- [ ] ${mdText(v.text)} (${mdCode(v.cite)})`),
+  ];
 }
 
 /** One `####` group per category that kept an item, in the skill's order. */
@@ -23,7 +37,7 @@ function edgeCaseLines(r: JudgmentResult): string[] {
     lines.push(
       `#### ${category}`,
       '',
-      ...items.map((e) => `- ${e.text} (\`${e.cite}\`)`),
+      ...items.map((e) => `- ${mdText(e.text)} (${mdCode(e.cite)})`),
       '',
     );
   }
@@ -32,7 +46,8 @@ function edgeCaseLines(r: JudgmentResult): string[] {
 
 /** Sections 2, 3 and 4, in charter order. */
 export function judgmentLines(r: JudgmentResult): string[] {
-  const mission = r.mission === '' ? [] : [`**Mission:** ${r.mission}`, ''];
+  const mission =
+    r.mission === '' ? [] : [`**Mission:** ${mdText(r.mission)}`, ''];
   return [...mission, ...verifyLines(r), '', ...edgeCaseLines(r)];
 }
 
@@ -40,6 +55,6 @@ export function judgmentLines(r: JudgmentResult): string[] {
 export function droppedLines(dropped: DroppedItem[]): string[] {
   return dropped.map((d) => {
     const kind = d.section === 'verify' ? 'verify item' : 'edge case';
-    return `- Dropped ${kind} "${d.text}" \u{2014} ${d.reason}`;
+    return `- Dropped ${kind} "${mdText(d.text)}" \u{2014} ${mdText(d.reason)}`;
   });
 }

@@ -416,8 +416,8 @@ describe('render', () => {
     });
     const lines = out.stdout.join('\n').split('\n');
     expect(lines.some((l) => l.startsWith('::error'))).toBe(false);
-    expect(out.stdout.join('\n')).toContain('%0A');
-    expect(out.stdout.join('\n')).toContain('100%25');
+    // #1958: the newline is flattened to a space, and `%` is still escaped.
+    expect(out.stdout.join('\n')).toContain('a ::error::forged 100%25');
   });
 });
 
@@ -531,11 +531,19 @@ describe('the CLI against a real repository', () => {
     function body(cwd: string, env: Record<string, string>) {
       mkdirSync(join(cwd, 'scripts', 'lib'), { recursive: true });
       copyFileSync(SCRIPT, join(cwd, 'scripts', 'check_changelog_entry.mjs'));
-      for (const lib of ['is-main.mjs', 'changelog-entry.mjs'])
+      for (const lib of [
+        'is-main.mjs',
+        'changelog-entry.mjs',
+        'workflow-command.mjs',
+      ])
         copyFileSync(
           join(REPO_ROOT, 'scripts', 'lib', lib),
           join(cwd, 'scripts', 'lib', lib),
         );
+      // workflow-command.mjs imports the shared hardening `plain` (#1997).
+      const text = join('agents', 'skills', 'lib', 'hardening', 'text.mjs');
+      mkdirSync(dirname(join(cwd, text)), { recursive: true });
+      copyFileSync(join(REPO_ROOT, text), join(cwd, text));
       return runCapture('bash', ['-e', '-c', step?.run ?? 'exit 99'], {
         cwd,
         env: { PATH: process.env.PATH, ...env },

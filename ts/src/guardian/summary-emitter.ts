@@ -10,8 +10,11 @@
  * no-emoji-in-source convention.
  */
 
-import { ChangeType } from './diff-extractor.js';
-import { ImpactGap, Severity } from './impact-mapper.js';
+// Two imports, on purpose: this file is at the coupling threshold, so
+// ChangeType comes through impact-mapper and the escaping through
+// mutation-text (#1964).
+import { ChangeType, ImpactGap, Severity } from './impact-mapper.js';
+import { mdCode, mdProse } from './mutation-text.js';
 
 const SEVERITY_EMOJI: Record<Severity, string> = {
   [Severity.CRITICAL]: '🔴',
@@ -20,6 +23,16 @@ const SEVERITY_EMOJI: Record<Severity, string> = {
   [Severity.LOW]: '🟢',
 };
 
+/**
+ * An endpoint as a fence-safe code span (#1964): the OpenAPI path and
+ * method are PR content, and a backtick in either ended the old span.
+ */
+const endpoint = (g: ImpactGap): string =>
+  mdCode(`${g.method.toUpperCase()} ${g.path}`);
+
+/** A test name, escaped inside its own emphasis (#1964). */
+const testName = (t: string): string => `_${mdProse(t)}_`;
+
 /** Python: `build_summary`. */
 export function buildSummary(
   gaps: ImpactGap[],
@@ -27,13 +40,14 @@ export function buildSummary(
   suite: string,
   healthSnapshot = '',
 ): string {
-  const shortSha = commitSha.slice(0, 8);
+  const shortSha = mdProse(commitSha.slice(0, 8));
+  const suiteText = mdProse(suite);
 
   if (gaps.length === 0) {
     return (
       `## Canary Guardian — Test Impact Summary\n\n` +
       `**Commit:** ${shortSha}  \n` +
-      `**Suite:** ${suite}\n\n` +
+      `**Suite:** ${suiteText}\n\n` +
       `✅ No test impact detected — all existing endpoints and coverage are unchanged.\n`
     );
   }
@@ -44,7 +58,7 @@ export function buildSummary(
 
   const lines: string[] = [
     '## Canary Guardian — Test Impact Summary\n',
-    `**Commit:** ${shortSha}  \n**Suite:** ${suite}\n`,
+    `**Commit:** ${shortSha}  \n**Suite:** ${suiteText}\n`,
   ];
 
   if (added.length) {
@@ -54,7 +68,7 @@ export function buildSummary(
       const cov = g.affected_tests.length
         ? `${g.affected_tests.length} existing test(s)`
         : '**no existing tests**';
-      lines.push(`- ${sev} \`${g.method.toUpperCase()} ${g.path}\` — ${cov}`);
+      lines.push(`- ${sev} ${endpoint(g)} — ${cov}`);
     }
     lines.push('');
   }
@@ -63,9 +77,9 @@ export function buildSummary(
     lines.push('### Removed endpoints');
     for (const g of removed) {
       const sev = SEVERITY_EMOJI[g.severity];
-      lines.push(`- ${sev} \`${g.method.toUpperCase()} ${g.path}\``);
+      lines.push(`- ${sev} ${endpoint(g)}`);
       for (const t of g.affected_tests.slice(0, 5)) {
-        lines.push(`  - Affected test: _${t}_`);
+        lines.push(`  - Affected test: ${testName(t)}`);
       }
       if (g.affected_tests.length > 5) {
         lines.push(`  - … and ${g.affected_tests.length - 5} more`);
@@ -78,9 +92,9 @@ export function buildSummary(
     lines.push('### Changed endpoints');
     for (const g of changed) {
       const sev = SEVERITY_EMOJI[g.severity];
-      lines.push(`- ${sev} \`${g.method.toUpperCase()} ${g.path}\``);
+      lines.push(`- ${sev} ${endpoint(g)}`);
       for (const t of g.affected_tests.slice(0, 5)) {
-        lines.push(`  - Affected test: _${t}_`);
+        lines.push(`  - Affected test: ${testName(t)}`);
       }
     }
     lines.push('');
@@ -97,11 +111,11 @@ export function buildSummary(
     const i = index + 1;
     let action: string;
     if (g.change_type === ChangeType.ADDED) {
-      action = `Write test for \`${g.method.toUpperCase()} ${g.path}\` (no coverage)`;
+      action = `Write test for ${endpoint(g)} (no coverage)`;
     } else if (g.change_type === ChangeType.REMOVED) {
-      action = `Remove/update tests for \`${g.method.toUpperCase()} ${g.path}\` (will break)`;
+      action = `Remove/update tests for ${endpoint(g)} (will break)`;
     } else {
-      action = `Review tests for \`${g.method.toUpperCase()} ${g.path}\` (silent contract drift risk)`;
+      action = `Review tests for ${endpoint(g)} (silent contract drift risk)`;
     }
     lines.push(`${i}. ${action}`);
   });

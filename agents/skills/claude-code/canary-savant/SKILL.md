@@ -217,6 +217,11 @@ shuffle) but not culprit _naming_. For pytest, node ids are captured via
 `--collect-only`, so class-based layouts (`file.py::Class::test`) re-run
 correctly.
 
+The text report shows a control or invisible character in a flagged line, a file
+path or a confirming-pass test name as an escape (`\x1b`, `\u{202e}`), never
+raw, so a comment on a scanned line cannot drive the terminal or CI log (#1959).
+`--json` and the baseline keep the snippet exactly as scanned.
+
 `--json` shape:
 
 ```json

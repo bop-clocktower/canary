@@ -15,6 +15,7 @@ import { Command } from 'commander';
 import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2, normalizeUsageExit } from './cli-common.js';
+import { text } from './core/hardening/human.js';
 import {
   SemanticRole,
   WorkflowDiscoveryError,
@@ -83,7 +84,7 @@ async function discoverCmd(
   const errors: string[] = [];
   for (const key of keys) {
     deps.out(
-      `\n${pc.bold(pc.cyan(`${MAGNIFIER} Discovering workflow for ${key}${ELLIPSIS}`))}`,
+      `\n${pc.bold(pc.cyan(`${MAGNIFIER} Discovering workflow for ${text(key)}${ELLIPSIS}`))}`,
     );
     let mapping;
     try {
@@ -93,7 +94,7 @@ async function discoverCmd(
       });
     } catch (exc) {
       if (exc instanceof WorkflowDiscoveryError) {
-        deps.out(`${pc.red(CROSS)} ${exc.message}`);
+        deps.out(`${pc.red(CROSS)} ${text(exc.message)}`);
         errors.push(key);
         continue;
       }
@@ -109,12 +110,12 @@ async function discoverCmd(
       deps.out(`${pc.dim('(dry-run)')} ${mapping.toJson()}`);
     } else {
       deps.out(
-        `${pc.green(CHECK)} ${key}: ${nTypes} issue type(s), ${nRoles} semantic role(s) [${confirmed}]`,
+        `${pc.green(CHECK)} ${text(key)}: ${nTypes} issue type(s), ${nRoles} semantic role(s) [${confirmed}]`,
       );
       if (!mapping.role_annotations_confirmed) {
         deps.out(
           pc.dim(
-            `  Tip: verify role assignments with ${pc.bold(`canary workflow show --project ${key} --roles-only`)}`,
+            `  Tip: verify role assignments with ${pc.bold(`canary workflow show --project ${text(key)} --roles-only`)}`,
           ),
         );
       }
@@ -122,7 +123,7 @@ async function discoverCmd(
   }
 
   if (errors.length) {
-    deps.out(`\n${pc.red(`Discovery failed for: ${errors.join(', ')}`)}`);
+    deps.out(`\n${pc.red(`Discovery failed for: ${text(errors.join(', '))}`)}`);
     throw new CliExitError(1);
   }
 }
@@ -186,13 +187,13 @@ interface SemanticRoleLike {
 /** `role -> status` lines, indented under a heading. Shared by both modes. */
 function printSemanticRoles(
   roles: Record<string, { status_name: unknown; issue_type: unknown }>,
-  lead: string,
+  lead: '  ' | '\n  ',
   deps: MainDeps,
 ): void {
   deps.out(`${lead}${pc.bold('Semantic roles:')}`);
   for (const [role, sr] of Object.entries(roles)) {
     deps.out(
-      `    ${role.padEnd(20)} ${'\u{2192}'} '${sr.status_name}'  ${pc.dim(`(${sr.issue_type})`)}`,
+      `    ${text(role).padEnd(20)} ${'\u{2192}'} '${text(sr.status_name)}'  ${pc.dim(`(${text(sr.issue_type)})`)}`,
     );
   }
 }
@@ -211,15 +212,15 @@ function printIssueTypes(
   deps: MainDeps,
 ): void {
   for (const it of issueTypes) {
-    deps.out(`\n  ${pc.bold(it.name)}`);
+    deps.out(`\n  ${pc.bold(text(it.name))}`);
     for (const s of it.statuses) {
-      deps.out(`    [${s.category}] ${s.name}`);
+      deps.out(`    [${text(s.category)}] ${text(s.name)}`);
     }
     if (it.transitions.length === 0) continue;
     deps.out('    Transitions:');
     for (const t of it.transitions) {
       deps.out(
-        `      ${t.from_status} ${'\u{2192}'} ${t.to_status}  ${pc.dim(`(${t.name})`)}`,
+        `      ${text(t.from_status)} ${'\u{2192}'} ${text(t.to_status)}  ${pc.dim(`(${text(t.name)})`)}`,
       );
     }
   }
@@ -239,11 +240,8 @@ function printMapping(
   rolesOnly: boolean,
   deps: MainDeps,
 ): void {
-  const confirmedTag = mapping.role_annotations_confirmed
-    ? pc.green('confirmed')
-    : pc.yellow('unconfirmed');
   deps.out(
-    `\n${pc.bold(key)}  ${pc.dim(`source=${mapping.source}  discovered=${mapping.discovered_at}  roles=${confirmedTag}`)}`,
+    `\n${pc.bold(text(key))}  ${pc.dim(`source=${text(mapping.source)}  discovered=${text(mapping.discovered_at)}  roles=${mapping.role_annotations_confirmed ? pc.green('confirmed') : pc.yellow('unconfirmed')}`)}`,
   );
 
   const hasRoles = Object.keys(mapping.semantic_roles).length > 0;
@@ -284,7 +282,7 @@ function showCmd(opts: ShowOptions, deps: MainDeps): void {
     const mapping = wd.show(key);
     if (mapping === null) {
       deps.out(
-        `${pc.yellow(`No cached mapping for ${key}.`)}  Run ${pc.bold(`canary workflow discover --project ${key}`)} first.`,
+        `${pc.yellow(`No cached mapping for ${text(key)}.`)}  Run ${pc.bold(`canary workflow discover --project ${text(key)}`)} first.`,
       );
       continue;
     }
@@ -318,7 +316,7 @@ function initCmd(opts: InitOptions, deps: MainDeps): void {
 
   if (existsSync(mappingPath) && !opts.force) {
     deps.out(
-      `${pc.yellow(WARN)}  Mapping already exists at ${mappingPath}.\nUse ${pc.bold('--force')} to overwrite.`,
+      `${pc.yellow(WARN)}  Mapping already exists at ${text(mappingPath)}.\nUse ${pc.bold('--force')} to overwrite.`,
     );
     throw new CliExitError(1);
   }
@@ -347,16 +345,16 @@ function initCmd(opts: InitOptions, deps: MainDeps): void {
   });
   wd.write(mapping);
 
-  deps.out(`${pc.green(CHECK)} Created ${mappingPath}`);
-  deps.out(`  qa_passed  ${'\u{2192}'} '${opts.qaPassed}'`);
+  deps.out(`${pc.green(CHECK)} Created ${text(mappingPath)}`);
+  deps.out(`  qa_passed  ${'\u{2192}'} '${text(opts.qaPassed)}'`);
   if (opts.inQa) {
-    deps.out(`  in_qa      ${'\u{2192}'} '${opts.inQa}'`);
+    deps.out(`  in_qa      ${'\u{2192}'} '${text(opts.inQa)}'`);
   }
   if (resolvedUrl) {
-    deps.out(`  atlassian_url ${'\u{2192}'} ${resolvedUrl}`);
+    deps.out(`  atlassian_url ${'\u{2192}'} ${text(resolvedUrl)}`);
   }
   deps.out(
-    `\n${pc.dim(`Verify with: ${pc.bold(`canary workflow show --project ${opts.project} --roles-only`)}`)}`,
+    `\n${pc.dim(`Verify with: ${pc.bold(`canary workflow show --project ${text(opts.project)} --roles-only`)}`)}`,
   );
 }
 

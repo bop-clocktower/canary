@@ -90,7 +90,7 @@ jobs:
             else
               next="giving up"
             fi
-            cause="$(printf '%s\n' "$out" | tail -n 6 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            cause="$(printf '%s\n' "$out" | tail -n 6 | sed 's/%/%25/g; s/\r/%0D/g' | awk '{printf "%s%%0A", $0}')"
             echo "::warning title=harness CLI install attempt $attempt/3 failed::npm install -g $HARNESS_CLI failed; $next.%0A$cause"
             if [ "$attempt" -lt 3 ]; then sleep "${delays[attempt - 1]}"; fi
           done
@@ -297,6 +297,18 @@ jobs:
           BRANCH: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # BRANCH is `head.ref`, which the PR author names (same-repo PRs
+          # only). A refname cannot hold a newline, CR or `:`, but it can hold
+          # `%`, which the runner decodes inside a workflow command, and a
+          # backtick, which closes a Markdown code span early (#1958). So it
+          # reaches a `::cmd` only through wc_data and Markdown only through
+          # code_span. ts/test/workflow-command-shell.test.ts runs both.
+          wc_data() { local s=${1//'%'/%25}; s=${s//$'\r'/%0D}; printf '%s' "${s//$'\n'/%0A}"; }
+          code_span() {
+            local fence='`'
+            while [[ $1 == *"$fence"* ]]; do fence+='`'; done
+            printf '%s %s %s' "$fence" "$1" "$fence"
+          }
           # No change is a FAILURE, not a success (#634). The label was applied
           # because a refresh was wanted, so a run that changed nothing has not
           # done what it was asked. The refresh script reports its own refusals
@@ -331,12 +343,12 @@ jobs:
           rc=0
           remote="$(git ls-remote --exit-code origin "refs/heads/$BRANCH")" || rc=$?
           if [ "$rc" -eq 2 ]; then
-            echo "::warning::PR branch '$BRANCH' no longer exists on origin; skipping push."
+            echo "::warning::PR branch '$(wc_data "$BRANCH")' no longer exists on origin; skipping push."
             echo "pushed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$rc" -ne 0 ]; then
-            echo "::error::could not read '$BRANCH' from origin (git ls-remote exited $rc)."
+            echo "::error::could not read '$(wc_data "$BRANCH")' from origin (git ls-remote exited $rc)."
             exit "$rc"
           fi
           # A baseline measured on an older commit is stale, however cleanly it
@@ -347,7 +359,7 @@ jobs:
           # ref ending in the same path must not answer for the branch.
           tip="$(printf '%s\n' "$remote" | awk -v ref="refs/heads/$BRANCH" '$2 == ref { print $1 }')"
           if [ "$tip" != "$HEAD_SHA" ]; then
-            echo "::error::'$BRANCH' moved after $HEAD_SHA was measured, so this" \
+            echo "::error::'$(wc_data "$BRANCH")' moved after $HEAD_SHA was measured, so this" \
               "baseline is stale and was not pushed. Remove and re-apply the" \
               "refresh-baseline label to measure the new head."
             exit 1
@@ -365,7 +377,7 @@ jobs:
           {
             echo "### Arch baseline refreshed"
             echo
-            echo "Pushed a baseline commit to \`$BRANCH\`."
+            echo "Pushed a baseline commit to $(code_span "$BRANCH")."
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Consume the label so a later regression needs a fresh, deliberate
@@ -431,13 +443,21 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
+          # The same code_span as the push job's (#1958): a backtick in the
+          # author-chosen refname must not close the span around it.
+          code_span() {
+            local fence='`'
+            while [[ $1 == *"$fence"* ]]; do fence+='`'; done
+            printf '%s %s %s' "$fence" "$1" "$fence"
+          }
+          branch="$(code_span "$BRANCH")"
           body="$(mktemp)"
           {
-            printf '%s\n' "The \`refresh-baseline\` label pushed a refreshed arch baseline to \`$BRANCH\` as \`github-actions[bot]\`."
+            printf '%s\n' "The \`refresh-baseline\` label pushed a refreshed arch baseline to $branch as \`github-actions[bot]\`."
             printf '\n'
             printf '%s\n' "The required checks will **not** really run on that commit. For a push made with \`GITHUB_TOKEN\`, GitHub creates workflow runs that show in the Actions list as \`failure\` with zero jobs. Those runs create no check-runs, so this PR shows a green rollup with its required checks missing (\"Expected — waiting\"). That is an artifact of the bot push, not a failure of this PR's diff, and the PR stays blocked until a new commit starts real runs."
             printf '\n'
-            printf '%s\n' "To start real runs, push an empty commit to \`$BRANCH\`:"
+            printf '%s\n' "To start real runs, push an empty commit to $branch:"
             printf '\n'
             printf '%s\n' '```bash'
             printf '%s\n' "git pull --ff-only"

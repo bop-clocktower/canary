@@ -18,6 +18,7 @@ import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2 } from './cli-common.js';
 import { gatherAdoptionReport } from './core/adoption.js';
+import { block, runnerOutput, text, visible } from './core/hardening/human.js';
 import {
   EXIT_ABSTAINED,
   errnoCode,
@@ -261,7 +262,7 @@ export function runCmd(
   deps: MainDeps,
 ): void {
   deps.out(
-    `\n${pc.bold(pc.cyan(`${ROCKET} Canary Executing ${framework} Test...`))}\n`,
+    `\n${pc.bold(pc.cyan(`${ROCKET} Canary Executing ${text(framework)} Test...`))}\n`,
   );
 
   const [exitCode, stdout, stderr] = deps
@@ -277,8 +278,10 @@ export function runCmd(
 
   // #1040: the runner's stderr is a diagnostic, not output. Echoing it on
   // stdout made it impossible for a caller to separate the two.
-  if (stderr) deps.err(`\n${pc.red('Error:')}\n${stderr}`);
-  if (stdout) deps.out(`\n${pc.dim('Output:')}\n${stdout}`);
+  // #1966: verbatim, colours and lines kept, minus what can deceive a reader
+  // (OSC links, cursor moves, bidi, a bare CR): see `runnerOutput`.
+  if (stderr) deps.err(`\n${pc.red('Error:')}\n${runnerOutput(stderr)}`);
+  if (stdout) deps.out(`\n${pc.dim('Output:')}\n${runnerOutput(stdout)}`);
   // #1007: a failed run must fail the process, so `canary run ... && deploy`
   // cannot read a red test as green. Normalized to 1 (not the runner's code).
   if (exitCode !== 0) throw new CliExitError(1);
@@ -427,7 +430,7 @@ function resolveMigrateOverlay(
     } catch (e) {
       if (e instanceof OverlayNotFound) {
         // #1040: a failure report belongs on stderr.
-        deps.err(`\n${pc.bold(pc.red(CROSS))} ${e.message}`);
+        deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(e.message)}`);
         throw new CliExitError(1);
       }
       throw e;
@@ -447,15 +450,14 @@ function resolveMigrateOverlay(
   if (tracked.length === 1) {
     deps.out(
       pc.dim(
-        `Using tracked overlay '${tracked[0]}' (the only one registered).`,
+        `Using tracked overlay '${text(tracked[0])}' (the only one registered).`,
       ),
     );
     return resolveOverlay(tracked[0]!, deps.home());
   }
   if (tracked.length > 1) {
-    const names = tracked.join(', ');
     deps.err(
-      `\n${pc.bold(pc.red(CROSS))} ${tracked.length} tracked overlays registered (${names}).\nChoose one with ${pc.bold('--from <name>')}.`,
+      `\n${pc.bold(pc.red(CROSS))} ${tracked.length} tracked overlays registered (${text(tracked.join(', '))}).\nChoose one with ${pc.bold('--from <name>')}.`,
     );
     throw new CliExitError(1);
   }
@@ -480,12 +482,10 @@ function migrateAdoption(
   try {
     report = gatherAdoptionReport(migrator, root, overlayPath, deps.home());
   } catch (e) {
-    deps.err(
-      `\n${pc.bold(pc.red(CROSS))} ${e instanceof Error ? e.message : String(e)}`,
-    );
+    deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
-  deps.out(json ? jsonIndent2(report.to_dict()) : report.to_markdown());
+  deps.out(json ? jsonIndent2(report.to_dict()) : block(report.to_markdown()));
   throw new CliExitError(report.exit_code());
 }
 
@@ -523,16 +523,14 @@ function migrateCheck(
     // leaves nothing detection can find, so dropping it checks zero skills.
     report = migrator.checkFreshness(root, { overlayPath, framework });
   } catch (e) {
-    deps.err(
-      `\n${pc.bold(pc.red(CROSS))} ${e instanceof Error ? e.message : String(e)}`,
-    );
+    deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
 
   if (json) {
     deps.out(jsonIndent2(report.to_dict()));
   } else {
-    deps.out(report.to_markdown());
+    deps.out(block(report.to_markdown(text)));
   }
 
   throw new CliExitError(report.exit_code());
@@ -582,7 +580,7 @@ function rejectUnknownFramework(
     ? migrator.unknownFrameworkMessage(framework)
     : null;
   if (unknown === null) return;
-  deps.err(`\n${pc.bold(pc.red(CROSS))} ${unknown}`);
+  deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(unknown)}`);
   throw new CliExitError(1);
 }
 
@@ -602,8 +600,9 @@ export function migrateCmd(rawOpts: MigrateOptions, deps: MainDeps): void {
   requireHarnessProject(migrator, root, deps);
 
   const dryRun = !opts.apply;
-  const modeLabel = dryRun ? pc.dim('(dry run)') : pc.green('(apply)');
-  deps.out(`\n${pc.bold(pc.cyan('Canary Migrate'))} ${modeLabel}\n`);
+  deps.out(
+    `\n${pc.bold(pc.cyan('Canary Migrate'))} ${dryRun ? pc.dim('(dry run)') : pc.green('(apply)')}\n`,
+  );
 
   if (!dryRun) deps.out(`${pc.yellow('Writing files to disk...')}\n`);
 
@@ -616,15 +615,16 @@ export function migrateCmd(rawOpts: MigrateOptions, deps: MainDeps): void {
       force: opts.force ?? false,
     });
   } catch (e) {
-    deps.err(`\n${pc.bold(pc.red('Error:'))} ${errText(e)}`);
+    deps.err(`\n${pc.bold(pc.red('Error:'))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
 
   emitMigrateReport(report, opts.json ?? false, dryRun, deps);
 }
 
-function errText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+/** An error's raw message: wrap it in `text`, it can quote file bytes (#1966). */
+function errMessage(e: unknown): unknown {
+  return e instanceof Error ? e.message : e;
 }
 
 /** Exit 1 unless `root` is a harness project migrate can work on. */
@@ -637,14 +637,14 @@ function requireHarnessProject(
   try {
     ctx = migrator.detect(root);
   } catch (e) {
-    deps.err(`\n${pc.bold(pc.red('Detection error:'))} ${errText(e)}`);
+    deps.err(`\n${pc.bold(pc.red('Detection error:'))} ${text(errMessage(e))}`);
     throw new CliExitError(1);
   }
   if (ctx.is_harness_project) return;
   deps.err(
     ctx.not_test_project_reason
-      ? `\n${pc.bold(pc.red(CROSS))} ${ctx.not_test_project_reason}`
-      : `\n${pc.bold(pc.red(CROSS))} No harness project detected at ${pc.bold(root)}.\nExpected ${pc.dim('harness.config.json')} and ${pc.dim('.harness/')} directory.`,
+      ? `\n${pc.bold(pc.red(CROSS))} ${text(ctx.not_test_project_reason)}`
+      : `\n${pc.bold(pc.red(CROSS))} No harness project detected at ${pc.bold(text(root))}.\nExpected ${pc.dim('harness.config.json')} and ${pc.dim('.harness/')} directory.`,
   );
   throw new CliExitError(1);
 }
@@ -692,7 +692,7 @@ function emitMigrateReport(
       }),
     );
   } else {
-    deps.out(report.to_markdown());
+    deps.out(block(report.to_markdown(text)));
     if (dryRun && report.would_create.length) {
       deps.out(
         `\n${pc.dim(`Re-run with ${pc.bold('--apply')} to write these files.`)}`,
@@ -1222,7 +1222,7 @@ export function healTestCmd(
 ): void {
   if (!isFile(path)) {
     // #1040: an error report belongs on stderr.
-    deps.err(pc.red(`Error: ${path} is not a file.`));
+    deps.err(pc.red(`Error: ${text(path)} is not a file.`));
     throw new CliExitError(1);
   }
 
@@ -1253,22 +1253,28 @@ export function healTestCmd(
       pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
     );
     for (const s of result.skipped) {
-      deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${s}`);
+      deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${text(s)}`);
     }
     return;
   }
 
-  deps.out(`${pc.bold(pc.cyan(`${WRENCH} Pattern fixes for ${path}`))}\n`);
+  deps.out(
+    `${pc.bold(pc.cyan(`${WRENCH} Pattern fixes for ${text(path)}`))}\n`,
+  );
   for (const c of result.changes) {
     deps.out(
-      `${pc.green(`line ${c.line}`)} ${pc.dim(`(${c.rule})`)} ${c.description}`,
+      `${pc.green(`line ${c.line}`)} ${pc.dim(`(${text(c.rule)})`)} ${text(c.description)}`,
     );
-    deps.out(`  ${pc.red(`- ${c.before.trim()}`)}`);
-    deps.out(`  ${pc.green(`+ ${c.after.trim()}`)}\n`);
+    // Raw source lines from the test file (#1966): spacing kept, and a
+    // hidden character (a Trojan Source bidi override) shown, not run.
+    deps.out(`  ${pc.red(`- ${visible(c.before.trim(), { quote: false })}`)}`);
+    deps.out(
+      `  ${pc.green(`+ ${visible(c.after.trim(), { quote: false })}`)}\n`,
+    );
   }
 
   for (const s of result.skipped) {
-    deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${s}\n`);
+    deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${text(s)}\n`);
   }
 
   if (opts.dryRun) {
@@ -1282,7 +1288,7 @@ export function healTestCmd(
     deps.out(
       pc.bold(
         pc.green(
-          `${CHECK_MARK} ${result.changes.length} fix(es) applied to ${path}`,
+          `${CHECK_MARK} ${result.changes.length} fix(es) applied to ${text(path)}`,
         ),
       ),
     );

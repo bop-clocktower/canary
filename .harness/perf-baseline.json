@@ -71,6 +71,21 @@
     },
     {
       "rule": "coupling",
+      "path": "/scripts/agent-definitions-drift.mjs",
+      "why": "Same shape as /scripts/rehearse.mjs (#1189), tipped by #1958. This script, gemini-commands-drift.mjs and check_changelog_entry.mjs are each a CLI entry point imported by nothing but its test, and the coupling rule only fires once a file has more than 5 connections. Each sat at exactly 5 (node builtins plus is-main.mjs, and changelog-entry.mjs for the changelog check) until #1958 made scripts/lib/workflow-command.mjs the only way a script may emit a workflow command, which is the sixth. Removing that import would mean building ::error lines by hand again, which is the CWE-150 forge #1958 closes. #1958 paid down three other findings (check_doc_fences.mjs checkFile nesting, source-visibility.mjs auditSourceVisibility complexity and length) so the 201 ceiling still holds."
+    },
+    {
+      "rule": "coupling",
+      "path": "/scripts/gemini-commands-drift.mjs",
+      "why": "Same as /scripts/agent-definitions-drift.mjs (#1958): a CLI entry point whose sixth connection is the required workflow-command helper."
+    },
+    {
+      "rule": "coupling",
+      "path": "/scripts/check_changelog_entry.mjs",
+      "why": "Same as /scripts/agent-definitions-drift.mjs (#1958): a CLI entry point whose sixth connection is the required workflow-command helper."
+    },
+    {
+      "rule": "coupling",
       "path": "/ts/src/guardian/mutation-run.ts",
       "why": "#486 slice 2: the mutation run's orchestrator, imported only by guardian/cli.ts. Its 7 efferent imports are node:fs/os/path plus the four mutation modules it sequences (scope, engine, the runner guard, the unit type), so the ratio is 7/8 = 0.88 by construction. It is the leaf half of a split made to keep both files under the 300-line perf budget; re-merging it would trade this finding for a file-length one."
     },

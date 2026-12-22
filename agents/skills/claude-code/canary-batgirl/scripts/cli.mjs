@@ -20,10 +20,10 @@ import {
   formatUsageError,
   EXIT_USAGE,
 } from '../../../lib/parse-args.mjs';
+import { plain } from '../../../lib/hardening/text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { gather } from './inputs.mjs';
 import { produce, writeArtifact } from './output.mjs';
-import { plain } from './text.mjs';
 
 const PREFIX = 'canary-batgirl:';
 

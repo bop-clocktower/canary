@@ -14,7 +14,7 @@
 import crypto from 'node:crypto';
 
 import { identityOf } from '../../../lib/scan-baseline.mjs';
-import { clean } from './escape.mjs';
+import { plain } from '../../../lib/hardening/text.mjs';
 import { readInside } from './files.mjs';
 
 /** A gate JSON over this size is reported as not read, never read in part. */
@@ -43,7 +43,7 @@ function parseError(text, name) {
   } catch (exc) {
     const at = /at position (\d+)/.exec(String(exc?.message ?? ''));
     const where = at ? ` at position ${at[1]}` : '';
-    return { error: `invalid JSON in ${clean(name)}${where}` };
+    return { error: `invalid JSON in ${plain(name)}${where}` };
   }
 }
 
@@ -71,12 +71,12 @@ function toFinding(entry, gate, root) {
   return {
     id: findingId(gate, identity),
     gate,
-    file: clean(identity.file, MAX_STORED),
-    rule: clean(identity.rule, MAX_STORED),
-    anchor: clean(identity.anchor, MAX_STORED),
+    file: plain(identity.file, MAX_STORED),
+    rule: plain(identity.rule, MAX_STORED),
+    anchor: plain(identity.anchor, MAX_STORED),
     fidelity: gate === 'guardian' ? str(entry.fidelity) : null,
     suppressed: entry.suppressed === true,
-    reason: reason === null ? null : clean(reason, MAX_STORED),
+    reason: reason === null ? null : plain(reason, MAX_STORED),
   };
 }
 
@@ -120,7 +120,7 @@ export function parseRun(text, { gate, name, root }) {
   if (parsed.error) return parsed;
   const doc = parsed.doc;
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.findings)) {
-    return { error: `${clean(name)} has no findings array` };
+    return { error: `${plain(name)} has no findings array` };
   }
   const { findings, notRead } = collect(doc.findings, gate, root);
   return {
@@ -142,7 +142,7 @@ export function readRun(root, rel, gate) {
     ext: '.json',
     maxBytes: MAX_INPUT_BYTES,
   });
-  if (read.notRead) return { error: `${clean(rel)} not read: ${read.notRead}` };
+  if (read.notRead) return { error: `${plain(rel)} not read: ${read.notRead}` };
   const parsed = parseRun(read.text, { gate, name: read.rel, root });
   return parsed.error ? parsed : { ...parsed, source: read.rel };
 }

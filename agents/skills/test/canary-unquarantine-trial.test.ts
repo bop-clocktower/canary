@@ -650,7 +650,10 @@ describe('verdict', () => {
     const lines = r.stdout.split('\n');
     const at = lines.findIndex((l) => l.includes('NOT told CORE-101'));
     expect(at).toBeGreaterThan(-1);
-    expect(lines[at + 1]).toMatch(/^ {6}canary-unquarantine trial: `/);
+    // CORE-101 is a Jira ticket, so the note is in Jira's form (#1962).
+    expect(lines[at + 1]).toMatch(
+      /^ {6}canary-unquarantine trial: a quarantined test .*\{noformat\}/,
+    );
     expect(lines[at + 1]).toMatch(/still fails/);
     expect(lines[at + 1]).toContain(
       'https://github.com/acme/orders-suite/pull/77',
@@ -887,13 +890,16 @@ describe('commentFailures', () => {
   });
 
   describe('the note holds the title and file as plain, bounded text', () => {
+    // A GitHub note, the Markdown form with code spans: `gh issue comment`
+    // fails, so the body is listed. The Jira form is in
+    // canary-unquarantine-ledger-sinks.test.ts (#1962).
     const noteFor = (test: string, file = 'f') =>
       commentFailures({
         run: () => ({ status: 1, stderr: 'no' }),
         repo: '.',
         judged: [
           {
-            ...fail([{ id: 'CORE-1', tracker: 'jira', key: 'CORE-1' }]),
+            ...fail([{ id: 'a/b#3', tracker: 'github' }]),
             test,
             file,
           },
