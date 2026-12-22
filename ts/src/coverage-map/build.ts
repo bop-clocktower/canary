@@ -74,6 +74,7 @@ export function buildFromRoot(
     extended,
     finders: CORE_FINDERS,
     read,
+    ignore: manifest.manifest?.ignore ?? [],
   });
   return { map, errors: [] };
 }

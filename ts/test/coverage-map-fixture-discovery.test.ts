@@ -32,6 +32,7 @@ describe('discovery on a monorepo whose console sits outside the workspace (crit
 
   it('finds every deployable, the console MFE included', () => {
     expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['.', 'package'],
       ['apps/api', 'service'],
       ['apps/web', 'web'],
       ['console/admin', 'mfe'],

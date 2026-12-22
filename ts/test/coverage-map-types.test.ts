@@ -31,13 +31,14 @@ describe('coverage-map vocabulary (wildcat D2, D4)', () => {
     ]);
   });
 
-  it('lists the six deployable kinds with package last', () => {
+  it('lists the seven deployable kinds with package last', () => {
     expect(DEPLOYABLE_KINDS).toEqual([
       'web',
       'mobile',
       'mfe',
       'service',
       'cms',
+      'cli',
       'package',
     ]);
   });

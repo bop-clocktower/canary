@@ -99,6 +99,26 @@ describe('buildMap', () => {
     );
   });
 
+  it('marks a deployable an ignore glob matches, with its reason (I5)', () => {
+    const m = buildMap({
+      files: FILES,
+      gitignore: true,
+      discovery: discover(FILES, loadMarkers(), read),
+      journeys: [],
+      results: [],
+      templates: [],
+      extended: [],
+      finders: [],
+      read,
+      ignore: [{ path: 'console/**', reason: 'Demo console' }],
+    });
+    expect(m.deployables.map((d) => [d.id, d.ignored])).toEqual([
+      ['apps/web', null],
+      ['console/admin', { path: 'console/**', reason: 'Demo console' }],
+      ['packages/ui', null],
+    ]);
+  });
+
   it('lists unplaced test files and results not in the tree (criterion 4)', () => {
     expect(map.testFiles).toBe(2);
     expect(map.unplaced).toEqual([

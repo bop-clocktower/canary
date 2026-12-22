@@ -7,7 +7,9 @@ import { placeFile } from './attribute.js';
 import { isTestEvidence, runnerDepths } from './depth.js';
 import { ownerOf, relativeTo, type Discovery } from './discover.js';
 import { runFinders, type EndpointFinder } from './endpoints.js';
+import { matchesAny } from './glob.js';
 import { gradeCells, type Cell } from './grade.js';
+import type { IgnoreRule } from './manifest.js';
 import type { RunResult } from './runs.js';
 import {
   suggestTemplates,
@@ -34,6 +36,8 @@ export interface DeployableRow extends Deployable {
   mapped: boolean;
   /** `package` deployables are covered through the journeys that use them. */
   exempt: boolean;
+  /** The manifest `ignore` rule that matched: listed, never counted unmapped. */
+  ignored: IgnoreRule | null;
 }
 
 /** A test file more than one journey's `paths` match; it counts for each. */
@@ -67,6 +71,8 @@ export interface MapInputs {
   extended: readonly string[];
   finders: readonly EndpointFinder[];
   read: ReadFile;
+  /** Manifest `ignore` rules, matched against deployable ids. */
+  ignore?: readonly IgnoreRule[];
 }
 
 export function buildMap(inp: MapInputs): CoverageMap {
@@ -100,6 +106,8 @@ export function buildMap(inp: MapInputs): CoverageMap {
       ...d,
       mapped: isMapped(d, inp.journeys, placements, deployables),
       exempt: d.kind === 'package',
+      ignored:
+        (inp.ignore ?? []).find((r) => matchesAny(d.id, [r.path])) ?? null,
     })),
     unclassified,
     endpoints: found.endpoints,

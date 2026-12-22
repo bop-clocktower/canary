@@ -1,12 +1,14 @@
 /**
  * `.canary/coverage.json` (`canary.coverage-config/1`), the optional
- * manifest. P1 reads `extends`, `notApplicable`, `journeys` and `noUi`.
+ * manifest. P1 reads `extends`, `notApplicable`, `journeys`, `noUi` and
+ * `ignore`.
  * Keys later phases own (`waivers`, `window`, `links`) are tolerated, not
  * read. Every problem is returned, so the CLI can name them all at once.
  */
 import { join } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../core/fs-glob.js';
+import { globError } from './glob.js';
 
 export const MANIFEST_SCHEMA = 'canary.coverage-config/1';
 export const DEFAULT_MANIFEST = '.canary/coverage.json';
@@ -25,12 +27,23 @@ export interface NotApplicable {
   issue: string;
 }
 
+/**
+ * A deployable glob to leave out of the unmapped count (committed fixture
+ * or example apps). The reason is required so the report can say why each
+ * one is not counted; there are no default ignores.
+ */
+export interface IgnoreRule {
+  path: string;
+  reason: string;
+}
+
 export interface Manifest {
   path: string;
   extends: string[];
   notApplicable: NotApplicable[];
   journeys: JourneyDecl[];
   noUi: string[];
+  ignore: IgnoreRule[];
 }
 
 export interface ManifestResult {
@@ -72,6 +85,7 @@ export function loadManifest(root: string, config?: string): ManifestResult {
     notApplicable: readNotApplicable(raw.notApplicable, rel, errors),
     journeys: readJourneys(root, raw.journeys, rel, errors),
     noUi: stringList(raw, 'noUi', rel, errors),
+    ignore: readIgnore(raw.ignore, rel, errors),
   };
   return errors.length > 0 ? { manifest: null, errors } : { manifest, errors };
 }
@@ -120,6 +134,27 @@ function readNotApplicable(
   return out;
 }
 
+function readIgnore(v: unknown, rel: string, errors: string[]): IgnoreRule[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) {
+    errors.push(`${rel}: "ignore" must be an array`);
+    return [];
+  }
+  const out: IgnoreRule[] = [];
+  v.forEach((e: unknown, i) => {
+    const entry: Obj = isObj(e) ? e : {};
+    const { path, reason } = entry;
+    if (!filled(path)) {
+      errors.push(`${rel}: ignore[${i}]: "path" and "reason" required`);
+    } else if (!filled(reason)) {
+      errors.push(`${rel}: ignore[${i}] ("${path}"): "reason" required`);
+    } else if (globsValid([path], `${rel}: ignore[${i}].path`, errors)) {
+      out.push({ path, reason });
+    }
+  });
+  return out;
+}
+
 function readJourneys(
   root: string,
   v: unknown,
@@ -160,9 +195,24 @@ function decls(list: unknown[], rel: string, errors: string[]): JourneyDecl[] {
       errors.push(
         `${rel}: journeys[${i}] needs a string "id"; "ui" must be a boolean and "deployables"/"paths" arrays of strings`,
       );
-    } else out.push(d);
+    } else if (globsValid(d.paths, `${rel}: journeys[${i}].paths`, errors))
+      out.push(d);
   });
   return out;
+}
+
+/** Push one error per glob outside the dialect; true when all are valid. */
+function globsValid(
+  globs: readonly string[],
+  where: string,
+  errors: string[],
+): boolean {
+  const bad = globs.flatMap((g) => {
+    const why = globError(g);
+    return why === null ? [] : [`${where}: unsupported glob "${g}" (${why})`];
+  });
+  errors.push(...bad);
+  return bad.length === 0;
 }
 
 function decl(e: unknown): JourneyDecl | null {

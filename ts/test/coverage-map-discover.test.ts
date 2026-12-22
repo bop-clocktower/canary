@@ -45,6 +45,31 @@ describe('marker discovery (criterion 3)', () => {
     expect(found.unclassified).toEqual([]);
   });
 
+  it('reads a bin package as cli and any other package.json as package (I4)', () => {
+    const found = run({
+      'tools/acme-cli/package.json':
+        '{"name": "acme", "bin": {"acme": "c.js"}}',
+      'packages/plain/package.json': '{"name": "plain", "private": true}',
+      'apps/api/package.json': '{"scripts": {"start": "node s.js"}}',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind, d.markers])).toEqual([
+      ['apps/api', 'package', ['package.json']],
+      ['packages/plain', 'package', ['package.json']],
+      ['tools/acme-cli', 'cli', ['package.json']],
+    ]);
+    expect(found.unclassified).toEqual([]);
+  });
+
+  it('lets a stronger marker win over a bin package.json', () => {
+    const found = run({
+      'apps/web/next.config.mjs': '',
+      'apps/web/package.json': '{"bin": {"x": "x.js"}}',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['apps/web', 'web'],
+    ]);
+  });
+
   it('records the markers relative to the deployable', () => {
     const found = run({
       'console/admin/internals/webpack/webpack.prod.babel.js': MF,
@@ -108,12 +133,16 @@ describe('marker discovery (criterion 3)', () => {
   });
 
   it('finds nothing in a tree with no markers', () => {
-    expect(
-      run({ 'README.md': '', 'package.json': '{"private": true}' }),
-    ).toEqual({
+    expect(run({ 'README.md': '', 'docs/a.md': '' })).toEqual({
       deployables: [],
       unclassified: [],
     });
+  });
+
+  it('lists a private root package.json as an exempt package (I4)', () => {
+    expect(
+      run({ 'README.md': '', 'package.json': '{"private": true}' }).deployables,
+    ).toEqual([{ id: '.', kind: 'package', markers: ['package.json'] }]);
   });
 });
 

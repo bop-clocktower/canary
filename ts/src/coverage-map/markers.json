@@ -49,9 +49,13 @@
     },
     { "kind": "cms", "rules": [{ "file": "sanity.config.*" }] },
     {
+      "kind": "cli",
+      "rules": [{ "file": "package.json", "contains": ["\"bin\"\\s*:"] }]
+    },
+    {
       "kind": "package",
       "rules": [
-        { "file": "package.json", "contains": ["\"(main|exports)\"\\s*:"] },
+        { "file": "package.json" },
         { "file": "pyproject.toml" },
         { "file": "go.mod" }
       ]

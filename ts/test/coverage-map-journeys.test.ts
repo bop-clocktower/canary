@@ -23,6 +23,7 @@ function manifest(over: Partial<Manifest> = {}): Manifest {
     notApplicable: [],
     journeys: [],
     noUi: [],
+    ignore: [],
     ...over,
   };
 }

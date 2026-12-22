@@ -47,6 +47,23 @@ describe('listTreeFiles (wildcat D6)', () => {
     ]);
   });
 
+  it('keeps tracked files in a directory named like build output (I3)', () => {
+    const root = write({
+      'packages/build/package.json': '{"main":"i.js"}',
+      'services/out/serverless.yml': '',
+      'dist/stray.js': '',
+    });
+    gitInit(root);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['add', 'packages', 'services'], { cwd: root, env });
+    expect(listTreeFiles(root).files).toEqual([
+      'packages/build/package.json',
+      'services/out/serverless.yml',
+    ]);
+  });
+
   it('falls back to a walk and says .gitignore was not applied', () => {
     const root = write({
       '.gitignore': 'ignored/\n',

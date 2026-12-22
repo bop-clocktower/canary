@@ -16,6 +16,8 @@ export interface Denominator {
   undeclaredJourneys: number;
   deployables: number;
   unmapped: number;
+  /** Deployables a manifest `ignore` rule leaves out of `unmapped`. */
+  ignored: number;
   unclassified: number;
   endpoints: number;
   finderFailures: number;
@@ -28,7 +30,10 @@ const live = (m: CoverageMap): JourneyRow[] =>
   m.journeys.filter((j) => j.excluded === null);
 
 export const unmappedOf = (m: CoverageMap): DeployableRow[] =>
-  m.deployables.filter((d) => !d.mapped && !d.exempt);
+  m.deployables.filter((d) => !d.mapped && !d.exempt && d.ignored === null);
+
+export const ignoredOf = (m: CoverageMap): DeployableRow[] =>
+  m.deployables.filter((d) => d.ignored !== null);
 
 export function denominator(m: CoverageMap): Denominator {
   const counted = live(m);
@@ -38,6 +43,7 @@ export function denominator(m: CoverageMap): Denominator {
     undeclaredJourneys: counted.filter((j) => j.undeclared).length,
     deployables: m.deployables.length,
     unmapped: unmappedOf(m).length,
+    ignored: ignoredOf(m).length,
     unclassified: m.unclassified.length,
     endpoints: m.endpoints.length,
     finderFailures: m.finderFailures.length,
@@ -72,6 +78,7 @@ export function toJson(m: CoverageMap): Record<string, unknown> {
       markers: d.markers,
       mapped: d.mapped,
       exempt: d.exempt,
+      ignored: d.ignored,
     })),
     unclassified: m.unclassified,
     endpoints: m.endpoints,
@@ -104,7 +111,7 @@ function header(m: CoverageMap): string {
     '# Coverage map (static level: files)',
     '',
     `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,
-    `- Deployables: ${d.deployables} (${d.unmapped} unmapped; ${d.unclassified} unclassified)`,
+    `- Deployables: ${d.deployables} (${d.unmapped} unmapped; ${d.ignored} ignored; ${d.unclassified} unclassified)`,
     `- Endpoints: ${d.endpoints} (reachability not graded at this level${failed})`,
     `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}`,
   ];
@@ -175,6 +182,7 @@ function excludedSection(m: CoverageMap): string {
 }
 
 function mappedText(d: DeployableRow): string {
+  if (d.ignored !== null) return 'ignored';
   if (d.exempt) return 'exempt (package)';
   return d.mapped ? 'yes' : '**unmapped**';
 }
@@ -192,6 +200,16 @@ function deployablesSection(m: CoverageMap): string {
     lines.push(
       '',
       `Unmapped deployables (${un.length}): ${un.map((d) => d.id).join(', ')}. No journey lists them and no test inside them is attributed to a journey.`,
+    );
+  }
+  const ignored = ignoredOf(m);
+  if (ignored.length > 0) {
+    const list = ignored
+      .map((d) => `${d.id} (${d.ignored?.path}: ${d.ignored?.reason})`)
+      .join('; ');
+    lines.push(
+      '',
+      `Ignored (${ignored.length}): ${list}. Listed by the manifest \`ignore\`; not counted as unmapped.`,
     );
   }
   if (m.unclassified.length > 0) {
