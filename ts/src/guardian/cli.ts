@@ -147,7 +147,7 @@ import {
 } from './mutation.js';
 import { MutationEngine, defaultMutationEngine } from './mutation-engine.js';
 import { runMutation } from './mutation-run.js';
-import { withinCommentBudget } from './mutation-text.js';
+import { restoredNotice, withinCommentBudget } from './mutation-text.js';
 import {
   abstainedReport,
   applyMutantSuppressions,
@@ -1364,10 +1364,10 @@ function announceUnverifiedCode(
   say: (line: string) => void,
   deps: GuardianDeps,
 ): void {
-  const { line, notice } = unverifiedCodeAnnouncement(paths);
+  const { line, notice, summary } = unverifiedCodeAnnouncement(paths);
   say(line);
   say(notice);
-  appendStepSummary(deps.env, line);
+  appendStepSummary(deps.env, summary);
 }
 
 /**
@@ -1752,11 +1752,7 @@ async function runOnDiff(
     deps.mutationEngine,
   );
   if (result.restored.length > 0) {
-    deps.err(
-      degradationAnnotation(
-        `guardian mutation: Stryker left ${result.restored.map((p) => `ts/${p}`).join(', ')} mutated; restored the pre-run contents`,
-      ),
-    );
+    deps.err(degradationAnnotation(restoredNotice(result.restored)));
   }
   if (result.kind === 'abstained') return abstainedReport(result.reason, []);
   try {
