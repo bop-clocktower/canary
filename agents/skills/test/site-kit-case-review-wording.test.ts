@@ -7,6 +7,7 @@ import {
   tidy,
   wordSet,
 } from '../lib/site-kit/case-review/wording.js';
+import { expectScaling } from './site-kit-scaling.js';
 
 describe('tidy', () => {
   it.each([
@@ -29,12 +30,14 @@ describe('tidy', () => {
     expect(tidy(a)).not.toBe(tidy(b));
   });
 
-  // Matching each start of the run in turn made this take over 20 seconds.
-  it('reads a long run of punctuation quickly', () => {
-    const long = `a${'.'.repeat(100_000)}b`;
-    const start = performance.now();
-    expect(tidy(long)).toBe(long);
-    expect(performance.now() - start).toBeLessThan(1000);
+  // Matching each start of the run in turn made 100k dots take over 20 seconds.
+  // Asserted as a growth ratio, not a wall-clock bound (#2063).
+  it('reads a long run of punctuation in linear time', () => {
+    expectScaling((m) => {
+      const long = `a${'.'.repeat(5_000 * m)}b`;
+      expect(tidy(long)).toBe(long);
+      return () => tidy(long);
+    });
   });
 });
 

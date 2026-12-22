@@ -27,6 +27,7 @@ import {
 import { attributeLines } from '../src/guardian/diff-coverage/lexical/continuation.js';
 import { renderFindings } from '../src/guardian/pr-check.js';
 import { mkTmp, rmTmp } from './guardian-cli-testkit.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 
 const SOURCE = [
   '// Budget rendering, synthesized from the #1274 shape.', // 1
@@ -214,17 +215,30 @@ describe('attributeLines: the lexical continuation judgement', () => {
     expect(at(src, [1], [503])).toEqual({ 503: 1 });
   });
 
-  it('stays linear on adversarial input (nested open blocks, long lines)', () => {
-    const long = 'v'.repeat(1000);
-    const src = Array.from({ length: 600 }, (_, i) =>
+  // A growth ratio, not a wall-clock bound, which read 1265 ms under load
+  // (#2060). Grown in line count and in line length apart: with both at once,
+  // the lexer's per-character cost hid a per-line rescan of the prefix.
+  const blocks = (n: number, long: string) =>
+    Array.from({ length: n }, (_, i) =>
       i % 2 === 0 ? `if (a) { ${long}` : '  type T = 1;',
     );
-    const measured = src.map((_, i) => i + 1).filter((n) => n % 2 === 1);
-    const added = src.map((_, i) => i + 1);
-    const t = performance.now();
-    attributeLines(added, new Set(measured), src.join('\n'));
-    expect(performance.now() - t).toBeLessThan(1000);
-  });
+  it.each([
+    ['nested open blocks', (m: number) => blocks(1000 * m, '')],
+    ['long lines', (m: number) => blocks(4, 'v'.repeat(10_000 * m))],
+  ])(
+    'stays linear on adversarial input (%s)',
+    (_label, source) => {
+      expectScaling((m) => {
+        const src = source(m);
+        const measured = new Set(src.map((_, i) => i + 1).filter((k) => k % 2));
+        const added = src.map((_, i) => i + 1);
+        const text = src.join('\n');
+        expect(attributeLines(added, measured, text)).not.toBeNull();
+        return () => attributeLines(added, measured, text);
+      });
+    },
+    SCALING_TIMEOUT_MS,
+  );
 });
 
 /**

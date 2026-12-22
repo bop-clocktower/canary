@@ -2,17 +2,24 @@
  * Recognising a JUnit report's root element (CWE-1333).
  *
  * The prolog scan has to stay linear on a document that never reaches a root,
- * and has to end each prolog item at its first terminator. The regex runs
- * synchronously, so a vitest timeout cannot interrupt it: the timed cases use a
- * size that finishes in seconds on the unfixed regex and fails the assertion,
- * rather than one that would hang the suite.
+ * and has to end each prolog item at its first terminator.
+ *
+ * The regression this guards is exponential: the unfixed regex roughly doubles
+ * its time with each added item (~40 ms at 24 items, ~2 s at 30). So the timed
+ * cases assert a growth ratio, not a wall-clock budget (#2063): doubling the
+ * run from 12 to 24 items reads ~1x on the atomic regex and hundreds of times
+ * on the unfixed one. The sizes stay that small because the regex runs
+ * synchronously and a vitest timeout cannot interrupt it; at the linear
+ * ratio's usual 8x, the unfixed regex would hang rather than fail. At these
+ * sizes the per-call overhead dominates, so the ratio has no floor.
  */
 
 import { describe, expect, it } from 'vitest';
 
 import { detectReportShape } from '../src/history/run-recorder.js';
+import { expectScaling, type Shape } from './scaling-ratio-testkit.js';
 
-const SHAPE_BUDGET_MS = 1000;
+const DOUBLING: Shape = { growth: 2, maxRatio: 8, minRatio: 0 };
 const MIB = 1024 * 1024;
 
 const shapeOf = (text: string) => detectReportShape(text);
@@ -34,14 +41,14 @@ const ITEMS = [
 
 describe('JUnit root detection stays linear', () => {
   it.each([
-    ['processing instructions', '<?a?>', 30],
-    ['comments', '<!--a-->', 30],
-  ])('refuses a run of %s that reaches no root', (_label, item, repeats) => {
-    const start = performance.now();
-    const shape = shapeOf(`${item.repeat(repeats)}!`);
-    const elapsed = performance.now() - start;
-    expect(shape).toBe('unknown');
-    expect(elapsed).toBeLessThan(SHAPE_BUDGET_MS);
+    ['processing instructions', '<?a?>'],
+    ['comments', '<!--a-->'],
+  ])('refuses a run of %s that reaches no root', (_label, item) => {
+    expectScaling((m) => {
+      const text = `${item.repeat(12 * m)}!`;
+      expect(shapeOf(text)).toBe('unknown');
+      return () => shapeOf(text);
+    }, DOUBLING);
   });
 });
 
