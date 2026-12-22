@@ -7,12 +7,16 @@
  * `safe` makes one value inert: one line, no backticks, no block marker at
  * its start, and a bounded length. `safeView` applies it to every string in
  * a value, so a field added to the proposal later cannot skip it.
+ *
+ * The character policy (ANSI, controls, line breaks, bidi and every other
+ * format character) is the shared lib/hardening module's `plain` (ADR 0051,
+ * #1906). What stays here is harley's own: a backtick becomes `'`, a block
+ * marker at the start is escaped, the autolink defang carries no backslash
+ * and is idempotent, `safeView` escapes a narrower Markdown set, and an
+ * over-long value ends in a visible `...[truncated]`.
  */
 
-// C0 and C1 controls, DEL, zero-width and bidi controls, the Unicode line and
-// paragraph separators and the byte-order mark, with any space around them.
-const BREAK =
-  /[\s\u200b-\u200f\u2060-\u2069\ufeff]*[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff][\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]*/g;
+import { plain } from '../../../lib/hardening/text.mjs';
 
 // A character that opens a block when it starts a line: a heading, a quote,
 // a list item, a table row or a tilde fence. (A backtick fence cannot occur:
@@ -40,7 +44,9 @@ const defang = (text) =>
   );
 
 // Characters that open a link, an image, a tag, an entity, emphasis or a
-// table cell in the middle of a line. Escaped for markdown only.
+// table cell in the middle of a line. Narrower than the shared `md` on
+// purpose: candidate ids and signatures (`decodeToken(encodeToken(x))`,
+// `a_b`, `+`) must read, and paste into `emit`, as issued.
 const MD_META = /[\\*[\]<>|~&]/g;
 
 const DEFAULT_MAX = 200;
@@ -55,9 +61,8 @@ export function safe(text, max = DEFAULT_MAX) {
   return clamp(lead(flatten(text)), max);
 }
 
-/** One line, no backticks, no autolink trigger. */
-const flatten = (text) =>
-  defang(String(text).replace(BREAK, ' ').trim().replace(/`/g, "'"));
+/** One line, no backticks, no autolink trigger. Unclamped: `clamp` marks the cut. */
+const flatten = (text) => defang(plain(text, Infinity).replace(/`/g, "'"));
 
 /** A value can never open a block, even when it starts the line. */
 const lead = (flat) => flat.replace(MARKER, '\\$&').replace(NUMBERED, '$1\\$2');

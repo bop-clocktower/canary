@@ -1,0 +1,106 @@
+// Unit tests for the shared containment predicate and symlink walk (ADR 0051,
+// #1906), and for the content-free error reasons.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../lib/hardening/errors.mjs';
+import { realWithin, symlinkOnPath, within } from '../lib/hardening/paths.mjs';
+
+const ROOT = path.resolve('/repo');
+
+describe('within: the one containment predicate', () => {
+  it.each([
+    ['the root itself', ROOT, true],
+    ['a child', path.join(ROOT, 'a', 'b'), true],
+    ['a child named ..foo', path.join(ROOT, '..foo'), true],
+    ['a path that climbs out', path.join(ROOT, 'a', '..', '..', 'x'), false],
+    ['a sibling', path.resolve('/repo-other/x'), false],
+    ['a parent', path.resolve('/'), false],
+  ])('%s', (_label, p, inside) => {
+    expect(within(ROOT, p)).toBe(inside);
+  });
+});
+
+describe('symlinkOnPath and realWithin', () => {
+  let tmp: string;
+  let root: string;
+
+  beforeEach(() => {
+    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harden-')));
+    root = path.join(tmp, 'root');
+    fs.mkdirSync(path.join(root, 'dir'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'dir', 'f.txt'), 'x');
+    fs.writeFileSync(path.join(tmp, 'secret.txt'), 's');
+  });
+
+  afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  it('is false for a path with no link on it', () => {
+    expect(symlinkOnPath(root, path.join('dir', 'f.txt'))).toBe(false);
+  });
+
+  it('is null for a path that does not exist', () => {
+    expect(symlinkOnPath(root, path.join('dir', 'gone', 'f.txt'))).toBeNull();
+  });
+
+  it('catches a symlinked file', () => {
+    fs.symlinkSync(path.join(tmp, 'secret.txt'), path.join(root, 'link.txt'));
+    expect(symlinkOnPath(root, 'link.txt')).toBe(true);
+  });
+
+  it('catches a symlinked parent directory, not only the leaf', () => {
+    fs.symlinkSync(tmp, path.join(root, 'up'));
+    expect(symlinkOnPath(root, path.join('up', 'secret.txt'))).toBe(true);
+  });
+
+  it('realWithin follows links and judges where they land', () => {
+    fs.symlinkSync(path.join(tmp, 'secret.txt'), path.join(root, 'out.txt'));
+    fs.symlinkSync(path.join(root, 'dir'), path.join(root, 'in'));
+    expect(realWithin(root, path.join(root, 'out.txt'))).toBe(false);
+    expect(realWithin(root, path.join(root, 'in', 'f.txt'))).toBe(true);
+  });
+});
+
+describe('content-free error reasons', () => {
+  const parseError = (text: string) => {
+    try {
+      JSON.parse(text);
+    } catch (exc) {
+      return exc;
+    }
+    throw new Error('expected a parse failure');
+  };
+
+  it('names the error and position and quotes none of the input', () => {
+    const reason = jsonErrorReason(parseError('{"SECRET": 1,}'));
+    expect(reason).toMatch(/^not valid JSON: SyntaxError at position \d+$/);
+    expect(reason).not.toContain('SECRET');
+  });
+
+  it('says so when the parser gave no position', () => {
+    expect(jsonErrorReason(new SyntaxError('Unexpected end SECRET'))).toBe(
+      'not valid JSON: SyntaxError (no position given)',
+    );
+  });
+
+  it('survives a non-error throw', () => {
+    expect(jsonErrorReason(undefined)).toBe(
+      'not valid JSON: Error (no position given)',
+    );
+  });
+
+  it('reports a filesystem error by its code, then its name, never its message', () => {
+    const enoent = Object.assign(new Error('open /secret/path'), {
+      code: 'ENOENT',
+    });
+    expect(systemErrorReason(enoent)).toBe('ENOENT');
+    expect(systemErrorReason(new TypeError('bad /secret'))).toBe('TypeError');
+    expect(systemErrorReason(null)).toBe('Error');
+  });
+});

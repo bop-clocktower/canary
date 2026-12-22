@@ -405,6 +405,13 @@ via slash commands.
     `canary ci-ready --json` report, and writes one `canary.site/1` `site.json`,
     validated before it is written (an invalid feed is never written). Absent
     inputs become `not-assessed` assessments; zero runs abstains.
+  - `agents/skills/lib/hardening/` (#1906, ADR 0051): the one place skill output
+    is made safe. `plain` (terminal, logs, JSON for people), `md` (Markdown),
+    `visible` (operator diagnostics), the `within` containment predicate with
+    `symlinkOnPath`, and content-free parse/read error reasons. Import it; never
+    copy an escaper. `agents/skills/test/fixtures/hardening-corpus.json` holds
+    every class it must neutralise, and `ts/test` runs the same corpus against
+    the `ts/src` helpers.
   - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
     custom elements (needs attention, summary, feature matrix, tag groups,
     pipeline health, pass rate, failures by area, pillars, flaky, register,

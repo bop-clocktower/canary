@@ -163,14 +163,16 @@ sections carry `groups` (fixtures, coverage), `not_read` (fixtures), `caveat`
 ## Hostile input
 
 Test names, paths, fixture bodies, coverage keys and history fields are text a
-branch controls. Every one passes through one helper (`scripts/text.mjs`) before
-it is printed: ANSI and other escape sequences are stripped, newlines, control
-and bidi characters become a space, length is clamped (160 code points, 400 for
-reasons and line ranges), and Markdown metacharacters are escaped in Markdown
-output. GFM autolink triggers are defanged there too (`https[:]//`, `www[.]`,
-`a[@]b`), because a bare URL or email links without any metacharacter. A value
-cannot add a report line, forge a link or table cell, or move the terminal
-cursor.
+branch controls. Every one passes through the shared hardening module
+(`agents/skills/lib/hardening/text.mjs`, ADR 0051; `scripts/text.mjs` only binds
+ivy's clamp) before it is printed: ANSI and other escape sequences are stripped,
+newlines and control characters become a space, bidi and every other format
+character (zero-width, U+061C, U+FEFF, soft hyphen, tag characters) are deleted,
+length is clamped (160 code points, 400 for reasons and line ranges), and
+Markdown metacharacters are escaped in Markdown output. GFM autolink triggers
+are defanged there too (`https[:]//`, `www[.]`, `a[@]b`), because a bare URL or
+email links without any metacharacter. A value cannot add a report line, forge a
+link or table cell, or move the terminal cursor.
 
 No symlink is followed. A symlinked test file or directory in a scanned tree, or
 a symlink named as a path, is listed under "Not read" with reason `symlink`, and

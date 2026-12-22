@@ -400,7 +400,7 @@ describe('canary-harley proposal: markdown stays inert', () => {
     ['a line feed', 'a\nb', 'a b'],
     ['a run of controls', 'a\r\n\t\u0000\u001b b', 'a b'],
     ['Unicode separators', 'a\u2028b\u2029c\u0085d', 'a b c d'],
-    ['a bidi override', 'a\u202eb', 'a b'],
+    ['a bidi override (deleted since #1906)', 'a\u202eb', 'ab'],
     ['backticks', '`a` ```b', "'a' '''b"],
     ['a heading', '# a', '\\# a'],
     ['an indented heading', '  ## a', '\\## a'],
