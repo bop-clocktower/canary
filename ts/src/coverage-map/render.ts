@@ -116,6 +116,9 @@ function header(m: CoverageMap): string {
 
 function cellText(c: Cell): string {
   if (c.state === undefined) return `files (${c.tests})`;
+  // An ungraded cell with placed tests keeps its count visible.
+  if (c.state === 'unknown' && c.tests > 0)
+    return `${c.state}, files (${c.tests})`;
   return c.source === undefined ? c.state : `${c.state} (${c.source})`;
 }
 

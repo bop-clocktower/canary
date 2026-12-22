@@ -47,6 +47,17 @@ describe('gradeCells at the files level', () => {
     });
   });
 
+  it('counts tests placed at manual, staying unknown until P2 grades them (I7)', () => {
+    const manual: Placement[] = [
+      { file: 'm.md', journeys: ['login'], depths: ['manual'], tags: [] },
+    ];
+    expect(gradeCells(j(), manual).manual).toEqual({
+      static: 'files',
+      tests: 1,
+      state: 'unknown',
+    });
+  });
+
   it('reads na only for ui_e2e and a11y on a ui: false journey', () => {
     const cells = gradeCells(j({ ui: false }), []);
     expect(DEPTHS.filter((d) => cells[d].state === 'na')).toEqual([

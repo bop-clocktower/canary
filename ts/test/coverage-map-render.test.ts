@@ -44,6 +44,23 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('keeps the file count on an unknown cell that has tests (I7)', () => {
+    const journeys = map.journeys.map((j) => ({
+      ...j,
+      cells: {
+        ...j.cells,
+        manual: {
+          static: 'files' as const,
+          tests: 2,
+          state: 'unknown' as const,
+        },
+      },
+    }));
+    expect(renderMarkdown({ ...map, journeys })).toContain(
+      '| member-login (undeclared) | gap | gap | files (1) | unknown, files (2) | gap | gap |',
+    );
+  });
+
   it('flags unmapped and unclassified deployables', () => {
     expect(md).toContain('| console/admin | mfe | **unmapped** |');
     expect(md).toContain('| packages/ui | package | exempt (package) |');
