@@ -5,7 +5,8 @@
  * asserts the stdin-JSON → exit-code protocol:
  *   * block-no-verify — exit 2 on `git commit --no-verify`/`-n`, else 0;
  *   * protect-config — exit 2 on a protected Python config, else 0; fail-open 0;
- *   * quality-gate — never blocks (exit 0); runs ruff on .py edits (ruff-gated);
+ *   * quality-gate — never blocks (exit 0); runs ruff on .py edits (ruff-gated),
+ *     and says on stderr when ruff is missing or cannot spawn (#1946);
  *   * pre-compact-state — writes the summary file, exit 0;
  *   * dedup — a `.harness/hooks/*.js` file on disk alone does NOT make a hook
  *     defer (#1974). Deferral needs the counterpart wired in project settings;
@@ -18,6 +19,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   mkdtempSync,
   mkdirSync,
   existsSync,
@@ -174,6 +176,62 @@ describe('quality-gate.mjs', () => {
     );
     expect(p.status).toBe(0);
     expect(p.stderr).toContain('ruff check passed');
+  });
+});
+
+// #1946: a ruff that is missing or will not spawn used to exit 0 with no
+// output, so "never ran" looked like "nothing to say". PATH is pinned to a
+// temp bin/ so these run the same whether or not the host has ruff.
+describe('quality-gate.mjs ruff availability (#1946)', () => {
+  /** Run the hook on a clean .py edit with PATH = only `<proj>/bin`. */
+  function runWithBin(ruff?: { body: string; mode: number }) {
+    const proj = mkProject({ 'clean.py': 'x = 1\n' });
+    const bin = join(proj, 'bin');
+    mkdirSync(bin);
+    if (ruff) {
+      writeFileSync(join(bin, 'ruff'), ruff.body);
+      chmodSync(join(bin, 'ruff'), ruff.mode);
+    }
+    const r = spawnSync(process.execPath, [join(HOOKS, 'quality-gate.mjs')], {
+      input: JSON.stringify({
+        tool_input: { file_path: join(proj, 'clean.py') },
+      }),
+      cwd: proj,
+      encoding: 'utf-8',
+      env: { ...process.env, PATH: bin },
+    });
+    return { status: r.status, stderr: r.stderr ?? '' };
+  }
+
+  it('says ruff was not found and still exits 0', () => {
+    const p = runWithBin();
+    expect(p.status).toBe(0);
+    expect(p.stderr).toBe(
+      '[quality-gate] ruff not found: Python lint skipped\n',
+    );
+  });
+
+  it('names the error code when ruff exists but cannot spawn', () => {
+    // On PATH but not executable: spawn fails with EACCES, not ENOENT.
+    const p = runWithBin({ body: '#!/bin/sh\nexit 0\n', mode: 0o644 });
+    expect(p.status).toBe(0);
+    expect(p.stderr).toBe(
+      '[quality-gate] ruff could not run (EACCES): Python lint skipped\n',
+    );
+  });
+
+  it('control: a ruff that exits 0 still reports a pass', () => {
+    const p = runWithBin({ body: '#!/bin/sh\nexit 0\n', mode: 0o755 });
+    expect(p.status).toBe(0);
+    expect(p.stderr).toBe('[quality-gate] ruff check passed\n');
+  });
+
+  it('control: a ruff that exits 1 still reports the issues', () => {
+    const body = '#!/bin/sh\necho "clean.py:1:1: F401 unused"\nexit 1\n';
+    const p = runWithBin({ body, mode: 0o755 });
+    expect(p.status).toBe(0);
+    expect(p.stderr).toContain('[quality-gate] ruff found issues:');
+    expect(p.stderr).toContain('F401 unused');
   });
 });
 

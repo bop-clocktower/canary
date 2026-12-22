@@ -120,6 +120,14 @@ under the project's former name) are documented in the
   canary-fail-fast's digest and canary-question's category signal get the same
   fix.
 
+- **The quality-gate hook says when ruff did not run (#1946).** With `ruff` not
+  installed, the plugin's `PostToolUse` hook exited 0 and printed nothing, so a
+  Python edit that was never linted looked the same as one that linted clean. It
+  now writes `[quality-gate] ruff not found: Python lint skipped` to stderr, and
+  for any other spawn failure, a line naming only the error code (for example
+  `ruff could not run (EACCES)`). It still exits 0, because the hook is
+  advisory.
+
 - **The canary-setup-harness skill lists every file the leak gate needs
   (#2046).** It told an adopter to copy only
   `scripts/check_removed_symbols.mjs`, but the script imports three modules, so
