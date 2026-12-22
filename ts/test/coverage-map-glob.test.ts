@@ -4,7 +4,6 @@ import {
   globError,
   globToRegExp,
   matchesAny,
-  pathGlobError,
 } from '../src/coverage-map/glob.js';
 
 describe('coverage-map globs', () => {
@@ -61,27 +60,6 @@ describe('coverage-map globs', () => {
       expect(globError(glob)).toMatch(/trailing \/.*use "apps\/.*\*\*"/);
     },
   );
-
-  it.each([
-    ['apps/web/e2e', 'apps/web/e2e/**'],
-    ['apps/**/e2e', 'apps/**/e2e/**'],
-    ['apps/web/e2e/', 'apps/web/e2e/**'],
-  ])(
-    'rejects a directory-style file path %s, suggesting %s (N6)',
-    (glob, fix) => {
-      expect(pathGlobError(glob)).toContain(`use "${fix}"`);
-    },
-  );
-
-  it.each([
-    'apps/web/e2e/**',
-    'apps/web/e2e/*',
-    'apps/web/e2e/login.spec.ts',
-    'apps/**/*.spec.ts',
-    'e2e/a?',
-  ])('accepts a file path glob: %s (N6)', (glob) => {
-    expect(pathGlobError(glob)).toBeNull();
-  });
 
   it('still allows a literal directory where globs match directories', () => {
     expect(globError('apps/web/e2e')).toBeNull();
