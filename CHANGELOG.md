@@ -87,7 +87,9 @@ under the project's former name) are documented in the
   a failure is a marker on a covered cell. The static level reads `wired` when a
   GitHub Actions job runs the tests. The report leads with "N of M journeys
   covered at every depth", abstains instead of printing 0 of 0, and exits 3 when
-  the named result files held no results. Manifest `waivers` and `window` are
+  the named result files held no results and no other source held any. A report
+  with no timestamp is never fresh, and no source is named by an absolute
+  path. Manifest `waivers` and `window` are
   read and checked. `--json` now prints `canary.coverage/1`, which replaces
   `canary.coverage-preview/0`.
 

@@ -43,11 +43,15 @@ true exactly when the exit code is 3; a mapped payload carries `checked`
 Exit 2 also names a waiver that lacks `reason` or `issue`, names no journey,
 waives an `na` cell or an excluded journey, a bad `window`, and a `--now` that
 is not a date-time. Exit 3 also covers `--results` or `--history` naming sources
-that all read cleanly with 0 results: nothing was graded from them.
+that all read cleanly with 0 results when no `--runs` file or default history
+store held a result either: nothing was graded. Results from those other sources
+grade cells, so the report prints instead.
 
 Paths: an absolute path is used as-is. A relative `--root`, `--runs`,
 `--results` and `--history` resolve against the working directory; a relative
-`--config` and a manifest's `journeys.from` resolve against `--root`.
+`--config` and a manifest's `journeys.from` resolve against `--root`. The report
+and the JSON name a result source relative to `--root` when it is under it, else
+relative to the working directory, never by an absolute path.
 
 The header's `Results read: N (M from R --runs file(s); K from S source(s))`
 line is the one count of results read: how many came from the `--runs` files
@@ -140,9 +144,13 @@ extends is a warning on stderr and is skipped.
   `started_at`), `--results` (Vitest or Playwright JSON, JUnit XML, read by the
   same readers as `canary history record`), and the local history store
   `test-results/reports/history-v2.jsonl` (or `--history <file>`). The remote
-  store is never read. A report with no start time is dated by the file's
-  modification time. A path that cannot be made relative to the root is counted
-  as unjoinable.
+  store is never read. A report with no start time of its own is undated, never
+  dated by the file's modification time (a cached report keeps a new one): its
+  results can make a cell `stale`, never `covered`, and the sources line names
+  it (`with no timestamp, so never fresh`). History rows are keyed from the git
+  top-level, so they are rebased to `--root`; a row outside `--root` joins
+  nothing. A result whose path cannot be made relative to the root joins no test
+  file and is counted as unjoinable. A result dated after `--now` is ignored.
 - **Cell states:** `covered` (a result ran inside the window; pass, fail or
   blocked), `stale` (it ran, not inside the window), `skipped` (results exist,
   none ran), `waived` (a manifest waiver), `na` (`ui_e2e` and `a11y` on a
@@ -155,12 +163,16 @@ extends is a warning on stderr and is skipped.
 - **Window:** 14 days per depth; set `"window": { "manual": "30d" }` in the
   manifest. `--now` grades as of a fixed time.
 - **Waivers:** `"waivers": [{ "journey", "depth", "reason", "issue" }]`. A
-  waived cell counts toward "every depth" and shows its issue. A waiver on a
-  cell that is covered anyway is listed so it can be removed.
+  waived cell counts toward "every depth" and shows its issue; in the JSON it
+  also names a result source it could not read. A waiver on a cell that is
+  covered anyway is listed so it can be removed.
 - **Static level:** `files` when test files exist; `wired` when a GitHub Actions
   job on `pull_request`, `push` or `schedule` runs them (directly or through
   `npm`/`pnpm`/`yarn`/`turbo`/`nx`/`lerna` scripts); `unknown` when another CI
-  system, a reusable workflow or a workflow that does not parse might. Runner
+  system, a reusable workflow or a workflow that does not parse might. A job or
+  step with a literal `if: false` (or `${{ false }}`) never runs, so it wires
+  nothing. `pnpm <bin>` or `yarn <bin>` with no such script runs the binary
+  where `-C`/`--cwd` points, or in each package a filter or `-r` selects. Runner
   include and exclude globs are not read.
 - **Headline:** `N of M journeys covered at every depth`, then the same count
   leaving `manual` out. With no live journey it abstains; it never reads
