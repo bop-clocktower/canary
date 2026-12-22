@@ -218,3 +218,10 @@ written down — so the class was rediscovered each time.
 - [skill:harness-execution] [outcome:gotcha] Re-measure after every merge of
   main. A PR that lands first can move the arch floor (module-size, coupling)
   under you, so a number measured before the merge is stale.
+- [skill:harness-execution] [outcome:gotcha] `harness check-perf --structural`
+  does not report import-count or coupling findings, so it is no stand-in for
+  CI's unnarrowed `harness check-perf` and the perf ratchet. Also,
+  `npx tsx src/cli.ts coverage-map ...` printed nothing and exited 0, a silent
+  false green, because `src/cli.ts` only builds the command and never runs it.
+  From `ts/`, run `npm run build` and then
+  `node bin/canary.js coverage-map ...`.
