@@ -374,6 +374,14 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('escapes control characters in a bad --now it echoes (#1966)', async () => {
+    const r = await report(['--root', FIXTURE, '--now', '\u001b[31mred']);
+    expect(r.code).toBe(2);
+    expect(r.err).toBe(
+      'coverage-map: --now must be an ISO date-time, e.g. 2026-12-22T00:00:00Z (got "\\u001b[31mred")',
+    );
+  });
+
   it('names a --results file it cannot read and still prints (C6)', async () => {
     const r = await report([
       '--root',

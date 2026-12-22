@@ -207,8 +207,9 @@ function nowOf(now: string | undefined, deps: Deps): number {
   if (now === undefined) return Date.now();
   const ms = Date.parse(now);
   if (!Number.isNaN(ms)) return ms;
+  // jsonIndent2 quotes the value and escapes control characters (#1966).
   deps.err(
-    `coverage-map: --now must be an ISO date-time, e.g. 2026-12-22T00:00:00Z (got "${now}")`,
+    `coverage-map: --now must be an ISO date-time, e.g. 2026-12-22T00:00:00Z (got ${jsonIndent2(now)})`,
   );
   throw new CliExitError(2);
 }
