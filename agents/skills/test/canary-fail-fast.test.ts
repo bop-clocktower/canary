@@ -260,6 +260,17 @@ describe('categorizeFailure', () => {
     expect(categorizeFailure(msg)).toBe(cat);
   });
 
+  it('ignores stack frames: runWithTimeout is not a timeout (#1947)', () => {
+    const msg =
+      'AssertionError: expected 4 to be 5\n    at /repo/a.test.js:3:17\n    at runWithTimeout (file:///repo/node_modules/vitest/dist/run.js:1:1)';
+    expect(categorizeFailure(msg)).toBe('other');
+    expect(
+      categorizeFailure(
+        'Error: Test timed out in 5000ms.\n    at x (/a.js:1:1)',
+      ),
+    ).toBe('timeout');
+  });
+
   it('schema beats a status code (rule order)', () => {
     expect(categorizeFailure('ZodError at path "x"; server returned 404')).toBe(
       'schema',

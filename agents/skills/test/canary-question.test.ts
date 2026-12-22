@@ -470,6 +470,11 @@ describe('signals: categoriser parity with canary-fail-fast (#1140)', () => {
     'ECONNRESET 502',
     'ENOTFOUND 404',
     '500 then 404',
+    // A stack frame never classifies (#1947): `runWithTimeout` and a frame
+    // path holding `404` are ignored; the message line still counts.
+    'AssertionError: expected 4 to be 5\n    at runWithTimeout (/repo/r.js:1:1)',
+    'Error: boom\n    at f (/repo/404.js:1:1)',
+    'request timed out\n    at f (/repo/r.js:1:1)',
     // No rule matches.
     'expected 3, got 4',
     '',

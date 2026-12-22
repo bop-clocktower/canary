@@ -119,11 +119,15 @@ const RULES = [
   ],
 ];
 
+// Stack frames never classify (#1947); copied with RULES, see failures.mjs.
+const STACK_FRAME = /^[ \t]+at .*$/gm;
+
 /** Return the category of a failure error message ('other' when unknown). */
 export function categorizeFailure(error) {
   if (!error) return 'other';
+  const message = error.replace(STACK_FRAME, '');
   for (const [category, pattern] of RULES) {
-    if (pattern.test(error)) return category;
+    if (pattern.test(message)) return category;
   }
   return 'other';
 }

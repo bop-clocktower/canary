@@ -49,13 +49,20 @@ const RULES: ReadonlyArray<readonly [FailureCategory, RegExp]> = [
   ],
 ];
 
+// A JS stack frame line: indentation, then `at `. Frames name runner internals
+// that say nothing about why a test failed: every vitest stack passes through
+// `runWithTimeout`, which read as `timeout` (#1947). They are dropped before
+// matching; the message, a Playwright call log and any `Caused by:` line stay.
+const STACK_FRAME = /^[ \t]+at .*$/gm;
+
 /** The category of a failure message; `other` when nothing matches. */
 export function categorizeFailure(
   error: string | null | undefined,
 ): FailureCategory {
   if (!error) return 'other';
+  const message = error.replace(STACK_FRAME, '');
   for (const [category, pattern] of RULES) {
-    if (pattern.test(error)) return category;
+    if (pattern.test(message)) return category;
   }
   return 'other';
 }
