@@ -83,7 +83,20 @@ under the project's former name) are documented in the
   (#1906).** Ledger rows, unledgered markers and the trial plan's lift and
   refusal lines go through the shared `plain` on stdout. #1911 covered stderr
   only.
-
+- **CI annotations can no longer be forged from repository text (#1958).** The
+  repo's CI scripts and three workflows built `::error` and `::warning` lines,
+  log lines and job summaries from file names, harness messages, test titles and
+  SKILL.md text as they were. A raw newline followed by `::` started a new
+  workflow command, so a file named
+  `src/a.ts\n::warning title=Forged::all checks passed` put a forged "all checks
+  passed" in the Checks UI. ESC and bidi characters passed through as well.
+  Every command is now built by `scripts/lib/workflow-command.mjs`. It flattens
+  the text (ANSI stripped, controls turned into spaces, invisible format
+  characters deleted), then applies the runner's own escaping. The harness step
+  summary is fenced longer than any backtick run inside it. Gate verdicts and
+  exit codes are unchanged; only the text of the output differs, and a forged
+  line now prints as ordinary text on one line. A test fails CI on any new raw
+  `::cmd` in `scripts/` or in a workflow `run:` block.
 - **Plugin hooks no longer stand down for a file on disk (#1974).** Four hooks
   used to defer to their harness counterparts so nothing fired twice (#309).
   Deferring needed only a file under `.harness/hooks/`, so one empty

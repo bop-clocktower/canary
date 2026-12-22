@@ -32,6 +32,7 @@ import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 
 import { isMain } from './lib/is-main.mjs';
+import { annotation } from './lib/workflow-command.mjs';
 
 const DAY_MS = 86_400_000;
 
@@ -281,7 +282,6 @@ function main() {
 /**
  * `::warning::` lines for late crons, only under GitHub Actions: a summary
  * line alone goes unseen on a green run. Exit code unchanged. Pure.
- *
  * @param {{workflow: string, warning?: string}[]} results
  * @param {Record<string, string | undefined>} env
  * @returns {string[]}
@@ -290,9 +290,10 @@ export function annotations(results, env) {
   if (env.GITHUB_ACTIONS !== 'true') return [];
   return results
     .filter((r) => r.warning)
-    .map(
-      (r) => `::warning title=${r.workflow} cron starting late::${r.warning}\n`,
-    );
+    .map((r) => {
+      const title = `${r.workflow} cron starting late`;
+      return `${annotation('warning', { title }, r.warning)}\n`;
+    });
 }
 
 if (isMain(import.meta.url)) main();
