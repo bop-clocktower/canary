@@ -7,6 +7,10 @@
  * Each ts helper keeps its own output style (HTML entities, code spans), so
  * this side checks the row's PROPERTY, not the skill module's exact bytes.
  *
+ * The ts port of the policy, src/core/hardening/ (#1966), is held to more:
+ * the row's exact `expect` bytes, the same assertion the skills side makes of
+ * agents/skills/lib/hardening/, so the two copies cannot drift apart.
+ *
  * A class a helper still lets through is an expected failure (`it.fails`),
  * named in GAPS with the issue that will close it. When that fix lands the
  * `it.fails` starts failing, which forces GAPS to be updated: a gap can't
@@ -22,6 +26,11 @@ import { buildPack } from '../src/analysis/evidence/pack.js';
 import { plain, renderMarkdown } from '../src/analysis/evidence/render.js';
 import type { Scope } from '../src/analysis/evidence/types.js';
 import { skippedSuffix } from '../src/core/gate-result.js';
+import {
+  md,
+  plain as plainText,
+  visible,
+} from '../src/core/hardening/index.js';
 import { mdCode, mdReason } from '../src/guardian/mutation-text.js';
 import { escapeControls } from '../src/guardian/pr-check.js';
 
@@ -29,6 +38,7 @@ type Row = {
   id: string;
   group: 'terminal' | 'markdown';
   input: string;
+  expect: Record<string, string>;
   forbid?: string;
   forbidFlags?: string;
 };
@@ -67,6 +77,9 @@ function evidenceMd(input: string): string {
 type Helper = { kind: 'plain' | 'md'; run: (input: string) => string };
 
 const HELPERS: Record<string, Helper> = {
+  'core/hardening plain': { kind: 'plain', run: (s) => plainText(s) },
+  'core/hardening md': { kind: 'md', run: (s) => md(s) },
+  'core/hardening visible': { kind: 'plain', run: (s) => visible(s) },
   'evidence/render.ts plain': { kind: 'plain', run: (s) => plain(s) },
   'evidence/render.ts md': { kind: 'md', run: evidenceMd },
   'guardian/pr-check.ts escapeControls': {
@@ -87,10 +100,8 @@ const ESC = ['esc-csi', 'osc8', 'esc2', 'c0', 'del'];
 
 // Every helper x class this suite expects to fail today, with its fix. When a
 // fix lands, its `it.fails` rows start failing: delete them here.
+// #1993 closed the evidence render.ts and gate-result.ts rows (#1966).
 const GAPS: Record<string, { issue: string; rows: string[] }> = {
-  // #1993: no Cf deletion; `md` leaves `#N` live (`#` is not in SYNTAX).
-  'evidence/render.ts plain': { issue: '#1993', rows: CF },
-  'evidence/render.ts md': { issue: '#1993', rows: [...CF, 'issueref'] },
   // #1956: C0 only; feeds guardian stdout, ::notice, summary and sticky.
   'guardian/pr-check.ts escapeControls': {
     issue: '#1956',
@@ -105,11 +116,6 @@ const GAPS: Record<string, { issue: string; rows: string[] }> = {
   'guardian/mutation-text.ts mdReason': {
     issue: '#1956',
     rows: [...ESC, 'c1', ...BIDI, ...CF.filter((r) => r !== 'bom')],
-  },
-  // #1993: strips U+0000-001F and DEL only.
-  'core/gate-result.ts skippedSuffix': {
-    issue: '#1993',
-    rows: ['c1', 'lsps', ...BIDI, ...CF],
   },
 };
 
@@ -131,6 +137,37 @@ const rowsFor = (kind: Helper['kind']) =>
   corpus.rows.filter(
     (r) => r.group === 'terminal' || (kind === 'md' && r.group === 'markdown'),
   );
+
+const PORT: Record<string, (value: string) => string> = {
+  plain: (v) => plainText(v),
+  md: (v) => md(v),
+  visible: (v) => visible(v),
+};
+
+describe('hardening corpus: the ts port matches the skill module byte for byte', () => {
+  const cases = corpus.rows.flatMap((row) =>
+    Object.entries(row.expect).map(([fn, want]) => [row.id, fn, row, want]),
+  ) as Array<[string, string, Row, string]>;
+
+  it('checks every row of every function the corpus records', () => {
+    expect(cases.length).toBe(18 * 3 + 6 * 2);
+  });
+
+  it.each(cases)('%s via %s', (_id, fn, row, want) => {
+    expect(PORT[fn]!(row.input)).toBe(want);
+  });
+
+  // #1993: the two helpers that adopt the policy give `plain`'s bytes too.
+  it.each(corpus.rows.map((r) => [r.id, r] as const))(
+    '%s via evidence plain and skippedSuffix',
+    (_id, row) => {
+      const want = row.expect['plain']!;
+      expect(plain(row.input)).toBe(want);
+      const skip = [{ name: row.input, reason: row.input }];
+      expect(skippedSuffix(skip)).toBe(` (1 skipped: ${want} [${want}])`);
+    },
+  );
+});
 
 describe('hardening corpus: read from the skills side', () => {
   it('has the 18 terminal and 6 Markdown classes', () => {

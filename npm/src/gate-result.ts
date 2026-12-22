@@ -65,9 +65,21 @@ export interface GateOutcomeOptions {
 const WARN = '\u{26A0}'; // warning sign
 const EMDASH = '\u{2014}'; // em dash
 
-// C0 controls (incl. \n, ESC) and DEL: a skip name must never be able to
-// forge output lines or smuggle ANSI sequences into the summary.
-const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
+// A skip name is repository text: it must never forge an output line, emit a
+// terminal escape, or hide or reorder text in the summary. This is the ADR 0051
+// policy, core/hardening/text.ts#plain without its clamp (#1993), inlined
+// because this module is mirrored into npm/ and must import nothing. The
+// hardening corpus holds it to `plain`'s exact bytes.
+const ANSI =
+  /(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|(?:\u001b\]|\u009d)[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)?|\u001b[ -~]?/g;
+
+const oneLine = (text: string): string =>
+  text
+    .replace(ANSI, '')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, ' ')
+    .replace(/[\p{Cf}\u180e]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 // A libuv/POSIX errno code (`ENOENT`, `EACCES`, `EISDIR`), as opposed to a Node
 // programmer-error code (`ERR_INVALID_ARG_TYPE`).
@@ -110,14 +122,14 @@ export function skippedSuffix(skipped?: SkipEntry[]): string {
   // into 183 characters that said the same thing twice. Groups keep
   // first-appearance order, so output stays deterministic.
   //
-  // Reasons are control-char stripped for the same line-forging reason names
-  // are -- rendering the field is what made it an injection surface.
+  // Reasons are flattened for the same line-forging reason names are --
+  // rendering the field is what made it an injection surface.
   const groups = new Map<string, string[]>();
   for (const entry of skipped) {
-    const reason = entry.reason.replace(CONTROL_CHARS, '');
+    const reason = oneLine(entry.reason);
     const names = groups.get(reason);
-    if (names) names.push(entry.name.replace(CONTROL_CHARS, ''));
-    else groups.set(reason, [entry.name.replace(CONTROL_CHARS, '')]);
+    if (names) names.push(oneLine(entry.name));
+    else groups.set(reason, [oneLine(entry.name)]);
   }
   const rendered = [...groups]
     .map(([reason, names]) =>

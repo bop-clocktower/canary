@@ -83,6 +83,19 @@ under the project's former name) are documented in the
   (#1906).** Ledger rows, unledgered markers and the trial plan's lift and
   refusal lines go through the shared `plain` on stdout. #1911 covered stderr
   only.
+- **`canary` human output prints repository text inert (#1966, phase 1).**
+  `skills list/run/verify`, `workflow *`, `heal-test`, `run` and the `migrate`
+  reports printed SKILL.md frontmatter, Jira names, source lines and report
+  fields raw, so a value could emit a terminal escape, hide or reorder text, or
+  forge a line. Each value is now neutralised where it is printed; canary's own
+  colour and `--json` output are unchanged. A SKILL.md body keeps its lines and
+  shows a hidden character as `\xHH`. `run` keeps the runner's colour and lines
+  but drops OSC links, cursor moves, conceal, bidi and format characters, and a
+  bare CR becomes a line break.
+- **Evidence packs and skip lists follow the shared character policy (#1993).**
+  `canary evidence` and every gate summary's skipped list now delete format
+  characters and flatten C1 and U+2028/9 too. The evidence Markdown escapes
+  with backslashes instead of HTML entities, and escapes `#` as well.
 - **CI annotations can no longer be forged from repository text (#1958).** The
   repo's CI scripts and three workflows built `::error` and `::warning` lines,
   log lines and job summaries from file names, harness messages, test titles and

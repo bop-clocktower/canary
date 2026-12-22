@@ -411,7 +411,12 @@ via slash commands.
     `symlinkOnPath`, and content-free parse/read error reasons. Import it; never
     copy an escaper. `agents/skills/test/fixtures/hardening-corpus.json` holds
     every class it must neutralise, and `ts/test` runs the same corpus against
-    the `ts/src` helpers.
+    the `ts/src` helpers. Its `ts/src` twin is `ts/src/core/hardening/` (#1966):
+    the same `plain`/`md`/`visible`, byte-for-byte by the corpus, so change both
+    together. `canary` human output wraps each repository value in `text`,
+    `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
+    whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw
+    `deps.out`/`deps.err` interpolation and on a stale allowlist count.
   - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
     custom elements (needs attention, summary, feature matrix, tag groups,
     pipeline health, pass rate, failures by area, pillars, flaky, register,
