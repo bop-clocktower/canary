@@ -178,9 +178,11 @@ under different directory names collide, and the report names the directory
 wherever it differs from the name.
 
 `overlay list --conflicts` prints each colliding skill, every overlay that ships
-it (with its effective precedence), and whether it is resolved; it exits
-non-zero when any collision is unresolved, so it doubles as a CI gate.
-`canary doctor` surfaces the same as a failing `engine:overlay-conflicts` check.
+it (with its effective precedence), and whether it is resolved, so it doubles as
+a CI gate: exit 0 when no collision is unresolved, 1 when one is, and 3
+(abstained) when it compared nothing, because no overlay is registered or the
+registered ones ship no skills. `canary doctor` reports an unresolved collision
+as a failing `engine:overlay-conflicts` check.
 
 **To resolve a collision**, set a higher `precedence` on the overlay you want to
 win in `~/.canary/overlays.json`:

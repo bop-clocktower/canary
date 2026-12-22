@@ -13,7 +13,11 @@ import {
   movedNotice,
 } from './overlay-consent.js';
 import { gitOutput, text } from './inert.js';
-import { contenderList, detectSkillConflicts } from './overlay-conflicts.js';
+import {
+  contenderList,
+  detectSkillConflicts,
+  readOverlaySkillNames,
+} from './overlay-conflicts.js';
 import { lintOverlay, type LintFinding } from './overlay-lint.js';
 import { gateOutcome } from './gate-result.js';
 
@@ -393,12 +397,32 @@ export function list(deps: CommandDeps = {}, opts: ListOptions = {}): number {
  * Print the skill-name conflict report (`overlay list --conflicts`, #333).
  * Returns 0 when there are no *unresolved* conflicts, 1 when at least one skill
  * name collides with no declared precedence winner — so the flag doubles as a
- * scriptable gate.
+ * scriptable gate. #1938: a gate that compared zero skills (no overlay, or no
+ * skill in any) has abstained, so it exits 3 (ADR 0009), not 0.
  */
 function listConflicts(reg: registry.OverlayRegistry, out: Writer): number {
   const conflicts = detectSkillConflicts(reg);
+  const overlays = reg.overlays.length;
+  const skills = reg.overlays.reduce(
+    (n, o) => n + readOverlaySkillNames(o).length,
+    0,
+  );
+  const outcome = gateOutcome({ checked: skills, findings: conflicts }, 'gate');
+  if (outcome.abstained) {
+    const read =
+      overlays === 0
+        ? '0 overlay(s) registered'
+        : `0 skill(s) read across ${overlays} overlay(s)`;
+    out.write(
+      `${outcome.summaryLine}\n  ${read}, so no skill names were compared. ` +
+        `Add an overlay that ships skills with 'canary overlay add <source>'.\n`,
+    );
+    return outcome.exitCode;
+  }
   if (conflicts.length === 0) {
-    out.write('No skill-name conflicts across registered overlays.\n');
+    out.write(
+      `No skill-name conflicts: ${skills} skill(s) across ${overlays} overlay(s).\n`,
+    );
     return 0;
   }
   let unresolved = 0;
