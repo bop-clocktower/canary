@@ -29,7 +29,13 @@ const USAGE =
   'options:\n' +
   '  -h, --help    show this help message and exit\n' +
   '  --cases PATH  cases file describing baseline, candidate, and cases\n' +
-  '  --verbose     print a line per matching case, not just divergences';
+  '  --verbose     print a line per matching case, not just divergences\n' +
+  '\n' +
+  'exit codes:\n' +
+  '  0  all cases matched or accepted\n' +
+  '  1  unaccepted divergence\n' +
+  '  2  usage error\n' +
+  '  3  abstained (no cases compared)';
 
 /**
  * canary-shadow shipped BEFORE the family had a shared contract, and it showed:
@@ -175,7 +181,31 @@ export function main(argv = []) {
   }
 
   const { cases: casesPath, verbose } = opts;
-  const cfg = JSON.parse(readFileSync(casesPath, 'utf-8'));
+  let body;
+  try {
+    body = readFileSync(casesPath, 'utf-8');
+  } catch (error) {
+    console.error(
+      formatUsageError(
+        CLI_SPEC.prog,
+        `cannot read cases file ${JSON.stringify(casesPath)} (${error.code ?? 'read failed'})`,
+      ),
+    );
+    return EXIT_USAGE;
+  }
+
+  let cfg;
+  try {
+    cfg = JSON.parse(body);
+  } catch {
+    console.error(
+      formatUsageError(
+        CLI_SPEC.prog,
+        `${JSON.stringify(casesPath)}: invalid JSON`,
+      ),
+    );
+    return EXIT_USAGE;
+  }
   const refused = refuseCases(cfg, casesPath);
   if (refused !== null) return refused;
   const masks = buildMasks(cfg.normalize);

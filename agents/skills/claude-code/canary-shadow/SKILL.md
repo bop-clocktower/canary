@@ -91,7 +91,8 @@ reason, or one that quietly grows, is a smell.
    `node scripts/cli.mjs --cases <file>` (or via the skill `cli`). It prints
    `ok` / `DIVERGE` / `accept` per case and a summary. Exit codes: `0` every
    case matched or was accepted; `1` an un-accepted divergence remains; `2`
-   usage error, including a cases file whose `cases` is missing or not an array;
+   usage error, including an unreadable or invalid-JSON cases file, or one
+   whose `cases` is missing or not an array;
    `3` abstained — `cases` is empty, so nothing was compared and the run is not
    a pass (ADR 0009).
 2. For each DIVERGE: read the diff. Decide — **bug** (fix the candidate),

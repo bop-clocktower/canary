@@ -11,9 +11,11 @@
  *   - `main()` called process.exit() directly and was never exported, so
  *     nothing could test it.
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
@@ -154,5 +156,41 @@ describe('zero denominator (#1936)', () => {
     expect(r.stdout).toContain('1 ok, 0 accepted, 0 DIVERGE (1 cases)');
     expect(r.stdout).not.toContain('ABSTAINED');
     expect(r.stderr).toBe('');
+  });
+});
+
+describe('cases-file usage errors (#1971)', () => {
+  const cli = fileURLToPath(
+    new URL('../claude-code/canary-shadow/scripts/cli.mjs', import.meta.url),
+  );
+
+  it.each(['invalid JSON', 'missing file'])(
+    'reports %s as exit 2 rather than a divergence',
+    (kind) => {
+      const file = path.join(tmp(), 'cases.json');
+      if (kind === 'invalid JSON') fs.writeFileSync(file, '{invalid');
+      const result = spawnSync(process.execPath, [cli, '--cases', file], {
+        encoding: 'utf-8',
+      });
+      expect(result.status).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(result.stderr.trim().split('\n')).toHaveLength(1);
+      expect(result.stderr).toContain('canary-shadow: error:');
+      expect(result.stderr).toContain(file);
+      expect(result.stderr).toContain(
+        kind === 'invalid JSON' ? 'invalid JSON' : 'ENOENT',
+      );
+      expect(result.stderr).not.toMatch(/SyntaxError|\n\s+at /);
+    },
+  );
+
+  it('documents all four exit codes in help', () => {
+    const r = run(['--help']);
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe('');
+    expect(r.stdout).toContain('0  all cases matched or accepted');
+    expect(r.stdout).toContain('1  unaccepted divergence');
+    expect(r.stdout).toContain('2  usage error');
+    expect(r.stdout).toContain('3  abstained');
   });
 });

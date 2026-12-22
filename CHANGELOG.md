@@ -51,6 +51,11 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary-shadow` distinguishes malformed input from a divergence (#1971).**
+  An unreadable cases file or invalid JSON now prints a one-line usage error
+  naming the file and exits 2 instead of crashing with exit 1. The help text
+  documents all four exit codes.
+
 - **Plugin hooks no longer stand down for a file on disk (#1974).** Four hooks
   used to defer to their harness counterparts so nothing fired twice (#309).
   Deferring needed only a file under `.harness/hooks/`, so one empty
