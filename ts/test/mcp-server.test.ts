@@ -624,13 +624,25 @@ describe('writeTestFileImpl path containment', () => {
 });
 
 describe('runTestsImpl path containment', () => {
+  const REFUSED_COUNTS = {
+    passed: null,
+    failed: null,
+    skipped: null,
+    executed: null,
+    errors: null,
+    abstained: false,
+    abstention_reason: null,
+    runner_error: true,
+    exit_code: 1,
+  };
+
   it('rejects an absolute path outside the root without executing', () => {
     const root = mkroot();
     const spy = vi
       .spyOn(CanaryTestExecutor.prototype, 'execute')
       .mockReturnValue([0, '1 passed', '']);
     const result = runTestsImpl(join(mkroot(), 'evil.py'), root);
-    expect(result['exit_code']).toBe(1);
+    expect(result).toMatchObject(REFUSED_COUNTS);
     expect(result).toHaveProperty('error');
     expect(spy).not.toHaveBeenCalled();
   });
@@ -641,7 +653,8 @@ describe('runTestsImpl path containment', () => {
       .spyOn(CanaryTestExecutor.prototype, 'execute')
       .mockReturnValue([0, '1 passed', '']);
     const result = runTestsImpl(join(root, '..', 'evil.py'), root);
-    expect(result['exit_code']).toBe(1);
+    expect(result).toMatchObject(REFUSED_COUNTS);
+    expect(result).toHaveProperty('error');
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -654,7 +667,19 @@ describe('runTestsImpl path containment', () => {
       .spyOn(CanaryTestExecutor.prototype, 'execute')
       .mockReturnValue([0, '1 passed', '']);
     const result = runTestsImpl(join(root, 'link', 'evil.py'), root);
-    expect(result['exit_code']).toBe(1);
+    expect(result).toMatchObject(REFUSED_COUNTS);
+    expect(result).toHaveProperty('error');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('rejects an option-shaped argument with unmeasured runner_error counts', () => {
+    const root = mkroot();
+    const spy = vi
+      .spyOn(CanaryTestExecutor.prototype, 'execute')
+      .mockReturnValue([0, '1 passed', '']);
+    const result = runTestsImpl('--config=evil.js', root);
+    expect(result).toMatchObject(REFUSED_COUNTS);
+    expect(String(result['error'])).toContain('option');
     expect(spy).not.toHaveBeenCalled();
   });
 

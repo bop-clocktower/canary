@@ -685,10 +685,61 @@ interface RunnerCounts {
   notRun: number;
 }
 
-// Only accept a complete test summary. In particular, "Test Files 1 passed"
-// and progress messages containing a count do not measure test execution.
-function tally(tokens: string[], errors = 0): RunnerCounts | null {
-  const result = {
+interface RunCountsResult {
+  passed: number | null;
+  failed: number | null;
+  skipped: number | null;
+  executed: number | null;
+  errors: number | null;
+  abstained: boolean;
+  abstention_reason: string | null;
+  runner_error: boolean;
+}
+
+const LINE_BREAK_RE = /\r?\n/;
+const COUNT_TOKEN_RE = /^(\d+)\s+([a-z ]+)$/;
+const PYTEST_BANNER_RE = /^=+\s*|\s*=+$/g;
+const PYTEST_DURATION_RE = /\s+in\s+\d+(?:\.\d+)?s(?:\s+\(\d+:\d{2}:\d{2}\))?$/;
+const PYTEST_MULTI_RE = /^\d+ \w+,/;
+const VITEST_TRAILER_RE = /^(?:Start at\s|Duration\s|Snapshots:?\s)/;
+const VITEST_ERRORS_RE = /^Errors\s+(\d+) errors?$/;
+const VITEST_NO_TESTS_RE = /^Tests\s+no tests$/;
+const VITEST_TESTS_RE = /^Tests\s+(.+?)\s+\((\d+)\)$/;
+const JEST_TRAILER_RE = /^(?:Snapshots:?\s|Time:\s|Ran all test suites\b)/;
+const PLAYWRIGHT_TRAILER_RE =
+  /^(?:To open last HTML report run:|npx playwright show-report)/;
+const PLAYWRIGHT_DETAIL_RE = /^\s{4,}.*(?:\s›\s|:\d+:\d+)/;
+const PLAYWRIGHT_STATUS_RE =
+  /^(\d+\s+(?:passed|failed|skipped|interrupted|did not run|flaky))(?:\s+\([\d.hms ]+\))?$/;
+const STANDALONE_ERRORS_RE = /^\s*Errors\s+(\d+) errors?\s*$/m;
+const PYTEST_NO_TESTS_EXIT_CODE = 5;
+
+const IGNORED_COUNT_LABELS = new Set([
+  'total',
+  'rerun',
+  'reruns',
+  'warning',
+  'warnings',
+]);
+
+const COUNT_LABEL_KEYS = new Map<string, readonly (keyof RunnerCounts)[]>([
+  ['passed', ['passed', 'executed']],
+  ['failed', ['failed', 'executed']],
+  ['flaky', ['executed']],
+  ['xpassed', ['executed']],
+  ['xfailed', ['executed']],
+  ['skipped', ['skipped']],
+  ['todo', ['skipped']],
+  ['pending', ['skipped']],
+  ['error', ['errors']],
+  ['errors', ['errors']],
+  ['interrupted', ['errors']],
+  ['deselected', ['deselected']],
+  ['did not run', ['notRun']],
+]);
+
+function emptyCounts(errors = 0): RunnerCounts {
+  return {
     passed: 0,
     failed: 0,
     skipped: 0,
@@ -697,132 +748,169 @@ function tally(tokens: string[], errors = 0): RunnerCounts | null {
     deselected: 0,
     notRun: 0,
   };
+}
+
+// Only accept a complete test summary. In particular, "Test Files 1 passed"
+// and progress messages containing a count do not measure test execution.
+function tally(tokens: string[], errors = 0): RunnerCounts | null {
+  const result = emptyCounts(errors);
   let measured = false;
   for (const token of tokens) {
-    const match = /^(\d+)\s+([a-z ]+)$/.exec(token.trim());
+    const match = COUNT_TOKEN_RE.exec(token.trim());
     if (!match) return null;
     const n = Number(match[1]);
     if (!Number.isSafeInteger(n)) return null;
-    switch (match[2]) {
-      case 'passed':
-        result.passed += n;
-        result.executed += n;
-        break;
-      case 'failed':
-        result.failed += n;
-        result.executed += n;
-        break;
-      case 'flaky':
-      case 'xpassed':
-      case 'xfailed':
-        result.executed += n;
-        break;
-      case 'skipped':
-      case 'todo':
-      case 'pending':
-        result.skipped += n;
-        break;
-      case 'error':
-      case 'errors':
-      case 'interrupted':
-        result.errors += n;
-        break;
-      case 'deselected':
-        result.deselected += n;
-        break;
-      case 'did not run':
-        result.notRun += n;
-        break;
-      case 'total':
-      case 'rerun':
-      case 'reruns':
-      case 'warning':
-      case 'warnings':
-        continue;
-      default:
-        return null;
-    }
+    const label = match[2]!;
+    if (IGNORED_COUNT_LABELS.has(label)) continue;
+    const fields = COUNT_LABEL_KEYS.get(label);
+    if (!fields) return null;
+    for (const field of fields) result[field] += n;
     measured = true;
   }
   return measured ? result : null;
 }
 
-function summary(text: string): RunnerCounts | null {
-  const lines = stripVTControlCharacters(text).trimEnd().split(/\r?\n/);
+// pytest, including the quiet and banner forms.
+function parsePytestSummary(lines: readonly string[]): RunnerCounts | null {
   const last = lines.at(-1)!.trim();
-  // pytest, including the quiet and banner forms.
-  const pytest = last
-    .replace(/^=+\s*|\s*=+$/g, '')
-    .replace(/\s+in\s+\d+(?:\.\d+)?s(?:\s+\(\d+:\d{2}:\d{2}\))?$/, '');
-  if (pytest === 'no tests ran') return tally(['0 passed']);
-  if (pytest !== last || /^\d+ \w+,/.test(last))
-    return tally(pytest.split(','));
+  const body = last
+    .replace(PYTEST_BANNER_RE, '')
+    .replace(PYTEST_DURATION_RE, '');
+  if (body === 'no tests ran') return emptyCounts();
+  if (body !== last || PYTEST_MULTI_RE.test(last)) {
+    return tally(body.split(','));
+  }
+  return null;
+}
 
-  // Vitest and Jest put the test row before timings. Playwright can
-  // interleave failed test names with its multi-line status footer.
-  const statuses: string[] = [];
+function parseVitestTestsRow(row: string, errors: number): RunnerCounts | null {
+  if (VITEST_NO_TESTS_RE.test(row)) return emptyCounts(errors);
+  const match = VITEST_TESTS_RE.exec(row);
+  if (!match) return null;
+  const counts = tally(match[1]!.split('|'), errors);
+  if (!counts || counts.executed + counts.skipped !== Number(match[2])) {
+    return null;
+  }
+  return counts;
+}
+
+function parseVitestSummary(lines: readonly string[]): RunnerCounts | null {
   let errors = 0;
-  for (const line of lines.reverse()) {
-    const row = line.trim();
-    if (
-      !row ||
-      /^(?:Start at\s|Duration\s|Snapshots:?\s|Time:\s|Ran all test suites\b|To open last HTML report run:|npx playwright show-report)/.test(
-        row,
-      )
-    )
-      continue;
-    const errorRow = /^Errors\s+(\d+) errors?$/.exec(row);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const row = lines[i]!.trim();
+    if (!row || VITEST_TRAILER_RE.test(row)) continue;
+    const errorRow = VITEST_ERRORS_RE.exec(row);
     if (errorRow) {
       errors = Number(errorRow[1]);
       continue;
     }
-    if (/^Tests\s+no tests$/.test(row)) return tally(['0 passed'], errors);
-    const vitest = /^Tests\s+(.+?)\s+\((\d+)\)$/.exec(row);
-    if (vitest) {
-      const counts = tally(vitest[1]!.split('|'), errors);
-      return counts && counts.executed + counts.skipped === Number(vitest[2])
-        ? counts
-        : null;
-    }
-    if (row.startsWith('Tests:')) return tally(row.slice(6).split(','), errors);
-    if (/^\s{4,}.*(?:\s›\s|:\d+:\d+)/.test(line)) continue;
-    const pw =
-      /^(\d+\s+(?:passed|failed|skipped|interrupted|did not run|flaky))(?:\s+\([\d.hms ]+\))?$/.exec(
-        row,
-      );
-    if (!pw) break;
-    statuses.push(pw[1]!);
+    return parseVitestTestsRow(row, errors);
   }
-  return statuses.length ? tally(statuses, errors) : null;
+  return null;
 }
 
-function runCounts(stdout: string, stderr: string, exitCode: number) {
-  const counts = summary(stdout) ?? summary(stderr);
-  const standalone = counts
-    ? null
-    : /^\s*Errors\s+(\d+) errors?\s*$/m.exec(
-        stripVTControlCharacters(stdout + '\n' + stderr),
-      );
-  const errors = counts?.errors ?? (standalone ? Number(standalone[1]) : null);
-  const noTests = exitCode === 5 && counts?.executed === 0 && !counts.skipped;
-  const runnerError = Boolean(
-    errors || (exitCode !== 0 && !counts?.failed && !noTests),
-  );
-  const abstained = counts?.executed === 0 && !runnerError;
+function parseJestSummary(lines: readonly string[]): RunnerCounts | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const row = lines[i]!.trim();
+    if (!row || JEST_TRAILER_RE.test(row)) continue;
+    if (row.startsWith('Tests:')) return tally(row.slice(6).split(','));
+    return null;
+  }
+  return null;
+}
+
+// Playwright can interleave failed test names with its multi-line status footer.
+function parsePlaywrightSummary(lines: readonly string[]): RunnerCounts | null {
+  const statuses: string[] = [];
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]!;
+    const row = line.trim();
+    if (!row || PLAYWRIGHT_TRAILER_RE.test(row)) continue;
+    if (PLAYWRIGHT_DETAIL_RE.test(line)) continue;
+    const match = PLAYWRIGHT_STATUS_RE.exec(row);
+    if (!match) break;
+    statuses.push(match[1]!);
+  }
+  return statuses.length > 0 ? tally(statuses) : null;
+}
+
+const SUMMARY_PARSERS = [
+  parsePytestSummary,
+  parseVitestSummary,
+  parseJestSummary,
+  parsePlaywrightSummary,
+] as const;
+
+function summary(text: string): RunnerCounts | null {
+  const lines = stripVTControlCharacters(text).trimEnd().split(LINE_BREAK_RE);
+  for (const parse of SUMMARY_PARSERS) {
+    const counts = parse(lines);
+    if (counts) return counts;
+  }
+  return null;
+}
+
+function standaloneErrorCount(stdout: string, stderr: string): number | null {
+  const combined = stripVTControlCharacters(`${stdout}\n${stderr}`);
+  const match = STANDALONE_ERRORS_RE.exec(combined);
+  return match ? Number(match[1]) : null;
+}
+
+function isRunnerError(counts: RunnerCounts, exitCode: number): boolean {
+  if (counts.errors > 0) return true;
+  if (exitCode === 0 || counts.failed > 0) return false;
+  const pytestNoTests =
+    exitCode === PYTEST_NO_TESTS_EXIT_CODE &&
+    counts.executed === 0 &&
+    counts.skipped === 0;
+  return !pytestNoTests;
+}
+
+function formatAbstentionReason(counts: RunnerCounts): string {
   const reasons: string[] = [];
-  if (counts?.skipped) reasons.push(counts.skipped + ' skipped');
-  if (counts?.deselected) reasons.push(counts.deselected + ' deselected');
-  if (counts?.notRun) reasons.push(counts.notRun + ' did not run');
+  if (counts.skipped > 0) reasons.push(`${counts.skipped} skipped`);
+  if (counts.deselected > 0) reasons.push(`${counts.deselected} deselected`);
+  if (counts.notRun > 0) reasons.push(`${counts.notRun} did not run`);
+  const detail = reasons.join(', ') || 'no tests ran';
+  return `0 tests executed (${detail})`;
+}
+
+function unmeasuredRunCounts(
+  stdout: string,
+  stderr: string,
+  exitCode: number,
+): RunCountsResult {
+  const errors = standaloneErrorCount(stdout, stderr);
+  const runnerError = Boolean(errors) || exitCode !== 0;
   return {
-    passed: counts?.passed ?? null,
-    failed: counts?.failed ?? null,
-    skipped: counts?.skipped ?? null,
-    executed: counts?.executed ?? null,
+    passed: null,
+    failed: null,
+    skipped: null,
+    executed: null,
     errors,
+    abstained: false,
+    abstention_reason: null,
+    runner_error: runnerError,
+  };
+}
+
+function runCounts(
+  stdout: string,
+  stderr: string,
+  exitCode: number,
+): RunCountsResult {
+  const counts = summary(stdout) ?? summary(stderr);
+  if (!counts) return unmeasuredRunCounts(stdout, stderr, exitCode);
+  const runnerError = isRunnerError(counts, exitCode);
+  const abstained = counts.executed === 0 && !runnerError;
+  return {
+    passed: counts.passed,
+    failed: counts.failed,
+    skipped: counts.skipped,
+    executed: counts.executed,
+    errors: counts.errors,
     abstained,
-    abstention_reason: abstained
-      ? '0 tests executed (' + (reasons.join(', ') || 'no tests ran') + ')'
-      : null,
+    abstention_reason: abstained ? formatAbstentionReason(counts) : null,
     runner_error: runnerError,
   };
 }
@@ -838,7 +926,7 @@ export function runTestsImpl(
   // the runner receives the resolved absolute path, never the raw argument.
   const contained = containPath(requestedFile, root);
   if ('error' in contained) {
-    return { passed: 0, failed: 1, exit_code: 1, ...contained };
+    return { ...runCounts('', '', 1), exit_code: 1, ...contained };
   }
   const testFile = contained.path;
   const suffix = extname(testFile).toLowerCase();

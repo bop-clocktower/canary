@@ -234,7 +234,18 @@ describe('containment refuses when the served root itself does not exist', () =>
   it('run_tests refuses before spawning a runner', () => {
     const execute = vi.spyOn(CanaryTestExecutor.prototype, 'execute');
     const result = runTestsImpl('t.test.ts', join(tmp(), 'gone'));
-    expect(result['error']).toBe('path escapes the project root: t.test.ts');
+    expect(result).toEqual({
+      passed: null,
+      failed: null,
+      skipped: null,
+      executed: null,
+      errors: null,
+      abstained: false,
+      abstention_reason: null,
+      runner_error: true,
+      exit_code: 1,
+      error: 'path escapes the project root: t.test.ts',
+    });
     expect(execute).not.toHaveBeenCalled();
   });
 });
@@ -293,6 +304,7 @@ describe('runTestsImpl summary counts (#1939)', () => {
     ' Tests 2 passed (4)',
     'Tests: 2 total',
     'unknown status in 0.02s',
+    '1 constructor in 0.01s',
     'Tests 1 unknown (1)',
     '99999999999999999999 passed in 0.1s',
   ])('leaves the counts unknown without a test summary (%s)', (stdout) => {
@@ -379,6 +391,75 @@ describe('runTestsImpl summary counts (#1939)', () => {
       executed: null,
       runner_error: true,
       abstained: false,
+    });
+  });
+
+  it('parses Jest footers and Playwright flaky/did-not-run summaries', () => {
+    const jest =
+      'Test Suites: 1 failed, 1 total\nTests: 1 failed, 1 skipped, 1 todo, 2 passed, 5 total\nSnapshots: 0 total\nTime: 0.4 s\nRan all test suites.\n';
+    expect(run(jest, 1)).toMatchObject({
+      passed: 2,
+      failed: 1,
+      skipped: 2,
+      executed: 3,
+      errors: 0,
+      abstained: false,
+      runner_error: false,
+    });
+    expect(
+      run('  1 flaky\n  1 did not run\n  2 passed (1.5s)\n', 0),
+    ).toMatchObject({
+      passed: 2,
+      failed: 0,
+      skipped: 0,
+      executed: 3,
+      errors: 0,
+      abstained: false,
+      runner_error: false,
+    });
+  });
+
+  it('parses Vitest combined Errors rows, Vitest zero-test abstentions, and pytest abstention edges', () => {
+    expect(
+      run(' Tests  1 passed (1)\n Errors  1 error\n Duration  120ms', 1),
+    ).toMatchObject({
+      passed: 1,
+      failed: 0,
+      skipped: 0,
+      executed: 1,
+      errors: 1,
+      abstained: false,
+      runner_error: true,
+    });
+    expect(run(' Tests  no tests\n Duration  120ms', 0)).toMatchObject({
+      passed: 0,
+      failed: 0,
+      skipped: 0,
+      executed: 0,
+      errors: 0,
+      abstained: true,
+      abstention_reason: '0 tests executed (no tests ran)',
+      runner_error: false,
+    });
+    expect(run('=== 1 skipped, 2 deselected in 0.02s ===', 0)).toMatchObject({
+      passed: 0,
+      failed: 0,
+      skipped: 1,
+      executed: 0,
+      errors: 0,
+      abstained: true,
+      abstention_reason: '0 tests executed (1 skipped, 2 deselected)',
+      runner_error: false,
+    });
+    expect(run('1 skipped in 0.02s', 5)).toMatchObject({
+      passed: 0,
+      failed: 0,
+      skipped: 1,
+      executed: 0,
+      errors: 0,
+      abstained: false,
+      abstention_reason: null,
+      runner_error: true,
     });
   });
 });
