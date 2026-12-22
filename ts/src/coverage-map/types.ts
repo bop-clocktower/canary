@@ -87,12 +87,18 @@ export interface Placement {
 }
 
 export type UnplacedReason =
-  'no-journey' | 'no-depth' | 'ambiguous-deployable' | 'not-in-tree';
+  | 'no-journey'
+  | 'no-depth'
+  | 'ambiguous-deployable'
+  | 'not-in-tree'
+  | 'unknown-level';
 
 export interface Unplaced {
   file: string;
   reason: UnplacedReason;
   title?: string;
+  /** The unrecognised suite level(s), comma-joined, for `unknown-level`. */
+  level?: string;
 }
 
 export interface Endpoint {

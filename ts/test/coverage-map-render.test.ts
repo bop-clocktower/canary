@@ -61,6 +61,19 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('names an unknown suite level in the unplaced list (S3)', () => {
+    const unplaced = [
+      {
+        file: 'apps/web/e2e/a.spec.ts',
+        reason: 'unknown-level' as const,
+        level: 'smoke',
+      },
+    ];
+    expect(renderMarkdown({ ...map, unplaced })).toContain(
+      '- apps/web/e2e/a.spec.ts: suite level not recognised ("smoke")',
+    );
+  });
+
   it('flags unmapped and unclassified deployables', () => {
     expect(md).toContain('| console/admin | mfe | **unmapped** |');
     expect(md).toContain('| packages/ui | package | exempt (package) |');

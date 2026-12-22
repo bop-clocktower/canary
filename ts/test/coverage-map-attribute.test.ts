@@ -97,6 +97,34 @@ describe('placeFile (criterion 4)', () => {
     });
   });
 
+  it('is unplaced (unknown-level) when the suite names a level no alias knows (S3)', () => {
+    const r = {
+      file: 'apps/web/a.spec.ts',
+      title: 't',
+      features: ['login'],
+      level: 'smoke',
+    };
+    expect(placeFile(r.file, UNIT, ctx([j('login')], [r]))).toEqual({
+      file: r.file,
+      reason: 'unknown-level',
+      level: 'smoke',
+    });
+  });
+
+  it('lists every unknown level once, even beside a known one (S3)', () => {
+    const rs = ['smoke', 'e2e', 'System', 'smoke'].map((level) => ({
+      file: 'apps/web/a.spec.ts',
+      title: level,
+      features: ['login'],
+      level,
+    }));
+    expect(placeFile(rs[0]!.file, UNIT, ctx([j('login')], rs))).toEqual({
+      file: 'apps/web/a.spec.ts',
+      reason: 'unknown-level',
+      level: 'smoke, System',
+    });
+  });
+
   it('uses journey paths, then the one journey listing the deployable', () => {
     const c = ctx([
       j('login', { paths: ['apps/web/e2e/**'] }),

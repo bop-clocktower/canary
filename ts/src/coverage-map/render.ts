@@ -219,6 +219,7 @@ const REASONS: Readonly<Record<UnplacedReason, string>> = {
   'no-depth': 'no depth',
   'ambiguous-deployable': 'more than one journey lists its deployable',
   'not-in-tree': 'result names a file not in the tree',
+  'unknown-level': 'suite level not recognised',
 };
 
 function unplacedSection(m: CoverageMap): string {
@@ -228,7 +229,7 @@ function unplacedSection(m: CoverageMap): string {
     '',
     ...m.unplaced.map(
       (u) =>
-        `- ${u.file}${u.title === undefined ? '' : ` ("${u.title}")`}: ${REASONS[u.reason]}`,
+        `- ${u.file}${u.title === undefined ? '' : ` ("${u.title}")`}: ${REASONS[u.reason]}${u.level === undefined ? '' : ` ("${u.level}")`}`,
     ),
   ].join('\n');
 }

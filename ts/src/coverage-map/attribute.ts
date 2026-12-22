@@ -2,7 +2,8 @@
  * Attribution (wildcat D7): a test file's journeys come from the suite
  * (`features` on its results), then journey `paths`, then the one journey
  * listing the deployable it sits in. Nothing vanishes: a file with no
- * journey or no depth is `unplaced`, with the reason. Two journeys sharing
+ * journey, no depth or a suite level no alias knows is `unplaced`, with
+ * the reason. Two journeys sharing
  * a deployable make a file `ambiguous-deployable`, never coverage for both.
  */
 import { normalizeLevel, type DepthEvidence } from './depth.js';
@@ -34,6 +35,9 @@ export function placeFile(
   const results = ctx.results.get(file) ?? [];
   const pick = pickJourneys(file, results, ctx);
   if ('reason' in pick) return { file, reason: pick.reason };
+  const unknown = unknownLevels(results);
+  if (unknown.length > 0)
+    return { file, reason: 'unknown-level', level: unknown.join(', ') };
   const depths = suiteDepths(results) ?? evidence.depths;
   if (depths.length === 0) return { file, reason: 'no-depth' };
   return { file, journeys: pick.journeys, depths, tags: evidence.tags };
@@ -46,6 +50,18 @@ function suiteDepths(results: readonly RunResult[]): Depth[] | null {
     if (d !== null) depths.add(d);
   }
   return depths.size === 0 ? null : [...depths];
+}
+
+/**
+ * Levels the suite stated that no alias maps, once each, in order. A file
+ * with one is unplaced rather than placed by the runner or by its other
+ * levels: the suite said something the map cannot read, and that is shown.
+ */
+function unknownLevels(results: readonly RunResult[]): string[] {
+  const out = new Set<string>();
+  for (const r of results)
+    if (r.level !== null && normalizeLevel(r.level) === null) out.add(r.level);
+  return [...out];
 }
 
 function pickJourneys(
