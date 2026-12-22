@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  familyOf,
   isTestEvidence,
   normalizeLevel,
   runnerDepths,
@@ -208,5 +209,34 @@ describe('isTestEvidence', () => {
     ['docs/flow.yaml', false],
   ] as const)('%s is %s', (file, want) => {
     expect(isTestEvidence(file)).toBe(want);
+  });
+});
+
+describe('familyOf (wired, wildcat D5)', () => {
+  it.each([
+    ['.maestro/login.yaml', 'appId: com.acme\n---\n- launchApp', 'maestro'],
+    ['api/members.postman_collection.json', '{}', 'newman'],
+    ['k6/members.js', "import http from 'k6/http';", 'k6'],
+    ['e2e/d.spec.ts', "import { by } from 'detox';", 'device-js'],
+    [
+      'e2e/a.spec.ts',
+      "import { test } from '@playwright/test';\ntest('a', async ({ page }) => {});",
+      'playwright',
+    ],
+    [
+      'e2e/b.spec.ts',
+      "import { test } from '@playwright/test';\ntest('a', async ({ request }) => {\n  await request.get('/');\n});",
+      'playwright',
+    ],
+    ['cypress/e2e/a.cy.ts', "cy.visit('/')", 'cypress'],
+    ['src/a.test.ts', "import request from 'supertest';", 'js-unit'],
+    ['tests/test_points.py', 'def test_x(): pass', 'pytest'],
+    ['src/b.test.ts', '', 'js-unit'],
+  ] as const)('%s is %s', (file, text, family) => {
+    expect(familyOf(file, text)).toBe(family);
+  });
+
+  it('returns null when no runner rule matches', () => {
+    expect(familyOf('src/points.ts', '')).toBeNull();
   });
 });

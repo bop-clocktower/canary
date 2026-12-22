@@ -33,6 +33,17 @@ export interface DepthEvidence {
   tags: string[];
 }
 
+/** The runner that runs a test file, for the `wired` level (ci/runners.ts). */
+export type Family =
+  | 'js-unit'
+  | 'playwright'
+  | 'cypress'
+  | 'newman'
+  | 'k6'
+  | 'maestro'
+  | 'device-js'
+  | 'pytest';
+
 const MAESTRO = /(^|\/)\.?maestro\/.*\.ya?ml$/;
 const NEWMAN = /\.postman_collection\.json$/;
 const K6 = /(^|\/)(k6|load|perf)\/[^/]+\.[cm]?[jt]s$|\.k6\.[cm]?[jt]s$/;
@@ -119,6 +130,7 @@ export function isTestEvidence(file: string): boolean {
 interface RunnerRule {
   depth: Depth;
   tag: string | null;
+  family: Family;
   test: (file: string, text: string) => boolean;
 }
 
@@ -127,38 +139,50 @@ const RUNNERS: readonly RunnerRule[] = [
   {
     depth: 'ui_e2e',
     tag: 'device',
+    family: 'maestro',
     test: (f, t) => MAESTRO.test(f) && /^appId:/m.test(t),
   },
-  { depth: 'api', tag: null, test: (f) => NEWMAN.test(f) },
+  { depth: 'api', tag: null, family: 'newman', test: (f) => NEWMAN.test(f) },
   {
     depth: 'perf',
     tag: null,
+    family: 'k6',
     test: (_f, t) => imports('k6(/[a-z]+)?').test(t),
   },
   {
     depth: 'ui_e2e',
     tag: 'device',
+    family: 'device-js',
     test: (_f, t) => imports('(detox|appium|webdriverio)').test(t),
   },
   {
     depth: 'ui_e2e',
     tag: null,
+    family: 'playwright',
     test: (_f, t) => PLAYWRIGHT.test(t) && usesPage(t),
   },
   {
     depth: 'api',
     tag: null,
+    family: 'playwright',
     test: (_f, t) => PLAYWRIGHT.test(t) && /\brequest\b/.test(t),
   },
   {
     depth: 'ui_e2e',
     tag: null,
+    family: 'cypress',
     test: (f, t) => /(^|\/)cypress\//.test(f) || /\bcy\.\w+\(/.test(t),
   },
-  { depth: 'api', tag: null, test: (_f, t) => imports('supertest').test(t) },
+  {
+    depth: 'api',
+    tag: null,
+    family: 'js-unit',
+    test: (_f, t) => imports('supertest').test(t),
+  },
   {
     depth: 'unit',
     tag: null,
+    family: 'js-unit',
     test: (f) => isCollectedTestFile(baseOf(f)),
   },
 ];
@@ -170,4 +194,18 @@ export function runnerDepths(file: string, text: string | null): DepthEvidence {
   if (rule === undefined) return { depths: [], tags: [] };
   const depths: Depth[] = A11Y.test(t) ? [rule.depth, 'a11y'] : [rule.depth];
   return { depths, tags: rule.tag === null ? [] : [rule.tag] };
+}
+
+/**
+ * The runner family that runs `file` (the same first-match rules as
+ * `runnerDepths`), or null when no rule matched. A collected Python test
+ * file is `pytest`.
+ */
+export function familyOf(file: string, text: string | null): Family | null {
+  const t = text ?? '';
+  const rule = RUNNERS.find((r) => r.test(file, t));
+  if (rule === undefined) return null;
+  return rule.family === 'js-unit' && file.endsWith('.py')
+    ? 'pytest'
+    : rule.family;
 }
