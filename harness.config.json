@@ -28,7 +28,8 @@
         "history",
         "core",
         "ui",
-        "util"
+        "util",
+        "coverage-map"
       ]
     },
     {
@@ -81,6 +82,11 @@
       "name": "critical-areas",
       "pattern": "ts/src/critical-areas/**",
       "allowedDependencies": ["guardian", "core"]
+    },
+    {
+      "name": "coverage-map",
+      "pattern": "ts/src/coverage-map/**",
+      "allowedDependencies": ["core", "util"]
     },
     {
       "name": "guardian",
