@@ -146,7 +146,7 @@ describe('plain holds to the shared hardening policy (#1997)', () => {
   };
   it('reads the whole corpus', () => {
     // A zero denominator would pass every `it.each` below vacuously.
-    expect(rows.length).toBeGreaterThanOrEqual(24);
+    expect(rows.length).toBeGreaterThanOrEqual(30);
   });
 
   it.each(rows.map((r) => [r.id, r] as const))('row %s', (_id, row) => {

@@ -97,6 +97,15 @@ describe('runnerOutput: verbatim runner output, minus what can deceive', () => {
     expect(runnerOutput('a\tb\u0008c\u0007d\u007Fe\u0000f')).toBe('a\tbcdef');
   });
 
+  it('drops an nF ESC sequence whole, final byte included (#2005)', () => {
+    expect(runnerOutput('a\u001b(Bb \u001b#8c \u001b Fd \u001b%Ge')).toBe(
+      'ab c d e',
+    );
+    expect(runnerOutput('a \u001b(0\u001b)B b\u001b(B(c)')).toBe('a  b(c)');
+    // A lone ESC, or ESC before a control, still drops only the ESC.
+    expect(runnerOutput('a\u001b\nb\u001b')).toBe('a\nb');
+  });
+
   it('keeps a C1-form SGR colour, as an SGR', () => {
     expect(runnerOutput('\u009B31mred')).toBe('\u009B31mred');
   });

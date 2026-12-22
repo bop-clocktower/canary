@@ -398,7 +398,8 @@ const lineWith = (text: string, needle: string) =>
 describe('canary-harley proposal: markdown stays inert', () => {
   it.each([
     ['a line feed', 'a\nb', 'a b'],
-    ['a run of controls', 'a\r\n\t\u0000\u001b b', 'a b'],
+    // ESC before NUL: `ESC SP b` would be one nF sequence, `b` and all (#2005).
+    ['a run of controls', 'a\r\n\t\u001b\u0000 b', 'a b'],
     ['Unicode separators', 'a\u2028b\u2029c\u0085d', 'a b c d'],
     ['a bidi override (deleted since #1906)', 'a\u202eb', 'ab'],
     ['backticks', '`a` ```b', "'a' '''b"],

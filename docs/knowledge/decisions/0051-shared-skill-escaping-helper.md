@@ -283,3 +283,7 @@ purpose: the CLI needed the exact policy, so the port is a copy held to the
 skill module's exact bytes by the same corpus, not only to its properties, and
 the two must change together. `evidence/render.ts` and `gate-result.ts`
 `skippedSuffix` now use the policy too (#1993).
+
+[#2005](https://github.com/bop-clocktower/canary/issues/2005) strips an nF ESC
+sequence (ESC, intermediates 0x20-0x2F, final byte) whole in every twin and in
+`runnerOutput`, with six corpus rows.
