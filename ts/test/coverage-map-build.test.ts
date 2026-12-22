@@ -158,6 +158,28 @@ describe('buildFromRoot on the monorepo fixture', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('fails validation when a journey path names a listed directory (#1988)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cm-build-'));
+    try {
+      const config = join(dir, 'cov.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          schema: 'canary.coverage-config/1',
+          journeys: [{ id: 'login', paths: ['apps/web/e2e'] }],
+        }),
+      );
+      expect(buildFromRoot(FIXTURE, { config })).toEqual({
+        map: null,
+        errors: [
+          `${config}: journey "login" path "apps/web/e2e" is a directory, which matches no file; use "apps/web/e2e/**" for every file under it`,
+        ],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 /** A scratch git repo holding `files`, every one tracked (`add -f`). */

@@ -8,7 +8,7 @@
 import { resolve } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
-import { globError, pathGlobError } from '../glob.js';
+import { globError } from '../glob.js';
 import { isObj, type Obj } from '../json.js';
 
 const MANIFEST_SCHEMA = 'canary.coverage-config/1';
@@ -197,9 +197,7 @@ function decls(list: unknown[], rel: string, errors: string[]): JourneyDecl[] {
       errors.push(
         `${rel}: journeys[${i}] needs a string "id"; "ui" must be a boolean and "deployables"/"paths" arrays of strings`,
       );
-    } else if (
-      globsValid(d.paths, `${rel}: journeys[${i}].paths`, errors, pathGlobError)
-    )
+    } else if (globsValid(d.paths, `${rel}: journeys[${i}].paths`, errors))
       out.push(d);
   });
   return out;

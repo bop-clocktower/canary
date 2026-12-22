@@ -16,7 +16,11 @@ import { join } from 'node:path';
 import { readTextOrNull } from '../core/fs-glob.js';
 import { discover } from './inputs/discover.js';
 import { CORE_FINDERS } from './inputs/endpoints.js';
-import { mergeJourneys, unknownDeployables } from './inputs/journeys.js';
+import {
+  directoryPaths,
+  mergeJourneys,
+  unknownDeployables,
+} from './inputs/journeys.js';
 import { buildMap, type CoverageMap } from './map.js';
 import { loadManifest } from './inputs/manifest.js';
 import { loadMarkers } from './markers.js';
@@ -97,6 +101,11 @@ export function buildFromRoot(
     ...unknownDeployables(
       merged.journeys,
       discovery.deployables.map((d) => d.id),
+      manifest.manifest?.path ?? '',
+    ),
+    ...directoryPaths(
+      merged.journeys,
+      tree.files,
       manifest.manifest?.path ?? '',
     ),
   ];
