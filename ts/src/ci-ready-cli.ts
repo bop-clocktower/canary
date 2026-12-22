@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError } from './cli-common.js';
+import { CliExitError, jsonIndent2, text } from './cli-common.js';
 import { EXIT_ABSTAINED, errnoCode } from './core/gate-result.js';
 import {
   retirementNotes,
@@ -84,8 +84,10 @@ function renderText(report: CiReadyReport): string[] {
     `CI readiness: ${report.verdict} — ${report.checked} of ${report.checks.length} checks scored`,
   ];
   for (const c of report.checks)
-    lines.push(`  ${c.verdict.padEnd(4)}  ${c.name}: ${c.reason}`);
-  lines.push(...retirementNotes(report.retirement));
+    lines.push(`  ${c.verdict.padEnd(4)}  ${c.name}: ${text(c.reason)}`);
+  // A reason and a retirement note name files and areas read from the repo
+  // (#2015): each line is one inert line, so a newline cannot forge another.
+  lines.push(...retirementNotes(report.retirement).map((n) => text(n)));
   const skipped = report.checks.length - report.checked;
   if (report.verdict === 'incomplete') {
     lines.push(
@@ -130,7 +132,9 @@ export function buildCiReadyCommand(deps: MainDeps): Command {
       if (opts.json === true) {
         // When the checks ran, so a feed can order reports (#1151 phase 2).
         const stamped = { observed_at: new Date().toISOString(), ...report };
-        deps.out(JSON.stringify(stamped, null, 2));
+        // ASCII-escaped like every other --json document (#2015): a hidden
+        // character in a reason arrives as \uXXXX, never as raw bytes.
+        deps.out(jsonIndent2(stamped));
       } else {
         for (const line of renderText(report)) deps.out(line);
       }

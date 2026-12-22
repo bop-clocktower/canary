@@ -16,7 +16,7 @@ import { basename, extname, join, resolve } from 'node:path';
 
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from './cli-common.js';
+import { CliExitError, MARKDOWN_VIEW, jsonIndent2 } from './cli-common.js';
 import { gatherAdoptionReport } from './core/adoption.js';
 import { block, runnerOutput, text, visible } from './core/hardening/human.js';
 import { jsonErrorReason, systemErrorReason } from './core/hardening/index.js';
@@ -532,7 +532,7 @@ function migrateCheck(
   if (json) {
     deps.out(jsonIndent2(report.to_dict()));
   } else {
-    deps.out(block(report.to_markdown(text)));
+    deps.out(block(report.to_markdown(MARKDOWN_VIEW)));
   }
 
   throw new CliExitError(report.exit_code());
@@ -694,7 +694,7 @@ function emitMigrateReport(
       }),
     );
   } else {
-    deps.out(block(report.to_markdown(text)));
+    deps.out(block(report.to_markdown(MARKDOWN_VIEW)));
     if (dryRun && report.would_create.length) {
       deps.out(
         `\n${pc.dim(`Re-run with ${pc.bold('--apply')} to write these files.`)}`,
@@ -1154,10 +1154,42 @@ export function vacuityCheckCmd(
   // (#1959) each line shows its hidden bytes (`\x1b`). Output only: the
   // baseline keys keep the raw anchor.
   if (bl) {
-    const lines = scanBaseline.renderBaselineText(bl).split('\n');
+    const lines = scanBaseline
+      .renderBaselineText(shownBaseline(bl))
+      .split('\n');
     deps.out(lines.map((l) => visible(l, { quote: false })).join('\n'));
   }
   if (exitCode !== 0) throw new CliExitError(exitCode);
+}
+
+/**
+ * The run with each listed field shown on one line (#2015): `visible` turns a
+ * newline into `\x0a`. A stored baseline's anchor, file or rule may hold one,
+ * which split its FIXED line and let the rest pass for a line of canary's own;
+ * the per-line `visible` above only saw each half. Output only, as above.
+ */
+function shownBaseline(bl: scanBaseline.BaselineRun): scanBaseline.BaselineRun {
+  const esc = (v: string): string => visible(v, { quote: false });
+  const entry = <E extends { file: string; rule: string; anchor: string }>(
+    e: E,
+  ): E => ({
+    ...e,
+    file: esc(e.file),
+    rule: esc(e.rule),
+    anchor: esc(e.anchor),
+  });
+  const { cmp, shown, error } = bl;
+  return {
+    ...bl,
+    file: esc(bl.file),
+    ...(error !== undefined && { error: esc(error) }),
+    ...(cmp && {
+      cmp: { ...cmp, new: cmp.new.map(entry), fixed: cmp.fixed.map(entry) },
+    }),
+    ...(shown && {
+      shown: new Map([...shown].map(([k, v]) => [esc(k), esc(v)])),
+    }),
+  };
 }
 
 // --- promote-check (#477) ----------------------------------------------------

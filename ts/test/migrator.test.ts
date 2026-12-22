@@ -29,6 +29,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { MARKDOWN_VIEW } from '../src/core/md-code.js';
 
 import { FrameworkRegistry } from '../src/core/framework-registry.js';
 import { EXIT_ABSTAINED } from '../src/core/gate-result.js';
@@ -472,15 +473,18 @@ describe('TestMigrationReport', () => {
   it('to_markdown contains framework', () =>
     withTmp((root) => {
       makeHarnessProject(root, { language: 'python' });
-      expect(mig().migrate(root, { dryRun: true }).to_markdown()).toContain(
-        'pytest',
-      );
+      expect(
+        mig().migrate(root, { dryRun: true }).to_markdown(MARKDOWN_VIEW),
+      ).toContain('pytest');
     }));
   it('to_markdown contains dry run notice', () =>
     withTmp((root) => {
       makeHarnessProject(root, { language: 'python' });
       expect(
-        mig().migrate(root, { dryRun: true }).to_markdown().toLowerCase(),
+        mig()
+          .migrate(root, { dryRun: true })
+          .to_markdown(MARKDOWN_VIEW)
+          .toLowerCase(),
       ).toContain('dry run');
     }));
   it('to_markdown lists preserved files', () =>
@@ -488,9 +492,9 @@ describe('TestMigrationReport', () => {
       makeHarnessProject(root, { language: 'python' });
       mkdirSync(join(root, 'tests'));
       write(join(root, 'tests', 'test_auth.py'), 'pass');
-      expect(mig().migrate(root, { dryRun: true }).to_markdown()).toContain(
-        'test_auth.py',
-      );
+      expect(
+        mig().migrate(root, { dryRun: true }).to_markdown(MARKDOWN_VIEW),
+      ).toContain('test_auth.py');
     }));
 });
 
@@ -596,8 +600,10 @@ describe('TestFrameworkOverrideResolvesShape', () => {
       expect(report.detection_confidence).toBe('override');
       // The old value ('config') rendered as "high -- dedicated config file",
       // asserting evidence that was never gathered.
-      expect(report.to_markdown()).not.toContain('dedicated config file');
-      expect(report.to_markdown()).toContain('--framework');
+      expect(report.to_markdown(MARKDOWN_VIEW)).not.toContain(
+        'dedicated config file',
+      );
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain('--framework');
     }));
 });
 
@@ -654,7 +660,7 @@ describe('TestWorkspaceExistingSuiteScan', () => {
       pnpmMonorepo(root);
       const md = mig()
         .migrate(root, { dryRun: true, framework: 'playwright' })
-        .to_markdown();
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('Existing Suites Found');
       expect(md).toContain('apps/web-e2e');
       expect(md).not.toContain('- `tests/e2e`');
@@ -822,7 +828,7 @@ describe('TestWorkspaceExistingSuiteScan', () => {
         framework: 'playwright',
       });
       expect(report.existing_suites[0]!.test_count).toBe(0);
-      expect(report.to_markdown()).toContain('0 test files');
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain('0 test files');
     }));
 
   it('handles a workspace glob that matches no directory', () =>
@@ -901,7 +907,9 @@ describe('TestDryRunNeverClaimsCompletion', () => {
   it('dry-run markdown never says the migration completed', () =>
     withTmp((root) => {
       makeHarnessProject(root, { language: 'python' });
-      const md = mig().migrate(root, { dryRun: true }).to_markdown();
+      const md = mig()
+        .migrate(root, { dryRun: true })
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).not.toContain('Migration complete');
       expect(md).toContain('Dry run');
     }));
@@ -911,16 +919,18 @@ describe('TestDryRunNeverClaimsCompletion', () => {
       makeHarnessProject(root, { language: 'python' });
       write(join(root, 'pytest.ini'), '[pytest]\n');
       mkdirSync(join(root, 'tests'), { recursive: true });
-      const md = mig().migrate(root, { dryRun: true }).to_markdown();
+      const md = mig()
+        .migrate(root, { dryRun: true })
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).not.toContain('Migration complete');
     }));
 
   it('an applied run still reports completion', () =>
     withTmp((root) => {
       makeHarnessProject(root, { language: 'python' });
-      expect(mig().migrate(root, { dryRun: false }).to_markdown()).toContain(
-        'Migration complete',
-      );
+      expect(
+        mig().migrate(root, { dryRun: false }).to_markdown(MARKDOWN_VIEW),
+      ).toContain('Migration complete');
     }));
 });
 
@@ -1067,7 +1077,9 @@ describe('TestDetectionSourceAndConfidence', () => {
     withTmp((root) => {
       makeHarnessProject(root);
       write(join(root, 'playwright.config.ts'), 'export default {};');
-      const md = mig().migrate(root, { dryRun: true }).to_markdown();
+      const md = mig()
+        .migrate(root, { dryRun: true })
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('playwright.config.ts');
       expect(md).toContain('high');
     }));
@@ -1075,9 +1087,9 @@ describe('TestDetectionSourceAndConfidence', () => {
     withTmp((root) => {
       makeHarnessProject(root, { language: 'python' });
       write(join(root, 'requirements.txt'), 'pytest\n');
-      expect(mig().migrate(root, { dryRun: true }).to_markdown()).toContain(
-        'medium',
-      );
+      expect(
+        mig().migrate(root, { dryRun: true }).to_markdown(MARKDOWN_VIEW),
+      ).toContain('medium');
     }));
   it('cli override recorded in report', () =>
     withTmp((root) => {
@@ -1099,9 +1111,9 @@ describe('TestDetectionSourceAndConfidence', () => {
     withTmp((root) => {
       makeHarnessProject(root, { language: 'python' });
       write(join(root, 'pytest.ini'), '[pytest]\n');
-      expect(mig().migrate(root, { dryRun: true }).to_markdown()).toContain(
-        'Already Present',
-      );
+      expect(
+        mig().migrate(root, { dryRun: true }).to_markdown(MARKDOWN_VIEW),
+      ).toContain('Already Present');
     }));
 });
 
@@ -1244,14 +1256,18 @@ describe('TestMigrateUnsupportedFrameworkDegrades', () => {
       const followup = followupText(report);
       expect(followup).toContain('scaffold template');
       expect(followup).toContain('locust');
-      expect(report.to_markdown()).not.toContain('Migration complete');
+      expect(report.to_markdown(MARKDOWN_VIEW)).not.toContain(
+        'Migration complete',
+      );
     }));
   it('dry run does not claim already migrated', () =>
     withTmp((root) => {
       makeHarnessProject(root);
       const report = mig().migrate(root, { dryRun: true, framework: 'locust' });
       expect(followupText(report)).toContain('scaffold template');
-      expect(report.to_markdown()).not.toContain('Migration complete');
+      expect(report.to_markdown(MARKDOWN_VIEW)).not.toContain(
+        'Migration complete',
+      );
     }));
   it('supported framework still reports complete', () =>
     withTmp((root) => {
@@ -1369,7 +1385,7 @@ describe('TestMalformedConfigSurfacesWarning', () => {
       mkdirSync(join(root, '.harness'));
       const report = mig().migrate(root, { dryRun: true });
       expect(report.config_warnings.length).toBeGreaterThan(0);
-      expect(report.to_markdown()).toContain('Config Warnings');
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain('Config Warnings');
     }));
 });
 
@@ -1383,7 +1399,7 @@ describe('TestConfigValidationWarnings (migrator.py)', () => {
       mkdirSync(join(root, '.harness'));
       const md = mig()
         .migrate(root, { dryRun: true, framework: 'pytest' })
-        .to_markdown();
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('Warning');
       expect(md).toContain('harness.config.json');
     }));
@@ -1788,7 +1804,7 @@ describe('TestMigrateWithSkillDeployment', () => {
       makeOverlaySkill(overlay, 'login-helper', ['e2e_ui']);
       const md = mig()
         .migrate(target, { dryRun: false, overlayPath: overlay })
-        .to_markdown();
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('Skills Deployed');
       expect(md).toContain('login-helper');
     }));
@@ -1798,7 +1814,7 @@ describe('TestMigrateWithSkillDeployment', () => {
       makeOverlaySkill(overlay, 'login-helper', ['e2e_ui']);
       const md = mig()
         .migrate(target, { dryRun: true, overlayPath: overlay })
-        .to_markdown();
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('would deploy');
       expect(md).toContain('login-helper');
     }));
@@ -2057,7 +2073,7 @@ describe('TestFreshnessReportRendering', () => {
       overlayWithSkill(overlay, 'demo', '# demo v1');
       const md = mig()
         .checkFreshness(root, { overlayPath: overlay })
-        .to_markdown();
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('demo');
       expect(md.toLowerCase()).toContain('missing');
     }));
@@ -2128,7 +2144,9 @@ describe('FreshnessReport surface coverage', () => {
         overlayPath: join(base, 'empty'),
       });
       expect(report.results).toEqual([]);
-      expect(report.to_markdown()).toContain('No overlay skills match');
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain(
+        'No overlay skills match',
+      );
     }));
   // #503: a gate that matched zero skills has abstained, not passed. Exit 3
   // is distinct from 0 in-sync / 1 drift / 2 local-edits so CI can tell
@@ -2147,7 +2165,7 @@ describe('FreshnessReport surface coverage', () => {
       const d = report.to_dict();
       expect(d['checked']).toBe(0);
       expect(d['abstained']).toBe(true);
-      const md = report.to_markdown();
+      const md = report.to_markdown(MARKDOWN_VIEW);
       expect(md.toLowerCase()).toContain('abstained');
       expect(md).toContain('canary_shape');
     }));
@@ -2247,7 +2265,9 @@ describe('FreshnessReport surface coverage', () => {
       m.migrate(root, { dryRun: false, overlayPath: overlay });
       // In-sync markdown.
       expect(
-        m.checkFreshness(root, { overlayPath: overlay }).to_markdown(),
+        m
+          .checkFreshness(root, { overlayPath: overlay })
+          .to_markdown(MARKDOWN_VIEW),
       ).toContain('In sync');
       // Local edit markdown + exit_code 2.
       write(
@@ -2256,7 +2276,7 @@ describe('FreshnessReport surface coverage', () => {
       );
       const edited = m.checkFreshness(root, { overlayPath: overlay });
       expect(edited.exit_code()).toBe(2);
-      const md = edited.to_markdown();
+      const md = edited.to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('Local edits');
       expect(md).toContain('one-way ownership');
     }));
@@ -2268,7 +2288,9 @@ describe('MigrationReport apply markdown coverage', () => {
     withTmp((root) => {
       makeHarnessProject(root, { language: 'python' });
       write(join(root, 'pytest.ini'), '[pytest]\ncustom\n'); // pre-existing config
-      const md = mig().migrate(root, { dryRun: false }).to_markdown();
+      const md = mig()
+        .migrate(root, { dryRun: false })
+        .to_markdown(MARKDOWN_VIEW);
       // pytest scaffolds tests/ dir; pytest.ini is skipped as preserved.
       expect(md).toContain('Created Directories');
       expect(md).toContain('Skipped (already exist)');
@@ -2285,7 +2307,7 @@ describe('MigrationReport dry-run status', () => {
       makeHarnessProject(root);
       const report = mig().migrate(root, { dryRun: true });
       expect(report.would_migrate_count).toBeGreaterThan(0);
-      const md = report.to_markdown();
+      const md = report.to_markdown(MARKDOWN_VIEW);
       expect(md).not.toContain('Migration complete');
       expect(md).toContain('would migrate');
       expect(md).toContain('--apply');
@@ -2297,7 +2319,7 @@ describe('MigrationReport dry-run status', () => {
       m.migrate(root, { dryRun: false }); // apply first: nothing left to do
       const report = m.migrate(root, { dryRun: true });
       expect(report.would_migrate_count).toBe(0);
-      const md = report.to_markdown();
+      const md = report.to_markdown(MARKDOWN_VIEW);
       expect(md).not.toContain('Migration complete');
       expect(md.toLowerCase()).toContain('abstained');
       // Review nit 7: unit noun is consistent ("item(s)", never "files").
@@ -2307,7 +2329,9 @@ describe('MigrationReport dry-run status', () => {
   it('apply-mode completion copy is unchanged', () =>
     withTmp((root) => {
       makeHarnessProject(root);
-      const md = mig().migrate(root, { dryRun: false }).to_markdown();
+      const md = mig()
+        .migrate(root, { dryRun: false })
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('Migration complete');
     }));
 });
@@ -2946,7 +2970,7 @@ describe('TestWorkflowWithheldForLocallyEditedSkill', () => {
       ]);
       // The consumer deleted it deliberately; a sync must not reinstate it.
       expect(existsSync(workflowPath(root, 'canary-guardian.yml'))).toBe(false);
-      expect(report.to_markdown()).toContain('withheld');
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain('withheld');
       // `--json` serializes each result via to_dict(); the reason has to
       // survive so a scheduled freshness check can report it.
       const payload = report.installed_workflows[0]!.to_dict();
@@ -2980,7 +3004,7 @@ describe('TestMigrateInstallsWorkflows', () => {
         'installed',
       ]);
       expect(existsSync(workflowPath(root, 'canary-guardian.yml'))).toBe(true);
-      const md = report.to_markdown();
+      const md = report.to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('canary-guardian.yml');
       expect(md).toContain('.github/workflows/');
     }));
@@ -2997,7 +3021,7 @@ describe('TestMigrateInstallsWorkflows', () => {
       });
       expect(report.installed_workflows[0]!.status).toBe('dry_run');
       expect(existsSync(join(root, '.github'))).toBe(false);
-      expect(report.to_markdown()).toContain(
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain(
         'Workflows (would install into `.github/workflows/`)',
       );
     }));
@@ -3064,7 +3088,9 @@ describe('TestCheckReportsWorkflowsWithoutNagging', () => {
       expect(report.exit_code()).toBe(0);
       expect(report.in_sync).toBe(true);
       expect(report.workflows.map((r) => r.status)).toEqual(['conflict']);
-      expect(report.to_markdown()).toContain('canary-guardian.yml');
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain(
+        'canary-guardian.yml',
+      );
       expect(
         (report.to_dict()['workflows'] as Array<Record<string, unknown>>)[0]!
           .status,
@@ -3232,7 +3258,9 @@ describe('TestWorkspaceDenominatorMarkdown', () => {
   it('states the glob count when nothing matched', () =>
     withTmp((root) => {
       wsRoot(root, 'packages:\n  - "apps/*"\n');
-      const md = mig().migrate(root, { dryRun: true }).to_markdown();
+      const md = mig()
+        .migrate(root, { dryRun: true })
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain('Declared 1 glob, matched 0 packages.');
     }));
 
@@ -3241,7 +3269,9 @@ describe('TestWorkspaceDenominatorMarkdown', () => {
       wsRoot(root, 'packages:\n  - "apps/*"\n');
       mkdirSync(join(root, 'apps', 'a'), { recursive: true });
       mkdirSync(join(root, 'apps', 'b'), { recursive: true });
-      const md = mig().migrate(root, { dryRun: true }).to_markdown();
+      const md = mig()
+        .migrate(root, { dryRun: true })
+        .to_markdown(MARKDOWN_VIEW);
       expect(md).toContain(
         '2 packages scanned, none carries a recognizable test config.',
       );
@@ -3252,7 +3282,7 @@ describe('TestWorkspaceDenominatorMarkdown', () => {
       makeHarnessProject(root, { language: 'go' });
       const report = mig().migrate(root, { dryRun: true });
       expect(report.workspace).toBeNull();
-      expect(report.to_markdown()).not.toContain('## Workspace');
+      expect(report.to_markdown(MARKDOWN_VIEW)).not.toContain('## Workspace');
     }));
 });
 
@@ -3268,8 +3298,8 @@ const EXPECTED_SINGLE_PACKAGE_MARKDOWN = `# Canary Migration Report
 
 > **Dry run** \u{2014} no files were written. Re-run with \`--apply\` to migrate.
 
-**Framework:** playwright
-**Shape:** e2e_ui
+**Framework:** \`playwright\`
+**Shape:** \`e2e_ui\`
 **Detected from:** \`playwright.config.ts\`
 **Confidence:** high \u{2014} dedicated config file
 
@@ -3296,7 +3326,9 @@ describe('TestSinglePackageByteIdentical', () => {
 
       expect(report.workspace).toBeNull();
       expect(report.shapes).toEqual(['e2e_ui']);
-      expect(report.to_markdown()).toBe(EXPECTED_SINGLE_PACKAGE_MARKDOWN);
+      expect(report.to_markdown(MARKDOWN_VIEW)).toBe(
+        EXPECTED_SINGLE_PACKAGE_MARKDOWN,
+      );
     }));
 });
 
@@ -3361,7 +3393,9 @@ describe('TestWorkspaceShapesUnion', () => {
       mkdirSync(locked, { recursive: true });
       chmodSync(locked, 0o000);
       try {
-        const md = mig().migrate(root, { dryRun: true }).to_markdown();
+        const md = mig()
+          .migrate(root, { dryRun: true })
+          .to_markdown(MARKDOWN_VIEW);
         expect(md).toContain('`apps/locked/` could not be read');
       } finally {
         chmodSync(locked, 0o755);
@@ -3562,7 +3596,7 @@ describe('TestPluralShapeFreshness', () => {
       expect(report.results).toEqual([]);
       expect(report.abstained).toBe(true);
       expect(report.exit_code()).toBe(EXIT_ABSTAINED);
-      expect(report.to_markdown()).toContain('e2e_ui');
+      expect(report.to_markdown(MARKDOWN_VIEW)).toContain('e2e_ui');
     }));
 
   // Spec test 26a: `shapes` is added; the documented scalar `shape` stays.

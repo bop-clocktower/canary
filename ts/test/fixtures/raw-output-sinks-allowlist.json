@@ -1,6 +1,4 @@
 {
-  "$comment": "Raw deps.out/deps.err interpolations not yet neutralised, per file (#1966). ts/test/raw-output-sinks.test.ts requires each count EXACTLY: lower an entry when its sites are migrated, delete it at 0. Never raise one. #2000 migrated every other site; briefing-cli.ts is left to #1964, which owns ts/src/briefing/**.",
-  "files": {
-    "src/briefing/briefing-cli.ts": 2
-  }
+  "$comment": "Raw *.out/*.err interpolations not yet neutralised, per file (#1966). Empty since #2015 migrated the last two briefing-cli.ts sites, and ts/test/raw-output-sinks.test.ts asserts it stays empty: wrap a new value where it is interpolated (`text(x)`, `block(x)`, `md(x)`) instead of listing it here.",
+  "files": {}
 }

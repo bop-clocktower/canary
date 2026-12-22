@@ -1,4 +1,9 @@
-/** Text rendering for `canary history gaps` (#610). Pure. */
+/**
+ * Text rendering for `canary history gaps` (#610). Pure. The store path and an
+ * abstention reason come from the operator and the filesystem, so each is one
+ * inert line here (#2015); consumer ids, surfaces and fields are canary's own.
+ */
+import { text } from '../../core/hardening/human.js';
 import type { Scope } from './consumers.js';
 import type { ConsumerGap, GapReport, RequirementCoverage } from './gaps.js';
 
@@ -30,7 +35,7 @@ export function renderGapReport(
   meta: { path: string },
 ): string {
   const lines = [
-    `canary history gaps ${EM_DASH} ${meta.path}: ` +
+    `canary history gaps ${EM_DASH} ${text(meta.path)}: ` +
       `${report.runs} run(s), ${report.tests} test(s)`,
     '',
   ];
@@ -47,7 +52,7 @@ export function renderAbstention(
   consumerIds: readonly string[],
 ): string {
   return (
-    `canary history gaps ${EM_DASH} ${reason}\n` +
+    `canary history gaps ${EM_DASH} ${text(reason)}\n` +
     `  dark by abstention: ${consumerIds.join(', ')}`
   );
 }
