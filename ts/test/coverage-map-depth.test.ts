@@ -83,6 +83,39 @@ describe('runner fallback', () => {
   });
 });
 
+describe('Playwright page fixture vs pagination (S2)', () => {
+  const pw = "import { test } from '@playwright/test';\n";
+  it.each([
+    [
+      'request test passing { page: 2 } as a query',
+      `${pw}test('x', async ({ request }) => {\n  await request.get('/m', { params: { page: 2 } });\n});`,
+      'api',
+    ],
+    [
+      'request test reading body.page.size',
+      `${pw}test('x', async ({ request }) => {\n  const body = await (await request.get('/m')).json();\n  expect(body.page.size).toBe(10);\n});`,
+      'api',
+    ],
+    [
+      'page fixture among others',
+      `${pw}test('x', async ({ request, page }) => {\n  await request.get('/m');\n});`,
+      'ui_e2e',
+    ],
+    [
+      'page fixture in a hook',
+      `${pw}test.beforeEach(async ({ page }) => {});\ntest('x', async ({ request }) => {});`,
+      'ui_e2e',
+    ],
+    [
+      'page used through a helper argument',
+      `${pw}export async function signIn(page) {\n  await page.goto('/');\n}`,
+      'ui_e2e',
+    ],
+  ] as const)('%s', (_name, text, depth) => {
+    expect(runnerDepths('a/x.spec.ts', text).depths).toEqual([depth]);
+  });
+});
+
 describe('isTestEvidence', () => {
   it.each([
     ['a/b.test.ts', true],

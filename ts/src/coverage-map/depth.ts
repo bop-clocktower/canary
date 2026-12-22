@@ -4,6 +4,7 @@
  * `device` is a tag, never a depth. `local`/`deployed` tags need the base
  * URL and arrive with P2's result readers.
  */
+import { baseOf } from '../core/stored-paths.js';
 import { isCollectedTestFile } from '../core/test-files.js';
 import type { Depth } from './types.js';
 
@@ -36,10 +37,14 @@ const MAESTRO = /(^|\/)\.?maestro\/.*\.ya?ml$/;
 const NEWMAN = /\.postman_collection\.json$/;
 const K6 = /(^|\/)(k6|load|perf)\/[^/]+\.[cm]?[jt]s$|\.k6\.[cm]?[jt]s$/;
 const A11Y = /@axe-core\/|['"]jest-axe['"]|\bexpectAccessible\b/;
-const USES_PAGE = /\{[^}]*\bpage\b[^}]*\}|\bpage\./;
-
-const baseName = (file: string): string =>
-  file.slice(file.lastIndexOf('/') + 1);
+/**
+ * The Playwright `page` fixture: destructured in a test/hook's parameters
+ * (`async ({ request, page }) =>`), or a call on a bare `page` (`page.goto(`).
+ * Not any object holding `page`, so `{ params: { page: 2 } }` pagination and
+ * `body.page.size` leave an API test at `api`.
+ */
+const USES_PAGE =
+  /\(\s*\{[^{}()]*\bpage\b[^{}()]*\}\s*\)\s*=>|(?<![.\w$])page\.\w+\(/;
 const imports = (pkg: string): RegExp =>
   new RegExp(`(from\\s+|require\\(\\s*)['"]${pkg}['"]`);
 const PLAYWRIGHT = imports('@?playwright/test');
@@ -47,7 +52,7 @@ const PLAYWRIGHT = imports('@?playwright/test');
 /** A collected test file, a Maestro flow, a Newman collection or a k6 script. */
 export function isTestEvidence(file: string): boolean {
   return (
-    isCollectedTestFile(baseName(file)) ||
+    isCollectedTestFile(baseOf(file)) ||
     MAESTRO.test(file) ||
     NEWMAN.test(file) ||
     K6.test(file)
@@ -97,7 +102,7 @@ const RUNNERS: readonly RunnerRule[] = [
   {
     depth: 'unit',
     tag: null,
-    test: (f) => isCollectedTestFile(baseName(f)),
+    test: (f) => isCollectedTestFile(baseOf(f)),
   },
 ];
 
