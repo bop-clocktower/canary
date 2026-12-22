@@ -92,6 +92,12 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **The canary-setup-harness skill lists every file the leak gate needs
+  (#2046).** It told an adopter to copy only
+  `scripts/check_removed_symbols.mjs`, but the script imports three modules, so
+  a copy made that way failed on its first run with `ERR_MODULE_NOT_FOUND`. The
+  skill now gives one copy command for all four files, and a test fails CI when
+  that list stops matching the script's real import closure.
 - **`canary doctor`'s `engine:overlay-conflicts` check skips when it compared
   nothing (#2047).** With no overlay registered, or overlays that ship no
   skills, it reported `pass` with `no overlay skill conflicts` after comparing
@@ -99,6 +105,30 @@ under the project's former name) are documented in the
   `0 overlay(s) registered` or `0 skill(s) read across N overlay(s)`, the same
   count `canary overlay list --conflicts` uses. A pass names its denominator
   too (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
+
+- **`canary recommend` honors the test level and the language a prompt names
+  (#1952).** `canary recommend --json "unit test a python function"` returned
+  `test_type: e2e_ui` and Playwright, because no rule matched "unit" or "python"
+  and the prompt fell through to the browser default. harness reads this through
+  `canary_recommend_framework`, so its users were sent to the wrong framework.
+  "unit test" now routes to `unit` (or `frontend_unit` for a component),
+  `pytest unit tests` is `unit` rather than `api`, `e2e` and `browser` route to
+  `e2e_ui`, and a prompt that names only a language is `unit`. The language
+  words (python, typescript/ts, javascript/js/node) now rank that language's
+  framework first, so the example returns pytest with a `py` extension, and a
+  TypeScript one returns vitest. The JSON fields are unchanged.
+
+- **`canary permission-matrix` abstains on a model with zero cells (#1937).** A
+  model with `endpoints: {}` passed validation, wrote a Playwright suite with no
+  tests and exited 0, so `Wrote 0 cell test(s)` read as a complete matrix. It
+  now exits 3 (abstained, ADR 0009) with
+  `0 cells: the model declares no endpoints` and the first step, and writes no
+  suite. Under `--json` it prints `"outcome": "abstained"` and exits 3. This is
+  a changed exit code: a script that ran it on an empty model and expected 0 now
+  gets 3. A model with at least one cell keeps its exit code; its `--json`
+  output gains two keys, `checked` (the cell count) and `abstained` (true when
+  it exits 3).
+
 - **`canary overlay list --conflicts` abstains when it compared nothing
   (#1938).** With no overlay registered, or overlays that ship no skills, it
   printed `No skill-name conflicts across registered overlays.` and exited 0, so

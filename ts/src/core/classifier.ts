@@ -6,6 +6,7 @@
  * test suite.
  */
 
+import { extractPromptLanguages } from './prompt-languages.js';
 import type { TestShape } from './test-shapes.js';
 
 // HTTP verb + slash-prefixed path: "GET /users", "POST /items/{id}".
@@ -227,37 +228,70 @@ function matchesAny(haystack: string, needles: readonly string[]): boolean {
   return needles.some((n) => includesUnnegated(haystack, n));
 }
 
-const PERFORMANCE_KEYWORDS = ['performance', 'load test', 'stress test'];
+const FRONTEND_KEYWORDS = ['component', 'react', 'frontend'];
 
-// [keywords, testType, confidence] — the generic fallbacks checked after the
-// framework-hint and HTTP-signal rules; first match wins.
+// "unit test" names a LEVEL; it outranks subject words like "api" (#1952).
+const UNIT_KEYWORDS = ['unit test', 'unit-test', 'unittest'];
+
+// Hints that are their language's unit runner but whose hint type is not a unit
+// shape: "pytest unit tests" is unit, not api. vitest already maps to a unit.
+const UNIT_CAPABLE_HINTS: ReadonlySet<string> = new Set(['pytest']);
+
+// [keywords, testType, confidence]: fallbacks after the hint and HTTP rules.
 const TRAILING_RULES: ReadonlyArray<
   readonly [readonly string[], TestShape, number]
 > = [
   [['api', 'endpoint', 'request'], 'api', 0.85],
-  [['component', 'react', 'frontend'], 'frontend_unit', 0.9],
+  [FRONTEND_KEYWORDS, 'frontend_unit', 0.9],
   [['login', 'checkout', 'user flow'], 'e2e_ui', 0.8],
+  [['e2e', 'end to end', 'end-to-end', 'browser'], 'e2e_ui', 0.8],
+];
+
+// A rule answers or passes (null); RULES is ordered, first match wins (#1952).
+type Rule = (prompt: string, lower: string) => ClassificationResult | null;
+
+const keywordRule =
+  (words: readonly string[], type: TestShape, confidence: number): Rule =>
+  (_, lower) =>
+    matchesAny(lower, words) ? result(type, confidence) : null;
+
+const isUnit = (lower: string): boolean => matchesAny(lower, UNIT_KEYWORDS);
+
+const hintRule: Rule = (prompt, lower) => {
+  const name = extractFrameworkHint(prompt);
+  if (name === null) return null;
+  if (UNIT_CAPABLE_HINTS.has(name) && isUnit(lower))
+    return result('unit', 0.95);
+  return result(HINT_TYPE.get(name)!, 0.95);
+};
+
+const unitRule: Rule = (_, lower) => {
+  if (!isUnit(lower)) return null;
+  const frontend = matchesAny(lower, FRONTEND_KEYWORDS);
+  return result(frontend ? 'frontend_unit' : 'unit', 0.9);
+};
+
+const RULES: readonly Rule[] = [
+  keywordRule(['performance', 'load test', 'stress test'], 'performance', 0.95),
+  ...CATEGORY_KEYWORDS.map(([type, words]) => keywordRule(words, type, 0.88)),
+  hintRule,
+  unitRule,
+  (prompt) => (HTTP_VERB_PATH_RE.test(prompt) ? result('api', 0.95) : null),
+  (prompt) => (HTTP_VERB_RE.test(prompt) ? result('api', 0.85) : null),
+  ...TRAILING_RULES.map(([words, type, conf]) =>
+    keywordRule(words, type, conf),
+  ),
+  // Only a language named ("test a python function"): code-level (#1952).
+  (prompt) =>
+    extractPromptLanguages(prompt).length > 0 ? result('unit', 0.6) : null,
 ];
 
 export class TestClassifier {
   classify(prompt: string): ClassificationResult {
     const lower = prompt.toLowerCase();
-
-    if (matchesAny(lower, PERFORMANCE_KEYWORDS))
-      return result('performance', 0.95);
-
-    for (const [testType, keywords] of CATEGORY_KEYWORDS) {
-      if (matchesAny(lower, keywords)) return result(testType, 0.88);
-    }
-
-    const hint = FRAMEWORK_HINT_RE.exec(prompt);
-    if (hint) return result(HINT_TYPE.get(hint[1]!.toLowerCase())!, 0.95);
-
-    if (HTTP_VERB_PATH_RE.test(prompt)) return result('api', 0.95);
-    if (HTTP_VERB_RE.test(prompt)) return result('api', 0.85);
-
-    for (const [keywords, testType, confidence] of TRAILING_RULES) {
-      if (matchesAny(lower, keywords)) return result(testType, confidence);
+    for (const rule of RULES) {
+      const hit = rule(prompt, lower);
+      if (hit !== null) return hit;
     }
     return result('e2e_ui', 0.5);
   }

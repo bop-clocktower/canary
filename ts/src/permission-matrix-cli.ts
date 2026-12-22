@@ -4,6 +4,7 @@
  * Writes the generated Playwright suite even when cells are undeclared (as
  * `test.fixme`, so they are counted), then exits 3: a matrix with holes cannot
  * verify the boundary it describes, and must not read as a clean generation.
+ * A model that expands to zero cells also exits 3, but writes nothing (#1937).
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { Command } from 'commander';
 import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2, text } from './cli-common.js';
-import { EXIT_ABSTAINED } from './core/gate-result.js';
+import { EXIT_ABSTAINED, gateOutcome } from './core/gate-result.js';
 import {
   expandMatrix,
   parseMatrix,
@@ -60,11 +61,53 @@ function writeSuite(
   for (const u of undeclared) deps.out(`  - ${text(u)}`);
 }
 
+/**
+ * #1937: a well-formed model with `endpoints: {}` expands to 0 cells. A
+ * zero-test suite would read as a complete matrix, so abstain (ADR 0009, the
+ * `gen-data` "0/0 fields resolved" precedent) and write nothing. Exit 3, not a
+ * usage error: the model parses; it just gives the grid nothing to verify.
+ * Undeclared cells keep their own exit-3 contract below, so only the zero
+ * denominator goes through `gateOutcome`.
+ */
+function abstainOnZeroCells(
+  parsed: MatrixModel,
+  cells: Cell[],
+  opts: Opts,
+  deps: MainDeps,
+): void {
+  const gate = gateOutcome({ checked: cells.length, findings: [] }, 'gate');
+  if (!gate.abstained) return;
+  const message = '0 cells: the model declares no endpoints; no suite written.';
+  const firstStep =
+    'Declare at least one endpoint, e.g. "GET /items/{id}: { admin: allow }".';
+  if (opts.json) {
+    deps.out(
+      jsonIndent2({
+        outcome: 'abstained',
+        abstained: true,
+        checked: 0,
+        exitCode: gate.exitCode,
+        message,
+        firstStep,
+        cells: [],
+        undeclared: [],
+        existenceProbes: parsed.existenceProbes,
+      }),
+    );
+  } else {
+    deps.out(pc.bold(pc.yellow(text(gate.summaryLine))));
+    deps.out(`  ${message}`);
+    deps.out(`  ${firstStep}`);
+  }
+  throw new CliExitError(gate.exitCode);
+}
+
 export function buildPermissionMatrixCommand(deps: MainDeps): Command {
   return new Command('permission-matrix')
     .description(
       'Generate server-direct authz tests from a declared role x endpoint ' +
-        'grid, across every acting x target tenant. Undeclared cells exit 3.',
+        'grid, across every acting x target tenant. Undeclared cells, or a ' +
+        'model with zero cells, exit 3.',
     )
     .argument('<model>', 'YAML model: roles, tenants, endpoints grid')
     .option(
@@ -76,9 +119,20 @@ export function buildPermissionMatrixCommand(deps: MainDeps): Command {
     .action((model: string, opts: Opts) => {
       const parsed = parseMatrix(readFileSync(model, 'utf-8'));
       const { cells, undeclared } = expandMatrix(parsed);
+      abstainOnZeroCells(parsed, cells, opts, deps);
       if (opts.json) {
         const { existenceProbes } = parsed;
-        deps.out(jsonIndent2({ cells, undeclared, existenceProbes }));
+        const checked = cells.length;
+        deps.out(
+          jsonIndent2({
+            cells,
+            undeclared,
+            existenceProbes,
+            checked,
+            // Exit 3 means abstained CLI-wide (ADR 0009), holes included.
+            abstained: undeclared.length > 0,
+          }),
+        );
       } else {
         writeSuite(parsed, cells, undeclared, opts, deps);
       }
