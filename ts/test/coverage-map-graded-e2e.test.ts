@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -172,9 +178,11 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
       junit,
       '<testsuites><testsuite name="acme" tests="1"><testcase classname="format" name="formats points" file="console/admin/app/utils/format.test.js"/></testsuite></testsuites>',
     );
-    const now = ['--now', new Date().toISOString()];
-    const r = await report(['--config', CONFIG, '--results', junit, ...now]);
-    const c = await cells(['--config', CONFIG, '--results', junit, ...now]);
+    // Pin the file mtime to --now: dating by mtime would make it fresh.
+    const at = new Date(NOW[1]);
+    utimesSync(junit, at, at);
+    const r = await report(['--config', CONFIG, '--results', junit, ...NOW]);
+    const c = await cells(['--config', CONFIG, '--results', junit, ...NOW]);
     expect(c['admin-member-lookup']?.unit).toMatchObject({
       state: 'stale',
       fresh: 0,
