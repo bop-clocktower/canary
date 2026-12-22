@@ -499,7 +499,9 @@ host Claude Code session via `/canary-write-test` — no API key required.
   report reader (`guardian/diff-coverage/report-tier.ts` and its types) rather
   than a copy in `core`. `critical-areas-cli.ts`'s `import type` of
   `../main-deps.js` (`composition`) stays a `cli`-binding edge, and the domain
-  layer does not get `composition`. No two layers may allow each other
+  layer does not get `composition`. `coverage-map` (`ts/src/coverage-map/**`,
+  wildcat) allows only `core` and `util`; its `cli.ts` binds to `cli`, which
+  allows `coverage-map`. No two layers may allow each other
   (`harness-config-denominator.test.ts`): `adoption` no longer allows `cli`.
   `briefing <-> cli` is the one named exception, because `briefing/comment.ts`
   and `briefing/deliver.ts` really do import helpers from `guardian/cli.ts` and

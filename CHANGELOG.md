@@ -22,6 +22,14 @@ under the project's former name) are documented in the
   removed-symbol reference. CI's leak gate catches the same thing, but only
   after a push, and a public PR keeps every commit it carried. With no denylist
   the hook says `DEGRADED`, never clean.
+- **`canary coverage-map report` maps journeys to depths and lists every
+  deployable in the tree (#1857, wildcat phase 1).** Deployables are found from
+  framework markers anywhere in the checkout, never from workspace config, so an
+  app outside the workspace shows as `unmapped` instead of not at all. Journeys
+  come from suite `features`, `.canary/coverage.json` and templates it
+  `extends`; each test file is placed on a journey and a depth or listed as
+  `unplaced` with the reason. The report prints every denominator and exits 3
+  when the root does not exist or it finds no journeys and no deployables.
 
 ### Fixed
 
