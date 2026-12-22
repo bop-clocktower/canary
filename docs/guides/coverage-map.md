@@ -81,8 +81,12 @@ directories are still listed, with their reasons, and counted as `ignored` in
 the JSON denominator. Nothing is ignored by default.
 
 Globs are repo-relative: `**` spans directories, `*` and `?` stay within one
-segment. Braces (`{a,b}`), brackets (`[0-9]`), backslashes and a leading `./` or
-`/` fail validation and name the glob, rather than silently matching nothing.
+segment. Braces (`{a,b}`), brackets (`[0-9]`), backslashes, a leading `./` or
+`/`, and a trailing `/` fail validation and name the glob. A journey `paths`
+entry whose last segment has no wildcard and no `.` (`apps/web/e2e`) names a
+directory, which matches no file, so it fails too and suggests
+`apps/web/e2e/**`. `ignore` paths and template `match.paths` match directories,
+so a literal directory (`apps/legacy`) is valid there.
 
 ## Templates
 

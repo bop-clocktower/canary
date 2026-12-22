@@ -227,6 +227,27 @@ describe('manifest (canary.coverage-config/1)', () => {
     });
   });
 
+  it('rejects a directory-style journey path, suggesting dir/** (N6)', () => {
+    const r = root({
+      '.canary/coverage.json': {
+        schema: S,
+        journeys: [{ id: 'login', paths: ['apps/web/e2e', 'apps/web/lib/'] }],
+        ignore: [{ path: 'apps/legacy/', reason: 'Retired' }],
+      },
+    });
+    expect(loadManifest(r).errors).toEqual([
+      expect.stringMatching(
+        /journeys\[0\]\.paths: unsupported glob "apps\/web\/e2e" \(.*use "apps\/web\/e2e\/\*\*"/,
+      ),
+      expect.stringMatching(
+        /journeys\[0\]\.paths: unsupported glob "apps\/web\/lib\/" \(.*use "apps\/web\/lib\/\*\*"/,
+      ),
+      expect.stringMatching(
+        /ignore\[0\]\.path: unsupported glob "apps\/legacy\/" \(a trailing \/ .*drop it/,
+      ),
+    ]);
+  });
+
   it('reads a manifest at another path', () => {
     const r = root({ 'cfg/cov.json': { schema: S, extends: ['acme:x'] } });
     expect(loadManifest(r, 'cfg/cov.json').manifest?.extends).toEqual([

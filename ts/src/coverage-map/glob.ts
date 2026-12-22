@@ -22,6 +22,31 @@ export function globError(glob: string): string | null {
     return 'backslashes are not supported; use / separators';
   if (glob.startsWith('./') || glob.startsWith('/'))
     return 'leading ./ or / is not supported; globs are repo-relative';
+  if (glob.endsWith('/'))
+    return `a trailing / matches no path; drop it, or use "${asDirGlob(glob)}" for everything under it`;
+  return null;
+}
+
+/** `dir`, `dir/` or `dir/**` as `dir/**`. */
+function asDirGlob(glob: string): string {
+  const dir = glob.replace(/\/+$/, '');
+  return dir.endsWith('**') ? dir : `${dir}/**`;
+}
+
+/**
+ * `globError` for globs matched against file paths (journey `paths`). A last
+ * segment with no wildcard and no `.` (`apps/web/e2e`) names a directory,
+ * which no file path equals, so it would silently match nothing (N6). It is
+ * rejected, not widened to `dir/**`, like every other glob outside the
+ * dialect (I6). Ignore rules and template `match.paths` match directory ids,
+ * where a literal directory is right, so they use `globError`.
+ */
+export function pathGlobError(glob: string): string | null {
+  const why = globError(glob);
+  if (why !== null) return why;
+  const last = glob.slice(glob.lastIndexOf('/') + 1);
+  if (!/[*?.]/.test(last))
+    return `"${last}" looks like a directory, which matches no file; use "${asDirGlob(glob)}" for every file under it`;
   return null;
 }
 
