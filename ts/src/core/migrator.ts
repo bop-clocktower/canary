@@ -591,8 +591,10 @@ function packagesWithFindings(ws: WorkspaceInfo): number {
 }
 
 /** The suites a workspace walk found, rendered as `` `dir/` (framework) ``. */
-function namedWorkspaceSuites(ws: WorkspaceInfo): string {
-  return ws.findings.map((f) => `\`${f.dir}/\` (${f.framework})`).join(', ');
+function namedWorkspaceSuites(ws: WorkspaceInfo, view: MarkdownView): string {
+  return ws.findings
+    .map((f) => `${view.code(`${f.dir}/`)} (${view.code(f.framework)})`)
+    .join(', ');
 }
 
 /**
@@ -616,7 +618,7 @@ function unresolvedFrameworkFollowups(
   if (ws !== null && ws.findings.length > 0) {
     out.push(
       `Or re-run \`canary migrate\` from inside a package ${EMDASH} ` +
-        `${namedWorkspaceSuites(ws)}.`,
+        `${namedWorkspaceSuites(ws, OWN)}.`,
     );
   }
   return out;
@@ -1099,26 +1101,30 @@ export class FreshnessReport {
     };
   }
 
-  to_markdown(text: FieldView = asIs): string {
+  to_markdown(view: MarkdownView): string {
     const lines: string[] = [
       '# Overlay Freshness',
       '',
-      `**Shape:** ${this.shape}`,
+      `**Shape:** ${view.code(this.shape)}`,
       '',
     ];
     // A workspace repo resolves several shapes at once; naming only the scalar
     // would tell a reader `unknown` while the gate checked two shapes (#504).
     if (this.shapes.length > 1) {
       lines.push(
-        `**Shapes checked:** ${this.shapes.map((s) => `\`${s}\``).join(', ')}`,
+        `**Shapes checked:** ${this.shapes.map((s) => view.code(s)).join(', ')}`,
         '',
       );
     }
     if (this.results.length === 0) {
       lines.push(
-        ...zeroSkillAbstention(this.shapes, 'the gate verified zero skills'),
+        ...zeroSkillAbstention(
+          this.shapes,
+          'the gate verified zero skills',
+          view,
+        ),
       );
-      lines.push(...workflowMarkdown(this.workflows, false, text));
+      lines.push(...workflowMarkdown(this.workflows, false, view));
       return lines.join('\n');
     }
 
@@ -1133,16 +1139,17 @@ export class FreshnessReport {
     const missing = this.results.filter((r) => r.status === 'missing');
     const edits = this.local_edits;
 
-    lines.push(...refusedMarkdown(this.refused, text));
+    lines.push(...refusedMarkdown(this.refused, view));
     if (missing.length > 0) {
       lines.push('## Missing (overlay ships, target does not carry)', '');
-      lines.push(...missing.map((r) => `- \`${text(r.skill_name)}\``), '');
+      lines.push(...missing.map((r) => `- ${view.code(r.skill_name)}`), '');
     }
     if (stale.length > 0) {
       lines.push('## Stale (overlay has a newer version)', '');
       lines.push(
         ...stale.map(
-          (r) => `- \`${text(r.skill_name)}\` ${EMDASH} ${text(r.detail)}`,
+          (r) =>
+            `- ${view.code(r.skill_name)} ${EMDASH} ${view.prose(r.detail)}`,
         ),
         '',
       );
@@ -1154,7 +1161,8 @@ export class FreshnessReport {
       );
       lines.push(
         ...edits.map(
-          (r) => `- \`${text(r.skill_name)}\` ${EMDASH} ${text(r.detail)}`,
+          (r) =>
+            `- ${view.code(r.skill_name)} ${EMDASH} ${view.prose(r.detail)}`,
         ),
         '',
       );
@@ -1173,43 +1181,55 @@ export class FreshnessReport {
         '',
       );
     }
-    lines.push(...workflowMarkdown(this.workflows, false, text));
+    lines.push(...workflowMarkdown(this.workflows, false, view));
     return lines.join('\n');
   }
 }
 
 /**
- * How a report shows a repository-sourced field (#1966). The CLI passes its
- * neutraliser (`core/hardening/human.ts#text`); injected rather than imported
- * so this module takes no 16th import. Defaults to the value as-is.
+ * How a report shows repository text (#1966, #2015): `code` makes a value an
+ * inert Markdown code span (a fence longer than any backtick run, one line,
+ * nothing hidden), `prose` inert running text. Pass core/md-code.ts's
+ * `MARKDOWN_VIEW`. Injected rather than imported so this module takes no
+ * 16th import, and required, so no caller renders raw text by omission.
  */
-export type FieldView = (value: string) => string;
-const asIs: FieldView = (value) => value;
+export interface MarkdownView {
+  code(value: string): string;
+  prose(value: string): string;
+}
+
+/**
+ * The pre-#2015 rendering, raw backticks and raw text, kept ONLY for the
+ * follow-up lines `migrate` composes before any view exists. Not neutralised:
+ * the package directories in them are repository text. #2035 moves their
+ * composition into `to_markdown` so they take the caller's view.
+ */
+const OWN: MarkdownView = { code: (v) => `\`${v}\``, prose: (v) => v };
 
 /** `--apply`'s lines for overlay skills it would not vendor (#1972). */
 function refusedDeployLines(
   deployed: SkillDeployResult[],
-  text: FieldView,
+  view: MarkdownView,
 ): string[] {
   return deployed
     .filter((d) => d.status === 'refused')
     .map(
       (r) =>
-        `- \`${text(r.skill_name)}\` ${EMDASH} not deployed: ${text(r.note)}`,
+        `- ${view.code(r.skill_name)} ${EMDASH} not deployed: ${view.prose(r.note)}`,
     );
 }
 
 /** `--check`'s section for overlay skills it will not vendor (#1972). */
 function refusedMarkdown(
   refused: SkillFreshnessResult[],
-  text: FieldView,
+  view: MarkdownView,
 ): string[] {
   if (refused.length === 0) return [];
   return [
     '## Refused (undeclared core override, #1972)',
     '',
     ...refused.map(
-      (r) => `- \`${text(r.skill_name)}\` ${EMDASH} ${text(r.detail)}`,
+      (r) => `- ${view.code(r.skill_name)} ${EMDASH} ${view.prose(r.detail)}`,
     ),
     '',
   ];
@@ -1222,7 +1242,11 @@ function refusedMarkdown(
  * about one tree. *what* names the surface's own zero ("the gate verified zero
  * skills" / "this apply deployed zero overlay skills").
  */
-function zeroSkillAbstention(shapes: string[], what: string): string[] {
+function zeroSkillAbstention(
+  shapes: string[],
+  what: string,
+  view: MarkdownView,
+): string[] {
   const lines = [
     "_No overlay skills match this project's shape._",
     '',
@@ -1236,7 +1260,7 @@ function zeroSkillAbstention(shapes: string[], what: string): string[] {
       '',
     );
   } else {
-    const covered = shapes.map((s) => `\`${s}\``).join(', ');
+    const covered = shapes.map((s) => view.code(s)).join(', ');
     lines.push(
       `The overlay ships no skills with \`deploy_to\` covering ${covered}.`,
       "Check the overlay's `deploy_to` lists or the resolved `canary_shape`.",
@@ -1256,7 +1280,7 @@ function zeroSkillAbstention(shapes: string[], what: string): string[] {
 function workflowMarkdown(
   results: WorkflowInstallResult[],
   dryRun: boolean,
-  text: FieldView,
+  view: MarkdownView,
 ): string[] {
   if (results.length === 0) return [];
   const heading = dryRun
@@ -1266,7 +1290,7 @@ function workflowMarkdown(
   // Every result carries a detail; the status alone would not tell a consumer
   // which file was touched or what to do next.
   for (const r of results) {
-    lines.push(`- \`${text(r.workflow)}\` ${EMDASH} ${text(r.detail)}`);
+    lines.push(`- ${view.code(r.workflow)} ${EMDASH} ${view.prose(r.detail)}`);
   }
   lines.push('');
   if (results.some((r) => r.status === 'conflict' || r.status === 'outdated')) {
@@ -1385,7 +1409,7 @@ export class MigrationReport {
    * (#1207): an unknown framework always has follow-ups, and that is exactly
    * the repo where a silent zero-skill apply hid.
    */
-  private abstentionLines(): string[] {
+  private abstentionLines(view: MarkdownView): string[] {
     if (!this.abstained) return [];
     return [
       '## Status',
@@ -1393,6 +1417,7 @@ export class MigrationReport {
       ...zeroSkillAbstention(
         this.shapes,
         'this apply deployed zero overlay skills',
+        view,
       ),
     ];
   }
@@ -1410,7 +1435,7 @@ export class MigrationReport {
    * from saying nothing at all, which reads as "there was nothing to find"
    * (#504 part 1, criteria 4 and 5).
    */
-  private workspaceNotes(): string[] {
+  private workspaceNotes(view: MarkdownView): string[] {
     const ws = this.workspace;
     if (ws === null) return [];
     const notes: string[] = [];
@@ -1433,13 +1458,15 @@ export class MigrationReport {
       );
       for (const f of ws.findings) {
         notes.push(
-          `\`${f.dir}/\` ${EMDASH} ${f.framework} / ${f.shape} ` +
-            `(\`${f.source}\`)`,
+          `${view.code(`${f.dir}/`)} ${EMDASH} ${view.code(f.framework)} / ` +
+            `${view.code(f.shape)} (${view.code(f.source)})`,
         );
       }
     }
     for (const dir of ws.unreadable) {
-      notes.push(`\`${dir}/\` could not be read and was not scanned.`);
+      notes.push(
+        `${view.code(`${dir}/`)} could not be read and was not scanned.`,
+      );
     }
     return notes;
   }
@@ -1452,12 +1479,12 @@ export class MigrationReport {
    * sentence for the second case tells a monorepo with no Canary config that
    * it has all of it (#504 parts 1 and 3).
    */
-  private nothingToCreateNote(): string {
+  private nothingToCreateNote(view: MarkdownView): string {
     if (this.existing_suites.length > 0) {
-      const names = this.existing_suites.map((s) => `\`${s.dir}/\``);
+      const names = this.existing_suites.map((s) => view.code(`${s.dir}/`));
       return (
         `_Nothing ${EMDASH} ${names.join(', ')} already ` +
-        `carries a ${this.framework} suite. To scaffold a second one, ` +
+        `carries a ${view.code(this.framework)} suite. To scaffold a second one, ` +
         're-run `canary migrate` from inside that package._'
       );
     }
@@ -1465,7 +1492,7 @@ export class MigrationReport {
     if (this.framework === 'unknown' && ws !== null && ws.findings.length > 0) {
       return (
         `_Nothing ${EMDASH} this workspace's packages declare more than ` +
-        `one framework: ${namedWorkspaceSuites(ws)}. Re-run ` +
+        `one framework: ${namedWorkspaceSuites(ws, view)}. Re-run ` +
         '`canary migrate` from inside a package, or pass ' +
         '`--framework <name>` to pick one._'
       );
@@ -1491,7 +1518,7 @@ export class MigrationReport {
     );
   }
 
-  to_markdown(text: FieldView = asIs): string {
+  to_markdown(view: MarkdownView): string {
     const lines: string[] = ['# Canary Migration Report', ''];
     if (this.dry_run) {
       lines.push(
@@ -1504,11 +1531,14 @@ export class MigrationReport {
 
     if (this.config_warnings.length > 0) {
       lines.push(`## ${WARN} Config Warnings`, '');
-      for (const w of this.config_warnings) lines.push(`- ${text(w)}`);
+      for (const w of this.config_warnings) lines.push(`- ${view.prose(w)}`);
       lines.push('');
     }
 
-    lines.push(`**Framework:** ${this.framework}`, `**Shape:** ${this.shape}`);
+    lines.push(
+      `**Framework:** ${view.code(this.framework)}`,
+      `**Shape:** ${view.code(this.shape)}`,
+    );
 
     if (
       isTruthy(this.detection_source) &&
@@ -1523,16 +1553,16 @@ export class MigrationReport {
             language: `low ${EMDASH} harness.config.json language fallback`,
             override: `high ${EMDASH} explicit \`--framework\` flag`,
           } as Record<string, string>
-        )[this.detection_confidence] ?? this.detection_confidence;
+        )[this.detection_confidence] ?? view.prose(this.detection_confidence);
       lines.push(
-        `**Detected from:** \`${this.detection_source}\``,
+        `**Detected from:** ${view.code(this.detection_source)}`,
         `**Confidence:** ${confidenceLabel}`,
       );
     }
 
     lines.push('');
 
-    const wsNotes = this.workspaceNotes();
+    const wsNotes = this.workspaceNotes(view);
     if (wsNotes.length > 0) {
       lines.push('## Workspace', '');
       for (const n of wsNotes) lines.push(`- ${n}`);
@@ -1546,7 +1576,9 @@ export class MigrationReport {
       for (const s of this.existing_suites) {
         const tests =
           s.test_count === 1 ? '1 test file' : `${s.test_count} test files`;
-        lines.push(`- \`${s.dir}/\` ${EMDASH} \`${s.config}\` (${tests})`);
+        lines.push(
+          `- ${view.code(`${s.dir}/`)} ${EMDASH} ${view.code(s.config)} (${tests})`,
+        );
       }
       lines.push('');
     }
@@ -1554,47 +1586,48 @@ export class MigrationReport {
     if (this.dry_run) {
       if (this.preserved_files.length > 0) {
         lines.push('## Existing Tests (will be preserved)', '');
-        for (const f of this.preserved_files) lines.push(`- \`${f}\``);
+        for (const f of this.preserved_files) lines.push(`- ${view.code(f)}`);
         lines.push('');
       }
 
       lines.push('## Would Create', '');
       if (this.would_create.length > 0) {
-        for (const f of this.would_create) lines.push(`- \`${f}\``);
+        for (const f of this.would_create) lines.push(`- ${view.code(f)}`);
       } else {
-        lines.push(this.nothingToCreateNote());
+        lines.push(this.nothingToCreateNote(view));
       }
       lines.push('');
 
       if (this.skipped_configs.length > 0) {
         lines.push('## Already Present (will not be touched)', '');
-        for (const f of this.skipped_configs) lines.push(`- \`${f}\``);
+        for (const f of this.skipped_configs) lines.push(`- ${view.code(f)}`);
         lines.push('');
       }
     } else {
       if (this.created_files.length > 0) {
         lines.push('## Created Files', '');
-        for (const f of this.created_files) lines.push(`- \`${f}\``);
+        for (const f of this.created_files) lines.push(`- ${view.code(f)}`);
         lines.push('');
       }
 
       if (this.created_dirs.length > 0) {
         lines.push('## Created Directories', '');
-        for (const d of this.created_dirs) lines.push(`- \`${d}/\``);
+        for (const d of this.created_dirs)
+          lines.push(`- ${view.code(`${d}/`)}`);
         lines.push('');
       }
 
       if (this.skipped_configs.length > 0) {
         lines.push('## Skipped (already exist)', '');
         for (const f of this.skipped_configs) {
-          lines.push(`- \`${f}\` ${EMDASH} preserved as-is`);
+          lines.push(`- ${view.code(f)} ${EMDASH} preserved as-is`);
         }
         lines.push('');
       }
 
       if (this.preserved_files.length > 0) {
         lines.push('## Existing Tests Preserved', '');
-        for (const f of this.preserved_files) lines.push(`- \`${f}\``);
+        for (const f of this.preserved_files) lines.push(`- ${view.code(f)}`);
         lines.push('');
       }
     }
@@ -1617,23 +1650,23 @@ export class MigrationReport {
         const prefix = r.status === 'dry_run' ? '(dry run) ' : '';
         const verb = r.status === 'updated' ? 'refreshed in' : 'copied to';
         lines.push(
-          `- \`${text(r.skill_name)}\` ${EMDASH} ${prefix}${verb} \`.canary/skills/\``,
+          `- ${view.code(r.skill_name)} ${EMDASH} ${prefix}${verb} \`.canary/skills/\``,
         );
       }
       for (const r of skipped) {
         lines.push(
-          `- \`${text(r.skill_name)}\` ${EMDASH} skipped (${text(r.note)})`,
+          `- ${view.code(r.skill_name)} ${EMDASH} skipped (${view.prose(r.note)})`,
         );
       }
-      lines.push(...refusedDeployLines(this.deployed_skills, text));
+      lines.push(...refusedDeployLines(this.deployed_skills, view));
       lines.push('');
     }
 
     lines.push(
-      ...workflowMarkdown(this.installed_workflows, this.dry_run, text),
+      ...workflowMarkdown(this.installed_workflows, this.dry_run, view),
     );
 
-    lines.push(...this.abstentionLines());
+    lines.push(...this.abstentionLines(view));
 
     if (this.manual_followups.length > 0) {
       lines.push('## Manual Follow-ups Required', '');
@@ -1656,7 +1689,7 @@ export class MigrationReport {
         const why =
           this.existing_suites.length > 0
             ? 'the suite this migration would scaffold already exists in ' +
-              `${this.existing_suites.map((s) => `\`${s.dir}/\``).join(', ')}. ` +
+              `${this.existing_suites.map((s) => view.code(`${s.dir}/`)).join(', ')}. ` +
               'Re-run `canary migrate` from inside that package to migrate it.'
             : 'the project already carries everything this migration would ' +
               'produce. If you expected changes, check `--from <overlay>` and ' +

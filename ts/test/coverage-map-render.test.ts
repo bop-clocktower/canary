@@ -117,7 +117,7 @@ describe('renderMarkdown', () => {
       '- Unclassified directories: 1 (0 not ignored; 1 ignored)',
     );
     expect(out).toContain(
-      'Ignored (1): tools/legacy-widget (unclassified; tools/**: Retired widget). Listed by the manifest `ignore`; not counted as unmapped or unclassified.',
+      'Ignored (1): tools/legacy-widget (unclassified; tools/\\*\\*: Retired widget). Listed by the manifest `ignore`; not counted as unmapped or unclassified.',
     );
     expect(out).not.toContain('Unclassified (');
   });
@@ -143,7 +143,7 @@ describe('renderMarkdown', () => {
     expect(out).toContain('| console/admin | mfe | ignored |');
     expect(out).toContain('Unmapped deployables (1): apps/api.');
     expect(out).toContain(
-      'Ignored (1): console/admin (console/**: Demo console). Listed by the manifest `ignore`; not counted as unmapped or unclassified.',
+      'Ignored (1): console/admin (console/\\*\\*: Demo console). Listed by the manifest `ignore`; not counted as unmapped or unclassified.',
     );
     expect(md).toContain(
       'Unclassified (1): tools/legacy-widget (webpack.config.js).',
@@ -198,7 +198,7 @@ describe('renderMarkdown', () => {
       ],
     });
     expect(out).toContain(
-      '- Files listed: 18 (4 tracked files skipped in dependency directories: node_modules 3, vendor 1)',
+      '- Files listed: 18 (4 tracked files skipped in dependency directories: node\\_modules 3, vendor 1)',
     );
   });
 
@@ -215,7 +215,7 @@ describe('renderMarkdown', () => {
       [
         '## Test files in ignored directories (1)',
         '',
-        '- console/admin/app/a.test.js (console/**: Demo console)',
+        '- console/admin/app/a.test.js (console/\\*\\*: Demo console)',
       ].join('\n'),
     );
   });
@@ -237,8 +237,8 @@ describe('renderMarkdown', () => {
       [
         '## Globs that matched nothing (2)',
         '',
-        '- journey checkout paths "apps/web/e2e/checkout/**": matched 0 files',
-        '- ignore "examples/**" (Examples): matched 0 deployable or unclassified directories',
+        '- journey checkout paths "apps/web/e2e/checkout/\\*\\*": matched 0 files',
+        '- ignore "examples/\\*\\*" (Examples): matched 0 deployable or unclassified directories',
       ].join('\n'),
     );
     expect(md).not.toContain('## Globs that matched nothing');

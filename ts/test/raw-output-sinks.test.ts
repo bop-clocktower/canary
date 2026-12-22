@@ -20,10 +20,10 @@
  * values at the call site (`text(x)`, `block(x)`, `md(x)`), run this file,
  * and lower or delete the file's count to what the failure message reports.
  *
- * Blind spots, on purpose: a bare argument (`deps.out(report)`) is not
- * composed, so it is not counted (canary formats most of its own lines in a
- * helper and passes the result), and sinks reached through another name
- * (`sink.out`, `report.err`) are not scanned.
+ * Every receiver is scanned (#2015): `deps.out`, `ctx.deps.out`, `sink.out`,
+ * `probe.err?.(...)`. A bare argument (`deps.out(report)`) is not composed,
+ * so this file does not count it; ./bare-output-sinks.test.ts does, against
+ * a reviewed list of canary-owned identifiers.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -129,11 +129,12 @@ function isSafe(checker: ts.TypeChecker, e: ts.Expression): boolean {
   return safeType(checker, e);
 }
 
+// Any receiver (#2015): `deps.out`, `ctx.deps.out`, `sink.out`, `probe.err?.`.
+// A non-stream `err` (a validator's reporter) holds only literals today, so
+// it passes as one; were it to interpolate, its message would reach a stream.
 const isSink = (n: ts.Node): n is ts.CallExpression =>
   ts.isCallExpression(n) &&
   ts.isPropertyAccessExpression(n.expression) &&
-  ts.isIdentifier(n.expression.expression) &&
-  n.expression.expression.text === 'deps' &&
   /^(out|err)$/.test(n.expression.name.text) &&
   n.arguments.length > 0;
 
@@ -223,12 +224,13 @@ describe('raw output sinks (#1966)', () => {
     expect(extra.map((f) => result.raw[f]!.join('\n'))).toEqual([]);
   });
 
-  it.each(Object.entries(allowed.files))(
-    '%s holds exactly its allowlisted count (%d), so the list only shrinks',
-    (file, count) => {
-      const sites = result.raw[file] ?? [];
-      // More: a new raw sink, listed in the message. Fewer: lower the entry.
-      expect(sites.length, sites.join('\n')).toBe(count);
-    },
-  );
+  // #2015 migrated the last two sites, so the list is empty and stays so: a
+  // new raw sink is wrapped where it is interpolated, never listed here.
+  it('keeps the allowlist empty', () => {
+    expect(allowed.files).toEqual({});
+  });
+
+  it('finds no raw sink anywhere in ts/src', () => {
+    expect(Object.values(result.raw).flat()).toEqual([]);
+  });
 });

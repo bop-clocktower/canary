@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { MARKDOWN_VIEW } from '../src/core/md-code.js';
 
 import { HarnessMigrator } from '../src/core/migrator.js';
 import { SkillRegistry } from '../src/core/skill-registry.js';
@@ -217,7 +218,7 @@ describe('migrate refuses to vendor an undeclared core override (#1972)', () => 
       dryRun: false,
       overlayPath: overlay,
     });
-    expect(report.to_markdown()).toContain(
+    expect(report.to_markdown(MARKDOWN_VIEW)).toContain(
       `\`${CORE}\` \u2014 not deployed: refusing overlay copy`,
     );
   });
@@ -232,8 +233,8 @@ describe('migrate refuses to vendor an undeclared core override (#1972)', () => 
     expect(report.results.map((r) => r.status)).toEqual(['refused']);
     expect(report.in_sync).toBe(false);
     expect(report.exit_code()).toBe(1);
-    expect(report.to_markdown()).not.toContain('In sync');
-    expect(report.to_markdown()).toContain(`overrides: ${CORE}`);
+    expect(report.to_markdown(MARKDOWN_VIEW)).not.toContain('In sync');
+    expect(report.to_markdown(MARKDOWN_VIEW)).toContain(`overrides: ${CORE}`);
   });
 
   it('a declared copy vendors, then runs as local with the notice once the overlay is gone', async () => {

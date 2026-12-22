@@ -91,7 +91,7 @@ describe('renderVerify', () => {
     const lines = md.split('\n');
     const vac = lines.findIndex((l) => l.startsWith('VACUITY RED FLAG'));
     const warn = lines.indexOf(
-      'WARNING: the test mocks the suspect module src/cart/total.ts (x)',
+      'WARNING: the test mocks the suspect module src/cart/total.ts \\(x\\)',
     );
     expect(warn).toBeGreaterThan(vac);
     expect(warn).toBeLessThan(lines.findIndex((l) => l.startsWith('Reason:')));

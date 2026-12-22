@@ -101,6 +101,23 @@ under the project's former name) are documented in the
   `main` or a `workflow_dispatch` keys on its SHA and never cancels. The
   required `harness` check keeps its name. `ts/test/workflow-run-cost.test.ts`
   now fails if any PR workflow can cancel a push run.
+
+- **Reports neutralise repository text where they render it, phase 3 (#2015,
+  #1966).** The `migrate` and `migrate --check` reports, the `coverage-map`
+  report and the judomaster brief and verdict are Markdown, and each relied on
+  `block()` at the CLI, which only showed hidden bytes: a link or `@mention` in
+  a path stayed live, a newline in a name still started a line, and a backtick
+  in a skill name closed its code span. Each field is now a code span (a fence
+  longer than any backtick run inside) or Markdown-escaped prose, and excerpts
+  and runner tails are fenced the same way. `migrate` prints the framework and
+  shape as code spans, and `coverage-map` escapes `*`, `_` and the like in
+  globs and paths. The `adoption`, `history gaps`, `ci-ready`, `briefing` and
+  `gen-data` text and a `vacuity-check --baseline` FIXED line (a stored anchor
+  holding a newline) print each field on one line, and `ci-ready --json` is
+  ASCII-escaped like every other `--json`. The raw-sink lint guard now scans
+  composed output on any receiver (`sink.out`, `probe.err`), its allowlist is
+  empty and must stay so, and a new guard flags a bare identifier handed to a
+  sink unless a reviewed list names it as canary-owned.
 - **Overlay skill conflicts are found by the name the loader uses (#1973).**
   `overlay list --conflicts` and doctor's `engine:overlay-conflicts` keyed on
   the skill's directory, while the loader keys on `name:`, so two overlays

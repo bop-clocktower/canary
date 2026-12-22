@@ -14,7 +14,7 @@
  */
 
 import { md } from '../../core/hardening/index.js';
-import { codeSpan } from '../md-code.js';
+import { mdCode } from '../../core/md-code.js';
 import type { Dossier } from './assemble.js';
 import { SECTION_TITLES, type Section, type SourceRef } from './types.js';
 
@@ -62,7 +62,7 @@ function eyesBlock(d: Dossier): string[] {
 function sourceLine(ref: SourceRef): string {
   const state =
     ref.sha256 === null ? 'not read' : `sha256 ${ref.sha256.slice(0, 12)}`;
-  return `${codeSpan(ref.path)} (${state})`;
+  return `${mdCode(ref.path)} (${state})`;
 }
 
 function sectionBlock(s: Section): string[] {
