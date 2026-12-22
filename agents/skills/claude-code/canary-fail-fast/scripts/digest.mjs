@@ -6,12 +6,18 @@
 // without opening the HTML report.
 
 import { FAILURE_CATEGORIES, categorizeFailure } from './failures.mjs';
+import { plain } from '../../../lib/hardening/output.mjs';
+import { annotation } from '../../../lib/hardening/workflow-command.mjs';
 
 // Output glyphs kept as \u escapes so the source stays ASCII while the emitted
 // text is byte-identical to the Python original.
 const CHECK = '\u2705'; // white heavy check mark
 const CROSS = '\u274c'; // cross mark
 const DASH = '\u2014'; // em dash
+
+// A title is a whole `suite > spec > test` path, so it keeps the annotation
+// budget rather than the skills' 200-code-point default (#1965).
+const TITLE_MAX = 4000;
 
 /**
  * @typedef {{text: string, annotations: string[], exitCode: number}} Digest
@@ -21,7 +27,7 @@ function firstLine(error, limit = 160) {
   if (!error) return '(no error message)';
   for (const raw of error.split(/\r\n|\r|\n/)) {
     const line = raw.trim();
-    if (line) return line.slice(0, limit);
+    if (line) return plain(line.slice(0, limit));
   }
   return '(no error message)';
 }
@@ -58,17 +64,25 @@ function triageText(failures) {
     if (!bucket || !bucket.length) continue;
     lines.push(`  ${cat} (${bucket.length}):`);
     for (const f of bucket) {
-      lines.push(`    - ${f.title} ${DASH} ${firstLine(f.error)}`);
+      lines.push(
+        `    - ${plain(f.title, TITLE_MAX)} ${DASH} ${firstLine(f.error)}`,
+      );
     }
   }
   return lines.join('\n');
 }
 
-/** One GitHub `::error` annotation, with file and line when known. */
+/**
+ * One GitHub `::error` annotation, with file and line when known. Built by the
+ * shared `annotation`, so a newline in a title or file cannot start a second,
+ * forged command (#1965).
+ */
 function annotationFor(f) {
   const cat = categorizeFailure(f.error);
-  let loc = '';
-  if (f.file) loc += `file=${f.file},`;
-  if (f.line !== null && f.line !== undefined) loc += `line=${f.line},`;
-  return `::error ${loc}title=Test failure::${f.title} ${DASH} ${cat}: ${firstLine(f.error)}`;
+  const props = { file: f.file, line: f.line, title: 'Test failure' };
+  return annotation(
+    'error',
+    props,
+    `${f.title} ${DASH} ${cat}: ${firstLine(f.error)}`,
+  );
 }
