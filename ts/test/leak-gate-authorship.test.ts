@@ -49,6 +49,8 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { leakGateFiles } from './leak-gate-testkit.js';
+
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCRIPT = join(REPO_ROOT, 'scripts', 'check_removed_symbols.mjs');
 
@@ -160,19 +162,11 @@ function fixtureHistory(idents: string[]): Fixture {
  * location, so the copy scans the fixture with the root NOT overridden. That is
  * the production branch, at fixture cost.
  *
- * Only the gate and the modules it imports are copied: since #1957 that
- * includes ADR 0051's `plain` and `visible`. If the gate gains another import,
- * the copy fails with ERR_MODULE_NOT_FOUND. That is a loud red, never a silent
- * green.
+ * Only the gate and the modules it imports are copied. The list is the
+ * computed import closure (#2046), so a new import the gate gains is copied
+ * too rather than failing here with ERR_MODULE_NOT_FOUND.
  */
-const GATE_FILES = [
-  'scripts/check_removed_symbols.mjs',
-  'scripts/lib/authorship-scan.mjs',
-  'scripts/lib/workflow-command.mjs',
-  'scripts/lib/is-main.mjs',
-  'agents/skills/lib/hardening/text.mjs',
-  'agents/skills/lib/hardening/visible.mjs',
-];
+const GATE_FILES = leakGateFiles();
 
 function installedGate(f: Fixture): string {
   for (const rel of GATE_FILES) {

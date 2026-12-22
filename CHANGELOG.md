@@ -92,6 +92,12 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **The canary-setup-harness skill lists every file the leak gate needs
+  (#2046).** It told an adopter to copy only
+  `scripts/check_removed_symbols.mjs`, but the script imports three modules, so
+  a copy made that way failed on its first run with `ERR_MODULE_NOT_FOUND`. The
+  skill now gives one copy command for all four files, and a test fails CI when
+  that list stops matching the script's real import closure.
 - **`canary doctor`'s `engine:overlay-conflicts` check skips when it compared
   nothing (#2047).** With no overlay registered, or overlays that ship no
   skills, it reported `pass` with `no overlay skill conflicts` after comparing
