@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+
+import type { GradedCell, Grading } from '../src/coverage-map/grading/types.js';
+import { windows } from '../src/coverage-map/inputs/waivers.js';
+import {
+  cellText,
+  gradingLines,
+  headlineLines,
+} from '../src/coverage-map/report/grid.js';
+
+const cell = (over: Partial<GradedCell>): GradedCell => ({
+  state: 'gap',
+  static: 'none',
+  tests: 0,
+  fresh: 0,
+  failing: 0,
+  blocked: 0,
+  ...over,
+});
+
+describe('cellText', () => {
+  it.each([
+    [cell({}), 'gap'],
+    [cell({ state: 'na' }), 'na'],
+    [cell({ state: 'excluded' }), 'excluded'],
+    [
+      cell({ state: 'covered', static: 'files', tests: 1, fresh: 1 }),
+      'covered (1 fresh) · files (1)',
+    ],
+    [
+      cell({
+        state: 'covered',
+        marker: 'failure',
+        static: 'wired',
+        tests: 2,
+        fresh: 1,
+        failing: 1,
+      }),
+      'covered + failure (1 fresh, 1 failing) · wired (2)',
+    ],
+    [
+      cell({
+        state: 'stale',
+        static: 'files',
+        tests: 1,
+        lastRun: '2026-12-01',
+      }),
+      'stale (last run 2026-12-01) · files (1)',
+    ],
+    [
+      cell({ state: 'skipped', static: 'files', tests: 1 }),
+      'skipped (every result skipped) · files (1)',
+    ],
+    [
+      cell({
+        state: 'waived',
+        waiver: {
+          reason: 'r',
+          issue: 'https://github.com/acme/app/issues/123',
+        },
+      }),
+      'waived (https://github.com/acme/app/issues/123)',
+    ],
+    [
+      cell({ state: 'unknown', source: 'no catalog adapter' }),
+      'unknown (no catalog adapter)',
+    ],
+    [
+      cell({
+        state: 'unknown',
+        source: 'CI not read: .gitlab-ci.yml',
+        static: 'unknown',
+        tests: 1,
+      }),
+      'unknown (CI not read: .gitlab-ci.yml) · unknown (1)',
+    ],
+  ])('%j reads %s', (c, text) => {
+    expect(cellText(c)).toBe(text);
+  });
+});
+
+describe('headlineLines (criterion 2, T3)', () => {
+  it('prints both numbers', () => {
+    expect(
+      headlineLines({
+        coveredEveryDepth: 0,
+        coveredEveryAutomatedDepth: 1,
+        journeys: 2,
+        abstained: false,
+      }),
+    ).toEqual([
+      '**0 of 2 journeys covered at every depth** (1 of 2 at every automated depth, manual left out)',
+    ]);
+  });
+
+  it('abstains over zero journeys instead of printing 0 of 0', () => {
+    const lines = headlineLines({
+      coveredEveryDepth: null,
+      coveredEveryAutomatedDepth: null,
+      journeys: 0,
+      abstained: true,
+    });
+    expect(lines).toEqual([
+      '**Headline: abstained** (0 journeys to grade; this is not a pass). Declare journeys in .canary/coverage.json, or report `features` from the suite (ADR 0052).',
+    ]);
+    expect(lines.join('')).not.toContain('0 of 0');
+  });
+});
+
+describe('gradingLines (T2: every count says what it counted)', () => {
+  const g: Grading = {
+    now: '2026-12-22T00:00:00.000Z',
+    windows: windows({ manual: 30 }),
+    cellsGraded: 12,
+    rowsOnPlacedFiles: 2,
+    results: {
+      rows: 3,
+      fromRuns: 1,
+      defaultHistory: 'absent',
+      sources: [
+        {
+          path: '/ci/vitest.json',
+          kind: 'report',
+          named: true,
+          rows: 2,
+          unjoinable: 1,
+          error: null,
+        },
+        {
+          path: '/ci/junit.xml',
+          kind: 'report',
+          named: true,
+          rows: 0,
+          unjoinable: 0,
+          error: 'not found',
+        },
+      ],
+    },
+    ci: {
+      workflows: 2,
+      jobs: 2,
+      offTrigger: 1,
+      unreadable: [{ file: '.gitlab-ci.yml', reason: 'another CI system' }],
+      wiredFiles: 3,
+    },
+    unusedWaivers: [],
+  };
+
+  it('prints cells graded, rows, sources, CI, the window and unused waivers', () => {
+    expect(gradingLines(g)).toEqual([
+      '- Cells graded: 12 (live journeys x applicable depths; na and excluded cells not counted)',
+      '- Result rows read: 3 (1 from --runs; 2 from 2 source(s)); on placed test files: 2; unjoinable paths: 1',
+      '- Result sources: 1 read, 1 unreadable: /ci/junit.xml (not found); default history store (test-results/reports/history-v2.jsonl): absent (optional)',
+      '- CI (GitHub Actions): 2 workflow file(s); 2 job(s) on pull_request, push or schedule; 1 job(s) on other triggers, not counted; 1 unreadable (.gitlab-ci.yml); wired test files: 3',
+      '- Window (days): unit 14, api 14, ui_e2e 14, manual 30, perf 14, a11y 14; measured back from 2026-12-22T00:00:00.000Z',
+      '- Waivers on covered cells (remove them): 0',
+    ]);
+  });
+});
