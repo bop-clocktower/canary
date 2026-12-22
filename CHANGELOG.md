@@ -109,6 +109,17 @@ under the project's former name) are documented in the
   writes the reports it was asked for before it abstains. A CI step that runs
   either skill over a fully skipped suite now fails instead of passing.
 
+- **`canary recommend` routes fuzz and smoke prompts instead of defaulting to
+  Playwright (#2058).** "fuzz the parser" now routes to the `property` test
+  type, where the language picks fast-check or Hypothesis. The registry has no
+  fuzz framework, so the confidence is lower and `reasoning` says so. A smoke
+  test is routed by what it tests: an HTTP service, endpoint or backend goes to
+  `api`, and a page, UI or browser stays `e2e_ui`. A bare "smoke test" stays
+  `e2e_ui` at confidence 0.4, and its `reasoning` asks for the subject.
+  `write pytest tests` with no HTTP or API words is now `unit`, not `api`. And
+  "graph node" no longer reads as JavaScript: `node` names the language only as
+  node.js, nodejs, node:test, or before a word such as "test" or "script".
+
 - **MCP tool results show hidden characters in repository text as code points
   (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
   ESC/ANSI sequences, C0/C1 controls, bidi or zero-width characters, or Unicode
