@@ -58,23 +58,30 @@ function entries(dir: string, dirs: boolean): string[] {
   }
 }
 
+/**
+ * A template that failed to load. `id` is the one its path implies
+ * (`<ns>:<name>`), so a caller can ask "is this one extended?" without
+ * parsing `error`, which names the source file for people.
+ */
+export interface TemplateError {
+  id: string;
+  error: string;
+}
+
 export function loadTemplates(root: string): {
   templates: Template[];
-  errors: string[];
+  errors: TemplateError[];
 } {
   const base = join(root, TEMPLATES_DIR);
   const templates: Template[] = [];
-  const errors: string[] = [];
+  const errors: TemplateError[] = [];
   for (const ns of entries(base, true)) {
     for (const file of entries(join(base, ns), false)) {
       const source = `${TEMPLATES_DIR}/${ns}/${file}`;
+      const id = `${ns}:${file.slice(0, -'.json'.length)}`;
       const raw = parseJsonOrNull(readTextOrNull(join(base, ns, file)));
-      const t = parseTemplate(
-        raw,
-        `${ns}:${file.slice(0, -'.json'.length)}`,
-        source,
-      );
-      if (typeof t === 'string') errors.push(t);
+      const t = parseTemplate(raw, id, source);
+      if (typeof t === 'string') errors.push({ id, error: t });
       else templates.push(t);
     }
   }

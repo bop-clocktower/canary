@@ -16,7 +16,11 @@ import { buildMap, type CoverageMap } from './map.js';
 import { loadManifest } from './manifest.js';
 import { loadMarkers } from './markers.js';
 import { readRuns, suiteFeatures } from './runs.js';
-import { TEMPLATES_DIR, loadTemplates, resolveExtends } from './templates.js';
+import {
+  loadTemplates,
+  resolveExtends,
+  type TemplateError,
+} from './templates.js';
 import { listTreeFiles, type GitRunner } from './tree.js';
 
 export interface BuildOptions {
@@ -34,21 +38,18 @@ export type BuildResult =
 /**
  * An invalid template fails the report only when the manifest extends it.
  * One nothing extends cannot change any journey, so it is a warning (it is
- * also dropped from suggestions). `loadTemplates` prefixes each error with
- * the template's source path, which is fixed by its id.
+ * also dropped from suggestions). Matched on the error's template id.
  */
 function splitTemplateErrors(
-  errors: readonly string[],
+  errors: readonly TemplateError[],
   extended: readonly string[],
 ): { fatal: string[]; warnings: string[] } {
-  const sources = extended.map(
-    (id) => `${TEMPLATES_DIR}/${id.replace(':', '/')}.json: `,
-  );
+  const ids = new Set(extended);
   const fatal: string[] = [];
   const warnings: string[] = [];
-  for (const e of errors) {
-    if (sources.some((s) => e.startsWith(s))) fatal.push(e);
-    else warnings.push(`${e} (not extended, so skipped)`);
+  for (const { id, error } of errors) {
+    if (ids.has(id)) fatal.push(error);
+    else warnings.push(`${error} (not extended, so skipped)`);
   }
   return { fatal, warnings };
 }

@@ -69,8 +69,16 @@ describe('journey templates (wildcat D12)', () => {
       },
     });
     expect(loadTemplates(r).errors).toEqual([
-      '.canary/coverage-templates/acme/empty.json: "journeys" must be a non-empty array of { "id", "name", "ui" }',
-      '.canary/coverage-templates/acme/member-app.json: "id" must be "acme:member-app" (its namespace directory and file name)',
+      {
+        id: 'acme:empty',
+        error:
+          '.canary/coverage-templates/acme/empty.json: "journeys" must be a non-empty array of { "id", "name", "ui" }',
+      },
+      {
+        id: 'acme:member-app',
+        error:
+          '.canary/coverage-templates/acme/member-app.json: "id" must be "acme:member-app" (its namespace directory and file name)',
+      },
     ]);
   });
 
@@ -84,7 +92,11 @@ describe('journey templates (wildcat D12)', () => {
     const { templates, errors } = loadTemplates(r);
     expect(templates).toEqual([]);
     expect(errors).toEqual([
-      '.canary/coverage-templates/acme/admin-console.json: template "acme:admin-console": match.paths: unsupported glob "console/*.{ts,tsx}" (brace expansion {a,b} is not supported)',
+      {
+        id: 'acme:admin-console',
+        error:
+          '.canary/coverage-templates/acme/admin-console.json: template "acme:admin-console": match.paths: unsupported glob "console/*.{ts,tsx}" (brace expansion {a,b} is not supported)',
+      },
     ]);
   });
 
