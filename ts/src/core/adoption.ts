@@ -349,7 +349,7 @@ function overlayPiece(input: AdoptionInput): AdoptionPiece {
         id: 'overlay',
         label: 'Overlay resolved',
         status: 'present',
-        detail: `\`${input.overlayPath}\``,
+        detail: mdCode(input.overlayPath),
       }
     : {
         id: 'overlay',
@@ -494,7 +494,7 @@ function workflowsPiece(input: AdoptionInput): AdoptionPiece {
     label,
     status: 'missing',
     detail: absent
-      .map((w) => `\`${w.workflow}\` (${w.status}) ${EMDASH} ${w.detail}`)
+      .map((w) => `${mdCode(w.workflow)} (${w.status}) ${EMDASH} ${w.detail}`)
       .join('; '),
     remedy: 'run `canary migrate --apply` to install the declared workflow(s)',
   };
