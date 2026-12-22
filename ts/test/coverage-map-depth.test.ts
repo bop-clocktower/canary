@@ -116,6 +116,39 @@ describe('Playwright page fixture vs pagination (S2)', () => {
   });
 });
 
+describe('Playwright page fixture forms (N3)', () => {
+  const pw = "import { test } from '@playwright/test';\n";
+  it.each([
+    [
+      'fixture with a second testInfo parameter',
+      `${pw}test('a', async ({ page }, testInfo) => {\n  testInfo.annotations.push({ type: 'x' });\n  await expect(page).toHaveTitle('ACME');\n});`,
+      'ui_e2e',
+    ],
+    [
+      'typed fixture destructure',
+      `${pw}test('a', async ({ page }: { page: Page }) => {\n  await expect(page).toHaveTitle('ACME');\n});`,
+      'ui_e2e',
+    ],
+    [
+      'function-expression callback',
+      `${pw}test('a', async function ({ page }) {\n  await expect(page).toHaveTitle('ACME');\n});`,
+      'ui_e2e',
+    ],
+    [
+      'page passed only to a page object',
+      `${pw}test('a', async ({ page }, testInfo) => {\n  const p = new LoginPage(page);\n  await p.open(testInfo.title);\n});`,
+      'ui_e2e',
+    ],
+    [
+      'API test whose local variable is named page',
+      `${pw}test('a', async ({ request }) => {\n  const page = await request.get('/members?page=2');\n  expect((await page.json()).items).toHaveLength(10);\n});`,
+      'api',
+    ],
+  ] as const)('%s', (_name, text, depth) => {
+    expect(runnerDepths('e2e/x.spec.ts', text).depths).toEqual([depth]);
+  });
+});
+
 describe('isTestEvidence', () => {
   it.each([
     ['a/b.test.ts', true],

@@ -20,13 +20,23 @@ does not exist, or there are no journeys and no deployables to map: nothing was
 mapped, and that is not a pass. An exempt `package` and an ignored deployable do
 not count, so a repository whose only marker is a root `package.json` abstains.
 The abstention prints `Abstained — verified zero items; this is not a pass.`,
-then why and the first fix step. With `--json` it goes to stderr and stdout
-stays empty; a printed payload carries `checked` (journeys plus deployables to
-map) and `abstained: false`.
+then why and the first fix step. With `--json`, stdout still holds valid JSON:
+`{ "schema", "static", "checked": 0, "abstained": true, "reason", "firstStep",
+"denominator" }`, with the same denominator fields as a mapped payload (all zero
+when the root does not exist), and the notice goes to stderr. `abstained` is
+true exactly when the exit code is 3; a mapped payload carries `checked`
+(journeys plus deployables to map) and `abstained: false`.
 
 Paths: an absolute path is used as-is. A relative `--root` and `--runs` resolve
 against the working directory; a relative `--config` and a manifest's
 `journeys.from` resolve against `--root`.
+
+The header's `Runs read: N; results read: M` line (and `runsRead` /
+`resultsRead` in the JSON denominator) counts the `--runs` files read and the
+results they carried, so a run that named nothing reads apart from no `--runs`
+at all. A run with `results: []` is also a stderr warning. A result path is
+normalised (`a/../b` and `./` collapse); one that escapes the root (`../x`) is
+listed as not in the tree, with a stderr warning saying why.
 
 ## What it reads
 

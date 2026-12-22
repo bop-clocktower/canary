@@ -80,6 +80,56 @@ describe('buildFromRoot on the monorepo fixture', () => {
     );
   });
 
+  it('joins a/../b result paths to the tree and warns on one that escapes the root (N11)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cm-build-'));
+    try {
+      const run = join(dir, 'r.json');
+      writeFileSync(
+        run,
+        JSON.stringify({
+          contract: 'canary.run/1',
+          run: { level: 'e2e' },
+          results: [
+            {
+              title: 'in',
+              file: 'apps/api/../web/./e2e/login.spec.ts',
+              features: ['member-login'],
+            },
+            { title: 'out', file: '../acme-other/x.spec.ts' },
+          ],
+        }),
+      );
+      const r = buildFromRoot(FIXTURE, { runs: [run] });
+      if (r.map === null) throw new Error(r.errors.join('\n'));
+      expect(r.warnings).toEqual([
+        `${run}: 1 result file(s) escape the root (results[1] ../acme-other/x.spec.ts); reported as not in the tree`,
+      ]);
+      expect(r.map.unplaced.filter((u) => u.reason === 'not-in-tree')).toEqual([
+        {
+          file: '../acme-other/x.spec.ts',
+          title: 'out',
+          reason: 'not-in-tree',
+        },
+      ]);
+      expect(
+        r.map.placements.find((p) => p.file === 'apps/web/e2e/login.spec.ts')
+          ?.journeys,
+      ).toEqual(['member-login']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('returns the runs and results it read (N10)', () => {
+    const r = buildFromRoot(FIXTURE, { runs: ['runs/web-e2e.run.json'] });
+    expect(r.map === null ? null : r.runs).toEqual({ runs: 1, results: 2 });
+    const none = buildFromRoot(FIXTURE);
+    expect(none.map === null ? null : none.runs).toEqual({
+      runs: 0,
+      results: 0,
+    });
+  });
+
   it('returns every validation error instead of a map', () => {
     expect(buildFromRoot(FIXTURE, { runs: ['nope.json'] })).toEqual({
       map: null,

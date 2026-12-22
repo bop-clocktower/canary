@@ -18,9 +18,15 @@ const FIXTURE = join(
 const r = buildFromRoot(FIXTURE, { runs: ['runs/web-e2e.run.json'] });
 if (r.map === null) throw new Error(r.errors.join('\n'));
 const map = r.map;
+const runs = r.runs;
 
 describe('renderMarkdown', () => {
-  const md = renderMarkdown(map);
+  const md = renderMarkdown(map, runs);
+
+  it('prints the runs and results read, zero when no --runs was given (N10)', () => {
+    expect(md).toContain('- Runs read: 1; results read: 2');
+    expect(renderMarkdown(map)).toContain('- Runs read: 0; results read: 0');
+  });
 
   it('prints every denominator up front', () => {
     expect(md).toContain(
@@ -231,7 +237,17 @@ describe('renderMarkdown', () => {
 });
 
 describe('toJson', () => {
-  const json = toJson(map) as Record<string, unknown>;
+  const json = toJson(map, runs) as Record<string, unknown>;
+
+  it('derives abstained from the outcome: false for a mapped payload, true exactly on a zero denominator (N4)', () => {
+    expect(json.abstained).toBe(false);
+    const empty = toJson({ ...map, journeys: [], deployables: [] }) as {
+      checked: number;
+      abstained: boolean;
+    };
+    expect(empty.checked).toBe(0);
+    expect(empty.abstained).toBe(true);
+  });
 
   it('carries the preview schema id and the denominators', () => {
     expect(json.schema).toBe(PREVIEW_SCHEMA);
@@ -259,6 +275,8 @@ describe('toJson', () => {
       unrecognisedLevels: 0,
       manifestGlobs: 0,
       unmatchedGlobs: 0,
+      runsRead: 1,
+      resultsRead: 2,
     });
     expect(json.skippedTracked).toEqual([]);
     expect(json.ignoredTests).toEqual([]);

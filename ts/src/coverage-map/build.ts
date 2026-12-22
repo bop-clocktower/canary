@@ -31,8 +31,14 @@ export interface BuildOptions {
   git?: GitRunner;
 }
 
+/** Run files read and the results they carried (the `--runs` denominator). */
+export interface RunCounts {
+  runs: number;
+  results: number;
+}
+
 export type BuildResult =
-  | { map: CoverageMap; errors: []; warnings: string[] }
+  | { map: CoverageMap; errors: []; warnings: string[]; runs: RunCounts }
   | { map: null; errors: string[] };
 
 /**
@@ -108,5 +114,10 @@ export function buildFromRoot(
     read,
     ignore: manifest.manifest?.ignore ?? [],
   });
-  return { map, errors: [], warnings: templateErrors.warnings };
+  return {
+    map,
+    errors: [],
+    warnings: [...templateErrors.warnings, ...runs.warnings],
+    runs: { runs: runs.runs, results: runs.results.length },
+  };
 }
