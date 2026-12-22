@@ -51,12 +51,21 @@ const PAGE_TYPED = /(?<![.\w$])page\s*\??\s*:\s*Page\b/;
 /** A Playwright Page method called on `page` (`page.goto(`, `page.getByRole(`). */
 const PAGE_METHOD =
   /(?<![.\w$])page\s*\.\s*(?:goto|click|dblclick|tap|fill|type|press|check|uncheck|hover|focus|selectOption|setInputFiles|locator|frameLocator|getBy\w+|waitFor\w*|reload|goBack|goForward|setContent|setViewportSize|screenshot|evaluate|title|url|route|\$\$?)\s*\(|(?<![.\w$])page\s*\.\s*(?:keyboard|mouse)\s*\./;
+/**
+ * What precedes a test or hook callback's parameter list: `test('t', async `,
+ * `test.beforeEach(async `, `it.only('t', `. Parentheses inside the title
+ * are balanced one level deep.
+ */
+const CALLBACK_BEFORE =
+  /\b(?:test|it|beforeEach|afterEach|beforeAll|afterAll)(?:\.\w+)*\s*\((?:(?:[^()]|\([^()]*\))*,\s*)?(?:async\s+)?$/;
+/** A Playwright fixture definition binds `use` beside the page. */
+const USE_PARAM = /(?<![.\w$])use\b/;
 
 /**
- * The Playwright `page` fixture: `page` destructured in braces in a
- * test/hook/helper's parameters, in any position, typed or not (`async ({
- * page }, testInfo) =>`, `({ page }: { page: Page })`, `async function ({
- * page })`), or a parameter typed `page: Page`. How the body uses those
+ * The Playwright `page` fixture: `page` destructured in braces in a test
+ * or hook callback (or a fixture with `use`), in any position, typed or not
+ * (`async ({ page }, testInfo) =>`, `({ page }: { page: Page })`, `async
+ * function ({ page })`), or a parameter typed `page: Page`. How the body uses those
  * does not matter, so a test that only hands `page` to a page object
  * counts. A plain positional `page` (`signIn(page)`) counts only when the
  * file calls a Page method on it, so a pagination helper (`async (page:
@@ -66,20 +75,32 @@ const PAGE_METHOD =
 function usesPage(text: string): boolean {
   const callsPage = PAGE_METHOD.test(text);
   for (const m of text.matchAll(PARAM_LISTS)) {
-    if (bindsPage(m[1] ?? m[2] ?? m[3] ?? '', callsPage)) return true;
+    const at = m.index ?? 0;
+    const before = text.slice(Math.max(0, at - 200), at);
+    const ctx = { callsPage, callback: CALLBACK_BEFORE.test(before) };
+    if (bindsPage(paramsOf(m), ctx)) return true;
   }
   return false;
 }
 
+/** The parameter list a `PARAM_LISTS` match captured. */
+const paramsOf = (m: RegExpMatchArray): string => m[1] ?? m[2] ?? m[3] ?? '';
+
 /**
- * One parameter list binds a Playwright page: destructured (`{ page }`),
- * typed (`p: Page`), or positional when the file calls a Page method.
+ * One parameter list binds a Playwright page: destructured (`{ page }`) in
+ * a test or hook callback, a fixture with `use`, or a file that calls a
+ * Page method (#1988: a helper's `{ page = 1 }` option is not a page);
+ * typed (`p: Page`); or positional when the file calls a Page method.
  */
-function bindsPage(params: string, callsPage: boolean): boolean {
-  const braced = params.match(BRACES) ?? [];
-  if (braced.some((b) => PAGE_BINDING.test(b))) return true;
+function bindsPage(
+  params: string,
+  ctx: { callsPage: boolean; callback: boolean },
+): boolean {
+  const braced = (params.match(BRACES) ?? []).some((b) => PAGE_BINDING.test(b));
+  const owner = ctx.callback || ctx.callsPage || USE_PARAM.test(params);
+  if (braced && owner) return true;
   if (PAGE_TYPED.test(params)) return true;
-  return callsPage && PAGE_BINDING.test(params.replace(BRACES, ''));
+  return ctx.callsPage && PAGE_BINDING.test(params.replace(BRACES, ''));
 }
 const imports = (pkg: string): RegExp =>
   new RegExp(`(from\\s+|require\\(\\s*)['"]${pkg}['"]`);

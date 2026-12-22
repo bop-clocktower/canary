@@ -136,6 +136,26 @@ describe('Playwright page fixture vs pagination (S2)', () => {
       `${pw}test('x', async ({\n  page = undefined,\n  request,\n}) => {\n  await request.get('/m');\n});`,
       'ui_e2e',
     ],
+    [
+      'helper destructuring a page option (#1988)',
+      `${pw}async function list(request, { page = 1 } = {}) {\n  return request.get('/items', { params: { page } });\n}\ntest('x', async ({ request }) => {\n  await list(request, { page: 2 });\n});`,
+      'api',
+    ],
+    [
+      'arrow helper destructuring a page option (#1988)',
+      `${pw}const list = async (request, { page = 1 }) => request.get('/i');\ntest('x', async ({ request }) => {\n  await list(request);\n});`,
+      'api',
+    ],
+    [
+      'fixture definition binding page beside use (#1988)',
+      `${pw}export const test = base.extend({\n  acmePage: async ({ page }, use) => {\n    await use(new AcmePage(page));\n  },\n});`,
+      'ui_e2e',
+    ],
+    [
+      'untyped helper destructuring page in a file that drives the page',
+      `${pw}export async function signIn({ page }) {\n  await page.goto('/');\n}`,
+      'ui_e2e',
+    ],
   ] as const)('%s', (_name, text, depth) => {
     expect(runnerDepths('a/x.spec.ts', text).depths).toEqual([depth]);
   });
