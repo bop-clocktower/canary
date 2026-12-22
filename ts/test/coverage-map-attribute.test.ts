@@ -138,6 +138,26 @@ describe('placeFile (criterion 4)', () => {
     });
   });
 
+  it('credits overlapping journey paths to both, and marks the overlap (S1, option A)', () => {
+    const c = ctx([
+      j('login', { paths: ['apps/web/**'] }),
+      j('profile', { paths: ['apps/web/e2e/**'] }),
+    ]);
+    expect(placeFile('apps/web/e2e/a.spec.ts', UNIT, c)).toEqual({
+      file: 'apps/web/e2e/a.spec.ts',
+      journeys: ['login', 'profile'],
+      depths: ['unit'],
+      tags: [],
+      overlappingPaths: true,
+    });
+    expect(placeFile('apps/web/a.spec.ts', UNIT, c)).toEqual({
+      file: 'apps/web/a.spec.ts',
+      journeys: ['login'],
+      depths: ['unit'],
+      tags: [],
+    });
+  });
+
   it('is unplaced (ambiguous-deployable) when two journeys list its deployable', () => {
     const c = ctx([
       j('lookup', { deployables: ['console/admin'] }),

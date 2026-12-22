@@ -21,6 +21,7 @@ export interface Denominator {
   finderFailures: number;
   testFiles: number;
   unplaced: number;
+  overlappingPaths: number;
 }
 
 const live = (m: CoverageMap): JourneyRow[] =>
@@ -42,6 +43,7 @@ export function denominator(m: CoverageMap): Denominator {
     finderFailures: m.finderFailures.length,
     testFiles: m.testFiles,
     unplaced: m.unplaced.length,
+    overlappingPaths: m.overlaps.length,
   };
 }
 
@@ -75,6 +77,7 @@ export function toJson(m: CoverageMap): Record<string, unknown> {
     endpoints: m.endpoints,
     finderFailures: m.finderFailures,
     unplaced: m.unplaced,
+    overlaps: m.overlaps,
     suggestions: m.suggestions,
   };
 }
@@ -136,7 +139,7 @@ function journeysSection(m: CoverageMap): string {
   if (rows.length === 0) {
     return '## Journeys\n\nNo journey is declared or named by a test. Declare journeys in .canary/coverage.json, or report `features` from the suite (ADR 0052).';
   }
-  return [
+  const lines = [
     '## Journeys',
     '',
     `| Journey | ${DEPTHS.join(' | ')} |`,
@@ -145,7 +148,17 @@ function journeysSection(m: CoverageMap): string {
       (j) =>
         `| ${journeyLabel(j)} | ${DEPTHS.map((d) => cellText(j.cells[d])).join(' | ')} |`,
     ),
-  ].join('\n');
+  ];
+  if (m.overlaps.length > 0) {
+    const list = m.overlaps
+      .map((o) => `${o.file} (${o.journeys.join(', ')})`)
+      .join('; ');
+    lines.push(
+      '',
+      `Overlapping paths (${m.overlaps.length}): ${list}. The paths of more than one journey match these files, so each counts for every one of them.`,
+    );
+  }
+  return lines.join('\n');
 }
 
 function excludedSection(m: CoverageMap): string {

@@ -84,6 +84,8 @@ export interface Placement {
   journeys: string[];
   depths: Depth[];
   tags: string[];
+  /** Set when more than one journey's `paths` matched (each is credited). */
+  overlappingPaths?: true;
 }
 
 export type UnplacedReason =

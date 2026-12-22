@@ -36,6 +36,12 @@ export interface DeployableRow extends Deployable {
   exempt: boolean;
 }
 
+/** A test file more than one journey's `paths` match; it counts for each. */
+export interface PathOverlap {
+  file: string;
+  journeys: string[];
+}
+
 export interface CoverageMap {
   gitignore: boolean;
   files: number;
@@ -47,6 +53,7 @@ export interface CoverageMap {
   finderFailures: FinderFailure[];
   placements: Placement[];
   unplaced: Unplaced[];
+  overlaps: PathOverlap[];
   suggestions: Suggestion[];
 }
 
@@ -99,6 +106,9 @@ export function buildMap(inp: MapInputs): CoverageMap {
     finderFailures: found.failures,
     placements,
     unplaced,
+    overlaps: placements
+      .filter((p) => p.overlappingPaths === true)
+      .map((p) => ({ file: p.file, journeys: p.journeys })),
     suggestions: suggestTemplates(deployables, inp.templates, inp.extended),
   };
 }

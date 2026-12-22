@@ -1,7 +1,9 @@
 /**
  * Attribution (wildcat D7): a test file's journeys come from the suite
  * (`features` on its results), then journey `paths`, then the one journey
- * listing the deployable it sits in. Nothing vanishes: a file with no
+ * listing the deployable it sits in. Overlapping journey `paths` credit
+ * the file to every matching journey and mark the placement, so the report
+ * can show the overlap (S1, option A). Nothing vanishes: a file with no
  * journey, no depth or a suite level no alias knows is `unplaced`, with
  * the reason. Two journeys sharing
  * a deployable make a file `ambiguous-deployable`, never coverage for both.
@@ -25,7 +27,8 @@ export interface PlaceContext {
   results: ReadonlyMap<string, readonly RunResult[]>;
 }
 
-type JourneyPick = { journeys: string[] } | { reason: UnplacedReason };
+type JourneyPick =
+  { journeys: string[]; overlap?: true } | { reason: UnplacedReason };
 
 export function placeFile(
   file: string,
@@ -40,7 +43,14 @@ export function placeFile(
     return { file, reason: 'unknown-level', level: unknown.join(', ') };
   const depths = suiteDepths(results) ?? evidence.depths;
   if (depths.length === 0) return { file, reason: 'no-depth' };
-  return { file, journeys: pick.journeys, depths, tags: evidence.tags };
+  const placed: Placement = {
+    file,
+    journeys: pick.journeys,
+    depths,
+    tags: evidence.tags,
+  };
+  if (pick.overlap) placed.overlappingPaths = true;
+  return placed;
 }
 
 function suiteDepths(results: readonly RunResult[]): Depth[] | null {
@@ -76,7 +86,8 @@ function pickJourneys(
   }
   const live = ctx.journeys.filter((j) => j.excluded === null);
   const byPath = live.filter((j) => matchesAny(file, j.paths)).map((j) => j.id);
-  if (byPath.length > 0) return { journeys: byPath };
+  if (byPath.length > 1) return { journeys: byPath, overlap: true };
+  if (byPath.length === 1) return { journeys: byPath };
   return byDeployable(file, live, ctx.deployables);
 }
 

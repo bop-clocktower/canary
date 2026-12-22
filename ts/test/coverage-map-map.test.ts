@@ -132,4 +132,25 @@ describe('buildMap', () => {
     ]);
     expect(map.journeys.map((j) => j.id)).toEqual(['login', 'feed-ingest']);
   });
+
+  it('records files that overlapping journey paths credit to more than one journey (S1)', () => {
+    const m = buildMap({
+      files: FILES,
+      gitignore: true,
+      discovery: discover(FILES, loadMarkers(), read),
+      journeys: [
+        journey('login', { paths: ['apps/web/**'] }),
+        journey('profile', { paths: ['apps/web/e2e/*.spec.ts'] }),
+      ],
+      results: [],
+      templates: [],
+      extended: [],
+      finders: [],
+      read,
+    });
+    expect(m.overlaps).toEqual([
+      { file: 'apps/web/e2e/login.spec.ts', journeys: ['login', 'profile'] },
+    ]);
+    expect(map.overlaps).toEqual([]);
+  });
 });

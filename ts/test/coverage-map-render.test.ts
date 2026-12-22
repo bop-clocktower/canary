@@ -74,6 +74,17 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('notes overlapping journey paths, and is silent when there are none (S1)', () => {
+    expect(md).not.toContain('Overlapping paths');
+    const overlaps = [
+      { file: 'apps/web/e2e/a.spec.ts', journeys: ['login', 'profile'] },
+    ];
+    const out = renderMarkdown({ ...map, overlaps });
+    expect(out).toContain(
+      'Overlapping paths (1): apps/web/e2e/a.spec.ts (login, profile). The paths of more than one journey match these files, so each counts for every one of them.',
+    );
+  });
+
   it('flags unmapped and unclassified deployables', () => {
     expect(md).toContain('| console/admin | mfe | **unmapped** |');
     expect(md).toContain('| packages/ui | package | exempt (package) |');
@@ -109,6 +120,7 @@ describe('toJson', () => {
       finderFailures: 0,
       testFiles: 5,
       unplaced: 5,
+      overlappingPaths: 0,
     });
   });
 
