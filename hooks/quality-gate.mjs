@@ -49,16 +49,21 @@ async function main() {
   }
 
   try {
-    const filePath = data?.tool_input?.file_path ?? '';
-    if (typeof filePath !== 'string' || !filePath) process.exit(0);
-    if (!filePath.endsWith('.py')) process.exit(0);
-    if (!existsSync(filePath) || !statSync(filePath).isFile()) process.exit(0);
-
+    const filePath = pythonFileFrom(data);
+    if (filePath === null) process.exit(0);
     process.stderr.write(ruffReport(filePath));
     process.exit(0);
   } catch {
     process.exit(0);
   }
+}
+
+/** The edited file's path when it is an existing `.py` file, else null. */
+function pythonFileFrom(data) {
+  const filePath = data?.tool_input?.file_path ?? '';
+  if (typeof filePath !== 'string' || !filePath.endsWith('.py')) return null;
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) return null;
+  return filePath;
 }
 
 /**
