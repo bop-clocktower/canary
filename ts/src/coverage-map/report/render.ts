@@ -1,37 +1,29 @@
 /**
- * The P1 report as Markdown for people. It prints every denominator first
- * (counted in denominator.ts, which also builds the preview JSON); there is
- * no "N of M" headline until cells are graded from runs (P2).
+ * The report as Markdown for people: the headline first (or its
+ * abstention), then every denominator (counted in denominator.ts) and
+ * the grading counts, then the graded grid (grid.ts) and the lists.
  */
 import {
   denominator,
   ignoredOf,
   ignoredUnclassifiedOf,
-  live,
   NO_RUNS,
   unclassifiedOf,
   unmappedOf,
   unmatchedIgnoresOf,
   unmatchedPathsOf,
 } from './denominator.js';
-import type { Cell, CoverageMap, DeployableRow, JourneyRow } from '../map.js';
-import { DEPTHS, type RunCounts, type UnplacedReason } from '../types.js';
-import { md } from '../../core/md-code.js';
-
-// Every id, path, glob, reason and error below is read from the repository,
-// so each is `md` where it is interpolated (#2015): one line, Markdown-inert,
-// `|` escaped so a table row stays one row. `block()` at the CLI only made
-// hidden bytes visible; it left a newline free to start a line.
-const names = (values: readonly string[]): string =>
-  values.map((v) => md(v)).join(', ');
+import type { GradedMap } from '../grading/types.js';
+import type { RunCounts, UnplacedReason } from '../types.js';
+import { gradingLines, gridSection, headlineLines } from './grid.js';
 
 export function renderMarkdown(
-  m: CoverageMap,
+  m: GradedMap,
   runs: RunCounts = NO_RUNS,
 ): string {
   return [
     header(m, runs),
-    journeysSection(m),
+    gridSection(m),
     excludedSection(m),
     deployablesSection(m),
     endpointsSection(m),
@@ -44,12 +36,14 @@ export function renderMarkdown(
     .join('\n\n');
 }
 
-function header(m: CoverageMap, runs: RunCounts): string {
+function header(m: GradedMap, runs: RunCounts): string {
   const d = denominator(m, runs);
   const failed =
     d.finderFailures > 0 ? `; ${d.finderFailures} finder failure(s)` : '';
   const lines = [
-    '# Coverage map (static level: files)',
+    '# Coverage map',
+    '',
+    ...headlineLines(m.headline),
     '',
     `- Files listed: ${d.filesListed} (${skippedText(m, d.skippedTracked)})`,
     `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,
@@ -59,6 +53,7 @@ function header(m: CoverageMap, runs: RunCounts): string {
     `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}; in ignored directories: ${d.ignoredTests}`,
     `- Manifest globs: ${d.manifestGlobs} (${d.unmatchedGlobs} matched nothing)`,
     `- Runs read: ${d.runsRead}; results read: ${d.resultsRead}`,
+    ...gradingLines(m.grading),
   ];
   if (!m.gitignore) {
     lines.push(
@@ -69,66 +64,13 @@ function header(m: CoverageMap, runs: RunCounts): string {
   return lines.join('\n');
 }
 
-function skippedText(m: CoverageMap, total: number): string {
+function skippedText(m: GradedMap, total: number): string {
   const what = `${total} tracked files skipped in dependency directories`;
   if (total === 0) return what;
   return `${what}: ${m.skippedTracked.map((s) => `${md(s.dir)} ${s.files}`).join(', ')}`;
 }
 
-function cellText(c: Cell): string {
-  if (c.state === undefined) return `files (${c.tests})`;
-  // An ungraded cell with placed tests keeps its count visible.
-  if (c.state === 'unknown' && c.tests > 0)
-    return `${c.state}, files (${c.tests})`;
-  return c.source === undefined ? c.state : `${c.state} (${md(c.source)})`;
-}
-
-function journeyLabel(j: JourneyRow): string {
-  const notes = [
-    j.undeclared ? 'undeclared' : '',
-    j.ui ? '' : 'no UI',
-    md(j.template ?? ''),
-  ].filter((s) => s !== '');
-  return notes.length > 0 ? `${md(j.id)} (${notes.join(', ')})` : md(j.id);
-}
-
-function journeysSection(m: CoverageMap): string {
-  const rows = live(m);
-  if (rows.length === 0) {
-    return '## Journeys\n\nNo journey is declared or named by a test. Declare journeys in .canary/coverage.json, or report `features` from the suite (ADR 0052).';
-  }
-  const lines = [
-    '## Journeys',
-    '',
-    `| Journey | ${DEPTHS.join(' | ')} |`,
-    `| --- |${' --- |'.repeat(DEPTHS.length)}`,
-    ...rows.map(
-      (j) =>
-        `| ${journeyLabel(j)} | ${DEPTHS.map((d) => cellText(j.cells[d])).join(' | ')} |`,
-    ),
-  ];
-  if (m.overlaps.length > 0) {
-    const list = m.overlaps
-      .map((o) => `${md(o.file)} (${names(o.journeys)})`)
-      .join('; ');
-    lines.push(
-      '',
-      `Overlapping paths (${m.overlaps.length}): ${list}. The paths of more than one journey match these files, so each counts for every one of them.`,
-    );
-  }
-  if (m.unrecognisedLevels.length > 0) {
-    const list = m.unrecognisedLevels
-      .map((u) => `${md(u.file)} (${names(u.levels)})`)
-      .join('; ');
-    lines.push(
-      '',
-      `Unrecognised levels (${m.unrecognisedLevels.length}): ${list}. These files are placed at their recognised levels only; no alias maps the levels shown.`,
-    );
-  }
-  return lines.join('\n');
-}
-
-function excludedSection(m: CoverageMap): string {
+function excludedSection(m: GradedMap): string {
   const rows = m.journeys.flatMap((j) =>
     j.excluded === null
       ? []
@@ -141,26 +83,13 @@ function excludedSection(m: CoverageMap): string {
     : ['## Excluded journeys (not counted)', '', ...rows].join('\n');
 }
 
-function mappedText(d: DeployableRow): string {
+function mappedText(d: GradedMap['deployables'][number]): string {
   if (d.ignored !== null) return 'ignored';
   if (d.exempt) return 'exempt (package)';
   return d.mapped ? 'yes' : '**unmapped**';
 }
 
-/** Deployable and unclassified rows a manifest `ignore` rule matched. */
-function ignoredRows(m: CoverageMap): string[] {
-  return [
-    ...ignoredOf(m).map(
-      (d) => `${md(d.id)} (${md(d.ignored?.path)}: ${md(d.ignored?.reason)})`,
-    ),
-    ...ignoredUnclassifiedOf(m).map(
-      (u) =>
-        `${md(u.id)} (unclassified; ${md(u.ignored?.path)}: ${md(u.ignored?.reason)})`,
-    ),
-  ];
-}
-
-function deployablesSection(m: CoverageMap): string {
+function deployablesSection(m: GradedMap): string {
   const lines = [
     '## Deployables',
     '',
@@ -206,7 +135,7 @@ function deployablesSection(m: CoverageMap): string {
   return lines.join('\n');
 }
 
-function endpointsSection(m: CoverageMap): string {
+function endpointsSection(m: GradedMap): string {
   if (m.endpoints.length === 0 && m.finderFailures.length === 0) return '';
   const lines = [
     '## Endpoints',
@@ -236,10 +165,7 @@ const REASONS: Readonly<Record<UnplacedReason, string>> = {
   'unknown-level': 'suite level not recognised',
 };
 
-const quoted = (v: string | undefined): string =>
-  v === undefined ? '' : ` ("${md(v)}")`;
-
-function unplacedSection(m: CoverageMap): string {
+function unplacedSection(m: GradedMap): string {
   if (m.unplaced.length === 0) return '';
   return [
     `## Unplaced (${m.unplaced.length})`,
@@ -251,7 +177,7 @@ function unplacedSection(m: CoverageMap): string {
   ].join('\n');
 }
 
-function ignoredTestsSection(m: CoverageMap): string {
+function ignoredTestsSection(m: GradedMap): string {
   if (m.ignoredTests.length === 0) return '';
   return [
     `## Test files in ignored directories (${m.ignoredTests.length})`,
@@ -262,7 +188,7 @@ function ignoredTestsSection(m: CoverageMap): string {
   ].join('\n');
 }
 
-function unmatchedSection(m: CoverageMap): string {
+function unmatchedSection(m: GradedMap): string {
   const rows = [
     ...unmatchedPathsOf(m).map(
       (p) =>
@@ -279,7 +205,7 @@ function unmatchedSection(m: CoverageMap): string {
   );
 }
 
-function suggestionsSection(m: CoverageMap): string {
+function suggestionsSection(m: GradedMap): string {
   if (m.suggestions.length === 0) return '';
   return [
     '## Suggested templates (not applied)',

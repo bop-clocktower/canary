@@ -15,7 +15,10 @@ const FIXTURE = join(
   'coverage-map',
   'monorepo',
 );
-const r = buildFromRoot(FIXTURE, { runs: ['runs/web-e2e.run.json'] });
+const r = buildFromRoot(FIXTURE, {
+  runs: ['runs/web-e2e.run.json'],
+  nowMs: Date.parse('2026-12-22T00:00:00Z'),
+});
 if (r.map === null) throw new Error(r.errors.join('\n'));
 const map = r.map;
 const runs = r.runs;
@@ -31,7 +34,9 @@ describe('renderMarkdown', () => {
   it('prints every denominator up front', () => {
     expect(md).toContain(
       [
-        '# Coverage map (static level: files)',
+        '# Coverage map',
+        '',
+        '**0 of 1 journeys covered at every depth** (0 of 1 at every automated depth, manual left out)',
         '',
         '- Files listed: 18 (0 tracked files skipped in dependency directories)',
         '- Journeys: 1 (1 undeclared; 0 excluded, not counted)',
@@ -49,24 +54,46 @@ describe('renderMarkdown', () => {
       '| Journey | unit | api | ui_e2e | manual | perf | a11y |',
     );
     expect(md).toContain(
-      '| member-login (undeclared) | gap | gap | files (1) | unknown (no catalog adapter) | gap | gap |',
+      '| member-login (undeclared) | gap | gap | covered (1 fresh) · files (1) | unknown (no catalog adapter) | gap | gap |',
     );
   });
 
   it('keeps the file count on an unknown cell that has tests (I7)', () => {
     const journeys = map.journeys.map((j) => ({
       ...j,
-      cells: {
-        ...j.cells,
-        manual: {
-          static: 'files' as const,
-          tests: 2,
-          state: 'unknown' as const,
-        },
+      graded: {
+        ...j.graded,
+        manual: { ...j.graded.manual, static: 'files' as const, tests: 2 },
       },
     }));
     expect(renderMarkdown({ ...map, journeys })).toContain(
-      '| member-login (undeclared) | gap | gap | files (1) | unknown, files (2) | gap | gap |',
+      '| member-login (undeclared) | gap | gap | covered (1 fresh) · files (1) | unknown (no catalog adapter) · files (2) | gap | gap |',
+    );
+  });
+
+  it('prints the grading counts after the P1 denominators (T2)', () => {
+    expect(md).toContain(
+      [
+        '- Runs read: 1; results read: 2',
+        '- Cells graded: 6 (live journeys x applicable depths; na and excluded cells not counted)',
+        '- Result rows read: 2 (2 from --runs; 0 from 0 source(s)); on placed test files: 1; unjoinable paths: 0',
+      ].join('\n'),
+    );
+  });
+
+  it('abstains the headline when no journey is live (T3)', () => {
+    const none = {
+      ...map,
+      journeys: [],
+      headline: {
+        coveredEveryDepth: null,
+        coveredEveryAutomatedDepth: null,
+        journeys: 0,
+        abstained: true,
+      },
+    };
+    expect(renderMarkdown(none)).toContain(
+      '**Headline: abstained** (0 journeys to grade; this is not a pass).',
     );
   });
 

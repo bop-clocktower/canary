@@ -68,7 +68,7 @@ export interface Denominator {
 
 export const NO_RUNS: RunCounts = { runs: 0, results: 0 };
 
-export const live = (m: CoverageMap): JourneyRow[] =>
+const live = (m: CoverageMap): JourneyRow[] =>
   m.journeys.filter((j) => j.excluded === null);
 
 export const unmappedOf = (m: CoverageMap): DeployableRow[] =>
