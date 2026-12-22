@@ -607,6 +607,9 @@ describe('personaToDict', () => {
       source: 'detected',
       reason: expect.any(String),
       signals: TWO_KINDS,
+      origin: 'core',
+      fallbackOrigin: 'core',
+      warnings: [],
     });
   });
 
@@ -669,10 +672,12 @@ describe('overlay persona extension', () => {
     expect(ids(merged())).toEqual([...ids(SHIPPED), 'pm']);
   });
 
-  it('lets an overlay redefine a shipped persona in place', () => {
+  it('lets an overlay redefine a shipped persona in place, declared (#1976)', () => {
     writeOverlay(
       'acme',
-      JSON.stringify({ personas: [persona('sdet', { label: 'Staff SDET' })] }),
+      JSON.stringify({
+        personas: [persona('sdet', { label: 'Staff SDET', overrides: true })],
+      }),
     );
     expect(byId(merged(), 'sdet')?.label).toBe('Staff SDET');
     // Overriding must not reorder the base vocabulary.
@@ -683,11 +688,15 @@ describe('overlay persona extension', () => {
     declarePrecedence({ low: 1, high: 9 });
     writeOverlay(
       'low',
-      JSON.stringify({ personas: [persona('sdet', { label: 'Low' })] }),
+      JSON.stringify({
+        personas: [persona('sdet', { label: 'Low', overrides: true })],
+      }),
     );
     writeOverlay(
       'high',
-      JSON.stringify({ personas: [persona('sdet', { label: 'High' })] }),
+      JSON.stringify({
+        personas: [persona('sdet', { label: 'High', overrides: true })],
+      }),
     );
     expect(byId(merged(), 'sdet')?.label).toBe('High');
   });
@@ -698,11 +707,15 @@ describe('overlay persona extension', () => {
     declarePrecedence({ alpha: 0, zeta: 0 });
     writeOverlay(
       'alpha',
-      JSON.stringify({ personas: [persona('sdet', { label: 'Alpha' })] }),
+      JSON.stringify({
+        personas: [persona('sdet', { label: 'Alpha', overrides: true })],
+      }),
     );
     writeOverlay(
       'zeta',
-      JSON.stringify({ personas: [persona('sdet', { label: 'Zeta' })] }),
+      JSON.stringify({
+        personas: [persona('sdet', { label: 'Zeta', overrides: true })],
+      }),
     );
     expect(byId(merged(), 'sdet')?.label).toBe('Zeta');
   });
@@ -711,19 +724,29 @@ describe('overlay persona extension', () => {
     declarePrecedence({ declared: 5, undeclared: null });
     writeOverlay(
       'declared',
-      JSON.stringify({ personas: [persona('sdet', { label: 'Declared' })] }),
+      JSON.stringify({
+        personas: [persona('sdet', { label: 'Declared', overrides: true })],
+      }),
     );
     writeOverlay(
       'undeclared',
-      JSON.stringify({ personas: [persona('sdet', { label: 'Undeclared' })] }),
+      JSON.stringify({
+        personas: [persona('sdet', { label: 'Undeclared', overrides: true })],
+      }),
     );
     expect(byId(merged(), 'sdet')?.label).toBe('Declared');
   });
 
   it('lets the highest precedence overlay move the fallback', () => {
     declarePrecedence({ acme: 3, other: 1 });
-    writeOverlay('acme', JSON.stringify({ fallback: 'sdet' }));
-    writeOverlay('other', JSON.stringify({ fallback: 'manual' }));
+    writeOverlay(
+      'acme',
+      JSON.stringify({ fallback: 'sdet', overridesFallback: true }),
+    );
+    writeOverlay(
+      'other',
+      JSON.stringify({ fallback: 'manual', overridesFallback: true }),
+    );
     expect(merged().fallback).toBe('sdet');
   });
 
@@ -754,6 +777,7 @@ describe('overlay persona extension', () => {
       'acme',
       JSON.stringify({
         fallback: 'field',
+        overridesFallback: true,
         personas: [persona('field', { depth: 'guided', label: 'Field' })],
       }),
     );

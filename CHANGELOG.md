@@ -25,6 +25,16 @@ under the project's former name) are documented in the
   exit 1). A declared override runs and prints a one-line notice to stderr;
   `skills list` marks it and `doctor` lists it in a new `engine:core-overrides`
   row. To migrate, add `overrides: <name>` to the skill's frontmatter.
+- **An overlay persona that replaces a core persona or the fallback must declare
+  it (#1976).** An overlay's `.canary/personas.json` used to replace a core
+  persona (matching its id case-insensitively) and the fallback with no notice.
+  Now an undeclared replacement keeps the core definition and adds a warning
+  naming the overlay and the id. New ids are still added freely. Every
+  resolution reports `origin` and `fallbackOrigin` (`"core"` or
+  `"overlay:<name>"`) and `warnings`, and its `reason` names the overlay that
+  supplied the persona or set the fallback. These are additive fields in the
+  `analyze_file` MCP `persona` block. To migrate, add `"overrides": true` to the
+  persona entry, or `"overridesFallback": true` at the top of the file.
 
 ### Added
 

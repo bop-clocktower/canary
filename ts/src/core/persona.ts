@@ -47,12 +47,24 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { uncertainDetectionMessage } from './detection.js';
-import { jsonErrorReason, systemErrorReason } from './hardening/index.js';
+import {
+  jsonErrorReason,
+  plain,
+  systemErrorReason,
+} from './hardening/index.js';
 import {
   listOverlays,
   registryPrecedence,
   resolveOverlay,
 } from './overlays.js';
+import {
+  declaredOverrides,
+  mergePersonaRegistries,
+  withProvenance,
+  type OverlayPersonaLayer,
+  type PersonaOrigin,
+  type PersonaProvenance,
+} from './persona-overlay.js';
 
 /** How much explanation a persona wants around the same finding. */
 const DEPTHS = ['terse', 'brief', 'guided'] as const;
@@ -99,6 +111,8 @@ export interface PersonaDefinition {
   formats: string[];
   /** Whether to annotate choices with why they were made (issue #342). */
   reasoning: boolean;
+  /** Who supplied it (#1976). Absent on a caller-built registry: core. */
+  origin?: PersonaOrigin;
 }
 
 /** The full set of personas plus the policy for choosing between them. */
@@ -113,6 +127,10 @@ export interface PersonaRegistry {
   /** Detected user level -> persona id. Unmapped levels use the fallback. */
   detectionMap: Record<string, string>;
   personas: PersonaDefinition[];
+  /** Who set {@link fallback} (#1976). Absent: core. */
+  fallbackOrigin?: PersonaOrigin;
+  /** Undeclared overlay overrides that were refused (#1976). */
+  warnings?: string[];
 }
 
 /** Where a resolved persona came from — always reported, never inferred. */
@@ -140,7 +158,7 @@ export interface ResolvePersonaInput {
 }
 
 /** A persona plus the provenance that makes the choice auditable. */
-export interface ResolvedPersona {
+export interface ResolvedPersona extends PersonaProvenance {
   persona: PersonaDefinition;
   source: PersonaSource;
   /** Why this persona, in one line a user can act on. */
@@ -155,16 +173,6 @@ export interface EffectiveRegistryOptions {
   home?: string;
   /** Base registry file. Defaults to the one shipped with the engine. */
   registryPath?: string;
-}
-
-/** One overlay's contribution to the registry, with its arbitration weight. */
-interface OverlayPersonaLayer {
-  overlay: string;
-  /** Declared `precedence` from `overlays.json`; undeclared is 0 (#333). */
-  precedence: number;
-  personas: PersonaDefinition[];
-  /** A fallback this overlay would rather use, or null to inherit. */
-  fallback: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -362,6 +370,18 @@ export function resolvePersona(
       input.home === undefined ? {} : { home: input.home },
     );
   const signals = [...(input.detected?.signals ?? [])];
+  const choice = choosePersona(registry, input, signals);
+  // #1976: an overlay that supplied the answer is named, never inferred.
+  return { ...choice, signals, ...withProvenance(choice, registry) };
+}
+
+type Choice = Pick<ResolvedPersona, 'persona' | 'source' | 'reason'>;
+
+function choosePersona(
+  registry: PersonaRegistry,
+  input: ResolvePersonaInput,
+  signals: string[],
+): Choice {
   const notes: string[] = [];
 
   const explicit = input.explicit;
@@ -371,14 +391,13 @@ export function resolvePersona(
       return {
         persona: chosen,
         source: 'explicit',
-        reason: `explicit persona '${chosen.id}'`,
-        signals,
+        reason: `explicit persona '${plain(chosen.id)}'`,
       };
     }
     notes.push(
       uncertainDetectionMessage('persona', {
         reason: `'${explicit.trim()}' is not a known persona`,
-        candidates: personaIds(registry),
+        candidates: personaIds(registry).map((id) => plain(id)),
       }),
     );
   }
@@ -420,14 +439,13 @@ export function resolvePersona(
         persona: mapped,
         source: 'detected',
         reason: notes.join('; '),
-        signals,
       };
     }
   }
 
   const persona = fallbackPersona(registry);
-  notes.push(`fell back to '${persona.id}'`);
-  return { persona, source: 'fallback', reason: notes.join('; '), signals };
+  notes.push(`fell back to '${plain(persona.id)}'`);
+  return { persona, source: 'fallback', reason: notes.join('; ') };
 }
 
 /**
@@ -451,6 +469,9 @@ export function personaToDict(
     source,
     reason,
     signals: [...signals],
+    origin: resolved.origin,
+    fallbackOrigin: resolved.fallbackOrigin,
+    warnings: [...resolved.warnings],
   };
 }
 
@@ -468,9 +489,11 @@ export function personaToDict(
  * The clone path comes from `resolveOverlay` rather than being rebuilt here, so
  * `~/.canary/overlays/<name>` stays defined in exactly one place.
  */
-function readOverlayPersonaLayers(home?: string): OverlayPersonaLayer[] {
+function readOverlayPersonaLayers(
+  home?: string,
+): OverlayPersonaLayer<PersonaDefinition>[] {
   const precedence = registryPrecedence(home);
-  const layers: OverlayPersonaLayer[] = [];
+  const layers: OverlayPersonaLayer<PersonaDefinition>[] = [];
   for (const overlay of listOverlays(home)) {
     const path = join(
       resolveOverlay(overlay, home),
@@ -491,45 +514,12 @@ function readOverlayPersonaLayers(home?: string): OverlayPersonaLayer[] {
       precedence: precedence[overlay] ?? 0,
       personas: parsePersonas(raw['personas']),
       fallback: typeof fallback === 'string' ? fallback : null,
+      // #1976: replacing a core id or the fallback must be declared.
+      overrides: declaredOverrides(raw['personas']),
+      overridesFallback: raw['overridesFallback'] === true,
     });
   }
   return layers;
-}
-
-/**
- * Fold overlay layers onto the base registry.
- *
- * Layers are applied in ascending `(precedence, overlay-name)` order and the
- * last writer wins — byte-for-byte the rule `skill-registry.ts` uses for
- * skill-name collisions, so a downstream operator who has already reasoned
- * about which overlay wins a skill does not have to learn a second model for
- * personas. An id already in the base is replaced **in place**, so extending
- * the vocabulary never reorders it.
- */
-function mergePersonaRegistries(
-  base: PersonaRegistry,
-  layers: readonly OverlayPersonaLayer[],
-): PersonaRegistry {
-  const ordered = [...layers].sort(
-    (a, b) => a.precedence - b.precedence || a.overlay.localeCompare(b.overlay),
-  );
-  const personas = [...base.personas];
-  let fallback = base.fallback;
-  for (const layer of ordered) {
-    for (const persona of layer.personas) {
-      const at = personas.findIndex(
-        (p) => p.id.toLowerCase() === persona.id.toLowerCase(),
-      );
-      if (at >= 0) personas[at] = persona;
-      else personas.push(persona);
-    }
-    if (layer.fallback !== null) fallback = layer.fallback;
-  }
-  const merged: PersonaRegistry = { ...base, personas, fallback };
-  // A fallback naming nothing is worse than no opinion: it would silently
-  // demote resolution to "first persona in the list".
-  if (!findPersona(merged, merged.fallback)) merged.fallback = base.fallback;
-  return merged;
 }
 
 /**
@@ -546,9 +536,9 @@ function mergePersonaRegistries(
  * trading a stale-config bug for.
  *
  * `registryPath` points the base registry somewhere other than the shipped
- * file. It is the whole public seam onto the loader: the parsing and merging
- * helpers below are intentionally module-private, so this is how both a caller
- * with its own registry and a test exercising a malformed one get in.
+ * file. It is the whole public seam onto the loader: the parsing helpers here
+ * are module-private and the merge (with its #1976 provenance) lives in
+ * `persona-overlay.ts`, so this is how a caller and a test get in.
  */
 export function effectivePersonaRegistry(
   options: EffectiveRegistryOptions = {},
