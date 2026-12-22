@@ -31,6 +31,7 @@ import * as ledger from '../../canary-katana/scripts/ledger.mjs';
 import { audit } from './audit.mjs';
 import {
   jsonPayload,
+  plainLine,
   renderText,
   renderTrialAbstained,
   renderTrialPlan,
@@ -57,8 +58,6 @@ import {
 import { loadTrial, planVerdict } from './verdict.mjs';
 
 export { CLI_SPEC };
-
-const PREFIX = 'canary-unquarantine:';
 
 const parseArgs = createParser(CLI_SPEC);
 
@@ -277,7 +276,7 @@ export function main(argv = [], deps = {}) {
   }
   const bad = usageError(error, positionals);
   if (bad) {
-    console.error(formatUsageError(CLI_SPEC.prog, bad));
+    console.error(formatUsageError(CLI_SPEC.prog, plainLine(bad)));
     return EXIT_USAGE;
   }
   try {
@@ -287,7 +286,8 @@ export function main(argv = [], deps = {}) {
       deps.env ?? process.env,
     );
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    // A refusal can quote the PR-body manifest: flatten its controls (#1549).
+    console.error(`canary-unquarantine: ${plainLine(exc.message)}`);
     return 1;
   }
 }

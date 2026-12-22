@@ -1460,6 +1460,20 @@ describe('verdict --apply acts only on what the default branch vouches for', () 
       expectRefused(t, /not the ledger this verdict was told to trust/);
     });
 
+    // #1549 (CWE-150): the refusal quotes the PR-body manifest on stderr, so
+    // an editor of the PR could otherwise drive the operator's terminal.
+    it('a refusal quoting the manifest prints no terminal control sequence', () => {
+      const t = settle(ALL_PASS, {
+        change: (m) => {
+          m.ledger =
+            'evil\u001b[2J\u001b]8;;https://x.example\u001b\\link\u001b]8;;\u0007\u009b31m\r\nfake';
+        },
+      });
+      expectRefused(t, /not the ledger this verdict was told to trust/);
+      expect(t.r.stderr).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+      expect(t.r.stderr).toMatch(/evil.*link.*fake/);
+    });
+
     it('a ticket only the trial branch ledger names is not trusted', () => {
       // A row the default branch does not name it on, pushed to the head only.
       const t = settle(CARD_FAILS, {
