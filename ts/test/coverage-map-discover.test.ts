@@ -60,6 +60,24 @@ describe('marker discovery (criterion 3)', () => {
     expect(found.unclassified).toEqual([]);
   });
 
+  it('reads only a top-level "bin" key as cli (N8)', () => {
+    const found = run({
+      'libs/a/package.json':
+        '{"main": "i.js", "directories": {"bin": "./bin"}}',
+      'libs/b/package.json': '{"main": "i.js", "scripts": {"bin": "node b"}}',
+      'libs/c/package.json': '{"main": "i.js", "note": "\\"bin\\": no"}',
+      'libs/d/package.json': '{ "bin": "./d.js" }',
+      'libs/e/package.json': '{"bin": "./e.js", ',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['libs/a', 'package'],
+      ['libs/b', 'package'],
+      ['libs/c', 'package'],
+      ['libs/d', 'cli'],
+      ['libs/e', 'package'],
+    ]);
+  });
+
   it('lets a stronger marker win over a bin package.json', () => {
     const found = run({
       'apps/web/next.config.mjs': '',

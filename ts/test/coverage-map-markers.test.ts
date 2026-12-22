@@ -34,6 +34,11 @@ describe('marker table (markers.json is data)', () => {
     }
   });
 
+  it('marks cli by a parsed top-level key, not a regex (N8)', () => {
+    const cli = table.kinds.find((k) => k.kind === 'cli');
+    expect(cli?.rules).toEqual([{ file: 'package.json', jsonKeys: ['bin'] }]);
+  });
+
   it('lists candidate markers for unclassified rows', () => {
     expect(table.candidates).toContain('webpack.config*');
   });

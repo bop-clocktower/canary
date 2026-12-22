@@ -19,6 +19,12 @@ export interface MarkerRule {
   file: string;
   /** Regex sources (multiline) that must all match the file's text. */
   contains?: string[];
+  /**
+   * Keys the file, parsed as a JSON object, must all have at the top level.
+   * A regex cannot tell `"bin"` from `"directories": {"bin": ...}` (N8);
+   * a file that does not parse to an object does not match.
+   */
+  jsonKeys?: string[];
   /** Paths (file or directory) that must exist in the same directory. */
   withSiblings?: string[];
   /** The deployable is the nearest ancestor holding a package.json. */

@@ -50,7 +50,7 @@
     { "kind": "cms", "rules": [{ "file": "sanity.config.*" }] },
     {
       "kind": "cli",
-      "rules": [{ "file": "package.json", "contains": ["\"bin\"\\s*:"] }]
+      "rules": [{ "file": "package.json", "jsonKeys": ["bin"] }]
     },
     {
       "kind": "package",

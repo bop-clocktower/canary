@@ -32,10 +32,11 @@ against the working directory; a relative `--config` and a manifest's
 
 - **Deployables** come from framework markers anywhere in the checkout
   (`next.config.*`, an Expo `app.json`, a module-federation webpack config,
-  `serverless.*`, `sanity.config.*`, and more). A `package.json` with `bin` is a
-  `cli`; any other `package.json` with no stronger marker is a `package`, unless
-  it sits inside another deployable that is not a `package` (a Playwright
-  folder or a `{"type": "module"}` stub inside an app is part of the app).
+  `serverless.*`, `sanity.config.*`, and more). A `package.json` with a
+  top-level `bin` is a `cli`; any other `package.json` with no stronger marker
+  is a `package`, unless it sits inside another deployable that is not a
+  `package` (a Playwright folder or a `{"type": "module"}` stub inside an app is
+  part of the app).
   Workspace config is never read, so an app outside the workspace still shows.
   The table is data: `ts/src/coverage-map/markers.json`. A directory whose only
   marker no rule recognises is `unclassified`.

@@ -7,7 +7,9 @@
  * package.json) is dropped inside a firmer deployable, so it cannot take
  * that deployable's files through `ownerOf` (N2).
  */
+import { parseJsonOrNull } from '../core/fs-glob.js';
 import { globToRegExp } from './glob.js';
+import { isObj } from './json.js';
 import type { MarkerRule, MarkerTable } from './markers.js';
 import type {
   Deployable,
@@ -115,6 +117,16 @@ function containsAll(
   return text !== null && patterns.every((p) => new RegExp(p, 'm').test(text));
 }
 
+function hasJsonKeys(
+  keys: readonly string[],
+  file: string,
+  read: ReadFile,
+): boolean {
+  if (keys.length === 0) return true;
+  const parsed = parseJsonOrNull(read(file));
+  return isObj(parsed) && keys.every((k) => Object.hasOwn(parsed, k));
+}
+
 function ruleHit(
   c: CompiledRule,
   file: string,
@@ -125,7 +137,8 @@ function ruleHit(
   if (dir === null || !c.re.test(relativeTo(dir, file))) return null;
   if (
     !hasSiblings(c.rule, dir, index) ||
-    !containsAll(c.rule.contains ?? [], file, read)
+    !containsAll(c.rule.contains ?? [], file, read) ||
+    !hasJsonKeys(c.rule.jsonKeys ?? [], file, read)
   ) {
     return null;
   }
