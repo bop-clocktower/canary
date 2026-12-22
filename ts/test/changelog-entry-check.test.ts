@@ -540,6 +540,10 @@ describe('the CLI against a real repository', () => {
           join(REPO_ROOT, 'scripts', 'lib', lib),
           join(cwd, 'scripts', 'lib', lib),
         );
+      // workflow-command.mjs imports the shared hardening `plain` (#1997).
+      const text = join('agents', 'skills', 'lib', 'hardening', 'text.mjs');
+      mkdirSync(dirname(join(cwd, text)), { recursive: true });
+      copyFileSync(join(REPO_ROOT, text), join(cwd, text));
       return runCapture('bash', ['-e', '-c', step?.run ?? 'exit 99'], {
         cwd,
         env: { PATH: process.env.PATH, ...env },

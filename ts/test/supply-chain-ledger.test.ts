@@ -133,12 +133,14 @@ function makeRepo(
   git(dir, 'init', '--quiet');
   git(dir, 'config', 'user.email', 'test@example.invalid');
   git(dir, 'config', 'user.name', 'Test');
-  // The audit imports the #1958 workflow-command helper, which imports is-main.
+  // The audit imports the #1958 workflow-command helper, which imports is-main
+  // and the shared hardening `plain` (#1997).
   for (const rel of [
     AUDIT_SCRIPT,
     LEDGER_SCRIPT,
     'scripts/lib/workflow-command.mjs',
     'scripts/lib/is-main.mjs',
+    'agents/skills/lib/hardening/text.mjs',
   ]) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     cpSync(join(REPO_ROOT, rel), join(dir, rel));
