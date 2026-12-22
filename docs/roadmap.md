@@ -33,6 +33,16 @@ last_manual_edit: 2026-12-22T00:58:16.384Z
 
 ## Intake
 
+### coverage-map (wildcat): every journey covered at every depth
+
+- **Status:** planned
+- **Spec:** docs/changes/wildcat/proposal.md
+- **Summary:** Issue #1857. Answer "N of M journeys covered at every depth": journeys × six depths (unit, api, ui_e2e, manual | perf, a11y, one vocabulary shared with test catalogs and dashboards), coverage not health, deployable and endpoint completeness (overlay finders for other runtimes), overlay journey templates, a static PR ratchet that blocks silent baseline lowering, and gap hand-off to harness:test-fleet. Spec approved 2026-12-21. Six phases; absorbs #1857.
+- **Blockers:** —
+- **Plan:** —
+- **Priority:** P3
+- **External-ID:** github:bop-clocktower/canary#1857
+
 ### Mutation-testing signal via Stryker
 
 - **Status:** backlog
@@ -1320,16 +1330,6 @@ last_manual_edit: 2026-12-22T00:58:16.384Z
 - **Plan:** —
 - **Priority:** P3
 - **External-ID:** github:bop-clocktower/canary#1892
-
-### canary-coverage-map: repo-wide coverage width (area x level) and depth
-
-- **Status:** backlog
-- **Spec:** —
-- **Summary:** No skill answers how wide and deep test coverage is across a repo; add canary-coverage-map (CLI canary coverage-map) mapping each area by test level with file counts, measured line/branch coverage from lcov or coverage-summary.json, and the critical-areas risk score, always with denominators (not measured, never 0%), as Markdown plus --json. Needs a spec; alternatives are a critical-areas --matrix mode or folding into ci-ready.
-- **Blockers:** —
-- **Plan:** —
-- **Priority:** P3
-- **External-ID:** github:bop-clocktower/canary#1857
 
 ## Engine and Platform
 
