@@ -50,7 +50,7 @@ const cases = corpus.rows.flatMap((row) =>
 describe('hardening corpus: shape (#1906)', () => {
   it('holds the audit classes, one row each', () => {
     const groups = corpus.rows.map((r) => r.group);
-    expect(groups.filter((g) => g === 'terminal')).toHaveLength(24);
+    expect(groups.filter((g) => g === 'terminal')).toHaveLength(30);
     expect(groups.filter((g) => g === 'markdown')).toHaveLength(6);
     expect(new Set(corpus.rows.map((r) => r.id)).size).toBe(corpus.rows.length);
   });
