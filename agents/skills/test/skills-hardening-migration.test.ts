@@ -22,13 +22,7 @@ const scripts = (skill: string) => path.join(SKILLS, skill, 'scripts');
 const read = (skill: string, file: string) =>
   fs.readFileSync(path.join(scripts(skill), file), 'utf8');
 
-const FIVE = [
-  'batgirl',
-  'ivy',
-  'dev-pipeline',
-  'hawk-dove',
-  'harley',
-];
+const FIVE = ['batgirl', 'ivy', 'dev-pipeline', 'hawk-dove', 'harley'];
 
 // An ANSI pattern or a hand-kept bidi/zero-width list is the mark of a local
 // escaper copy (ADR 0051 Context).
@@ -36,12 +30,12 @@ const LOCAL_ESCAPER = /\\(?:u001b|x1b)\\\[|\\u202[a-e]|\\u200b|\\u2066/;
 
 describe('ADR 0051 migration: no local escaper copy is left', () => {
   it('deletes the batgirl and hawk-dove copies outright', () => {
-    expect(
-      fs.existsSync(path.join(scripts('batgirl'), 'text.mjs')),
-    ).toBe(false);
-    expect(
-      fs.existsSync(path.join(scripts('hawk-dove'), 'escape.mjs')),
-    ).toBe(false);
+    expect(fs.existsSync(path.join(scripts('batgirl'), 'text.mjs'))).toBe(
+      false,
+    );
+    expect(fs.existsSync(path.join(scripts('hawk-dove'), 'escape.mjs'))).toBe(
+      false,
+    );
   });
 
   it.each(FIVE)('%s scripts hold no ANSI or invisible-character list', (s) => {
