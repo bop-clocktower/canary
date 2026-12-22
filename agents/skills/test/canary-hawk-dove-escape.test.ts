@@ -15,6 +15,29 @@ describe('clean', () => {
     expect(clean('x\u2028y\u2029z\u0085w')).toBe('x y z w');
   });
 
+  // Trojan Source (CWE-150): a bidi control in a ledger value or file name
+  // reorders how the rest of a rendered row reads (#1818).
+  const BIDI = [
+    0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067,
+    0x2068, 0x2069,
+  ].map((cp) => String.fromCodePoint(cp));
+
+  it.each(BIDI.map((ch) => [ch.codePointAt(0)!.toString(16), ch]))(
+    'flattens bidi control U+%s to a space',
+    (_hex, ch) => {
+      expect(clean(`a${ch}b`)).toBe('a b');
+      expect(md(`a${ch}b`)).toBe('a b');
+    },
+  );
+
+  it('passes through the code points next to the bidi ranges', () => {
+    // ZWJ, hyphen, narrow no-break space, superscript zero: each sits just
+    // outside a flattened range and is ordinary text.
+    const neighbours = '\u200d\u2010\u202f\u2070';
+    expect(clean(`a${neighbours}b`)).toBe(`a${neighbours}b`);
+    expect(md(`a${neighbours}b`)).toBe(`a${neighbours}b`);
+  });
+
   it('clamps by code point and never splits a surrogate pair', () => {
     const emoji = '\u{1F426}'.repeat(10);
     const out = clean(emoji, 5);
