@@ -97,12 +97,12 @@
     {
       "rule": "coupling",
       "path": "/ts/src/coverage-map/build.ts",
-      "why": "`canary coverage-map report`'s loader (#1857): it reads everything the report needs from one root (tree listing, marker discovery, endpoints, manifest, templates, runs, merged journeys) and hands it to buildMap, and only coverage-map/cli.ts imports it. Thirteen imports and one importer IS a coupling ratio of 0.93 by shape, the same orchestrator shape as guardian/mutation-run.ts. Folding its stages into one another would trade the finding for file-length ones. The non-structural findings the feature first introduced (seven complexity and function-length findings, render.ts and attribute.ts coupling) were FIXED in code; only this and map.ts are allowed."
+      "why": "`canary coverage-map report`'s loader (#1857): it reads everything the report needs from one root (tree listing, marker discovery, endpoints, manifest, templates, runs, merged journeys) and hands it to buildMap, and only coverage-map/cli.ts imports it. Thirteen imports and one importer IS a coupling ratio of 0.93 by shape, the same orchestrator shape as guardian/mutation-run.ts. Folding its stages into one another would trade the finding for file-length ones. The non-structural findings the feature first introduced (seven complexity and function-length findings, render.ts and attribute.ts coupling) were FIXED in code; only this and map.ts are allowed. Human-approved 2026-12-22."
     },
     {
       "rule": "coupling",
       "path": "/ts/src/coverage-map/map.ts",
-      "why": "coverage-map's assembler (#1857): buildMap combines placement (attribute, depth), grading, discovery ownership, endpoint finders, template suggestions and the ignore and path globs into one CoverageMap, so it imports eleven modules and is imported by three (build, report/denominator, report/render): 0.79 by construction. Each stage already lives in its own module; moving one out only moves the import. Allowed by name, like build.ts; every other coverage-map module is under the rule."
+      "why": "coverage-map's assembler (#1857): buildMap combines placement (attribute, depth), grading, discovery ownership, endpoint finders, template suggestions and the ignore and path globs into one CoverageMap, so it imports eleven modules and is imported by three (build, report/denominator, report/render): 0.79 by construction. Each stage already lives in its own module; moving one out only moves the import. Allowed by name, like build.ts; every other coverage-map module is under the rule. Human-approved 2026-12-22."
     }
   ],
   "$remeasure7": "2026-10-21, the @12 -> @13 pin bump (12.10.1 -> 13.0.0): CLI-INDEPENDENT. Measured in a fresh worktree of origin/main 5d74d92c under both 12.10.1 and 13.0.0 with every consumed subcommand captured to a file: `harness check-perf` reports 211 violations on both, and 211 on the bump branch. Re-stamp only; maxViolations 220 stays.",
