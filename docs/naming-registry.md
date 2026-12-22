@@ -67,56 +67,59 @@ then recorded nowhere, which is the same failure in a smaller form.
 
 Status is one of `shipped` (a directory exists under
 `agents/skills/claude-code/`), `reserved` (claimed, not built), or `retired`
-(used once, never to be reused).
+(used once, never to be reused). `Codename` is the internal Birds of Prey name
+used in ADRs, change directories, roadmap rows and issues (#1773); the public id
+stays descriptive. `—` means none is assigned.
 
-| Name                         | Status   | Issue | Claim                                                                      |
-| ---------------------------- | -------- | ----- | -------------------------------------------------------------------------- |
-| `canary-add-framework`       | shipped  | —     | Add a testing framework to the registry end-to-end                         |
-| `canary-barda`               | shipped  | 1151  | QA site builder (static site from a validated canary.site/1 feed)          |
-| `canary-batgirl`             | shipped  | 619   | Team quality scorecard (team-level only, no composite)                     |
-| `canary-batwoman`            | shipped  | 749   | Closure-verification detector (renamed out of the 2026-08-23 collision)    |
-| `canary-blackalice`          | reserved | 1524  | QA tool review from six personas' seats (job catalog, Q1–Q4, ledger-first) |
-| `canary-blackhawk`           | shipped  | —     | Temporal-dependency linter for test files                                  |
-| `canary-cassandra`           | shipped  | 612   | Vacuous-test detection                                                     |
-| `canary-ci-ready`            | shipped  | —     | Suite CI-readiness analysis                                                |
-| `canary-clocktower`          | shipped  | 610   | Run-history gap analysis                                                   |
-| `canary-company-knowledge`   | shipped  | —     | Scaffold the org-specific `.canary/company.json` pointer file              |
-| `canary-critical-areas`      | shipped  | —     | Risk-based test prioritisation                                             |
-| `canary-cry`                 | shipped  | 608   | Pre-launch exploratory "try to break it" sweep                             |
-| `canary-dev-pipeline`        | shipped  | 666   | Advisory dev-time brief over the working diff (never a gate)               |
-| `canary-edge-case-discovery` | shipped  | —     | Edge-case surfacing across six categories                                  |
-| `canary-fail-fast`           | shipped  | —     | Loud, early failure surfacing for Playwright runs                          |
-| `canary-failure-impact`      | shipped  | —     | Downstream blast radius of an undetected failure                           |
-| `canary-fleet-health`        | shipped  | —     | Fleet-wide test health summary across suites                               |
-| `canary-generate-test`       | shipped  | —     | Batch test generation through the classify → recommend → generate pipeline |
-| `canary-harley`              | shipped  | 616   | Invariants proposed from a signature; seeded property tests on confirm     |
-| `canary-hawk-dove`           | shipped  | 618   | slice: outcome labels and report; tuner deferred, #618                     |
-| `canary-huntress`            | reserved | 617   | Targeted regression pursuit                                                |
-| `canary-instrument`          | shipped  | —     | OpenTelemetry instrumentation of a Playwright run                          |
-| `canary-ivy`                 | shipped  | 615   | Suite overgrowth report (never a deletion list, ADR 0039)                  |
-| `canary-judomaster`          | shipped  | 614   | Incident to regression test                                                |
-| `canary-katana`              | shipped  | —     | Quarantine ledger for deleted and newly-skipped tests                      |
-| `canary-manhunter`           | shipped  | 611   | Release quality dossier                                                    |
-| `canary-misfit`              | shipped  | 592   | E2E resilience injection                                                   |
-| `canary-mission-briefing`    | shipped  | 593   | PR diff to human test charter                                              |
-| `canary-pr-guardian`         | shipped  | —     | Per-diff test-guardian orchestrator                                        |
-| `canary-promote-test`        | shipped  | 477   | Move a generated test into the committed suite                             |
-| `canary-question`            | shipped  | 613   | Test-defect vs product-defect evidence brief (never a verdict)             |
-| `canary-rewind`              | shipped  | 461   | Time-travel run debugging                                                  |
-| `canary-savant`              | shipped  | —     | Order-dependence and isolation detector                                    |
-| `canary-screech`             | shipped  | 591   | Broken-main siren (cross-run, branch-level)                                |
-| `canary-setup-harness`       | shipped  | —     | Configure the Harness Engineering guardrails in a project                  |
-| `canary-shadow`              | shipped  | —     | Differential parity testing between a baseline and a candidate             |
-| `canary-shiva`               | shipped  | 460   | Predictive test ordering                                                   |
-| `canary-ship`                | shipped  | —     | The ship gate: adversarial review, commit, PR, merge                       |
-| `canary-signal`              | shipped  | 609   | QA impact digest (emit-only; every metric carries its denominator)         |
-| `canary-starling`            | shipped  | 1151  | QA site feed composer (validated canary.site/1; absences not-assessed)     |
-| `canary-strix`               | shipped  | 799   | Company/consumer identifier leak scan (files + commit authorship)          |
-| `canary-sweep`               | shipped  | 594   | Component-level dedup for axe-core a11y findings (post-processor)          |
-| `canary-test-pipeline`       | shipped  | —     | Multi-phase test intelligence orchestrator                                 |
-| `canary-test-reporter`       | shipped  | —     | Playwright JSON results to Markdown and JSON reports                       |
-| `canary-unquarantine`        | shipped  | 1455  | Release half of quarantine: audit katana ledger rows against their tickets |
-| `oracle`                     | retired  | —     | The pre-rename product name. Never reuse.                                  |
+| Name                         | Status   | Issue | Claim                                                                      | Codename  |
+| ---------------------------- | -------- | ----- | -------------------------------------------------------------------------- | --------- |
+| `canary-add-framework`       | shipped  | —     | Add a testing framework to the registry end-to-end                         | —         |
+| `canary-barda`               | shipped  | 1151  | QA site builder (static site from a validated canary.site/1 feed)          | —         |
+| `canary-batgirl`             | shipped  | 619   | Team quality scorecard (team-level only, no composite)                     | —         |
+| `canary-batwoman`            | shipped  | 749   | Closure-verification detector (renamed out of the 2026-08-23 collision)    | —         |
+| `canary-blackalice`          | reserved | 1524  | QA tool review from six personas' seats (job catalog, Q1–Q4, ledger-first) | —         |
+| `canary-blackhawk`           | shipped  | —     | Temporal-dependency linter for test files                                  | —         |
+| `canary-cassandra`           | shipped  | 612   | Vacuous-test detection                                                     | —         |
+| `canary-ci-ready`            | shipped  | —     | Suite CI-readiness analysis                                                | —         |
+| `canary-clocktower`          | shipped  | 610   | Run-history gap analysis                                                   | —         |
+| `canary-company-knowledge`   | shipped  | —     | Scaffold the org-specific `.canary/company.json` pointer file              | —         |
+| `canary-critical-areas`      | shipped  | —     | Risk-based test prioritisation                                             | —         |
+| `canary-cry`                 | shipped  | 608   | Pre-launch exploratory "try to break it" sweep                             | —         |
+| `canary-dev-pipeline`        | shipped  | 666   | Advisory dev-time brief over the working diff (never a gate)               | —         |
+| `canary-edge-case-discovery` | shipped  | —     | Edge-case surfacing across six categories                                  | —         |
+| `canary-fail-fast`           | shipped  | —     | Loud, early failure surfacing for Playwright runs                          | —         |
+| `canary-failure-impact`      | shipped  | —     | Downstream blast radius of an undetected failure                           | —         |
+| `canary-fleet-health`        | shipped  | —     | Fleet-wide test health summary across suites                               | —         |
+| `canary-generate-test`       | shipped  | —     | Batch test generation through the classify → recommend → generate pipeline | —         |
+| `canary-harley`              | shipped  | 616   | Invariants proposed from a signature; seeded property tests on confirm     | —         |
+| `canary-hawk-dove`           | shipped  | 618   | slice: outcome labels and report; tuner deferred, #618                     | —         |
+| `canary-huntress`            | reserved | 617   | Targeted regression pursuit                                                | —         |
+| `canary-instrument`          | shipped  | —     | OpenTelemetry instrumentation of a Playwright run                          | —         |
+| `canary-ivy`                 | shipped  | 615   | Suite overgrowth report (never a deletion list, ADR 0039)                  | —         |
+| `canary-judomaster`          | shipped  | 614   | Incident to regression test                                                | —         |
+| `canary-katana`              | shipped  | —     | Quarantine ledger for deleted and newly-skipped tests                      | —         |
+| `canary-manhunter`           | shipped  | 611   | Release quality dossier                                                    | —         |
+| `canary-misfit`              | shipped  | 592   | E2E resilience injection                                                   | —         |
+| `canary-mission-briefing`    | shipped  | 593   | PR diff to human test charter                                              | —         |
+| `canary-pr-guardian`         | shipped  | —     | Per-diff test-guardian orchestrator                                        | —         |
+| `canary-promote-test`        | shipped  | 477   | Move a generated test into the committed suite                             | —         |
+| `canary-question`            | shipped  | 613   | Test-defect vs product-defect evidence brief (never a verdict)             | —         |
+| `canary-rewind`              | shipped  | 461   | Time-travel run debugging                                                  | —         |
+| `canary-savant`              | shipped  | —     | Order-dependence and isolation detector                                    | —         |
+| `canary-screech`             | shipped  | 591   | Broken-main siren (cross-run, branch-level)                                | —         |
+| `canary-setup-harness`       | shipped  | —     | Configure the Harness Engineering guardrails in a project                  | —         |
+| `canary-shadow`              | shipped  | —     | Differential parity testing between a baseline and a candidate             | —         |
+| `canary-shiva`               | shipped  | 460   | Predictive test ordering                                                   | —         |
+| `canary-ship`                | shipped  | —     | The ship gate: adversarial review, commit, PR, merge                       | —         |
+| `canary-signal`              | shipped  | 609   | QA impact digest (emit-only; every metric carries its denominator)         | —         |
+| `canary-starling`            | shipped  | 1151  | QA site feed composer (validated canary.site/1; absences not-assessed)     | —         |
+| `canary-strix`               | shipped  | 799   | Company/consumer identifier leak scan (files + commit authorship)          | —         |
+| `canary-sweep`               | shipped  | 594   | Component-level dedup for axe-core a11y findings (post-processor)          | —         |
+| `canary-test-pipeline`       | shipped  | —     | Multi-phase test intelligence orchestrator                                 | —         |
+| `canary-test-reporter`       | shipped  | —     | Playwright JSON results to Markdown and JSON reports                       | —         |
+| `canary-unquarantine`        | shipped  | 1455  | Release half of quarantine: audit katana ledger rows against their tickets | —         |
+| `coverage-map`               | reserved | 1857  | Journeys x depths coverage map: every journey covered at every depth       | `wildcat` |
+| `oracle`                     | retired  | —     | The pre-rename product name. Never reuse.                                  | —         |
 
 ## What the check does and does not cover
 
