@@ -14,6 +14,18 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Fixed
+
+- **canary-unquarantine refusals can no longer drive the operator's terminal
+  (#1549, CWE-150).** A refusal such as "trial manifest ledger … is not the
+  ledger this verdict was told to trust" quotes the trial manifest, which lives
+  in the PR body and so is controlled by anyone who can edit the PR. The quoted
+  text reached stderr raw, so an ESC/CSI or OSC 8 sequence in it could clear the
+  screen, recolour output or plant a hidden hyperlink. Every error line the CLI
+  prints, including an echoed unknown command, now has control and line-breaking
+  characters flattened to spaces and invisible or reordering characters dropped.
+  The words of the message are kept.
+
 ## [10.2.0] - 2026-12-21
 
 ### Added

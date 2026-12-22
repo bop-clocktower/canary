@@ -31,6 +31,7 @@ import * as ledger from '../../canary-katana/scripts/ledger.mjs';
 import { audit } from './audit.mjs';
 import {
   jsonPayload,
+  plainLine,
   renderText,
   renderTrialAbstained,
   renderTrialPlan,
@@ -277,7 +278,7 @@ export function main(argv = [], deps = {}) {
   }
   const bad = usageError(error, positionals);
   if (bad) {
-    console.error(formatUsageError(CLI_SPEC.prog, bad));
+    console.error(formatUsageError(CLI_SPEC.prog, plainLine(bad)));
     return EXIT_USAGE;
   }
   try {
@@ -287,7 +288,9 @@ export function main(argv = [], deps = {}) {
       deps.env ?? process.env,
     );
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    // A refusal can quote the PR-body manifest, which an editor of the PR
+    // controls: flatten it so it cannot drive the operator's terminal (#1549).
+    console.error(`${PREFIX} ${plainLine(exc.message)}`);
     return 1;
   }
 }
