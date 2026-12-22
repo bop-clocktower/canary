@@ -1099,7 +1099,7 @@ export class FreshnessReport {
     };
   }
 
-  to_markdown(): string {
+  to_markdown(text: FieldView = asIs): string {
     const lines: string[] = [
       '# Overlay Freshness',
       '',
@@ -1118,7 +1118,7 @@ export class FreshnessReport {
       lines.push(
         ...zeroSkillAbstention(this.shapes, 'the gate verified zero skills'),
       );
-      lines.push(...workflowMarkdown(this.workflows, false));
+      lines.push(...workflowMarkdown(this.workflows, false, text));
       return lines.join('\n');
     }
 
@@ -1133,15 +1133,17 @@ export class FreshnessReport {
     const missing = this.results.filter((r) => r.status === 'missing');
     const edits = this.local_edits;
 
-    lines.push(...refusedMarkdown(this.refused));
+    lines.push(...refusedMarkdown(this.refused, text));
     if (missing.length > 0) {
       lines.push('## Missing (overlay ships, target does not carry)', '');
-      lines.push(...missing.map((r) => `- \`${r.skill_name}\``), '');
+      lines.push(...missing.map((r) => `- \`${text(r.skill_name)}\``), '');
     }
     if (stale.length > 0) {
       lines.push('## Stale (overlay has a newer version)', '');
       lines.push(
-        ...stale.map((r) => `- \`${r.skill_name}\` ${EMDASH} ${r.detail}`),
+        ...stale.map(
+          (r) => `- \`${text(r.skill_name)}\` ${EMDASH} ${text(r.detail)}`,
+        ),
         '',
       );
     }
@@ -1151,7 +1153,9 @@ export class FreshnessReport {
         '',
       );
       lines.push(
-        ...edits.map((r) => `- \`${r.skill_name}\` ${EMDASH} ${r.detail}`),
+        ...edits.map(
+          (r) => `- \`${text(r.skill_name)}\` ${EMDASH} ${text(r.detail)}`,
+        ),
         '',
       );
     }
@@ -1169,25 +1173,44 @@ export class FreshnessReport {
         '',
       );
     }
-    lines.push(...workflowMarkdown(this.workflows, false));
+    lines.push(...workflowMarkdown(this.workflows, false, text));
     return lines.join('\n');
   }
 }
 
+/**
+ * How a report shows a repository-sourced field (#1966). The CLI passes its
+ * neutraliser (`core/hardening/human.ts#text`); injected rather than imported
+ * so this module takes no 16th import. Defaults to the value as-is.
+ */
+export type FieldView = (value: string) => string;
+const asIs: FieldView = (value) => value;
+
 /** `--apply`'s lines for overlay skills it would not vendor (#1972). */
-function refusedDeployLines(deployed: SkillDeployResult[]): string[] {
+function refusedDeployLines(
+  deployed: SkillDeployResult[],
+  text: FieldView,
+): string[] {
   return deployed
     .filter((d) => d.status === 'refused')
-    .map((r) => `- \`${r.skill_name}\` ${EMDASH} not deployed: ${r.note}`);
+    .map(
+      (r) =>
+        `- \`${text(r.skill_name)}\` ${EMDASH} not deployed: ${text(r.note)}`,
+    );
 }
 
 /** `--check`'s section for overlay skills it will not vendor (#1972). */
-function refusedMarkdown(refused: SkillFreshnessResult[]): string[] {
+function refusedMarkdown(
+  refused: SkillFreshnessResult[],
+  text: FieldView,
+): string[] {
   if (refused.length === 0) return [];
   return [
     '## Refused (undeclared core override, #1972)',
     '',
-    ...refused.map((r) => `- \`${r.skill_name}\` ${EMDASH} ${r.detail}`),
+    ...refused.map(
+      (r) => `- \`${text(r.skill_name)}\` ${EMDASH} ${text(r.detail)}`,
+    ),
     '',
   ];
 }
@@ -1233,6 +1256,7 @@ function zeroSkillAbstention(shapes: string[], what: string): string[] {
 function workflowMarkdown(
   results: WorkflowInstallResult[],
   dryRun: boolean,
+  text: FieldView,
 ): string[] {
   if (results.length === 0) return [];
   const heading = dryRun
@@ -1242,7 +1266,7 @@ function workflowMarkdown(
   // Every result carries a detail; the status alone would not tell a consumer
   // which file was touched or what to do next.
   for (const r of results) {
-    lines.push(`- \`${r.workflow}\` ${EMDASH} ${r.detail}`);
+    lines.push(`- \`${text(r.workflow)}\` ${EMDASH} ${text(r.detail)}`);
   }
   lines.push('');
   if (results.some((r) => r.status === 'conflict' || r.status === 'outdated')) {
@@ -1467,7 +1491,7 @@ export class MigrationReport {
     );
   }
 
-  to_markdown(): string {
+  to_markdown(text: FieldView = asIs): string {
     const lines: string[] = ['# Canary Migration Report', ''];
     if (this.dry_run) {
       lines.push(
@@ -1480,7 +1504,7 @@ export class MigrationReport {
 
     if (this.config_warnings.length > 0) {
       lines.push(`## ${WARN} Config Warnings`, '');
-      for (const w of this.config_warnings) lines.push(`- ${w}`);
+      for (const w of this.config_warnings) lines.push(`- ${text(w)}`);
       lines.push('');
     }
 
@@ -1593,17 +1617,21 @@ export class MigrationReport {
         const prefix = r.status === 'dry_run' ? '(dry run) ' : '';
         const verb = r.status === 'updated' ? 'refreshed in' : 'copied to';
         lines.push(
-          `- \`${r.skill_name}\` ${EMDASH} ${prefix}${verb} \`.canary/skills/\``,
+          `- \`${text(r.skill_name)}\` ${EMDASH} ${prefix}${verb} \`.canary/skills/\``,
         );
       }
       for (const r of skipped) {
-        lines.push(`- \`${r.skill_name}\` ${EMDASH} skipped (${r.note})`);
+        lines.push(
+          `- \`${text(r.skill_name)}\` ${EMDASH} skipped (${text(r.note)})`,
+        );
       }
-      lines.push(...refusedDeployLines(this.deployed_skills));
+      lines.push(...refusedDeployLines(this.deployed_skills, text));
       lines.push('');
     }
 
-    lines.push(...workflowMarkdown(this.installed_workflows, this.dry_run));
+    lines.push(
+      ...workflowMarkdown(this.installed_workflows, this.dry_run, text),
+    );
 
     lines.push(...this.abstentionLines());
 

@@ -42,6 +42,7 @@ import { join } from 'node:path';
 
 import { CompanyKnowledge } from './company-knowledge.js';
 import { gateOutcome, type SkipEntry } from './gate-result.js';
+import { text } from './hardening/human.js';
 import {
   DEPLOY_MANIFEST_NAME,
   type FreshnessReport,
@@ -219,8 +220,10 @@ export class AdoptionReport {
     };
     const lines: string[] = ['# Canary Adoption', ''];
     for (const p of this.pieces) {
-      lines.push(`- ${symbol[p.status]} **${p.label}** ${EMDASH} ${p.detail}`);
-      if (p.remedy) lines.push(`  - fix: ${p.remedy}`);
+      lines.push(
+        `- ${symbol[p.status]} **${p.label}** ${EMDASH} ${text(p.detail)}`,
+      );
+      if (p.remedy) lines.push(`  - fix: ${text(p.remedy)}`);
     }
     lines.push('');
     if (this.unverifiable.length > 0) {

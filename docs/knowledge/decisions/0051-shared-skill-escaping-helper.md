@@ -276,3 +276,10 @@ policy of the output-sink audit
 `agents/skills/test/hardening-corpus.test.ts` runs it against the module, and
 `ts/test/hardening-corpus.test.ts` runs it against the `ts/src` helpers, with
 each known gap marked as an expected failure.
+
+[#1966](https://github.com/bop-clocktower/canary/issues/1966) (phase 1) added
+the `ts/src` port, `ts/src/core/hardening/`. It departs from decision 3 on
+purpose: the CLI needed the exact policy, so the port is a copy held to the
+skill module's exact bytes by the same corpus, not only to its properties, and
+the two must change together. `evidence/render.ts` and `gate-result.ts`
+`skippedSuffix` now use the policy too (#1993).
