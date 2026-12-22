@@ -23,7 +23,6 @@ import type { CommandDeps } from './overlay-commands.js';
 import { runEngineChecks, type EngineCheckDeps } from './engine-checks.js';
 import {
   collectAudiences,
-  commandSucceedsHash,
   filterByAudience,
   loadManifest,
   runCheck,
@@ -31,6 +30,8 @@ import {
   type ManifestCheck,
   type UrlProbe,
 } from './doctor-manifest.js';
+import { textLines, text } from './inert.js';
+import { commandSucceedsHash } from './overlay-consent.js';
 import * as registry from './overlays-registry.js';
 import * as voice from './voice.js';
 import {
@@ -39,7 +40,6 @@ import {
   skippedSuffix,
   type SkipEntry,
 } from './gate-result.js';
-
 import type { CheckResult, CheckStatus } from './doctor-types.js';
 
 export { EXIT_ABSTAINED };
@@ -166,9 +166,9 @@ export function unknownAudienceHint(
 }
 
 function renderCheck(r: CheckResult): string {
-  const line = `  ${SYMBOL[r.status]} ${r.label}\n`;
+  const line = `  ${SYMBOL[r.status]} ${text(r.label)}\n`;
   return (r.status === 'fail' || r.status === 'warn') && r.remedy
-    ? `${line}      → ${r.remedy}\n`
+    ? `${line}      → ${textLines(r.remedy)}\n`
     : line;
 }
 
@@ -394,10 +394,10 @@ export async function runDoctor(
 
   out.write('canary doctor\n');
   if (audienceHint) {
-    out.write(`\n! ${audienceHint}\n`);
+    out.write(`\n! ${text(audienceHint)}\n`);
   }
   for (const group of groups) {
-    out.write(`\n${group.header}\n`);
+    out.write(`\n${text(group.header)}\n`);
     for (const result of group.results) {
       out.write(renderCheck(result));
     }

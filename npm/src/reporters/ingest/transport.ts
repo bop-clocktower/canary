@@ -1,6 +1,7 @@
 // Ingest reporter: POST with retry, response handling and log output.
 import type { ResolvedConfig } from "./config.js";
 import type { IngestPayload } from "./payload.js";
+import { plain } from "../hardening/text.js";
 
 export interface IngestResponse {
   id?: number;
@@ -43,14 +44,33 @@ export function ingestOutcome(
   return { level: "info", message: `run ${id} already ingested (duplicate re-push).` };
 }
 
+/**
+ * Log text is one inert line (#1963): warnings quote the ingest server's own
+ * answer, and a raw `\n::` in it would start a forged workflow command in the
+ * consumer's CI. 4000 code points, the repo scripts' annotation budget.
+ */
+const line = (message: string): string => plain(message, 4000);
+
+/**
+ * The runner's own escaping on top of `plain`, as scripts/lib/workflow-command.mjs
+ * `annotation()` does (#1958); npm ships no `scripts/`, so it is restated here.
+ */
+const escapeData = (s: string): string => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+const escapeProperty = (s: string): string => escapeData(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
+
+/** `::warning title=...::message`, with the title and message both escaped. */
+function warningCommand(title: string, message: string): string {
+  return `::warning title=${escapeProperty(line(title))}::${escapeData(line(message))}`;
+}
+
 /** A warning that must not scroll past: also raised as a GitHub Actions annotation. */
 export function warn(message: string, env: NodeJS.ProcessEnv = process.env): void {
-  if (env.GITHUB_ACTIONS === "true") console.log(`::warning title=canary ingest::${message}`);
+  if (env.GITHUB_ACTIONS === "true") console.log(warningCommand("canary ingest", message));
   log(`WARNING — ${message}`);
 }
 
 export function log(message: string): void {
-  console.log(`\ncanary ingest: ${message}`);
+  console.log(`\ncanary ingest: ${line(message)}`);
 }
 
 export function errText(err: unknown): string {
