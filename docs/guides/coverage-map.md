@@ -14,17 +14,17 @@ canary coverage-map report --root path/to/repo --json
 canary coverage-map report --runs test-results/run.json
 ```
 
-Exit 0 prints the map. Exit 2 names every invalid manifest, extended template
-or runs entry, or a `--config` file that does not exist. Exit 3 means the root
-does not exist, or there are no journeys and no deployables to map: nothing was
+Exit 0 prints the map. Exit 2 names every invalid manifest, extended template or
+runs entry, or a `--config` file that does not exist. Exit 3 means the root does
+not exist, or there are no journeys and no deployables to map: nothing was
 mapped, and that is not a pass. An exempt `package` and an ignored deployable do
 not count, so a repository whose only marker is a root `package.json` abstains.
 The abstention prints `Abstained — verified zero items; this is not a pass.`,
-then why and the first fix step. With `--json`, stdout still holds valid JSON:
-`{ "schema", "static", "checked": 0, "abstained": true, "reason", "firstStep",
-"denominator" }`, with the same denominator fields as a mapped payload (all zero
-when the root does not exist), and the notice goes to stderr. `abstained` is
-true exactly when the exit code is 3; a mapped payload carries `checked`
+then why and the first fix step. With `--json`, stdout still holds valid JSON
+(`schema`, `static`, `"checked": 0`, `"abstained": true`, `reason`, `firstStep`
+and `denominator`), with the same denominator fields as a mapped payload (all
+zero when the root does not exist), and the notice goes to stderr. `abstained`
+is true exactly when the exit code is 3; a mapped payload carries `checked`
 (journeys plus deployables to map) and `abstained: false`.
 
 Paths: an absolute path is used as-is. A relative `--root` and `--runs` resolve
@@ -44,9 +44,11 @@ listed as not in the tree, with a stderr warning saying why.
   (`next.config.*`, an Expo `app.json`, a module-federation webpack config,
   `serverless.*`, `sanity.config.*`, and more). A `package.json` with a
   top-level `bin` is a `cli`; any other `package.json` with no stronger marker
-  is a `package`, unless it sits inside another deployable that is not a
-  `package` (a Playwright folder or a `{"type": "module"}` stub inside an app is
-  part of the app).
+  is a `package`. A library (`main` or `exports`) stays its own `package`
+  anywhere, even under a root app. A stub with no `bin`, `main` or `exports`
+  inside another deployable that is not a `package` (a Playwright folder or a
+  `{"type": "module"}` file inside an app) is folded into it: its files count
+  for that deployable, and the report lists and counts every folded directory.
   Workspace config is never read, so an app outside the workspace still shows.
   The table is data: `ts/src/coverage-map/markers.json`. A directory whose only
   marker no rule recognises is `unclassified`.
@@ -83,12 +85,12 @@ listed as not in the tree, with a stderr warning saying why.
 fails validation; with both, the row reads `excluded` and is not counted. A
 template journey cannot be lowered with `noUi`.
 
-`ignore` leaves directories a glob matches (such as committed fixture or
-example apps) out of the unmapped and unclassified counts. It matches
-deployables and unclassified directories alike. Each entry needs a `path` and a
-`reason`; one without a reason fails validation and names the entry. Ignored
-directories are still listed, with their reasons, and counted as `ignored` in
-the JSON denominator. Nothing is ignored by default.
+`ignore` leaves directories a glob matches (such as committed fixture or example
+apps) out of the unmapped and unclassified counts. It matches deployables and
+unclassified directories alike. Each entry needs a `path` and a `reason`; one
+without a reason fails validation and names the entry. Ignored directories are
+still listed, with their reasons, and counted as `ignored` in the JSON
+denominator. Nothing is ignored by default.
 
 Globs are repo-relative: `**` spans directories, `*` and `?` stay within one
 segment. Braces (`{a,b}`), brackets (`[0-9]`), backslashes, a leading `./` or
@@ -114,10 +116,11 @@ extends is a warning on stderr and is skipped.
 
 - Every count prints first: files listed (and tracked files skipped in
   dependency directories such as `node_modules` or `vendor`), journeys,
-  deployables (mapped, unmapped, exempt and ignored, which add up to the
+  deployables (mapped, unmapped, exempt and ignored, which add up to the total)
+  and the directories folded into an enclosing deployable (not part of that
   total), unclassified directories (not ignored and ignored), endpoints, test
-  files (unplaced and in ignored directories) and manifest globs (and how many
-  matched nothing).
+  files (unplaced and in ignored directories), manifest globs (and how many
+  matched nothing), and the runs and results read.
 - A cell reads `files (n)` when test files exist for that journey and depth,
   `gap` when none do, `na` for `ui_e2e` and `a11y` on a `ui: false` journey, and
   `unknown (no catalog adapter)` for `manual`. A `manual` cell with placed tests
@@ -133,21 +136,23 @@ extends is a warning on stderr and is skipped.
   `ignored`. `Ignored (n)` lists every ignored deployable and unclassified
   directory with its rule and reason; those are not counted as unmapped or
   unclassified.
-- `Unplaced` lists test files with no journey, no depth, only unrecognised
-  suite levels, or a deployable two journeys share, and run results naming a
-  file not in the tree. A test file that would be unplaced inside an ignored
-  directory is listed under `Test files in ignored directories` with its rule
-  instead.
-- `Globs that matched nothing` lists every journey `paths` entry that matched
-  0 files and every `ignore` rule that matched no deployable or unclassified
+- `Folded into an enclosing deployable (n)` lists each stub directory with the
+  deployable it was folded into; `folded` counts them in the JSON denominator
+  and the JSON lists them as `folded: [{ id, into }]`.
+- `Unplaced` lists test files with no journey, no depth, only unrecognised suite
+  levels, or a deployable two journeys share, and run results naming a file not
+  in the tree. A test file that would be unplaced inside an ignored directory is
+  listed under `Test files in ignored directories` with its rule instead.
+- `Globs that matched nothing` lists every journey `paths` entry that matched 0
+  files and every `ignore` rule that matched no deployable or unclassified
   directory, so a stale or mistyped entry shows. Both are counted in the JSON
   denominator (`manifestGlobs`, `unmatchedGlobs`).
 - Endpoints (Next.js route handlers and OpenAPI paths) are listed and counted.
-  Whether a test reaches each is graded in a later phase. A finder that fails
-  is listed, so its endpoints read unknown, not absent; an OpenAPI path item
-  that is a `$ref` is listed there too, since refs are not followed.
-- Warnings (such as an invalid template nothing extends) go to stderr, so
-  stdout stays the report or the JSON payload.
+  Whether a test reaches each is graded in a later phase. A finder that fails is
+  listed, so its endpoints read unknown, not absent; an OpenAPI path item that
+  is a `$ref` is listed there too, since refs are not followed.
+- Warnings (such as an invalid template nothing extends) go to stderr, so stdout
+  stays the report or the JSON payload.
 
 `--json` prints `canary.coverage-preview/0`. The stable `canary.coverage/1`
 schema comes with run-based grading.
