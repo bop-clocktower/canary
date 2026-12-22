@@ -23,6 +23,13 @@ export interface MarkerRule {
   withSiblings?: string[];
   /** The deployable is the nearest ancestor holding a package.json. */
   owner?: 'nearest-package';
+  /**
+   * A directory this rule alone classifies is no deployable when an
+   * enclosing directory is one classified by a non-yielding rule. A bare
+   * `package.json` under an app (a Playwright folder, a `{"type":"module"}`
+   * stub) is part of the app, so it must not take the app's tests (N2).
+   */
+  yieldsToEnclosing?: boolean;
 }
 
 export interface MarkerKind {

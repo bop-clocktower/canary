@@ -146,4 +146,35 @@ describe('buildFromRoot on a git checkout', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it('places tests under a nested bare package.json on the app journey (N2, probe p1)', () => {
+    const root = trackedRepo({
+      'apps/web/next.config.js': 'module.exports = {};',
+      'apps/web/e2e/package.json':
+        '{"private": true, "devDependencies": {"@playwright/test": "1"}}',
+      'apps/web/e2e/login.spec.ts':
+        "import { test } from '@playwright/test';\ntest('a', async ({ page }) => { await page.goto('/'); });",
+      'apps/web/src/esm/package.json': '{"type": "module"}',
+      'apps/web/src/esm/points.test.ts':
+        "import { it } from 'vitest';\nit('a', () => {});",
+      '.canary/coverage.json': JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        journeys: [{ id: 'login', deployables: ['apps/web'] }],
+      }),
+    });
+    try {
+      const r = buildFromRoot(root);
+      if (r.map === null) throw new Error(r.errors.join('\n'));
+      expect(r.map.deployables.map((d) => [d.id, d.kind])).toEqual([
+        ['apps/web', 'web'],
+      ]);
+      expect(r.map.unplaced).toEqual([]);
+      expect(r.map.placements.map((p) => [p.file, p.journeys])).toEqual([
+        ['apps/web/e2e/login.spec.ts', ['login']],
+        ['apps/web/src/esm/points.test.ts', ['login']],
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

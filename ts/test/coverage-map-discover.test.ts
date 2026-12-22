@@ -126,6 +126,45 @@ describe('marker discovery (criterion 3)', () => {
     ]);
   });
 
+  it('does not make a bare package.json inside an app a deployable (N2)', () => {
+    const found = run({
+      'apps/web/next.config.js': '',
+      'apps/web/e2e/package.json': '{"private": true, "devDependencies": {}}',
+      'apps/web/src/esm/package.json': '{"type": "module"}',
+      'apps/web/src/esm/deep/package.json': '{"type": "module"}',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['apps/web', 'web'],
+    ]);
+  });
+
+  it('keeps a nested package.json with a stronger marker (N2)', () => {
+    const found = run({
+      'apps/web/next.config.js': '',
+      'apps/web/tools/acme/package.json': '{"bin": {"acme": "c.js"}}',
+      'apps/web/docs/package.json': '{"private": true}',
+      'apps/web/docs/next.config.mjs': '',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['apps/web', 'web'],
+      ['apps/web/docs', 'web'],
+      ['apps/web/tools/acme', 'cli'],
+    ]);
+  });
+
+  it('keeps packages under a root that is only a package (N2)', () => {
+    const found = run({
+      'package.json': '{"private": true}',
+      'packages/ui/package.json': '{"name": "ui"}',
+      'packages/ui/src/esm/package.json': '{"type": "module"}',
+    });
+    expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
+      ['.', 'package'],
+      ['packages/ui', 'package'],
+      ['packages/ui/src/esm', 'package'],
+    ]);
+  });
+
   it('classifies a single-app repo root as "."', () => {
     expect(run({ 'next.config.mjs': '' }).deployables).toEqual([
       { id: '.', kind: 'web', markers: ['next.config.mjs'] },

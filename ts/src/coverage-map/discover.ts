@@ -3,6 +3,9 @@
  * anywhere in the tree is a deployable. Workspace config is never read.
  * A directory whose only markers are candidates no rule recognised is
  * `unclassified`, so an unknown framework is shown rather than dropped.
+ * A directory only a `yieldsToEnclosing` rule classifies (a bare
+ * package.json) is dropped inside a firmer deployable, so it cannot take
+ * that deployable's files through `ownerOf` (N2).
  */
 import { globToRegExp } from './glob.js';
 import type { MarkerRule, MarkerTable } from './markers.js';
@@ -31,6 +34,8 @@ interface Hit {
   rank: number;
   kind: DeployableKind | null;
   marker: string;
+  /** From a `yieldsToEnclosing` rule. */
+  yields: boolean;
 }
 
 interface TreeIndex {
@@ -131,6 +136,7 @@ function ruleHit(
     rank: c.rank,
     kind: c.kind,
     marker: relativeTo(owner, file),
+    yields: c.rule.yieldsToEnclosing === true,
   };
 }
 
@@ -142,6 +148,7 @@ function candidateHit(file: string, candidates: readonly RegExp[]): Hit | null {
     rank: CANDIDATE_RANK,
     kind: null,
     marker: name,
+    yields: false,
   };
 }
 
@@ -174,6 +181,7 @@ export function discover(
 function group(byDir: ReadonlyMap<string, Hit[]>): Discovery {
   const deployables: Deployable[] = [];
   const unclassified: Unclassified[] = [];
+  const yielding = new Set<string>();
   for (const id of [...byDir.keys()].sort()) {
     const hits = byDir.get(id) ?? [];
     const rank = Math.min(...hits.map((h) => h.rank));
@@ -182,8 +190,20 @@ function group(byDir: ReadonlyMap<string, Hit[]>): Discovery {
     const kind = best[0]?.kind ?? null;
     if (kind === null) unclassified.push({ id, markers });
     else deployables.push({ id, kind, markers });
+    if (kind !== null && best.every((h) => h.yields)) yielding.add(id);
   }
-  return { deployables, unclassified };
+  const firm = deployables.filter((d) => !yielding.has(d.id));
+  return {
+    deployables: deployables.filter(
+      (d) => !yielding.has(d.id) || !firm.some((f) => encloses(f.id, d.id)),
+    ),
+    unclassified,
+  };
+}
+
+/** True when directory `outer` strictly contains directory `inner`. */
+function encloses(outer: string, inner: string): boolean {
+  return outer !== inner && (outer === '.' || inner.startsWith(`${outer}/`));
 }
 
 const depthOf = (id: string): number => (id === '.' ? 0 : id.split('/').length);
