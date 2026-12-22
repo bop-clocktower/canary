@@ -92,6 +92,19 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **MCP tool results show hidden characters in repository text as code points
+  (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
+  ESC/ANSI sequences, C0/C1 controls, bidi or zero-width characters, or Unicode
+  tag characters reached the calling agent hidden from the user. Every
+  `canary__*` tool now shows each one as `\xHH` / `\u{H}` in its JSON result;
+  names, paths and code otherwise come back byte-for-byte (no Markdown escaping,
+  so `test_user_login` stays `test_user_login`), and source lines and runner
+  output keep their newlines and tabs. The tool's own error and guidance
+  sentences are flattened to one inert line, and a tool that throws now returns
+  its message that way, with `isError`, instead of raw. Separately,
+  `canary migrate --adoption-report` now fences the overlay path and absent
+  workflow names with `mdCode`, so a backtick in one no longer closes the code
+  span.
 - **The canary-setup-harness skill lists every file the leak gate needs
   (#2046).** It told an adopter to copy only
   `scripts/check_removed_symbols.mjs`, but the script imports three modules, so

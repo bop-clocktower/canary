@@ -416,7 +416,11 @@ via slash commands.
     together. `canary` human output wraps each repository value in `text`,
     `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
     whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw
-    `deps.out`/`deps.err` interpolation and on a stale allowlist count.
+    `deps.out`/`deps.err` interpolation and on a stale allowlist count. MCP tool
+    results go through `mcpResult` (`mcp.ts`, the ADR 0051 addendum, #2044) at
+    `toToolResult`, once for every tool: hidden characters shown as code points,
+    the tool's own prose through `plain`, and no Markdown escaping, since the
+    agent writes the values back into code.
   - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
     custom elements (needs attention, summary, feature matrix, tag groups,
     pipeline health, pass rate, failures by area, pillars, flaky, register,

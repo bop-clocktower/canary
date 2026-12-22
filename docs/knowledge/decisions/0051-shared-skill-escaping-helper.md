@@ -293,3 +293,54 @@ unterminated OSC (no BEL or ST) at a line end (LF or CR) in every twin, as
 `runnerOutput` already did, so it can no longer hide the lines after it; text on
 its own line still goes with it. Six corpus rows pin the unterminated OSC, a
 trailing lone ESC and a trailing `ESC (`.
+
+## Addendum: MCP tool results (#2044, option C)
+
+**Decided:** 2026-12-22 by the maintainer, recorded on
+[#2044](https://github.com/bop-clocktower/canary/issues/2044).
+
+MCP tool results go to an agent, not to a terminal or a Markdown renderer, and
+the agent often writes the values back into code (`analyze_file` →
+`write_test_file`). So the policy is not the human-output policy:
+
+|                                                                             | Policy for MCP tool results                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repository strings in **data fields** (names, paths, `manual_followups`, …) | Kept as they are, except that invisible characters are made visible with `visible` (no quotes): ESC/ANSI, C0/C1 controls other than ordinary whitespace in multi-line fields, bidi controls, zero-width characters, and Unicode tag characters (U+E0000–E007F). Each is shown as its code point, so the value stays faithful and an attack can be seen, by the agent and by the user in the tool panel. |
+| The tool's own **summary prose** that quotes repository text                | Goes through `plain`.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Markdown escaping (`md`, `mdCode`)                                          | **Not applied.** An agent doesn't render Markdown, and escaping would corrupt identifiers (`test_user_login` → `test\_user\_login`) that the agent writes back into files.                                                                                                                                                                                                                              |
+| Plain-word prompt injection                                                 | Not addressed by escaping. Structure is the defense: repository text stays in named data fields and is never interpolated into the tool's own instruction-like sentences.                                                                                                                                                                                                                               |
+
+Rejected:
+
+- **A.** Full `md`/`plain` escaping. It breaks code round-trips.
+- **B.** Everything raw. Invisible characters would reach the agent hidden from
+  the user.
+
+**How it is applied.** One function at the response boundary,
+[`ts/src/core/hardening/mcp.ts`](../../../ts/src/core/hardening/mcp.ts)
+`mcpResult`, called by `toToolResult` in `ts/src/mcp-server.ts`, so every
+`canary__*` tool gets it and a new tool cannot forget it. `toToolResult` also
+catches a throw from the tool and returns `{"error": …}` with `isError`, since
+the SDK would otherwise send the raw exception message. It walks the result
+after a JSON round trip (exactly what goes on the wire): strings in arrays and
+nested objects, object keys too, and leaves numbers, booleans and `null` alone.
+A field's shape is chosen by its name and applies to everything under it:
+
+- **prose**: `error`, `guidance`, and the persona resolver's `reason` and
+  `warnings`. `plain`, unclamped.
+- **multi-line**: `context_snippets` (`analyze_file`'s source lines) and
+  `output` (`run_tests`' runner output). As data, except LF, CRLF and tab are
+  kept, since they are the content. A bare CR is shown (`\x0d`).
+- **data**: every other field. An unnamed field is data, so a field nobody
+  listed is handled strictly, never passed raw.
+
+No tool returns code the agent asked to write or code the tool generates:
+`write_test_file` returns only `written_path`, so the content it wrote is never
+echoed or altered. `visible` covers U+E0000–E007F already (`\p{C}` includes both
+the assigned tag characters, `Cf`, and the unassigned gaps, `Cn`);
+`ts/test/mcp-output-policy.test.ts` pins all 128.
+
+**Known costs.** `{quote: false}` does not escape `\`, so a literal `\x1b` typed
+into a name reads the same as a real ESC shown; the alternative, quoting, would
+change every value. A ZWJ emoji sequence is shown split (`\u{200d}`). Two keys
+that differ only by a hidden character could collapse into one.
