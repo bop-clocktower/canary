@@ -223,4 +223,56 @@ describe('buildMap', () => {
     expect(m.unrecognisedLevels).toEqual([{ file, levels: ['smoke'] }]);
     expect(buildMap(inputs()).unrecognisedLevels).toEqual([]);
   });
+
+  it('counts the files each journey path and the rows each ignore rule matched (N5, N6)', () => {
+    const m = buildMap({
+      ...inputs(),
+      journeys: [
+        journey('login', {
+          paths: ['apps/web/e2e/**', 'apps/web/e2e/checkout/**'],
+        }),
+      ],
+      ignore: [
+        { path: 'console/**', reason: 'Demo console' },
+        { path: 'examples/**', reason: 'Examples' },
+      ],
+    });
+    expect(m.pathMatches).toEqual([
+      { journey: 'login', path: 'apps/web/e2e/**', files: 1 },
+      { journey: 'login', path: 'apps/web/e2e/checkout/**', files: 0 },
+    ]);
+    expect(m.ignoreMatches).toEqual([
+      { path: 'console/**', reason: 'Demo console', rows: 1 },
+      { path: 'examples/**', reason: 'Examples', rows: 0 },
+    ]);
+  });
+
+  it('lists test files inside an ignored directory as ignored, not unplaced (N5)', () => {
+    const files = [
+      ...FILES,
+      'tools/legacy/webpack.config.js',
+      'tools/legacy/w.test.js',
+    ].sort();
+    const tree: Record<string, string> = {
+      ...TREE,
+      'tools/legacy/w.test.js': "test('x', () => {});",
+    };
+    const r = (rel: string): string | null => tree[rel] ?? null;
+    const rule = { path: 'console/**', reason: 'Demo console' };
+    const tools = { path: 'tools/**', reason: 'Retired widget' };
+    const m = buildMap({
+      ...inputs(),
+      files,
+      read: r,
+      discovery: discover(files, loadMarkers(), r),
+      results: [],
+      ignore: [rule, tools],
+    });
+    expect(m.unplaced).toEqual([]);
+    expect(m.ignoredTests).toEqual([
+      { file: 'console/admin/app/a.test.js', ignored: rule },
+      { file: 'tools/legacy/w.test.js', ignored: tools },
+    ]);
+    expect(m.testFiles).toBe(3);
+  });
 });

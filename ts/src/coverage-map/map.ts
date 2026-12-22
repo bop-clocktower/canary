@@ -58,6 +58,28 @@ export interface UnrecognisedLevels {
   levels: string[];
 }
 
+/** How many listed files one journey `paths` entry matched (N6). */
+export interface PathMatch {
+  journey: string;
+  path: string;
+  files: number;
+}
+
+/**
+ * How many deployable and unclassified rows one `ignore` rule matched. An
+ * ignore rule matches directory ids, so rows, not files, are what it
+ * reaches; 0 is a stale or mistyped rule (N5).
+ */
+export interface IgnoreMatch extends IgnoreRule {
+  rows: number;
+}
+
+/** A test file inside an ignored directory: listed, never unplaced (N5). */
+export interface IgnoredTest {
+  file: string;
+  ignored: IgnoreRule;
+}
+
 export interface CoverageMap {
   gitignore: boolean;
   files: number;
@@ -71,6 +93,12 @@ export interface CoverageMap {
   finderFailures: FinderFailure[];
   placements: Placement[];
   unplaced: Unplaced[];
+  /** Test files a deployable or unclassified row an ignore rule matched holds. */
+  ignoredTests: IgnoredTest[];
+  /** Every journey `paths` entry with the count of listed files it matched. */
+  pathMatches: PathMatch[];
+  /** Every `ignore` rule with the count of rows it matched. */
+  ignoreMatches: IgnoreMatch[];
   overlaps: PathOverlap[];
   unrecognisedLevels: UnrecognisedLevels[];
   suggestions: Suggestion[];
@@ -97,11 +125,24 @@ export function buildMap(inp: MapInputs): CoverageMap {
   const results = byFile(inp.results);
   const tests = inp.files.filter((f) => isTestEvidence(f) || results.has(f));
   const ctx = { journeys: inp.journeys, deployables, results };
+  const rows = [
+    ...deployables.map((d) => ({
+      id: d.id,
+      ignored: ignoredBy(d.id, inp.ignore),
+    })),
+    ...unclassified.map((u) => ({
+      id: u.id,
+      ignored: ignoredBy(u.id, inp.ignore),
+    })),
+  ];
   const placements: Placement[] = [];
   const unplaced: Unplaced[] = [];
+  const ignoredTests: IgnoredTest[] = [];
   for (const file of tests) {
     const p = placeFile(file, runnerDepths(file, inp.read(file)), ctx);
-    if ('reason' in p) unplaced.push(p);
+    const rule = 'reason' in p ? ignoredHolder(file, rows) : null;
+    if (rule !== null) ignoredTests.push({ file, ignored: rule });
+    else if ('reason' in p) unplaced.push(p);
     else placements.push(p);
   }
   unplaced.push(...missing(inp.results, new Set(inp.files)));
@@ -134,6 +175,18 @@ export function buildMap(inp: MapInputs): CoverageMap {
     finderFailures: found.failures,
     placements,
     unplaced,
+    ignoredTests,
+    pathMatches: inp.journeys.flatMap((j) =>
+      j.paths.map((path) => ({
+        journey: j.id,
+        path,
+        files: inp.files.filter((f) => matchesAny(f, [path])).length,
+      })),
+    ),
+    ignoreMatches: (inp.ignore ?? []).map((r) => ({
+      ...r,
+      rows: rows.filter((row) => matchesAny(row.id, [r.path])).length,
+    })),
     overlaps: placements
       .filter((p) => p.overlappingPaths === true)
       .map((p) => ({ file: p.file, journeys: p.journeys })),
@@ -152,6 +205,25 @@ function ignoredBy(
   rules: readonly IgnoreRule[] = [],
 ): IgnoreRule | null {
   return rules.find((r) => matchesAny(id, [r.path])) ?? null;
+}
+
+/**
+ * The ignore rule of the deepest deployable or unclassified row holding
+ * `file`, or null when that row is not ignored (or none holds it). A test
+ * the map could not place inside an ignored fixture app is ignored with it,
+ * not reported as unplaced (N5).
+ */
+function ignoredHolder(
+  file: string,
+  rows: readonly { id: string; ignored: IgnoreRule | null }[],
+): IgnoreRule | null {
+  const depth = (id: string): number => (id === '.' ? 0 : id.split('/').length);
+  let best: { id: string; ignored: IgnoreRule | null } | null = null;
+  for (const r of rows) {
+    if (r.id !== '.' && !file.startsWith(`${r.id}/`)) continue;
+    if (best === null || depth(r.id) > depth(best.id)) best = r;
+  }
+  return best?.ignored ?? null;
 }
 
 function byFile(results: readonly RunResult[]): Map<string, RunResult[]> {
