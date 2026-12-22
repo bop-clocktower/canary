@@ -40,32 +40,40 @@ function attributes(raw: Raw): Record<string, string> {
   return Object.fromEntries(entries.map(([k, v]) => [k, String(v)]));
 }
 
-/** The last snapshot of one frame, with every reference resolved. */
-function resolveLast(frames: Raw[]): DomNode | null {
-  const cache = new Map<number, Raw[]>();
-  const nodesAt = (i: number): Raw[] => {
-    const known = cache.get(i) ?? nodesOf(frames[i]);
-    cache.set(i, known);
+/** One frame's snapshots, oldest first, with references resolved on demand. */
+class FrameHistory {
+  private readonly cache = new Map<number, Raw[]>();
+
+  constructor(private readonly frames: Raw[]) {}
+
+  private nodesAt(index: number): Raw[] {
+    const known = this.cache.get(index) ?? nodesOf(this.frames[index]);
+    this.cache.set(index, known);
     return known;
-  };
-  const visit = (n: Raw, index: number): DomNode | string | null => {
+  }
+
+  private follow([back, at]: [number, number], index: number) {
+    // A reference to its own snapshot could recurse forever; none is valid.
+    if (!(back > 0) || back > index) return null;
+    return this.resolve(this.nodesAt(index - back)[at], index - back);
+  }
+
+  private resolve(n: Raw, index: number): DomNode | string | null {
     if (typeof n === 'string') return n;
-    if (isReference(n)) {
-      const [back, at] = n[0];
-      // A reference to its own snapshot could recurse forever; none is valid.
-      if (!(back > 0) || back > index) return null;
-      const target = nodesAt(index - back)[at];
-      return target === undefined ? null : visit(target, index - back);
-    }
+    if (isReference(n)) return this.follow(n[0], index);
     if (!isElement(n)) return null;
     const children = n
       .slice(2)
-      .map((c) => visit(c, index))
+      .map((c) => this.resolve(c, index))
       .filter((c) => c !== null);
     return { tag: n[0].toLowerCase(), attrs: attributes(n[1]), children };
-  };
-  const last = visit(frames[frames.length - 1], frames.length - 1);
-  return last === null || typeof last === 'string' ? null : last;
+  }
+
+  last(): DomNode | null {
+    const index = this.frames.length - 1;
+    const dom = this.resolve(this.frames[index], index);
+    return typeof dom === 'string' ? null : dom;
+  }
 }
 
 interface FrameEvent {
@@ -82,23 +90,24 @@ function parseLine(line: string): FrameEvent | null {
   }
 }
 
+/** Raw snapshots in one trace file, grouped by frame in first-seen order. */
+function framesOf(trace: string): Raw[][] {
+  const frames = new Map<string, Raw[]>();
+  for (const line of trace.split('\n')) {
+    const event = parseLine(line);
+    if (event?.type !== 'frame-snapshot' || !event.snapshot) continue;
+    const id = event.snapshot.frameId ?? '';
+    const list = frames.get(id) ?? [];
+    list.push(event.snapshot.html);
+    frames.set(id, list);
+  }
+  return [...frames.values()];
+}
+
 /** Last DOM of every frame in the given `*.trace` files, first-seen order. */
 export function lastSnapshots(traces: string[]): DomNode[] {
-  const out: DomNode[] = [];
-  for (const trace of traces) {
-    const frames = new Map<string, Raw[]>();
-    for (const line of trace.split('\n')) {
-      const event = parseLine(line);
-      if (event?.type !== 'frame-snapshot' || !event.snapshot) continue;
-      const id = event.snapshot.frameId ?? '';
-      const list = frames.get(id) ?? [];
-      list.push(event.snapshot.html);
-      frames.set(id, list);
-    }
-    for (const list of frames.values()) {
-      const dom = resolveLast(list);
-      if (dom) out.push(dom);
-    }
-  }
-  return out;
+  return traces
+    .flatMap(framesOf)
+    .map((frames) => new FrameHistory(frames).last())
+    .filter((dom) => dom !== null);
 }

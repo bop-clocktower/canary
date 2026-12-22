@@ -17,7 +17,7 @@ const STORED = 0;
 const DEFLATED = 8;
 
 /** Largest total uncompressed size read from one archive. */
-export const MAX_INFLATED = 256 * 1024 * 1024;
+const MAX_INFLATED = 256 * 1024 * 1024;
 
 function findEocd(zip: Buffer): number {
   const floor = Math.max(0, zip.length - EOCD_SIZE - MAX_COMMENT);
