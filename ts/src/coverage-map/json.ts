@@ -2,7 +2,7 @@
  * The JSON-object guard every coverage-map reader shares (manifest, runs,
  * templates, OpenAPI). Kept here, not borrowed: the `isRecord` helpers in
  * analysis/ and guardian/ sit outside this layer's allowed dependencies
- * (core, util), and neither of those exports one.
+ * (core, util, history), and neither of those exports one.
  */
 
 import { jsonErrorReason } from '../core/hardening/index.js';
