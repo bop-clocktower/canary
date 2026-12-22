@@ -1,6 +1,13 @@
 /**
  * Repo-relative globs for journey `paths`, template `match.paths` and marker
  * files: `**` spans directories, `*` and `?` stay within one segment.
+ *
+ * Not `core/fs-glob.ts`. That one walks the filesystem segment by segment
+ * for the migrator and escapes `?` (its patterns are fixed in code). This
+ * one tests whole repo-relative strings already listed by git, so it
+ * compiles one RegExp per glob, and treats `?` as a one-character wildcard
+ * because the globs are written by users in the manifest. Everything else
+ * outside the dialect is rejected by `globError`, never read as a literal.
  */
 
 /**
