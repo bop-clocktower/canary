@@ -23,7 +23,8 @@ const GRADED = join(FIXTURES, 'monorepo-graded');
 const CONFIG = join(GRADED, 'coverage.json');
 const VITEST = join(GRADED, 'vitest.json');
 const ISSUE = 'https://github.com/acme/app/issues/123';
-const NOW = ['--now', '2026-12-22T00:00:00Z'];
+const NOW_AT = '2026-12-22T00:00:00Z';
+const NOW = ['--now', NOW_AT];
 const tmps: string[] = [];
 afterEach(() => {
   for (const t of tmps.splice(0)) rmSync(t, { recursive: true, force: true });
@@ -179,7 +180,7 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
       '<testsuites><testsuite name="acme" tests="1"><testcase classname="format" name="formats points" file="console/admin/app/utils/format.test.js"/></testsuite></testsuites>',
     );
     // Pin the file mtime to --now: dating by mtime would make it fresh.
-    const at = new Date(NOW[1]);
+    const at = new Date(NOW_AT);
     utimesSync(junit, at, at);
     const r = await report(['--config', CONFIG, '--results', junit, ...NOW]);
     const c = await cells(['--config', CONFIG, '--results', junit, ...NOW]);
