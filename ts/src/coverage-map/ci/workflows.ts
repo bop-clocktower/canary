@@ -5,7 +5,8 @@
  * `defaults.run.working-directory`). A workflow that does not parse, a job
  * that calls a reusable workflow, and another CI system's config are
  * `unreadable` and named, so a cell they might wire reads `unknown`, never
- * a silent `files`. Steps that `uses:` an action are not read.
+ * a silent `files`. Steps that `uses:` an action are not read. A job or step
+ * with a literal `if: false` never runs, so it wires nothing.
  */
 import { load as loadYaml } from 'js-yaml';
 
@@ -102,7 +103,7 @@ function addJob(
   dir: string,
   out: CiConfig,
 ): void {
-  if (!isObj(job)) return;
+  if (!isObj(job) || never(job)) return;
   if (typeof job.uses === 'string') {
     const reason = `calls the reusable workflow ${job.uses}, which is not read`;
     out.unreadable.push({ file: `${file}#${id}`, reason });
@@ -114,9 +115,14 @@ function addJob(
   out.jobs.push({ file, job: id, steps });
 }
 
+/** A literal `if: false` (or `${{ false }}`): the job or step never runs. */
+const NEVER = /^\s*(?:\$\{\{\s*false\s*\}\}|false)\s*$/;
+const never = (o: Obj): boolean =>
+  o.if === false || (typeof o.if === 'string' && NEVER.test(o.if));
+
 /** A `run:` step; its own `working-directory` is relative to the root. */
 function stepOf(step: Obj, dir: string): CiStep[] {
-  if (typeof step.run !== 'string') return [];
+  if (typeof step.run !== 'string' || never(step)) return [];
   const wd = step['working-directory'];
   return [
     { run: step.run, dir: typeof wd === 'string' ? joinDir('.', wd) : dir },

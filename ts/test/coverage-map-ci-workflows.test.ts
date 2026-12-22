@@ -75,6 +75,39 @@ describe('readWorkflows (wildcat D5)', () => {
     );
   });
 
+  it('treats a job or step with a literal if: false as not running', () => {
+    const files = {
+      '.github/workflows/ci.yml': [
+        'on: push',
+        'jobs:',
+        '  off:',
+        '    if: false',
+        '    steps:',
+        '      - run: npx jest',
+        '  deploy:',
+        "    if: '${{ false }}'",
+        '    uses: ./.github/workflows/deploy.yml',
+        '  unit:',
+        '    steps:',
+        '      - run: npx playwright test',
+        '        if: false',
+        '      - run: npx vitest run',
+        '        if: ${{ false }}',
+        '      - run: npx jest',
+        "        if: github.event_name == 'push'",
+      ].join('\n'),
+    };
+    const ci = readWorkflows(Object.keys(files), reader(files));
+    expect(ci.jobs).toEqual<CiJob[]>([
+      {
+        file: '.github/workflows/ci.yml',
+        job: 'unit',
+        steps: [{ run: 'npx jest', dir: '.' }],
+      },
+    ]);
+    expect(ci.unreadable).toEqual([]);
+  });
+
   it('names what it cannot read: a reusable workflow, bad YAML, another CI', () => {
     const files = {
       '.github/workflows/ci.yml':
