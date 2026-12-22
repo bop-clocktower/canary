@@ -263,7 +263,7 @@ jobs:
 ~/.canary/
   overlays/
     example-org-example-overlay/   # full git clone
-  overlays.json                    # registry: name, source, ref, path, addedDate, precedence
+  overlays.json                    # registry: name, source, ref, path, addedDate, consent, precedence
   skills/                          # legacy hand-installed global skills — still work
 ```
 
@@ -287,6 +287,14 @@ no remote branch, so a fetch would not change what they report. If you have
 edited files inside a clone, `update` refuses and prints the clone path so
 nothing is silently discarded; commit or stash your changes, or remove and
 re-add the overlay.
+
+Consent for an overlay's `command-succeeds` doctor checks covers those commands
+**at the commit you approved them**, so an `update` that moves the clone to a
+new commit asks again (#2029): `update` prints
+`overlay "<name>": moved from <old> to <new> …`, `doctor` skips those checks
+until you re-run `canary overlay add <source>`, and that re-add records the new
+commit. See
+[Consent and `command-succeeds`](doctor.md#consent-and-command-succeeds).
 
 ---
 
