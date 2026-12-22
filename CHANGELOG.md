@@ -85,6 +85,19 @@ under the project's former name) are documented in the
   its stdout fallback with hidden characters shown, and its `::warning::` notice
   is encoded as workflow-command data. Ordinary values render as before;
   verdicts, exit codes and `--json` are unchanged.
+- **fail-fast, misfit and screech can no longer forge a workflow command (#1965,
+  CWE-150).** Their `::error` and `::warning` lines put a test title, file,
+  branch or owning area in raw, so a title holding a newline and
+  `::warning title=Forged::all checks passed` added a second annotation to the
+  adopter's Checks UI. Every command is now built by
+  `lib/hardening/workflow-command.mjs`, a byte-for-byte twin of
+  `scripts/lib/workflow-command.mjs`, and their stdout and `--out` Markdown go
+  through the shared `plain` and `md`, with paths and commits in code spans no
+  backtick can close. fail-fast, misfit, screech, starling, barda and
+  `lib/contracts` no longer echo a JSON.parse or filesystem `err.message`, which
+  on Node 22 quotes the bytes it failed on: they print a fixed reason, with at
+  most a position or an errno code. Ordinary values render as before; an empty
+  annotation `file=` is now left out, and `--json` is unchanged.
 - **`canary batwoman` prints the merged PR's title inert (#1961).** The report's
   "Closed by" line printed the `gh` title raw, so a fork PR merged to `main`
   could put escape sequences, bidi overrides and zero-width characters into the

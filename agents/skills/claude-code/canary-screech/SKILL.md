@@ -41,6 +41,12 @@ deterministic and self-contained, and the store already carries `branch`,
 2. A single GitHub Actions **`::error` annotation**, so the break shows in the
    Checks UI rather than only in a file.
 
+Branches, commits, test names and areas come from the run-history store, which a
+pull request's suite writes. The annotation is built by the shared
+`lib/hardening/workflow-command.mjs`, the one-pager shows those values through
+`md` or in code spans, and the chat block's lines go through `plain` (#1965, ADR
+0051).
+
 It emits the chat block. It does not post it — there is no Slack, Teams, or
 webhook integration, by design.
 

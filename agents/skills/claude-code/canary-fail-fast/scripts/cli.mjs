@@ -25,6 +25,7 @@ import { parseFailures } from './parse.mjs';
 import { buildDigest } from './digest.mjs';
 import { checkConfig } from './fastfail_check.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { systemErrorReason } from '../../../lib/hardening/errors.mjs';
 
 const PREFIX = 'canary-fail-fast:';
 const DASH = '\u2014'; // em dash (see digest.mjs)
@@ -78,7 +79,7 @@ function auditConfig(configPath) {
   try {
     text = fs.readFileSync(configPath, 'utf8');
   } catch (exc) {
-    console.error(`${PREFIX} cannot read config: ${exc.message}`);
+    console.error(`${PREFIX} cannot read config: ${systemErrorReason(exc)}`);
     return 1;
   }
   const recs = checkConfig(text);

@@ -23,6 +23,12 @@ the CI log + Checks, not a file). Two halves:
 Self-contained: it bundles a minimal Playwright JSON parser and the failure
 categorizer, so it has no dependency on any other skill.
 
+Test titles and files are a pull request's text in CI, so every `::error` is
+built by the shared `lib/hardening/workflow-command.mjs` and each digest line
+goes through `plain` (ADR 0051, #1965): a newline in a title cannot forge a
+second annotation. An unparseable results file is reported by position, never by
+quoting its bytes.
+
 ## Fail-fast config (paste into `playwright.config.ts`)
 
 ```ts
