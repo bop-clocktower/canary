@@ -27,10 +27,13 @@ describe('renderMarkdown', () => {
       [
         '# Coverage map (static level: files)',
         '',
+        '- Files listed: 18 (0 tracked files skipped in dependency directories)',
         '- Journeys: 1 (1 undeclared; 0 excluded, not counted)',
-        '- Deployables: 5 (2 unmapped; 0 ignored; 1 unclassified)',
+        '- Deployables: 5 (1 mapped; 2 unmapped; 2 exempt (package); 0 ignored)',
+        '- Unclassified directories: 1 (1 not ignored; 0 ignored)',
         '- Endpoints: 5 (reachability not graded at this level)',
-        '- Test files: 5; unplaced: 5',
+        '- Test files: 5; unplaced: 5; in ignored directories: 0',
+        '- Manifest globs: 0 (0 matched nothing)',
       ].join('\n'),
     );
   });
@@ -102,7 +105,10 @@ describe('renderMarkdown', () => {
       unclassified: map.unclassified.map((u) => ({ ...u, ignored: why })),
     });
     expect(out).toContain(
-      '- Deployables: 5 (2 unmapped; 1 ignored; 0 unclassified)',
+      '- Deployables: 5 (1 mapped; 2 unmapped; 2 exempt (package); 0 ignored)',
+    );
+    expect(out).toContain(
+      '- Unclassified directories: 1 (0 not ignored; 1 ignored)',
     );
     expect(out).toContain(
       'Ignored (1): tools/legacy-widget (unclassified; tools/**: Retired widget). Listed by the manifest `ignore`; not counted as unmapped or unclassified.',
@@ -126,7 +132,7 @@ describe('renderMarkdown', () => {
       ),
     });
     expect(out).toContain(
-      '- Deployables: 5 (1 unmapped; 1 ignored; 1 unclassified)',
+      '- Deployables: 5 (1 mapped; 1 unmapped; 2 exempt (package); 1 ignored)',
     );
     expect(out).toContain('| console/admin | mfe | ignored |');
     expect(out).toContain('Unmapped deployables (1): apps/api.');
@@ -136,6 +142,83 @@ describe('renderMarkdown', () => {
     expect(md).toContain(
       'Unclassified (1): tools/legacy-widget (webpack.config.js).',
     );
+  });
+
+  it('adds the deployable breakdown up to the total (N7)', () => {
+    const why = { path: 'tools/**', reason: 'Retired widget' };
+    const extra = ['tools/a', 'tools/b'].map((id) => ({
+      id,
+      markers: ['Procfile'],
+      ignored: why,
+    }));
+    const out = renderMarkdown({
+      ...map,
+      unclassified: [
+        ...map.unclassified.map((u) => ({ ...u, ignored: why })),
+        ...extra,
+      ],
+    });
+    expect(out).toContain(
+      '- Deployables: 5 (1 mapped; 2 unmapped; 2 exempt (package); 0 ignored)',
+    );
+    expect(out).toContain(
+      '- Unclassified directories: 3 (0 not ignored; 3 ignored)',
+    );
+  });
+
+  it('counts the tracked files skipped by dependency directory (N1, N9)', () => {
+    const out = renderMarkdown({
+      ...map,
+      skippedTracked: [
+        { dir: 'node_modules', files: 3 },
+        { dir: 'vendor', files: 1 },
+      ],
+    });
+    expect(out).toContain(
+      '- Files listed: 18 (4 tracked files skipped in dependency directories: node_modules 3, vendor 1)',
+    );
+  });
+
+  it('lists test files in ignored directories with their rule, not as unplaced (N5)', () => {
+    const why = { path: 'console/**', reason: 'Demo console' };
+    const out = renderMarkdown({
+      ...map,
+      ignoredTests: [{ file: 'console/admin/app/a.test.js', ignored: why }],
+    });
+    expect(out).toContain(
+      '- Test files: 5; unplaced: 5; in ignored directories: 1',
+    );
+    expect(out).toContain(
+      [
+        '## Test files in ignored directories (1)',
+        '',
+        '- console/admin/app/a.test.js (console/**: Demo console)',
+      ].join('\n'),
+    );
+  });
+
+  it('warns about every manifest glob that matched nothing (N5, N6)', () => {
+    const out = renderMarkdown({
+      ...map,
+      pathMatches: [
+        { journey: 'login', path: 'apps/web/e2e/**', files: 2 },
+        { journey: 'checkout', path: 'apps/web/e2e/checkout/**', files: 0 },
+      ],
+      ignoreMatches: [
+        { path: 'examples/**', reason: 'Examples', rows: 0 },
+        { path: 'tools/**', reason: 'Retired widget', rows: 1 },
+      ],
+    });
+    expect(out).toContain('- Manifest globs: 4 (2 matched nothing)');
+    expect(out).toContain(
+      [
+        '## Globs that matched nothing (2)',
+        '',
+        '- journey checkout paths "apps/web/e2e/checkout/**": matched 0 files',
+        '- ignore "examples/**" (Examples): matched 0 deployable or unclassified directories',
+      ].join('\n'),
+    );
+    expect(md).not.toContain('## Globs that matched nothing');
   });
 
   it('lists unplaced items with their reason', () => {
@@ -157,17 +240,43 @@ describe('toJson', () => {
       journeys: 1,
       excludedJourneys: 0,
       undeclaredJourneys: 1,
+      filesListed: 18,
+      skippedTracked: 0,
       deployables: 5,
+      mapped: 1,
       unmapped: 2,
+      exempt: 2,
+      ignoredDeployables: 0,
       ignored: 0,
       unclassified: 1,
+      ignoredUnclassified: 0,
       endpoints: 5,
       finderFailures: 0,
       testFiles: 5,
       unplaced: 5,
+      ignoredTests: 0,
       overlappingPaths: 0,
       unrecognisedLevels: 0,
+      manifestGlobs: 0,
+      unmatchedGlobs: 0,
     });
+    expect(json.skippedTracked).toEqual([]);
+    expect(json.ignoredTests).toEqual([]);
+    expect(json.pathMatches).toEqual([]);
+    expect(json.ignoreMatches).toEqual([]);
+  });
+
+  it('counts globs that matched nothing and ignored test files (N5, N6)', () => {
+    const why = { path: 'console/**', reason: 'Demo console' };
+    const out = toJson({
+      ...map,
+      ignoredTests: [{ file: 'console/admin/app/a.test.js', ignored: why }],
+      pathMatches: [{ journey: 'x', path: 'a/**', files: 0 }],
+      ignoreMatches: [{ ...why, rows: 0 }],
+    }) as { denominator: Record<string, number> };
+    expect(out.denominator.ignoredTests).toBe(1);
+    expect(out.denominator.manifestGlobs).toBe(2);
+    expect(out.denominator.unmatchedGlobs).toBe(2);
   });
 
   it('counts files with unrecognised levels in the denominator (S3)', () => {
@@ -212,6 +321,8 @@ describe('toJson', () => {
       unclassified: { id: string; ignored: unknown }[];
     };
     expect(out.denominator.ignored).toBe(1);
+    expect(out.denominator.ignoredDeployables).toBe(0);
+    expect(out.denominator.ignoredUnclassified).toBe(1);
     expect(out.denominator.unclassified).toBe(0);
     expect(out.unclassified[0]?.ignored).toEqual(why);
   });

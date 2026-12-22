@@ -102,8 +102,12 @@ extends is a warning on stderr and is skipped.
 
 ## Reading the report
 
-- Every count prints first: journeys, deployables (unmapped, ignored,
-  unclassified), endpoints, test files and unplaced items.
+- Every count prints first: files listed (and tracked files skipped in
+  dependency directories such as `node_modules` or `vendor`), journeys,
+  deployables (mapped, unmapped, exempt and ignored, which add up to the
+  total), unclassified directories (not ignored and ignored), endpoints, test
+  files (unplaced and in ignored directories) and manifest globs (and how many
+  matched nothing).
 - A cell reads `files (n)` when test files exist for that journey and depth,
   `gap` when none do, `na` for `ui_e2e` and `a11y` on a `ui: false` journey, and
   `unknown (no catalog adapter)` for `manual`. A `manual` cell with placed tests
@@ -121,7 +125,13 @@ extends is a warning on stderr and is skipped.
   unclassified.
 - `Unplaced` lists test files with no journey, no depth, only unrecognised
   suite levels, or a deployable two journeys share, and run results naming a
-  file not in the tree.
+  file not in the tree. A test file that would be unplaced inside an ignored
+  directory is listed under `Test files in ignored directories` with its rule
+  instead.
+- `Globs that matched nothing` lists every journey `paths` entry that matched
+  0 files and every `ignore` rule that matched no deployable or unclassified
+  directory, so a stale or mistyped entry shows. Both are counted in the JSON
+  denominator (`manifestGlobs`, `unmatchedGlobs`).
 - Endpoints (Next.js route handlers and OpenAPI paths) are listed and counted.
   Whether a test reaches each is graded in a later phase. A finder that fails
   is listed, so its endpoints read unknown, not absent; an OpenAPI path item

@@ -8,7 +8,9 @@ import type { Cell } from './grade.js';
 import type {
   CoverageMap,
   DeployableRow,
+  IgnoreMatch,
   JourneyRow,
+  PathMatch,
   UnclassifiedRow,
 } from './map.js';
 import { DEPTHS, type UnplacedReason } from './types.js';
@@ -16,25 +18,41 @@ import { DEPTHS, type UnplacedReason } from './types.js';
 export const PREVIEW_SCHEMA = 'canary.coverage-preview/0';
 
 export interface Denominator {
+  /** Files the tree listing returned (N9). */
+  filesListed: number;
+  /** Tracked files left out in dependency directories (N1). */
+  skippedTracked: number;
   journeys: number;
   excludedJourneys: number;
   undeclaredJourneys: number;
+  /** mapped + unmapped + exempt + ignoredDeployables (N7). */
   deployables: number;
+  mapped: number;
   unmapped: number;
+  /** `package` deployables no ignore rule matched. */
+  exempt: number;
+  ignoredDeployables: number;
   /**
    * Deployables and unclassified rows a manifest `ignore` rule leaves out of
-   * `unmapped` and `unclassified`.
+   * `unmapped` and `unclassified`: ignoredDeployables + ignoredUnclassified.
    */
   ignored: number;
   /** Unclassified rows no `ignore` rule matched. */
   unclassified: number;
+  ignoredUnclassified: number;
   endpoints: number;
   finderFailures: number;
   testFiles: number;
   unplaced: number;
+  /** Test files inside an ignored directory, listed apart from unplaced (N5). */
+  ignoredTests: number;
   overlappingPaths: number;
   /** Placed files whose suite also named levels no alias maps (S3). */
   unrecognisedLevels: number;
+  /** Journey `paths` entries plus `ignore` rules. */
+  manifestGlobs: number;
+  /** Of `manifestGlobs`, the ones that matched nothing (N5, N6). */
+  unmatchedGlobs: number;
 }
 
 const live = (m: CoverageMap): JourneyRow[] =>
@@ -42,6 +60,19 @@ const live = (m: CoverageMap): JourneyRow[] =>
 
 export const unmappedOf = (m: CoverageMap): DeployableRow[] =>
   m.deployables.filter((d) => !d.mapped && !d.exempt && d.ignored === null);
+
+const mappedOf = (m: CoverageMap): DeployableRow[] =>
+  m.deployables.filter((d) => d.mapped && !d.exempt && d.ignored === null);
+
+const exemptOf = (m: CoverageMap): DeployableRow[] =>
+  m.deployables.filter((d) => d.exempt && d.ignored === null);
+
+/** Journey paths that matched no listed file, and ignore rules no row. */
+const unmatchedPathsOf = (m: CoverageMap): PathMatch[] =>
+  m.pathMatches.filter((p) => p.files === 0);
+
+const unmatchedIgnoresOf = (m: CoverageMap): IgnoreMatch[] =>
+  m.ignoreMatches.filter((r) => r.rows === 0);
 
 export const ignoredOf = (m: CoverageMap): DeployableRow[] =>
   m.deployables.filter((d) => d.ignored !== null);
@@ -70,19 +101,28 @@ export const checkedOf = (m: CoverageMap): number =>
 export function denominator(m: CoverageMap): Denominator {
   const counted = live(m);
   return {
+    filesListed: m.files,
+    skippedTracked: m.skippedTracked.reduce((n, s) => n + s.files, 0),
     journeys: counted.length,
     excludedJourneys: m.journeys.length - counted.length,
     undeclaredJourneys: counted.filter((j) => j.undeclared).length,
     deployables: m.deployables.length,
+    mapped: mappedOf(m).length,
     unmapped: unmappedOf(m).length,
+    exempt: exemptOf(m).length,
+    ignoredDeployables: ignoredOf(m).length,
     ignored: ignoredOf(m).length + ignoredUnclassifiedOf(m).length,
     unclassified: unclassifiedOf(m).length,
+    ignoredUnclassified: ignoredUnclassifiedOf(m).length,
     endpoints: m.endpoints.length,
     finderFailures: m.finderFailures.length,
     testFiles: m.testFiles,
     unplaced: m.unplaced.length,
+    ignoredTests: m.ignoredTests.length,
     overlappingPaths: m.overlaps.length,
     unrecognisedLevels: m.unrecognisedLevels.length,
+    manifestGlobs: m.pathMatches.length + m.ignoreMatches.length,
+    unmatchedGlobs: unmatchedPathsOf(m).length + unmatchedIgnoresOf(m).length,
   };
 }
 
@@ -118,9 +158,13 @@ export function toJson(m: CoverageMap): Record<string, unknown> {
       ignored: d.ignored,
     })),
     unclassified: m.unclassified,
+    skippedTracked: m.skippedTracked,
     endpoints: m.endpoints,
     finderFailures: m.finderFailures,
     unplaced: m.unplaced,
+    ignoredTests: m.ignoredTests,
+    pathMatches: m.pathMatches,
+    ignoreMatches: m.ignoreMatches,
     overlaps: m.overlaps,
     unrecognisedLevels: m.unrecognisedLevels,
     suggestions: m.suggestions,
@@ -135,6 +179,8 @@ export function renderMarkdown(m: CoverageMap): string {
     deployablesSection(m),
     endpointsSection(m),
     unplacedSection(m),
+    ignoredTestsSection(m),
+    unmatchedSection(m),
     suggestionsSection(m),
   ]
     .filter((s) => s !== '')
@@ -148,10 +194,13 @@ function header(m: CoverageMap): string {
   const lines = [
     '# Coverage map (static level: files)',
     '',
+    `- Files listed: ${d.filesListed} (${skippedText(m, d.skippedTracked)})`,
     `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,
-    `- Deployables: ${d.deployables} (${d.unmapped} unmapped; ${d.ignored} ignored; ${d.unclassified} unclassified)`,
+    `- Deployables: ${d.deployables} (${d.mapped} mapped; ${d.unmapped} unmapped; ${d.exempt} exempt (package); ${d.ignoredDeployables} ignored)`,
+    `- Unclassified directories: ${d.unclassified + d.ignoredUnclassified} (${d.unclassified} not ignored; ${d.ignoredUnclassified} ignored)`,
     `- Endpoints: ${d.endpoints} (reachability not graded at this level${failed})`,
-    `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}`,
+    `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}; in ignored directories: ${d.ignoredTests}`,
+    `- Manifest globs: ${d.manifestGlobs} (${d.unmatchedGlobs} matched nothing)`,
   ];
   if (!m.gitignore) {
     lines.push(
@@ -160,6 +209,12 @@ function header(m: CoverageMap): string {
     );
   }
   return lines.join('\n');
+}
+
+function skippedText(m: CoverageMap, total: number): string {
+  const what = `${total} tracked files skipped in dependency directories`;
+  if (total === 0) return what;
+  return `${what}: ${m.skippedTracked.map((s) => `${s.dir} ${s.files}`).join(', ')}`;
 }
 
 function cellText(c: Cell): string {
@@ -315,6 +370,33 @@ function unplacedSection(m: CoverageMap): string {
         `- ${u.file}${u.title === undefined ? '' : ` ("${u.title}")`}: ${REASONS[u.reason]}${u.level === undefined ? '' : ` ("${u.level}")`}`,
     ),
   ].join('\n');
+}
+
+function ignoredTestsSection(m: CoverageMap): string {
+  if (m.ignoredTests.length === 0) return '';
+  return [
+    `## Test files in ignored directories (${m.ignoredTests.length})`,
+    '',
+    ...m.ignoredTests.map(
+      (t) => `- ${t.file} (${t.ignored.path}: ${t.ignored.reason})`,
+    ),
+  ].join('\n');
+}
+
+function unmatchedSection(m: CoverageMap): string {
+  const rows = [
+    ...unmatchedPathsOf(m).map(
+      (p) => `- journey ${p.journey} paths "${p.path}": matched 0 files`,
+    ),
+    ...unmatchedIgnoresOf(m).map(
+      (r) =>
+        `- ignore "${r.path}" (${r.reason}): matched 0 deployable or unclassified directories`,
+    ),
+  ];
+  if (rows.length === 0) return '';
+  return [`## Globs that matched nothing (${rows.length})`, '', ...rows].join(
+    '\n',
+  );
 }
 
 function suggestionsSection(m: CoverageMap): string {

@@ -65,7 +65,7 @@ describe('canary coverage-map report', () => {
   it('prints the deployable count and the unclassified row (criterion 3)', async () => {
     const r = await report(['--root', FIXTURE]);
     expect(r.out).toContain(
-      '- Deployables: 5 (3 unmapped; 0 ignored; 1 unclassified)',
+      '- Deployables: 5 (0 mapped; 3 unmapped; 2 exempt (package); 0 ignored)',
     );
     expect(r.out).toContain(
       'Unclassified (1): tools/legacy-widget (webpack.config.js).',
@@ -197,7 +197,7 @@ describe('canary coverage-map report', () => {
     const r = await report([]);
     expect(r.code).toBe(0);
     expect(r.out).toContain(
-      '- Deployables: 5 (3 unmapped; 0 ignored; 1 unclassified)',
+      '- Deployables: 5 (0 mapped; 3 unmapped; 2 exempt (package); 0 ignored)',
     );
   });
 
