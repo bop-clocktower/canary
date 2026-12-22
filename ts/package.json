@@ -19,9 +19,9 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "^2.120.1",
     "commander": "^15.1.0",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.6.0",
     "picocolors": "^1.1.1",
     "zod": "^4.6.7"
   },
@@ -30,9 +30,9 @@
     "@stryker-mutator/instrumenter": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/js-yaml": "^4.0.9",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "typescript": "^5.6.0",
     "vitest": "^5.0.0"
   },
