@@ -31,6 +31,13 @@ Paths: an absolute path is used as-is. A relative `--root` and `--runs` resolve
 against the working directory; a relative `--config` and a manifest's
 `journeys.from` resolve against `--root`.
 
+The header's `Runs read: N; results read: M` line (and `runsRead` /
+`resultsRead` in the JSON denominator) counts the `--runs` files read and the
+results they carried, so a run that named nothing reads apart from no `--runs`
+at all. A run with `results: []` is also a stderr warning. A result path is
+normalised (`a/../b` and `./` collapse); one that escapes the root (`../x`) is
+listed as not in the tree, with a stderr warning saying why.
+
 ## What it reads
 
 - **Deployables** come from framework markers anywhere in the checkout

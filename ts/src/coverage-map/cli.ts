@@ -73,6 +73,8 @@ const NOTHING_READ: Denominator = {
   unplaced: 0,
   overlappingPaths: 0,
   unrecognisedLevels: 0,
+  runsRead: 0,
+  resultsRead: 0,
 };
 
 /**
@@ -141,7 +143,7 @@ function runReport(opts: ReportOpts, deps: Deps): void {
     throw new CliExitError(2);
   }
   for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
-  const d = denominator(built.map);
+  const d = denominator(built.map, built.runs);
   const exempt = built.map.deployables.filter(
     (x) => x.exempt && x.ignored === null,
   ).length;
@@ -159,8 +161,8 @@ function runReport(opts: ReportOpts, deps: Deps): void {
   if (abstained !== null) throw abstained;
   deps.out(
     opts.json === true
-      ? jsonIndent2(toJson(built.map))
-      : renderMarkdown(built.map),
+      ? jsonIndent2(toJson(built.map, built.runs))
+      : renderMarkdown(built.map, built.runs),
   );
 }
 

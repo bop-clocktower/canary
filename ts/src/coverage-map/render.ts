@@ -4,6 +4,8 @@
  * publishes `canary.coverage/1`; there is no "N of M" headline until cells
  * are graded from runs (P2).
  */
+import { gateOutcome } from '../core/gate-result.js';
+import type { RunCounts } from './build.js';
 import type { Cell } from './grade.js';
 import type {
   CoverageMap,
@@ -35,7 +37,15 @@ export interface Denominator {
   overlappingPaths: number;
   /** Placed files whose suite also named levels no alias maps (S3). */
   unrecognisedLevels: number;
+  /**
+   * `--runs` files read and the results they carried (N10): zero results
+   * from one run reads apart from no run read at all.
+   */
+  runsRead: number;
+  resultsRead: number;
 }
+
+const NO_RUNS: RunCounts = { runs: 0, results: 0 };
 
 const live = (m: CoverageMap): JourneyRow[] =>
   m.journeys.filter((j) => j.excluded === null);
@@ -67,7 +77,10 @@ export const mappableOf = (m: CoverageMap): DeployableRow[] =>
 export const checkedOf = (m: CoverageMap): number =>
   live(m).length + mappableOf(m).length;
 
-export function denominator(m: CoverageMap): Denominator {
+export function denominator(
+  m: CoverageMap,
+  runs: RunCounts = NO_RUNS,
+): Denominator {
   const counted = live(m);
   return {
     journeys: counted.length,
@@ -83,20 +96,27 @@ export function denominator(m: CoverageMap): Denominator {
     unplaced: m.unplaced.length,
     overlappingPaths: m.overlaps.length,
     unrecognisedLevels: m.unrecognisedLevels.length,
+    runsRead: runs.runs,
+    resultsRead: runs.results,
   };
 }
 
-export function toJson(m: CoverageMap): Record<string, unknown> {
+export function toJson(
+  m: CoverageMap,
+  runs: RunCounts = NO_RUNS,
+): Record<string, unknown> {
+  const checked = checkedOf(m);
   return {
     schema: PREVIEW_SCHEMA,
     static: 'files',
-    // Additive gate fields (AGENTS.md new-gate checklist). An abstention
-    // prints no JSON at all (S10), so a payload always says false here.
-    checked: checkedOf(m),
-    abstained: false,
+    // Additive gate fields (AGENTS.md new-gate checklist), decided by
+    // gateOutcome. The CLI prints its own abstention payload (with reason
+    // and first step) instead of this one, so a printed map says false.
+    checked,
+    abstained: gateOutcome({ checked, findings: [] }, 'gate').abstained,
     gitignore: m.gitignore,
     depths: [...DEPTHS],
-    denominator: denominator(m),
+    denominator: denominator(m, runs),
     journeys: m.journeys.map((j) => ({
       id: j.id,
       name: j.name,
@@ -127,9 +147,12 @@ export function toJson(m: CoverageMap): Record<string, unknown> {
   };
 }
 
-export function renderMarkdown(m: CoverageMap): string {
+export function renderMarkdown(
+  m: CoverageMap,
+  runs: RunCounts = NO_RUNS,
+): string {
   return [
-    header(m),
+    header(m, runs),
     journeysSection(m),
     excludedSection(m),
     deployablesSection(m),
@@ -141,8 +164,8 @@ export function renderMarkdown(m: CoverageMap): string {
     .join('\n\n');
 }
 
-function header(m: CoverageMap): string {
-  const d = denominator(m);
+function header(m: CoverageMap, runs: RunCounts): string {
+  const d = denominator(m, runs);
   const failed =
     d.finderFailures > 0 ? `; ${d.finderFailures} finder failure(s)` : '';
   const lines = [
@@ -152,6 +175,7 @@ function header(m: CoverageMap): string {
     `- Deployables: ${d.deployables} (${d.unmapped} unmapped; ${d.ignored} ignored; ${d.unclassified} unclassified)`,
     `- Endpoints: ${d.endpoints} (reachability not graded at this level${failed})`,
     `- Test files: ${d.testFiles}; unplaced: ${d.unplaced}`,
+    `- Runs read: ${d.runsRead}; results read: ${d.resultsRead}`,
   ];
   if (!m.gitignore) {
     lines.push(

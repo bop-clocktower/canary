@@ -100,6 +100,17 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('prints the runs and results read in the header and JSON (N10)', async () => {
+    const args = ['--root', FIXTURE, '--runs', 'runs/web-e2e.run.json'];
+    expect((await report(args)).out).toContain(
+      '- Runs read: 1; results read: 2',
+    );
+    const json = JSON.parse((await report([...args, '--json'])).out) as {
+      denominator: { runsRead: number; resultsRead: number };
+    };
+    expect(json.denominator).toMatchObject({ runsRead: 1, resultsRead: 2 });
+  });
+
   it('prints preview JSON with --json', async () => {
     const r = await report(['--root', FIXTURE, '--json']);
     const json = JSON.parse(r.out) as {
