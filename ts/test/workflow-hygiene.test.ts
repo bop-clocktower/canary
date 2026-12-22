@@ -733,12 +733,21 @@ describe('#1427 a workflow that force-pushes declares a concurrency group', () =
 
   // `security` is a required check. It no longer pushes (#1426 moved that to
   // `ledger`, which holds the ledger group), so a group on it only queues or
-  // supersedes required-check runs. A static group there would make PR runs
-  // wait behind `main` or be cancelled as superseded pending runs.
-  it('the required security job carries no concurrency group', () => {
+  // supersedes required-check runs. A STATIC group there would make PR runs
+  // wait behind `main` or be cancelled as superseded pending runs. A group
+  // keyed per PR, falling back to the SHA, cancelling only on `pull_request`
+  // (#1979), does neither: each PR and each `main` commit has its own group,
+  // and only a superseded push to the same PR is cancelled. The ruleset reads
+  // the check on the current head, whose run is never the cancelled one.
+  it('the required security job carries no static concurrency group', () => {
     const wf = workflow('harness-security.yml');
-    expect(wf.concurrency).toBeUndefined();
     expect(wf.jobs?.security?.concurrency).toBeUndefined();
+    const c = wf.concurrency;
+    expect(typeof c).toBe('object');
+    const { group, 'cancel-in-progress': cancel } = c as Concurrency;
+    expect(group).toMatch(/github\.event\.pull_request\.number/);
+    expect(group).toMatch(/\|\|\s*github\.sha\b/);
+    expect(cancel).toBe("${{ github.event_name == 'pull_request' }}");
   });
 
   it('every force-pushing job is under a non-cancelling concurrency group', () => {

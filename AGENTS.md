@@ -1662,7 +1662,9 @@ A force push is last-writer-wins, so every job that force-pushes runs under a
 queue, and a running push is never killed. A group serialises runs but does not
 order them, so it is enough only where the newest run is also the right writer.
 The push jobs above run only on push to `main` and regenerate from it. The
-required `security` scan job carries no group, so its PR runs never queue.
+required `security` scan job carries no static group, so its PR runs never queue
+behind `main`. Its workflow's group (#1979, below) is keyed per PR and falls
+back to the SHA, so each PR and each `main` commit has a group of its own.
 `release.yml`'s `advance-latest` is different: its runs finish in the order
 their publish finishes, not tag order, so its step moves `latest` only when the
 release is the highest stable `vX.Y.Z` tag (`scripts/highest-stable-tag.mjs`)
@@ -1675,6 +1677,22 @@ fresh state, and a second rejection fails the step.
 `ts/test/workflow-hygiene.test.ts` fails on a force push with no group, and
 `ts/test/release-advance-latest.test.ts` runs the `latest` step against a local
 bare remote, including a racing run.
+
+**A superseded PR push is cancelled, and npm installs are cached (#1979).**
+Every `pull_request` workflow declares a group keyed per PR. The eight that
+gained one in this change use
+`${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}`
+with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, so a push
+to `main` is never cancelled. `leak-gate.yml` keeps its non-cancelling group
+(#1582). `harness.yml` and `browser-e2e.yml` still cancel on `main` (#2024).
+Every job that runs `npm ci` either restores `cache: npm`, keyed on the
+lockfiles it installs, or is listed as deliberately uncached with its reason:
+`release.yml` `publish` (`id-token: write`, #1977), both `guardian.yml` jobs
+(`pull-requests: write`), and `site-deploy.yml` `build` (it builds what gets
+published). `ts/test/workflow-run-cost.test.ts` fails on a new `npm ci` job that
+is in neither list, and on a cached job that holds a write scope.
+`ts/test/workflow-path-coverage.test.ts` (#1978) walks what `browser-e2e.yml`'s
+job reads, and fails when a file is outside its `paths:` globs.
 
 **Supply-chain invariants hold for every workflow (#1750, #1267).**
 `ts/test/workflow-supply-chain.test.ts` fails the build when any of these
