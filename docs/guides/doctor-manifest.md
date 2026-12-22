@@ -89,6 +89,13 @@ simply contributes no tier-2 checks).
 > overlay ships (e.g. `["npm", "run", "smoke"]`), not with `&&`, pipes, or
 > globs.
 >
+> **Printable text only.** No element may hold a control character (TAB, CR, LF,
+> ESC and the rest of C0/C1), a format character such as a bidi override, or a
+> line or paragraph separator. canary refuses such a manifest as invalid, so
+> `canary doctor` runs none of its checks, because those characters can make the
+> consent list show a different command from the one that runs (#1963). A script
+> the overlay ships can contain anything; its argv cannot.
+>
 > **Reaching the consuming repo.** The command runs with cwd = the overlay
 > clone, so a relative path resolves inside the clone — not the repo where
 > `canary doctor` was invoked. To validate a consuming-repo artifact (e.g. a
@@ -105,8 +112,11 @@ simply contributes no tier-2 checks).
 repository, so it executes **only with recorded consent**:
 
 - On `canary overlay add`, if the manifest declares any `command-succeeds`
-  checks, the command list is printed and you must confirm. The decision is
-  stored in `overlays.json` alongside a fingerprint of the command set.
+  checks, the command list is printed and you must confirm. Each check id and
+  each argv element is shown quoted, as in `- "smoke": "npm" "run" "smoke"`, so
+  one element holding a space cannot pass for two. A manifest canary refuses is
+  named instead, and nothing is asked. The decision is stored in `overlays.json`
+  alongside a fingerprint of the command set.
 - Without consent, those checks are reported as **skipped**, not failed — every
   other check type still runs.
 - If a later `canary overlay update` changes the `command-succeeds` set, the

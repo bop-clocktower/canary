@@ -5,10 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { add } = require('../../dist/overlay-commands.js');
 const registry = require('../../dist/overlays-registry.js');
-const {
-  commandSucceedsHash,
-  loadManifest,
-} = require('../../dist/doctor-manifest.js');
+const { loadManifest } = require('../../dist/doctor-manifest.js');
+const { commandSucceedsHash } = require('../../dist/overlay-consent.js');
 
 /**
  * A local bare-repo "source" whose working tree ships a doctor.json — so
