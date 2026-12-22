@@ -573,6 +573,15 @@ describe('exit codes', () => {
     expect(r.code).toBe(2);
     expect(r.stderr).toMatch(/unrecognized arguments: release-everything/);
   });
+
+  it('an unknown command is echoed without its terminal control sequences (#1549)', () => {
+    const r = callMain([
+      'release\u001b[2J\u001b]8;;https://x.example\u0007all',
+    ]);
+    expect(r.code).toBe(2);
+    expect(r.stderr).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+    expect(r.stderr).toMatch(/unrecognized arguments: release.*all/);
+  });
 });
 
 // --- zero rows read: the abstention that must never read as clear ----------
