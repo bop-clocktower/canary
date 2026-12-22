@@ -117,7 +117,8 @@ function renderText(result) {
     '',
   ];
   for (const f of result.findings) {
-    lines.push(`  ${f.file}:${f.line}  [${f.severity}] ${f.ruleId}`);
+    const file = baseline.oneLine(f.file); // #2042: a path is one line
+    lines.push(`  ${file}:${f.line}  [${f.severity}] ${f.ruleId}`);
     lines.push(`      ${f.snippet}`);
     lines.push(`      why: ${f.why}`);
   }
@@ -162,7 +163,7 @@ export function renderConfirm(dyn) {
   ) {
     return `\nTier 2 (dynamic): skipped - ${dyn.message}`;
   }
-  const lines = [`\nTier 2 (dynamic): seed ${dyn.seed}`];
+  const lines = [`Tier 2 (dynamic): seed ${dyn.seed}`];
   if (!dyn.victims.length) {
     lines.push('  No order-dependence confirmed under this seed.');
   } else {
@@ -196,7 +197,7 @@ export function renderConfirm(dyn) {
       `  (${dyn.nondeterministic.length} nondeterministic flake(s) - not order, handed off)`,
     );
   }
-  return lines.join('\n');
+  return `\n${lines.map(baseline.oneLine).join('\n')}`; // #2042
 }
 
 function runConfirm(paths, opts) {
@@ -280,7 +281,7 @@ export function main(argv = []) {
   const result = scanPaths(paths);
   const bl = baseline.skillBaseline(CLI_SPEC.prog, opts, result);
   if (bl?.error) {
-    console.error(`${PREFIX} ${bl.error}`);
+    console.error(`${PREFIX} ${baseline.oneLine(bl.error)}`);
     return EXIT_USAGE;
   }
   const dyn = opts.confirm ? runConfirm(paths, opts) : undefined;

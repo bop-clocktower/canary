@@ -116,7 +116,8 @@ function renderText(result) {
     '',
   ];
   for (const f of result.findings) {
-    lines.push(`  ${f.file}:${f.line}  [${f.severity}] ${f.ruleId}`);
+    const file = baseline.oneLine(f.file); // #2042: a path is one line
+    lines.push(`  ${file}:${f.line}  [${f.severity}] ${f.ruleId}`);
     lines.push(`      ${f.snippet}`);
     lines.push(`      why: ${f.why}`);
   }
@@ -197,7 +198,7 @@ export function main(argv = []) {
   const result = scanPaths(paths);
   const bl = baseline.skillBaseline(CLI_SPEC.prog, opts, result);
   if (bl?.error) {
-    console.error(`${PREFIX} ${bl.error}`);
+    console.error(`${PREFIX} ${baseline.oneLine(bl.error)}`);
     return EXIT_USAGE;
   }
   emit(opts, result, bl);

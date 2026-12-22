@@ -92,6 +92,15 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **A scanned file path can't forge a line of canary-savant or
+  canary-blackhawk output (#2042).** The findings report put each path into
+  the text before escaping it line by line, so a tracked file named
+  `a\nFORGED all checks passed.test.ts` printed its tail as a line of its own.
+  The path now shows a newline as `\x0a`, as the baseline report does (#2034).
+  canary-savant's `--confirm` lines get the same treatment, since a victim id
+  holds the test's file path and title. The baseline error on stderr had no
+  escape at all, so a `--baseline` path with a newline split it too; it now
+  stays on one line. `--json` still holds the raw path.
 - **A stored baseline anchor can't forge a line of canary-savant or
   canary-blackhawk output (#2034).** The baseline report split each line before
   escaping it, so a `file`, `rule` or `anchor` in a `--baseline` file that held

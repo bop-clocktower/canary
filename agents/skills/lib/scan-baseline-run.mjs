@@ -211,8 +211,9 @@ export function baselineJson(r) {
  * baseline's file, rule or anchor may hold one, which split its FIXED line
  * and let the rest pass for a line of the skill's own; the per-line
  * `visible` in {@link withBaselineText} only saw each half. Output only.
+ * The CLIs use it for a scanned file path and the baseline error too (#2042).
  */
-const oneLine = (v) => visible(v, { quote: false });
+export const oneLine = (v) => visible(v, { quote: false });
 
 /** Report lines; `shown` maps a key back to the path the scanner reported. */
 function listLines(label, entries, shown = new Map()) {
