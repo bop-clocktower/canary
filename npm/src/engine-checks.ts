@@ -20,6 +20,11 @@ import {
 import * as registry from './overlays-registry.js';
 import { detectSkillConflicts } from './overlay-conflicts.js';
 import {
+  checkCoreOverrides,
+  layeredSkillRoots,
+  subdirs,
+} from './core-skills.js';
+import {
   parseRequiresField,
   parseRequirement,
   checkRequirement,
@@ -44,6 +49,8 @@ export interface EngineCheckDeps {
   skillProbe?: CommandProbe;
   /** The clock for fetch-age checks (#1324); tests pin it. */
   now?: () => Date;
+  /** Bundled skill names (#1972); null = unreadable. Defaults to the shipped tier. */
+  bundledNames?: ReadonlySet<string> | null;
 }
 
 /**
@@ -589,35 +596,11 @@ interface SkillRequires {
   requires: string[];
 }
 
-/** SKILL.md paths + source labels for skills installed in a consuming repo. */
-function skillMdRoots(homeDir: string, cwd: string): Array<[string, string]> {
-  const roots: Array<[string, string]> = [];
-  const overlays = path.join(homeDir, '.canary', 'overlays');
-  for (const ov of safeDirs(overlays)) {
-    roots.push([path.join(overlays, ov, '.canary', 'skills'), `overlay:${ov}`]);
-  }
-  roots.push([path.join(homeDir, '.canary', 'skills'), 'global']);
-  roots.push([path.join(cwd, '.canary', 'skills'), 'local']);
-  return roots;
-}
-
-/** Directory entries (names) under `dir`, or [] when it is absent/unreadable. */
-function safeDirs(dir: string): string[] {
-  try {
-    return fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  } catch {
-    return [];
-  }
-}
-
 /** Collect `requires` declarations from every skill installed in this repo. */
 function scanSkillRequirements(homeDir: string, cwd: string): SkillRequires[] {
   const found: SkillRequires[] = [];
-  for (const [skillsDir, source] of skillMdRoots(homeDir, cwd)) {
-    for (const name of safeDirs(skillsDir)) {
+  for (const [skillsDir, source] of layeredSkillRoots(homeDir, cwd)) {
+    for (const name of subdirs(skillsDir)) {
       const md = path.join(skillsDir, name, 'SKILL.md');
       let text: string;
       try {
@@ -696,6 +679,11 @@ export async function runEngineChecks(
     checkGit(deps),
     ...checkOverlays(deps),
     checkOverlayConflicts(deps),
+    checkCoreOverrides({
+      ...deps,
+      homeDir: deps.homeDir ?? os.homedir(),
+      cwd: deps.cwd ?? process.cwd(),
+    }),
     checkSkillRequirements(deps),
     checkProjectConfig(deps),
     checkMcpConfig(deps),

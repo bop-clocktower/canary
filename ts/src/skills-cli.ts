@@ -21,6 +21,7 @@ import { Command } from 'commander';
 import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2, normalizeUsageExit } from './cli-common.js';
+import { coreOverrideNotice } from './core/core-override.js';
 import { gateOutcome, type GateResult } from './core/gate-result.js';
 import {
   checkExamples,
@@ -68,6 +69,7 @@ function formatSkill(skill: SkillInfo, verbose: boolean): string {
   if (skill.error) marker = ' [error]';
   else if (skill.cli) marker = ' [cli]';
   else if (skill.entry) marker = ' [entry]';
+  if (skill.overridesBundled) marker += ' [overrides bundled]';
   const desc = skill.description ? `  ${skill.description}` : '';
   let line = `  /${skill.name}${marker}${desc}`;
   if (verbose) line += `\n    ${pc.dim(skill.path)}`;
@@ -303,6 +305,9 @@ async function runCmd(
     deps.out(`${pc.red(CROSS)} Skill ${pc.bold(name)}: ${skill.error}`);
     throw new CliExitError(2);
   }
+  // #1972: a declared replacement of a bundled skill always says so, so a
+  // gate verdict can be traced to the file that produced it.
+  if (skill.overridesBundled) deps.err(coreOverrideNotice(skill));
   // Tier 2 (#756): a skill with no cli:/entry: is dispatched, not refused.
   if (!skill.isExecutable) {
     runProseSkill(skill, args, opts, deps);

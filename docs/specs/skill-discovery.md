@@ -44,7 +44,12 @@ overlay repositories to extend Canary's behavior with zero application code.
    bundled and overlay, in precedence order.
 2. **Precedence correctness:** When a local overlay and a bundled skill share
    the same `name`, `canary skills list` and `canary skills run` resolve to the
-   overlay skill.
+   overlay skill, provided its frontmatter declares `overrides: <name>`. The run
+   then prints
+   `<name>: running <tier> copy <path>, overriding the bundled skill` to stderr.
+   Without the declaration, `canary skills run` refuses the skill and exits 2,
+   and `canary skills list` marks it `[error]`. This applies to every tier above
+   bundled (ADR 0055, #1972).
 3. **Path-escape rejection:** Any `cli:` path that resolves outside the skill
    directory after symlink resolution causes `canary skills run` to fail with a
    clear error; the skill still appears in `canary skills list`.

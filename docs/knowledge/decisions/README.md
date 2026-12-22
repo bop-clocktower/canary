@@ -124,3 +124,4 @@ Not every PR needs an ADR. Day-to-day refactors and bug fixes don't.
 | [0052](0052-the-suite-says-what-it-covers.md)                              | The suite says what it covers; silence and "none" stay different                      | accepted |
 | [0053](0053-one-reporting-standard-every-shape.md)                         | One reporting standard, and every panel tested against every project shape            | accepted |
 | [0054](0054-case-review-local-advisory-one-rule-set.md)                    | Manual case review is local, advisory and has one rule set                            | accepted |
+| [0055](0055-core-skill-override-must-be-declared.md)                       | A layered skill that replaces a bundled skill must declare it                         | accepted |
