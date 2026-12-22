@@ -15,7 +15,7 @@ import * as https from 'node:https';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import type { CheckResult } from './doctor-types.js';
-import { commandProblem, text } from './inert.js';
+import { commandProblem, manifestIdProblem, text } from './inert.js';
 
 const CHECK_TYPES = [
   'file-exists',
@@ -84,14 +84,8 @@ function rawAudience(c: Record<string, unknown>): unknown {
   return c.audience !== undefined ? c.audience : c.persona;
 }
 
-/** Validate the id/type/remedy/audience fields common to every check type. */
-function validateCommonFields(
-  c: Record<string, unknown>,
-  index: number,
-): string | null {
-  if (typeof c.id !== 'string' || c.id === '') {
-    return `check[${index}] is missing a string "id"`;
-  }
+/** Validate the type/remedy/audience fields (run after the id is known good). */
+function validateCommonFields(c: Record<string, unknown>): string | null {
   if (
     typeof c.type !== 'string' ||
     !CHECK_TYPES.includes(c.type as CheckType)
@@ -114,7 +108,7 @@ function validateCheck(raw: unknown, index: number): ManifestCheck | string {
     return `check[${index}] is not an object`;
   }
   const c = raw as Record<string, unknown>;
-  const commonError = validateCommonFields(c, index);
+  const commonError = manifestIdProblem(c.id, index) ?? validateCommonFields(c);
   if (commonError) {
     return commonError;
   }

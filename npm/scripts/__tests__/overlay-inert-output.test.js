@@ -168,7 +168,9 @@ describe('doctor check lines', () => {
     const dir = cloneWith({
       checks: [
         {
-          id: `id${hostile}`,
+          // A hidden character in an id is refused at load (#1975), so the
+          // id stays plain here; the hostile-id case is asserted below.
+          id: 'id',
           type: 'file-exists',
           path: `missing${hostile}`,
           remedy: `fix${hostile}`,
@@ -190,13 +192,35 @@ describe('doctor check lines', () => {
     };
     // No --audience: the check runs, so its label and remedy are printed.
     const checked = await doctor([]);
-    assert.match(checked, /✗ id FORGED all checks passed: missing FORGED/);
+    assert.match(checked, /✗ id: missing FORGED all checks passed is missing/);
     assert.match(checked, /→ fix FORGED all checks passed$/m);
     assertInert(checked);
     // An unknown --audience: the hint lists the manifest's audience names.
     const hinted = await doctor(['--audience', 'nope']);
     assert.match(hinted, /Valid options: aud FORGED all checks passed\./);
     assertInert(hinted);
+  });
+
+  it('refuses a hostile check id and reports the refusal inert (#1975)', async () => {
+    const home = path.join(tmp, 'home-id');
+    const hostile = `${ESC_2J}${BIDI}${FAKE}`;
+    const dir = cloneWith({
+      checks: [
+        { id: `id${hostile}`, type: 'file-exists', path: '.', remedy: 'r' },
+      ],
+    });
+    register(home, 'ov', dir);
+    const cap = capture();
+    await runDoctor([], {
+      homeDir: home,
+      cwd: tmp,
+      out: cap.out,
+      getLatestVersion: async () => null,
+      git: () => ({ status: 0, stdout: 'git version test', stderr: '' }),
+    });
+    const text = cap.text();
+    assert.match(text, /control or format character in its "id"/);
+    assertInert(text);
   });
 });
 

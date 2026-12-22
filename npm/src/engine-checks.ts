@@ -19,6 +19,7 @@ import {
 } from './overlay-commands.js';
 import * as registry from './overlays-registry.js';
 import { conflictLabel, detectSkillConflicts } from './overlay-conflicts.js';
+import { checkMcpConfig, checkMcpIdentity } from './mcp-config.js';
 import {
   checkCoreOverrides,
   layeredSkillRoots,
@@ -463,66 +464,6 @@ export function checkProjectConfig(deps: EngineCheckDeps = {}): CheckResult {
   };
 }
 
-/** Assert a single `.mcp.json` parses and each server entry is well-formed. */
-function inspectMcpFile(file: string): { present: boolean; error?: string } {
-  let raw: string;
-  try {
-    raw = fs.readFileSync(file, 'utf8');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { present: false };
-    }
-    return { present: true, error: (e as Error).message };
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch (e) {
-    return { present: true, error: `does not parse: ${(e as Error).message}` };
-  }
-  const servers = (data as { mcpServers?: Record<string, unknown> }).mcpServers;
-  if (servers === undefined) {
-    return { present: true };
-  }
-  if (typeof servers !== 'object' || servers === null) {
-    return { present: true, error: 'mcpServers is not an object' };
-  }
-  for (const [key, entry] of Object.entries(servers)) {
-    const e = entry as { command?: unknown; url?: unknown };
-    if (typeof e.command !== 'string' && typeof e.url !== 'string') {
-      return {
-        present: true,
-        error: `server "${key}" has neither a command nor a url`,
-      };
-    }
-  }
-  return { present: true };
-}
-
-/** MCP config references resolvable — read project and home `.mcp.json` directly. */
-export function checkMcpConfig(deps: EngineCheckDeps = {}): CheckResult {
-  const cwd = deps.cwd ?? process.cwd();
-  const homeDir = deps.homeDir ?? os.homedir();
-  const files = [path.join(cwd, '.mcp.json'), path.join(homeDir, '.mcp.json')];
-  let anyPresent = false;
-  for (const file of files) {
-    const r = inspectMcpFile(file);
-    anyPresent = anyPresent || r.present;
-    if (r.error) {
-      return {
-        id: 'engine:mcp',
-        status: 'fail',
-        label: `MCP config ${file} is invalid`,
-        remedy: `Fix ${file}: ${r.error}`,
-      };
-    }
-  }
-  if (!anyPresent) {
-    return { id: 'engine:mcp', status: 'skip', label: 'no .mcp.json found' };
-  }
-  return { id: 'engine:mcp', status: 'pass', label: 'MCP config resolves' };
-}
-
 /**
  * Skill-name collisions across registered overlays are resolved by a declared
  * precedence (#333). A collision with no precedence winner is a `fail` — which
@@ -673,19 +614,20 @@ export function checkSkillRequirements(
 export async function runEngineChecks(
   deps: EngineCheckDeps = {},
 ): Promise<CheckResult[]> {
+  const dirs = {
+    homeDir: deps.homeDir ?? os.homedir(),
+    cwd: deps.cwd ?? process.cwd(),
+  };
   return [
     await checkVersion(deps),
     checkPluginVersion(deps),
     checkGit(deps),
     ...checkOverlays(deps),
     checkOverlayConflicts(deps),
-    checkCoreOverrides({
-      ...deps,
-      homeDir: deps.homeDir ?? os.homedir(),
-      cwd: deps.cwd ?? process.cwd(),
-    }),
+    checkCoreOverrides({ ...deps, ...dirs }),
     checkSkillRequirements(deps),
     checkProjectConfig(deps),
-    checkMcpConfig(deps),
+    checkMcpConfig(dirs),
+    checkMcpIdentity(dirs),
   ];
 }
