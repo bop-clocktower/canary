@@ -1,0 +1,9 @@
+{
+  "reason": "#2029: commit-bound overlay consent (consentCommit field, cloneHead/staleConsentReason/movedNotice, doctor and overlay update wiring). newViolations 0, module-size growth only. Measured in clean worktrees: origin/main dfe04e00 = 68004, this branch = 68148, so this PR's delta is +144 (npm/src 5756 -> 5900). The rest of the printed 67408 -> 68148 gap is main's own growth above the stale baselines.json floor.",
+  "categories": {
+    "module-size": 68148
+  },
+  "violationIds": [],
+  "violationReasons": {},
+  "createdFrom": "5393b57a"
+}
