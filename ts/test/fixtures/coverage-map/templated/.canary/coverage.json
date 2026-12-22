@@ -1,0 +1,12 @@
+{
+  "schema": "canary.coverage-config/1",
+  "extends": ["acme:member-app"],
+  "notApplicable": [
+    {
+      "journey": "acme:member-app/points-history",
+      "reason": "This product shows no points history",
+      "issue": "https://github.com/acme/app/issues/1"
+    }
+  ],
+  "journeys": [{ "id": "login", "paths": ["apps/web/e2e/**"] }]
+}

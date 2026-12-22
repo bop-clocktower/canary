@@ -1,0 +1,10 @@
+{
+  "schema": "canary.coverage-template/1",
+  "id": "acme:member-app",
+  "match": { "kinds": ["web", "mobile"] },
+  "journeys": [
+    { "id": "login", "name": "Sign in", "ui": true },
+    { "id": "profile", "name": "Edit profile", "ui": true },
+    { "id": "points-history", "name": "Points history", "ui": true }
+  ]
+}
