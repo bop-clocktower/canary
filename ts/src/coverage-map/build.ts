@@ -1,0 +1,66 @@
+/**
+ * Everything `canary coverage-map report` reads, from one root. Validation
+ * errors (manifest, templates, runs, journeys) are returned together,
+ * never thrown, so the CLI names every one at once.
+ */
+import { join } from 'node:path';
+
+import { readTextOrNull } from '../core/fs-glob.js';
+import { discover } from './discover.js';
+import { CORE_FINDERS } from './endpoints.js';
+import { mergeJourneys } from './journeys.js';
+import { buildMap, type CoverageMap } from './map.js';
+import { loadManifest } from './manifest.js';
+import { loadMarkers } from './markers.js';
+import { readRuns, suiteFeatures } from './runs.js';
+import { loadTemplates, resolveExtends } from './templates.js';
+import { listTreeFiles, type GitRunner } from './tree.js';
+
+export interface BuildOptions {
+  /** Manifest path relative to the root. */
+  config?: string;
+  /** canary.run/1 files, absolute or relative to the root. */
+  runs?: readonly string[];
+  git?: GitRunner;
+}
+
+export type BuildResult =
+  { map: CoverageMap; errors: [] } | { map: null; errors: string[] };
+
+export function buildFromRoot(
+  root: string,
+  opts: BuildOptions = {},
+): BuildResult {
+  const manifest = loadManifest(root, opts.config);
+  const templates = loadTemplates(root);
+  const runs = readRuns(root, opts.runs ?? []);
+  const extended = manifest.manifest?.extends ?? [];
+  const ext = resolveExtends(extended, templates.templates);
+  const merged = mergeJourneys({
+    extended: ext.used,
+    manifest: manifest.manifest,
+    features: suiteFeatures(runs.results),
+  });
+  const errors = [
+    ...manifest.errors,
+    ...templates.errors,
+    ...runs.errors,
+    ...ext.errors,
+    ...merged.errors,
+  ];
+  if (errors.length > 0) return { map: null, errors };
+  const tree = listTreeFiles(root, opts.git);
+  const read = (rel: string): string | null => readTextOrNull(join(root, rel));
+  const map = buildMap({
+    files: tree.files,
+    gitignore: tree.gitignore,
+    discovery: discover(tree.files, loadMarkers(), read),
+    journeys: merged.journeys,
+    results: runs.results,
+    templates: templates.templates,
+    extended,
+    finders: CORE_FINDERS,
+    read,
+  });
+  return { map, errors: [] };
+}

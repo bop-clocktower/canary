@@ -1,0 +1,77 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+import { buildFromRoot } from '../src/coverage-map/build.js';
+import type { CoverageMap } from '../src/coverage-map/map.js';
+
+const FIXTURE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'fixtures',
+  'coverage-map',
+  'monorepo',
+);
+
+function built(runs: string[] = []): CoverageMap {
+  const r = buildFromRoot(FIXTURE, { runs });
+  if (r.map === null) throw new Error(r.errors.join('\n'));
+  return r.map;
+}
+
+const unmapped = (m: CoverageMap): string[] =>
+  m.deployables.filter((d) => !d.mapped && !d.exempt).map((d) => d.id);
+
+describe('buildFromRoot on the monorepo fixture', () => {
+  it('lists console/admin unmapped with no configuration (criterion 1)', () => {
+    const m = built();
+    expect(unmapped(m)).toEqual(['apps/api', 'apps/web', 'console/admin']);
+    expect(m.deployables.find((d) => d.id === 'console/admin')?.kind).toBe(
+      'mfe',
+    );
+    expect(m.journeys).toEqual([]);
+    expect(m.unplaced.map((u) => [u.file, u.reason])).toEqual([
+      ['apps/api/handlers/members.test.ts', 'no-journey'],
+      ['apps/web/e2e/login.spec.ts', 'no-journey'],
+      ['apps/web/lib/points.test.ts', 'no-journey'],
+      ['console/admin/app/utils/format.test.js', 'no-journey'],
+      ['packages/ui/src/button.test.tsx', 'no-journey'],
+    ]);
+  });
+
+  it('takes journeys from suite features and counts what stays unplaced (criterion 4)', () => {
+    const m = built(['runs/web-e2e.run.json']);
+    expect(m.journeys.map((j) => [j.id, j.undeclared])).toEqual([
+      ['member-login', true],
+    ]);
+    expect(m.journeys[0]?.cells.ui_e2e).toEqual({
+      static: 'files',
+      tests: 1,
+    });
+    expect(unmapped(m)).toEqual(['apps/api', 'console/admin']);
+    expect(m.unplaced).toHaveLength(5);
+    expect(m.unplaced.at(-1)).toEqual({
+      file: 'apps/web/e2e/reset.spec.ts',
+      title: 'member resets a password',
+      reason: 'not-in-tree',
+    });
+  });
+
+  it('lists the route handlers and the OpenAPI paths', () => {
+    expect(
+      built().endpoints.map((e) => `${e.deployable} ${e.method} ${e.path}`),
+    ).toEqual([
+      'apps/api GET /members',
+      'apps/api POST /members',
+      'apps/api GET /members/{id}',
+      'apps/web GET /api/members',
+      'apps/web POST /profile',
+    ]);
+  });
+
+  it('returns every validation error instead of a map', () => {
+    expect(buildFromRoot(FIXTURE, { runs: ['nope.json'] })).toEqual({
+      map: null,
+      errors: ['nope.json: not a canary.run/1 file'],
+    });
+  });
+});
