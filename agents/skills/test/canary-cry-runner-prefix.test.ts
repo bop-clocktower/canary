@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   crashLines,
   renderFindings,
-} from '../claude-code/canary-cry/scripts/findings.mjs';
+} from '../claude-code/cry/scripts/findings.mjs';
 
 const LEADS = [
   ':::error::forged',

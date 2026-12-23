@@ -35,6 +35,20 @@ under the project's former name) are documented in the
   supplied the persona or set the fallback. These are additive fields in the
   `analyze_file` MCP `persona` block. To migrate, add `"overrides": true` to the
   persona entry, or `"overridesFallback": true` at the top of the file.
+- **Plugin slash commands drop the doubled prefix: `/canary:ivy`, not
+  `/canary:canary-ivy` (#1773).** The 43 skill folders under
+  `agents/skills/claude-code/` now carry bare names (`ivy/`, `shiva/`, …), and
+  each `SKILL.md` keeps `name: canary-<x>`, so the old form still resolves as an
+  alias. `canary skills run canary-ivy` is unchanged. If a script or config
+  points at a skill's files by path, update `claude-code/canary-<x>/` to
+  `claude-code/<x>/`.
+
+### Deprecated
+
+- **`/canary:canary-<x>` slash commands (#1773).** They keep working through
+  10.x. The CLI learns bare names in the next minor, and the old slash form is
+  removed in v11.0.0. The schedule is in
+  `docs/changes/1773-drop-canary-prefix/proposal.md`.
 
 ### Added
 

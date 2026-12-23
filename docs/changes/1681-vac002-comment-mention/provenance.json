@@ -38,7 +38,7 @@
     "Q2a and Q3a taken from the human CONFIRM round; not re-asked",
     "'comment-stripped' means the existing isComment line filter (full lines starting with //, #, or *), the same lines every other VAC rule reads; an inline trailing comment (`x(); // template`) or a line opening with /* is still read as code -- not widened, out of the decided scope",
     "the 'deeper' -> 'invoked' transition is pinned with a synthetic two-level helper chain lifted by a code mention of a hook-assigned value, rather than by scanning branch-prune.test.ts / refresh-baseline-push-job.test.ts in a test (real files churn)",
-    "only one copy of canary-cassandra SKILL.md is tracked (agents/skills/claude-code/canary-cassandra/SKILL.md); no generated/plugin copy to sync",
+    "only one copy of canary-cassandra SKILL.md is tracked (agents/skills/claude-code/cassandra/SKILL.md); no generated/plugin copy to sync",
     "the #1672 CHANGELOG entry is still under [Unreleased], so it is edited in place rather than amended by a new entry",
     "the self-scan increase is the intended direction (false 'invoked' removed) and is reported, not allowanced; no ratchet/baseline file touched"
   ]

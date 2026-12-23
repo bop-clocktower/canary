@@ -107,7 +107,7 @@ agents/skills/lib/site-kit/
   case-review-advice.js    the advice, in a live region
   case-review-download.js  written cases as a CSV file
 
-agents/skills/claude-code/canary-barda/scripts/
+agents/skills/claude-code/barda/scripts/
   page.mjs, build.mjs, jobs.mjs, sites.mjs, cli.mjs   the --case-review option
 ```
 

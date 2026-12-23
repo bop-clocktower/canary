@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   appendRecords,
   loadLedger,
-} from '../claude-code/canary-hawk-dove/scripts/ledger.mjs';
+} from '../claude-code/hawk-dove/scripts/ledger.mjs';
 
 const dirs: string[] = [];
 function tmp(): string {

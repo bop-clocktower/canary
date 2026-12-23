@@ -219,4 +219,4 @@ the run count, for example `2 of 5 runs needed for history`.
   `record --order-plan` stores.
 - [ttff-report.ts](../../ts/src/analysis/order/ttff-report.ts): the did-it-help
   report.
-- Skill: [canary-shiva](../../agents/skills/claude-code/canary-shiva/SKILL.md)
+- Skill: [canary-shiva](../../agents/skills/claude-code/shiva/SKILL.md)

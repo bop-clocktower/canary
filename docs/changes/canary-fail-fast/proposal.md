@@ -24,7 +24,7 @@ The skill has two independent halves; at least one is required per invocation:
    failure, and exits non-zero when any real (non-flaky) failure is present.
 
 It lands as a **bundled executable skill** at
-`agents/skills/claude-code/canary-fail-fast/` (`cli: scripts/cli.py`),
+`agents/skills/claude-code/fail-fast/` (`cli: scripts/cli.py`),
 discoverable via `canary skills list` and runnable via
 `canary skills run canary-fail-fast -- …`. The repo's `SkillRegistry` already
 supports `cli:` frontmatter and the `skills run` verb; this is the first
@@ -41,7 +41,7 @@ future `agent/reports/` module.
 
 | Decision | Choice | Rationale |
 | --- | --- | --- |
-| Home | Bundled skill at `agents/skills/claude-code/canary-fail-fast/` | Native, discoverable/runnable via existing registry; mirrors overlay shape for easy further upstreaming |
+| Home | Bundled skill at `agents/skills/claude-code/fail-fast/` | Native, discoverable/runnable via existing registry; mirrors overlay shape for easy further upstreaming |
 | Parser coupling | **Self-contained** — bundle a minimal parser + categorizer in the skill's own `scripts/` | Honors roadmap's "decouple the shared results parser"; keeps this a low-effort, copy-paste-portable folder; does not front-load the medium-effort reporter item |
 | Parser scope | Extract **failures only** (drop full `ReportData` envelope: passed/skipped/pass-rate) | Fail-fast needs only the failures bucket; the copy is smaller than the overlay's 113-line `parse_results.py`, not a straight duplicate |
 | Flaky handling | A `failed`/`unexpected` test with any passing retry is **flaky**, excluded from the failure count/exit code | Matches overlay semantics; a flake should not fail the digest step |
@@ -54,7 +54,7 @@ future `agent/reports/` module.
 Self-contained skill directory (no imports outside the directory):
 
 ```text
-agents/skills/claude-code/canary-fail-fast/
+agents/skills/claude-code/fail-fast/
   SKILL.md                 # cli: scripts/cli.py; de-id'd prose + config block + CI YAML
   scripts/
     __init__.py
@@ -124,7 +124,7 @@ exits 1. No silent fallbacks or fail-open behavior.
 ## Integration Points
 
 - **Entry Points:** new bundled skill directory
-  `agents/skills/claude-code/canary-fail-fast/` with `SKILL.md`
+  `agents/skills/claude-code/fail-fast/` with `SKILL.md`
   (`cli: scripts/cli.py`) and `scripts/`. Invoked as
   `canary skills run canary-fail-fast -- --results <json> [--config <path>]`.
 - **Registrations Required:** none — `SkillRegistry._bundled_harness_skills`

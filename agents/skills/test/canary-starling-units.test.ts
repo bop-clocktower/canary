@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { registerRows } from '../claude-code/canary-starling/scripts/register.mjs';
+import { registerRows } from '../claude-code/starling/scripts/register.mjs';
 
 const SCOPE = { id: 'canary', env: 'ci' };
 

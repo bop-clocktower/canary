@@ -17,7 +17,7 @@ test.
    `CAUSES = ['flaky', 'product-defect', 'blocked-data', 'pending-feature', 'obsolete']`
    and
    `CAUSES_REQUIRING_ISSUE = ['product-defect', 'blocked-data', 'pending-feature']`
-   from `agents/skills/claude-code/canary-katana/scripts/ledger.mjs` (Tasks 1,
+   from `agents/skills/claude-code/katana/scripts/ledger.mjs` (Tasks 1,
    3).
 2. When a `pending-feature` row with an `issue` is appended for a pair that has
    a causeless row, the ledger shall keep exactly one row for the pair: the
@@ -64,11 +64,11 @@ test.
   new supersede case)
 - MODIFY `ts/test/manhunter-sections.test.ts` (new case in
   `describe('quarantine section')`, ~L503)
-- MODIFY `agents/skills/claude-code/canary-katana/scripts/ledger.mjs` (L39-48:
+- MODIFY `agents/skills/claude-code/katana/scripts/ledger.mjs` (L39-48:
   doc comment + constants)
 - CREATE `ts/test/manhunter-ledger-cause-parity.test.ts`
 - MODIFY `ts/src/analysis/manhunter/ledger.ts` (L20-21: mirror + comment)
-- MODIFY `agents/skills/claude-code/canary-katana/SKILL.md` ("Schema v2",
+- MODIFY `agents/skills/claude-code/katana/SKILL.md` ("Schema v2",
   L260-263)
 - MODIFY `CHANGELOG.md` (`## [Unreleased]`, L14)
 
@@ -191,7 +191,7 @@ Not produced: 7 tasks is under the threshold of 8 for standard rigor.
 ### Task 3: add pending-feature to katana's ledger constants (green katana)
 
 **Depends on:** Task 1 | **Files:**
-`agents/skills/claude-code/canary-katana/scripts/ledger.mjs`
+`agents/skills/claude-code/katana/scripts/ledger.mjs`
 
 1. In `ledger.mjs`, replace L39-48 (the doc comment, `CAUSES`, and
    `CAUSES_REQUIRING_ISSUE`) with:
@@ -229,7 +229,7 @@ Not produced: 7 tasks is under the threshold of 8 for standard rigor.
 
 2. From `agents/skills/`, run `npx vitest run test/canary-katana.test.ts`.
    Expect **green**, including both Task 1 cases.
-3. `npx prettier --write claude-code/canary-katana/scripts/ledger.mjs` (from
+3. `npx prettier --write claude-code/katana/scripts/ledger.mjs` (from
    `agents/skills/`).
 4. Run `harness validate` from the repo root.
 5. Commit:
@@ -275,7 +275,7 @@ Not produced: 7 tasks is under the threshold of 8 for standard rigor.
      'agents',
      'skills',
      'claude-code',
-     'canary-katana',
+     'katana',
      'scripts',
      'ledger.mjs',
    );
@@ -393,9 +393,9 @@ Not produced: 7 tasks is under the threshold of 8 for standard rigor.
 ### Task 6: docs — SKILL.md Schema v2 and CHANGELOG
 
 **Depends on:** Task 3, Task 5 | **Files:**
-`agents/skills/claude-code/canary-katana/SKILL.md`, `CHANGELOG.md`
+`agents/skills/claude-code/katana/SKILL.md`, `CHANGELOG.md`
 
-1. In `agents/skills/claude-code/canary-katana/SKILL.md`, replace the paragraph
+1. In `agents/skills/claude-code/katana/SKILL.md`, replace the paragraph
    at L260-263 (`` `reason` and `cause` are deliberately separate. … ``) with:
 
    ```markdown
@@ -436,7 +436,7 @@ Not produced: 7 tasks is under the threshold of 8 for standard rigor.
    Leave the historical #771 entry (four causes) as written.
 
 3. From the repo root, run
-   `npx prettier --write CHANGELOG.md agents/skills/claude-code/canary-katana/SKILL.md`,
+   `npx prettier --write CHANGELOG.md agents/skills/claude-code/katana/SKILL.md`,
    then `git diff --stat` to confirm only these two files changed.
 4. Check that no other file restates the list:
    `git grep -n "'blocked-data'" -- ':!CHANGELOG.md' ':!docs/changes'`. Expect

@@ -7,8 +7,8 @@
 - **Roadmap:** BoP-themed skills batch, ideation rank 2 (score 6.75),
   `docs/ideation/bop-themed-canary-skills-2026-07-21.md`
 - **Siblings for pattern reference:**
-  `agents/skills/claude-code/canary-blackhawk/`,
-  `agents/skills/claude-code/canary-katana/`
+  `agents/skills/claude-code/blackhawk/`,
+  `agents/skills/claude-code/katana/`
 
 ## Implementation language (JS/Node)
 

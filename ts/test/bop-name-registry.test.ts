@@ -125,10 +125,13 @@ function readRoadmapNames(): Map<string, number | null> {
 
 /** Shipped skill directories. */
 function readShippedNames(): string[] {
-  return readdirSync(SKILLS_DIR, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name)
-    .sort();
+  return (
+    readdirSync(SKILLS_DIR, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      // Folders are bare (#1773); the registry names canary-<folder>.
+      .map((e) => `canary-${e.name}`)
+      .sort()
+  );
 }
 
 describe('canary-* name registry (#754)', () => {

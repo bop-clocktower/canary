@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   fillFeatures,
   parseConfig,
-} from '../claude-code/canary-starling/scripts/config.mjs';
-import { composeFeed } from '../claude-code/canary-starling/scripts/feed.mjs';
-import { registerRows } from '../claude-code/canary-starling/scripts/register.mjs';
-import { historyToRun } from '../claude-code/canary-starling/scripts/runs.mjs';
+} from '../claude-code/starling/scripts/config.mjs';
+import { composeFeed } from '../claude-code/starling/scripts/feed.mjs';
+import { registerRows } from '../claude-code/starling/scripts/register.mjs';
+import { historyToRun } from '../claude-code/starling/scripts/runs.mjs';
 import { globToRegExp } from '../lib/globs.mjs';
 import { globToRegExp as reporterGlob } from '../../../npm/src/reporters/ingest/entry/globs.js';
 import { NOW, SCOPE, iso, result, runRecord } from './site-feed-builders.js';

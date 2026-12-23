@@ -801,6 +801,18 @@ describe('the perf merge-base baseline is wired (#1257)', () => {
       /git worktree add --detach "\$RUNNER_TEMP\/perf-base" "\$BASE_SHA"/,
     );
   });
+
+  it('writes the rename listing in the base step and hands it over (#1773)', () => {
+    const all = steps();
+    const scan = all.find((s) => s.name === BASE_SCAN);
+    const ratchet = all.find((s) => s.name === RATCHET);
+    expect(scan!.run).toMatch(
+      /git -c diff\.renameLimit=0 diff -z --name-status -M "\$BASE_SHA" HEAD\s*\\?\s*> perf-renames\.txt/,
+    );
+    expect(ratchet!.env?.PERF_BASE_FLAG ?? '').toMatch(
+      /--renames\s+perf-renames\.txt/,
+    );
+  });
 });
 
 /**
@@ -1385,6 +1397,91 @@ describe('perf-ratchet structural allowances (#850)', () => {
       expect(out).toMatch(/allowed — scripts\/rehearse\.mjs/);
       expect(out).not.toMatch(/allowed — agents\//);
       expect(status).toBe(1);
+    });
+  });
+
+  /**
+   * A finding's identity starts with its path, so a branch that only MOVES a
+   * file read as adding every finding in it: PR #1862 renamed 43 skill folders
+   * and the gate called 29 untouched findings new (#1773). `--renames` takes
+   * `git diff -z --name-status -M <base> HEAD` and re-keys the base findings.
+   */
+  describe('renamed files (#1773)', () => {
+    const OLD = 'agents/skills/claude-code/canary-x/scripts/cli.mjs';
+    const NEW = 'agents/skills/claude-code/x/scripts/cli.mjs';
+    const COMPLEX =
+      'Function "main" has cyclomatic complexity of 17 (error threshold: 15)';
+    const moved: [string, string][] = [...BASE, [OLD, COMPLEX]];
+    let renames: string;
+
+    beforeEach(() => {
+      renames = join(dir, 'renames.txt');
+      writeBaseline();
+      writeFileSync(baseReport, reportText(BASE_ROOT, moved));
+    });
+
+    function runWithRenames(listing: string): { status: number; out: string } {
+      writeFileSync(renames, listing);
+      return run([
+        '--base-report',
+        baseReport,
+        '--report-root',
+        HEAD_ROOT,
+        '--base-report-root',
+        BASE_ROOT,
+        '--renames',
+        renames,
+      ]);
+    }
+
+    const RENAMED = `R100\0${OLD}\0${NEW}\0M\0ts/src/cli.ts\0`;
+
+    it('reads a pure move as new findings without the listing', () => {
+      writeFileSync(report, reportText(HEAD_ROOT, [...BASE, [NEW, COMPLEX]]));
+      const { status, out } = runDelta();
+      expect(out).toContain(NEW);
+      expect(status).toBe(1);
+    });
+
+    it('passes a pure move once the listing re-keys the base', () => {
+      writeFileSync(report, reportText(HEAD_ROOT, [...BASE, [NEW, COMPLEX]]));
+      const { status, out } = runWithRenames(RENAMED);
+      expect(out).toMatch(/delta OK — 0 new finding\(s\)/);
+      expect(status).toBe(0);
+    });
+
+    it('still fails a real violation the renamed file added, by its new path', () => {
+      writeFileSync(
+        report,
+        reportText(HEAD_ROOT, [...BASE, [NEW, COMPLEX], [NEW, SIZE_310]]),
+      );
+      const { status, out } = runWithRenames(RENAMED);
+      expect(out).toMatch(/introduces 1 performance violation/);
+      expect(out).toContain(`${NEW}\n    ${SIZE_310}`);
+      expect(status).toBe(1);
+    });
+
+    it('does not map a copy: the source keeps its finding, the copy is new', () => {
+      writeFileSync(report, reportText(HEAD_ROOT, [...moved, [NEW, COMPLEX]]));
+      const { status, out } = runWithRenames(`C090\0${OLD}\0${NEW}\0`);
+      expect(out).toMatch(/introduces 1 performance violation/);
+      expect(status).toBe(1);
+    });
+
+    it('exits 2 when the listing it was given cannot be read', () => {
+      writeFileSync(report, reportText(HEAD_ROOT, moved));
+      const r = run([
+        '--base-report',
+        baseReport,
+        '--report-root',
+        HEAD_ROOT,
+        '--base-report-root',
+        BASE_ROOT,
+        '--renames',
+        join(dir, 'missing.txt'),
+      ]);
+      expect(r.out).toMatch(/cannot read --renames/);
+      expect(r.status).toBe(2);
     });
   });
 });

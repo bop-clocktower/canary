@@ -10,7 +10,7 @@ import { MAX_TEXT } from '../lib/hardening/text.mjs';
 import {
   cleanDeep,
   escapeRegExp,
-} from '../claude-code/canary-dev-pipeline/scripts/escape.mjs';
+} from '../claude-code/dev-pipeline/scripts/escape.mjs';
 
 describe('cleanDeep', () => {
   it('cleans every string in a JSON value and leaves other scalars alone', () => {

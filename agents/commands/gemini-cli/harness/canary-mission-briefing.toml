@@ -10,7 +10,7 @@ Turn a PR diff into an advisory test charter for a human tester, keeping only ve
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-mission-briefing/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/mission-briefing/SKILL.md) ---
 ---
 name: canary-mission-briefing
 description: >
@@ -124,7 +124,7 @@ sections, a judgment file written by the workflow below.
 - Guide: `docs/guides/mission-briefing.md`
 
 
---- skill.yaml (agents/skills/claude-code/canary-mission-briefing/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/mission-briefing/skill.yaml) ---
 name: canary-mission-briefing
 version: '1.0.0'
 description:
