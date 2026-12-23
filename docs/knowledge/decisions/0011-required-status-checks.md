@@ -321,6 +321,21 @@ the queue treats the PR as unapproved. Test it on the first PR after the rule is
 applied. If it blocks, the options are a second approver, or a different shape
 for `codeowners`. Adding a bypass to `main` is not an option.
 
+**Answered 2026-12-23 (#2091), and the decision it forced.** Measured on #2091,
+the first PR after the rule was applied, with all 27 checks green:
+`gh pr merge --auto` waited on `REVIEW_REQUIRED` and never enqueued, and the
+`enqueuePullRequest` mutation was refused with "At least 1 approving review is
+required by reviewers with write access". The `codeowners` admin bypass does not
+apply to queue entry. The owner chose to keep the queue and set
+`required_approving_review_count` on 30195401 to **0**.
+`require_code_owner_review` and `dismiss_stale_reviews_on_push` stay true. As
+measured on #1990, code-owner review enforces nothing at 0 approvals, so the
+effective approval requirement on `main` is 0 again, and the gate is CI on the
+combined queue commit. Review before queuing stays the control the H1 addendum
+names: queuing is privilege-equivalent to merging, so an outside PR is reviewed
+line by line before anyone queues it. Own and agent PRs enter with
+`gh pr merge --auto --squash`. `--admin` is no longer the merge path.
+
 **Known limits.** `merge_group.base_sha` is the parent of the entry's commit:
 `main`, or the commit of the entry ahead of it. So `guardian`'s
 `base_sha...HEAD` diff is this entry's own change, judged on top of everything
