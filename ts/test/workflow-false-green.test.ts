@@ -858,29 +858,47 @@ describe('workflow false-green invariants', () => {
       ],
     ];
 
+    /** The `${{ … }}` bodies inside one value. */
+    function exprs(value: unknown): string[] {
+      return [...String(value).matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map(
+        (m) => m[1]!,
+      );
+    }
+
+    /** A step gated to `pull_request_target` never runs on merge_group. */
+    function prTargetOnly(step: Step): boolean {
+      return /github\.event_name\s*==\s*'pull_request_target'/.test(
+        step.if ?? '',
+      );
+    }
+
+    /** Every expression one step evaluates: its `if`, env, with and run. */
+    function stepExpressions(step: Step): string[] {
+      const env = (step as { env?: Record<string, unknown> }).env ?? {};
+      const values = [
+        ...Object.values(env),
+        ...Object.values(step.with ?? {}),
+        step.run ?? '',
+      ];
+      return [...(step.if ? [step.if] : []), ...values.flatMap(exprs)];
+    }
+
+    /** How a step is named in an offender line. */
+    function stepLabel(step: Step): string {
+      return step.name ?? step.uses ?? step.id ?? '(unnamed)';
+    }
+
     /** Every expression a job evaluates, with the step it belongs to. */
     function expressionsOf(job: Job): Array<[string, string]> {
-      const out: Array<[string, string]> = [];
-      const exprs = (s: string): string[] =>
-        [...s.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((m) => m[1]!);
       const jobIf = (job as { if?: string }).if;
-      if (jobIf) out.push(['(job if)', jobIf]);
-      for (const step of job.steps ?? []) {
-        const label = step.name ?? step.uses ?? step.id ?? '(unnamed)';
-        // A step gated to `pull_request_target` never runs on merge_group.
-        if (
-          /github\.event_name\s*==\s*'pull_request_target'/.test(step.if ?? '')
-        )
-          continue;
-        if (step.if) out.push([label, step.if]);
-        const env = (step as { env?: Record<string, unknown> }).env ?? {};
-        for (const v of Object.values(env))
-          for (const e of exprs(String(v))) out.push([label, e]);
-        for (const v of Object.values(step.with ?? {}))
-          for (const e of exprs(String(v))) out.push([label, e]);
-        for (const e of exprs(step.run ?? '')) out.push([label, e]);
-      }
-      return out;
+      const head: Array<[string, string]> = jobIf ? [['(job if)', jobIf]] : [];
+      const steps = (job.steps ?? []).filter((st) => !prTargetOnly(st));
+      return [
+        ...head,
+        ...steps.flatMap((st) =>
+          stepExpressions(st).map((e): [string, string] => [stepLabel(st), e]),
+        ),
+      ];
     }
 
     it('finds PR-only reads to judge (zero denominator is an abstention)', () => {
