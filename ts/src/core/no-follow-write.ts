@@ -67,7 +67,10 @@ function isWithin(base: string, path: string): boolean {
 
 /**
  * A link stays inside `base` when its target is relative, lands under `base`
- * lexically, and -- if it resolves at all -- resolves under `base` for real.
+ * lexically, AND resolves under `base` for real. A link that does not resolve
+ * is refused: the lexical answer alone is a validator differential, because
+ * the OS follows an intermediate link before applying `..` (`a/up -> ..` plus
+ * `leak -> a/up/../../x` normalises to `<base>/x` but lands above `base`).
  */
 function linkStaysInside(base: string, link: string): boolean {
   const target = readlinkSync(link);
@@ -76,7 +79,7 @@ function linkStaysInside(base: string, link: string): boolean {
   try {
     return isWithin(base, realpathSync(link));
   } catch {
-    return true; // dangling, but lexically inside: copied as a dangling link
+    return false; // dangling: where it would land cannot be proven
   }
 }
 

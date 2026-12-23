@@ -87,11 +87,13 @@ import {
 import { FrameworkRegistry } from './framework-registry.js';
 import { EXIT_ABSTAINED, gateOutcome, GateResult } from './gate-result.js';
 import {
+  isSymlink,
   refuseEscapingLinks,
   refuseSymlinkBelow,
   Scaffolder,
   scaffoldableFrameworks,
   TEMPLATES,
+  SymlinkRefusedError,
   writeFileNoFollow,
 } from './scaffolder.js';
 import { SkillInfo, SkillRegistry } from './skill-registry.js';
@@ -460,6 +462,22 @@ function realPathIfPresent(path: string): string {
 }
 
 /**
+ * CWE-59: a skill directory that is itself a link would make its TARGET the
+ * containment base every later check trusts (`refuseEscapingLinks`,
+ * `resolveTemplatePath`), so a link to anywhere on the machine running
+ * migrate would be vendored into the consumer. Refused in every tier,
+ * `~/.canary/skills` included: nothing documents or tests a linked skill dir.
+ */
+function refuseLinkedSkillDir(skillDir: string): void {
+  if (isSymlink(skillDir)) {
+    throw new SymlinkRefusedError(
+      skillDir,
+      `refusing a skill directory that is a symlink: ${skillDir}`,
+    );
+  }
+}
+
+/**
  * Copy *skillDir* to *dest*, replacing whatever is there, all-or-nothing.
  *
  * The copy lands in a dot-prefixed staging sibling first (the skill scanner
@@ -477,7 +495,8 @@ function placeSkillDir(
 ): void {
   // CWE-59, both ends of the copy. The destination: a planted `.canary`,
   // `.canary/skills` or `<skill>` link would aim the rm/copy/rename below at
-  // whatever it points to. The source: copied from its realpath, and refused
+  // whatever it points to. The source (never a link itself; see
+  // refuseLinkedSkillDir): copied from its realpath, and refused
   // if it holds a link leading out of it, which `cpSync` would recreate as an
   // absolute link into the machine that ran migrate. Intra-skill relative
   // links are kept verbatim, so they stay valid inside the copy.
@@ -2134,6 +2153,7 @@ export class HarnessMigrator {
       }
       for (const name of entries) {
         const skillDir = join(overlaySkillsDir, name);
+        refuseLinkedSkillDir(skillDir);
         if (!isDir(skillDir)) continue;
         const skillMd = join(skillDir, 'SKILL.md');
         if (!existsSync(skillMd)) continue;

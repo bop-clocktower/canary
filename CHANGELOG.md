@@ -701,8 +701,11 @@ under the project's former name) are documented in the
   copies a skill or writes the deploy manifest; before, it copied and deleted
   through the link. A skill whose files include an absolute symlink, or one that
   leads outside the skill, is refused, because the copy used to recreate it as
-  an absolute link into the machine that ran `migrate`. Relative links inside a
-  skill are now copied as they are, so they keep working in the copy.
+  an absolute link into the machine that ran `migrate`. A dangling link in a
+  skill is refused too, because where it would land cannot be proven. So is a
+  skill directory that is itself a symlink, in an overlay or in
+  `~/.canary/skills`. Relative links that resolve inside a skill are now copied
+  as they are, so they keep working in the copy.
 
 ## [10.2.0] - 2026-12-21
 

@@ -312,3 +312,86 @@ posixOnly(
     });
   },
 );
+
+posixOnly('migrate --apply refuses an untrusted skill-dir base', () => {
+  const deploy = (s: ReturnType<typeof probeSetup>) => () =>
+    s.mig.deploySkills(['api'], s.overlay, s.root, false);
+
+  it('refuses a dangling link that only looks contained (`up` + `leak`)', () => {
+    // `a/up -> ..` resolves to the skill dir itself (contained). `leak ->
+    // a/up/../../x` normalises lexically to `<skill>/x`, but the OS follows
+    // `up` before applying `..` and lands two levels above the skill. It
+    // dangles, so a realpath check alone cannot see where it goes.
+    const s = probeSetup();
+    mkdirSync(join(s.skillDir, 'a'));
+    symlinkSync('..', join(s.skillDir, 'a', 'up'));
+    const link = join(s.skillDir, 'leak');
+    symlinkSync(join('a', 'up', '..', '..', 'not-there'), link);
+    expect(deploy(s)).toThrow(link);
+    expect(existsSync(join(s.root, '.canary', 'skills'))).toBe(false);
+  });
+
+  it('refuses an overlay skill directory that is a link outside the overlay', () => {
+    const s = probeSetup();
+    const elsewhere = join(s.outside, 'elsewhere');
+    mkdirSync(elsewhere);
+    writeFileSync(
+      join(elsewhere, 'SKILL.md'),
+      '---\nname: canary-elsewhere\ndeploy_to: [all]\n---\n\n# e\n',
+      'utf-8',
+    );
+    writeFileSync(join(elsewhere, 'secret'), 'SECRET', 'utf-8');
+    const link = join(s.overlay, '.canary', 'skills', 'canary-elsewhere');
+    symlinkSync(elsewhere, link);
+    expect(deploy(s)).toThrow(link);
+    expect(
+      existsSync(join(s.root, '.canary', 'skills', 'canary-elsewhere')),
+    ).toBe(false);
+    expect(() =>
+      s.mig.installWorkflows(['api'], s.overlay, s.root, false),
+    ).toThrow(link);
+  });
+
+  it('refuses an overlay skill directory linked to `../..`', () => {
+    const s = probeSetup();
+    writeFileSync(
+      join(s.overlay, 'SKILL.md'),
+      '---\nname: canary-loop\ndeploy_to: [all]\n---\n\n# loop\n',
+      'utf-8',
+    );
+    const link = join(s.overlay, '.canary', 'skills', 'canary-loop');
+    symlinkSync(join('..', '..'), link);
+    expect(deploy(s)).toThrow(link);
+    expect(existsSync(join(s.root, '.canary', 'skills', 'canary-loop'))).toBe(
+      false,
+    );
+  });
+
+  it('refuses a symlinked skill directory in the ~/.canary/skills tier too', () => {
+    const s = probeSetup();
+    const homeSkills = join(s.root, '..', 'home', '.canary', 'skills');
+    mkdirSync(homeSkills, { recursive: true });
+    const elsewhere = join(s.outside, 'mine');
+    mkdirSync(elsewhere);
+    writeFileSync(
+      join(elsewhere, 'SKILL.md'),
+      '---\nname: canary-mine\ndeploy_to: [all]\n---\n\n# m\n',
+      'utf-8',
+    );
+    const link = join(homeSkills, 'canary-mine');
+    symlinkSync(elsewhere, link);
+    expect(deploy(s)).toThrow(link);
+  });
+
+  it('never writes through a target `.canary/skills/<name>` linked to `../..`', () => {
+    const s = probeSetup();
+    mkdirSync(join(s.root, '.canary', 'skills'), { recursive: true });
+    writeFileSync(join(s.root, 'keep.txt'), 'KEEP', 'utf-8');
+    const slot = join(s.root, '.canary', 'skills', 'canary-symlink-probe');
+    symlinkSync(join('..', '..'), slot);
+    const results = s.mig.deploySkills(['api'], s.overlay, s.root, false);
+    expect(results.map((r) => r.status)).toEqual(['skipped']);
+    expect(readdirSync(s.root).sort()).toEqual(['.canary', 'keep.txt']);
+    expect(readFileSync(join(s.root, 'keep.txt'), 'utf-8')).toBe('KEEP');
+  });
+});
