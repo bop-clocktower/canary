@@ -6,7 +6,11 @@
  * passes a quoted word through with the quotes removed. So a quoted flag, a
  * combined short-flag cluster, a unique long-option abbreviation (git accepts
  * those, gitcli(7)) and a commit after a heredoc opener on the same line all
- * slipped through. The hook now splits the command into shell words.
+ * slipped through. The hook is now strict: it removes quoting as bash would
+ * and blocks on `git ... commit ... <bypass-looking token>` anywhere. The
+ * cases a word parser missed are kept as regression cases, and the false
+ * positives that failing closed costs are pinned too, so a change to either
+ * side is deliberate.
  *
  * The literal flag in this file is test data for the detector.
  * harness-ignore SEC-AGT-006: definitional, the detector's own test inputs.
@@ -112,6 +116,16 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
     ],
     ['a commit sent over ssh', "ssh host 'git commit -n -m x'"],
     ['-n with an attached digit in sh -c', "sh -c 'git commit -n1 -m x'"],
+    // Fifth review: covered by the strict check without special cases.
+    [
+      'a python argv list with no spaces',
+      `python3 -c "import subprocess;subprocess.run(['git','commit','-n'])"`,
+    ],
+    ['a node argv list', `node -e "spawn('git',['commit','${FLAG}'])"`],
+    ['echo piped to an interpreter', "echo 'git commit -n' | python3"],
+    ['commit spelled with ANSI-C quoting', "git com$'m'it -n"],
+    ['the whole word in ANSI-C quoting', `git $'commit' ${FLAG}`],
+    ['a heredoc fed to make', "make -f - <<'EOF'\nx:\n\tgit commit -n\nEOF"],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -122,50 +136,57 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
 describe('block-no-verify allows what is not the bypass', () => {
   it.each([
     ['an ordinary commit', 'git commit -m x'],
-    ['the flag inside a quoted echo', `echo 'git commit ${FLAG}'`],
-    ['the flag inside a commit message', `git commit -m "explain ${FLAG}"`],
-    ['the flag as the -m value', `git commit -m ${FLAG}`],
-    ['-n as an attached message', 'git commit -mn'],
-    ['-n in a later, unrelated command', 'git commit -m x && git log -n 3'],
-    ['-n in a pipeline after the commit', 'git commit -m x | head -n 5'],
     ['an ambiguous abbreviation git rejects', 'git commit --no-ver -m x'],
     ['--verbose negated', 'git commit --no-verbose -m x'],
-    ['the flag after --, as a pathspec', `git commit -m x -- ${FLAG}`],
-    ['the flag in a heredoc body', `cat <<EOF\ngit commit ${FLAG}\nEOF`],
-    ['the flag in a comment', `git commit -m x # not ${FLAG}`],
     ['git push with -n (dry run)', 'git push -n'],
-    ['-n in a pipeline after a redirect', 'git commit -m x 2>&1 | head -n 5'],
+    ['git log -n on its own', 'git log -n 3'],
+    ['a commit then a log', 'git commit -m x && git log --oneline -1'],
+    [
+      'the usual heredoc commit message',
+      'git commit -m "$(cat <<\'EOF\'\nfix(hooks): tighten the check\n\nWhy it changed.\nEOF\n)"',
+    ],
+    ['an amend with no edit', 'git commit --amend --no-edit'],
     ['a message from $(...)', 'git commit -m "$(cat msg)"'],
-    [
-      'a -m message that quotes the bypass',
-      'git commit -m "never git commit -n"',
-    ],
-    [
-      'a quoted-heredoc message that mentions the flag',
-      `git commit -m "$(cat <<'EOF'\nWhy ${FLAG} and -n are blocked\nEOF\n)"`,
-    ],
   ])('allows %s', (_label, command) => {
     expect(exitFor(command)).toBe(0);
   });
+
+  // Failing closed costs these: each blocks on purpose. Run the commit on its
+  // own, or take the message from a file (`git commit -F msg.txt`).
+  describe('block-no-verify deliberate false positives', () => {
+    it.each([
+      ['the flag inside a quoted echo', `echo 'git commit ${FLAG}'`],
+      ['the flag inside a commit message', `git commit -m "explain ${FLAG}"`],
+      ['the flag as the -m value', `git commit -m ${FLAG}`],
+      ['-n as an attached message', 'git commit -mn'],
+      ['-n in a later, unrelated command', 'git commit -m x && git log -n 3'],
+      ['-n in a pipeline after the commit', 'git commit -m x | head -n 5'],
+      ['the flag after --, as a pathspec', `git commit -m x -- ${FLAG}`],
+      ['the flag in a heredoc body', `cat <<EOF\ngit commit ${FLAG}\nEOF`],
+      ['the flag in a comment', `git commit -m x # not ${FLAG}`],
+      ['-n in a pipeline after a redirect', 'git commit -m x 2>&1 | head -n 5'],
+      [
+        'a -m message that quotes the bypass',
+        'git commit -m "never git commit -n"',
+      ],
+      [
+        'a quoted-heredoc message that mentions the flag',
+        `git commit -m "$(cat <<'EOF'\nWhy ${FLAG} and -n are blocked\nEOF\n)"`,
+      ],
+    ])('blocks %s', (_label, command) => {
+      expect(exitFor(command)).toBe(2);
+    });
+  });
 });
 
-// A timed-out hook does not block, so the scanners must stay fast. Past the
-// size cap a command that mentions commit fails closed without being parsed;
-// repeated `git commit` (cubic under the first loose pattern) stays quick.
-describe('block-no-verify stays bounded on oversized input', () => {
-  it('blocks an oversized command that mentions commit', () => {
-    expect(exitFor(`git commit -m x ${'a'.repeat(17_000)}`)).toBe(2);
-  });
-
-  it('blocks an oversized command that spells commit with quotes', () => {
-    expect(exitFor(`git com''mit -n ${'a'.repeat(17_000)}`)).toBe(2);
-  });
-
-  it('allows an oversized command that never mentions commit', () => {
+// A timed-out hook does not block, so the check must stay linear: repeated
+// `git commit` was cubic under an earlier lazy pattern.
+describe('block-no-verify stays fast on large input', () => {
+  it('allows a large command that never mentions commit', () => {
     expect(exitFor(`echo ${'a'.repeat(17_000)}`)).toBe(0);
   });
 
-  it('decides repeated git commit words at the cap quickly', () => {
+  it('decides repeated git commit words quickly', () => {
     const started = Date.now();
     expect(exitFor(`$( ${'git commit '.repeat(1_480)}`)).toBe(0);
     // A pathological guard only: the cubic pattern took 40 s at 4,000 repeats.
