@@ -6,5 +6,5 @@
  * ./human.ts. The content-free error reasons (#2004) twin errors.mjs.
  */
 export { jsonErrorReason, systemErrorReason } from './errors.js';
-export { md, plain } from './text.js';
+export { logLine, md, plain, splitCommands } from './text.js';
 export { visible } from './visible.js';

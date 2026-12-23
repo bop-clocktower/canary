@@ -120,6 +120,20 @@ under the project's former name) are documented in the
   "graph node" no longer reads as JavaScript: `node` names the language only as
   node.js, nodejs, node:test, or before a word such as "test" or "script".
 
+- **A CI log line that opens with repository text can no longer start a runner
+  command (#2053, ADR 0051).** `plain` keeps `::` and `##[`, so a path, test
+  title or spec name printed at the start of its own line (`:::error::x`,
+  `##[error]x`) could still be read by GitHub Actions as a workflow command. The
+  shared hardening module, and its `ts/src` twin, now has `logLine` (`plain`
+  then `splitCommands`), which spaces every `::` pair and `##[` after the
+  character policy, so a deleted ESC or zero-width character cannot rejoin one.
+  The arch, traceability, test-duration, supply-chain, harness-summary and perf
+  scripts use it for the repository values they print, wherever on the line they
+  sit. So do canary-cry and the `batwoman` report, where a wrapped PR title or a
+  chopped path could reach a line start. `plainSpaced` splits every pair too, so
+  a PHP frame's `Foo::bar` now reads `Foo: :bar`. `check_removed_symbols.mjs`
+  uses the shared helper instead of its own copy.
+
 - **MCP tool results show hidden characters in repository text as code points
   (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
   ESC/ANSI sequences, C0/C1 controls, bidi or zero-width characters, or Unicode

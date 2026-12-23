@@ -43,7 +43,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { isMain } from './lib/is-main.mjs';
-import { annotation, plain } from './lib/workflow-command.mjs';
+import { annotation, logLine, plain } from './lib/workflow-command.mjs';
 
 /** New violations listed before the remainder is summarised. */
 const NEW_DETAIL_CAP = 25;
@@ -184,8 +184,8 @@ function archVerdictFor(fields, shape) {
 }
 
 function describeViolation(v) {
-  const where = v?.file ? `${plain(v.file)} — ` : '';
-  return `  ${where}${plain(v?.detail ?? JSON.stringify(v))}`;
+  const where = v?.file ? `${logLine(v.file)} — ` : '';
+  return `  ${where}${logLine(v?.detail ?? JSON.stringify(v))}`;
 }
 
 // #689 trap 1. This line used to read `module-size 26965 -> 28178`, and the

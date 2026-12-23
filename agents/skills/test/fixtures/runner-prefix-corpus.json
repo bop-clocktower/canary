@@ -1,0 +1,89 @@
+{
+  "$comment": "GitHub Actions runner-command prefixes at the start of a value (#2053). `expect.logLine` is the exact output of `logLine` (ADR 0051 `plain`, then `splitCommands`) in BOTH agents/skills/lib/hardening/text.mjs and ts/src/core/hardening/text.ts: agents/skills/test/hardening-runner-prefix.test.ts and ts/test/hardening-runner-prefix.test.ts each assert every row, so the two copies cannot drift. `hostile` rows must leave no line that starts, after leading whitespace, with `::` or `##[`; `control` rows must come out unchanged.",
+  "rows": [
+    {
+      "id": "odd-colon-run",
+      "kind": "hostile",
+      "input": ":::error::x",
+      "expect": { "logLine": ": : :error: :x" }
+    },
+    {
+      "id": "even-colon-pair",
+      "kind": "hostile",
+      "input": "::error file=a.ts::forged",
+      "expect": { "logLine": ": :error file=a.ts: :forged" }
+    },
+    {
+      "id": "legacy-hash-bracket",
+      "kind": "hostile",
+      "input": "##[error]x",
+      "expect": { "logLine": "## [error]x" }
+    },
+    {
+      "id": "triple-hash-bracket",
+      "kind": "hostile",
+      "input": "###[error]x",
+      "expect": { "logLine": "### [error]x" }
+    },
+    {
+      "id": "esc-between-colons",
+      "kind": "hostile",
+      "input": ":\u001b:error::x",
+      "expect": { "logLine": ":error: :x" }
+    },
+    {
+      "id": "csi-rejoins-colons",
+      "kind": "hostile",
+      "input": ":\u001b[0m:error::x",
+      "expect": { "logLine": ": :error: :x" }
+    },
+    {
+      "id": "esc-between-hashes",
+      "kind": "hostile",
+      "input": "#\u001b#[error]x",
+      "expect": { "logLine": "#error]x" }
+    },
+    {
+      "id": "csi-rejoins-hashes",
+      "kind": "hostile",
+      "input": "#\u001b[0m#[error]x",
+      "expect": { "logLine": "## [error]x" }
+    },
+    {
+      "id": "zero-width-rejoins-colons",
+      "kind": "hostile",
+      "input": ":\u200b:error::x",
+      "expect": { "logLine": ": :error: :x" }
+    },
+    {
+      "id": "control-then-command",
+      "kind": "hostile",
+      "input": "  \u0007::warning::x",
+      "expect": { "logLine": ": :warning: :x" }
+    },
+    {
+      "id": "newline-then-command",
+      "kind": "hostile",
+      "input": "a\n##[group]b",
+      "expect": { "logLine": "a ## [group]b" }
+    },
+    {
+      "id": "ordinary-text",
+      "kind": "control",
+      "input": "src/a.ts: 3 issue(s), see docs/guide.md",
+      "expect": { "logLine": "src/a.ts: 3 issue(s), see docs/guide.md" }
+    },
+    {
+      "id": "single-colon-and-hash",
+      "kind": "control",
+      "input": ": a # b #[c] :d",
+      "expect": { "logLine": ": a # b #[c] :d" }
+    },
+    {
+      "id": "markdown-heading",
+      "kind": "control",
+      "input": "## Heading #12",
+      "expect": { "logLine": "## Heading #12" }
+    }
+  ]
+}
