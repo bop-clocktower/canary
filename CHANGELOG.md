@@ -817,8 +817,9 @@ under the project's former name) are documented in the
   block, for example `-n` in a later command of the same call
   (`git commit -m x && git log -n 3`), a quoted mention of the flag, or a commit
   message with a word that starts with `-` and contains `n`, such as "use
-  -only". Run the commit on its own, or take the message from a file with
-  `git commit -F <file>`.
+  -only". A command over 64 KiB, or one whose brace expansion is too large to
+  check, also blocks. Run the commit on its own, or take the message from a file
+  with `git commit -F <file>`.
 
 ## [10.2.0] - 2026-12-21
 
