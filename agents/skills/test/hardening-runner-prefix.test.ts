@@ -75,7 +75,7 @@ describe('splitCommands', () => {
     expect(out).not.toMatch(/::|##\[/);
   });
 
-  it('runs after `visible`, so a path keeps its shown code points', () => {
+  it('keeps the code points `visible` shows in a path', () => {
     expect(splitCommands(visible('::x\u001by', { quote: false }))).toBe(
       ': :x\\x1by',
     );
