@@ -717,6 +717,268 @@ describe('workflow false-green invariants', () => {
   });
 
   /**
+   * Merge queue (ADR 0011 addendum, 2026-12-22).
+   *
+   * With `strict` on and no queue, PRs landed one at a time: every merge made
+   * every other open PR stale, and each needed `gh pr update-branch` plus a full
+   * CI cycle before it could merge. Turning `strict` off was rejected because
+   * the arch/entropy/perf ratchets are ABSOLUTE ceilings, and two PRs that are
+   * each green can land red together (#660, #678). A merge queue keeps the
+   * guarantee — it merges only a commit whose required checks ran on the
+   * combined tree — without the manual update step.
+   *
+   * The queue has one hard dependency on the workflows: every required check
+   * must report on the `merge_group` event, or the queue entry waits until
+   * `check_response_timeout_minutes` and then fails. A required check that is
+   * missing there blocks every merge, exactly like a path-filtered required
+   * check blocks every PR (#542). These tests hold that, and hold the quieter
+   * failure next to it: a required job that RUNS on `merge_group` but reads a
+   * pull-request-only value (`github.event.pull_request.*`, `github.base_ref`,
+   * `github.head_ref`, or an `event_name == 'pull_request'` gate) gets an empty
+   * string there, and usually skips its real work and goes green. For the
+   * ratchets that is the whole point of the queue lost: the merge-base delta
+   * would not run on the combined tree.
+   *
+   * The second check is a regex over each required job's expressions, which is
+   * deliberately simple: an expression that reads a PR-only value must also
+   * name `merge_group` (a fallback such as `a.pull_request.x ||
+   * a.merge_group.y`, or an `event_name` test that includes it). It cannot see
+   * what a CLI reads from the environment itself — `guardian pr-check` reads
+   * `GITHUB_BASE_REF` in-process — so that one is handled in the workflow by an
+   * explicit `--diff` on `merge_group` and pinned below by name.
+   */
+  describe('merge queue — every required check reports on merge_group', () => {
+    const raw = readRequiredChecksManifest<{
+      mergePolicy?: {
+        strict?: boolean;
+        mergeQueue?: {
+          observational?: boolean;
+          parameters?: Record<string, unknown>;
+          $comment?: string[];
+        };
+      };
+    }>();
+    const required = requiredEntries(raw);
+    const requiredWorkflows = [...new Set(required.map((r) => r.workflow))];
+    const wfByName = (name: string): Workflow =>
+      allWorkflows().find(([n]) => n === name)![1];
+
+    /** The job GitHub reports as `check` in `workflow`. */
+    function jobFor(workflow: string, check: string): [string, Job] {
+      const hit = jobsOf(wfByName(workflow)).find(
+        ([id, job]) => ((job as { name?: string }).name ?? id) === check,
+      );
+      expect(hit, `${workflow} has no job reporting ${check}`).toBeDefined();
+      return hit!;
+    }
+
+    it('has required workflows to check (zero denominator is an abstention)', () => {
+      expect(requiredWorkflows.length).toBeGreaterThan(0);
+    });
+
+    it.each(requiredWorkflows.map((w) => [w]))(
+      '%s triggers on merge_group, unfiltered',
+      (workflow) => {
+        const on = triggers(wfByName(workflow));
+        expect(Object.keys(on)).toContain('merge_group');
+        const mg = on['merge_group'] as {
+          types?: string[];
+          paths?: unknown;
+          'paths-ignore'?: unknown;
+          branches?: string[];
+        } | null;
+        expect(mg?.paths).toBeUndefined();
+        expect(mg?.['paths-ignore']).toBeUndefined();
+        if (mg?.types !== undefined)
+          expect(mg.types).toContain('checks_requested');
+        if (mg?.branches !== undefined) expect(mg.branches).toContain('main');
+      },
+    );
+
+    /**
+     * A queue run must never be cancelled by another run. The group has to be
+     * unique per queue commit (`github.sha` is the fallback when there is no PR
+     * number), and the cancel switch has to be off outside `pull_request`.
+     */
+    it.each(requiredWorkflows.map((w) => [w]))(
+      '%s never cancels or shares a group with a merge_group run',
+      (workflow) => {
+        const c = (wfByName(workflow) as { concurrency?: unknown }).concurrency;
+        if (c === undefined) return;
+        const cfg = (typeof c === 'string' ? { group: c } : c) as {
+          group?: string;
+          'cancel-in-progress'?: unknown;
+        };
+        expect(cfg.group).toMatch(/github\.sha\b/);
+        expect([
+          undefined,
+          false,
+          "${{ github.event_name == 'pull_request' }}",
+        ]).toContain(cfg['cancel-in-progress']);
+      },
+    );
+
+    it.each(required.map((r) => [r.check, r.workflow]))(
+      'required job %s (%s) has no job-level if that excludes merge_group',
+      (check, workflow) => {
+        const [, job] = jobFor(workflow, check);
+        const cond = (job as { if?: string }).if;
+        if (cond === undefined) return;
+        if (/github\.event_name/.test(cond))
+          expect(cond).toMatch(/merge_group/);
+      },
+    );
+
+    /** Values that are empty on a `merge_group` event. */
+    const PR_ONLY =
+      /github\.event\.pull_request\.|github\.base_ref\b|github\.head_ref\b|github\.event_name\s*==\s*'pull_request'/;
+
+    /**
+     * Steps whose PR-only reads are unreachable on `merge_group`, by a guard
+     * the regex cannot read. Each entry names the guard, and the test below
+     * asserts the guard is still in the script, so the exemption cannot
+     * outlive its reason.
+     */
+    const GUARDED: Array<[string, string, RegExp]> = [
+      [
+        'leak-gate.yml',
+        'Decide whether this event needs a scan',
+        // PR_STATE / HEAD_SHA are read only inside this branch.
+        /\[ "\$EVENT_NAME" = pull_request_target \]/,
+      ],
+    ];
+
+    /** Every expression a job evaluates, with the step it belongs to. */
+    function expressionsOf(job: Job): Array<[string, string]> {
+      const out: Array<[string, string]> = [];
+      const exprs = (s: string): string[] =>
+        [...s.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((m) => m[1]!);
+      const jobIf = (job as { if?: string }).if;
+      if (jobIf) out.push(['(job if)', jobIf]);
+      for (const step of job.steps ?? []) {
+        const label = step.name ?? step.uses ?? step.id ?? '(unnamed)';
+        // A step gated to `pull_request_target` never runs on merge_group.
+        if (
+          /github\.event_name\s*==\s*'pull_request_target'/.test(step.if ?? '')
+        )
+          continue;
+        if (step.if) out.push([label, step.if]);
+        const env = (step as { env?: Record<string, unknown> }).env ?? {};
+        for (const v of Object.values(env))
+          for (const e of exprs(String(v))) out.push([label, e]);
+        for (const v of Object.values(step.with ?? {}))
+          for (const e of exprs(String(v))) out.push([label, e]);
+        for (const e of exprs(step.run ?? '')) out.push([label, e]);
+      }
+      return out;
+    }
+
+    it('finds PR-only reads to judge (zero denominator is an abstention)', () => {
+      const all = required.flatMap((r) =>
+        expressionsOf(jobFor(r.workflow, r.check)[1]),
+      );
+      expect(all.some(([, e]) => PR_ONLY.test(e))).toBe(true);
+    });
+
+    it('every PR-only read in a required job has a merge_group fallback', () => {
+      const offenders: string[] = [];
+      for (const r of required) {
+        const [, job] = jobFor(r.workflow, r.check);
+        for (const [step, expr] of expressionsOf(job)) {
+          if (!PR_ONLY.test(expr) || /merge_group/.test(expr)) continue;
+          if (GUARDED.some(([w, s]) => w === r.workflow && s === step))
+            continue;
+          offenders.push(
+            `${r.workflow} / ${r.check} / ${step}: ${expr.trim()}`,
+          );
+        }
+      }
+      expect(offenders).toEqual([]);
+    });
+
+    it.each(GUARDED)(
+      '%s step "%s" still carries its guard',
+      (wf, step, guard) => {
+        const s = Object.values(wfByName(wf).jobs ?? {})
+          .flatMap((j) => j.steps ?? [])
+          .find((x) => x.name === step);
+        expect(s, `${wf} lost step ${step}`).toBeDefined();
+        expect(s!.run).toMatch(guard);
+      },
+    );
+
+    // The one in-process read the regex cannot see: pr-check resolves its base
+    // from GITHUB_BASE_REF, which is empty on merge_group. Without an explicit
+    // diff it falls back to the clean worktree, scopes zero paths, abstains
+    // (exit 3) and the required `guardian` check goes green over nothing.
+    it('guardian hands pr-check an explicit queue diff on merge_group', () => {
+      const [, job] = jobFor('guardian.yml', 'guardian');
+      const step = (job.steps ?? []).find(
+        (s) => s.name === 'Guardian pr-check',
+      );
+      expect(step).toBeDefined();
+      expect(step!.run).toMatch(/merge_group/);
+      expect(step!.run).toMatch(/--diff\b/);
+    });
+
+    it('arms all three ratchet deltas on merge_group (the combined tree)', () => {
+      const [, job] = jobFor('harness-quality.yml', 'validate');
+      const steps = job.steps ?? [];
+      const names = [
+        'Harness Docs Coverage (merge base)',
+        'Harness Cleanup (Entropy Scan, merge base)',
+        'Harness Performance Check (merge base)',
+      ];
+      for (const name of names) {
+        const s = steps.find((x) => x.name === name);
+        expect(s, name).toBeDefined();
+        expect(s!.if, name).toMatch(/github\.event_name == 'merge_group'/);
+        const env = (s as { env?: Record<string, string> }).env ?? {};
+        expect(env['BASE_SHA'], name).toMatch(
+          /github\.event\.merge_group\.base_sha/,
+        );
+      }
+      for (const [name, key] of [
+        ['Docs coverage ratchet (blocking)', 'DOCS_BASE_FLAG'],
+        ['Entropy ratchet (blocking)', 'BASE_FLAG'],
+        ['Performance ratchet (blocking)', 'PERF_BASE_FLAG'],
+      ] as const) {
+        const s = steps.find((x) => x.name === name);
+        const env = (s as { env?: Record<string, string> } | undefined)?.env;
+        expect(env?.[key], name).toMatch(/github\.event_name == 'merge_group'/);
+      }
+    });
+
+    /**
+     * The queue's rule parameters are set on ruleset 16189198, not applied
+     * from the manifest, so this record is OBSERVATIONAL like `strict`: on a
+     * disagreement the ruleset wins. Pinned so a silent edit to the record is
+     * a visible one.
+     */
+    it('records the intended merge_queue rule, observationally', () => {
+      const mq = raw.mergePolicy?.mergeQueue;
+      expect(mq?.observational).toBe(true);
+      expect((mq?.$comment ?? []).join(' ')).toMatch(/ruleset wins/i);
+      expect(mq?.parameters).toEqual({
+        merge_method: 'SQUASH',
+        grouping_strategy: 'ALLGREEN',
+        max_entries_to_build: 5,
+        max_entries_to_merge: 5,
+        min_entries_to_merge: 1,
+        min_entries_to_merge_wait_minutes: 1,
+        check_response_timeout_minutes: 30,
+      });
+    });
+
+    // Kept on with the queue: the queue merges only tested merge_group
+    // commits, so `strict` costs nothing there and still guards any path that
+    // does not go through the queue.
+    it('keeps strict on alongside the queue', () => {
+      expect(raw.mergePolicy?.strict).toBe(true);
+    });
+  });
+
+  /**
    * #588 — a machine-readable report must be readable.
    *
    * `harness.yml` ran `harness ci check --json` with the 162 KB report going

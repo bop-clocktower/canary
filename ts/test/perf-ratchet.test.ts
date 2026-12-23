@@ -835,9 +835,9 @@ describe('the perf merge-base delta gate is wired (#812)', () => {
     expect(yaml()).toMatch(/perf-ratchet\.mjs[\s\S]{0,200}?\$PERF_BASE_FLAG/);
   });
 
-  it('gates the base scan on pull_request, so pushes to main still run', () => {
+  it('gates the base scan on pull_request and merge_group, so pushes to main still run', () => {
     expect(yaml()).toMatch(
-      /Harness Performance Check \(merge base\)[\s\S]{0,200}?if:[\s\S]{0,120}?&&\s*github\.event_name == 'pull_request'/,
+      /Harness Performance Check \(merge base\)[\s\S]{0,200}?if:[\s\S]{0,120}?&&\s*\(github\.event_name == 'pull_request' \|\|\s*github\.event_name ==\s*'merge_group'\)/,
     );
   });
 

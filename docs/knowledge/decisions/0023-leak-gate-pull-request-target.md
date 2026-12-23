@@ -159,3 +159,22 @@ setting that no file here can express. The `leak-gate.yml` header records the
 dependency, and `ts/test/leak-gate-workflow.test.ts` checks that the header
 does. That test reads the comment, not the live policy. If PR runs of this
 workflow fail at startup again, check the policy first.
+
+## Addendum (2026-12-22): the policy must also allow `merge_group`
+
+The merge queue on `main` (ADR 0011 addendum, 2026-12-22) needs every required
+check to report on the `merge_group` event, so `leak-gate.yml` now triggers on
+it. Policy 25882 allows only `pull_request_target` and `push` for this file. If
+the platform default blocks `merge_group` the way it blocks
+`pull_request_target`, the queue runs of this file end in `startup_failure`, the
+required context never reports on the queue commit, and every queue entry times
+out. Add `merge_group` to the policy's allowed events when the queue rule is
+applied. Whether the default blocks `merge_group` at all is not verified here;
+allowing it explicitly costs nothing.
+
+A `merge_group` run is a base-repo event: the secret resolves and the checkout
+is the queue commit. That is the trust of a push to `main`, since only a user
+with write access can queue a PR. It is not the `pull_request_target` model, and
+the SAFETY INVARIANT in the workflow header still governs that trigger. The scan
+reads the queue commit's blobs, and the authorship range is
+`merge_group.base_sha..head_sha`.

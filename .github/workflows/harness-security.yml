@@ -8,6 +8,11 @@ name: Security Reviewer
 # #547 already demonstrated the shape (a CLI pin changed here and this workflow
 # did not run). This retires the #549 self-listing workaround on both triggers.
 on:
+  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
+  # report on the queue commit, or the entry waits out
+  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches:

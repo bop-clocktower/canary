@@ -34,6 +34,11 @@ name: Dependency & project validation
 # retires the #549 self-listing workaround for this trigger — a workflow that
 # always runs cannot fail to gate its own file.
 on:
+  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
+  # report on the queue commit, or the entry waits out
+  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches:

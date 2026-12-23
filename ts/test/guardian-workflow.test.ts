@@ -182,11 +182,39 @@ describe('guardian workflow', () => {
   // `readPrDiff`, where `guardian-pr-check-ci-diff.test.ts` asserts the exact
   // `diff origin/<base>...HEAD` invocation. What this file now protects is the
   // dogfood property: that the workflow keeps taking the consumer path.
+  //
+  // The one exception is `merge_group` (ADR 0011 addendum, 2026-12-22): there
+  // is no PR and GITHUB_BASE_REF is empty, so the consumer path has nothing to
+  // resolve and would abstain green. `--diff` is therefore allowed ONLY inside
+  // the `merge_group` branch; the pull_request run still takes the consumer
+  // path.
   it('dogfoods the consumer path — no --diff, so pr-check resolves the base ref', () => {
     const blocks = runBlocks(load());
     const prCheck = blocks.find((b) => b.includes('guardian pr-check'));
     expect(prCheck).toBeDefined();
-    expect(prCheck).not.toContain('--diff');
+    const lines = prCheck!.split('\n');
+    const invocation = lines.find((l) => l.includes('guardian pr-check'));
+    expect(invocation).not.toContain('--diff');
+    const defaults = lines.find((l) => /^\s*mode_args=\(/.test(l));
+    expect(defaults).toBeDefined();
+    expect(defaults).not.toContain('--diff');
+    // Every --diff line sits inside the merge_group branch.
+    const open = lines.findIndex((l) =>
+      /if \[ "\$EVENT_NAME" = merge_group \]/.test(l),
+    );
+    expect(open).toBeGreaterThan(-1);
+    // The `fi` at the branch's own indentation, not a nested one.
+    const indent = /^\s*/.exec(lines[open]!)![0];
+    const close = lines.findIndex(
+      (l, i) => i > open && l.trimEnd() === `${indent}fi`,
+    );
+    expect(close).toBeGreaterThan(open);
+    lines.forEach((l, i) => {
+      if (l.includes('--diff')) {
+        expect(i).toBeGreaterThan(open);
+        expect(i).toBeLessThan(close);
+      }
+    });
   });
 
   it('fetches the base branch so origin/<base> is resolvable', () => {

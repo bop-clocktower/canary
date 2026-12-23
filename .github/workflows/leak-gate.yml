@@ -32,7 +32,22 @@ name: Leak Gate
 # while `push` runs on main stay green. Repo policy 25882 (Settings > Actions >
 # Policies) allows `pull_request_target` and `push` for this file only. If PR
 # runs start failing at startup again, check that policy before this file.
+# The merge queue (ADR 0011 addendum, 2026-12-22) adds `merge_group` to this
+# file, and the policy has to allow that event too: if it does not, queue runs
+# end in `startup_failure`, the required context never reports on the queue
+# commit, and every queue entry times out.
+#
+# MERGE QUEUE. A `merge_group` run is a base-repo event, like `push`: the
+# secret resolves and the checkout is the queue commit, which a maintainer has
+# already put in the queue. The scan reads that commit's blobs, and the
+# authorship range is the queue's own `base_sha..head_sha`, since there is no
+# PR base ref and no `before` on this event.
 on:
+  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
+  # report on the queue commit, or the entry waits out
+  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
+  merge_group:
+    types: [checks_requested]
   pull_request_target:
     # `edited` re-runs the gate when a PR is retargeted to another base, which
     # changes the authorship range. The default types omit it.
@@ -174,9 +189,21 @@ jobs:
             ${{ secrets.CANARY_PROPRIETARY_DENYLIST }}
           # push: bounds the authorship range. Empty on PR events.
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-          # PR events: the real head, which ends the authorship range.
-          GITHUB_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # PR events: file contents come from this commit's blobs. Empty on
-          # push, where the checkout already is the commit under test.
-          CANARY_LEAK_SCAN_TREE: ${{ github.event.pull_request.head.sha }}
+          # PR events: the real head, which ends the authorship range. On
+          # merge_group, the queue commit.
+          GITHUB_PR_HEAD_SHA:
+            ${{ github.event.pull_request.head.sha ||
+            github.event.merge_group.head_sha }}
+          # PR events: file contents come from this commit's blobs, and on
+          # merge_group from the queue commit's. Empty on push, where the
+          # checkout already is the commit under test.
+          CANARY_LEAK_SCAN_TREE:
+            ${{ github.event.pull_request.head.sha ||
+            github.event.merge_group.head_sha }}
+          # merge_group only: the commits this queue entry adds. Empty on every
+          # other event, so the range still comes from the event as before.
+          CANARY_AUTHOR_SCAN_RANGE:
+            ${{ github.event.merge_group && format('{0}..{1}',
+            github.event.merge_group.base_sha,
+            github.event.merge_group.head_sha) || '' }}
         run: node scripts/check_removed_symbols.mjs
