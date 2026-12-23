@@ -14,8 +14,8 @@ import {
   classifyMutation,
   analyzeRestoration,
   isSnapshotWriteBack,
-} from '../claude-code/canary-savant/scripts/restoration.mjs';
-import { stringLiteralRanges } from '../claude-code/canary-savant/scripts/string-literals.mjs';
+} from '../claude-code/savant/scripts/restoration.mjs';
+import { stringLiteralRanges } from '../claude-code/savant/scripts/string-literals.mjs';
 
 // Braced bodies on purpose: harness's functionLength heuristic scans for the
 // first `{` after a declaration, so a concise arrow here would be "measured"

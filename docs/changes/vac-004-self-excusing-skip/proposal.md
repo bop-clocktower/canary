@@ -163,7 +163,7 @@ its own evidence.
 
 - `ts/src/core/vacuity-scanner.ts` — rule implementation + union widening
 - `ts/test/vacuity-scanner.test.ts` — the five verification cases
-- `agents/skills/claude-code/canary-cassandra/SKILL.md` — the "What it finds"
+- `agents/skills/claude-code/cassandra/SKILL.md` — the "What it finds"
   table
 - `docs/knowledge/gates/false-green-detection.md` — the narrative shape (landed
   with this proposal)

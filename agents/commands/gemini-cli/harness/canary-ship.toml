@@ -10,7 +10,7 @@ Run the canary ship gate on a finished, locally-green change - spawn parallel ad
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-ship/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/ship/SKILL.md) ---
 ---
 name: canary-ship
 version: '1.0.0'
@@ -194,7 +194,7 @@ fails for a reason you can't safely fix forward. Never force-merge past a red
 gate or an unresolved confirmed finding.
 
 
---- skill.yaml (agents/skills/claude-code/canary-ship/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/ship/skill.yaml) ---
 name: canary-ship
 version: '1.0.0'
 description: >-

@@ -19,7 +19,7 @@ capability assumes the inputs already exist:
 - `canary-write-test` and the `canary-test-author` agent produce the _test_, not
   its inputs.
 - `canary-edge-case-discovery` names cases in six categories
-  (`agents/skills/claude-code/canary-edge-case-discovery/SKILL.md:41-78`) but
+  (`agents/skills/claude-code/edge-case-discovery/SKILL.md:41-78`) but
   emits prose only (its output format is a text block, lines 129-147), so
   someone still has to construct `amount = MAX_SAFE_INTEGER` by hand.
 - Hand-picked numeric inputs are a known hazard: `SOUND-003` in

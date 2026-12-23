@@ -40,21 +40,21 @@ fewer-but-distinct over more-but-redundant.
 
 What the live read found already shipped against this track:
 
-| Surface                                                     | Where                                            |
-| ----------------------------------------------------------- | ------------------------------------------------ |
-| Run-history store (NDJSON + Supabase)                       | `ts/src/history/` — `store.ts`, `schema.ts`      |
-| `canary history` push/record/flaky/timeline/summary/migrate | `ts/src/history/cli.ts:729`                      |
-| `canary analyze` — 5 report types + `digest`                | `ts/src/analysis/cli.ts:636-754`                 |
-| Markdown report builders (pure)                             | `ts/src/analysis/reports.ts`                     |
-| Cross-run broken-main siren                                 | `agents/skills/claude-code/canary-screech/`      |
-| Fleet-wide health summary skill                             | `agents/skills/claude-code/canary-fleet-health/` |
-| Per-PR impact summary comment                               | `ts/src/guardian/summary-emitter.ts`             |
-| Per-test quality score                                      | `ts/src/core/quality-scorer.ts`                  |
-| Structured promotion verdict                                | `ts/src/core/promotion-verdict.ts`               |
-| Zero-denominator abstention doctrine                        | `ts/src/core/gate-result.ts`                     |
-| Persona registry + resolver                                 | `ts/src/core/persona.ts`                         |
-| Adoption report                                             | `ts/src/core/adoption.ts`                        |
-| Tracker run-comment posting                                 | `ts/src/core/ticket-updater.ts`                  |
+| Surface                                                     | Where                                       |
+| ----------------------------------------------------------- | ------------------------------------------- |
+| Run-history store (NDJSON + Supabase)                       | `ts/src/history/` — `store.ts`, `schema.ts` |
+| `canary history` push/record/flaky/timeline/summary/migrate | `ts/src/history/cli.ts:729`                 |
+| `canary analyze` — 5 report types + `digest`                | `ts/src/analysis/cli.ts:636-754`            |
+| Markdown report builders (pure)                             | `ts/src/analysis/reports.ts`                |
+| Cross-run broken-main siren                                 | `agents/skills/claude-code/screech/`        |
+| Fleet-wide health summary skill                             | `agents/skills/claude-code/fleet-health/`   |
+| Per-PR impact summary comment                               | `ts/src/guardian/summary-emitter.ts`        |
+| Per-test quality score                                      | `ts/src/core/quality-scorer.ts`             |
+| Structured promotion verdict                                | `ts/src/core/promotion-verdict.ts`          |
+| Zero-denominator abstention doctrine                        | `ts/src/core/gate-result.ts`                |
+| Persona registry + resolver                                 | `ts/src/core/persona.ts`                    |
+| Adoption report                                             | `ts/src/core/adoption.ts`                   |
+| Tracker run-comment posting                                 | `ts/src/core/ticket-updater.ts`             |
 
 Ideas rejected at generation time as re-proposals of existing or open work:
 `canary-signal` (#609), `canary-manhunter` (#611), `canary-batgirl` (#619),

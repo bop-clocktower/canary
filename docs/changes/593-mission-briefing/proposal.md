@@ -177,7 +177,7 @@ summary shows it.
 
 - New CLI subcommand
   `canary briefing [--diff <file> | --base <ref>] [--json] [--comment]`.
-- New skill `agents/skills/claude-code/canary-mission-briefing/` (SKILL.md +
+- New skill `agents/skills/claude-code/mission-briefing/` (SKILL.md +
   skill.yaml) and a `/canary-mission-briefing` command.
 
 ### Registrations required

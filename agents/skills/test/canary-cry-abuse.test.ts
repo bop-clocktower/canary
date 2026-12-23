@@ -7,8 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { PATTERNS as CATALOG } from '../claude-code/canary-cry/scripts/patterns.mjs';
-import { inject } from '../claude-code/canary-cry/scripts/runtime/abuse.mjs';
+import { PATTERNS as CATALOG } from '../claude-code/cry/scripts/patterns.mjs';
+import { inject } from '../claude-code/cry/scripts/runtime/abuse.mjs';
 
 const ANCHOR = 2;
 

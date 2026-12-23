@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PANEL_TAGS } from '../claude-code/canary-barda/scripts/page.mjs';
+import { PANEL_TAGS } from '../claude-code/barda/scripts/page.mjs';
 import { define, loadFeed, PANELS } from '../lib/site-kit/canary-site.js';
 import { live } from './site-kit-helpers.js';
 

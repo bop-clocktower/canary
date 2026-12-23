@@ -179,7 +179,7 @@ export function requireNoDelta(baseReport, violations, maxViolations, opts) {
     readReportText(baseReport, 'merge-base'),
     violations,
     base,
-    opts.roots,
+    { ...opts.roots, renames: opts.renames },
   );
 
   if (diff === 'unaligned') return abstainUnaligned();

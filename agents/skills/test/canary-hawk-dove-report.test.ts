@@ -14,7 +14,7 @@ import {
   PRECISION_FLOOR,
   buildReport,
   renderMarkdown,
-} from '../claude-code/canary-hawk-dove/scripts/report.mjs';
+} from '../claude-code/hawk-dove/scripts/report.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 

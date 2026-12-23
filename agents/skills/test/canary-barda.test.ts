@@ -3,12 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  buildSite,
-  outProblem,
-} from '../claude-code/canary-barda/scripts/build.mjs';
-import { main as bardaMain } from '../claude-code/canary-barda/scripts/cli.mjs';
-import { readFeed } from '../claude-code/canary-barda/scripts/feed.mjs';
+import { buildSite, outProblem } from '../claude-code/barda/scripts/build.mjs';
+import { main as bardaMain } from '../claude-code/barda/scripts/cli.mjs';
+import { readFeed } from '../claude-code/barda/scripts/feed.mjs';
 import {
   page,
   PANEL_TAGS,
@@ -17,7 +14,7 @@ import {
   REVIEW_SLUG,
   reviewLink,
   reviewPage,
-} from '../claude-code/canary-barda/scripts/page.mjs';
+} from '../claude-code/barda/scripts/page.mjs';
 import { siteFeed } from './site-feed-builders.js';
 
 /** A feed that puts every panel on the page. */

@@ -113,18 +113,18 @@ if you want skill annotations. None are applied below.
 ## Evidence (patterns this plan copies)
 
 - CLI shape, `writeArtifact`, `process.exitCode`:
-  `agents/skills/claude-code/canary-screech/scripts/cli.mjs:56-128`
+  `agents/skills/claude-code/screech/scripts/cli.mjs:56-128`
 - Strict JSONL loader + schema guard:
-  `agents/skills/claude-code/canary-signal/scripts/sources.mjs:20-73`
+  `agents/skills/claude-code/signal/scripts/sources.mjs:20-73`
 - Dark-default vs explicit-missing optional input:
-  `agents/skills/claude-code/canary-signal/scripts/sources.mjs:100-117`
+  `agents/skills/claude-code/signal/scripts/sources.mjs:100-117`
 - Categorisation rules to copy verbatim (no cross-skill import):
-  `agents/skills/claude-code/canary-fail-fast/scripts/failures.mjs:30-60`
+  `agents/skills/claude-code/fail-fast/scripts/failures.mjs:30-60`
 - Record shape: `ts/src/history/record.ts:51-95`
 - Shared parser: `agents/skills/lib/parse-args.mjs:249` (`createParser`), `:28`
   (`EXIT_USAGE`), `:40` (`formatUsageError`)
 - Tier-0 envelope `{schema_version, findings:[{file,line,rule_id,...}]}`:
-  `agents/skills/claude-code/canary-savant/SKILL.md:211-233`
+  `agents/skills/claude-code/savant/SKILL.md:211-233`
 - `bop-name-registry.test.ts:220-240`: a skill directory on disk must be
   `shipped` in `docs/naming-registry.md`. **The registry flip lands in Task 1**,
   the same commit that creates the directory.
@@ -138,13 +138,13 @@ if you want skill annotations. None are applied below.
 ## File Map
 
 ```text
-CREATE agents/skills/claude-code/canary-question/scripts/history.mjs
-CREATE agents/skills/claude-code/canary-question/scripts/signals.mjs
-CREATE agents/skills/claude-code/canary-question/scripts/diff.mjs
-CREATE agents/skills/claude-code/canary-question/scripts/findings.mjs
-CREATE agents/skills/claude-code/canary-question/scripts/brief.mjs
-CREATE agents/skills/claude-code/canary-question/scripts/cli.mjs   (mode 0755)
-CREATE agents/skills/claude-code/canary-question/SKILL.md
+CREATE agents/skills/claude-code/question/scripts/history.mjs
+CREATE agents/skills/claude-code/question/scripts/signals.mjs
+CREATE agents/skills/claude-code/question/scripts/diff.mjs
+CREATE agents/skills/claude-code/question/scripts/findings.mjs
+CREATE agents/skills/claude-code/question/scripts/brief.mjs
+CREATE agents/skills/claude-code/question/scripts/cli.mjs   (mode 0755)
+CREATE agents/skills/claude-code/question/SKILL.md
 CREATE agents/skills/test/canary-question.test.ts
 CREATE docs/knowledge/gates/evidence-brief.md
 MODIFY docs/naming-registry.md            (canary-question reserved -> shipped)
@@ -194,7 +194,7 @@ directed a direct write. Flagged in the handoff concerns._
 ### Task 1: Timeline reader (history.mjs) + registry flip
 
 **Depends on:** none | **Files:**
-`agents/skills/claude-code/canary-question/scripts/history.mjs`,
+`agents/skills/claude-code/question/scripts/history.mjs`,
 `agents/skills/test/canary-question.test.ts`, `docs/naming-registry.md`
 
 1. Create `agents/skills/test/canary-question.test.ts`:
@@ -218,7 +218,7 @@ import {
   loadRuns,
   readStore,
   selectTarget,
-} from '../claude-code/canary-question/scripts/history.mjs';
+} from '../claude-code/question/scripts/history.mjs';
 
 const tmps: string[] = [];
 function tmp(): string {
@@ -420,7 +420,7 @@ describe('history: target failure and last pass', () => {
 2. Run
    `cd ../canary-fleet-613-canary-question/agents/skills && npx vitest run test/canary-question.test.ts`.
    Expect a failure on the import (module not found).
-3. Create `agents/skills/claude-code/canary-question/scripts/history.mjs`:
+3. Create `agents/skills/claude-code/question/scripts/history.mjs`:
 
 ```js
 // history -- read the run-history store and build one test's timeline.
@@ -616,7 +616,7 @@ export function selectTarget(observations) {
 ### Task 2: History-derived signals (same-commit-mixed, retry-pass, regression-shape)
 
 **Depends on:** Task 1 | **Files:**
-`agents/skills/claude-code/canary-question/scripts/signals.mjs`,
+`agents/skills/claude-code/question/scripts/signals.mjs`,
 `agents/skills/test/canary-question.test.ts`
 
 1. Append to the test file's imports:
@@ -625,7 +625,7 @@ export function selectTarget(observations) {
 import {
   HYPOTHESES,
   historySignals,
-} from '../claude-code/canary-question/scripts/signals.mjs';
+} from '../claude-code/question/scripts/signals.mjs';
 ```
 
 Append to the end of the test file:
@@ -722,7 +722,7 @@ Note: "a pass since" has no failing observation after the last pass, so
 regression-shape, because the last observation is not the target.
 
 2. Run the test command and expect a failure on the import.
-3. Create `agents/skills/claude-code/canary-question/scripts/signals.mjs`:
+3. Create `agents/skills/claude-code/question/scripts/signals.mjs`:
 
 ```js
 // signals -- pure: a timeline (plus run context) in, evidence rows out.
@@ -824,7 +824,7 @@ export function historySignals(observations, target) {
 ### Task 3: Category, co-failure and path signals
 
 **Depends on:** Task 2 | **Files:**
-`agents/skills/claude-code/canary-question/scripts/signals.mjs`,
+`agents/skills/claude-code/question/scripts/signals.mjs`,
 `agents/skills/test/canary-question.test.ts`
 
 1. Extend the Task 2 import from `signals.mjs` to also import
@@ -1116,7 +1116,7 @@ export function isTestPath(p) {
 ### Task 4: Git diff reader (diff.mjs)
 
 **Depends on:** Task 3 | **Files:**
-`agents/skills/claude-code/canary-question/scripts/diff.mjs`,
+`agents/skills/claude-code/question/scripts/diff.mjs`,
 `agents/skills/test/canary-question.test.ts`
 
 1. Add `import { execFileSync } from 'node:child_process';` as the **first**
@@ -1127,7 +1127,7 @@ import {
   diffEvidence,
   diffRows,
   readCulpritDiff,
-} from '../claude-code/canary-question/scripts/diff.mjs';
+} from '../claude-code/question/scripts/diff.mjs';
 ```
 
 Append:
@@ -1289,7 +1289,7 @@ describe('diff: evidence or Not checked (SC6)', () => {
 ```
 
 2. Run the test command and expect a failure on the import.
-3. Create `agents/skills/claude-code/canary-question/scripts/diff.mjs`:
+3. Create `agents/skills/claude-code/question/scripts/diff.mjs`:
 
 ```js
 // diff -- `git diff --name-only` over the culprit range, as evidence.
@@ -1409,7 +1409,7 @@ export function diffEvidence({ repo, target, lastPass }) {
 ### Task 5: Detector findings reader (findings.mjs)
 
 **Depends on:** Task 3 | **Files:**
-`agents/skills/claude-code/canary-question/scripts/findings.mjs`,
+`agents/skills/claude-code/question/scripts/findings.mjs`,
 `agents/skills/test/canary-question.test.ts`
 
 This task runs after Task 4 because both append to the same test file. It does
@@ -1421,7 +1421,7 @@ not use Task 4's code.
 import {
   findingsEvidence,
   loadFindings,
-} from '../claude-code/canary-question/scripts/findings.mjs';
+} from '../claude-code/question/scripts/findings.mjs';
 ```
 
 Append:
@@ -1502,7 +1502,7 @@ describe('findings: evidence on the test file (SC7)', () => {
 ```
 
 2. Run the test command and expect a failure on the import.
-3. Create `agents/skills/claude-code/canary-question/scripts/findings.mjs`:
+3. Create `agents/skills/claude-code/question/scripts/findings.mjs`:
 
 ```js
 // findings -- one Tier-0 detector `--json` envelope, as test-defect evidence.
@@ -1579,7 +1579,7 @@ export function findingsEvidence(findings, testFile) {
 ### Task 6: Brief assembly — abstention, fidelity, fixed order, Not checked, disambiguation
 
 **Depends on:** Task 5 | **Files:**
-`agents/skills/claude-code/canary-question/scripts/brief.mjs`,
+`agents/skills/claude-code/question/scripts/brief.mjs`,
 `agents/skills/test/canary-question.test.ts`
 
 1. Add:
@@ -1589,7 +1589,7 @@ import {
   THIN_OBSERVATIONS,
   abstentionFor,
   assembleBrief,
-} from '../claude-code/canary-question/scripts/brief.mjs';
+} from '../claude-code/question/scripts/brief.mjs';
 ```
 
 Append:
@@ -1861,7 +1861,7 @@ describe('brief: disambiguation is always offered', () => {
 ```
 
 2. Run the test command and expect a failure on the import.
-3. Create `agents/skills/claude-code/canary-question/scripts/brief.mjs` (the
+3. Create `agents/skills/claude-code/question/scripts/brief.mjs` (the
    assembly half; Task 7 adds rendering):
 
 ```js
@@ -2055,7 +2055,7 @@ so it is passed as `null` to keep D6's "no evidence at all" promise.
 ### Task 7: Renderers + the forbidden-language guard (SC9)
 
 **Depends on:** Task 6 | **Files:**
-`agents/skills/claude-code/canary-question/scripts/brief.mjs`,
+`agents/skills/claude-code/question/scripts/brief.mjs`,
 `agents/skills/test/canary-question.test.ts`
 
 1. Extend the `brief.mjs` import with `BANNER, renderJson, renderMarkdown`.
@@ -2345,7 +2345,7 @@ export function renderJson(brief) {
 ### Task 8: CLI entry point (cli.mjs) + exit codes (SC10)
 
 **Depends on:** Task 7 | **Files:**
-`agents/skills/claude-code/canary-question/scripts/cli.mjs`,
+`agents/skills/claude-code/question/scripts/cli.mjs`,
 `agents/skills/test/canary-question.test.ts`
 
 1. Add `spawnSync` to the existing `node:child_process` import
@@ -2353,7 +2353,7 @@ export function renderJson(brief) {
    `import { fileURLToPath } from 'node:url';` and:
 
 ```ts
-import { CLI_SPEC, main } from '../claude-code/canary-question/scripts/cli.mjs';
+import { CLI_SPEC, main } from '../claude-code/question/scripts/cli.mjs';
 ```
 
 Append:
@@ -2363,7 +2363,7 @@ const CLI = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
   'claude-code',
-  'canary-question',
+  'question',
   'scripts',
   'cli.mjs',
 );
@@ -2532,7 +2532,7 @@ describe('cli: exit codes (SC10, D10)', () => {
 ```
 
 2. Run the test command and expect a failure on the import.
-3. Create `agents/skills/claude-code/canary-question/scripts/cli.mjs`:
+3. Create `agents/skills/claude-code/question/scripts/cli.mjs`:
 
 ```js
 #!/usr/bin/env node
@@ -2684,7 +2684,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 }
 ```
 
-4. `chmod +x ../canary-fleet-613-canary-question/agents/skills/claude-code/canary-question/scripts/cli.mjs`
+4. `chmod +x ../canary-fleet-613-canary-question/agents/skills/claude-code/question/scripts/cli.mjs`
 5. Run the test command and expect every case to pass. Then run
    `npx vitest run test/skill-cli-conformance.test.ts`. It is still green,
    because canary-question has no SKILL.md yet and so is not discovered. It
@@ -2693,13 +2693,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
    `harness check-deps`.
 7. Commit: `feat(question): canary-question CLI entry point (#613)`. After
    committing, confirm the mode was recorded with
-   `git ls-files -s agents/skills/claude-code/canary-question/scripts/cli.mjs`,
+   `git ls-files -s agents/skills/claude-code/question/scripts/cli.mjs`,
    which should start with `100755`.
 
 ### Task 9: SKILL.md
 
 **Depends on:** Task 8 | **Files:**
-`agents/skills/claude-code/canary-question/SKILL.md`
+`agents/skills/claude-code/question/SKILL.md`
 
 1. The failing checks come first: run
    `npx vitest run test/skill-cli-conformance.test.ts` from `agents/skills/`. It
@@ -2707,7 +2707,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
    count. The "failing test" for this task is the discovery suite plus
    `ts/test/skill-examples.test.ts`, which require a runnable example once the
    file exists.
-2. Create `agents/skills/claude-code/canary-question/SKILL.md`:
+2. Create `agents/skills/claude-code/question/SKILL.md`:
 
 ````markdown
 ---
@@ -2824,7 +2824,7 @@ usage.
    `npm run build && npx vitest run test/skill-examples.test.ts test/discovery-tree-integrity.test.ts test/skill-cli-executable.test.ts test/bop-name-registry.test.ts`.
    Expect every case to pass. The `--help` example executes; the illustrative
    block is declared.
-4. `npx prettier --write agents/skills/claude-code/canary-question/SKILL.md`,
+4. `npx prettier --write agents/skills/claude-code/question/SKILL.md`,
    then run `harness validate`.
 5. Commit: `docs(question): canary-question SKILL.md (#613)`
 
@@ -2847,16 +2847,16 @@ integration
    on:
 
    ```text
-         "agents/skills/claude-code/canary-katana/scripts/cli.mjs",
-         "agents/skills/claude-code/canary-savant/scripts/cli.mjs",
+         "agents/skills/claude-code/katana/scripts/cli.mjs",
+         "agents/skills/claude-code/savant/scripts/cli.mjs",
    ```
 
    replacing it with:
 
    ```text
-         "agents/skills/claude-code/canary-katana/scripts/cli.mjs",
-         "agents/skills/claude-code/canary-question/scripts/cli.mjs",
-         "agents/skills/claude-code/canary-savant/scripts/cli.mjs",
+         "agents/skills/claude-code/katana/scripts/cli.mjs",
+         "agents/skills/claude-code/question/scripts/cli.mjs",
+         "agents/skills/claude-code/savant/scripts/cli.mjs",
    ```
 
    There must be exactly 2 replacements
@@ -2864,11 +2864,11 @@ integration
    `2`). **Never touch `maxFindings`.**
 
 3. `agents/skills/package.json`: in `format:check`, insert
-   `\"claude-code/canary-question/scripts/**/*.mjs\"` (plus one space)
-   immediately before `\"claude-code/canary-sweep/scripts/**/*.mjs\"`.
+   `\"claude-code/question/scripts/**/*.mjs\"` (plus one space)
+   immediately before `\"claude-code/sweep/scripts/**/*.mjs\"`.
 4. `agents/skills/vitest.config.ts`: after
-   `'claude-code/canary-signal/scripts/**/*.mjs',` add
-   `'claude-code/canary-question/scripts/**/*.mjs',`.
+   `'claude-code/signal/scripts/**/*.mjs',` add
+   `'claude-code/question/scripts/**/*.mjs',`.
 5. Re-run the step-1 entropy ratchet and confirm the count is back at or below
    the baseline. Verify from `ts/`:
    `npx vitest run test/entropy-entrypoints.test.ts`. From `agents/skills/`:
@@ -2894,7 +2894,7 @@ integration
      `canary-signal`), add:
 
      ```markdown
-     - [`canary-question`](./claude-code/canary-question/SKILL.md) — Bundled
+     - [`canary-question`](./claude-code/question/SKILL.md) — Bundled
        executable skill (`scripts/cli.mjs`). Evidence brief for one failing
        test: reads the run-history store, optionally a git diff of the culprit
        range and one Tier-0 detector envelope, and lists the evidence for and
@@ -2986,9 +2986,9 @@ integration
 
    ## Where it is implemented
 
-   - [`brief.mjs`](../../../agents/skills/claude-code/canary-question/scripts/brief.mjs)
+   - [`brief.mjs`](../../../agents/skills/claude-code/question/scripts/brief.mjs)
      — assembly, fidelity, fixed order, renderers.
-   - [`signals.mjs`](../../../agents/skills/claude-code/canary-question/scripts/signals.mjs)
+   - [`signals.mjs`](../../../agents/skills/claude-code/question/scripts/signals.mjs)
      — every signal and which hypotheses it bears on.
    - [`canary-question.test.ts`](../../../agents/skills/test/canary-question.test.ts)
      — the no-verdict guard (SC9).

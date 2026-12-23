@@ -23,11 +23,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-vi.mock('../claude-code/canary-savant/scripts/runner.mjs', async (orig) => {
+vi.mock('../claude-code/savant/scripts/runner.mjs', async (orig) => {
   const actual =
-    await orig<
-      typeof import('../claude-code/canary-savant/scripts/runner.mjs')
-    >();
+    await orig<typeof import('../claude-code/savant/scripts/runner.mjs')>();
   return {
     ...actual,
     // Echo the seed back through the normal `status: 'ok'` render path.
@@ -42,7 +40,7 @@ vi.mock('../claude-code/canary-savant/scripts/runner.mjs', async (orig) => {
   };
 });
 
-const { main } = await import('../claude-code/canary-savant/scripts/cli.mjs');
+const { main } = await import('../claude-code/savant/scripts/cli.mjs');
 
 const mkTmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'savant-seed-'));
 

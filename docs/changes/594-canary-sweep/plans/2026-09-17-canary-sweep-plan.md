@@ -9,7 +9,7 @@ A new bundled executable skill, identical in layout to `canary-screech` /
 `canary-strix`:
 
 ```text
-agents/skills/claude-code/canary-sweep/
+agents/skills/claude-code/sweep/
 ├── SKILL.md              # frontmatter declares cli: scripts/cli.mjs
 └── scripts/
     ├── cli.mjs           # arg parsing (shared parser), IO, exit contract
@@ -40,7 +40,7 @@ included files, so every branch below needs a case.
 ## Registration checklist (the parts local gates miss)
 
 - `harness.config.json` — add
-  `agents/skills/claude-code/canary-sweep/scripts/cli.mjs` to **both**
+  `agents/skills/claude-code/sweep/scripts/cli.mjs` to **both**
   `entryPoints` arrays (entropy ratchet). Never raise `maxFindings`.
 - `agents/skills/package.json` — add the scripts glob to `format:check`.
 - `agents/skills/vitest.config.ts` — add the scripts glob to coverage `include`.

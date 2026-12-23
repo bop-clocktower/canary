@@ -16,7 +16,7 @@ import {
   MAX_TARGETS,
   classify,
   resolveTarget,
-} from '../claude-code/canary-dev-pipeline/scripts/target.mjs';
+} from '../claude-code/dev-pipeline/scripts/target.mjs';
 
 const tmps: string[] = [];
 function tmp(prefix = 'canary-devpipe-'): string {

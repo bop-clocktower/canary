@@ -116,7 +116,7 @@ merges.
 ### File layout
 
 ```text
-agents/skills/claude-code/canary-blackalice/
+agents/skills/claude-code/blackalice/
   SKILL.md                      # agent layer: map → walk → judge → report → confirm
   catalog/jobs.v1.json          # generic job catalog (public; generic terms only)
   catalog/qualities.v1.json     # Q1–Q4 definitions and their pass/fail tells
@@ -325,7 +325,7 @@ input, failed validation), **2** usage error, **3** abstention — only under
 
 ### Entry Points
 
-- New skill `agents/skills/claude-code/canary-blackalice/` (`SKILL.md`,
+- New skill `agents/skills/claude-code/blackalice/` (`SKILL.md`,
   `catalog/`, `scripts/cli.mjs`).
 - New contract `canary.tool-review/1`: schema
   `agents/skills/lib/contracts/tool-review.v1.schema.json`, validated by its own
@@ -345,17 +345,17 @@ Derived from the most recent new-skill PR (`canary-unquarantine`, #1456,
 (`canary-starling`, #1198, `df661b1c`):
 
 - `.claude-plugin/plugin.json` — add
-  `./agents/skills/claude-code/canary-blackalice` to the `skills` array (#1210
+  `./agents/skills/claude-code/blackalice` to the `skills` array (#1210
   precedent; guarded by `ts/test/plugin-skills.test.ts`).
 - `agents/skills/package.json` — add
-  `claude-code/canary-blackalice/scripts/*.mjs` to the `format:check` prettier
+  `claude-code/blackalice/scripts/*.mjs` to the `format:check` prettier
   globs, as for starling and unquarantine.
 - `harness.config.json` — `scripts/cli.mjs` in **both** `entropy.entryPoints`
   and `performance.entryPoints`.
 - `agents/skills/test/gate-conformance.test.ts` — the 0-walked abstention case
   (advisory by default, exit 3 under `--strict`).
 - `agents/skills/vitest.config.ts` — add
-  `claude-code/canary-blackalice/scripts/**/*.mjs` to `coverage.include`; the
+  `claude-code/blackalice/scripts/**/*.mjs` to `coverage.include`; the
   test file `test/canary-blackalice.test.ts` is already picked up by the
   `test/*.test.ts` include glob.
 - `agents/skills/test/contracts-schemas.test.ts` — declare

@@ -10,7 +10,7 @@ Assemble a release quality dossier from existing canary evidence, naming every d
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-manhunter/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/manhunter/SKILL.md) ---
 ---
 name: canary-manhunter
 description: >
@@ -125,7 +125,7 @@ usage error. Worth-your-eyes items never change the exit code.
 - Guide: `docs/guides/release-dossier.md`
 
 
---- skill.yaml (agents/skills/claude-code/canary-manhunter/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/manhunter/skill.yaml) ---
 name: canary-manhunter
 version: '1.0.0'
 description:

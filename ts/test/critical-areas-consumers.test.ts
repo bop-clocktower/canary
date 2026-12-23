@@ -17,7 +17,7 @@ import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const KATANA = join(
   REPO_ROOT,
-  'agents/skills/claude-code/canary-katana/scripts/cli.mjs',
+  'agents/skills/claude-code/katana/scripts/cli.mjs',
 );
 
 // Copied from agents/skills/test/canary-katana.test.ts.

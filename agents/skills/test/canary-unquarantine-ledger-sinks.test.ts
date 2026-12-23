@@ -17,14 +17,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import { readManifest } from '../claude-code/canary-unquarantine/scripts/lift.mjs';
-import { openTrial } from '../claude-code/canary-unquarantine/scripts/trial.mjs';
-import { commentFailures } from '../claude-code/canary-unquarantine/scripts/notify.mjs';
-import { spawnRunner } from '../claude-code/canary-unquarantine/scripts/exec.mjs';
+import { readManifest } from '../claude-code/unquarantine/scripts/lift.mjs';
+import { openTrial } from '../claude-code/unquarantine/scripts/trial.mjs';
+import { commentFailures } from '../claude-code/unquarantine/scripts/notify.mjs';
+import { spawnRunner } from '../claude-code/unquarantine/scripts/exec.mjs';
 import {
   renderVerdict,
   verdictDoc,
-} from '../claude-code/canary-unquarantine/scripts/report.mjs';
+} from '../claude-code/unquarantine/scripts/report.mjs';
 
 const ESC = '\u001b';
 const RLO = '\u202e';
@@ -135,8 +135,25 @@ function trialBody() {
   return body;
 }
 
-/** The body a reader sees: the HTML-comment manifest removed. */
-const shown = (body: string) => body.replace(/<!--[\s\S]*?-->/g, '');
+/**
+ * The body a reader sees: each closed HTML comment (the manifest) removed.
+ *
+ * A scan rather than a one-pass regex `replace`, which CodeQL flags as
+ * incomplete multi-character sanitization (alert #35). An unclosed `<!--`
+ * is deliberately left in place so the assertions below still see it: ledger
+ * text that opened a comment is exactly the leak this suite exists to catch.
+ */
+function shown(body: string): string {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = body.indexOf('<!--', at);
+    const close = open === -1 ? -1 : body.indexOf('-->', open + 4);
+    if (close === -1) return out + body.slice(at);
+    out += body.slice(at, open);
+    at = close + 3;
+  }
+}
 
 /** CommonMark code spans: a run of N backticks to the next run of exactly N. */
 function codeSpans(line: string) {

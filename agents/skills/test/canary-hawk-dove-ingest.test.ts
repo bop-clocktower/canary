@@ -7,7 +7,7 @@ import {
   MAX_FINDINGS,
   findingId,
   parseRun,
-} from '../claude-code/canary-hawk-dove/scripts/ingest.mjs';
+} from '../claude-code/hawk-dove/scripts/ingest.mjs';
 
 const ROOT = '/repo';
 

@@ -33,12 +33,12 @@ name: browser-e2e
 on:
   pull_request:
     paths:
-      - 'agents/skills/claude-code/canary-cry/**'
+      - 'agents/skills/claude-code/cry/**'
       - 'agents/skills/test/e2e/**'
       - 'agents/skills/test/fixtures/cry-app/**'
       - 'agents/skills/test/fixtures/case-review-page.csv'
       - 'agents/skills/lib/site-kit/**'
-      - 'agents/skills/claude-code/canary-barda/**'
+      - 'agents/skills/claude-code/barda/**'
       - 'agents/skills/vitest.config.ts'
       # The suite's own dependencies (#1978), derived and pinned by
       # ts/test/workflow-path-coverage.test.ts: what canary-barda's CLI imports,
@@ -61,12 +61,12 @@ on:
     branches:
       - main
     paths:
-      - 'agents/skills/claude-code/canary-cry/**'
+      - 'agents/skills/claude-code/cry/**'
       - 'agents/skills/test/e2e/**'
       - 'agents/skills/test/fixtures/cry-app/**'
       - 'agents/skills/test/fixtures/case-review-page.csv'
       - 'agents/skills/lib/site-kit/**'
-      - 'agents/skills/claude-code/canary-barda/**'
+      - 'agents/skills/claude-code/barda/**'
       - 'agents/skills/vitest.config.ts'
       - 'agents/skills/lib/contracts/**'
       - 'agents/skills/lib/hardening/**'

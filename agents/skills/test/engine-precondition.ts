@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import {
   engineCandidates,
   resolveEngineDir,
-} from '../claude-code/canary-cassandra/scripts/engine.mjs';
+} from '../claude-code/cassandra/scripts/engine.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // test -> skills -> agents -> <root>

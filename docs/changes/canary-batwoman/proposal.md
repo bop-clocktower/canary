@@ -425,7 +425,7 @@ Three further cases, each resolving to `abstain` rather than a verdict:
 
 - New CLI subcommand `canary batwoman --issue N [--json]` in the commander-based
   TS CLI.
-- New skill `agents/skills/claude-code/canary-batwoman/SKILL.md`.
+- New skill `agents/skills/claude-code/batwoman/SKILL.md`.
 - New harness persona declaring the `push` trigger and
   `outputs: { ci-workflow: true }`; `.github/workflows/batwoman.yml` is
   generated from it rather than authored by hand (D8).

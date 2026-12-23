@@ -4,11 +4,11 @@
 
 import { describe, it, expect } from 'vitest';
 
-import { commentFailures } from '../claude-code/canary-unquarantine/scripts/notify.mjs';
+import { commentFailures } from '../claude-code/unquarantine/scripts/notify.mjs';
 import {
   renderVerdict,
   verdictDoc,
-} from '../claude-code/canary-unquarantine/scripts/report.mjs';
+} from '../claude-code/unquarantine/scripts/report.mjs';
 
 const PR_URL = 'https://github.com/acme/orders-suite/pull/77';
 

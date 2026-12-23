@@ -122,7 +122,7 @@ are listed with the root cause marked.
 - MODIFY `ts/test/judomaster-parse.test.ts`
 - MODIFY `ts/test/judomaster-brief.test.ts`
 - MODIFY `ts/test/judomaster-render.test.ts`
-- MODIFY `agents/skills/claude-code/canary-judomaster/SKILL.md`
+- MODIFY `agents/skills/claude-code/judomaster/SKILL.md`
 - MODIFY `docs/guides/incident-to-regression-test.md`
 - MODIFY `CHANGELOG.md`
 - CREATE `.harness/arch/allowances/feat-1138-judomaster-review-followups.json`
@@ -1174,7 +1174,7 @@ No new source modules (`ts/src/**`): the entropy ratchet trips on new modules.
 ### Task 9: docs — SKILL.md, guide, CHANGELOG
 
 **Depends on:** Tasks 1-8 | **Files:**
-`agents/skills/claude-code/canary-judomaster/SKILL.md`,
+`agents/skills/claude-code/judomaster/SKILL.md`,
 `docs/guides/incident-to-regression-test.md`, `CHANGELOG.md` | **Category:**
 integration
 

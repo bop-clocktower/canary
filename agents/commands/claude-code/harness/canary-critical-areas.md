@@ -16,8 +16,8 @@ Risk-rank a codebase or diff by git churn, downstream dependents, business-criti
 </objective>
 
 <execution_context>
-@agents/skills/claude-code/canary-critical-areas/SKILL.md
-@agents/skills/claude-code/canary-critical-areas/skill.yaml
+@agents/skills/claude-code/critical-areas/SKILL.md
+@agents/skills/claude-code/critical-areas/skill.yaml
 </execution_context>
 
 <process>
