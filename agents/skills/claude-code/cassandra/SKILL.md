@@ -201,6 +201,40 @@ That is also the fix for a false positive: if the target is reached several
 frames deep and the inference cannot see it, `@covers` tells the check what to
 look for instead of arguing with the heuristic.
 
+**A setup hook can wire the target** (#1388). `let app;` with
+`beforeEach(async () => { app = Fastify(); await app.register(routes); })` makes
+`app` a handle on `routes`, so a test that drives `app` reaches the target. Only
+a name in the same statement as the target counts, so a test that never uses
+`app` is still reported.
+
+**A type-level test abstains** (#1366). A test that checks an inline type import
+(`import { type Props, save }`) with `satisfies`, `expectTypeOf` or `assertType`
+is proved by `tsc`, not the runner. It becomes a named skip. Make sure your test
+files are typechecked.
+
+## What clears `VAC-003`
+
+- **A Testing Library query that throws** (#1364): `getBy*`, `getAllBy*`, or an
+  awaited `findBy*`/`findAllBy*`. Not in a browser-driver test, where a
+  Playwright `getByText` is a lazy locator that never throws.
+- **A negated absence** (#1364): `.not.toBeNull()`, `.not.toEqual([])` and
+  `.not.toBe('')` assert presence.
+- **A sibling that proves the target runs** (#1363, JS/TS only). "Refuses a
+  delivery with no zone" asserts only that nothing was credited. If another test
+  in the same `describe` names the same target and asserts something stronger
+  than an absence or `toBeDefined()`, the first is a guard, not a vacuous test.
+
+The sibling case is a skip, not a pass. On its own, such a test still cannot
+tell "refused" from "never ran", so `canary vacuity-check --json` marks the
+`skipped` entry `"sibling_positive": true`. List them to audit the guards.
+
+## Which files a directory scan reads
+
+Test files that git does not ignore. A nested checkout (a worktree, clone or
+submodule: any directory below the root with its own `.git`) is left out too
+(#1362). One that git does not ignore is named in `skipped_nested_repos` in the
+`canary vacuity-check --json` output. A path you name yourself is always read.
+
 ## Why a zero denominator exits 3
 
 The whole point of this skill is that **green can mean nothing**. A vacuity

@@ -1069,7 +1069,10 @@ export function vacuityCheckCmd(
 ): void {
   const json = opts.json === true;
   const verbose = opts.verbose === true;
-  const files = isDir(path) ? collectTestFiles(path) : [path];
+  const nested: string[] = [];
+  const files = isDir(path)
+    ? collectTestFiles(path, (dir) => nested.push(dir))
+    : [path];
 
   const findings: VacuityFinding[] = [];
   const skipped: SkipEntry[] = [];
@@ -1125,6 +1128,7 @@ export function vacuityCheckCmd(
         abstained: outcome.abstained,
         findings,
         skipped,
+        skipped_nested_repos: nested,
         ...(bl && { baseline: scanBaseline.baselineJson(bl) }),
       }),
     );

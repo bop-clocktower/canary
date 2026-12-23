@@ -14,6 +14,37 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Changed
+
+- **Directory scans follow `.gitignore` and leave out nested checkouts
+  (#1362).** `vacuity-check`, `review-test`, `flake-check`, `inventory`,
+  `canary-savant` and `canary-blackhawk` read every copy of a suite kept in a
+  gitignored worktree, about 27x too many files in one repo. They now leave out
+  what git ignores, and any directory below the root with its own `.git`, git
+  submodules included. `vacuity-check`, savant and blackhawk list the nested
+  checkouts git does not ignore as `skipped_nested_repos` in `--json`. A path
+  you name yourself is always read. If a baseline was recorded from a checkout
+  with nested worktrees, record it again.
+- **`VAC-003` skips an absence-only test when a sibling proves the target runs
+  (#1363).** If another test in the same `describe` asserts a positive result of
+  the same target, the test is a guard. It becomes a `skipped` entry marked
+  `"sibling_positive": true`, so fewer tests are reported and the rest can still
+  be audited. JS/TS only.
+
+### Fixed
+
+- **`vacuity-check` no longer crashes on a tree of more than about 100,000 files
+  (#1362).**
+- **Fewer false alarms from `vacuity-check` and `canary-cassandra`.** `VAC-003`
+  reads a throwing Testing Library query and a negated absence such as
+  `.not.toBeNull()` as presence (#1364). `VAC-002` follows a target registered
+  in a setup hook (#1388) and abstains on a type-level test of an inline type
+  import (#1366). A test call written in a block comment is no longer counted as
+  a test (#1367).
+- **Fewer false alarms from `canary-savant`.** `SV001` ignores a declaration
+  inside a template literal (#1389), and `SV004` ignores a comment that narrates
+  one test's own steps (#1390).
+
 ## [11.0.0] - 2026-12-23
 
 A major release, mostly security. Canary reads repos it doesn't control, and

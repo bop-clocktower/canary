@@ -71,7 +71,9 @@ The static pass is a scanner with no parser dependency, so it ships anywhere
   of `afterAll` nor a fixture string containing one can stand in for the real
   teardown (#732). `SV004` deliberately is _not_ comment-blind, because an
   ordering note in a comment is exactly the self-reported dependence it looks
-  for.
+  for. The exception is a comment inside a Python or JS/TS test body that names
+  no test, spec, suite or `describe`: "the replay runs before the upload"
+  narrates that test's own steps (#1390).
 - **String-aware for code anchors.** An `SV003` (or `SV004` name-pattern) match
   that _starts_ inside a string literal on its own line is rejected as fixture
   data. `SV004`'s directive-text alternatives stay unfiltered on purpose: their
@@ -82,6 +84,9 @@ The static pass is a scanner with no parser dependency, so it ships anywhere
   inside a comment or a regex literal (`/* it's */`, `/it's/`) is not a
   delimiter either, so it cannot turn a later fixture string into code (#1192).
   Python and PHP comments are not lexed this way.
+- **Template literals are data for `SV001` in JS/TS.** A `const out = {}` on a
+  line inside a template (a child process's script) is not a module binding
+  (#1389). Python triple-quoted strings are not read this way.
 - **Restoration check is file-level.** `SV003` suppression cannot verify that a
   fixture actually applies to the mutating test, and a computed-key loop restore
   is assumed to cover the whole family — the same file-wide trade blackhawk
@@ -143,6 +148,11 @@ PHP file is walked only when its name says test, so `tests/bootstrap.php` and
 named explicitly on the command line is always scanned. Supported suffixes:
 `.py`, `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.php`. Dependency
 directories (`node_modules`, `vendor`, `.venv`, …) are never walked.
+
+A walk leaves out what git ignores, and any nested checkout: a directory below
+the root with its own `.git`, such as a worktree, clone or submodule (#1362).
+One that git does not ignore is listed in the JSON
+`summary.skipped_nested_repos`, so a narrowed scan is visible.
 
 ## Invocation
 
@@ -241,7 +251,8 @@ raw, so a comment on a scanned line cannot drive the terminal or CI log (#1959).
     "files_scanned": 8,
     "findings": 1,
     "by_severity": { "medium": 1 },
-    "suppressed": 0
+    "suppressed": 0,
+    "skipped_nested_repos": []
   }
 }
 ```

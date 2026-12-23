@@ -160,6 +160,11 @@ file named explicitly on the command line is always scanned, test-looking or
 not. Supported suffixes: `.py`, `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`,
 `.php`.
 
+A walk leaves out what git ignores, and any nested checkout: a directory below
+the root with its own `.git`, such as a worktree, clone or submodule (#1362).
+One that git does not ignore is listed in the JSON
+`summary.skipped_nested_repos`, so a narrowed scan is visible.
+
 ## Invocation
 
 ```bash
@@ -215,7 +220,8 @@ baseline keep the snippet exactly as scanned.
     "files_scanned": 8,
     "findings": 1,
     "by_severity": { "high": 1 },
-    "suppressed": 0
+    "suppressed": 0,
+    "skipped_nested_repos": []
   }
 }
 ```

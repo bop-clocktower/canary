@@ -71,14 +71,20 @@ import {
 } from './e2e-context.js';
 import type { GateResult, SkipEntry } from './gate-result.js';
 import {
-  ASSERT_JS,
-  ASSERT_PY,
+  isAbsence,
+  isAssertion,
+  isThrowingQuery,
+  TRIVIAL_PRESENCE_JS,
+  TRIVIAL_PRESENCE_PY,
+} from './assertion-vocabulary.js';
+import {
   enumerateTests,
   frameworkForPath,
   type TestBlock,
 } from './static-linter.js';
 import { regexLiteralEnd } from './js-literals.js';
-import { type LocalDecl, localDecls } from './local-decls.js';
+import { siblingFinder, type SiblingFinder } from './sibling-proof.js';
+import { hookWiredNames, type LocalDecl, localDecls } from './local-decls.js';
 import { blankStringContent } from './string-literals.js';
 
 /** How the target under test was resolved. Mirrors the guardian's ladder. */
@@ -186,32 +192,6 @@ const PY_STDLIB = new Set([
   'random',
 ]);
 
-/**
- * Assertions whose expectation is an ABSENCE. A test built only from these
- * passes identically when the code under test never ran at all -- the
- * `canary-katana` case from #486, where a bare tmpdir exited before the write
- * and `expect(existsSync(...)).toBe(false)` was free.
- */
-const ABSENCE_ASSERTION =
-  /\.toBe\s*\(\s*(?:false|null|undefined)\s*\)|\.toBeNull\s*\(|\.toBeUndefined\s*\(|\.toBeFalsy\s*\(|\.toHaveLength\s*\(\s*0\s*\)|\.toEqual\s*\(\s*(?:\[\s*\]|\{\s*\})\s*\)|\.not\s*\.\s*to\w+/;
-const PY_ABSENCE_ASSERTION =
-  /\bassert\s+not\b|\bis\s+None\b|==\s*(?:False|None)\b|==\s*(?:\[\s*\]|\{\s*\})|\bassert\s+len\s*\([^)]*\)\s*==\s*0\b/;
-
-/**
- * Any assertion at all -- imported from the linter rather than restated.
- *
- * A local `/\bexpect\s*\(|\bassert\s*[.(]/` was NOT the linter's vocabulary, and
- * the comment claiming it was is how the gap survived: `ASSERT_JS` also knows
- * `should`-style, `.should`, the `toThrow` family, and the
- * `expectX()`/`assertX()` helper convention that the linter's own notes say
- * accounted for 9 of 16 residual findings here. For a suite written in any of
- * those styles the assertion list came out EMPTY, VAC-003's `length > 0` guard
- * short-circuited, and the rule reported nothing while nothing said it could not
- * look -- the silent zero this module exists to prevent, one layer inside it.
- */
-const JS_ASSERTION = ASSERT_JS;
-const PY_ASSERTION = new RegExp(`${ASSERT_PY.source}|\\bself\\.assert\\w+`);
-
 function mk(
   file: string,
   line: number,
@@ -268,6 +248,15 @@ function clauseNames(list: string | undefined): string[] {
           ?.trim() ?? '',
     )
     .filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
+}
+
+/** Names an import clause marks inline as types: `P` in `{ type P, save }`. */
+function inlineTypeNames(source: string): Set<string> {
+  const clauses = [...source.matchAll(JS_RELATIVE_IMPORT)].map((m) => m[2]);
+  const typed = clauses.flatMap((c) =>
+    (c ?? '').split(',').flatMap((p) => /^\s*type\s+(.+)$/s.exec(p)?.[1] ?? []),
+  );
+  return new Set(clauseNames(typed.join(',')));
 }
 
 /** Python first-party imports: `from x import y`, minus the stdlib by name. */
@@ -909,10 +898,18 @@ function scanBlock(
   // The verdict reads the comment-stripped lines, not `block.body`: a body
   // runs to the next declaration, so the raw text also owns the comment above
   // the NEXT test, and prose naming a target is not an invocation (#1681).
-  const invoked =
+  const body = lines.map((l) => l.text).join('\n');
+  let invoked =
     annotated === null && !outOfBand
-      ? helperVerdict(lines.map((l) => l.text).join('\n'), inference)
+      ? helperVerdict(body, inference)
       : 'invoked';
+  if (invoked === 'never' && isTypeLevel(body, inference)) {
+    skipped.push({
+      name: skipLabel('VAC-002', file, block),
+      reason: TYPE_LEVEL_REASON,
+    });
+    invoked = 'invoked';
+  }
   if (invoked === 'deeper' || invoked === 'unresolved') {
     // Abstain, counted: the helper chain is too deep or too opaque to judge,
     // and #1170's contract is that such a test is neither passed in silence
@@ -925,9 +922,25 @@ function scanBlock(
   return [
     ...tautologies(lines, block, file, python),
     ...targetNeverInvoked(block, lines, file, invoked, annotated),
-    ...absenceOnly(lines, block, file, python, targets, skipped),
+    ...absenceOnly(ctx, lines, block, targets, skipped),
     ...presenceOnBystander(lines, block, file, python, targets),
   ];
+}
+
+const TYPE_LEVEL_REASON =
+  'type-level test: it checks an imported type, so tsc proves it rather than the runner; make sure test files are typechecked';
+
+/**
+ * Does the body CHECK a type imported inline (`import { type Props, save }`)
+ * (#1366)? An annotation (`const p: Props`) is not a check, so a runtime test
+ * that merely uses the type is still judged.
+ */
+function isTypeLevel(body: string, inference: TargetInference | null): boolean {
+  return (
+    inference !== null &&
+    /\b(?:satisfies|expectTypeOf|assertType)\b/.test(body) &&
+    mentionsAny(body, inference.types)
+  );
 }
 
 /** How a test reaches its import-inferred target, if it does (#1170). */
@@ -1100,18 +1113,31 @@ function skipLabel(rules: string, file: string, block: TestBlock): string {
   return `${file}:${block.line} ${rules} (${boundedTitle(block.name)})`;
 }
 
+/**
+ * A VAC-003 skip that rests on another test (#1363): flagged in the JSON so a
+ * consumer can audit the guards that would not notice a no-op target alone.
+ */
+interface SiblingSkip extends SkipEntry {
+  sibling_positive: true;
+}
+
+const SIBLING_REASON =
+  'absence-only, but another test in the same describe asserts a positive result of the same target, so this is a guard rather than a vacuous test';
+
 function absenceOnly(
+  ctx: ScanContext,
   lines: { text: string; line: number }[],
   block: TestBlock,
-  file: string,
-  python: boolean,
   targets: Set<string> | null,
   skipped: SkipEntry[],
 ): VacuityFinding[] {
+  const { path: file, python } = ctx;
+  // A Playwright locator shares Testing Library's names but is lazy.
+  const queriesThrow = !python && !inE2EContext(ctx, block);
+  const provenBySibling = () =>
+    !python && targets !== null && ctx.siblings(block, targets, queriesThrow);
   if (targets === null) return [];
-  const anyAssertion = python ? PY_ASSERTION : JS_ASSERTION;
-  const absence = python ? PY_ABSENCE_ASSERTION : ABSENCE_ASSERTION;
-  const assertions = lines.filter((l) => anyAssertion.test(l.text));
+  const assertions = lines.filter((l) => isAssertion(l.text, python));
   if (assertions.length === 0) {
     // Zero recognised assertions is unanswerable, not clean: either the test
     // asserts nothing (which is `LINT-006`'s finding, not this rule's) or its
@@ -1124,8 +1150,18 @@ function absenceOnly(
     });
     return [];
   }
-  if (!assertions.every((l) => absence.test(l.text))) return [];
+  if (!assertions.every((l) => isAbsence(l.text, python))) return [];
   if (assertions.some((l) => mentionsAny(l.text, targets))) return [];
+  if (queriesThrow && lines.some((l) => isThrowingQuery(l.text))) return [];
+  if (provenBySibling()) {
+    const skip: SiblingSkip = {
+      name: skipLabel('VAC-003', file, block),
+      reason: SIBLING_REASON,
+      sibling_positive: true,
+    };
+    skipped.push(skip);
+    return [];
+  }
   return [
     mk(
       file,
@@ -1139,35 +1175,7 @@ function absenceOnly(
   ];
 }
 
-/**
- * Presence matchers that a value the test built for itself satisfies before the
- * target ever runs. The negated-null forms belong here too, but on their own they
- * also match `ABSENCE_ASSERTION` (via `.not.to*`), so an all-negated test stays
- * VAC-003's -- see {@link presenceOnBystander}.
- */
-const TRIVIAL_PRESENCE_JS =
-  /\.toBeDefined\s*\(\s*\)|\.toBeTruthy\s*\(\s*\)|\.not\s*\.\s*(?:toBeNull|toBeUndefined|toBeFalsy)\s*\(\s*\)/;
-const TRIVIAL_PRESENCE_PY =
-  /^assert\s+([A-Za-z_][\w.]*?)(?:\s+is\s+not\s+None)?\s*(?:,|$)/;
 const SUBJECT_ROOT = /^([A-Za-z_$][\w$]*)(?:\.[A-Za-z_$][\w$]*)*$/;
-
-/**
- * An assertion line that proves only an absence or a trivial presence.
- *
- * Exported for the test inventory's depth tier (#957), so "weak" means the same
- * thing there as it does to VAC-003 and the bystander rule.
- */
-export function isWeakAssertion(line: string, python: boolean): boolean {
-  const t = line.trim();
-  if (python)
-    return PY_ABSENCE_ASSERTION.test(t) || TRIVIAL_PRESENCE_PY.test(t);
-  return ABSENCE_ASSERTION.test(t) || TRIVIAL_PRESENCE_JS.test(t);
-}
-
-/** Any recognised assertion, in the vocabulary the linter uses. */
-export function isAssertion(line: string, python: boolean): boolean {
-  return (python ? PY_ASSERTION : JS_ASSERTION).test(line);
-}
 
 /** True for a Python module root the target inference treats as stdlib. */
 export function isPythonStdlibModule(moduleRoot: string): boolean {
@@ -1247,12 +1255,10 @@ function presenceOnBystander(
   targets: Set<string> | null,
 ): VacuityFinding[] {
   if (targets === null) return [];
-  const anyAssertion = python ? PY_ASSERTION : JS_ASSERTION;
-  const absence = python ? PY_ABSENCE_ASSERTION : ABSENCE_ASSERTION;
-  const assertions = lines.filter((l) => anyAssertion.test(l.text));
+  const assertions = lines.filter((l) => isAssertion(l.text, python));
   if (assertions.length === 0) return [];
-  // All-absence (the negated-null forms included) is VAC-003's to report.
-  if (assertions.every((l) => absence.test(l.text))) return [];
+  // All-absence is VAC-003's to report.
+  if (assertions.every((l) => isAbsence(l.text, python))) return [];
   const subjects = assertions.map((l) => presenceSubject(l.text, python));
   if (subjects.some((s) => s === null)) return [];
 
@@ -1342,9 +1348,15 @@ function resolveTargets(
     for (const n of eachParameterHandles(code, direct)) direct.add(n);
     bindAliases(decls, direct);
     decls.push(...reachingHookAssigns(source, code, decls, direct, paths));
+    const reach = new Set([...direct, ...oneLevelHelpers(decls, direct)]);
+    const pending = unresolvedNames(code, decls);
+    for (const n of hookWiredNames(code, pending, (s) => mentionsAny(s, reach)))
+      direct.add(n);
   }
   if (direct.size === 0) return null;
   return {
+    decls,
+    types: python ? new Set() : inlineTypeNames(source),
     direct,
     reaching: closeOverLocals(decls, direct),
     oneLevel: oneLevelHelpers(decls, direct),
@@ -1475,6 +1487,9 @@ const ALIAS_RHS =
  * `unresolved` helper -- as an abstention.
  */
 interface TargetInference {
+  decls: LocalDecl[];
+  /** Names imported inline as types (#1366); never a runtime target. */
+  types: Set<string>;
   direct: Set<string>;
   reaching: Set<string>;
   oneLevel: Set<string>;
@@ -1588,6 +1603,13 @@ function runnableBlocks(
   return blocks.filter((b) => !b.skipped);
 }
 
+/** The VAC-003 sibling search over this file's runnable JS/TS tests. */
+function siblingsOf(ctx: ScanContext, runnable: TestBlock[]): SiblingFinder {
+  return siblingFinder(ctx.code, runnable, ctx.inference, (b) =>
+    codeLines(bodyLines(ctx.code, ctx.source, b), false).map((l) => l.text),
+  );
+}
+
 /**
  * Scan one test file for vacuous tests.
  *
@@ -1629,8 +1651,10 @@ export function scanVacuity(path: string): VacuityResult {
       onlyTestkitTargets(source, inference.direct),
     sourceLines: source.split('\n'),
     helperAbstentions: [],
+    siblings: () => false,
   };
   const runnable = runnableBlocks(blocks, path, skipped);
+  if (!python) ctx.siblings = siblingsOf(ctx, runnable);
   const findings = scanAllBlocks(ctx, runnable, skipped);
   skipped.push(...ctx.helperAbstentions);
 
@@ -1670,6 +1694,8 @@ interface ScanContext {
   path: string;
   python: boolean;
   inference: TargetInference | null;
+  /** Does another test in the same describe prove the target runs (#1363)? */
+  siblings: SiblingFinder;
   /** VAC-002 helper abstentions, merged into `skipped` and counted (#1170). */
   helperAbstentions: SkipEntry[];
   /** The file imports a browser-driver package (#971). */
