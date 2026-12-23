@@ -193,9 +193,11 @@ read-only file is not protected from being overwritten.
 
 ## `rank_score` and `risk_score`
 
-These are two names for one idea across consumers. `canary briefing` reads
-`rank_score`; katana, `canary ci-ready` and the skill's schema use `risk_score`.
-This command writes both, with the same value. Unifying them is a follow-up.
+`risk_score` is the name to read: `canary briefing`, katana, `canary ci-ready`
+and the skill's schema all use it. `rank_score` is an older second name for the
+same value. This command still writes it because the `canary-edge-case-discovery`
+skill filters on it, and `canary briefing` falls back to it for a file that has
+no `risk_score` (#1557).
 
 ## Source
 

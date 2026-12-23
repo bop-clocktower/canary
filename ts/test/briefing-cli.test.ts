@@ -346,7 +346,19 @@ describe('canary briefing', () => {
   });
 
   /** D6: a readable ranking orders the units, and the header says so. */
-  it('orders units by rank_score when a ranking is readable', async () => {
+  it.each([
+    // `risk_score` is what the skill schema and katana use (#1557).
+    ['risk_score', { risk_score: 0.2 }, { risk_score: 0.9 }],
+    // Accepted by the file's contract, and read as a number by katana.
+    ['a numeric string', { risk_score: '0.2' }, { risk_score: '0.9' }],
+    // Files written before #1557.
+    ['the older rank_score', { rank_score: 0.2 }, { rank_score: 0.9 }],
+    [
+      'risk_score over a rank_score that disagrees',
+      { risk_score: 0.2, rank_score: 1 },
+      { risk_score: 0.9, rank_score: 0 },
+    ],
+  ])('orders units by %s', async (_name, low, high) => {
     const twoUnits = join(root, 'two.diff');
     writeFileSync(twoUnits, DIFF_TWO_UNITS, 'utf-8');
     writeFileSync(
@@ -360,8 +372,8 @@ describe('canary briefing', () => {
       join(root, '.canary', 'critical-areas.json'),
       JSON.stringify({
         areas: [
-          { path: 'src/discount.ts', rank_score: 0.2 },
-          { path: 'src/summary.ts', rank_score: 0.9 },
+          { path: 'src/discount.ts', ...low },
+          { path: 'src/summary.ts', ...high },
         ],
       }),
       'utf-8',
