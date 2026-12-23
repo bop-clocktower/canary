@@ -16,16 +16,19 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 
+import { parseDiff } from './diffparse.mjs';
+
 export const Kind = { REMOVED: 'removed', SKIPPED: 'skipped' };
 
 /**
+ * `was` is set only when the diff renamed the file: the path the test had.
  * @typedef {{name: string, file: string, kind: string, line: number,
- *            marker: string}} Deletion
+ *            marker: string, was?: string}} Deletion
  */
 
 /** Build a Deletion with defaults. */
-function deletion({ name, file, kind, line = 0, marker = '' }) {
-  return { name, file, kind, line, marker };
+function deletion({ name, file, kind, line = 0, marker = '', ...rest }) {
+  return { name, file, kind, line, marker, ...rest };
 }
 
 /** JSON-contract shape of a Deletion. */
@@ -68,154 +71,98 @@ export const JS_DECL =
   /\b(?:describe|context|it|test)(?:\.\w+)?\s*\(\s*(['"`])(.*?)\1/;
 export const JS_SKIP =
   /\b(xit|xdescribe|fit|fdescribe|(?:it|test|describe|context)\.(?:skip|only|fixme))\s*\(\s*(['"`])(.*?)\2/g;
-const HUNK_RE = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
-
-const stripAb = (p) =>
-  p.startsWith('a/') || p.startsWith('b/') ? p.slice(2) : p;
 const mapKey = (file, name) => `${file}\u0000${name}`;
+
+/** A Deletion in one file section of the diff. */
+const deletionIn = ({ file, was }, fields) =>
+  deletion({ ...fields, file, ...(was === file ? {} : { was }) });
+
+/** Record what one `+` line declares and skips. */
+function scanAdded(content, line, section, out) {
+  const { file } = section;
+  const py = PY_DEF_TEST.exec(content);
+  if (py) out.redeclared.add(mapKey(file, py[1]));
+  const js = JS_DECL.exec(content);
+  if (js) out.redeclared.add(mapKey(file, js[2]));
+  for (const [, marker, , name] of content.matchAll(JS_SKIP)) {
+    const d = deletionIn(section, { name, kind: Kind.SKIPPED, line, marker });
+    out.skipped.set(mapKey(file, name), d);
+  }
+}
+
+/** Record the test one `-` line declared. */
+function scanRemoved(content, line, section, out) {
+  const name = PY_DEF_TEST.exec(content)?.[1] ?? JS_DECL.exec(content)?.[2];
+  if (name === undefined) return;
+  const d = deletionIn(section, { name, kind: Kind.REMOVED, line });
+  out.removed.set(mapKey(section.file, name), d);
+}
+
+/**
+ * A line still in the file. A Python skip decorator marks the next `def`;
+ * returns the decorator still waiting for one, or null.
+ */
+function scanPresent({ content, added, line, marker }, section, out) {
+  const dec = added ? PY_SKIP_DEC.exec(content) : null;
+  if (dec) return dec[1];
+  const def = marker === null ? null : PY_DEF_ANY.exec(content);
+  if (def) {
+    const fields = { name: def[1], kind: Kind.SKIPPED, marker };
+    out.skipped.set(mapKey(section.file, def[1]), deletionIn(section, fields));
+  }
+  if (added) scanAdded(content, line, section, out);
+  return def ? null : marker;
+}
+
+function scanHunk(hunk, section, out) {
+  // A `-` line is judged by the old path: the test ran there, whatever the
+  // file is called now.
+  const wasTest = isTestFile(section.was);
+  const isTest = isTestFile(section.file);
+  let oldLn = hunk.oldStart;
+  let line = hunk.newStart;
+  let marker = null;
+  for (const raw of hunk.lines) {
+    const content = raw.replace(/^[-+ ]/, '').trimStart();
+    const added = raw[0] === '+';
+    if (raw[0] === '-') {
+      if (wasTest) scanRemoved(content, oldLn, section, out);
+      oldLn += 1;
+      continue;
+    }
+    if (isTest)
+      marker = scanPresent({ content, added, line, marker }, section, out);
+    line += 1;
+    if (!added) oldLn += 1;
+  }
+}
+
+/** Test files whose hunks do not add up: a deletion in one may be missing. */
+export const malformedFiles = (diff) => [
+  ...new Set(
+    parseDiff(diff)
+      .filter((s) => s.malformed && (isTestFile(s.file) || isTestFile(s.was)))
+      .map((s) => s.file),
+  ),
+];
 
 /** Parse a unified diff and return the deletions/skips it introduces. */
 export function findDeletions(diff) {
-  const removed = new Map();
-  const skipped = new Map();
-  // Every (file, title) that a `+` line DECLARES. A test whose declaration line
-  // merely changed leaves on the `-` side and arrives on the `+` side, so
-  // without this the ledger records a deletion for a test that is still there
-  // (#783): a prettier reflow of a long signature is enough, and so is lifting a
-  // `.skip` in place. The ledger is append-only, so such a row cannot be
-  // corrected without the hand-edit the ledger exists to prevent.
-  const redeclared = new Set();
-
-  let currentFile = null;
-  let minusFile = null;
-  let inTestFile = false;
-  let inHunk = false;
-  let oldLn = 0;
-  let newLn = 0;
-  let pendingPyMarker = null;
-
-  const notePyDef = (content, file) => {
-    if (pendingPyMarker === null) return;
-    const m = PY_DEF_ANY.exec(content);
-    if (m) {
-      const name = m[1];
-      skipped.set(
-        mapKey(file, name),
-        deletion({ name, file, kind: Kind.SKIPPED, marker: pendingPyMarker }),
-      );
-      pendingPyMarker = null;
-    }
+  // `redeclared` is every (file, title) that a `+` line DECLARES. A test whose
+  // declaration line merely changed leaves on the `-` side and arrives on the
+  // `+` side, so without this the ledger records a deletion for a test that is
+  // still there (#783): a prettier reflow of a long signature is enough, and so
+  // is lifting a `.skip` in place. The ledger is append-only, so such a row
+  // cannot be corrected without the hand-edit the ledger exists to prevent.
+  const out = {
+    removed: new Map(),
+    skipped: new Map(),
+    redeclared: new Set(),
   };
-
-  for (const raw of diff.split('\n')) {
-    if (raw.startsWith('diff --git')) {
-      inHunk = false;
-      currentFile = null;
-      minusFile = null;
-      inTestFile = false;
-      pendingPyMarker = null;
-      continue;
-    }
-    if (raw.startsWith('--- ')) {
-      const target = stripAb(raw.slice(4).trim());
-      minusFile = target === '/dev/null' ? null : target;
-      continue;
-    }
-    if (raw.startsWith('+++ ')) {
-      const target = stripAb(raw.slice(4).trim());
-      // A wholesale file deletion shows `+++ /dev/null`; the path lives on the
-      // `--- a/...` side. Fall back so deleting an entire test file is captured.
-      const resolved = target === '/dev/null' ? minusFile : target;
-      if (resolved === null) {
-        currentFile = null;
-        inTestFile = false;
-      } else {
-        currentFile = resolved;
-        inTestFile = isTestFile(resolved);
-      }
-      inHunk = false;
-      pendingPyMarker = null;
-      continue;
-    }
-    const hm = HUNK_RE.exec(raw);
-    if (hm) {
-      oldLn = Number.parseInt(hm[1], 10);
-      newLn = Number.parseInt(hm[2], 10);
-      inHunk = true;
-      pendingPyMarker = null;
-      continue;
-    }
-    if (!inHunk || currentFile === null) continue;
-    if (raw.startsWith('\\')) continue; // "\ No newline at end of file"
-
-    if (raw.startsWith('+')) {
-      const content = raw.slice(1).replace(/^\s+/, '');
-      if (inTestFile) {
-        const dec = PY_SKIP_DEC.exec(content);
-        if (dec) {
-          pendingPyMarker = dec[1];
-        } else {
-          notePyDef(content, currentFile);
-          const pyAdd = PY_DEF_TEST.exec(content);
-          if (pyAdd) redeclared.add(mapKey(currentFile, pyAdd[1]));
-          const jsAdd = JS_DECL.exec(content);
-          if (jsAdd) redeclared.add(mapKey(currentFile, jsAdd[2]));
-          for (const mm of content.matchAll(JS_SKIP)) {
-            const marker = mm[1];
-            const title = mm[3];
-            skipped.set(
-              mapKey(currentFile, title),
-              deletion({
-                name: title,
-                file: currentFile,
-                kind: Kind.SKIPPED,
-                line: newLn,
-                marker,
-              }),
-            );
-          }
-        }
-      }
-      newLn += 1;
-    } else if (raw.startsWith('-')) {
-      const content = raw.slice(1).replace(/^\s+/, '');
-      if (inTestFile) {
-        const py = PY_DEF_TEST.exec(content);
-        if (py) {
-          const name = py[1];
-          removed.set(
-            mapKey(currentFile, name),
-            deletion({
-              name,
-              file: currentFile,
-              kind: Kind.REMOVED,
-              line: oldLn,
-            }),
-          );
-        } else {
-          const jm = JS_DECL.exec(content);
-          if (jm) {
-            const title = jm[2];
-            removed.set(
-              mapKey(currentFile, title),
-              deletion({
-                name: title,
-                file: currentFile,
-                kind: Kind.REMOVED,
-                line: oldLn,
-              }),
-            );
-          }
-        }
-      }
-      oldLn += 1;
-    } else {
-      const content = raw.startsWith(' ') ? raw.slice(1) : raw;
-      if (inTestFile) notePyDef(content.replace(/^\s+/, ''), currentFile);
-      oldLn += 1;
-      newLn += 1;
-    }
+  for (const section of parseDiff(diff)) {
+    for (const hunk of section.hunks) scanHunk(hunk, section, out);
   }
+  const { removed, skipped, redeclared } = out;
 
   // A re-declared test was MODIFIED, not removed -- drop the phantom deletion.
   // This subsumes the skip-lifted-in-place case as well as the pure reformat,

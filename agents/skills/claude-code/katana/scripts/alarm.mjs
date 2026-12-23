@@ -29,7 +29,7 @@ import {
   ownsTest,
   significantDirs,
 } from './nearby.mjs';
-import { repoTestFiles, scopeOf } from './testindex.mjs';
+import { oldPath, repoTestFiles, scopeOf } from './testindex.mjs';
 import {
   covers,
   related,
@@ -128,7 +128,7 @@ function nameGrade(ctx, scope) {
 /** Directory-only grade, or null when unrelated or the directory is covered. */
 function dirGrade(deletion, ctx, scope) {
   const areaDirs = significantDirs(ctx.path);
-  const delDirs = new Set(dirsOf(deletion.file));
+  const delDirs = new Set(dirsOf(oldPath(deletion)));
   if (![...areaDirs].some((d) => delDirs.has(d))) return null;
   if (dirCoverageRemains(scope.index(), areaDirs)) return null;
   return { fidelity: Fidelity.HEURISTIC, severity: Severity.MEDIUM };
@@ -146,7 +146,9 @@ function candidateFor(deletion, ctx, scope) {
     file: deletion.file,
     area: ctx.path,
     ...grade,
-    evidence: `${deletion.name} was the last test covering ${ctx.path}`,
+    evidence:
+      `${deletion.name} was the last test covering ${ctx.path}` +
+      (deletion.was ? `, in ${deletion.was} before the diff renamed it` : ''),
   };
 }
 
@@ -209,13 +211,12 @@ function notAssessedReason(index, ctx) {
 const atStake = (deletions, ctx, scope) =>
   deletions.some(
     (d) =>
-      ownsTest(d.file, ctx) ||
-      importKind(scope.importsOf(d.file), ctx) !== null,
+      ownsTest(oldPath(d), ctx) || importKind(scope.importsOf(d), ctx) !== null,
   );
 
 /** How a deletion relates to the area, for the evidence line (#1255). */
 const whereRelated = (d, ctx) =>
-  inRootTestDir(d.file) && !isNear(d.file, ctx)
+  inRootTestDir(oldPath(d)) && !isNear(oldPath(d), ctx)
     ? `from the root test directory, and ${ctx.path} is high-risk,`
     : `beside ${ctx.path}`;
 
@@ -234,7 +235,7 @@ function unlinked(deletions, ctx, scope) {
   return {
     reason: NotAssessed.UNLINKED,
     evidence:
-      `${untied.file} was deleted ${whereRelated(untied, ctx)} ` +
+      `a test in ${oldPath(untied)} was deleted ${whereRelated(untied, ctx)} ` +
       `but ${whyUntied(untied, ctx, scope)}, and ` +
       'no remaining test imports it or is its own ' +
       'test file, so katana cannot tell whether its coverage went too; add a ' +

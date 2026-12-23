@@ -122,9 +122,12 @@ and a mock of any other module.
 A **deleted** test that mocked the area was never its coverage either. It is
 judged by its file as it was before the diff, rebuilt by undoing the diff's
 hunks on the file on disk, so a mock the same diff adds does not excuse the
-deletion. When the two do not match and a mock of the area is in sight, katana
-cannot tell, and the area is reported as `unlinked`, at stake. Remaining
-coverage is always read from the file as it is now.
+deletion. A file the diff renamed is judged by its old path: that is where its
+imports resolved and what it sat near. The finding names the new path, the one
+you can open, and its evidence gives the old one. When the two do not match and
+a mock of the area is in sight, katana cannot tell, and the area is reported as
+`unlinked`, at stake. Remaining coverage is always read from the file as it is
+now.
 
 With those terms:
 
@@ -742,13 +745,17 @@ a usage request or a typo never mutates the working tree.
 A degraded run adds a top-level `"degraded_notice"` and an empty `findings`, and
 has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 `age_days` is `null` (and `generated` is `null` when the field is missing).
-`abstained` is `true` in four cases, and `--strict` exits `3` exactly then:
+`abstained` is `true` in five cases, and `--strict` exits `3` exactly then:
 
 - the diff was empty;
 - deletions were captured but the critical-areas file lists **0 areas** (a zero
   denominator, not a pass);
 - `findings` is empty and an `at_stake` area is not assessed;
-- `findings` is empty and `map.freshness` is `stale` or `unknown` (#1325).
+- `findings` is empty and `map.freshness` is `stale` or `unknown` (#1325);
+- `findings` is empty and `malformed_files` is present: the hunks of those test
+  files do not match their own line counts (a diff cut off by a size limit, or
+  edited by hand), so a deletion may be missing. A degraded run lists them but
+  stays `0`.
 
 A critical-areas file with no `areas` list at all is degraded (recording only,
 exit 0), like a missing file.
@@ -779,7 +786,7 @@ don't let it read as green:
     case "$rc" in
       0) echo "katana: no critical area lost its last coverage." ;;
       1) echo "::error title=Last coverage removed::see the step log"; exit 1 ;;
-      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), or a stale or undated critical-areas map (see map)" ;;
+      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), or a stale or undated critical-areas map (see map)" ;;
       *) echo "::error title=Katana failed::unexpected exit $rc"; exit "$rc" ;;
     esac
 ```

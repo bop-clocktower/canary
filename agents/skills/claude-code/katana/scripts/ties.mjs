@@ -1,7 +1,7 @@
 // ties -- how katana relates a test file to a critical area (#1242, #1253).
 //
 // Pure predicates over a test (an index entry {rel, names, imports, mocks}, or a
-// deletion {file, name} read through the run scope) and an area context from
+// deletion {file, was, name} read through the run scope) and an area context from
 // areas.mjs. alarm.mjs grades deletions with them; the not-assessed report
 // uses the same ones, so "tied", "covers" and "related" mean one thing.
 
@@ -15,6 +15,7 @@ import {
   ownsTest,
   significantDirs,
 } from './nearby.mjs';
+import { oldPath } from './testindex.mjs';
 
 /**
  * Does this file replace the area with a mock, so that its tests never run it
@@ -64,16 +65,16 @@ export function covers(e, ctx) {
  * imported it.
  */
 const belongs = (deletion, ctx, scope) =>
-  isNear(deletion.file, ctx) ||
-  ownsTest(deletion.file, ctx) ||
-  importKind(scope.importsOf(deletion.file), ctx) !== null;
+  isNear(oldPath(deletion), ctx) ||
+  ownsTest(oldPath(deletion), ctx) ||
+  importKind(scope.importsOf(deletion), ctx) !== null;
 
 /**
  * Did the deleted test's file mock the area before the diff (#1333)? null when
  * it may have: a mock is in sight, but the old file cannot be rebuilt.
  */
 function wasMocked(deletion, ctx, scope) {
-  const { sure, entries } = scope.before(deletion.file);
+  const { sure, entries } = scope.before(deletion);
   if (!entries.some((e) => mocksArea(e, ctx))) return false;
   return sure ? true : null;
 }
@@ -82,7 +83,7 @@ function wasMocked(deletion, ctx, scope) {
 const linked = (deletion, ctx, scope) =>
   ctx.syms.size > 0 &&
   ((nameCovers(deletion.name, ctx.syms) && belongs(deletion, ctx, scope)) ||
-    importKind(scope.importsOf(deletion.file), ctx) === 'direct');
+    importKind(scope.importsOf(deletion), ctx) === 'direct');
 
 /**
  * Is the deleted test tied to the area for certain? A behaviour title
@@ -113,9 +114,9 @@ export function whyUntied(d, ctx, scope) {
  * deletion cannot put every area at stake.
  */
 export const related = (deletion, ctx) =>
-  isNear(deletion.file, ctx) ||
-  dirsOf(deletion.file).some((d) => significantDirs(ctx.path).has(d)) ||
-  (ctx.risk >= CRITICAL_RISK && inRootTestDir(deletion.file));
+  isNear(oldPath(deletion), ctx) ||
+  dirsOf(oldPath(deletion)).some((d) => significantDirs(ctx.path).has(d)) ||
+  (ctx.risk >= CRITICAL_RISK && inRootTestDir(oldPath(deletion)));
 
 /**
  * Tied to the area for certain: imports its module, or is named for it and sits
