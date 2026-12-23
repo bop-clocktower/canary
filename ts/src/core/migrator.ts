@@ -12,12 +12,14 @@
  *     (`_PW_UI_FIXTURE_RE`, `_PACKAGE_SCRIPT_PATTERNS`) contain no `^`/`$`
  *     anchors, so `re.MULTILINE` there is a no-op and is dropped. None of these
  *     regexes carry the `g` flag, so `.test()` is not stateful.
- *   - Skill directories are copied with `cpSync(..., {recursive:true})`
- *     (shutil.copytree) and removed with `rmSync(..., {recursive:true,
- *     force:true})` (shutil.rmtree). The deploy manifest is `writeFileSync`'d as
+ *   - Skill directories are copied with `cpSync(..., {recursive:true,
+ *     verbatimSymlinks:true})` (shutil.copytree(symlinks=True)) and removed
+ *     with `rmSync(..., {recursive:true, force:true})` (shutil.rmtree). Neither
+ *     end may run through a symlink (see `placeSkillDir`). The deploy manifest
+ *     is written (no-follow, `writeFileNoFollow`) as
  *     `JSON.stringify(..., 2) + "\n"` run through {@link ensureAscii} to match
  *     `json.dumps(indent=2)` (ensure_ascii defaults to True). Python text-mode
- *     writes `\n` verbatim on POSIX; `writeFileSync` does the same. The manifest
+ *     writes `\n` verbatim on POSIX; the no-follow writer does the same. The manifest
  *     is round-tripped only by this module, so the file content is an internal
  *     contract, not a cross-runtime one.
  *   - `_hash_skill_dir` hashes the sorted `(relative-posix-path, bytes)` pairs of
@@ -45,7 +47,6 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import {
@@ -86,6 +87,7 @@ import {
 import { FrameworkRegistry } from './framework-registry.js';
 import { EXIT_ABSTAINED, gateOutcome, GateResult } from './gate-result.js';
 import {
+  refuseEscapingLinks,
   refuseSymlinkBelow,
   Scaffolder,
   scaffoldableFrameworks,
@@ -254,13 +256,20 @@ function readManifestDoc(targetSkillsDir: string): ManifestDoc {
   };
 }
 
+/** Where deployed skills live, relative to the target root. */
+const SKILLS_REL = ['.canary', 'skills'] as const;
+
 /**
  * Write the manifest. Read-modify-write of the whole document, because the
  * skill-deploy phase and the workflow-install phase each own one section and
  * both write this one file. `workflows` is omitted entirely when empty so a
  * skills-only manifest keeps its historical bytes.
  */
-function writeManifestDoc(targetSkillsDir: string, doc: ManifestDoc): void {
+function writeManifestDoc(targetRoot: string, doc: ManifestDoc): void {
+  // CWE-59: a planted `.canary`, `.canary/skills` or manifest link would put
+  // this write outside the target. Refused by name; the open never follows.
+  refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, DEPLOY_MANIFEST_NAME));
+  const targetSkillsDir = join(targetRoot, ...SKILLS_REL);
   const manifestPath = join(targetSkillsDir, DEPLOY_MANIFEST_NAME);
   mkdirSync(targetSkillsDir, { recursive: true });
   const payload: Record<string, unknown> = {
@@ -270,7 +279,7 @@ function writeManifestDoc(targetSkillsDir: string, doc: ManifestDoc): void {
   if (Object.keys(doc.workflows).length > 0)
     payload['workflows'] = doc.workflows;
   const body = ensureAscii(JSON.stringify(payload, null, 2)) + '\n';
-  writeFileSync(manifestPath, body, 'utf-8');
+  writeFileNoFollow(manifestPath, body);
 }
 
 // ---------------------------------------------------------------------------
@@ -461,12 +470,26 @@ function realPathIfPresent(path: string): string {
  * edited and refused to refresh it -- after the previous deployment had
  * already been deleted.
  */
-function placeSkillDir(skillDir: string, dest: string): void {
+function placeSkillDir(
+  skillDir: string,
+  targetRoot: string,
+  dirName: string,
+): void {
+  // CWE-59, both ends of the copy. The destination: a planted `.canary`,
+  // `.canary/skills` or `<skill>` link would aim the rm/copy/rename below at
+  // whatever it points to. The source: copied from its realpath, and refused
+  // if it holds a link leading out of it, which `cpSync` would recreate as an
+  // absolute link into the machine that ran migrate. Intra-skill relative
+  // links are kept verbatim, so they stay valid inside the copy.
+  refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, dirName));
+  const source = realpathSync(skillDir);
+  refuseEscapingLinks(source);
+  const dest = join(targetRoot, ...SKILLS_REL, dirName);
   const staging = join(dirname(dest), `.${basename(dest)}.staging`);
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(dirname(dest), { recursive: true });
   try {
-    cpSync(skillDir, staging, { recursive: true });
+    cpSync(source, staging, { recursive: true, verbatimSymlinks: true });
   } catch (e) {
     rmSync(staging, { recursive: true, force: true });
     throw e;
@@ -2201,7 +2224,7 @@ export class HarnessMigrator {
           );
           continue;
         }
-        placeSkillDir(skillDir, dest);
+        placeSkillDir(skillDir, targetRoot, dirName);
         manifest[dirName] = { name: info.name, hash: overlayHash };
         manifestDirty = true;
         results.push(new SkillDeployResult(info.name, 'updated'));
@@ -2212,13 +2235,13 @@ export class HarnessMigrator {
         results.push(new SkillDeployResult(info.name, 'dry_run'));
         continue;
       }
-      placeSkillDir(skillDir, dest);
+      placeSkillDir(skillDir, targetRoot, dirName);
       manifest[dirName] = { name: info.name, hash: overlayHash };
       manifestDirty = true;
       results.push(new SkillDeployResult(info.name, 'copied'));
     }
 
-    if (manifestDirty && !dryRun) writeManifestDoc(targetSkillsDir, doc);
+    if (manifestDirty && !dryRun) writeManifestDoc(targetRoot, doc);
 
     return results;
   }
@@ -2492,7 +2515,7 @@ export class HarnessMigrator {
       }
     }
 
-    if (manifestDirty && !dryRun) writeManifestDoc(targetSkillsDir, doc);
+    if (manifestDirty && !dryRun) writeManifestDoc(targetRoot, doc);
 
     return results;
   }

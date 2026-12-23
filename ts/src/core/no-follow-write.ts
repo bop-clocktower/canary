@@ -19,14 +19,20 @@ import {
   constants,
   lstatSync,
   openSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 
 /** A write was refused because a path component is a symlink. */
 export class SymlinkRefusedError extends Error {
-  constructor(readonly link: string) {
-    super(`refusing to write through a symlink: ${link}`);
+  constructor(
+    readonly link: string,
+    message = `refusing to write through a symlink: ${link}`,
+  ) {
+    super(message);
     this.name = 'SymlinkRefusedError';
   }
 }
@@ -52,6 +58,52 @@ export function refuseSymlinkBelow(root: string, rel: string): void {
     current = join(current, part);
     if (isSymlink(current)) throw new SymlinkRefusedError(current);
   }
+}
+
+/** `path` is `base` itself or lies under it. */
+function isWithin(base: string, path: string): boolean {
+  return path === base || path.startsWith(base + sep);
+}
+
+/**
+ * A link stays inside `base` when its target is relative, lands under `base`
+ * lexically, and -- if it resolves at all -- resolves under `base` for real.
+ */
+function linkStaysInside(base: string, link: string): boolean {
+  const target = readlinkSync(link);
+  if (isAbsolute(target)) return false;
+  if (!isWithin(base, resolve(dirname(link), target))) return false;
+  try {
+    return isWithin(base, realpathSync(link));
+  } catch {
+    return true; // dangling, but lexically inside: copied as a dangling link
+  }
+}
+
+function walkForEscapingLinks(base: string, dir: string): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isSymbolicLink()) {
+      if (!linkStaysInside(base, path)) {
+        throw new SymlinkRefusedError(
+          path,
+          `refusing to copy a symlink that leads outside its tree: ${path}`,
+        );
+      }
+    } else if (entry.isDirectory()) {
+      walkForEscapingLinks(base, path);
+    }
+  }
+}
+
+/**
+ * Throw naming the first symlink in the tree at `realDir` (already a realpath)
+ * whose target is absolute or leads outside the tree. `cpSync` recreates a
+ * link rather than copying its bytes, so such a link in a copied tree would
+ * hand the copy a path into whatever the source machine had out there.
+ */
+export function refuseEscapingLinks(realDir: string): void {
+  walkForEscapingLinks(realDir, realDir);
 }
 
 // Windows has no O_NOFOLLOW; there the lstat check above the open stands alone.

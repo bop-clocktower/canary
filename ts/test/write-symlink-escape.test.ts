@@ -18,6 +18,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -28,7 +29,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { HarnessMigrator } from '../src/core/migrator.js';
+import { DEPLOY_MANIFEST_NAME, HarnessMigrator } from '../src/core/migrator.js';
 import { Scaffolder } from '../src/core/scaffolder.js';
 import { initSuiteImpl, writeTestFileImpl } from '../src/mcp-server.js';
 
@@ -154,37 +155,36 @@ posixOnly('init_suite / Scaffolder refuse to write through a symlink', () => {
   });
 });
 
+const PROBE_YML = 'name: probe\non: pull_request\njobs: {}\n';
+
+/** A target root, an outside dir, and an overlay with one workflow skill. */
+function probeSetup(): {
+  root: string;
+  outside: string;
+  overlay: string;
+  skillDir: string;
+  mig: HarnessMigrator;
+} {
+  const { root, outside } = rootAndOutside();
+  const overlay = join(root, '..', 'overlay');
+  const home = join(root, '..', 'home');
+  const skillDir = join(overlay, '.canary', 'skills', 'canary-symlink-probe');
+  mkdirSync(join(skillDir, 'templates'), { recursive: true });
+  mkdirSync(home);
+  writeFileSync(
+    join(skillDir, 'SKILL.md'),
+    '---\nname: canary-symlink-probe\ndeploy_to: [all]\n' +
+      'install_workflows: [templates/probe.yml]\n---\n\n# probe\n',
+    'utf-8',
+  );
+  writeFileSync(join(skillDir, 'templates', 'probe.yml'), PROBE_YML, 'utf-8');
+  return { root, outside, overlay, skillDir, mig: new HarnessMigrator(home) };
+}
+
 posixOnly(
   'migrate --apply workflow install refuses to write through a symlink',
   () => {
-    const YML = 'name: probe\non: pull_request\njobs: {}\n';
-
-    function setup(): {
-      root: string;
-      outside: string;
-      overlay: string;
-      mig: HarnessMigrator;
-    } {
-      const { root, outside } = rootAndOutside();
-      const overlay = join(root, '..', 'overlay');
-      const home = join(root, '..', 'home');
-      const skillDir = join(
-        overlay,
-        '.canary',
-        'skills',
-        'canary-symlink-probe',
-      );
-      mkdirSync(join(skillDir, 'templates'), { recursive: true });
-      mkdirSync(home);
-      writeFileSync(
-        join(skillDir, 'SKILL.md'),
-        '---\nname: canary-symlink-probe\ndeploy_to: [all]\n' +
-          'install_workflows: [templates/probe.yml]\n---\n\n# probe\n',
-        'utf-8',
-      );
-      writeFileSync(join(skillDir, 'templates', 'probe.yml'), YML, 'utf-8');
-      return { root, outside, overlay, mig: new HarnessMigrator(home) };
-    }
+    const setup = probeSetup;
 
     it('refuses a dangling symlink at the workflow destination', () => {
       const { root, outside, overlay, mig } = setup();
@@ -214,6 +214,101 @@ posixOnly(
       expect(existsSync(join(root, '.github', 'workflows', 'probe.yml'))).toBe(
         true,
       );
+    });
+  },
+);
+
+posixOnly(
+  'migrate --apply skill deploy refuses to write through a symlink',
+  () => {
+    const deploy = (s: ReturnType<typeof probeSetup>) => () =>
+      s.mig.deploySkills(['api'], s.overlay, s.root, false);
+
+    it('refuses a `.canary` link pointing outside and deletes nothing there', () => {
+      const s = probeSetup();
+      writeFileSync(join(s.outside, 'keep.txt'), 'KEEP', 'utf-8');
+      const link = join(s.root, '.canary');
+      symlinkSync(s.outside, link);
+      expect(deploy(s)).toThrow(link);
+      expect(readdirSync(s.outside)).toEqual(['keep.txt']);
+    });
+
+    it('refuses a `.canary/skills` link pointing outside', () => {
+      const s = probeSetup();
+      mkdirSync(join(s.root, '.canary'));
+      const link = join(s.root, '.canary', 'skills');
+      symlinkSync(s.outside, link);
+      expect(deploy(s)).toThrow(link);
+      expect(readdirSync(s.outside)).toEqual([]);
+    });
+
+    it('never writes through a planted link where the skill directory goes', () => {
+      // An existing dest reads as "locally edited" (no manifest row), so deploy
+      // skips it; the write guard in placeSkillDir is the backstop either way.
+      const s = probeSetup();
+      mkdirSync(join(s.root, '.canary', 'skills'), { recursive: true });
+      const link = join(s.root, '.canary', 'skills', 'canary-symlink-probe');
+      symlinkSync(s.outside, link);
+      const results = s.mig.deploySkills(['api'], s.overlay, s.root, false);
+      expect(results.map((r) => r.status)).toEqual(['skipped']);
+      expect(readdirSync(s.outside)).toEqual([]);
+    });
+
+    it('refuses a skill whose tree holds a link leading outside it', () => {
+      // cpSync recreates a link as an ABSOLUTE link to its source target, so the
+      // deployed tree would reach outside content on the machine that ran it.
+      const s = probeSetup();
+      writeFileSync(join(s.outside, 'secret'), 'SECRET', 'utf-8');
+      const link = join(s.skillDir, 'leak');
+      symlinkSync(join('..', '..', '..', '..', 'outside', 'secret'), link);
+      expect(deploy(s)).toThrow(link);
+      expect(existsSync(join(s.root, '.canary', 'skills'))).toBe(false);
+    });
+
+    it('refuses a skill holding an absolute link', () => {
+      const s = probeSetup();
+      const link = join(s.skillDir, 'abs');
+      symlinkSync(join(s.skillDir, 'SKILL.md'), link);
+      expect(deploy(s)).toThrow(link);
+    });
+
+    it('keeps an intra-skill relative link relative and inside the copy', () => {
+      const s = probeSetup();
+      symlinkSync('SKILL.md', join(s.skillDir, 'README.md'));
+      const results = s.mig.deploySkills(['api'], s.overlay, s.root, false);
+      expect(results.map((r) => r.status)).toEqual(['copied']);
+      const dest = join(s.root, '.canary', 'skills', 'canary-symlink-probe');
+      expect(readlinkSync(join(dest, 'README.md'))).toBe('SKILL.md');
+    });
+
+    it('refuses a dangling manifest link written by the workflow install', () => {
+      const s = probeSetup();
+      mkdirSync(join(s.root, '.canary', 'skills'), { recursive: true });
+      const link = join(s.root, '.canary', 'skills', DEPLOY_MANIFEST_NAME);
+      symlinkSync(join(s.outside, 'manifest.json'), link);
+      expect(() =>
+        s.mig.installWorkflows(['api'], s.overlay, s.root, false),
+      ).toThrow(link);
+      expect(readdirSync(s.outside)).toEqual([]);
+    });
+
+    it('refuses a `.canary` link before the workflow install writes its manifest', () => {
+      const s = probeSetup();
+      const link = join(s.root, '.canary');
+      symlinkSync(s.outside, link);
+      expect(() =>
+        s.mig.installWorkflows(['api'], s.overlay, s.root, false),
+      ).toThrow(link);
+      expect(readdirSync(s.outside)).toEqual([]);
+    });
+
+    it('still deploys into a clean target and writes the manifest', () => {
+      const s = probeSetup();
+      const results = s.mig.deploySkills(['api'], s.overlay, s.root, false);
+      expect(results.map((r) => r.status)).toEqual(['copied']);
+      expect(
+        existsSync(join(s.root, '.canary', 'skills', DEPLOY_MANIFEST_NAME)),
+      ).toBe(true);
     });
   },
 );

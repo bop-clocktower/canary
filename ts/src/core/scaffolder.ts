@@ -36,6 +36,7 @@ export { TEMPLATES, scaffoldableFrameworks } from './scaffold-templates.js';
 // through the scaffold entry point they already import.
 export {
   isSymlink,
+  refuseEscapingLinks,
   refuseSymlinkBelow,
   SymlinkRefusedError,
   writeFileNoFollow,

@@ -106,13 +106,12 @@ under the project's former name) are documented in the
 
 - **Harness telemetry is off in this repo.** `harness.config.json` now commits
   `telemetry.enabled: false`. The vendored `telemetry-reporter.js` Stop hook
-  sent skill events to PostHog with `git config user.name` as the
-  `distinct_id` whenever `.harness/telemetry.json` set no alias, so every
-  contributor who opened this public repo in Claude Code sent their name by
-  default. Nothing in canary reads that data.
-  `ts/test/harness-telemetry-off.test.ts` runs the real hook against the
-  committed config, with a positive control, so the off switch cannot rot
-  silently. (Audit pass 2, 2026-12-22.)
+  sent skill events to PostHog with `git config user.name` as the `distinct_id`
+  whenever `.harness/telemetry.json` set no alias, so every contributor who
+  opened this public repo in Claude Code sent their name by default. Nothing in
+  canary reads that data. `ts/test/harness-telemetry-off.test.ts` runs the real
+  hook against the committed config, with a positive control, so the off switch
+  cannot rot silently. (Audit pass 2, 2026-12-22.)
 - **`main` now merges through GitHub's merge queue.** Ruleset 16189198 carries a
   `merge_queue` rule (squash, all-green batches of up to 5, 30-minute check
   timeout), and `.github/required-checks.json` records it under `rulesetRules`.
@@ -698,6 +697,12 @@ under the project's former name) are documented in the
   is refused with an error that names the link, and nothing is written. The
   final file is opened with `O_NOFOLLOW`. A live symlinked directory that
   resolves inside the project is still followed by `write_test_file`.
+  `migrate --apply` also refuses a `.canary` or `.canary/skills` link before it
+  copies a skill or writes the deploy manifest; before, it copied and deleted
+  through the link. A skill whose files include an absolute symlink, or one that
+  leads outside the skill, is refused, because the copy used to recreate it as
+  an absolute link into the machine that ran `migrate`. Relative links inside a
+  skill are now copied as they are, so they keep working in the copy.
 
 ## [10.2.0] - 2026-12-21
 
