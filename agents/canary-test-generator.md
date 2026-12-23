@@ -60,7 +60,8 @@ capability:
 
 4. Call `canary__run_tests` on the written file. Report a pass only when
    `exit_code == 0`, `abstained == false`, `runner_error == false`,
-   `executed > 0` and `failed == 0`. Include the path and observed counts.
+   `executed > 0`, `passed > 0` and `failed == 0` (an xfail-only run does not
+   count as a generated test passing). Include the path and observed counts.
    - If `abstained` is true, report `abstention_reason`. Check discovery and
      skips before retrying. A skipped-only file can exit successfully.
    - On a runner error or failure, inspect `error` and `output`. Stop and

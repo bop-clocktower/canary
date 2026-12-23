@@ -588,8 +588,9 @@ under the project's former name) are documented in the
   `main`.
 - **MCP test counts (#1939).** `canary__run_tests` reports the number of
   executed tests and flags skipped-only runs with `abstained` and a reason.
-  Missing summaries return null counts. The tool keeps the raw exit code
-  and output and reports runner errors separately from failed tests.
+  If the tool cannot read a summary, `passed` and `failed` can both be
+  `null`. Check `runner_error` for runner failures, which previously set
+  `failed` to 1. The response still includes the exit code and output.
 
 ## [10.2.0] - 2026-12-21
 

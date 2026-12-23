@@ -54,7 +54,6 @@ import {
   resolve,
   sep,
 } from 'node:path';
-import { stripVTControlCharacters } from 'node:util';
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -70,12 +69,12 @@ import {
   personaToDict,
   resolvePersona,
 } from './core/persona.js';
-import { CanaryTestExecutor } from './core/executor.js';
 import { FrameworkRegistry } from './core/framework-registry.js';
 import { mcpResult } from './core/hardening/mcp.js';
 import { HarnessMigrator } from './core/migrator.js';
 import { findTestFiles, PatternMatcher } from './core/pattern-matcher.js';
 import { Scaffolder } from './core/scaffolder.js';
+import { executeRun, refusedRun } from './core/test-run-result.js';
 import { ensureAscii } from './util/ensure-ascii.js';
 
 // ---------------------------------------------------------------------------
@@ -675,246 +674,6 @@ export function writeTestFileImpl(
   return { written_path: contained.path };
 }
 
-interface RunnerCounts {
-  passed: number;
-  failed: number;
-  skipped: number;
-  executed: number;
-  errors: number;
-  deselected: number;
-  notRun: number;
-}
-
-interface RunCountsResult {
-  passed: number | null;
-  failed: number | null;
-  skipped: number | null;
-  executed: number | null;
-  errors: number | null;
-  abstained: boolean;
-  abstention_reason: string | null;
-  runner_error: boolean;
-}
-
-const LINE_BREAK_RE = /\r?\n/;
-const COUNT_TOKEN_RE = /^(\d+)\s+([a-z ]+)$/;
-const PYTEST_BANNER_RE = /^=+\s*|\s*=+$/g;
-const PYTEST_DURATION_RE = /\s+in\s+\d+(?:\.\d+)?s(?:\s+\(\d+:\d{2}:\d{2}\))?$/;
-const PYTEST_MULTI_RE = /^\d+ \w+,/;
-const VITEST_TRAILER_RE = /^(?:Start at\s|Duration\s|Snapshots:?\s)/;
-const VITEST_ERRORS_RE = /^Errors\s+(\d+) errors?$/;
-const VITEST_NO_TESTS_RE = /^Tests\s+no tests$/;
-const VITEST_TESTS_RE = /^Tests\s+(.+?)\s+\((\d+)\)$/;
-const JEST_TRAILER_RE = /^(?:Snapshots:?\s|Time:\s|Ran all test suites\b)/;
-const PLAYWRIGHT_TRAILER_RE =
-  /^(?:To open last HTML report run:|npx playwright show-report)/;
-const PLAYWRIGHT_DETAIL_RE = /^\s{4,}.*(?:\s›\s|:\d+:\d+)/;
-const PLAYWRIGHT_STATUS_RE =
-  /^(\d+\s+(?:passed|failed|skipped|interrupted|did not run|flaky))(?:\s+\([\d.hms ]+\))?$/;
-const STANDALONE_ERRORS_RE = /^\s*Errors\s+(\d+) errors?\s*$/m;
-const PYTEST_NO_TESTS_EXIT_CODE = 5;
-
-const IGNORED_COUNT_LABELS = new Set([
-  'total',
-  'rerun',
-  'reruns',
-  'warning',
-  'warnings',
-]);
-
-const COUNT_LABEL_KEYS = new Map<string, readonly (keyof RunnerCounts)[]>([
-  ['passed', ['passed', 'executed']],
-  ['failed', ['failed', 'executed']],
-  ['flaky', ['executed']],
-  ['xpassed', ['executed']],
-  ['xfailed', ['executed']],
-  ['skipped', ['skipped']],
-  ['todo', ['skipped']],
-  ['pending', ['skipped']],
-  ['error', ['errors']],
-  ['errors', ['errors']],
-  ['interrupted', ['errors']],
-  ['deselected', ['deselected']],
-  ['did not run', ['notRun']],
-]);
-
-function emptyCounts(errors = 0): RunnerCounts {
-  return {
-    passed: 0,
-    failed: 0,
-    skipped: 0,
-    executed: 0,
-    errors,
-    deselected: 0,
-    notRun: 0,
-  };
-}
-
-// Only accept a complete test summary. In particular, "Test Files 1 passed"
-// and progress messages containing a count do not measure test execution.
-function tally(tokens: string[], errors = 0): RunnerCounts | null {
-  const result = emptyCounts(errors);
-  let measured = false;
-  for (const token of tokens) {
-    const match = COUNT_TOKEN_RE.exec(token.trim());
-    if (!match) return null;
-    const n = Number(match[1]);
-    if (!Number.isSafeInteger(n)) return null;
-    const label = match[2]!;
-    if (IGNORED_COUNT_LABELS.has(label)) continue;
-    const fields = COUNT_LABEL_KEYS.get(label);
-    if (!fields) return null;
-    for (const field of fields) result[field] += n;
-    measured = true;
-  }
-  return measured ? result : null;
-}
-
-// pytest, including the quiet and banner forms.
-function parsePytestSummary(lines: readonly string[]): RunnerCounts | null {
-  const last = lines.at(-1)!.trim();
-  const body = last
-    .replace(PYTEST_BANNER_RE, '')
-    .replace(PYTEST_DURATION_RE, '');
-  if (body === 'no tests ran') return emptyCounts();
-  if (body !== last || PYTEST_MULTI_RE.test(last)) {
-    return tally(body.split(','));
-  }
-  return null;
-}
-
-function parseVitestTestsRow(row: string, errors: number): RunnerCounts | null {
-  if (VITEST_NO_TESTS_RE.test(row)) return emptyCounts(errors);
-  const match = VITEST_TESTS_RE.exec(row);
-  if (!match) return null;
-  const counts = tally(match[1]!.split('|'), errors);
-  if (!counts || counts.executed + counts.skipped !== Number(match[2])) {
-    return null;
-  }
-  return counts;
-}
-
-function parseVitestSummary(lines: readonly string[]): RunnerCounts | null {
-  let errors = 0;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const row = lines[i]!.trim();
-    if (!row || VITEST_TRAILER_RE.test(row)) continue;
-    const errorRow = VITEST_ERRORS_RE.exec(row);
-    if (errorRow) {
-      errors = Number(errorRow[1]);
-      continue;
-    }
-    return parseVitestTestsRow(row, errors);
-  }
-  return null;
-}
-
-function parseJestSummary(lines: readonly string[]): RunnerCounts | null {
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const row = lines[i]!.trim();
-    if (!row || JEST_TRAILER_RE.test(row)) continue;
-    if (row.startsWith('Tests:')) return tally(row.slice(6).split(','));
-    return null;
-  }
-  return null;
-}
-
-// Playwright can interleave failed test names with its multi-line status footer.
-function parsePlaywrightSummary(lines: readonly string[]): RunnerCounts | null {
-  const statuses: string[] = [];
-  for (let i = lines.length - 1; i >= 0; i--) {
-    const line = lines[i]!;
-    const row = line.trim();
-    if (!row || PLAYWRIGHT_TRAILER_RE.test(row)) continue;
-    if (PLAYWRIGHT_DETAIL_RE.test(line)) continue;
-    const match = PLAYWRIGHT_STATUS_RE.exec(row);
-    if (!match) break;
-    statuses.push(match[1]!);
-  }
-  return statuses.length > 0 ? tally(statuses) : null;
-}
-
-const SUMMARY_PARSERS = [
-  parsePytestSummary,
-  parseVitestSummary,
-  parseJestSummary,
-  parsePlaywrightSummary,
-] as const;
-
-function summary(text: string): RunnerCounts | null {
-  const lines = stripVTControlCharacters(text).trimEnd().split(LINE_BREAK_RE);
-  for (const parse of SUMMARY_PARSERS) {
-    const counts = parse(lines);
-    if (counts) return counts;
-  }
-  return null;
-}
-
-function standaloneErrorCount(stdout: string, stderr: string): number | null {
-  const combined = stripVTControlCharacters(`${stdout}\n${stderr}`);
-  const match = STANDALONE_ERRORS_RE.exec(combined);
-  return match ? Number(match[1]) : null;
-}
-
-function isRunnerError(counts: RunnerCounts, exitCode: number): boolean {
-  if (counts.errors > 0) return true;
-  if (exitCode === 0 || counts.failed > 0) return false;
-  const pytestNoTests =
-    exitCode === PYTEST_NO_TESTS_EXIT_CODE &&
-    counts.executed === 0 &&
-    counts.skipped === 0;
-  return !pytestNoTests;
-}
-
-function formatAbstentionReason(counts: RunnerCounts): string {
-  const reasons: string[] = [];
-  if (counts.skipped > 0) reasons.push(`${counts.skipped} skipped`);
-  if (counts.deselected > 0) reasons.push(`${counts.deselected} deselected`);
-  if (counts.notRun > 0) reasons.push(`${counts.notRun} did not run`);
-  const detail = reasons.join(', ') || 'no tests ran';
-  return `0 tests executed (${detail})`;
-}
-
-function unmeasuredRunCounts(
-  stdout: string,
-  stderr: string,
-  exitCode: number,
-): RunCountsResult {
-  const errors = standaloneErrorCount(stdout, stderr);
-  const runnerError = Boolean(errors) || exitCode !== 0;
-  return {
-    passed: null,
-    failed: null,
-    skipped: null,
-    executed: null,
-    errors,
-    abstained: false,
-    abstention_reason: null,
-    runner_error: runnerError,
-  };
-}
-
-function runCounts(
-  stdout: string,
-  stderr: string,
-  exitCode: number,
-): RunCountsResult {
-  const counts = summary(stdout) ?? summary(stderr);
-  if (!counts) return unmeasuredRunCounts(stdout, stderr, exitCode);
-  const runnerError = isRunnerError(counts, exitCode);
-  const abstained = counts.executed === 0 && !runnerError;
-  return {
-    passed: counts.passed,
-    failed: counts.failed,
-    skipped: counts.skipped,
-    executed: counts.executed,
-    errors: counts.errors,
-    abstained,
-    abstention_reason: abstained ? formatAbstentionReason(counts) : null,
-    runner_error: runnerError,
-  };
-}
-
 /** Python: `_run_tests_impl`. */
 export function runTestsImpl(
   requestedFile: string,
@@ -925,26 +684,9 @@ export function runTestsImpl(
   // merely an arbitrary read. Refused before the executor is constructed, and
   // the runner receives the resolved absolute path, never the raw argument.
   const contained = containPath(requestedFile, root);
-  if ('error' in contained) {
-    return { ...runCounts('', '', 1), exit_code: 1, ...contained };
-  }
-  const testFile = contained.path;
-  const suffix = extname(testFile).toLowerCase();
-  const framework = suffix === '.py' ? 'pytest' : 'playwright';
-  const executor = new CanaryTestExecutor();
-  let exitCode: number;
-  let stdout: string;
-  let stderr: string;
-  try {
-    [exitCode, stdout, stderr] = executor.execute(testFile, framework);
-  } catch (exc) {
-    return { ...runCounts('', '', 1), output: errStr(exc), exit_code: 1 };
-  }
-  return {
-    ...runCounts(stdout, stderr, exitCode),
-    output: stdout + stderr,
-    exit_code: exitCode,
-  };
+  if ('error' in contained) return refusedRun(contained.error);
+  const isPython = extname(contained.path).toLowerCase() === '.py';
+  return executeRun(contained.path, isPython ? 'pytest' : 'playwright');
 }
 
 /** Python: `_init_suite_impl`. `targetDir` is contained to `root`. */

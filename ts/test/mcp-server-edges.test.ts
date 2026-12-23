@@ -462,6 +462,193 @@ describe('runTestsImpl summary counts (#1939)', () => {
       runner_error: true,
     });
   });
+
+  const UNKNOWN_COUNTS = {
+    passed: null,
+    failed: null,
+    skipped: null,
+    executed: null,
+    errors: null,
+    abstained: false,
+    abstention_reason: null,
+    runner_error: false,
+  };
+
+  it('accepts a 1024-char raw summary line and skips overlong raw lines', () => {
+    const summaryLine = '1 passed in 0.01s';
+    expect(
+      run(`${' '.repeat(1024 - summaryLine.length)}${summaryLine}`),
+    ).toMatchObject({
+      passed: 1,
+      failed: 0,
+      executed: 1,
+      errors: 0,
+      abstained: false,
+      runner_error: false,
+    });
+
+    const oversize = 'x'.repeat(1050);
+    for (const stdout of [
+      `${' '.repeat(1025 - summaryLine.length)}${summaryLine}`,
+      `${'\u001b[32m'.repeat(210)}${summaryLine}\u001b[0m`,
+      `${summaryLine}\n${oversize}`,
+      `${summaryLine}\n${' '.repeat(1050)}`,
+      ` Tests  1 passed (1)\n Duration  10ms\n${oversize}`,
+      `Tests: 1 passed, 1 total\nTime: 0.1s\n${oversize}`,
+      `  1 passed (1.5s)\n${oversize}`,
+    ]) {
+      expect(run(stdout)).toMatchObject(UNKNOWN_COUNTS);
+    }
+  });
+
+  it.each([
+    [
+      'pytest',
+      '=== 2 passed in 0.02s ===\n',
+      0,
+      { passed: 2, failed: 0, executed: 2 },
+    ],
+    [
+      'colored Vitest',
+      '\u001b[32m Tests  2 passed (2)\u001b[0m\n Duration  12ms\n',
+      0,
+      { passed: 2, failed: 0, executed: 2 },
+    ],
+    [
+      'Playwright',
+      '  1 failed\n    [chromium] › a.spec.ts:3:1 › breaks\n  2 passed (1.5s)\n',
+      1,
+      { passed: 2, failed: 1, executed: 3 },
+    ],
+  ] as const)(
+    'preserves valid %s summary after an overlong line',
+    (_label, tail, exit, expected) => {
+      expect(run(`${'x'.repeat(1050)}\n${tail}`, exit)).toMatchObject({
+        ...expected,
+        errors: 0,
+        abstained: false,
+        runner_error: false,
+      });
+    },
+  );
+
+  it.each([
+    ['Errors across lines', 'Errors\n1 error\n', 1, ''],
+    ['Errors split across streams', 'Errors', 1, '1 error'],
+    ['pytest across lines', '1\npassed in 0.01s', 0, ''],
+    ['Vitest label across lines', 'Tests\n1 passed (1)\nDuration 10ms', 0, ''],
+    ['Vitest total across lines', 'Tests 1 passed\n(1)\nDuration 10ms', 0, ''],
+    ['Playwright duration across lines', '1 passed\n(1.5s)', 0, ''],
+  ] as const)(
+    'does not match across lines or streams (%s)',
+    (_label, stdout, exit, stderr) => {
+      expect(run(stdout, exit, stderr)).toMatchObject({
+        ...UNKNOWN_COUNTS,
+        runner_error: exit !== 0,
+      });
+    },
+  );
+
+  it.each([
+    [
+      'discarded summary prefix',
+      `1 passed in 0.01s\n${'log line\n'.repeat(4500)}`,
+      0,
+    ],
+    [
+      'discarded Errors prefix',
+      `Errors 1 error\n${'log line\n'.repeat(4500)}`,
+      1,
+    ],
+    [
+      'exact-cut Errors fragment',
+      `prefixErrors 1 error\n${'y\n'.repeat(16_376)}z`,
+      1,
+    ],
+    [
+      'truncated summary fragment',
+      `${'a'.repeat(40_000)}1 passed in 0.01s\n`,
+      0,
+    ],
+    ['truncated Errors fragment', `${'a'.repeat(40_000)}Errors 1 error\n`, 1],
+  ] as const)(
+    'drops prefixes past the 32KiB tail and truncated fragments (%s)',
+    (_label, stdout, exit) => {
+      expect(run(stdout, exit)).toMatchObject({
+        ...UNKNOWN_COUNTS,
+        runner_error: exit !== 0,
+      });
+    },
+  );
+
+  it.each([
+    [
+      'stdout summary survives huge stderr',
+      '1 passed in 0.01s\n',
+      0,
+      'a'.repeat(40_000),
+      { passed: 1, failed: 0, executed: 1, errors: 0, runner_error: false },
+    ],
+    [
+      'colored Vitest Errors after noise in stdout',
+      `${'a'.repeat(40_000)}\n Test Files  1 failed (1)\n \u001b[31mErrors  2 errors\u001b[0m\n Duration  120ms\n`,
+      1,
+      '',
+      {
+        passed: null,
+        failed: null,
+        executed: null,
+        errors: 2,
+        runner_error: true,
+      },
+    ],
+    [
+      'Vitest Errors in stderr with huge stdout',
+      'a'.repeat(40_000),
+      1,
+      ' Test Files  1 failed (1)\n Errors  1 error\n Duration  50ms\n',
+      {
+        passed: null,
+        failed: null,
+        executed: null,
+        errors: 1,
+        runner_error: true,
+      },
+    ],
+  ] as const)(
+    'bounds streams independently and keeps Vitest Errors rows (%s)',
+    (_label, stdout, exit, stderr, expected) => {
+      expect(run(stdout, exit, stderr)).toMatchObject(expected);
+    },
+  );
+
+  it('processes a mocked 100KB log line well under 100ms while preserving full output', () => {
+    const LARGE_LOG_CHARS = 100_000;
+    const MAX_PARSE_MS = 100;
+    const root = tmp();
+    const testFile = join(root, 'test_a.py');
+
+    for (const [stdout, expected] of [
+      [
+        `${' '.repeat(LARGE_LOG_CHARS)}\n1 passed in 0.01s\n`,
+        { passed: 1, failed: 0, executed: 1, errors: 0, runner_error: false },
+      ],
+      [`1${' '.repeat(LARGE_LOG_CHARS)}!`, UNKNOWN_COUNTS],
+    ] as const) {
+      vi.spyOn(CanaryTestExecutor.prototype, 'execute').mockReturnValueOnce([
+        0,
+        stdout,
+        '',
+      ]);
+      const start = performance.now();
+      const result = runTestsImpl(testFile, root);
+      const elapsedMs = performance.now() - start;
+
+      expect(elapsedMs).toBeLessThan(MAX_PARSE_MS);
+      expect(result).toMatchObject(expected);
+      expect(result['output']).toBe(stdout);
+    }
+  });
 });
 
 describe('findExistingTests path form (#1371)', () => {
