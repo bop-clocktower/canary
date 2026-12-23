@@ -28,8 +28,10 @@
 //   0 = summarised. What the CI report itself said does not change this —
 //       `harness ci check` gates its own failures (metric regressions among
 //       them), and a second failure here would only obscure which step is
-//       authoritative. Pre-existing threshold violations over baselined debt,
-//       and violations an allowance covers, also exit 0.
+//       authoritative. Pre-existing threshold violations the baseline records
+//       (accepted debt, printed as a plain line, #1208) and violations an
+//       allowance covers also exit 0. So does an arch failure that neither
+//       explains, but that one keeps its ::warning.
 //   1 = NEW ARCH VIOLATION (#968) — the `--arch` detail report lists at least
 //       one entry in `newViolations`. `harness ci check` prints these as
 //       warnings and exits 0, so without this exit NOTHING gated them: PR #959
@@ -67,8 +69,8 @@
 //
 // The `arch` check gets one extra section (#626). Its entry in the report is
 // `{name, status, issues: [], durationMs}` with zero error-severity issues
-// whether it failed on a NEW violation or on the ratchet firing over
-// pre-existing debt — two states wanting opposite responses, indistinguishable
+// whether it failed on a NEW violation or on something the change did not
+// add — two states wanting opposite responses, indistinguishable
 // here. `--arch <check-arch --json>` supplies the missing split; without it, a
 // failing arch check says so rather than looking like an ordinary red.
 //
@@ -218,7 +220,7 @@ function archSection(report, archPath) {
     if (!failing) return { lines: [], annotations: [], exitCode: 0 };
     const message =
       'arch — CANNOT DISAMBIGUATE: no `harness check-arch --json` report was supplied, ' +
-      'so a new violation and a stale baseline are indistinguishable here. Re-run with ' +
+      'so a new violation and accepted debt are indistinguishable here. Re-run with ' +
       '`--arch <report>`, or run `harness check-arch --json` locally and read `newViolations`.';
     // No detail report was asked for, so there is nothing to abstain on — the
     // local and test invocations that omit `--arch` keep their exit 0.
@@ -231,7 +233,7 @@ function archSection(report, archPath) {
 
   const loaded = loadArchReport(archPath);
   const verdict = loaded.ok
-    ? classifyArchReport(loaded.report)
+    ? classifyArchReport(loaded.report, check.status)
     : { verdict: 'unknown', reason: loaded.reason };
   if (verdict.verdict === 'unknown') {
     const message = `arch — CANNOT DISAMBIGUATE: ${verdict.reason}. Run \`harness check-arch --json\` and read \`newViolations\`.`;

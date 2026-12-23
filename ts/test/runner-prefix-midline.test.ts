@@ -41,6 +41,27 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
+describe('arch-verdict.mjs', () => {
+  it.each(MID)('the mode an unexplained failure quotes %j', (mid) => {
+    const path = join(dir, 'arch.json');
+    writeFileSync(
+      path,
+      JSON.stringify({
+        passed: false,
+        mode: `m ${mid}`,
+        newViolations: [],
+        regressions: [],
+        preExisting: [],
+        thresholdViolations: [{ id: 'a' }],
+        totalViolations: 1,
+      }),
+    );
+    const r = runCapture('node', [script('arch-verdict.mjs'), path]);
+    expect(r.output).toMatch(/UNEXPLAINED FAILURE.*forged/);
+    expect(pairs(r.output)).toEqual([]);
+  });
+});
+
 describe('harness-report-summary.mjs', () => {
   it.each(MID)('an issue message, file and check name %j', (mid) => {
     const path = join(dir, 'report.json');

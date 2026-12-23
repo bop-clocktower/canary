@@ -12,7 +12,7 @@
  * failure modes are indistinguishable at a glance and want opposite responses:
  *
  *   - new violations introduced by the diff  → fix the code
- *   - pre-existing debt tripping the ratchet → refresh the baseline
+ *   - pre-existing debt tripping the ratchet → nothing; it is accepted (#1208)
  *
  * The `arch` entry in `harness ci check --json` is `{name, status, issues:[],
  * durationMs}` with **zero** error-severity issues in both cases, so nothing in
@@ -79,6 +79,13 @@ function archReport(
     thresholdViolations,
     ...(overrides.measurements ? { measurements: overrides.measurements } : {}),
   };
+}
+
+/** A metric that grew past its floor: the case an allowance exists for. */
+function metricRegression() {
+  return archReport({
+    regressions: [{ metric: 'module-size', from: 26965, to: 28178 }],
+  });
 }
 
 /** The `main`-as-of-#626 report: 28 absolute violations, zero of them new. */
@@ -229,33 +236,71 @@ describe('classifyArchReport decision table (#905)', () => {
     expect(r).not.toHaveProperty('reason');
   });
 
-  it('B5: nothing new and passed false is a baseline trip', () => {
-    const r = classify({
-      passed: false,
-      newViolations: [],
-      preExisting: ['p'],
-    });
-    expect(r.verdict).toBe('baseline');
-    expect(r.preExistingCount).toBe(1);
+  it('B5: a failure made only of baselined violations is accepted debt', () => {
+    const r = classify(ratchetTrip());
+    expect(r.verdict).toBe('accepted');
+    expect(r.totalViolations).toBe(28);
     expect(r).not.toHaveProperty('reason');
   });
 
-  it('B5: passed must be strictly true — missing or "true" is a baseline trip', () => {
-    expect(classify({ newViolations: [] }).verdict).toBe('baseline');
-    expect(classify({ passed: 'true', newViolations: [] }).verdict).toBe(
-      'baseline',
-    );
+  // #1208: the calm verdict must be earned. Each row is a failure the listed
+  // violations do not explain, one missing piece of evidence at a time.
+  it.each<[string, Record<string, unknown>, RegExp]>([
+    [
+      'lists and counts no violations',
+      { thresholdViolations: [], totalViolations: 0 },
+      /lists 0/,
+    ],
+    [
+      'has no thresholdViolations field',
+      { thresholdViolations: undefined },
+      /lists 0/,
+    ],
+    [
+      'holds one violation the baseline does not',
+      { preExisting: ratchetTrip().preExisting.slice(1) },
+      /1 of its 28/,
+    ],
+    [
+      'ran without a baseline (threshold-only)',
+      { mode: 'threshold-only', preExisting: [] },
+      /28 of its 28/,
+    ],
+    ['counts more than it lists', { totalViolations: 29 }, /counts 29/],
+    ['has no regressions array', { regressions: undefined }, /`regressions`/],
+    ['has no passed field', { passed: undefined }, /`passed`/],
+    ['has a non-boolean passed', { passed: 'true' }, /`passed`/],
+  ])('B6: a failure that %s is unexplained', (_name, patch, reason) => {
+    const r = classify({ ...ratchetTrip(), ...patch });
+    expect(r.verdict).toBe('unexplained');
+    expect(r.reason).toMatch(reason);
   });
 });
 
 describe('arch-verdict', () => {
   describe('a ratchet trip and a real regression read differently', () => {
-    it('names a pre-existing-only failure a baseline trip, not a regression', () => {
+    it('states a pre-existing-only failure as accepted debt, with no annotation', () => {
+      // #1208: this printed `::warning` on every main run, so nobody read it.
       const r = runVerdict(writeJson('arch.json', ratchetTrip()));
-      expect(r.output).toMatch(/baseline/i);
-      expect(r.output).toMatch(/0 new/i);
-      expect(r.output).toContain('28');
-      expect(r.output).not.toMatch(/regression detected/i);
+      expect(r.output).toMatch(
+        /accepted debt: 28 .*recorded in the baseline.*#1208.*0 new/,
+      );
+      expect(r.output).not.toMatch(/^::/m);
+      expect(r.output).not.toMatch(/REGRESSION|UNEXPLAINED/);
+      // Nothing to do, so no remedy is offered.
+      expect(r.output).not.toMatch(/allowances|refresh-baseline/);
+    });
+
+    it('keeps a warning on a failure its violations do not explain', () => {
+      const r = runVerdict(
+        writeJson('arch.json', { ...ratchetTrip(), preExisting: [] }),
+      );
+      expect(r.status).toBe(0);
+      expect(r.output).toMatch(/UNEXPLAINED FAILURE/);
+      expect(r.output).toMatch(
+        /^::warning title=harness arch::.*28 of its 28/m,
+      );
+      expect(r.output).not.toMatch(/accepted debt/);
     });
 
     it('names the allowance file as the route, not the refresh label', () => {
@@ -267,18 +312,13 @@ describe('arch-verdict', () => {
       // One of them had done the correct denominator check on a pristine
       // `main` worktree and was misled anyway, because the instrument's own
       // advice was wrong.
-      const r = runVerdict(writeJson('arch.json', ratchetTrip()));
+      const r = runVerdict(writeJson('arch.json', metricRegression()));
       expect(r.output).toContain('.harness/arch/allowances/');
       const allowanceAt = r.output.indexOf('.harness/arch/allowances/');
       const labelAt = r.output.indexOf('refresh-baseline');
       expect(allowanceAt).toBeGreaterThanOrEqual(0);
       // The label may still be mentioned, but never before the allowance.
       if (labelAt >= 0) expect(allowanceAt).toBeLessThan(labelAt);
-    });
-
-    it('marks the refresh label as the escalation, not the default', () => {
-      const r = runVerdict(writeJson('arch.json', ratchetTrip()));
-      expect(r.output).toMatch(/escalation|rare|last resort|maintainer/i);
     });
 
     it('names a new violation a regression and locates it', () => {
@@ -341,7 +381,7 @@ describe('arch-verdict', () => {
       else env.HARNESS_CLI_VERSION = version;
       return runCapture(
         'node',
-        [VERDICT, writeJson('arch.json', ratchetTrip())],
+        [VERDICT, writeJson('arch.json', metricRegression())],
         {
           env,
         },
@@ -370,7 +410,7 @@ describe('arch-verdict', () => {
   });
 
   describe('exit codes make the local run usable', () => {
-    it('exits 0 on a baseline trip, so a clean tree does not fail the developer', () => {
+    it('exits 0 on accepted debt, so a clean tree does not fail the developer', () => {
       // `harness check-arch` exits 1 here, which is why nobody runs it locally
       // and the ratchet's own reasoning goes unread.
       const r = runVerdict(writeJson('arch.json', ratchetTrip()));
@@ -452,14 +492,36 @@ describe('harness-report-summary --arch', () => {
     return runCapture('node', args, { env: { ...process.env } });
   }
 
-  it('explains a failing arch check as a baseline trip when it is one', () => {
+  it('states accepted debt as a plain line, not a warning (#1208)', () => {
+    const r = runSummary(
+      writeJson('harness-report.json', ciReport('pass')),
+      writeJson('arch.json', ratchetTrip()),
+    );
+    expect(r.status).toBe(0);
+    expect(r.output).toMatch(/accepted debt: 28 /);
+    expect(r.output).not.toMatch(/^::/m);
+  });
+
+  // `harness ci check` judges the delta, so it passes on accepted debt. A
+  // `fail` next to a debt-only detail report is a failure nobody explained.
+  it('warns when the arch check failed and the detail shows only old debt', () => {
     const r = runSummary(
       writeJson('harness-report.json', ciReport('fail')),
       writeJson('arch.json', ratchetTrip()),
     );
     expect(r.status).toBe(0);
-    expect(r.output).toMatch(/baseline/i);
-    expect(r.output).toMatch(/0 new/i);
+    expect(r.output).toMatch(/UNEXPLAINED FAILURE/);
+    expect(r.output).toMatch(/^::warning title=harness arch::/m);
+    expect(r.output).not.toMatch(/accepted debt/);
+  });
+
+  it('keeps a metric regression an ::error', () => {
+    const r = runSummary(
+      writeJson('harness-report.json', ciReport('fail')),
+      writeJson('arch.json', metricRegression()),
+    );
+    expect(r.output).toMatch(/^::error title=harness arch::/m);
+    expect(r.output).toMatch(/REGRESSION: 0 new/);
   });
 
   it('annotates a failing arch check that IS a regression as one', () => {
@@ -728,7 +790,7 @@ describe('#1164 — the arch ratchet abstains on layers, imports and cycles', ()
     expectAbstentionCaveat(r.output);
   });
 
-  it('a baseline trip carries the same caveat', () => {
+  it('accepted debt carries the same caveat', () => {
     const r = runVerdict(writeJson('arch.json', ratchetTrip()));
     expect(r.status).toBe(0);
     expectAbstentionCaveat(r.output);
