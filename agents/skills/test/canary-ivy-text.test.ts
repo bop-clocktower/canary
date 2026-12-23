@@ -1,7 +1,9 @@
 /**
  * canary-ivy (#615) -- the one escaping helper every input-derived string
  * passes through before it reaches Markdown, JSON, stdout or stderr (spec D10,
- * SC10).
+ * SC10). Since #1906 it is the shared lib/hardening module with ivy's 160
+ * code-point clamp bound; these cases pin ivy's output, including the policy
+ * changes the migration made on purpose.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -22,12 +24,20 @@ describe('plain', () => {
     expect(plain(`a${ESC}Mb`)).toBe('ab');
   });
 
-  it('turns newlines, control and line/bidi characters into one space', () => {
+  it('turns newlines, control and line characters into one space', () => {
     expect(plain('a\nb\r\nc\td')).toBe('a b c d');
     expect(plain('a\u0000b\u007fc\u0085d')).toBe('a b c d');
     expect(plain('a\u2028b\u2029c')).toBe('a b c');
-    expect(plain('a\u202eb\u2066c')).toBe('a b c');
     expect(plain(`left${ESC}`)).toBe('left');
+  });
+
+  it('deletes bidi and every other format character (#1906 policy change)', () => {
+    // Before #1906 bidi controls became a space and the rest of \p{Cf}
+    // (U+061C, zero-width, U+FEFF, U+00AD, tags) passed through raw.
+    expect(plain('a\u202eb\u2066c')).toBe('abc');
+    expect(plain('a\u061cb\u200bc\u2060d\ufeffe\u00adf\u{e0041}g')).toBe(
+      'abcdefg',
+    );
   });
 
   it('collapses whitespace and trims', () => {

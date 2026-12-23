@@ -39,6 +39,11 @@ import {
   type SubprocessRun,
 } from './workflow-discovery.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
+import {
+  type CommentSurface,
+  plain,
+  renderRunComment,
+} from './ticket-comment.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -82,17 +87,6 @@ function jsonWithSpacedSeparators(value: unknown): string {
     ([k, v]) => `${JSON.stringify(k)}: ${jsonWithSpacedSeparators(v)}`,
   );
   return '{' + parts.join(', ') + '}';
-}
-
-/**
- * Python `str(float)`: an integral float still renders a trailing `.0`
- * (`str(12.0) === '12.0'`, `str(0.0) === '0.0'`), but JS `String(12)` -> `'12'`.
- * duration_s is a float interpolated into the posted comment, and its default
- * (`0.0`) and whole-second values are integral and reachable, so restore `.0`.
- * Non-integral values match `String(d)` for the realistic seconds domain.
- */
-function withTrailingDecimal(value: number): string {
-  return Number.isInteger(value) ? value.toFixed(1) : String(value);
 }
 
 /** Python `str.rstrip(ch)` -- remove all trailing runs of `ch`. */
@@ -362,15 +356,16 @@ export class TicketUpdater {
       projectKey = m ? m[1]! : null;
     }
 
-    // 3. Build run comment.
-    const commentBody = this.buildComment(summary);
+    // 3. Build run comment, escaped for the surface it posts to (#1964).
+    const jiraKey = /^[A-Z][A-Z0-9]*-\d+$/.test(ticketKey!);
+    const commentBody = this.buildComment(summary, jiraKey ? 'jira' : 'github');
 
     // 4. Post comment.
     let commentPosted = false;
     let commentCredentialsMissing = false;
     if (!transitionOnly) {
       // Determine surface: Jira for PROJ-NNN keys, GitHub for owner/repo#NNN.
-      if (/^[A-Z][A-Z0-9]*-\d+$/.test(ticketKey!)) {
+      if (jiraKey) {
         // Asked up front, not read off a false return, so a dry run (which
         // posts nothing and always "succeeds") still learns the real run could
         // not post. Same project inference as postJiraComment.
@@ -389,14 +384,16 @@ export class TicketUpdater {
         commentPosted = this.postGithubComment(issueRef, commentBody, dryRun);
       } else {
         messages.push(
-          `Unrecognised ticket key format: ${quoteValue(ticketKey!)}. ` +
+          `Unrecognised ticket key format: ${quoteValue(plain(ticketKey!))}. ` +
             'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).',
         );
       }
 
       if (dryRun) {
+        // #2000: the key, statuses and project come from frontmatter and Jira,
+        // so each is one inert line; the comment body is already inert.
         messages.push(
-          `Would post comment to ${ticketKey} ` +
+          `Would post comment to ${plain(ticketKey)} ` +
             `(${ticketKey!.includes('-') ? 'Jira' : 'GitHub Issue'}):\n` +
             `${commentBody}`,
         );
@@ -422,17 +419,17 @@ export class TicketUpdater {
       );
       if (transitionResult.reason === DRY_RUN_REASON) {
         messages.push(
-          `Would transition ${ticketKey}:\n` +
-            `  "${transitionResult.from_status}" \u2192 "${transitionResult.to_status}"\n` +
+          `Would transition ${plain(ticketKey)}:\n` +
+            `  "${plain(transitionResult.from_status)}" \u2192 "${plain(transitionResult.to_status)}"\n` +
             '  (resolved via qa_passed role in ' +
-            `.canary/workflow-${projectKey}.json)\n\n` +
+            `.canary/workflow-${plain(projectKey)}.json)\n\n` +
             'Re-run without --dry-run to apply.',
         );
       } else if (dryRun || !transitionResult.attempted) {
         // A live attempted failure is rendered by the CLI as "Transition
         // failed"; a dry run has no such line, so an unreachable target has to
         // be stated here or the dry run says nothing about it.
-        messages.push(transitionResult.reason);
+        messages.push(plain(transitionResult.reason));
       }
     }
 
@@ -490,43 +487,12 @@ export class TicketUpdater {
 
   // -- private: comment building ---------------------------------------------
 
-  /** Python: `TicketUpdater._build_comment`. */
-  buildComment(summary: RunSummary): string {
-    const flags = `--result ${summary.result.toLowerCase()}`;
-
-    const lines: string[] = [
-      `\u{1F9EA} Canary Test Run \u2014 ${summary.suite_name}`,
-      '',
-      `Environment: ${summary.env}`,
-      `Result: ${summary.result} (${summary.passed}/${summary.total} tests)`,
-      `Flaky: ${summary.flaky_count}`,
-      `Duration: ${withTrailingDecimal(summary.duration_s)}s`,
-      `Run by: canary report ${flags}`,
-      '',
-      `Test file: ${summary.test_file}`,
-    ];
-
-    if (isTruthy(summary.report_url)) {
-      lines.push(`Report: ${summary.report_url}`);
-    }
-
-    lines.push('', '---');
-
-    if (isTruthy(summary.passed_names)) {
-      lines.push('Passed:');
-      for (const name of summary.passed_names) {
-        lines.push(`  \u2713 ${name}`);
-      }
-    }
-
-    if (isTruthy(summary.failed_names)) {
-      lines.push('Failed:');
-      for (const [name, category] of summary.failed_names) {
-        lines.push(`  \u2717 ${name} \u2014 ${category}`);
-      }
-    }
-
-    return lines.join('\n');
+  /** Python: `TicketUpdater._build_comment`; `surface` picks the escaping (#1964). */
+  buildComment(
+    summary: RunSummary,
+    surface: CommentSurface = 'github',
+  ): string {
+    return renderRunComment(summary, surface);
   }
 
   // -- private: Jira ---------------------------------------------------------

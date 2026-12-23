@@ -432,7 +432,8 @@ describe('renderMarkdown', () => {
     );
     const md = renderMarkdown(mkReport({ failed: 1, results: [r] }));
     expect(md).toContain('## Failed');
-    expect(md).toContain('auth > login > rejects bad pw');
+    // A title is Markdown-escaped (#1965): `>` renders as itself.
+    expect(md).toContain('### auth \\> login \\> rejects bad pw');
     expect(md).toContain('auth.spec.ts:42');
     expect(md).toContain('Expected 401');
   });
@@ -471,7 +472,7 @@ describe('renderMarkdown', () => {
     const r = flakyResult('search > auto > debounce', 's.spec.ts', 17);
     const md = renderMarkdown(mkReport({ flaky: 1, results: [r] }));
     expect(md).toContain('## Flaky');
-    expect(md).toContain('search > auto > debounce');
+    expect(md).toContain('search \\> auto \\> debounce');
     expect(md).toContain(EMDASH);
   });
 

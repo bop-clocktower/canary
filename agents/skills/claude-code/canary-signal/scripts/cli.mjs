@@ -29,6 +29,7 @@ import { resolveWindow } from './window.mjs';
 import { tallyDigest } from './tally.mjs';
 import { renderDigest } from './digest.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { systemErrorReason } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-signal:';
 
@@ -67,7 +68,7 @@ function writeArtifact(out, markdown) {
     fs.writeFileSync(out, markdown, 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write artifact: ${exc.message}`;
+    return `cannot write artifact: ${systemErrorReason(exc)}`;
   }
 }
 

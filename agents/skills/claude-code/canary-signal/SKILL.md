@@ -86,6 +86,11 @@ the window at the start of the 28th.
   them. The chat block names them too (`Not measured: …`), because the chat
   block is the part that gets forwarded.
 
+The branch, ledger kinds and causes, abstention reasons and dark-source notes
+are repository text, so they go through the shared `md` in the Markdown and
+`plain` in the fenced chat block (ADR 0051, issue 1965): none can add a line,
+heading, link or mention.
+
 ## Exit codes
 
 `0` advisory (always, without `--strict`) · `1` a source could not be read or

@@ -100,6 +100,57 @@ choice.
 `canary skills list` shows overlay skills under an `Overlay skills (<name>)`
 group, one per overlay.
 
+### Overlay personas: new ids are free, a core one needs `"overrides": true`
+
+An overlay can ship `.canary/personas.json` to extend the persona vocabulary
+skills consult (#462). It merges with the same `(precedence, name)` rule as
+skills. A new id is simply added. Replacing a **core** persona (the id match
+ignores case) or moving the core fallback has to be declared (#1976), the same
+way a skill declares `overrides:`:
+
+```json
+{
+  "fallback": "field",
+  "overridesFallback": true,
+  "personas": [
+    {
+      "id": "manual",
+      "overrides": true,
+      "label": "Manual tester (Acme)",
+      "audience": "…",
+      "depth": "guided",
+      "formats": ["numbered-steps"],
+      "reasoning": true
+    },
+    {
+      "id": "field",
+      "label": "Field engineer",
+      "audience": "…",
+      "depth": "guided",
+      "formats": ["numbered-steps"],
+      "reasoning": true
+    }
+  ]
+}
+```
+
+Without the declaration the core persona or fallback is kept, and a warning
+naming the overlay and the id is added to every resolution's `warnings`. It
+shows up in the `persona` block of each `analyze_file` MCP response. A persona
+is advice rather than a gate, so there is nothing to fail. Refusing means the
+overlay's text never quietly becomes the answer. Every resolution also reports
+`origin` and `fallbackOrigin` (`"core"` or `"overlay:<name>"`). Its `reason`
+names the overlay whenever an overlay supplied the persona or set the fallback.
+An id that another overlay added is not core, so replacing it needs no
+declaration.
+
+`canary doctor` reports the same refusals before any resolution does (#2033).
+Its `engine:persona-overrides` row warns for each undeclared replacement and
+each undeclared fallback change, naming the overlay and the id. A
+`personas.json` that is not a JSON object is skipped as `cannot verify`. Doctor
+counts any entry with a core id, even one the engine would drop for a missing
+field, because core is kept either way.
+
 ---
 
 ## Arbitration: when two overlays ship the same skill name
@@ -121,10 +172,18 @@ canary overlay list --conflicts   # list every skill-name collision + both sourc
 canary doctor                     # fails on any UNRESOLVED collision, with a remedy
 ```
 
+A skill's name is the one the loader uses: its frontmatter `name:`, or the
+directory when `name:` is absent. Two overlays that ship `name: canary-katana`
+under different directory names collide, and the report names the directory
+wherever it differs from the name.
+
 `overlay list --conflicts` prints each colliding skill, every overlay that ships
-it (with its effective precedence), and whether it is resolved; it exits
-non-zero when any collision is unresolved, so it doubles as a CI gate.
-`canary doctor` surfaces the same as a failing `engine:overlay-conflicts` check.
+it (with its effective precedence), and whether it is resolved, so it doubles as
+a CI gate: exit 0 when no collision is unresolved, 1 when one is, and 3
+(abstained) when it compared nothing, because no overlay is registered or the
+registered ones ship no skills. `canary doctor` reports an unresolved collision
+as a failing `engine:overlay-conflicts` check, and skips that check when it read
+no skills, for the same reason.
 
 **To resolve a collision**, set a higher `precedence` on the overlay you want to
 win in `~/.canary/overlays.json`:
@@ -165,6 +224,13 @@ checks, per skill under `<overlay>/.canary/skills/<name>/SKILL.md`:
 4. **Core overrides** — a skill named like a bundled skill declares
    `overrides: <name>`, or it is an **error** (ADR 0055). See
    [Replacing a bundled skill](#replacing-a-bundled-skill-needs-overrides).
+5. **Skill names** (#1973) — each a **warning**: the directory differs from
+   `name:` (the loader and `--conflicts` know the skill by `name:`); the name
+   has non-ASCII characters (a Cyrillic `а` passes for an ASCII `a`); the name
+   folds onto a bundled skill's name by case or the `canary-` prefix
+   (`Canary-Cassandra`, `savant`), or onto a core name a planned rename will add
+   (`quarantine`, from #1912, and the bare names from #1862); or two directories
+   declare the same name, so the loader keeps only one.
 
 Plus one overlay-level check: **`.canary/doctor.json`** (if present) must pass
 manifest validation — the same `loadManifest` `canary doctor` uses, so the lint
@@ -200,7 +266,7 @@ jobs:
 ~/.canary/
   overlays/
     example-org-example-overlay/   # full git clone
-  overlays.json                    # registry: name, source, ref, path, addedDate, precedence
+  overlays.json                    # registry: name, source, ref, path, addedDate, consent, precedence
   skills/                          # legacy hand-installed global skills — still work
 ```
 
@@ -224,6 +290,14 @@ no remote branch, so a fetch would not change what they report. If you have
 edited files inside a clone, `update` refuses and prints the clone path so
 nothing is silently discarded; commit or stash your changes, or remove and
 re-add the overlay.
+
+Consent for an overlay's `command-succeeds` doctor checks covers those commands
+**at the commit you approved them**, so an `update` that moves the clone to a
+new commit asks again (#2029): `update` prints
+`overlay "<name>": moved from <old> to <new> …`, `doctor` skips those checks
+until you re-run `canary overlay add <source>`, and that re-add records the new
+commit. See
+[Consent and `command-succeeds`](doctor.md#consent-and-command-succeeds).
 
 ---
 

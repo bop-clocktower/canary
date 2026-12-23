@@ -32,6 +32,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { visible } from './hardening/visible.mjs';
 import {
   buildBaseline,
   compareBaseline,
@@ -205,11 +206,20 @@ export function baselineJson(r) {
   };
 }
 
+/**
+ * A listed field on one line (#2034): a newline shows as `\x0a`. A stored
+ * baseline's file, rule or anchor may hold one, which split its FIXED line
+ * and let the rest pass for a line of the skill's own; the per-line
+ * `visible` in {@link withBaselineText} only saw each half. Output only.
+ * The CLIs use it for a scanned file path and the baseline error too (#2042).
+ */
+export const oneLine = (v) => visible(v, { quote: false });
+
 /** Report lines; `shown` maps a key back to the path the scanner reported. */
 function listLines(label, entries, shown = new Map()) {
   const lines = entries.slice(0, TEXT_LIST_LIMIT).map((e) => {
-    const file = shown.get(e.file) ?? e.file;
-    return `  ${label}  ${file}  ${e.rule}  ${e.anchor} (x${e.count})`;
+    const fields = [shown.get(e.file) ?? e.file, e.rule, e.anchor];
+    return `  ${label}  ${fields.map(oneLine).join('  ')} (x${e.count})`;
   });
   const more = entries.length - TEXT_LIST_LIMIT;
   if (more > 0) lines.push(`  ... and ${more} more (--json lists all)`);
@@ -233,8 +243,9 @@ const VERDICT_LINE = {
 };
 
 /** The human-readable baseline report a CLI prints after its own output. */
-function renderBaselineText(r) {
-  if (r.error) return `baseline: ${r.error}`;
+function renderBaselineText(run) {
+  if (run.error) return `baseline: ${oneLine(run.error)}`;
+  const r = { ...run, file: oneLine(run.file) };
   const { checked, cmp } = r;
   const head =
     `Baseline ${r.file}: ${checked} checked, ${cmp.baselined} baselined, ` +
@@ -269,7 +280,19 @@ export function skillBaseline(tool, opts, result) {
   });
 }
 
-/** `text` with the baseline report appended, when there is one. */
+/**
+ * `text` with the baseline report appended, when there is one, made inert for
+ * a terminal or CI log (#1959, CWE-150). Every skill text report passes
+ * through here, and it echoes source lines and file paths a pull request
+ * controls, so each line is `visible()`: an ESC, bidi or zero-width character
+ * is shown as `\x1b` / `\u{202e}`, not dropped, so the reader still sees the
+ * bytes the scanner flagged. Only the rendering changes; findings, `--json`
+ * and baseline identity keep the snippet as scanned.
+ */
 export function withBaselineText(text, r) {
-  return r ? `${text}\n\n${renderBaselineText(r)}` : text;
+  const full = r ? `${text}\n\n${renderBaselineText(r)}` : text;
+  return full
+    .split('\n')
+    .map((line) => visible(line, { quote: false }))
+    .join('\n');
 }

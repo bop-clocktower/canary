@@ -30,6 +30,8 @@
  * gate caught its own change, which is the outcome #850 was arguing for.
  */
 
+import { plain } from './workflow-command.mjs';
+
 /**
  * The rules `harness check-perf` reports, and how to recognise each one.
  * `fn` and `band` form the subject; `mag` is the magnitude #854 compares.
@@ -175,7 +177,7 @@ export function reportUnusedAllowances(allowances, headFindings) {
     );
     if (covers) continue;
     console.log(
-      `perf-ratchet: allowance ${a.rule} ${a.path} covers no finding in this ` +
+      `perf-ratchet: allowance ${a.rule} ${plain(a.path)} covers no finding in this ` +
         'tree — prune it if the shape it covered is gone.',
     );
   }

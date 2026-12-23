@@ -1,0 +1,4 @@
+{
+  "$comment": "Raw *.out/*.err interpolations not yet neutralised, per file (#1966). Empty since #2015 migrated the last two briefing-cli.ts sites, and ts/test/raw-output-sinks.test.ts asserts it stays empty: wrap a new value where it is interpolated (`text(x)`, `block(x)`, `md(x)`) instead of listing it here.",
+  "files": {}
+}

@@ -27,6 +27,7 @@ import {
 } from '../../../lib/parse-args.mjs';
 import { loadEngine } from './engine.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { plain } from '../../../lib/hardening/output.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -158,10 +159,11 @@ function renderText(result, outcome) {
   for (const f of result.findings) {
     const tier = f.fidelity ? ` [${f.fidelity}]` : '';
     lines.push(
-      `[${f.severity.toUpperCase()}] ${f.file}:${f.line} (${f.rule})${tier}`,
+      `[${f.severity.toUpperCase()}] ${plain(f.file, 4000)}:${f.line} (${f.rule})${tier}`,
     );
-    lines.push(`  ${f.test}: ${f.message}`);
-    lines.push(`  ${ARROW} ${f.suggestion}`);
+    // Test names, messages and suggestions quote the suite's text (#1965).
+    lines.push(`  ${plain(f.test, 4000)}: ${plain(f.message, 4000)}`);
+    lines.push(`  ${ARROW} ${plain(f.suggestion, 4000)}`);
     lines.push('');
   }
   lines.push(outcome.summaryLine);

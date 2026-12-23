@@ -133,7 +133,15 @@ function makeRepo(
   git(dir, 'init', '--quiet');
   git(dir, 'config', 'user.email', 'test@example.invalid');
   git(dir, 'config', 'user.name', 'Test');
-  for (const rel of [AUDIT_SCRIPT, LEDGER_SCRIPT]) {
+  // The audit imports the #1958 workflow-command helper, which imports is-main
+  // and the shared hardening `plain` (#1997).
+  for (const rel of [
+    AUDIT_SCRIPT,
+    LEDGER_SCRIPT,
+    'scripts/lib/workflow-command.mjs',
+    'scripts/lib/is-main.mjs',
+    'agents/skills/lib/hardening/text.mjs',
+  ]) {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     cpSync(join(REPO_ROOT, rel), join(dir, rel));
   }
@@ -329,6 +337,22 @@ describe('supply-chain audit: real npm over nested lockfiles (#1436)', () => {
       expect(line).toContain('not measured');
       expect(line).toContain('ts/package-lock.json');
       expect(line).not.toMatch(/Supply chain:\*\* \d/);
+    },
+    NPM_TIMEOUT,
+  );
+
+  it(
+    'a forged lockfile path prints one ::warning and no raw ESC or bidi (#1958)',
+    async () => {
+      const forged = '\u001b[31m\u202esrc/a.ts\n::warning title=Forged::x';
+      const dir = makeRepo(npmProject(forged, '0.0.8'), DEAD_REGISTRY);
+      const r = await runAudit(dir);
+      expect(r.code, r.log).toBe(0);
+      const cmds = r.log.split('\n').filter((l) => l.startsWith('::'));
+      expect(cmds).toEqual([
+        '::warning title=Supply chain not measured::1 of 1 lockfiles failed',
+      ]);
+      expect(r.log).not.toMatch(/[\u001b\u202e]/u);
     },
     NPM_TIMEOUT,
   );

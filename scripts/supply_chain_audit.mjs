@@ -16,6 +16,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { annotation, logLine, plain } from './lib/workflow-command.mjs';
+
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SIDECAR = resolve(REPO_ROOT, '.harness', 'security', 'supply-chain.json');
 const SCHEMA_VERSION = 1;
@@ -168,7 +170,7 @@ function report(sidecar) {
   for (const e of entries) {
     const outcome =
       e.status === 'measured' ? `${e.vulnerabilities.total} found` : e.reason;
-    console.log(`${e.path}: ${outcome}`);
+    console.log(`${logLine(e.path)}: ${plain(outcome)}`);
   }
   const unmeasured = entries.filter((e) => e.status !== 'measured');
   if (entries.length === 0 || unmeasured.length > 0) {
@@ -176,7 +178,9 @@ function report(sidecar) {
       entries.length === 0
         ? (sidecar.reason ?? 'no tracked lockfiles')
         : `${unmeasured.length} of ${entries.length} lockfiles failed`;
-    console.log(`::warning title=Supply chain not measured::${why}`);
+    console.log(
+      annotation('warning', { title: 'Supply chain not measured' }, why),
+    );
   }
 }
 

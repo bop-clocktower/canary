@@ -183,7 +183,11 @@ export function parsePoints(text: string): {
   const trimmed = text.trim();
   if (trimmed.startsWith('{')) {
     const j = JSON.parse(trimmed) as { metric?: string; points?: Point[] };
-    if (!Array.isArray(j.points)) {
+    // A non-object point (null, a number) would crash the fit on `p.size`;
+    // a non-numeric size or value is the fit's own abstention rule instead.
+    const isPoint = (p: unknown) =>
+      typeof p === 'object' && p !== null && !Array.isArray(p);
+    if (!Array.isArray(j.points) || !j.points.every(isPoint)) {
       throw new Error('JSON input needs a "points" array of {size, value}');
     }
     return j.metric === undefined

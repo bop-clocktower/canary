@@ -1,0 +1,8 @@
+{
+  "reason": "Comment-body neutralisation for #1964: module-size 66567->66720 (+153), measured with `harness check-arch --json` (CLI 14.1.1) on this branch and on its merge base 0085797f (the base value read with regressionTolerance 0, since the base report does not print it). newViolations is [] and the only regression is this aggregate. The merge base was already 649 over the 65918 floor, leaving 10 of the 1% tolerance, so ordinary growth tripped it. The +153 is the fix itself: ts/src/core/ticket-comment.ts (the run comment, split out of ticket-updater.ts, which shrank by 40 lines) and ts/src/core/md-code.ts (guardian's fence-safe code span moved to core so ticket-update can use it without a core->guardian edge; mutation-text.ts re-exports it, so nothing is duplicated), plus the escaping at each interpolation in summary-emitter.ts and the briefing renderers. Remove this entry when baselines.json is next refreshed past 66720.",
+  "categories": {
+    "module-size": 66720
+  },
+  "violationIds": [],
+  "createdFrom": "0085797f"
+}

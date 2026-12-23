@@ -32,6 +32,7 @@ import { DEFAULT_ATTRS } from './component.mjs';
 import { buildReport } from './report.mjs';
 import { renderMarkdown, renderJson, abstentionLine } from './render.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { systemErrorReason } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-sweep:';
 
@@ -76,7 +77,7 @@ function writeOut(target, contents) {
     fs.writeFileSync(target, contents, 'utf8');
     return null;
   } catch (exc) {
-    return `cannot write ${target}: ${exc.message}`;
+    return `cannot write ${target}: ${systemErrorReason(exc)}`;
   }
 }
 

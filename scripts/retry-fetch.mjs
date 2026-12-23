@@ -31,14 +31,12 @@
 
 import { spawnSync } from 'node:child_process';
 
+import { annotation } from './lib/workflow-command.mjs';
+
 const MAX_ATTEMPTS = 3;
 const BACKOFF_SECONDS = [10, 30];
 const SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$/;
 const TAIL_LINES = 6;
-
-/** Workflow-command data must be one line: escape `%`, CR and LF. */
-const escapeData = (s) =>
-  s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 
 const lastLines = (text, n) =>
   text
@@ -103,12 +101,10 @@ function problemOf(r, expectSemver) {
 
 function warn(n, label, result, next) {
   const detail = lastLines(`${result.stderr}\n${result.stdout}`, TAIL_LINES);
-  const message = [`${label} ${result.problem}; ${next}.`, ...detail].join(
-    '\n',
-  );
-  process.stderr.write(
-    `::warning title=retry-fetch attempt ${n}/${MAX_ATTEMPTS} failed::${escapeData(message)}\n`,
-  );
+  // One line per detail line, joined with an escaped %0A (#1958).
+  const message = [`${label} ${result.problem}; ${next}.`, ...detail];
+  const title = `retry-fetch attempt ${n}/${MAX_ATTEMPTS} failed`;
+  process.stderr.write(`${annotation('warning', { title }, message)}\n`);
 }
 
 function main() {
@@ -144,8 +140,9 @@ function main() {
     );
     if (!last) sleep(delays[n - 1] ?? 0);
   }
+  const why = `${label} failed after ${MAX_ATTEMPTS} attempts: ${result.problem}`;
   process.stderr.write(
-    `::error title=retry-fetch failed::${escapeData(`${label} failed after ${MAX_ATTEMPTS} attempts: ${result.problem}`)}\n`,
+    `${annotation('error', { title: 'retry-fetch failed' }, why)}\n`,
   );
   return result.status || 1;
 }

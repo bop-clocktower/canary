@@ -30,6 +30,7 @@ import {
   gateOutcome,
   type GateResult,
 } from './core/gate-result.js';
+import { block, text } from './core/hardening/human.js';
 import {
   checkExamples,
   countDeclaredIllustrative,
@@ -77,9 +78,10 @@ function formatSkill(skill: SkillInfo, verbose: boolean): string {
   else if (skill.cli) marker = ' [cli]';
   else if (skill.entry) marker = ' [entry]';
   if (skill.overridesBundled) marker += ' [overrides bundled]';
-  const desc = skill.description ? `  ${skill.description}` : '';
-  let line = `  /${skill.name}${marker}${desc}`;
-  if (verbose) line += `\n    ${pc.dim(skill.path)}`;
+  // Frontmatter and paths are repository text: one inert line each (#1966).
+  const desc = skill.description ? `  ${text(skill.description)}` : '';
+  let line = `  /${text(skill.name)}${marker}${desc}`;
+  if (verbose) line += `\n    ${pc.dim(text(skill.path))}`;
   return line;
 }
 
@@ -98,11 +100,13 @@ function reportEmptyDiscovery(registry: SkillRegistry, deps: MainDeps): void {
   const outcome = gateOutcome({ checked: 0, findings: [] }, 'advisory', {
     noun: 'skill(s)',
   });
-  deps.out(pc.bold(pc.yellow(outcome.summaryLine)));
+  deps.out(pc.bold(pc.yellow(text(outcome.summaryLine))));
   deps.out('No skill was discoverable. Searched:');
   for (const root of roots) {
     const state = root.exists ? 'present, no skill inside' : 'does not exist';
-    deps.out(`  ${root.tier.padEnd(8)} ${root.path} ${pc.dim(`(${state})`)}`);
+    deps.out(
+      `  ${text(root.tier).padEnd(8)} ${text(root.path)} ${pc.dim(`(${state})`)}`,
+    );
   }
   const bundled = roots.find((r) => r.tier === 'bundled');
   if (bundled && !bundled.exists) {
@@ -150,7 +154,7 @@ function printOverlayGroups(
     if (oname !== cur) {
       if (above) deps.out('');
       deps.out(
-        `${pc.bold('Overlay skills')} ${pc.dim(`(${oname} ${EM_DASH} override bundled):`)}`,
+        `${pc.bold('Overlay skills')} ${pc.dim(`(${text(oname)} ${EM_DASH} override bundled):`)}`,
       );
       cur = oname;
       above = true;
@@ -221,7 +225,7 @@ function renderDispatch(
     return;
   }
   deps.out(
-    `${pc.bold(dispatch.skill)} ${EM_DASH} dispatched as a prose skill ` +
+    `${pc.bold(text(dispatch.skill))} ${EM_DASH} dispatched as a prose skill ` +
       `${pc.dim('(no cli:/entry: target)')}`,
   );
   deps.out(
@@ -231,15 +235,17 @@ function renderDispatch(
       "deterministic detector's findings without carrying this label.",
   );
   if (dispatch.requires.length) {
-    deps.out(`${pc.dim('requires:')} ${dispatch.requires.join(', ')}`);
+    deps.out(`${pc.dim('requires:')} ${text(dispatch.requires.join(', '))}`);
   }
   if (dispatch.args.length) {
     deps.out(
-      `${pc.dim('args (forwarded, uninterpreted):')} ${dispatch.args.join(' ')}`,
+      `${pc.dim('args (forwarded, uninterpreted):')} ${text(dispatch.args.join(' '))}`,
     );
   }
-  deps.out(`${pc.dim(`source: ${dispatch.path}`)}\n`);
-  deps.out(dispatch.instructions);
+  deps.out(`${pc.dim(`source: ${text(dispatch.path)}`)}\n`);
+  // The SKILL.md body is multi-line by design, so `block` keeps its lines and
+  // shows any hidden character in one as `\xHH` rather than running it.
+  deps.out(block(dispatch.instructions));
 }
 
 /**
@@ -262,7 +268,9 @@ function runProseSkill(
     if (!(exc instanceof SkillDispatchError)) throw exc;
     // A dispatch that could not happen is reported as a failure, never as an
     // empty run: exit 2 keeps the old "this skill is not runnable" contract.
-    deps.out(`${pc.red(CROSS)} Skill ${pc.bold(skill.name)}: ${exc.message}`);
+    deps.out(
+      `${pc.red(CROSS)} Skill ${pc.bold(text(skill.name))}: ${text(exc.message)}`,
+    );
     throw new CliExitError(2);
   }
 }
@@ -306,7 +314,7 @@ function cliCommand(
  * (ADR 0009) rather than run it. A prose skill only loads instructions.
  */
 function abstainOnCoreCheck(skill: SkillInfo, deps: MainDeps): void {
-  deps.err(`${skill.name}: ${BUNDLED_UNAVAILABLE}`);
+  deps.err(`${text(skill.name)}: ${BUNDLED_UNAVAILABLE}`);
   if (!skill.isExecutable) return;
   const outcome = gateOutcome({ checked: 0, findings: [] }, 'gate', {
     noun: 'bundled skill(s)',
@@ -324,16 +332,18 @@ async function runCmd(
 ): Promise<void> {
   const skill = deps.makeSkillRegistry().find(name);
   if (skill === null) {
-    deps.out(`${pc.red(CROSS)} No skill named ${pc.bold(name)} found.`);
+    deps.out(`${pc.red(CROSS)} No skill named ${pc.bold(text(name))} found.`);
     throw new CliExitError(1);
   }
   if (skill.error) {
-    deps.out(`${pc.red(CROSS)} Skill ${pc.bold(name)}: ${skill.error}`);
+    deps.out(
+      `${pc.red(CROSS)} Skill ${pc.bold(text(name))}: ${text(skill.error)}`,
+    );
     throw new CliExitError(2);
   }
   // #1972: a declared replacement of a bundled skill always says so, so a
   // gate verdict can be traced to the file that produced it.
-  if (skill.overridesBundled) deps.err(coreOverrideNotice(skill));
+  if (skill.overridesBundled) deps.err(text(coreOverrideNotice(skill)));
   if (skill.coreCheckAbstained) abstainOnCoreCheck(skill, deps);
   // Tier 2 (#756): a skill with no cli:/entry: is dispatched, not refused.
   if (!skill.isExecutable) {
@@ -355,7 +365,7 @@ async function runCmd(
       cmd = cliCommand(skill, deps, canaryCommands);
     } catch (exc) {
       deps.out(
-        `${pc.red(CROSS)} ${exc instanceof Error ? exc.message : String(exc)}`,
+        `${pc.red(CROSS)} ${text(exc instanceof Error ? exc.message : exc)}`,
       );
       throw new CliExitError(4);
     }
@@ -377,7 +387,7 @@ async function runCmd(
   const [moduleName, sep, attr] = partition(skill.entry!, ':');
   if (!moduleName || !attr || !sep) {
     deps.out(
-      `${pc.red(CROSS)} Skill ${pc.bold(name)} entry must be 'module:callable', got '${skill.entry}'`,
+      `${pc.red(CROSS)} Skill ${pc.bold(text(name))} entry must be 'module:callable', got '${text(skill.entry)}'`,
     );
     throw new CliExitError(5);
   }
@@ -390,7 +400,7 @@ async function runCmd(
   } catch (exc) {
     if (exc instanceof CliExitError) throw exc;
     deps.out(
-      `${pc.red(CROSS)} Skill ${pc.bold(name)} entry '${skill.entry}': ${exc instanceof Error ? exc.message : String(exc)}`,
+      `${pc.red(CROSS)} Skill ${pc.bold(text(name))} entry '${text(skill.entry)}': ${text(exc instanceof Error ? exc.message : exc)}`,
     );
     throw new CliExitError(6);
   }
@@ -497,20 +507,24 @@ function verifyReport(
   deps: MainDeps,
 ): void {
   for (const f of surfaceResult.findings) {
-    deps.err(`${pc.yellow(CROSS)} [${f.kind}] ${f.name}: ${f.detail}`);
+    deps.err(
+      `${pc.yellow(CROSS)} [${f.kind}] ${text(f.name)}: ${text(f.detail)}`,
+    );
   }
   for (const f of exampleResult.findings) {
-    deps.err(`${pc.yellow(CROSS)} [${f.kind}] ${f.skill}: ${f.detail}`);
+    deps.err(
+      `${pc.yellow(CROSS)} [${f.kind}] ${text(f.skill)}: ${text(f.detail)}`,
+    );
   }
 
   const surfaceOutcome = gateOutcome(surfaceResult, 'advisory', {
     noun: 'surface declaration(s)',
   });
-  deps.out(`surfaces: ${surfaceOutcome.summaryLine}`);
-  deps.out(`  by kind: ${tallyByKind(surfaceResult.findings)}`);
+  deps.out(`surfaces: ${text(surfaceOutcome.summaryLine)}`);
+  deps.out(`  by kind: ${text(tallyByKind(surfaceResult.findings))}`);
   if (surfaceOutcome.abstained) {
     deps.out(
-      `  no skill surface was found under ${root} ${EM_DASH} check the path, ` +
+      `  no skill surface was found under ${text(root)} ${EM_DASH} check the path, ` +
         'or that `agents/skills/` has not been renamed.',
     );
   }
@@ -518,7 +532,7 @@ function verifyReport(
   const exampleOutcome = gateOutcome(exampleResult, 'advisory', {
     noun: 'documented example(s)',
   });
-  deps.out(`examples: ${exampleOutcome.summaryLine}`);
+  deps.out(`examples: ${text(exampleOutcome.summaryLine)}`);
   // #707: the denominator, split. "29 unverifiable" reads as one fact and is
   // two — blocks nobody could run, and blocks the author declared as prose.
   // Only the first is a gap, and printing the total alone buries it.

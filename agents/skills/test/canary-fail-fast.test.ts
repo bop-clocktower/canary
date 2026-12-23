@@ -260,6 +260,17 @@ describe('categorizeFailure', () => {
     expect(categorizeFailure(msg)).toBe(cat);
   });
 
+  it('ignores stack frames: runWithTimeout is not a timeout (#1947)', () => {
+    const msg =
+      'AssertionError: expected 4 to be 5\n    at /repo/a.test.js:3:17\n    at runWithTimeout (file:///repo/node_modules/vitest/dist/run.js:1:1)';
+    expect(categorizeFailure(msg)).toBe('other');
+    expect(
+      categorizeFailure(
+        'Error: Test timed out in 5000ms.\n    at x (/a.js:1:1)',
+      ),
+    ).toBe('timeout');
+  });
+
   it('schema beats a status code (rule order)', () => {
     expect(categorizeFailure('ZodError at path "x"; server returned 404')).toBe(
       'schema',
@@ -305,7 +316,7 @@ const fail = (
 
 describe('buildDigest', () => {
   it('no failures exits zero with no annotations', () => {
-    const d = buildDigest([]);
+    const d = buildDigest([], { total: 1, executed: 1 });
     expect(d.exitCode).toBe(0);
     expect(d.annotations).toEqual([]);
     expect(d.text).toContain('0 failing');
@@ -474,8 +485,10 @@ describe('cli', () => {
   });
 
   it('results with no failures returns 0', () => {
+    const passing = { title: 't', status: 'expected', results: [] };
+    const data = { suites: [{ title: 'r', specs: [spec('s', [passing])] }] };
     const { out } = captureLog();
-    expect(main(['--results', writeResults(mkTmp(), { suites: [] })])).toBe(0);
+    expect(main(['--results', writeResults(mkTmp(), data)])).toBe(0);
     expect(out.join('\n')).toContain('0 failing');
   });
 
@@ -597,9 +610,11 @@ describe('packaging', () => {
     ).toEqual([]);
   });
 
-  it('empty suites object exits 0 via main (a pass, not a hard failure)', () => {
+  // Not a hard failure (1): an empty suites object parses, but it holds no
+  // test, so the digest abstains with 3 rather than passing (#1934).
+  it('empty suites object abstains via main (exit 3, not a hard failure)', () => {
     captureLog();
-    expect(main(['--results', writeResults(mkTmp(), { suites: {} })])).toBe(0);
+    expect(main(['--results', writeResults(mkTmp(), { suites: {} })])).toBe(3);
   });
 
   it('unknown flag exits 2 (argparse parity)', () => {

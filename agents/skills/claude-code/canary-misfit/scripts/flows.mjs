@@ -11,6 +11,8 @@
 
 import fs from 'node:fs';
 
+import { jsonErrorReason } from '../../../lib/hardening/errors.mjs';
+
 /** @typedef {{id: string, title: string, file: string|null, status: string,
  *             duration_ms: number, retries: number}} Flow */
 
@@ -45,7 +47,8 @@ function readReport(resultsPath) {
   try {
     data = JSON.parse(text);
   } catch (exc) {
-    throw new Error(`results file is not valid JSON: ${exc.message}`);
+    // Node 22's message quotes the bytes it failed on (#1965).
+    throw new Error(`results file is ${jsonErrorReason(exc)}`);
   }
   if (!isObject(data)) {
     throw new Error("results file's top-level value must be an object");

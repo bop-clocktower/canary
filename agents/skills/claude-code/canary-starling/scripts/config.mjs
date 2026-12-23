@@ -5,15 +5,36 @@
 // carried from a declared row: the feed is public, the config may not be.
 
 import fs from 'node:fs';
+import path from 'node:path';
 
 import { globToRegExp, isUnsupportedGlob } from '../../../lib/globs.mjs';
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
 
 /** @throws naming the file, on one that is unreadable or not JSON */
 export function readJson(file, what) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (exc) {
-    throw new Error(`cannot read ${what} ${file}: ${exc.message}`);
+    // Either message quotes file bytes or a path; keep a fixed reason (#1965).
+    const why =
+      exc instanceof SyntaxError
+        ? jsonErrorReason(exc)
+        : systemErrorReason(exc);
+    throw new Error(`cannot read ${what} ${file}: ${why}`);
+  }
+}
+
+/** Writes `doc` as JSON; returns why it could not, or null. */
+export function writeJson(out, doc) {
+  try {
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    fs.writeFileSync(out, JSON.stringify(doc, null, 2) + '\n', 'utf8');
+    return null;
+  } catch (exc) {
+    return `cannot write ${out}: ${systemErrorReason(exc)}`;
   }
 }
 

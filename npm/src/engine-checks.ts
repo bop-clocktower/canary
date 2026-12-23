@@ -18,7 +18,13 @@ import {
   type GitResult,
 } from './overlay-commands.js';
 import * as registry from './overlays-registry.js';
-import { detectSkillConflicts } from './overlay-conflicts.js';
+import {
+  conflictLabel,
+  detectSkillConflicts,
+  readOverlaySkillNames,
+} from './overlay-conflicts.js';
+import { checkMcpConfig, checkMcpIdentity } from './mcp-config.js';
+import { checkPersonaOverrides } from './persona-overrides.js';
 import {
   checkCoreOverrides,
   layeredSkillRoots,
@@ -463,71 +469,12 @@ export function checkProjectConfig(deps: EngineCheckDeps = {}): CheckResult {
   };
 }
 
-/** Assert a single `.mcp.json` parses and each server entry is well-formed. */
-function inspectMcpFile(file: string): { present: boolean; error?: string } {
-  let raw: string;
-  try {
-    raw = fs.readFileSync(file, 'utf8');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { present: false };
-    }
-    return { present: true, error: (e as Error).message };
-  }
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch (e) {
-    return { present: true, error: `does not parse: ${(e as Error).message}` };
-  }
-  const servers = (data as { mcpServers?: Record<string, unknown> }).mcpServers;
-  if (servers === undefined) {
-    return { present: true };
-  }
-  if (typeof servers !== 'object' || servers === null) {
-    return { present: true, error: 'mcpServers is not an object' };
-  }
-  for (const [key, entry] of Object.entries(servers)) {
-    const e = entry as { command?: unknown; url?: unknown };
-    if (typeof e.command !== 'string' && typeof e.url !== 'string') {
-      return {
-        present: true,
-        error: `server "${key}" has neither a command nor a url`,
-      };
-    }
-  }
-  return { present: true };
-}
-
-/** MCP config references resolvable — read project and home `.mcp.json` directly. */
-export function checkMcpConfig(deps: EngineCheckDeps = {}): CheckResult {
-  const cwd = deps.cwd ?? process.cwd();
-  const homeDir = deps.homeDir ?? os.homedir();
-  const files = [path.join(cwd, '.mcp.json'), path.join(homeDir, '.mcp.json')];
-  let anyPresent = false;
-  for (const file of files) {
-    const r = inspectMcpFile(file);
-    anyPresent = anyPresent || r.present;
-    if (r.error) {
-      return {
-        id: 'engine:mcp',
-        status: 'fail',
-        label: `MCP config ${file} is invalid`,
-        remedy: `Fix ${file}: ${r.error}`,
-      };
-    }
-  }
-  if (!anyPresent) {
-    return { id: 'engine:mcp', status: 'skip', label: 'no .mcp.json found' };
-  }
-  return { id: 'engine:mcp', status: 'pass', label: 'MCP config resolves' };
-}
-
 /**
  * Skill-name collisions across registered overlays are resolved by a declared
  * precedence (#333). A collision with no precedence winner is a `fail` — which
  * definition wins is otherwise accidental (directory-name order). No overlays
- * or no collisions → an informational/passing line, never a false alarm.
+ * or no skills read → `skip` with the denominator (#2047); skills but no
+ * collisions → `pass`. Never a false alarm, never a false green.
  */
 export function checkOverlayConflicts(deps: EngineCheckDeps = {}): CheckResult {
   const homeDir = deps.homeDir ?? os.homedir();
@@ -546,7 +493,7 @@ export function checkOverlayConflicts(deps: EngineCheckDeps = {}): CheckResult {
   const conflicts = detectSkillConflicts(reg);
   const unresolved = conflicts.filter((c) => !c.resolved);
   if (unresolved.length > 0) {
-    const names = unresolved.map((c) => c.skill).join(', ');
+    const names = unresolved.map(conflictLabel).join(', ');
     return {
       id: 'engine:overlay-conflicts',
       status: 'fail',
@@ -565,10 +512,28 @@ export function checkOverlayConflicts(deps: EngineCheckDeps = {}): CheckResult {
       label: `overlay skill conflicts: ${conflicts.length} resolved by precedence`,
     };
   }
+  // #2047: zero skill names compared is an abstention, not a pass. Same count
+  // and wording as `overlay list --conflicts` (#1938) so the surfaces agree.
+  const overlays = reg.overlays.length;
+  const skills = reg.overlays.reduce(
+    (n, o) => n + readOverlaySkillNames(o).length,
+    0,
+  );
+  if (skills === 0) {
+    const read =
+      overlays === 0
+        ? '0 overlay(s) registered'
+        : `0 skill(s) read across ${overlays} overlay(s)`;
+    return {
+      id: 'engine:overlay-conflicts',
+      status: 'skip',
+      label: `overlay skill conflicts: ${read}`,
+    };
+  }
   return {
     id: 'engine:overlay-conflicts',
     status: 'pass',
-    label: 'no overlay skill conflicts',
+    label: `no overlay skill conflicts: ${skills} skill(s) across ${overlays} overlay(s)`,
   };
 }
 
@@ -673,19 +638,21 @@ export function checkSkillRequirements(
 export async function runEngineChecks(
   deps: EngineCheckDeps = {},
 ): Promise<CheckResult[]> {
+  const dirs = {
+    homeDir: deps.homeDir ?? os.homedir(),
+    cwd: deps.cwd ?? process.cwd(),
+  };
   return [
     await checkVersion(deps),
     checkPluginVersion(deps),
     checkGit(deps),
     ...checkOverlays(deps),
     checkOverlayConflicts(deps),
-    checkCoreOverrides({
-      ...deps,
-      homeDir: deps.homeDir ?? os.homedir(),
-      cwd: deps.cwd ?? process.cwd(),
-    }),
+    checkCoreOverrides({ ...deps, ...dirs }),
+    checkPersonaOverrides(dirs),
     checkSkillRequirements(deps),
     checkProjectConfig(deps),
-    checkMcpConfig(deps),
+    checkMcpConfig(dirs),
+    checkMcpIdentity(dirs),
   ];
 }

@@ -8,7 +8,7 @@
 // or prints a threshold, a rate or a recommendation, at any count -- that is
 // the deferred half of #618, and a number here would be read as one.
 
-import { clean, md } from './escape.mjs';
+import { md, plain } from '../../../lib/hardening/text.mjs';
 
 /** Mirrors PRECISION_FLOOR in ts/src/guardian/adjudication.ts (parity-tested). */
 export const PRECISION_FLOOR = 30;
@@ -82,7 +82,7 @@ function withFloor(g) {
   const needs = Math.max(0, PRECISION_FLOOR - adjudicated);
   return {
     ...g,
-    gate: clean(g.gate),
+    gate: plain(g.gate),
     adjudicated,
     meetsFloor: needs === 0,
     needs,

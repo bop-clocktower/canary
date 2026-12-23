@@ -22,7 +22,7 @@ import {
 } from '../analysis/order/rank.js';
 import { ttffReport, type TtffReport } from '../analysis/order/ttff-report.js';
 import { readInventoryIndex } from '../briefing/inputs.js';
-import { CliExitError } from '../cli-common.js';
+import { block, CliExitError, jsonIndent2, text } from '../cli-common.js';
 import { makeStore } from '../history/store.js';
 import type { MainDeps } from '../main-deps.js';
 
@@ -50,7 +50,7 @@ function git(cwd: string, args: string[]): string | null {
 }
 
 function usage(deps: MainDeps, message: string): never {
-  deps.err(message);
+  deps.err(text(message));
   throw new CliExitError(2);
 }
 
@@ -108,8 +108,9 @@ function renderText(plan: OrderPlan): string {
     `history runs: ${plan.historyRuns} · ${diff} · ${plan.unranked.length} of ${plan.entries.length} unranked`,
   ];
   plan.entries.forEach((e, i) => {
-    const why = e.reasons.length > 0 ? `  <- ${e.reasons.join('; ')}` : '';
-    lines.push(`${i + 1}. ${e.test_file}${why}`);
+    const why =
+      e.reasons.length > 0 ? `  <- ${text(e.reasons.join('; '))}` : '';
+    lines.push(`${i + 1}. ${text(e.test_file)}${why}`);
   });
   return lines.join('\n');
 }
@@ -117,7 +118,7 @@ function renderText(plan: OrderPlan): string {
 function renderReport(r: TtffReport): string {
   const ms = (v: number | null): string => (v === null ? 'n/a' : `${v}ms`);
   return [
-    `did ordering help? suite ${r.suite} (advisory)`,
+    `did ordering help? suite ${text(r.suite)} (advisory)`,
     `runs recorded with a plan: ${r.ordered} · measurable (had a failure): ${r.measurable} · not measurable: ${r.notMeasurable}`,
     `window: first ${r.window} measurable run(s) · median TTFF ordered ${ms(r.medianOrderedMs)} vs baseline ${ms(r.medianBaselineMs)} (estimates)`,
     `verdict: ${r.verdict}`,
@@ -130,7 +131,7 @@ async function reportCmd(opts: OrderCliOptions, deps: MainDeps): Promise<void> {
   const runs = store.readAll ? await store.readAll() : [];
   const report = ttffReport(runs, opts.suite);
   deps.out(
-    opts.json === true ? JSON.stringify(report, null, 2) : renderReport(report),
+    opts.json === true ? jsonIndent2(report) : block(renderReport(report)),
   );
 }
 
@@ -170,7 +171,7 @@ async function orderCmd(
   }
   const json = JSON.stringify(plan, null, 2);
   if (opts.out !== undefined) writeFileSync(opts.out, `${json}\n`, 'utf-8');
-  deps.out(opts.json === true ? json : renderText(plan));
+  deps.out(opts.json === true ? jsonIndent2(plan) : block(renderText(plan)));
 }
 
 export function buildOrderCommand(deps: MainDeps): Command {

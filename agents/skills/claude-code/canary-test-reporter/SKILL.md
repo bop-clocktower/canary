@@ -42,8 +42,19 @@ canary skills run canary-test-reporter -- \
 canary skills run canary-test-reporter -- --help
 ```
 
-**Exit code:** `1` when any test failed; `0` otherwise. Flaky tests and skipped
-tests never affect the exit code.
+**Exit codes:**
+
+| Code | Meaning                                                                       |
+| ---- | ----------------------------------------------------------------------------- |
+| `0`  | At least one test executed and none failed                                    |
+| `1`  | A test failed, or the results file is missing or unreadable                   |
+| `2`  | Usage error: `--results` missing, or an unknown flag                          |
+| `3`  | Abstained: no test executed — zero tests listed, or every one skipped (#1934) |
+
+Flaky tests never affect the exit code, and neither do skipped tests while at
+least one test executed. An abstention still writes every report it was asked
+for, then prints `ABSTAINED: 0 of N tests executed` to stderr: a run that
+checked nothing is not a pass.
 
 **Voice footer (#340).** When a run has failures or flakes, the Markdown ends
 with one voiced line in Black Canary's voice, under an attribution line:
@@ -72,7 +83,7 @@ ADR 0031).
 
 ## Failed (2)
 
-### suite > spec > test title
+### suite \> spec \> test title
 `tests/auth.spec.ts:42`
 
 ```
@@ -82,7 +93,7 @@ Received: 200
 
 ## Flaky (1)
 
-- `tests/search.spec.ts:17` — search > autocomplete > debounce
+- `tests/search.spec.ts:17` — search \> autocomplete \> debounce
 
 ## Summary
 
@@ -124,6 +135,13 @@ Received: 200
 
 The `version` field pins the contract for downstream tooling. `results` includes
 **all** tests so external tools can compute their own views.
+
+Test titles, files and error text are the suite's, so a pull request's (ADR
+0051, issue 1965). A title becomes its heading through the shared `md`, so it
+cannot add a heading, link or mention; a location sits in a code span; and the
+error sits in a fence one backtick longer than any run inside it. Markdown
+punctuation in a title is escaped, so `a > b` reads `a \> b` raw and renders
+unchanged.
 
 ## CI wiring (GitHub Actions)
 

@@ -7,7 +7,8 @@
 //                                   retries); print recommendations (read-only).
 //   --results <playwright.json>     print a loud, categorized failure digest to
 //                                   the CI log + ::error annotations; exit non-
-//                                   zero on any failure so the step fails.
+//                                   zero on any failure so the step fails;
+//                                   exit 3 (abstained) when no test executed.
 //
 // At least one of --config / --results is required. Self-contained -- no
 // external skill dependency.
@@ -21,10 +22,11 @@ import {
   formatUsageError,
   EXIT_USAGE,
 } from '../../../lib/parse-args.mjs';
-import { parseFailures } from './parse.mjs';
+import { parseRun } from './parse.mjs';
 import { buildDigest } from './digest.mjs';
 import { checkConfig } from './fastfail_check.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { systemErrorReason } from '../../../lib/hardening/errors.mjs';
 
 const PREFIX = 'canary-fail-fast:';
 const DASH = '\u2014'; // em dash (see digest.mjs)
@@ -78,7 +80,7 @@ function auditConfig(configPath) {
   try {
     text = fs.readFileSync(configPath, 'utf8');
   } catch (exc) {
-    console.error(`${PREFIX} cannot read config: ${exc.message}`);
+    console.error(`${PREFIX} cannot read config: ${systemErrorReason(exc)}`);
     return 1;
   }
   const recs = checkConfig(text);
@@ -91,20 +93,23 @@ function auditConfig(configPath) {
   return 0;
 }
 
-/** Failure digest: print it and return its exit code (1 on unreadable input). */
+/**
+ * Failure digest: print it and return its exit code -- 1 on a failure or
+ * unreadable input, 3 when no test executed (#1934), else 0.
+ */
 function digestFailures(resultsPath) {
   if (!fs.existsSync(resultsPath)) {
     console.error(`${PREFIX} results file not found: ${resultsPath}`);
     return 1;
   }
-  let failures;
+  let run;
   try {
-    failures = parseFailures(resultsPath);
+    run = parseRun(resultsPath);
   } catch (exc) {
     console.error(`${PREFIX} ${exc.message}`);
     return 1;
   }
-  const d = buildDigest(failures);
+  const d = buildDigest(run.failures, run);
   console.log(d.text);
   for (const ann of d.annotations) console.log(ann);
   return d.exitCode;

@@ -1,0 +1,403 @@
+{
+  "$comment": "The ADR 0051 hostile-input conformance corpus (#1906). One row per character class from the output-sink audit (docs/changes/audit-output-sinks/report.md): 18 terminal classes and 6 Markdown classes, plus 6 nF ESC-sequence terminal rows (#2005) and 6 unterminated-OSC and trailing-ESC terminal rows (#2011). `expect` is the exact output of the shared skill module (agents/skills/lib/hardening/) per function. `forbid` is the property every implementation must meet, whatever its output style: agents/skills/test/hardening-corpus.test.ts runs it against the shared module, and ts/test/hardening-corpus.test.ts runs it against the ts/src helpers. `terminalForbid` applies to every row: no C0, DEL, C1, format character, U+180E or line/paragraph separator survives raw.",
+  "terminalForbid": "[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\u180e]",
+  "rows": [
+    {
+      "id": "esc-csi",
+      "group": "terminal",
+      "class": "CSI sequence, ESC [ ... final",
+      "input": "a \u001b[31mred\u001b[0m b",
+      "expect": {
+        "plain": "a red b",
+        "md": "a red b",
+        "visible": "\"a \\x1b[31mred\\x1b[0m b\""
+      }
+    },
+    {
+      "id": "osc8",
+      "group": "terminal",
+      "class": "OSC 8 hyperlink, BEL- and ST-terminated",
+      "input": "a \u001b]8;;https://evil.test\u0007link\u001b]8;;\u001b\\ b",
+      "expect": {
+        "plain": "a link b",
+        "md": "a link b",
+        "visible": "\"a \\x1b]8;;https://evil.test\\x07link\\x1b]8;;\\x1b\\\\ b\""
+      }
+    },
+    {
+      "id": "esc2",
+      "group": "terminal",
+      "class": "two-byte ESC sequence (ESC c reset, ESC 7 save)",
+      "input": "a \u001bc b \u001b7x",
+      "expect": {
+        "plain": "a b x",
+        "md": "a b x",
+        "visible": "\"a \\x1bc b \\x1b7x\""
+      }
+    },
+    {
+      "id": "esc-nf-charset",
+      "group": "terminal",
+      "class": "nF ESC sequence, intermediate then final (ESC ( B designates G0)",
+      "input": "a\u001b(Bb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b(Bb\""
+      }
+    },
+    {
+      "id": "esc-nf-decaln",
+      "group": "terminal",
+      "class": "nF ESC sequence, ESC # 8 (DEC screen alignment test)",
+      "input": "a\u001b#8b",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b#8b\""
+      }
+    },
+    {
+      "id": "esc-nf-space",
+      "group": "terminal",
+      "class": "nF ESC sequence, ESC SP F (7-bit C1 controls)",
+      "input": "a\u001b Fb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b Fb\""
+      }
+    },
+    {
+      "id": "esc-nf-percent",
+      "group": "terminal",
+      "class": "nF ESC sequence, ESC % G (select UTF-8)",
+      "input": "a\u001b%Gb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\x1b%Gb\""
+      }
+    },
+    {
+      "id": "esc-nf-chained",
+      "group": "terminal",
+      "class": "chained nF ESC sequences inside text (ESC ( 0 ESC ) B)",
+      "input": "a \u001b(0\u001b)B b",
+      "expect": {
+        "plain": "a b",
+        "md": "a b",
+        "visible": "\"a \\x1b(0\\x1b)B b\""
+      }
+    },
+    {
+      "id": "esc-nf-survivor",
+      "group": "terminal",
+      "class": "nF ESC sequence ends at its final byte: a later intermediate-range character survives",
+      "input": "a\u001b(B(b)",
+      "expect": {
+        "plain": "a(b)",
+        "md": "a\\(b\\)",
+        "visible": "\"a\\x1b(B(b)\""
+      }
+    },
+    {
+      "id": "osc-open-end",
+      "group": "terminal",
+      "class": "unterminated OSC 8 (no BEL or ST) at end of text is stripped whole (#2011)",
+      "input": "a \u001b]8;;https://e.test",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b]8;;https://e.test\""
+      }
+    },
+    {
+      "id": "osc-open-text",
+      "group": "terminal",
+      "class": "unterminated OSC 8 runs to the line end, so later text on its line goes with it (#2011)",
+      "input": "a \u001b]8;;https://e.test link b",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b]8;;https://e.test link b\""
+      }
+    },
+    {
+      "id": "osc-open-lf",
+      "group": "terminal",
+      "class": "unterminated OSC stops at a line feed: the next line survives (#2011)",
+      "input": "a \u001b]8;;https://e.test\nb c",
+      "expect": {
+        "plain": "a b c",
+        "md": "a b c",
+        "visible": "\"a \\x1b]8;;https://e.test\\x0ab c\""
+      }
+    },
+    {
+      "id": "osc-open-cr",
+      "group": "terminal",
+      "class": "unterminated OSC stops at a lone carriage return: the next line survives (#2011)",
+      "input": "a \u001b]8;;https://e.test\rb c",
+      "expect": {
+        "plain": "a b c",
+        "md": "a b c",
+        "visible": "\"a \\x1b]8;;https://e.test\\x0db c\""
+      }
+    },
+    {
+      "id": "esc-lone-end",
+      "group": "terminal",
+      "class": "a lone ESC at end of text (#2011)",
+      "input": "a \u001b",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b\""
+      }
+    },
+    {
+      "id": "esc-nf-open-end",
+      "group": "terminal",
+      "class": "ESC plus an nF intermediate with no final byte, at end of text, is stripped whole (#2011)",
+      "input": "a \u001b(",
+      "expect": {
+        "plain": "a",
+        "md": "a",
+        "visible": "\"a \\x1b(\""
+      }
+    },
+    {
+      "id": "c0",
+      "group": "terminal",
+      "class": "C0 controls: NUL, BS, BEL, TAB",
+      "input": "a\u0000b\bc\u0007d\te",
+      "expect": {
+        "plain": "a b c d e",
+        "md": "a b c d e",
+        "visible": "\"a\\x00b\\x08c\\x07d\\x09e\""
+      }
+    },
+    {
+      "id": "lf",
+      "group": "terminal",
+      "class": "line feed and carriage return",
+      "input": "a\nb\r\nc",
+      "expect": {
+        "plain": "a b c",
+        "md": "a b c",
+        "visible": "\"a\\x0ab\\x0d\\x0ac\""
+      }
+    },
+    {
+      "id": "del",
+      "group": "terminal",
+      "class": "DEL U+007F",
+      "input": "a\u007fb",
+      "expect": {
+        "plain": "a b",
+        "md": "a b",
+        "visible": "\"a\\x7fb\""
+      }
+    },
+    {
+      "id": "c1",
+      "group": "terminal",
+      "class": "C1 controls: CSI U+009B, NEL U+0085, DCS U+0090",
+      "input": "a \u009b31mb\u0085c\u0090d",
+      "expect": {
+        "plain": "a b c d",
+        "md": "a b c d",
+        "visible": "\"a \\x9b31mb\\x85c\\x90d\""
+      }
+    },
+    {
+      "id": "lsps",
+      "group": "terminal",
+      "class": "line and paragraph separators U+2028, U+2029",
+      "input": "a\u2028b\u2029c",
+      "expect": {
+        "plain": "a b c",
+        "md": "a b c",
+        "visible": "\"a\\u{2028}b\\u{2029}c\""
+      }
+    },
+    {
+      "id": "bidi-ovr",
+      "group": "terminal",
+      "class": "bidi embeddings and overrides U+202A-E",
+      "input": "a\u202eb\u202dc\u202ad",
+      "expect": {
+        "plain": "abcd",
+        "md": "abcd",
+        "visible": "\"a\\u{202e}b\\u{202d}c\\u{202a}d\""
+      }
+    },
+    {
+      "id": "bidi-iso",
+      "group": "terminal",
+      "class": "bidi isolates U+2066-9",
+      "input": "a\u2066b\u2067c\u2068d\u2069e",
+      "expect": {
+        "plain": "abcde",
+        "md": "abcde",
+        "visible": "\"a\\u{2066}b\\u{2067}c\\u{2068}d\\u{2069}e\""
+      }
+    },
+    {
+      "id": "lrm",
+      "group": "terminal",
+      "class": "LRM U+200E and RLM U+200F",
+      "input": "a\u200eb\u200fc",
+      "expect": {
+        "plain": "abc",
+        "md": "abc",
+        "visible": "\"a\\u{200e}b\\u{200f}c\""
+      }
+    },
+    {
+      "id": "alm",
+      "group": "terminal",
+      "class": "ARABIC LETTER MARK U+061C",
+      "input": "a\u061cb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\u{61c}b\""
+      }
+    },
+    {
+      "id": "zw",
+      "group": "terminal",
+      "class": "zero-width space, non-joiner, joiner U+200B-D",
+      "input": "a\u200bb\u200cc\u200dd",
+      "expect": {
+        "plain": "abcd",
+        "md": "abcd",
+        "visible": "\"a\\u{200b}b\\u{200c}c\\u{200d}d\""
+      }
+    },
+    {
+      "id": "wj",
+      "group": "terminal",
+      "class": "word joiner and invisible operators U+2060-4",
+      "input": "a\u2060b\u2061c\u2062d\u2063e\u2064f",
+      "expect": {
+        "plain": "abcdef",
+        "md": "abcdef",
+        "visible": "\"a\\u{2060}b\\u{2061}c\\u{2062}d\\u{2063}e\\u{2064}f\""
+      }
+    },
+    {
+      "id": "bom",
+      "group": "terminal",
+      "class": "byte-order mark / ZWNBSP U+FEFF",
+      "input": "\ufeffa\ufeffb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"\\u{feff}a\\u{feff}b\""
+      }
+    },
+    {
+      "id": "shy",
+      "group": "terminal",
+      "class": "soft hyphen U+00AD",
+      "input": "a\u00adb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\xadb\""
+      }
+    },
+    {
+      "id": "mvs",
+      "group": "terminal",
+      "class": "MONGOLIAN VOWEL SEPARATOR U+180E (Cf or Zs by Unicode version)",
+      "input": "a\u180eb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\u{180e}b\""
+      }
+    },
+    {
+      "id": "tags",
+      "group": "terminal",
+      "class": "Unicode tag characters U+E0000-7F (ASCII smuggling)",
+      "input": "a\udb40\udc41\udb40\udc7fb",
+      "expect": {
+        "plain": "ab",
+        "md": "ab",
+        "visible": "\"a\\u{e0041}\\u{e007f}b\""
+      }
+    },
+    {
+      "id": "html",
+      "group": "markdown",
+      "class": "raw HTML",
+      "input": "<img src=x onerror=alert(1)>",
+      "expect": {
+        "plain": "<img src=x onerror=alert(1)>",
+        "md": "\\<img src=x onerror=alert\\(1\\)\\>"
+      },
+      "forbid": "(?<!\\\\)<"
+    },
+    {
+      "id": "link",
+      "group": "markdown",
+      "class": "inline link",
+      "input": "[click](https://evil.test)",
+      "expect": {
+        "plain": "[click](https://evil.test)",
+        "md": "\\[click\\]\\(https\\[:\\]//evil.test\\)"
+      },
+      "forbid": "(?<!\\\\)\\]\\("
+    },
+    {
+      "id": "autolink",
+      "group": "markdown",
+      "class": "GFM scheme autolink",
+      "input": "see https://evil.test/x",
+      "expect": {
+        "plain": "see https://evil.test/x",
+        "md": "see https\\[:\\]//evil.test/x"
+      },
+      "forbid": "[a-z]://"
+    },
+    {
+      "id": "www",
+      "group": "markdown",
+      "class": "GFM www. autolink",
+      "input": "go www.evil.test or WWW.evil.test",
+      "expect": {
+        "plain": "go www.evil.test or WWW.evil.test",
+        "md": "go www\\[.\\]evil.test or WWW\\[.\\]evil.test"
+      },
+      "forbid": "(?<![\\w.])www\\.",
+      "forbidFlags": "i"
+    },
+    {
+      "id": "mention",
+      "group": "markdown",
+      "class": "@user mention and bare email",
+      "input": "ping @octocat or a@b.test",
+      "expect": {
+        "plain": "ping @octocat or a@b.test",
+        "md": "ping \\[@\\]octocat or a\\[@\\]b.test"
+      },
+      "forbid": "@\\w"
+    },
+    {
+      "id": "issueref",
+      "group": "markdown",
+      "class": "#N issue reference",
+      "input": "closes #12",
+      "expect": {
+        "plain": "closes #12",
+        "md": "closes \\#12"
+      },
+      "forbid": "(?<![\\\\&\\w])#\\d"
+    }
+  ]
+}

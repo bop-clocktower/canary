@@ -14,7 +14,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError, jsonIndent2 } from '../cli-common.js';
+import { block, CliExitError, jsonIndent2, text } from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import {
   anchorIndex,
@@ -94,9 +94,7 @@ function readExplicitReport(
   // git's top level is a realpath, so anchoring through a symlink would miss.
   if (index !== null) return { path: realpathSync(path), index };
   deps.err(
-    found
-      ? `--coverage ${path} could not be parsed.`
-      : `--coverage ${path} does not exist.`,
+    `--coverage ${text(path)} ${found ? 'could not be parsed' : 'does not exist'}.`,
   );
   throw new CliExitError(2);
 }
@@ -176,7 +174,7 @@ function loadCoverage(
 }
 
 function abstain(deps: MainDeps, why: string): never {
-  deps.out(`Abstained: ${why}; no critical-areas file written.`);
+  deps.out(`Abstained: ${text(why)}; no critical-areas file written.`);
   throw new CliExitError(EXIT_ABSTAINED);
 }
 
@@ -205,9 +203,10 @@ function signalsFor(
 }
 
 const reportDropped = (deps: MainDeps, why: string, paths: string[]): void => {
-  if (paths.length > 0) {
-    deps.out(`Dropped symbols for ${why}: ${paths.map(showPath).join(', ')}.`);
-  }
+  if (paths.length === 0) return;
+  deps.out(
+    `Dropped symbols for ${text(why)}: ${block(paths.map(showPath).join(', '))}.`,
+  );
 };
 
 /** An explicit --out was chosen, and stands; the default may be refused. */
@@ -221,7 +220,7 @@ function resolveOut(
   if (out !== null) return out;
   // The link's target is the tree's text, so it stays out of the message.
   deps.err(
-    `Refused to write: .canary does not resolve inside ${top}. Use --out to choose a path.`,
+    `Refused to write: .canary does not resolve inside ${text(top)}. Use --out to choose a path.`,
   );
   throw new CliExitError(1);
 }
@@ -260,13 +259,14 @@ function runCriticalAreas(opts: CriticalAreasOpts, deps: MainDeps): void {
   }
   const failed = writeAtomically(out, jsonIndent2(doc) + '\n');
   if (failed !== null) {
-    deps.err(`Could not write ${out}: ${failed}.`);
+    deps.err(`Could not write ${text(out)}: ${text(failed)}.`);
     throw new CliExitError(1);
   }
   deps.out(
-    `Wrote ${out}: ${doc.areas.length} area(s) from ${doc.files_analyzed} file(s).`,
+    `Wrote ${text(out)}: ${doc.areas.length} area(s) from ${doc.files_analyzed} file(s).`,
   );
-  if (source.reason !== undefined) deps.out(`Importers: ${source.reason}.`);
+  if (source.reason !== undefined)
+    deps.out(`Importers: ${text(source.reason)}.`);
   reportDropped(deps, 'paths that are not a tracked file in HEAD', dropped);
   reportDropped(
     deps,

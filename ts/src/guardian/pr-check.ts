@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
 import { readJsonWithWarning } from '../core/config-validation.js';
+import { plain, visible } from '../core/hardening/index.js';
 import { SkipEntry } from '../core/gate-result.js';
 import { isAssertionFreeTest } from '../core/quality-scorer.js';
 import {
@@ -50,7 +51,9 @@ import {
   isTypeOnlyModule,
 } from './coverage.js';
 import { Severity, severitySortKey } from './impact-mapper.js';
+import { mdCode, mdProse } from './mutation-text.js';
 import { workflowCommandData } from './pr-comment.js';
+import { configWarning } from './safe-text.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
 
 const HUNK_RE = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -466,16 +469,13 @@ export function filterSkipped(
 export const UNVERIFIED_CODE_MARKER = 'guardian: abstained on unverified code';
 
 /**
- * Render control characters visibly (`\n` -> `\x0a`). These paths come from
- * the PR diff and git allows CR/LF in a file name, so an unescaped one could
- * start its own `::error::` workflow command or break the summary markdown.
- * The one escaper for every guardian line that can carry a diff path (#1756).
+ * Every control, format or separator character shown visibly (`\n` -> `\x0a`):
+ * the shared `visible`, unquoted (#1956). A diff path may hold CR/LF, which
+ * could start an `::error::` command, or bidi, which reorders the line. The
+ * one escaper for every guardian line that can carry a diff path (#1756).
  */
 export function escapeControls(text: string): string {
-  return text.replace(
-    /[\u0000-\u001f\u007f]/g,
-    (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`,
-  );
+  return visible(text, { quote: false });
 }
 
 /**
@@ -493,15 +493,15 @@ export function unverifiedCodePaths(skipped: readonly SkipEntry[]): string[] {
 export function unverifiedCodeAnnouncement(paths: readonly string[]): {
   line: string;
   notice: string;
+  summary: string;
 } {
-  const line = escapeControls(
-    `${UNVERIFIED_CODE_MARKER}: ${paths.length} changed code file(s) ` +
-      `no coverage rung can check: ${paths.join(', ')}`,
-  );
+  const head = `${UNVERIFIED_CODE_MARKER}: ${paths.length} changed code file(s) no coverage rung can check: `;
+  const line = escapeControls(head + paths.join(', '));
   const notice =
     '::notice title=Guardian abstained on unverified code::' +
     workflowCommandData(line);
-  return { line, notice };
+  // #1956: the step summary is Markdown, so each path is a code span.
+  return { line, notice, summary: head + paths.map(mdCode).join(', ') };
 }
 
 /**
@@ -1354,7 +1354,7 @@ function unverifiedHeadline(
   if (unverified.length === 0 || state?.unitsTotal !== 0) return null;
   return (
     `${WARNING} not verified: ${unverified.length} changed code file(s) ` +
-    `no coverage rung can check (${unverified.join(', ')})`
+    `no coverage rung can check (${unverified.map(mdCode).join(', ')})`
   );
 }
 
@@ -1483,22 +1483,25 @@ export function renderFindings(
       .replace(/\(/g, '%28')
       .replace(/\)/g, '%29');
   const fileLabel = (f: GuardianFinding): string => {
-    const shown = `\`${f.path}\``;
+    const shown = mdCode(f.path);
     const linked = blobBase
       ? `[${shown}](${blobBase}/${urlPath(f.path)}${linkAnchor(f)})`
       : shown;
-    return f.unit && f.unit !== f.path ? `${linked} → \`${f.unit}\`` : linked;
+    return f.unit && f.unit !== f.path
+      ? `${linked} → ${mdCode(f.unit)}`
+      : linked;
   };
 
   // Evidence, then the suggested action on its own line. The specific uncovered
   // lines live in the suggestion rather than in a second parenthetical, so the
   // list is stated exactly once. A finding with no suggestion (a hand-built or
-  // pre-existing record) renders evidence alone — never a dangling arrow.
+  // pre-existing record) renders evidence alone — never a dangling arrow. Both
+  // can quote PR text, so they go through mdProse, which escapes `|` (#1956).
   const whatCell = (f: GuardianFinding): string => {
     const action = f.suggestion
-      ? `<br><sub>${ARROW} ${cell(f.suggestion)}</sub>`
+      ? `<br><sub>${ARROW} ${mdProse(f.suggestion)}</sub>`
       : '';
-    return `${cell(f.evidence)}${action}`;
+    return `${mdProse(f.evidence)}${action}`;
   };
   const CONFIDENCE_NOTE =
     'Confidence — **coverage-verified**: measured from a real coverage run · ' +
@@ -1560,7 +1563,7 @@ export function renderFindings(
         const n = coverageState.unitsExempt;
         lines.push(
           '',
-          `_${files(n)} skipped as coverage-exempt (${(coverageState.exemptGlobs ?? []).join(', ')}); judged at graph/heuristic tier only._`,
+          `_${files(n)} skipped as coverage-exempt (${(coverageState.exemptGlobs ?? []).map(mdCode).join(', ')}); judged at graph/heuristic tier only._`,
         );
       }
       lines.push(
@@ -1796,7 +1799,7 @@ const VALID_GATES = new Set(['soft', 'hard']);
 
 /** Rough analog of Python's `repr()` for a diagnostic value. */
 function quoteValue(value: unknown): string {
-  if (typeof value === 'string') return `'${value}'`;
+  if (typeof value === 'string') return `'${plain(value)}'`;
   if (value === true) return 'True';
   if (value === false) return 'False';
   if (value === null || value === undefined) return 'None';
@@ -1965,7 +1968,7 @@ export function loadGuardianConfig(
 ): [GuardianConfig, string | null] {
   const [data, warning] = readJsonWithWarning(configPath);
   if (warning !== null || !isRecord(data)) {
-    return [new GuardianConfig(), warning];
+    return [new GuardianConfig(), warning && configWarning(warning)];
   }
 
   const canary = getOrDefault(data, 'canary', {});
@@ -2056,7 +2059,8 @@ export function loadGuardianConfig(
     config.coverage_exempt = parseCoverageExempt(coverageExempt, warnings);
   }
 
-  return [config, warnings.length > 0 ? warnings.join('; ') : null];
+  const joined = warnings.join('; ');
+  return [config, joined ? configWarning(joined) : null];
 }
 
 /**

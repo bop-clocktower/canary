@@ -83,6 +83,7 @@ import {
   classifyArchReport,
   loadArchReport,
 } from './arch-verdict.mjs';
+import { annotation, fence, logLine } from './lib/workflow-command.mjs';
 import {
   classifyTraceabilityReport,
   loadTraceabilityReport,
@@ -96,8 +97,10 @@ const WARN_DETAIL_CAP = 10;
 const STATUS_ORDER = { fail: 0, warn: 1, skip: 2, pass: 3 };
 
 function abstain(message) {
-  console.log(`::error title=Harness summary unavailable::${message}`);
-  console.error(`ABSTAINED: ${message}`);
+  console.log(
+    annotation('error', { title: 'Harness summary unavailable' }, message),
+  );
+  console.error(`ABSTAINED: ${logLine(message)}`);
   process.exit(3);
 }
 
@@ -138,15 +141,17 @@ function issuesBySeverity(check) {
   };
 }
 
-function locate(issue) {
-  if (!issue.file) return '';
-  return issue.line ? ` (${issue.file}:${issue.line})` : ` (${issue.file})`;
+/** An issue's message and location, both repository text, flattened (#1958). */
+function issueText(issue) {
+  if (!issue.file) return logLine(issue.message);
+  const at = issue.line ? `${issue.file}:${issue.line}` : issue.file;
+  return `${logLine(issue.message)} (${logLine(at)})`;
 }
 
 /** One fixed-width line per check — the part #584's log never got to. */
 function checkLine(check) {
-  const status = String(check.status).padEnd(5);
-  const name = String(check.name).padEnd(14);
+  const status = logLine(check.status).padEnd(5);
+  const name = logLine(check.name).padEnd(14);
   const count = `${issuesBySeverity(check).total} issue(s)`.padEnd(12);
   return `  ${status} ${name} ${count} ${check.durationMs ?? '?'}ms`;
 }
@@ -171,13 +176,13 @@ function headline(report) {
 function detailFor(check) {
   const { errors, rest, total } = issuesBySeverity(check);
   if (total === 0) return [];
-  const lines = [`${check.name} — ${total} issue(s):`];
+  const lines = [`${logLine(check.name)} — ${total} issue(s):`];
   // Errors are never capped: an unshown error is the #588 defect exactly.
   for (const issue of errors) {
-    lines.push(`  error  ${issue.message}${locate(issue)}`);
+    lines.push(`  error  ${issueText(issue)}`);
   }
   for (const issue of rest.slice(0, WARN_DETAIL_CAP)) {
-    lines.push(`  ${issue.severity}  ${issue.message}${locate(issue)}`);
+    lines.push(`  ${logLine(issue.severity)}  ${issueText(issue)}`);
   }
   const hidden = rest.length - WARN_DETAIL_CAP;
   if (hidden > 0) {
@@ -190,9 +195,8 @@ function annotations(report) {
   const lines = [];
   for (const check of report.checks) {
     for (const issue of issuesBySeverity(check).errors) {
-      lines.push(
-        `::error title=harness ${check.name}::${issue.message}${locate(issue)}`,
-      );
+      const title = `harness ${check.name}`;
+      lines.push(annotation('error', { title }, issueText(issue)));
     }
   }
   return lines;
@@ -220,7 +224,7 @@ function archSection(report, archPath) {
     // local and test invocations that omit `--arch` keep their exit 0.
     return {
       lines: [message],
-      annotations: [`::error title=harness arch::${message}`],
+      annotations: [annotation('error', { title: 'harness arch' }, message)],
       exitCode: 0,
     };
   }
@@ -233,7 +237,7 @@ function archSection(report, archPath) {
     const message = `arch — CANNOT DISAMBIGUATE: ${verdict.reason}. Run \`harness check-arch --json\` and read \`newViolations\`.`;
     return {
       lines: [message],
-      annotations: [`::error title=harness arch::${message}`],
+      annotations: [annotation('error', { title: 'harness arch' }, message)],
       exitCode: 3,
     };
   }
@@ -265,7 +269,7 @@ function missingArchSection(report, archPath) {
     'A skipped or unrun arch check is an abstention, not a pass.';
   const missing = {
     lines: [message],
-    annotations: [`::error title=harness arch::${message}`],
+    annotations: [annotation('error', { title: 'harness arch' }, message)],
   };
   const loaded = loadArchReport(archPath);
   const verdict = loaded.ok ? classifyArchReport(loaded.report) : undefined;
@@ -305,7 +309,9 @@ function traceabilitySection(report, tracePath) {
       'Re-run with `--traceability <report>` after `harness graph scan`.';
     return {
       lines: [message],
-      annotations: [`::error title=harness traceability::${message}`],
+      annotations: [
+        annotation('error', { title: 'harness traceability' }, message),
+      ],
       abstained: true,
     };
   }
@@ -349,13 +355,13 @@ function render(report) {
 function writeStepSummary(lines) {
   const path = process.env.GITHUB_STEP_SUMMARY;
   if (!path) return;
-  const body = ['## Harness checks', '', '```text', ...lines, '```', ''];
+  const body = ['## Harness checks', '', ...fence(lines, 'text'), ''];
   try {
     appendFileSync(path, `${body.join('\n')}\n`, 'utf-8');
   } catch (error) {
-    console.log(
-      `::warning title=Step summary unavailable::${error.message} (stdout summary is unaffected)`,
-    );
+    const title = 'Step summary unavailable';
+    const why = `${error.message} (stdout summary is unaffected)`;
+    console.log(annotation('warning', { title }, why));
   }
 }
 

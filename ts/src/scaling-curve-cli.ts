@@ -3,7 +3,8 @@
  *
  * Advisory: a verdict exits 0 whatever the exponent, because this is a planning
  * signal, not a gate. An abstention exits 3 (ADR 0009) -- "not enough data to
- * say" must never look like "linear".
+ * say" must never look like "linear". A points file it cannot read or parse
+ * exits 2 (usage), never 1 (#1944).
  */
 
 import { spawnSync } from 'node:child_process';
@@ -14,17 +15,21 @@ import { join } from 'node:path';
 import { Command, InvalidArgumentError } from 'commander';
 import pc from 'picocolors';
 
-import { CliExitError, jsonIndent2 } from './cli-common.js';
+import { CliExitError, jsonIndent2, text } from './cli-common.js';
 import { EXIT_ABSTAINED } from './core/gate-result.js';
+import { jsonErrorReason, systemErrorReason } from './core/hardening/index.js';
 import { fitScaling, parsePoints, type Point } from './core/scaling-curve.js';
 import { WARN, type MainDeps } from './main-deps.js';
 
-const MEANING: Record<string, string> = {
+const EXIT_USAGE = 2;
+
+// `as const`: each meaning is a literal, provably free of control characters.
+const MEANING = {
   LINEAR_OR_BETTER: 'cost grows no faster than input',
   SUPERLINEAR: 'cost grows faster than input (n log n territory)',
   STRONGLY_SUPERLINEAR:
     'cost grows much faster than input (quadratic territory) -- will buckle at peak',
-};
+} as const;
 
 function positive(raw: string): number {
   const n = Number(raw);
@@ -119,7 +124,7 @@ export function buildScalingCurveCommand(
     )
     .option('--json', 'Output the verdict and its points as JSON.')
     .action((file: string | undefined, opts: ScalingOpts) => {
-      const { metric, points, missing } = collect(file, opts, runner);
+      const { metric, points, missing } = collect(file, opts, runner, deps);
       let r = fitScaling(
         points,
         opts.target === undefined ? {} : { target: opts.target },
@@ -145,10 +150,10 @@ export function buildScalingCurveCommand(
         deps.out(jsonIndent2({ metric: metric ?? null, ...r }));
       } else {
         const label = metric ?? 'value';
-        deps.out(pc.bold(`Scaling curve: ${label} vs size`));
+        deps.out(pc.bold(`Scaling curve: ${text(label)} vs size`));
         for (const p of r.points) {
           deps.out(
-            `  ${String(p.size).padStart(10)}  ${Number(p.value.toPrecision(4))}  ${pc.dim(`(${p.samples} sample(s))`)}`,
+            `  ${text(p.size).padStart(10)}  ${Number(p.value.toPrecision(4))}  ${pc.dim(`(${p.samples} sample(s))`)}`,
           );
         }
         if (r.verdict === 'INSUFFICIENT_DATA') {
@@ -157,12 +162,13 @@ export function buildScalingCurveCommand(
               pc.yellow(`${WARN} INSUFFICIENT_DATA -- this is not a pass.`),
             ),
           );
-          for (const reason of r.reasons) deps.out(`  - ${reason}`);
+          for (const reason of r.reasons) deps.out(`  - ${text(reason)}`);
         } else {
-          const color = r.verdict === 'LINEAR_OR_BETTER' ? pc.green : pc.yellow;
+          const linear = r.verdict === 'LINEAR_OR_BETTER';
           deps.out(
-            `${color(pc.bold(r.verdict))}: exponent ${r.exponent.toFixed(2)} ` +
-              `(R² ${r.r2.toFixed(3)}) -- ${MEANING[r.verdict]}`,
+            `${linear ? pc.green(pc.bold(r.verdict)) : pc.yellow(pc.bold(r.verdict))}: ` +
+              `exponent ${text(r.exponent.toFixed(2))} ` +
+              `(R² ${text(r.r2.toFixed(3))}) -- ${MEANING[r.verdict]}`,
           );
           deps.out(
             r.knee === null
@@ -172,7 +178,7 @@ export function buildScalingCurveCommand(
           if (r.extrapolation) {
             const e = r.extrapolation;
             deps.out(
-              `  extrapolated ${label} at ${e.size}: ${e.value.toFixed(1)} ` +
+              `  extrapolated ${text(label)} at ${e.size}: ${text(e.value.toFixed(1))} ` +
                 pc.dim(
                   `(${e.multipleOfLargest}x the largest measured size -- an extrapolation, not a measurement)`,
                 ),
@@ -193,10 +199,40 @@ interface ScalingOpts {
   metric: string;
 }
 
+/**
+ * A file it cannot read or parse is usage (exit 2, ADR 0009), never a crash:
+ * an uncaught throw exits 1, which is what a real finding looks like (#1944).
+ * The JSON parser's and the filesystem's messages quote file bytes and the
+ * path, so only a position or errno is kept; parsePoints' own are fixed text.
+ */
+function readPointsFile(
+  file: string,
+  deps: MainDeps,
+): ReturnType<typeof parsePoints> {
+  let raw: string;
+  try {
+    raw = readFileSync(file, 'utf-8');
+  } catch (e) {
+    deps.err(
+      `cannot read the points file ${text(file)}: ${systemErrorReason(e)}`,
+    );
+    throw new CliExitError(EXIT_USAGE);
+  }
+  try {
+    return parsePoints(raw);
+  } catch (e) {
+    deps.err(
+      `unreadable points file ${text(file)}: ${e instanceof SyntaxError ? jsonErrorReason(e) : text(e instanceof Error ? e.message : e)}`,
+    );
+    throw new CliExitError(EXIT_USAGE);
+  }
+}
+
 function collect(
   file: string | undefined,
   opts: ScalingOpts,
   runner: K6Runner,
+  deps: MainDeps,
 ): { metric?: string; points: Point[]; missing: number } {
   if (opts.run === undefined) {
     if (file === undefined) {
@@ -204,7 +240,7 @@ function collect(
         'give a points file, or --run with --sizes',
       );
     }
-    return { ...parsePoints(readFileSync(file, 'utf-8')), missing: 0 };
+    return { ...readPointsFile(file, deps), missing: 0 };
   }
   if (!opts.sizes) throw new InvalidArgumentError('--run needs --sizes');
   const points: Point[] = [];

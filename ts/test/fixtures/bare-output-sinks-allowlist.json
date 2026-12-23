@@ -1,0 +1,61 @@
+{
+  "$comment": "Bare identifiers passed to a *.out/*.err sink in ts/src (#2015), keyed 'file identifier'. A bare argument hides how its value was built, so each one is reviewed and listed here with why its value is canary-owned or already neutralised field by field. ts/test/bare-output-sinks.test.ts requires each count EXACTLY: a new bare sink fails until it is reviewed and listed, and a removed one fails until its entry is lowered. SCREAMING_CASE constants and number, boolean and string-literal types pass without an entry.",
+  "entries": {
+    "src/analysis/cli.ts notice": {
+      "count": 4,
+      "reason": "Composed in the same function from gateOutcome's summaryLine, a section name each caller passes as a literal, and DEFAULT_HISTORY_PATH."
+    },
+    "src/briefing/briefing-cli.ts s": {
+      "count": 2,
+      "reason": "The `(s) => deps.out(s)` forwarders that hand briefing/deliver.ts its sink; every call on that sink is composed and checked by raw-output-sinks.test.ts."
+    },
+    "src/ci-ready-cli.ts line": {
+      "count": 1,
+      "reason": "renderText's lines: each check reason and retirement note is text() where it is interpolated (#2015); the rest is canary's own wording and counts."
+    },
+    "src/evidence/cli.ts line": {
+      "count": 1,
+      "reason": "analysis/evidence lines: every id, reason and path is plain() where it is interpolated (pack.ts, render.ts)."
+    },
+    "src/gen-data/gen-data-cli.ts line": {
+      "count": 2,
+      "reason": "Failure and unresolved-field lines: the schema path, reasons, detector, rule and snippet are each text() where they are interpolated (#2015)."
+    },
+    "src/guardian/cli.ts body": {
+      "count": 2,
+      "reason": "renderFindings' sticky-comment body, Markdown neutralised field by field (mdCode / mdProse, #1956 and #2000); printed when there is no PR to post to."
+    },
+    "src/guardian/cli.ts playbook": {
+      "count": 2,
+      "reason": "hard-gate.ts#renderPlaybook plain()s the repo, branch and check names before composing (#2000)."
+    },
+    "src/guardian/cli.ts summary": {
+      "count": 1,
+      "reason": "summary-emitter.ts#buildSummary: the commit, suite and every gap field go through mdProse (#2019)."
+    },
+    "src/guardian/diff-coverage/formats/coverage-json-lint.ts loc": {
+      "count": 1,
+      "reason": "Not an output stream: the validator's Reporter.err records a problem; guardian/cli prints problems through composed sinks this suite checks."
+    },
+    "src/history/record/outcome-cli.ts notice": {
+      "count": 2,
+      "reason": "Composed in the same function from gateOutcome's summaryLine and text(resultsFile)."
+    },
+    "src/history/reporting/cli.ts l": {
+      "count": 1,
+      "reason": "renderTable lines for the timeline: the test name and every cell are text() where they are built."
+    },
+    "src/history/reporting/cli.ts line": {
+      "count": 1,
+      "reason": "renderFlakyReport lines: flakyTableRow text()s the test, suite and area (#2016); the rest are numbers."
+    },
+    "src/history/reporting/cli.ts notice": {
+      "count": 4,
+      "reason": "Composed in the same function from gateOutcome's summaryLine, a caller's literal section name, and text(suite)."
+    },
+    "src/skills-cli.ts header": {
+      "count": 1,
+      "reason": "printTier's tier header: canary's own picocolors labels, composed by its three callers in listCmd."
+    }
+  }
+}

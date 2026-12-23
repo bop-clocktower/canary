@@ -41,6 +41,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isMain } from './lib/is-main.mjs';
+import { annotation, logLine, plain } from './lib/workflow-command.mjs';
 
 import {
   Abstention,
@@ -235,10 +236,10 @@ function loadReports(paths) {
 function reportRegressions(result, observed) {
   for (const r of result.regressions) {
     console.log(
-      `  ${r.key}\n    recorded ${r.recorded}ms, ceiling ${Math.round(r.ceiling)}ms, measured ${Math.round(r.actual)}ms (${r.ratio.toFixed(1)}x)`,
+      `  ${logLine(r.key)}\n    recorded ${r.recorded}ms, ceiling ${Math.round(r.ceiling)}ms, measured ${Math.round(r.actual)}ms (${r.ratio.toFixed(1)}x)`,
     );
   }
-  for (const key of result.missing) {
+  for (const key of result.missing.map((k) => logLine(k))) {
     console.log(`  ${key} — tracked but absent from this run; not verified`);
   }
   console.log(
@@ -278,16 +279,16 @@ function main(argv) {
     const result = compare(baseline, observed);
     reportRegressions(result, observed);
     if (result.regressions.length > 0) {
-      console.log(
-        `::error title=test duration::${result.regressions.length} test(s) exceeded ${TOLERANCE}x their recorded duration by more than ${SPAWN_SLACK_MS}ms`,
-      );
+      const msg = `${result.regressions.length} test(s) exceeded ${TOLERANCE}x their recorded duration by more than ${SPAWN_SLACK_MS}ms`;
+      console.log(annotation('error', { title: 'test duration' }, msg));
       process.exit(1);
     }
     process.exit(0);
   } catch (error) {
     if (!(error instanceof Abstention)) throw error;
-    console.log(`::error title=Test durations unverified::${error.message}`);
-    console.error(`ABSTAINED: ${error.message}`);
+    const [title, why] = ['Test durations unverified', plain(error.message)];
+    console.log(annotation('error', { title }, why));
+    console.error(`ABSTAINED: ${why}`);
     process.exit(3);
   }
 }

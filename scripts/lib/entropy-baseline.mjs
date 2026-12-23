@@ -10,6 +10,8 @@
 
 import { readFileSync } from 'node:fs';
 
+import { plain } from './workflow-command.mjs';
+
 /** Print and exit with a gate code (ADR 0009). */
 export function fail(code, message) {
   console.error(message);
@@ -42,11 +44,11 @@ export function requireMatchingInstrument(
   fail(
     3,
     `entropy-ratchet: ABSTAINED — this baseline's ${maxFindings} ceiling was ` +
-      `calibrated against harness CLI ${baselineCli}, but ` +
+      `calibrated against harness CLI ${plain(baselineCli)}, but ` +
       (cliVersion === null
         ? 'the caller did not say which version produced this report ' +
           '(pass `--cli-version`).'
-        : `this report was produced by ${cliVersion}.`) +
+        : `this report was produced by ${plain(cliVersion)}.`) +
       `\nThe measured ${findings} is therefore not comparable to the ` +
       'ceiling — an analyzer that changes its own false-positive model moves ' +
       'this count with no change to the codebase, in either direction.\n' +

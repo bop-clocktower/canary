@@ -30,6 +30,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { leakGateFiles } from './leak-gate-testkit.js';
+
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Invented for these tests; matches nothing real. */
 const TERM = 'zorblaxcorp';
@@ -51,11 +53,8 @@ function makeRepo(): string {
   git(dir, 'init', '--quiet');
   git(dir, 'config', 'user.email', 'test@example.invalid');
   git(dir, 'config', 'user.name', 'Test');
-  for (const rel of [
-    '.githooks/pre-commit',
-    'scripts/check_removed_symbols.mjs',
-    'scripts/lib/authorship-scan.mjs',
-  ]) {
+  // The hook plus the gate's computed import closure (#2046).
+  for (const rel of ['.githooks/pre-commit', ...leakGateFiles()]) {
     mkdirSync(join(dir, dirname(rel)), { recursive: true });
     cpSync(join(REPO_ROOT, rel), join(dir, rel));
   }

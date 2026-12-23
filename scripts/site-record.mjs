@@ -18,10 +18,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 
+import { annotation } from './lib/workflow-command.mjs';
+
 const CANARY = join(import.meta.dirname, '..', 'ts', 'bin', 'canary.js');
 const WORKFLOW = '.github/workflows/site-deploy.yml';
 
-const warn = (text) => console.log(`::warning title=QA site::${text}`);
+const warn = (text) =>
+  console.log(annotation('warning', { title: 'QA site' }, text));
 const textOf = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
 
 function record(report, suite, history, extra = []) {

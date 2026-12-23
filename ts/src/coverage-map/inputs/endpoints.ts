@@ -11,7 +11,7 @@
 import { load as loadYaml } from 'js-yaml';
 
 import { under } from './discover.js';
-import { isObj } from '../json.js';
+import { isObj, parseFailure } from '../json.js';
 import type {
   Deployable,
   DeployableKind,
@@ -104,9 +104,9 @@ function parseSpec(file: string, text: string | null): unknown {
   try {
     return file.endsWith('.json') ? JSON.parse(text) : loadYaml(text);
   } catch (e) {
-    throw new Error(
-      `${file}: ${e instanceof Error ? (e.message.split('\n')[0] ?? '') : String(e)}`,
-    );
+    // #2004: a JSON or YAML parser message quotes the spec's own lines, so
+    // only the kind of failure and where it is are kept.
+    throw new Error(`${file}: ${parseFailure(file, e)}`);
   }
 }
 

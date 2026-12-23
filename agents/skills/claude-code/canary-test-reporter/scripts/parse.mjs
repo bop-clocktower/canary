@@ -8,6 +8,11 @@
 
 import fs from 'node:fs';
 
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
+
 /**
  * @typedef {{title: string, status: string, file: (string|null),
  *            line: (number|null), duration_ms: (number|null),
@@ -121,7 +126,8 @@ export function parseResults(resultsPath) {
   try {
     data = JSON.parse(text);
   } catch (exc) {
-    throw new Error(`results file is not valid JSON: ${exc.message}`);
+    // Node 22's message quotes the bytes it failed on (#1965).
+    throw new Error(`results file is ${jsonErrorReason(exc)}`);
   }
 
   if (!isObject(data)) {
@@ -136,7 +142,7 @@ export function parseResults(resultsPath) {
   } catch (exc) {
     if (exc instanceof TypeError) {
       throw new Error(
-        `results file has an unexpected structure: ${exc.message}`,
+        `results file has an unexpected structure: ${systemErrorReason(exc)}`,
       );
     }
     throw exc;

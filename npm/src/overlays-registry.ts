@@ -39,6 +39,14 @@ export interface OverlayEntry {
    */
   consentCommandsHash: string | null;
   /**
+   * Full SHA of the clone's HEAD when `consent` was recorded (#2029): consent
+   * covers the commands AT this commit, because an argv such as
+   * `node scripts/check.js` runs whatever file the clone holds. Null when
+   * there are no command checks, when HEAD could not be read, and on records
+   * written before #2029 (which are asked for consent once more).
+   */
+  consentCommit: string | null;
+  /**
    * Declared arbitration priority when two overlays ship the same skill name
    * (#333). Higher wins; null/absent is treated as 0. A collision is only
    * *resolved* when exactly one contending overlay holds the highest
@@ -126,6 +134,7 @@ function normalizeEntry(o: OverlayEntry): OverlayEntry {
     ...o,
     consent: o.consent ?? null,
     consentCommandsHash: o.consentCommandsHash ?? null,
+    consentCommit: o.consentCommit ?? null,
     precedence: typeof o.precedence === 'number' ? o.precedence : null,
   };
 }
@@ -144,17 +153,25 @@ export function read(homeDir: string = os.homedir()): OverlayRegistry {
 /**
  * Whether `command-succeeds` doctor checks may run for an overlay: consent must
  * have been granted (`true`) AND still cover the live manifest's command set
- * (`liveHash` matching the recorded fingerprint). A changed manifest (hash
- * mismatch) revokes consent until it is re-confirmed at `overlay add`.
+ * (`liveHash` matching the recorded fingerprint) AND the clone must still be
+ * at the commit it was granted for (#2029). A changed manifest, a moved HEAD,
+ * an unreadable HEAD (`liveCommit` null) or a record with no commit revokes
+ * consent until it is re-confirmed at `overlay add`. Never argv-only.
  */
 export function consentGranted(
-  entry: OverlayEntry,
+  entry: Pick<
+    OverlayEntry,
+    'consent' | 'consentCommandsHash' | 'consentCommit'
+  >,
   liveHash: string | null,
+  liveCommit: string | null,
 ): boolean {
   return (
     entry.consent === true &&
     liveHash !== null &&
-    entry.consentCommandsHash === liveHash
+    entry.consentCommandsHash === liveHash &&
+    liveCommit !== null &&
+    entry.consentCommit === liveCommit
   );
 }
 

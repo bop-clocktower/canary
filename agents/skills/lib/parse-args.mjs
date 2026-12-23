@@ -24,6 +24,16 @@
 // 155-line closure it replaced measured cyclomatic complexity 42, and every
 // branch of it is pinned end to end in `test/parse-args.test.ts`.
 
+import { visible } from './hardening/visible.mjs';
+
+/**
+ * An argv value as an error may echo it: every skill prints these errors on
+ * stderr, so a control or bidi character is shown as `\xHH` / `\u{H}` rather
+ * than reaching the terminal (#1906). Unquoted, so an ordinary value prints
+ * exactly as argparse would.
+ */
+const shown = (raw) => visible(raw, { quote: false });
+
 /** Exit code argparse reserves for usage errors; the whole family follows it. */
 export const EXIT_USAGE = 2;
 
@@ -112,7 +122,7 @@ function parseIntValue(flag, raw) {
   // Validate the VALUE, not just its presence: a flag whose purpose is
   // determinism must not decay to a default when its value is junk.
   if (!INT_RE.test(raw)) {
-    return { error: `argument ${flag}: invalid int value: '${raw}'` };
+    return { error: `argument ${flag}: invalid int value: '${shown(raw)}'` };
   }
   // Syntactically an integer is not enough: Number() silently rounds past
   // 2^53-1, so `--seed 9007199254740993` would RUN with ...992 -- the value
@@ -120,7 +130,9 @@ function parseIntValue(flag, raw) {
   // a determinism flag must not tell.
   const parsed = Number(raw);
   if (!Number.isSafeInteger(parsed)) {
-    return { error: `argument ${flag}: integer out of safe range: '${raw}'` };
+    return {
+      error: `argument ${flag}: integer out of safe range: '${shown(raw)}'`,
+    };
   }
   return { value: parsed };
 }
@@ -165,7 +177,7 @@ function readOptionToken(state, arg, index) {
     state.found.push(arg);
     return { consumed: 0 };
   }
-  return { error: `unrecognized arguments: ${arg}` };
+  return { error: `unrecognized arguments: ${shown(arg)}` };
 }
 
 function endOptions(state) {

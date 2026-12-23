@@ -3,6 +3,8 @@
 // The denominator line is printed on every run, first, so "nothing to
 // release" can never be read without the number of rows it was said about.
 
+import { plain } from '../../../lib/hardening/text.mjs';
+
 // Same greppable wording as the engine's gateOutcome (#508); U+26A0 / U+2014
 // as escapes so this source stays ASCII.
 export const ABSTAINED_LINE =
@@ -50,11 +52,17 @@ function scanLine(files) {
   return [`Unledgered scan: ${files} test file(s) read.`];
 }
 
+// Ledger rows and markers are repository text: every field a row prints goes
+// through the shared `plain` (lib/hardening, ADR 0051, #1906), so a test
+// title or file name cannot add a line or reach the terminal as an escape.
+const WHY_MAX = 400;
+
 function rowLine(r) {
-  const at = r.line ? `${r.file}:${r.markerLine || r.line}` : r.file;
+  const file = plain(r.file);
+  const at = r.line ? `${file}:${r.markerLine || r.line}` : file;
   const dup =
     r.duplicateOf !== undefined ? ` [duplicate of row ${r.duplicateOf}]` : '';
-  return `  - ${r.test}\n      ${at} (${r.marker || r.kind})${dup}\n      ${r.why}`;
+  return `  - ${plain(r.test)}\n      ${at} (${plain(r.marker || r.kind)})${dup}\n      ${plain(r.why, WHY_MAX)}`;
 }
 
 /** Human text. */
@@ -78,10 +86,10 @@ export function renderText(result, { ledger }) {
     );
     for (const m of unledgered) {
       const names = m.names.length
-        ? ` \u{2014} names ${m.names.join(', ')}`
+        ? ` \u{2014} names ${m.names.map((n) => plain(n)).join(', ')}`
         : ' \u{2014} names no ticket';
       out.push(
-        `  - ${m.test}\n      ${m.file}:${m.markerLine} (${m.marker})${names}`,
+        `  - ${plain(m.test)}\n      ${plain(m.file)}:${m.markerLine} (${plain(m.marker)})${names}`,
       );
     }
   }
@@ -135,13 +143,19 @@ export function jsonPayload(result, { ledger, githubRepo }) {
 // --- trial and verdict -----------------------------------------------------
 
 const notLiftable = (refused) =>
-  refused.map((r) => `  not liftable: ${r.test} (${r.file}): ${r.why}`);
+  refused.map(
+    (r) =>
+      `  not liftable: ${plain(r.test)} (${plain(r.file)}): ${plain(r.why, WHY_MAX)}`,
+  );
 
 /** The trial's dry run: what --yes would lift, and what it could not. */
 export function renderTrialPlan({ lifts, refused }) {
   return [
     `Trial plan: lift ${lifts.length} quarantined test(s) in one draft PR, so CI runs them live.`,
-    ...lifts.map((l) => `  - ${l.file}:${l.markerLine} ${l.test} [${l.class}]`),
+    ...lifts.map(
+      (l) =>
+        `  - ${plain(l.file)}:${l.markerLine} ${plain(l.test)} [${plain(l.class)}]`,
+    ),
     ...notLiftable(refused),
     '',
     'Nothing has been written. Re-run with --yes to open the draft PR.',
@@ -155,6 +169,9 @@ export function renderTrialAbstained(why, refused) {
     ...notLiftable(refused),
   ].join('\n');
 }
+
+/** Longest note body the report prints: two capped fields and fixed prose. */
+const NOTE_MAX = 2000;
 
 /** Longest title or path a note or verdict report quotes, in characters. */
 const MAX_NOTE_FIELD = 200;
@@ -178,11 +195,11 @@ export function plainLine(text) {
  * characters, or run on.
  */
 export function noteField(text) {
-  const plain = plainLine(text).replace(/`/g, "'");
-  const chars = Array.from(plain);
+  const flat = plainLine(text).replace(/`/g, "'");
+  const chars = Array.from(flat);
   return chars.length > MAX_NOTE_FIELD
     ? `${chars.slice(0, MAX_NOTE_FIELD).join('')}…`
-    : plain;
+    : flat;
 }
 
 const ACTION = {
@@ -193,11 +210,15 @@ const ACTION = {
   skipped: 'still skipped in the run: marker restored, nothing else changed',
 };
 
-/** A note not posted is printed whole: a second --apply cannot list it again. */
+/**
+ * A note not posted is printed whole: a second --apply cannot list it again.
+ * Every field is plain: `why` quotes tracker stderr, `target` the manifest (#1962).
+ */
 const noteLine = (n) => {
-  if (n.commented) return `  told ${n.target}: ${n.test} still fails`;
-  const line = `  NOT told ${n.target ?? '(no ticket)'}: ${n.why}`;
-  return n.body ? `${line}\n      ${n.body}` : line;
+  const target = n.target === undefined ? '(no ticket)' : plain(n.target);
+  if (n.commented) return `  told ${target}: ${plain(n.test)} still fails`;
+  const line = `  NOT told ${target}: ${plain(n.why, WHY_MAX)}`;
+  return n.body ? `${line}\n      ${plain(n.body, NOTE_MAX)}` : line;
 };
 
 /** The verdict: one line per lifted test, the flake hand-off, and what was (not) written. */

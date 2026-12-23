@@ -19,6 +19,7 @@ import {
   TicketUpdater,
 } from '../src/core/ticket-updater.js';
 import type { HttpClient } from '../src/core/workflow-discovery.js';
+import { HOSTILE, expectInert } from './hostile-text-testkit.js';
 
 // -- helpers -----------------------------------------------------------------
 
@@ -264,7 +265,9 @@ describe('build_comment', () => {
       }),
     );
     expect(body).toContain('FAIL (1/2 tests)');
-    expect(body).toContain(`${CROSS} checkout ${DASH} assertion_error`);
+    // The category is result-JSON text, so it is Markdown-escaped (#1964);
+    // `\_` renders as `_`.
+    expect(body).toContain(`${CROSS} checkout ${DASH} assertion\\_error`);
     expect(body).toContain(`${CHECK} login`);
   });
 
@@ -628,6 +631,33 @@ describe('dry-run mode', () => {
     const combined = result.messages.join('\n');
     expect(combined).toContain('Would transition');
     expect(combined).toContain('QA Passed');
+  });
+
+  // #2015 (row ticket-update): Jira supplies the current status, so it is
+  // planted there; the CLI prints each message through `block()`, which keeps
+  // a message's own lines, so the status itself must already be one line.
+  it('prints a hostile current status inert in the transition intent', async () => {
+    const dir = canaryDir();
+    writeMapping(dir);
+    const updater = new TicketUpdater(dir);
+    vi.spyOn(updater, 'jiraAuth').mockReturnValue([
+      'https://j.example.com',
+      'Basic dGVzdA==',
+    ]);
+    vi.spyOn(updater, 'jiraCurrentStatus').mockResolvedValue(HOSTILE);
+    vi.spyOn(updater, 'jiraFindTransition').mockResolvedValue('31');
+
+    const result = await updater.update(
+      makeSummary({
+        ticket_key: 'PROJ-10',
+        project_key: 'PROJ',
+        linkage_source: 'frontmatter',
+      }),
+      { dryRun: true },
+    );
+    const combined = result.messages.join('\n');
+    expect(combined).toContain('Would transition PROJ-10');
+    expectInert(combined);
   });
 });
 

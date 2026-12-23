@@ -13,11 +13,12 @@
 import { readFileSync } from 'node:fs';
 
 import { jsonIndent2 } from '../cli-common.js';
+import { block, text } from '../core/hardening/human.js';
 import { renderCharter } from './charter.js';
 // Briefing honors guardian's sticky identity (#1678): the same token posts both
 // comments, so it reads guardian's variables through guardian's one definition.
 import { identityFromEnv } from '../guardian/cli.js';
-import { commentClientFor, postCharter } from './comment.js';
+import { commentClientFor, postCharter, warningLine } from './comment.js';
 import {
   type JudgmentResult,
   applyJudgment,
@@ -52,13 +53,13 @@ function loadJudgment(
     raw = readFileSync(path, 'utf-8');
   } catch (e) {
     sink.err(
-      `WARNING: judgment ignored: '${path}' could not be read (${(e as Error).message})`,
+      `WARNING: judgment ignored: '${text(path)}' could not be read (${text((e as Error).message)})`,
     );
     return undefined;
   }
   const parsed = parseJudgment(raw);
   if (typeof parsed === 'string') {
-    sink.err(`WARNING: judgment ignored: ${parsed}`);
+    sink.err(`WARNING: judgment ignored: ${text(parsed)}`);
     return undefined;
   }
   return applyJudgment(parsed, facts.units);
@@ -73,19 +74,19 @@ async function deliverComment(
   const client = commentClientFor(sink.env, sink.buildCommentClient);
   if (client === null) {
     sink.err('canary briefing: no PR context; charter printed to stdout');
-    sink.out(fallback);
+    sink.out(block(fallback));
     return;
   }
   const result = await postCharter(client, charter, identityFromEnv(sink.env));
   if (result.kind === 'posted') {
     sink.out(
-      `Charter posted as a PR comment (${result.action}, id ${result.commentId}).`,
+      `Charter posted as a PR comment (${text(result.action)}, id ${result.commentId}).`,
     );
-    if (result.notice) sink.err(`::warning::${result.notice}`);
+    if (result.notice) sink.err(warningLine(result.notice));
     return;
   }
-  sink.out(fallback);
-  sink.out(`::warning::${result.notice}`);
+  sink.out(block(fallback));
+  sink.out(warningLine(result.notice));
 }
 
 /** Write the charter (or its JSON) for `facts`, honouring the output flags. */
@@ -104,5 +105,5 @@ export async function emitCharter(
     await deliverComment(renderCharter(facts, judgment), output, sink);
     return;
   }
-  sink.out(output);
+  sink.out(block(output));
 }

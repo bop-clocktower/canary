@@ -62,6 +62,15 @@ function stripFlakeWindow(text: string): string {
  * its own assertion below rather than by rewriting a capture Python never
  * emitted.
  */
+/**
+ * Undo the #2000 Markdown escaping (`test\\_pay` renders as `test_pay`) so the
+ * captured goldens, which predate it, still compare byte-for-byte. Same
+ * reasoning as the strips above; the escaping is pinned in its own test below.
+ */
+function unescapeMarkdown(text: string): string {
+  return text.replace(/\\([\\`*_[\]()#+!|<>~{}&])/g, '$1');
+}
+
 function stripFlipColumns(text: string): string {
   let inFlaky = false;
   return text
@@ -106,7 +115,9 @@ describe('TS↔Python analysis parity', () => {
   for (const [artifact, goldenFile] of CASES) {
     it(`${artifact} matches the Python golden output`, () => {
       const actual = normalize(
-        stripFlipColumns(stripFlakeWindow(result.artifacts[artifact] ?? '')),
+        unescapeMarkdown(
+          stripFlipColumns(stripFlakeWindow(result.artifacts[artifact] ?? '')),
+        ),
       );
       expect(actual).toBe(golden(goldenFile));
     });
@@ -138,5 +149,10 @@ describe('TS↔Python analysis parity', () => {
     // proof that the run happened.
     expect(Object.keys(result.artifacts).length).toBeGreaterThan(0);
     expect(result.degraded).toEqual([]);
+  });
+
+  it('escapes recorded test names as Markdown, which the goldens predate', () => {
+    // #2000: a test name is repository text in a Markdown report.
+    expect(result.artifacts['flaky.md']).toContain('test\\_login');
   });
 });

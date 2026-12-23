@@ -91,9 +91,9 @@ reason, or one that quietly grows, is a smell.
    `node scripts/cli.mjs --cases <file>` (or via the skill `cli`). It prints
    `ok` / `DIVERGE` / `accept` per case and a summary. Exit codes: `0` every
    case matched or was accepted; `1` an un-accepted divergence remains; `2`
-   usage error, including a cases file whose `cases` is missing or not an array;
-   `3` abstained — `cases` is empty, so nothing was compared and the run is not
-   a pass (ADR 0009).
+   usage error, including a cases file that is missing, is not valid JSON, or
+   whose `cases` is missing or not an array; `3` abstained — `cases` is empty,
+   so nothing was compared and the run is not a pass (ADR 0009).
 2. For each DIVERGE: read the diff. Decide — **bug** (fix the candidate),
    **noise** (add/adjust a normalize rule), or **intentional** (add an allowlist
    entry WITH a reason). Re-run. Iterate in cycles until the only remaining
@@ -125,6 +125,13 @@ substitute the path:
 ```bash
 canary skills run canary-shadow -- --cases <cases.json>
 ```
+
+Case labels and accept reasons are printed through the shared `plain`, and each
+diff line through `visible`, so an escape sequence or a hidden character in
+either side's output reads as its code point instead of acting on the terminal
+(ADR 0051, issue 1965). A cases file that is missing or will not parse exits 2
+with one line naming the file and a fixed reason, never a stack trace quoting
+its bytes (issue 1971).
 
 ## Caveat — agreement is not correctness
 

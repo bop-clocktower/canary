@@ -148,6 +148,11 @@ flows had a fault injected prints `ABSTAINED:` and reports nothing else — "0
 shattered" over zero exercised flows is the false green this rule exists to
 prevent (#508).
 
+Flow titles, files and fault ids are the suite's text. The report's table shows
+them through the shared `md`, the replay command sits in a fence no line can
+close, and each `::warning` is built by `lib/hardening/workflow-command.mjs`
+(ADR 0051, #1965), so a newline in a title cannot forge a second annotation.
+
 ## Exit codes
 
 Advisory by default: **exit 0 whatever it finds**. Under `--strict`:

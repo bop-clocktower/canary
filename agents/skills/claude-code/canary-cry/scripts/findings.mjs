@@ -7,6 +7,7 @@
 // manifest's scenario list, not whatever the browser happened to write.
 
 import { fileStem } from './codegen.mjs';
+import { logLine, plainSpaced } from '../../../lib/hardening/output.mjs';
 import { ABSTAINED_LINE } from './render.mjs';
 import { abstained, summarize } from './verdict.mjs';
 
@@ -101,25 +102,38 @@ const byRank = (a, b) =>
   b.score - a.score ||
   (a.id < b.id ? -1 : 1);
 
-const valueText = (v) => JSON.stringify(v);
+// Scenario ids, invariant ids, probe errors, fingerprints, blocked hosts and
+// the target name are flows-file, targets.json or target-response text, so
+// each is printed through `logLine` (#1965, #2053): `plain`, then every `::`
+// pair and `##[` split, wherever on the line the value lands.
+const t = (value) => logLine(value, 4000);
+const valueText = (v) => t(JSON.stringify(v));
+
+/**
+ * Playwright's stderr after a crash, one inert line per line: `plainSpaced`
+ * keeps a stack frame's indent while an escape or a forged `::` command in
+ * a test's output is flattened (#1965).
+ * @param {string[]} stderr
+ */
+export const crashLines = (stderr) => stderr.map((line) => plainSpaced(line));
 
 function invariantLines(s) {
   return s.invariants
     .filter((inv) => inv.breached === true || inv.error !== undefined)
     .map((inv) =>
       inv.error !== undefined
-        ? `      ${inv.id}: probe failed: ${inv.error}`
-        : `      ${inv.id}: before ${valueText(inv.before)} -> after ` +
+        ? `      ${t(inv.id)}: probe failed: ${t(inv.error)}`
+        : `      ${t(inv.id)}: before ${valueText(inv.before)} -> after ` +
           `${valueText(inv.after)} (expect ${valueText(inv.expect)})`,
     );
 }
 
 function scenarioLines(s) {
-  const label = s.verdict === 'abstain' ? `abstain: ${s.reason}` : s.verdict;
+  const label = s.verdict === 'abstain' ? `abstain: ${t(s.reason)}` : s.verdict;
   const fidelity = s.fidelity ? ` (${s.fidelity})` : '';
   return [
-    `  ${label}${fidelity}  ${s.id}`,
-    ...s.fingerprints.map((fp) => `      fingerprint ${fp}`),
+    `  ${label}${fidelity}  ${t(s.id)}`,
+    ...s.fingerprints.map((fp) => `      fingerprint ${t(fp)}`),
     ...invariantLines(s),
   ];
 }
@@ -132,19 +146,21 @@ function scenarioLines(s) {
 export function renderFindings(doc, where) {
   const c = doc.counts;
   const lines = [
-    `${PROG} run --live ${doc.run.target} -- ${doc.scenarios.length} ` +
+    `${PROG} run --live ${t(doc.run.target)} -- ${doc.scenarios.length} ` +
       `scenario(s), amplitude ${doc.run.amplitude}, seed ${doc.run.seed}`,
     ...[...doc.scenarios].sort(byRank).flatMap(scenarioLines),
     `corrupted ${c.corrupted}, symptom ${c.symptom}, clean ${c.clean}, ` +
       `abstain ${c.abstain}`,
   ];
   if (doc.blockedEgress.length) {
-    lines.push(`blocked egress (aborted): ${doc.blockedEgress.join(', ')}`);
+    lines.push(
+      `blocked egress (aborted): ${doc.blockedEgress.map(t).join(', ')}`,
+    );
   }
   // `converged after round <n>`, the ceiling's line, or PARTIAL's (#608 P4).
-  if (doc.stop?.line) lines.push(doc.stop.line);
+  if (doc.stop?.line) lines.push(t(doc.stop.line));
   if (doc.status === 'abstained') {
-    lines.push(`ABSTAINED: ${doc.reason}`, ABSTAINED_LINE);
+    lines.push(`ABSTAINED: ${t(doc.reason)}`, ABSTAINED_LINE);
   }
   lines.push(
     `findings: ${where.findings}`,

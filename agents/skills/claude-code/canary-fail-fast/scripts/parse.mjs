@@ -1,4 +1,5 @@
-// parse -- minimal Playwright JSON parser (failing tests only, self-contained).
+// parse -- minimal Playwright JSON parser (failing tests plus the listed and
+// executed counts, self-contained).
 // Ported behavior-for-behavior from the Python original.
 //
 // Walks the Playwright JSON reporter's nested suites/specs/tests and returns the
@@ -7,6 +8,11 @@
 // before parsing (matches the reporter's defensive indexOf('{')).
 
 import fs from 'node:fs';
+
+import {
+  jsonErrorReason,
+  systemErrorReason,
+} from '../../../lib/hardening/errors.mjs';
 
 /**
  * @typedef {{title: string, status: string, file: (string|null),
@@ -56,7 +62,23 @@ function asItems(v) {
 
 /** Parse a Playwright JSON results file, returning only the real failures. */
 export function parseFailures(resultsPath) {
-  if (!fs.existsSync(resultsPath)) return [];
+  return parseRun(resultsPath).failures;
+}
+
+/**
+ * @typedef {{failures: Failure[], total: number, executed: number}} Run
+ */
+
+/**
+ * Parse a Playwright JSON results file into its real failures plus the
+ * denominator behind them: tests listed (`total`) and tests that actually ran
+ * (`executed`, every test not skipped). "0 failing" means nothing when
+ * `executed` is 0, so the digest needs the count, not only the list (#1934).
+ */
+export function parseRun(resultsPath) {
+  /** @type {Run} */
+  const run = { failures: [], total: 0, executed: 0 };
+  if (!fs.existsSync(resultsPath)) return run;
 
   let text = fs.readFileSync(resultsPath, 'utf8');
   const braceAt = text.indexOf('{');
@@ -66,36 +88,46 @@ export function parseFailures(resultsPath) {
   try {
     data = JSON.parse(text);
   } catch (exc) {
-    throw new Error(`results file is not valid JSON: ${exc.message}`);
+    // Node 22's message quotes the bytes it failed on (#1965).
+    throw new Error(`results file is ${jsonErrorReason(exc)}`);
   }
 
   if (!isObject(data)) {
     throw new Error("results file's top-level value must be an object");
   }
 
-  const failures = [];
   try {
     for (const suite of asItems(data.suites)) {
-      processSuite(suite, failures, '', '');
+      processSuite(suite, run, '', '');
     }
   } catch (exc) {
     if (exc instanceof TypeError) {
       throw new Error(
-        `results file has an unexpected structure: ${exc.message}`,
+        `results file has an unexpected structure: ${systemErrorReason(exc)}`,
       );
     }
     throw exc;
   }
-  return failures;
+  return run;
 }
 
-function processSuite(suite, failures, parentPath, suiteFile) {
+/**
+ * Count one listed test and return its status unchanged. A skipped test
+ * (Playwright `skipped`, or the legacy `pending`) is listed but never ran.
+ */
+function countTest(run, status) {
+  run.total += 1;
+  if (status !== 'skipped' && status !== 'pending') run.executed += 1;
+  return status;
+}
+
+function processSuite(suite, run, parentPath, suiteFile) {
   const suiteTitle = dget(suite, 'title', '');
   const suitePath = parentPath ? `${parentPath} > ${suiteTitle}` : suiteTitle;
   const currentFile = dget(suite, 'file', undefined) || suiteFile;
 
   for (const child of asItems(dget(suite, 'suites', []))) {
-    processSuite(child, failures, suitePath, currentFile);
+    processSuite(child, run, suitePath, currentFile);
   }
 
   for (const spec of asItems(dget(suite, 'specs', []))) {
@@ -107,7 +139,7 @@ function processSuite(suite, failures, parentPath, suiteFile) {
       const testLocation = dget(test, 'location', undefined) || {};
       const results = asItems(dget(test, 'results', undefined));
 
-      const status = dget(test, 'status', 'unknown');
+      const status = countTest(run, dget(test, 'status', 'unknown'));
       if (status !== 'unexpected' && status !== 'failed') continue;
 
       const hasPassingRetry = results.some((r) => {
@@ -129,7 +161,7 @@ function processSuite(suite, failures, parentPath, suiteFile) {
         }
       }
 
-      failures.push(
+      run.failures.push(
         Failure({
           title: `${specPath} > ${testTitle}`,
           status,

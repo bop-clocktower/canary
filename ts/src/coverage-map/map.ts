@@ -30,6 +30,9 @@ import type {
   Unplaced,
 } from './types.js';
 
+// A row's cell type, so report/render.ts reads it over the edge it has (#2015).
+export type { Cell };
+
 export interface JourneyRow extends Journey {
   cells: Record<Depth, Cell>;
 }

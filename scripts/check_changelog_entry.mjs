@@ -41,8 +41,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
+import { md } from '../agents/skills/lib/hardening/text.mjs';
 import { assess } from './lib/changelog-entry.mjs';
 import { isMain } from './lib/is-main.mjs';
+import { annotation } from './lib/workflow-command.mjs';
 
 const USAGE =
   'usage: check_changelog_entry.mjs [--base REF] [--head REF]\n' +
@@ -52,14 +54,6 @@ const HOW_TO =
   'Add a bullet under ## [Unreleased] in CHANGELOG.md (under ### Added, ' +
   '### Changed or ### Fixed) that cites the issue number, or opt out with a ' +
   'line in the PR body: Changelog: none — <reason>';
-
-/** Escape a workflow-command message so untrusted text stays on one line. */
-function escapeData(text) {
-  return String(text)
-    .replace(/%/g, '%25')
-    .replace(/\r/g, '%0D')
-    .replace(/\n/g, '%0A');
-}
 
 const FIX_STEP =
   'Fix: give the PR a Conventional Commit title (feat|fix|perf|chore|docs|test|ci|refactor|style|build), ' +
@@ -75,25 +69,41 @@ const RENDER = {
     exitCode: 0,
   }),
   'opted-out': (r) => ({
-    line: `::notice title=CHANGELOG entry opted out::Changelog: none — ${escapeData(r.reason)}`,
+    line: annotation(
+      'notice',
+      { title: 'CHANGELOG entry opted out' },
+      `Changelog: none — ${r.reason}`,
+    ),
     exitCode: 0,
   }),
   missing: (r) => ({
-    line: `::warning title=CHANGELOG entry missing::${escapeData(`${r.reason} ${HOW_TO}`)}`,
+    line: annotation(
+      'warning',
+      { title: 'CHANGELOG entry missing' },
+      `${r.reason} ${HOW_TO}`,
+    ),
     exitCode: 1,
   }),
   abstain: (r) => ({
-    line: `::error title=CHANGELOG check abstained::${escapeData(`ABSTAINED: ${r.reason}. ${FIX_STEP}`)}`,
+    line: annotation(
+      'error',
+      { title: 'CHANGELOG check abstained' },
+      `ABSTAINED: ${r.reason}. ${FIX_STEP}`,
+    ),
     exitCode: 3,
   }),
 };
 
+// The job summary renders as Markdown. An abstain reason can quote the PR
+// title or a git error, so it goes through ADR 0051's `md`: a title such as
+// `<img src=//x> @org/team` showed the image and linked the team (#1957).
+// The other reasons are this script's own text and a regex-checked type.
 const SUMMARY = {
   ok: (r) => `${r.added} line(s) added under \`[Unreleased]\`.`,
   exempt: (r) => `Exempt: ${r.reason}.`,
   'opted-out': () => 'Opted out with a `Changelog: none` line in the PR body.',
   missing: (r) => `**Missing.** ${r.reason} ${HOW_TO}`,
-  abstain: (r) => `**ABSTAINED:** ${r.reason}. ${FIX_STEP}`,
+  abstain: (r) => `**ABSTAINED:** ${md(r.reason, 4000)}. ${FIX_STEP}`,
 };
 
 /**

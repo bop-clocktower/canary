@@ -1123,7 +1123,7 @@ describe('renderFindings abstention, exemption and suppression surfaces', () => 
       }),
     });
     expect(out).toContain(
-      '_2 files skipped as coverage-exempt (vendor/**, legacy/**); judged at graph/heuristic tier only._',
+      '_2 files skipped as coverage-exempt (`vendor/**`, `legacy/**`); judged at graph/heuristic tier only._',
     );
   });
 

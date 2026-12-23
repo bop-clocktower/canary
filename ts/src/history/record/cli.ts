@@ -23,7 +23,7 @@ import pc from 'picocolors';
 
 import { ReportReadError, readReport } from '../formats/report-file.js';
 
-import { CliExitError, jsonIndent2 } from '../../cli-common.js';
+import { CliExitError, jsonIndent2, text } from '../../cli-common.js';
 import { gateOutcome } from '../../core/gate-result.js';
 import {
   buildRunFromReport,
@@ -43,7 +43,6 @@ import {
 import type { HistoryDeps } from '../cli-deps.js';
 import {
   abstainOnEmptyReport,
-  countsLine,
   reportDryRun,
   reportRecorded,
 } from './outcome-cli.js';
@@ -116,13 +115,13 @@ async function recordCmd(
     parsed = readReport(resultsFile);
   } catch (err) {
     if (!(err instanceof ReportReadError)) throw err;
-    deps.out(`${pc.red(err.label)} ${err.detail}`);
+    deps.out(`${pc.red(text(err.label))} ${text(err.detail)}`);
     throw new CliExitError(1);
   }
   const shape = detectReportShape(parsed);
   if (shape === 'unknown') {
     deps.out(
-      `${pc.red('Unrecognized report:')} ${resultsFile} carries neither a ` +
+      `${pc.red('Unrecognized report:')} ${text(resultsFile)} carries neither a ` +
         `\`testResults\` array (vitest --reporter=json), a top-level ` +
         `\`suites\` array (Playwright --reporter=json), nor a ` +
         `\`<testsuites>\`/\`<testsuite>\` root (JUnit XML). \`record\` reads ` +
@@ -179,7 +178,7 @@ async function recordCmd(
   if (before !== null && after === before) {
     deps.out(
       `${pc.yellow('Already recorded:')} run_id ` +
-        `${pc.bold(built.run.run_id)} is already present in ${target}; ` +
+        `${pc.bold(text(built.run.run_id))} is already present in ${text(target)}; ` +
         `nothing was appended. Two runs of one suite at one commit inside the ` +
         `same second collide \u{2014} pass --run-id to record a distinct run.`,
     );
@@ -209,7 +208,7 @@ function buildOrRefuse(
   } catch (err) {
     if (!(err instanceof RecordValidationError)) throw err;
     deps.out(
-      `${pc.red('Invalid results:')} ${err.message}. Nothing was recorded ` +
+      `${pc.red('Invalid results:')} ${text(err.message)}. Nothing was recorded ` +
         `\u{2014} a malformed record degrades every later read of the store.`,
     );
     throw new CliExitError(1);
@@ -220,7 +219,7 @@ function buildOrRefuse(
 function enrich(run: KeyedRun, deps: HistoryDeps): KeyedRun {
   if (!deps.enrichResults) return run;
   const { results, notes } = deps.enrichResults(run.results, deps.cwd());
-  for (const note of notes) deps.err(`note: ${note}`);
+  for (const note of notes) deps.err(`note: ${text(note)}`);
   return { ...run, results };
 }
 

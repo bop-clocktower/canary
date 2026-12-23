@@ -405,6 +405,22 @@ via slash commands.
     `canary ci-ready --json` report, and writes one `canary.site/1` `site.json`,
     validated before it is written (an invalid feed is never written). Absent
     inputs become `not-assessed` assessments; zero runs abstains.
+  - `agents/skills/lib/hardening/` (#1906, ADR 0051): the one place skill output
+    is made safe. `plain` (terminal, logs, JSON for people), `md` (Markdown),
+    `visible` (operator diagnostics), the `within` containment predicate with
+    `symlinkOnPath`, and content-free parse/read error reasons. Import it; never
+    copy an escaper. `agents/skills/test/fixtures/hardening-corpus.json` holds
+    every class it must neutralise, and `ts/test` runs the same corpus against
+    the `ts/src` helpers. Its `ts/src` twin is `ts/src/core/hardening/` (#1966):
+    the same `plain`/`md`/`visible`, byte-for-byte by the corpus, so change both
+    together. `canary` human output wraps each repository value in `text`,
+    `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
+    whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw
+    `deps.out`/`deps.err` interpolation and on a stale allowlist count. MCP tool
+    results go through `mcpResult` (`mcp.ts`, the ADR 0051 addendum, #2044) at
+    `toToolResult`, once for every tool: hidden characters shown as code points,
+    the tool's own prose through `plain`, and no Markdown escaping, since the
+    agent writes the values back into code.
   - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
     custom elements (needs attention, summary, feature matrix, tag groups,
     pipeline health, pass rate, failures by area, pillars, flaky, register,
@@ -622,6 +638,18 @@ that is when the shim shipped; the action has done nothing useful since v3.0. Do
 not add steps to it. Use the Claude Code plugin (`/canary-write-test`) instead;
 generation runs in the developer's own authenticated session with no API key
 required.
+
+**Workflow commands (`::error`, `::warning`, `::group`, …) are never built by
+hand (#1958).** A newline followed by `::` in any repository text they carry
+starts a new command, so a file name can forge an annotation. In `scripts/`,
+call `annotation(cmd, props, message)` from `scripts/lib/workflow-command.mjs`,
+and pass log text through its `plain`. In a workflow `run:` block, call the same
+file as a CLI (`node scripts/lib/workflow-command.mjs error file=$f -- msg`). A
+job that must not run repo code escapes in shell, as
+`refresh-arch-baseline.yml`'s `wc_data` and `code_span` do. The guard test
+`ts/test/workflow-command-guard.test.ts` fails on a raw sink. A workflow
+variable may appear raw in a `::cmd` line only if it is listed there with the
+reason it cannot carry author text.
 
 ### Mutation testing (advisory, #486)
 
@@ -1638,7 +1666,9 @@ A force push is last-writer-wins, so every job that force-pushes runs under a
 queue, and a running push is never killed. A group serialises runs but does not
 order them, so it is enough only where the newest run is also the right writer.
 The push jobs above run only on push to `main` and regenerate from it. The
-required `security` scan job carries no group, so its PR runs never queue.
+required `security` scan job carries no static group, so its PR runs never queue
+behind `main`. Its workflow's group (#1979, below) is keyed per PR and falls
+back to the SHA, so each PR and each `main` commit has a group of its own.
 `release.yml`'s `advance-latest` is different: its runs finish in the order
 their publish finishes, not tag order, so its step moves `latest` only when the
 release is the highest stable `vX.Y.Z` tag (`scripts/highest-stable-tag.mjs`)
@@ -1651,6 +1681,23 @@ fresh state, and a second rejection fails the step.
 `ts/test/workflow-hygiene.test.ts` fails on a force push with no group, and
 `ts/test/release-advance-latest.test.ts` runs the `latest` step against a local
 bare remote, including a racing run.
+
+**A superseded PR push is cancelled, and npm installs are cached (#1979).**
+Every `pull_request` workflow declares a group keyed per PR. The eight that
+gained one in this change, plus `harness.yml` and `browser-e2e.yml` (#2024), use
+`${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}`
+with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`, so a push
+to `main` or a dispatch keys on its SHA and is never cancelled.
+`workflow-run-cost.test.ts` fails if any PR workflow can cancel a push run.
+`leak-gate.yml` keeps its non-cancelling group (#1582). Every job that runs
+`npm ci` either restores `cache: npm`, keyed on the lockfiles it installs, or is
+listed as deliberately uncached with its reason: `release.yml` `publish`
+(`id-token: write`, #1977), both `guardian.yml` jobs (`pull-requests: write`),
+and `site-deploy.yml` `build` (it builds what gets published).
+`ts/test/workflow-run-cost.test.ts` fails on a new `npm ci` job that is in
+neither list, and on a cached job that holds a write scope.
+`ts/test/workflow-path-coverage.test.ts` (#1978) walks what `browser-e2e.yml`'s
+job reads, and fails when a file is outside its `paths:` globs.
 
 **Supply-chain invariants hold for every workflow (#1750, #1267).**
 `ts/test/workflow-supply-chain.test.ts` fails the build when any of these
