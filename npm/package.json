@@ -1,6 +1,6 @@
 {
   "name": "canary-test-cli",
-  "version": "10.2.0",
+  "version": "11.0.0",
   "description": "Canary \u2014 AI-powered test automation agent",
   "keywords": [
     "testing",

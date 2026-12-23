@@ -2,7 +2,7 @@
 
 ![Canary: Describe it. Canary tests it.](docs/assets/readme-banner.jpg)
 
-![version](https://img.shields.io/badge/version-10.2.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
+![version](https://img.shields.io/badge/version-11.0.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
 ![node](https://img.shields.io/badge/node-22+-F5F5F5?style=flat-square&labelColor=1C1C1C&color=2E2E2E)
 ![tests](https://img.shields.io/badge/tests-passing-2FD27A?style=flat-square&labelColor=1C1C1C&color=1C1C1C&logoColor=2FD27A)
 ![frameworks](https://img.shields.io/badge/playwright_·_vitest_·_pytest-F7C325?style=flat-square&labelColor=DDA00F&color=F7C325)

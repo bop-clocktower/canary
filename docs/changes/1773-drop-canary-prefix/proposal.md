@@ -23,7 +23,7 @@ and the Gemini/Codex command names under `harness/`.
 ## Phases
 
 ```text
- P0  this PR (10.x minor)        P1  next minor (10.y)          P2  v11.0.0 (major)            P3  v12.0.0
+ P0  v11.0.0                     P1  next minor (11.y)          P2  v12.0.0 (major)            P3  v13.0.0
  ───────────────────────────     ─────────────────────────      ─────────────────────────      ──────────────────
  folder  ivy/                    folder  ivy/                   folder  ivy/                   folder  ivy/
  name:   canary-ivy              name:   canary-ivy             name:   ivy                    name:   ivy
@@ -34,12 +34,17 @@ and the Gemini/Codex command names under `harness/`.
  ⚠ = deprecated, still works     docs say /canary:ivy only      breaking: CHANGELOG Removed    drop CLI alias
 ```
 
-| Phase | Ships in      | Change                                                                                                                                                     | Why this order                                                                                                    |
-| ----- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| P0    | this PR, 10.x | Folders renamed; `name: canary-<x>` kept. CHANGELOG marks `/canary:canary-<x>` **Deprecated**.                                                             | Non-breaking: every old invocation still resolves.                                                                |
-| P1    | next minor    | `SkillRegistry` accepts the bare name as an alias of `canary-<x>` (`canary skills run ivy`). User-facing docs and examples use `/canary:<x>` only.         | The CLI keys on `name:`, so it must learn the bare name **before** P2 flips `name:`, or P2 breaks the CLI too.    |
-| P2    | v11.0.0       | `name:` becomes the bare name, so Claude Code drops the `/canary:canary-<x>` alias. The CLI still accepts `canary-<x>` with a one-line stderr deprecation. | Removing a user-visible name is breaking, so it waits for a major. At least one minor of notice comes first (P0). |
-| P3    | v12.0.0       | The CLI stops accepting `canary-<x>`.                                                                                                                      | Scripts and CI calling the CLI get a full major of warnings before they break.                                    |
+| Phase | Ships in   | Change                                                                                                                                                     | Why this order                                                                                                    |
+| ----- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| P0    | v11.0.0    | Folders renamed; `name: canary-<x>` kept. CHANGELOG marks `/canary:canary-<x>` **Deprecated**.                                                             | Non-breaking: every old invocation still resolves.                                                                |
+| P1    | next minor | `SkillRegistry` accepts the bare name as an alias of `canary-<x>` (`canary skills run ivy`). User-facing docs and examples use `/canary:<x>` only.         | The CLI keys on `name:`, so it must learn the bare name **before** P2 flips `name:`, or P2 breaks the CLI too.    |
+| P2    | v12.0.0    | `name:` becomes the bare name, so Claude Code drops the `/canary:canary-<x>` alias. The CLI still accepts `canary-<x>` with a one-line stderr deprecation. | Removing a user-visible name is breaking, so it waits for a major. At least one minor of notice comes first (P0). |
+| P3    | v13.0.0    | The CLI stops accepting `canary-<x>`.                                                                                                                      | Scripts and CI calling the CLI get a full major of warnings before they break.                                    |
+
+**Rescheduled 2026-12-23.** P0 was planned for a 10.x minor, with the removal in
+v11.0.0. Other breaking changes made the next release 11.0.0, so P0 ships there
+and P2 and P3 each move one major later. Removing the old form in 11.0.0 would
+have given nobody a release of notice.
 
 ## Decisions made
 
