@@ -1,8 +1,8 @@
 {
-  "reason": "PR #2076 (#2063, #2060): module-size 68148->68943 (+795), measured with `harness check-arch --json` (CLI 14.1.1) at 653abbca, which includes main 594630ce. newViolations is [] and the only regression is this aggregate; main itself passes arch, so the floor is not stale. The growth is test code only: ts/test/scaling-ratio-testkit.ts and its self-test, the identical agents/skills/test/site-kit-scaling.ts copy (the two packages share no test code), and ten wall-clock budget tests converted to n-vs-8n ratio checks that each went red against a planted quadratic or exponential regression. No engine code changed. Trimming was considered and rejected: dropping the skills copy would leave that package's guards on wall-clock budgets, which is what flaked under load. Human-approved 2026-12-22. Prune this entry if the testkits are ever merged into shared test code.",
+  "reason": "PR #2076 (#2063, #2060): module-size growth from test code only. Measured with `harness check-arch --json` (CLI 14.1.1) in clean worktrees after rebasing onto main abbb2b41: origin/main = 68738, this branch = 68984, so this PR's delta is +246. The rest of the printed 68148 -> 68984 gap is main's own growth above the stale baselines.json floor, which this PR refreshes to the accepted ceiling (#736). newViolations is []. The growth is ts/test/scaling-ratio-testkit.ts and its self-test, the identical agents/skills/test/site-kit-scaling.ts copy (the two packages share no test code), and ten wall-clock budget tests converted to n-vs-8n ratio checks that each went red against a planted quadratic or exponential regression. No engine code changed. Trimming was considered and rejected: dropping the skills copy would leave that package's guards on wall-clock budgets, which is what flaked under load. Human-approved 2026-12-22. Prune this entry if the testkits are ever merged into shared test code.",
   "categories": {
-    "module-size": 68943
+    "module-size": 68984
   },
   "violationIds": [],
-  "createdFrom": "594630ce"
+  "createdFrom": "abbb2b41"
 }
