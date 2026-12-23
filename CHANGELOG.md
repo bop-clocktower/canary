@@ -171,6 +171,11 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **The QA site no longer says a suite is passing when its latest run tested
+  nothing (#2084).** A run whose tests were all skipped, or that reported none,
+  showed as "1 of 1" in green in the summary tile, the pipeline-health line and
+  the site picker, and its own card had a green "passing" pill. It now counts as
+  not passing, in grey, and the card reads "no tests counted".
 - **The npm package ships its README, LICENSE and keywords (#2086).**
   npmjs.com/package/canary-test-cli said "This package does not have a README"
   and listed no keywords, because npm only packs a README and LICENSE found in
@@ -690,6 +695,15 @@ under the project's former name) are documented in the
 
 ### Security
 
+- **`canary uninstall` and three more `.canary/` writers no longer follow a
+  planted symlink (#2106, CWE-59).** A repo can track a symlink, so with
+  `.canary` linked elsewhere, `uninstall --project --apply` deleted the files at
+  the other end while keeping the quarantine ledger. Reports, generated tests and
+  `.mcp.json` had the same gap through a linked `test-results`, `tests` or
+  `.mcp.json`. Those paths are now skipped, and the report names the link.
+  `canary inventory`, `company-knowledge init` and `workflow init`/`discover`
+  refuse a linked `.canary` or output file with exit 1, and `company-knowledge
+  init` leaves a linked `.gitignore` alone and says so.
 - **The PreCompact hook and canary-katana no longer write through a symlink the
   repository planted (CWE-59).** The plugin's `hooks/pre-compact-state.mjs` runs
   in every project and wrote `.harness/state/pre-compact-summary.json`, and

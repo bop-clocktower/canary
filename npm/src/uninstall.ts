@@ -19,6 +19,7 @@ import { enumerate } from './uninstall-scan.js';
 import { render } from './uninstall-render.js';
 import {
   MCP_KEY,
+  linkBelow,
   type Artifact,
   type Scope,
   type UninstallDeps,
@@ -64,10 +65,15 @@ export interface RemovalOutcome {
 function removeOne(
   artifact: Artifact,
   home: string,
+  cwd: string,
   keepQuarantine: boolean,
 ): void {
   const target = artifact.path;
   if (!target) return;
+
+  // The scan already skips linked paths; this catches one swapped in since.
+  const link = artifact.scope === 'project' ? linkBelow(cwd, target) : null;
+  if (link) throw new Error(`refusing to remove through a symlink: ${link}`);
 
   if (artifact.kind === 'mcp-entry') {
     removeMcpEntry(target);
@@ -91,6 +97,7 @@ export function removeAll(
   deps: UninstallDeps = {},
 ): RemovalOutcome {
   const home = deps.homeDir ?? os.homedir();
+  const cwd = deps.cwd ?? process.cwd();
   const outcome: RemovalOutcome = { removed: [], failed: [] };
   // When the ledger was withheld, `.canary/` must be emptied around it rather
   // than deleted wholesale — otherwise the removal silently undoes the
@@ -102,7 +109,7 @@ export function removeAll(
   for (const a of artifacts) {
     if (a.disposition !== 'removable') continue;
     try {
-      removeOne(a, home, keepQuarantine);
+      removeOne(a, home, cwd, keepQuarantine);
       outcome.removed.push(a);
     } catch (e) {
       outcome.failed.push({ artifact: a, error: (e as Error).message });

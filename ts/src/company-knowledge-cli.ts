@@ -7,7 +7,7 @@
  * shown default, so a non-interactive/CI invocation keeps existing values.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { Command, Option } from 'commander';
@@ -17,10 +17,16 @@ import {
   CliExitError,
   jsonIndent2,
   normalizeUsageExit,
+  orRefuse,
   text,
 } from './cli-common.js';
 import { CompanyKnowledge } from './core/company-knowledge.js';
 import { plain } from './core/hardening/index.js';
+import {
+  isSymlink,
+  refuseSymlinkBelow,
+  writeBelowNoFollow,
+} from './core/no-follow-write.js';
 import { CHECK, CROSS, WARN, type MainDeps } from './main-deps.js';
 
 interface ShowOptions {
@@ -115,8 +121,10 @@ interface InitOptions {
  * Interactive `.canary/company.json` wizard. Exported so `setup` can alias it.
  */
 export function ckInitCmd(opts: InitOptions, deps: MainDeps): void {
-  const canaryDir = join(deps.cwd(), '.canary');
-  const outPath = join(canaryDir, 'company.json');
+  const rel = join('.canary', 'company.json');
+  const outPath = join(deps.cwd(), rel);
+  // Before the prompts: nobody should answer them for a write that is refused.
+  orRefuse(deps.err, () => refuseSymlinkBelow(deps.cwd(), rel));
 
   // Existing values become the shown defaults (load() returns empty when
   // absent). `--force` means "start from scratch", which is what the
@@ -267,10 +275,12 @@ export function ckInitCmd(opts: InitOptions, deps: MainDeps): void {
   if (notes) out['notes'] = notes;
   if (Object.keys(brand).length) out['brand'] = brand;
 
-  mkdirSync(canaryDir, { recursive: true });
-
   const gitignore = join(deps.cwd(), '.gitignore');
-  if (existsSync(gitignore)) {
+  if (isSymlink(gitignore)) {
+    deps.out(
+      `${pc.yellow(WARN)}  .gitignore is a symlink, so .canary/ was not added to it.`,
+    );
+  } else if (existsSync(gitignore)) {
     const content = readFileSync(gitignore, 'utf-8');
     if (!content.includes('.canary/')) {
       writeFileSync(
@@ -281,7 +291,9 @@ export function ckInitCmd(opts: InitOptions, deps: MainDeps): void {
     }
   }
 
-  writeFileSync(outPath, jsonIndent2(out) + '\n', 'utf-8');
+  orRefuse(deps.err, () =>
+    writeBelowNoFollow(deps.cwd(), rel, jsonIndent2(out) + '\n'),
+  );
 
   deps.out(`\n${pc.green(CHECK)} Written to ${pc.bold(text(outPath))}`);
   deps.out(pc.dim('Verify with: canary company-knowledge show'));

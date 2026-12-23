@@ -8,7 +8,7 @@
 
 import { CanaryPanel, el } from '../panel.js';
 import { ABSENT, ago, passCounts, rateProblem, scopeLabel } from '../model.js';
-import { stateOf, suitesOf, suitesPassing } from '../suites.js';
+import { provenState, suitesOf, suitesPassing } from '../suites.js';
 
 export class PipelineHealth extends CanaryPanel {
   get heading() {
@@ -58,7 +58,7 @@ const STRIP = 10;
 
 function card(s, now) {
   const { runs, latest } = s;
-  const { state, text } = stateOf(latest, now);
+  const { state, text } = provenState(latest, now);
   const last = latest
     ? `last run ${ago(latest.finished, now)} · ${counts(latest)}`
     : 'no run in the feed';

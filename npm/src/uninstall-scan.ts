@@ -18,6 +18,7 @@ import {
   PLUGIN_KEY,
   defaultGit,
   dirSize,
+  linkBelow,
   readJson,
   type Artifact,
   type EnumerateOptions,
@@ -256,7 +257,21 @@ function enumerateProject(
     });
   }
 
-  return found;
+  return found.map((a) => withoutLinks(a, cwd));
+}
+
+/**
+ * Removing a path that passes through a symlink deletes files the report never
+ * named, so it is skipped and the link is named instead.
+ */
+function withoutLinks(a: Artifact, cwd: string): Artifact {
+  const link = a.path && linkBelow(cwd, a.path);
+  if (!link) return a;
+  return {
+    ...a,
+    disposition: 'blocked',
+    reason: `${path.relative(cwd, link)} is a symlink; remove the link yourself if you no longer want it`,
+  };
 }
 
 export function enumerate(

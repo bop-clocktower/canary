@@ -33,11 +33,12 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 
 import { ensureAscii } from '../util/ensure-ascii.js';
 import { httpsRefusal } from './jira-origin.js';
+import { SymlinkRefusedError, writeBelowNoFollow } from './no-follow-write.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -595,9 +596,16 @@ export class WorkflowDiscovery {
 
   /** Python: `WorkflowDiscovery._write`. */
   write(mapping: WorkflowMapping): void {
-    mkdirSync(this.canaryDir, { recursive: true });
     const path = this.mappingPath(mapping.project_key);
-    writeFileSync(path, mapping.toJson(), 'utf-8');
+    const root = dirname(this.canaryDir);
+    try {
+      writeBelowNoFollow(root, relative(root, path), mapping.toJson());
+    } catch (err) {
+      if (err instanceof SymlinkRefusedError) {
+        throw new WorkflowDiscoveryError(err.message);
+      }
+      throw err;
+    }
   }
 
   // -- private: Jira ---------------------------------------------------------

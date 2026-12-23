@@ -6,7 +6,15 @@
  * tests exercise only through `patch("urllib.request.urlopen")`.
  */
 
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -1093,4 +1101,35 @@ describe('fetchGithub rethrows unexpected subprocess errors', () => {
     const wd = new WorkflowDiscovery(tmp(), { subprocess });
     await expect(wd.fetchGithub('o/r')).rejects.toBe(boom);
   });
+});
+
+// A tracked symlink must not aim the write outside the repo (#2106).
+describe('WorkflowDiscovery.write refuses symlinks', () => {
+  it.each(['.canary', join('.canary', 'workflow-PROJ.json')])(
+    'refuses a linked %s',
+    (link) => {
+      const root = makeTmp();
+      const elsewhere = makeTmp();
+      try {
+        const canaryDir = join(root, '.canary');
+        const isFile = link !== '.canary';
+        if (isFile) mkdirSync(canaryDir);
+        symlinkSync(
+          isFile ? join(elsewhere, 'x') : elsewhere,
+          join(root, link),
+        );
+        const wd = new WorkflowDiscovery(canaryDir);
+        expect(() => wd.write(makeMapping('PROJ'))).toThrow(
+          WorkflowDiscoveryError,
+        );
+        expect(() => wd.write(makeMapping('PROJ'))).toThrow(
+          /refusing to write through a symlink/,
+        );
+        expect(readdirSync(elsewhere)).toEqual([]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+        rmSync(elsewhere, { recursive: true, force: true });
+      }
+    },
+  );
 });

@@ -1015,3 +1015,29 @@ describe('canary-starling (end to end)', () => {
     expect(capture(() => starlingMain(argv(dir, ['--strict']))).code).toBe(3);
   });
 });
+
+// #2084 suggested leaving an all-skipped row out. That would promote the last
+// good run to "latest", so the row is kept and the site kit refuses to count it.
+describe('a run that skipped every test', () => {
+  it('is carried with its totals, not dropped', () => {
+    const { run, skipped } = historyToRun(
+      {
+        run_id: 'r1',
+        timestamp: '2026-10-01T00:00:00Z',
+        duration_ms: 5,
+        suite: 's',
+        passed: 0,
+        failed: 0,
+        flaky: 0,
+        skipped: 5,
+      },
+      { id: 'a', env: 'ci' },
+    );
+    expect(skipped).toBeNull();
+    expect((run as any).totals).toMatchObject({
+      passed: 0,
+      skipped: 5,
+      total: 5,
+    });
+  });
+});

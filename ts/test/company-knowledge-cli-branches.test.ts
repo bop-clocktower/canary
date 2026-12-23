@@ -13,8 +13,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -370,6 +372,50 @@ describe('company-knowledge init', () => {
       expect(existsSync(join(tmp, '.canary', 'company.json'))).toBe(true);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  // A tracked symlink must not aim the write outside the repo (#2106).
+  it('refuses a linked .canary before asking anything', async () => {
+    const tmp = mkTmp();
+    const elsewhere = mkTmp();
+    try {
+      symlinkSync(elsewhere, join(tmp, '.canary'));
+      let asked = 0;
+      const res = await invokeCanary(['company-knowledge', 'init'], {
+        deps: {
+          cwd: () => tmp,
+          home: () => HOME,
+          prompt: (_text: string, def: string) => {
+            asked += 1;
+            return def;
+          },
+        },
+      });
+      expect(res.code).toBe(1);
+      expect(res.stderr).toMatch(/refusing to write through a symlink/);
+      expect(asked).toBe(0);
+      expect(readdirSync(elsewhere)).toEqual([]);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves the target of a linked .gitignore alone and says so', async () => {
+    const tmp = mkTmp();
+    const elsewhere = mkTmp();
+    try {
+      const target = join(elsewhere, 'ignore');
+      writeFileSync(target, 'node_modules\n', 'utf-8');
+      symlinkSync(target, join(tmp, '.gitignore'));
+      const { code, stdout } = await initWith(tmp, []);
+      expect(code).toBe(0);
+      expect(readFileSync(target, 'utf-8')).toBe('node_modules\n');
+      expect(stdout).toMatch(/\.gitignore is a symlink/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+      rmSync(elsewhere, { recursive: true, force: true });
     }
   });
 });

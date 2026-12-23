@@ -135,6 +135,40 @@ describe('<canary-summary>', () => {
 
   // Review findings (ship gate): the failed tile counted every suite's latest
   // run, so a run that measured nothing summed in as a green 0.
+  // #2084: a run where every test was skipped read "1 of 1" in green.
+  describe('suites passing counts only runs that tested something', () => {
+    const suitesTile = (runs: any[], ...names: string[]) => {
+      const li = mount(
+        Summary,
+        siteFeed({ suites: declared(...names), runs }),
+      ).querySelector('li[data-tile="suites"]')!;
+      return [
+        li.querySelector('strong')!.textContent,
+        li.getAttribute('data-state'),
+      ];
+    };
+    const empty = (over = {}) =>
+      runRecord({ totals: { passed: 0, total: 0, ...over } });
+
+    it.each([
+      ['every test was skipped', { skipped: 5, total: 5 }],
+      ['no test was reported', {}],
+    ])('is a grey 0 of 1 when %s', (_, over) => {
+      expect(suitesTile([empty(over)], 'ts-engine')).toEqual([
+        '0 of 1',
+        'dark',
+      ]);
+    });
+
+    it('counts the measured suite beside it, and is not green', () => {
+      const runs = [
+        runRecord(),
+        { ...empty(), run: { ...empty().run, id: 'e', suite: 'e2e' } },
+      ];
+      expect(suitesTile(runs, 'ts-engine', 'e2e')).toEqual(['1 of 2', 'dark']);
+    });
+  });
+
   describe('failed tests counts only measured runs', () => {
     const state = (root: ShadowRoot, k: string) =>
       root.querySelector(`li[data-tile="${k}"]`)!.getAttribute('data-state');
