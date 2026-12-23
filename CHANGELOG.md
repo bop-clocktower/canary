@@ -88,10 +88,9 @@ under the project's former name) are documented in the
   GitHub Actions job runs the tests. The report leads with "N of M journeys
   covered at every depth", abstains instead of printing 0 of 0, and exits 3 when
   the named result files held no results and no other source held any. A report
-  with no timestamp is never fresh, and no source is named by an absolute
-  path. Manifest `waivers` and `window` are
-  read and checked. `--json` now prints `canary.coverage/1`, which replaces
-  `canary.coverage-preview/0`.
+  with no timestamp is never fresh, and no source is named by an absolute path.
+  Manifest `waivers` and `window` are read and checked. `--json` now prints
+  `canary.coverage/1`, which replaces `canary.coverage-preview/0`.
 - **One shared hardening module for skill output (#1906, ADR 0051).**
   `agents/skills/lib/hardening/` now owns how a skill makes untrusted text safe:
   `plain`, `md`, `visible`, the `within` containment predicate with
@@ -104,6 +103,13 @@ under the project's former name) are documented in the
   is an expected failure that names the issue that fixes it (#1956, #1993).
 
 ### Changed
+
+- **`main` now merges through GitHub's merge queue.** Ruleset 16189198 carries a
+  `merge_queue` rule (squash, all-green batches of up to 5, 30-minute check
+  timeout), and `.github/required-checks.json` records it under `rulesetRules`.
+  Queue a PR with `gh pr merge --auto`; the queue tests it on top of `main` and
+  the entries ahead of it, so PRs no longer have to be brought up to date and
+  merged one at a time.
 
 - **CI is ready for a GitHub merge queue on `main` (ADR 0011 addendum).** Every
   workflow that produces a required check now also runs on `merge_group`, so
