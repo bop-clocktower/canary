@@ -811,9 +811,15 @@ under the project's former name) are documented in the
   deleted, so a quoted flag, a combined short-flag cluster such as `-anm`, an
   abbreviated long flag, and a commit on the same line as a heredoc opener all
   got through. It now splits the command into shell words the way bash does and
-  reads `git commit`'s options the way git does. As a side effect, `-n` in a
-  separate command such as `git log -n 3` or `head -n 5` no longer blocks a
-  commit.
+  reads `git commit`'s options the way git does. Where a command uses something
+  a static reader cannot follow exactly (a `$(...)` substitution, backticks, a
+  heredoc, `$'...'` quoting, `eval` or `sh -c`), it also blocks on a looser
+  scan, so those fail closed. The text of a heredoc that runs nothing, such as a
+  commit message, is ignored. A command over 16 KiB that mentions `commit` is
+  blocked unread. As a side effect, `-n` in a separate, simple command such as
+  `git log -n 3` or `head -n 5` no longer blocks a commit. One case now blocks
+  that did not before: `-n` in a later command of a command that also contains a
+  heredoc or substitution. Run that command on its own.
 
 ## [10.2.0] - 2026-12-21
 
