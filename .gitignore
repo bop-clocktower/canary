@@ -41,6 +41,10 @@ dist/
 /npm/agent/
 # Bundled skill tree staged by npm/scripts/build-engine.mjs (#757)
 /npm/agents/
+# Root README.md and LICENSE staged into the package by `prepack`
+# (npm/scripts/stage-package-docs.mjs, #2086); the root files are the source.
+/npm/README.md
+/npm/LICENSE
 
 # Virtual environments
 .venv/

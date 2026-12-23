@@ -140,6 +140,14 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **The npm package ships its README, LICENSE and keywords (#2086).**
+  npmjs.com/package/canary-test-cli said "This package does not have a README"
+  and listed no keywords, because npm only packs a README and LICENSE found in
+  `npm/` and both live at the repo root. A `prepack` script now copies the root
+  files into `npm/` (gitignored, removed again by `postpack`), so the root stays
+  the only source. `package.json` gains `keywords`, `homepage` and `bugs`, and
+  the Doctor CI job checks that the packed tarball's copies match the root.
+
 - **`canary migrate --adoption-report` fences the last repository values
   (#2066).** The absent skill names and the `coverage_report_path` and
   `sut_controllers_path` pointers now go through `mdCode`, like the overlay path
