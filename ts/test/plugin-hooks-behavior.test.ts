@@ -23,7 +23,10 @@ import {
   mkdtempSync,
   mkdirSync,
   existsSync,
+  readdirSync,
+  readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -254,5 +257,67 @@ describe('pre-compact-state.mjs', () => {
     expect(
       existsSync(join(proj, '.harness', 'state', 'pre-compact-summary.json')),
     ).toBe(true);
+  });
+
+  // CWE-59 (security-fleet audit pass 2, F1): the plugin runs this hook in
+  // every project, and the project's tree decides what `.harness/state` is. A
+  // committed symlink there pointed the summary write at any file the user can
+  // write. The hook must refuse, stay fail-open (exit 0), and say why.
+  describe.skipIf(process.platform === 'win32')('planted symlinks', () => {
+    const SUMMARY = join('.harness', 'state', 'pre-compact-summary.json');
+
+    it('a dangling summary link creates nothing outside the project', () => {
+      const proj = mkProject();
+      const outside = mkProject();
+      const target = join(outside, 'pwned.json');
+      mkdirSync(join(proj, '.harness', 'state'), { recursive: true });
+      symlinkSync(target, join(proj, SUMMARY));
+
+      const p = runHook('pre-compact-state.mjs', {}, proj);
+
+      expect(p.status).toBe(0);
+      expect(p.stderr).toMatch(/symlink/);
+      expect(existsSync(target)).toBe(false);
+    });
+
+    it('a summary linked to an existing file leaves that file alone', () => {
+      const proj = mkProject();
+      const outside = mkProject({ 'keep.json': '{"keep":true}\n' });
+      mkdirSync(join(proj, '.harness', 'state'), { recursive: true });
+      symlinkSync(join(outside, 'keep.json'), join(proj, SUMMARY));
+
+      const p = runHook('pre-compact-state.mjs', {}, proj);
+
+      expect(p.status).toBe(0);
+      expect(p.stderr).toMatch(/symlink/);
+      expect(readFileSync(join(outside, 'keep.json'), 'utf-8')).toBe(
+        '{"keep":true}\n',
+      );
+    });
+
+    it('a symlinked .harness/state writes nothing into its target', () => {
+      const proj = mkProject();
+      const outside = mkProject();
+      mkdirSync(join(proj, '.harness'));
+      symlinkSync(outside, join(proj, '.harness', 'state'));
+
+      const p = runHook('pre-compact-state.mjs', {}, proj);
+
+      expect(p.status).toBe(0);
+      expect(p.stderr).toMatch(/symlink/);
+      expect(readdirSync(outside)).toEqual([]);
+    });
+
+    it('a symlinked .harness creates nothing under its target', () => {
+      const proj = mkProject();
+      const outside = mkProject();
+      symlinkSync(outside, join(proj, '.harness'));
+
+      const p = runHook('pre-compact-state.mjs', {}, proj);
+
+      expect(p.status).toBe(0);
+      expect(p.stderr).toMatch(/symlink/);
+      expect(readdirSync(outside)).toEqual([]);
+    });
   });
 });

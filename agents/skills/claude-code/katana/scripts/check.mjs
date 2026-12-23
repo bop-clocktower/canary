@@ -105,6 +105,7 @@ function evaluate(args, positionals, ledgerPath) {
     ledger.appendEntries(
       ledgerPath,
       unledgered.map((s, i) => toEntry(s, found[i])),
+      { root: args.repo },
     );
     result.recorded = unledgered.length;
     result.shallow = found.filter((c) => c?.shallow).length;
@@ -264,8 +265,10 @@ function quarantineDirsError(args) {
  * Run check mode; returns the exit code. Both stderr echoes go through
  * `visible()` (#1848, CWE-150): a JSON parse error quotes the ledger's own
  * bytes and an OS error names the path, so either can carry an ESC sequence.
+ * `ledgerPath` is the physical path read and written; `shownAs` is the path as
+ * the operator gave it, which is what the JSON reports.
  */
-export function runCheck(args, positionals, ledgerPath) {
+export function runCheck(args, positionals, ledgerPath, shownAs = ledgerPath) {
   let r;
   try {
     r = evaluate(args, positionals, ledgerPath);
@@ -276,7 +279,7 @@ export function runCheck(args, positionals, ledgerPath) {
   if (r.error) console.error(visible(`${PREFIX} ${r.error}`));
   console.log(
     args.json
-      ? JSON.stringify(jsonDoc(args, r, ledgerPath), null, 2)
+      ? JSON.stringify(jsonDoc(args, r, shownAs), null, 2)
       : renderText(args, r),
   );
   return exitCode(r);

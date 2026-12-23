@@ -28,6 +28,7 @@ import * as alarm from './alarm.mjs';
 import { assess, notAssessedToDict } from './alarm.mjs';
 import { DEFAULT_MAX_AGE_DAYS, loadMapFor, mapFreshness } from './areas.mjs';
 import * as ledger from './ledger.mjs';
+import { locate } from './ledger.mjs';
 import { checkUsageError, runCheck } from './check.mjs';
 import { abstains, renderText, visible } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
@@ -211,8 +212,13 @@ export function main(argv = [], deps = {}) {
   }
 
   const repo = args.repo;
-  const ledgerPath = ledgerPathFor(args);
-  if (args.check) return runCheck(args, positionals, ledgerPath);
+  const led = locate(repo, args.ledger);
+  if (led.error) {
+    warn(led.error); // --check: a ledger that cannot be read abstains (3)
+    return args.check ? 3 : 1;
+  }
+  const ledgerPath = led.path;
+  if (args.check) return runCheck(args, positionals, ledgerPath, led.shown);
 
   const loaded = readDiff(repo, args.diffFile);
   if (!loaded) return 1;
@@ -226,7 +232,7 @@ export function main(argv = [], deps = {}) {
 
   if (!args.noWrite) {
     try {
-      ledger.appendEntries(ledgerPath, entries);
+      ledger.appendEntries(ledgerPath, entries, { root: repo });
     } catch (exc) {
       warn(exc.message);
       return 1;
@@ -249,23 +255,12 @@ export function main(argv = [], deps = {}) {
   };
 
   if (args.json) {
-    console.log(JSON.stringify(jsonPayload(run, ledgerPath), null, 2));
+    console.log(JSON.stringify(jsonPayload(run, led.shown), null, 2));
   } else {
     console.log(renderText(run));
   }
 
   return exitCodeFor(run, args.strict);
-}
-
-/**
- * `!= null`, not truthiness: only "--ledger was not given" may fall back to
- * the default, never "--ledger was given ''" (rejected at parse time; the
- * null check keeps it that way if the parser ever loosens).
- */
-function ledgerPathFor(args) {
-  return args.ledger != null
-    ? args.ledger
-    : path.join(args.repo, '.canary', 'quarantine.json');
 }
 
 /** The diff to scan, or null after printing why it could not be read. */

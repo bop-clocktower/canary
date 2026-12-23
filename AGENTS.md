@@ -411,11 +411,15 @@ via slash commands.
   - `agents/skills/lib/hardening/` (#1906, ADR 0051): the one place skill output
     is made safe. `plain` (terminal, logs, JSON for people), `md` (Markdown),
     `visible` (operator diagnostics), the `within` containment predicate with
-    `symlinkOnPath`, and content-free parse/read error reasons. Import it; never
-    copy an escaper. `agents/skills/test/fixtures/hardening-corpus.json` holds
-    every class it must neutralise, and `ts/test` runs the same corpus against
-    the `ts/src` helpers. Its `ts/src` twin is `ts/src/core/hardening/` (#1966):
-    the same `plain`/`md`/`visible`, byte-for-byte by the corpus, so change both
+    `symlinkOnPath`, `physicalWithin` (a path walked the way the OS walks it,
+    naming the first link inside a root), `writeFileNoFollow` (an `O_NOFOLLOW`
+    write for any file a hostile tree could plant as a link; the plugin's
+    PreCompact hook imports it too), and content-free parse/read error reasons.
+    Import it; never copy an escaper.
+    `agents/skills/test/fixtures/hardening-corpus.json` holds every class it
+    must neutralise, and `ts/test` runs the same corpus against the `ts/src`
+    helpers. Its `ts/src` twin is `ts/src/core/hardening/` (#1966): the same
+    `plain`/`md`/`visible`, byte-for-byte by the corpus, so change both
     together. `canary` human output wraps each repository value in `text`,
     `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
     whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw

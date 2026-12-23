@@ -19,6 +19,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import {
+  noLinkWithin,
+  writeFileNoFollow,
+} from '../../../lib/hardening/paths.mjs';
+
 export const SCHEMA_VERSION = 2;
 
 // The fields, in the order they define a row's identity for de-duplication.
@@ -213,8 +218,26 @@ export function load(filePath) {
 }
 
 /**
- * Append `entries` to the ledger at `filePath` and persist it. New entries are
- * sorted by (file, test) and de-duplicated against the batch and disk.
+ * The ledger katana reads and writes: `explicit` (`--ledger`) or the default
+ * `<repo>/.canary/quarantine.json`, as `shown` (the path as given, for output)
+ * and `path` (its physical path, the one checked AND used, CWE-59), or
+ * `{error}` when it reaches a symlink inside the repo. `!= null`, not
+ * truthiness: only "--ledger was not given" falls back to the default.
+ */
+export function locate(repo, explicit) {
+  const shown =
+    explicit != null ? explicit : path.join(repo, '.canary', 'quarantine.json');
+  try {
+    return { shown, path: noLinkWithin(repo, shown) };
+  } catch (exc) {
+    return { shown, error: exc.message };
+  }
+}
+
+/**
+ * Append `entries` to the ledger at `filePath` and persist it. With `root`, the
+ * path is held to `noLinkWithin` first; every in-repo writer passes it. New
+ * entries are sorted by (file, test) and de-duplicated against batch and disk.
  *
  * ONE ROW PER (test, file) MAY STATE A CAUSE, and a caused row wins:
  *
@@ -231,7 +254,8 @@ export function load(filePath) {
  * only ones that collapse. Two caused rows, or two causeless rows, keep the
  * full-field identity and both remain.
  */
-export function appendEntries(filePath, entries) {
+export function appendEntries(givenPath, entries, { root } = {}) {
+  const filePath = root ? noLinkWithin(root, givenPath) : givenPath;
   const indent = detectIndent(filePath);
   const doc = load(filePath);
   const existing = doc.entries;
@@ -269,6 +293,7 @@ export function appendEntries(filePath, entries) {
 
   doc.schema_version = SCHEMA_VERSION;
   fs.mkdirSync(path.dirname(path.resolve(filePath)), { recursive: true });
-  fs.writeFileSync(filePath, `${JSON.stringify(doc, null, indent)}\n`, 'utf8');
+  // Never through a link at the file itself (CWE-59).
+  writeFileNoFollow(filePath, `${JSON.stringify(doc, null, indent)}\n`);
   return doc;
 }
