@@ -60,8 +60,9 @@ function readings(command) {
 // alternatives are built; when it runs out the check fails closed, as it does
 // for a command over MAX_COMMAND or for braces it cannot resolve.
 const BRACE_GROUP = /\{([^{}]*)\}/g;
-const MAX_EXPANSION_STEPS = 4096;
+const MAX_EXPANSION_STEPS = 2048;
 const MAX_COMMAND = 64 * 1024;
+const MAX_EXPANDED = 64 * 1024;
 const ALNUM = /^[A-Za-z0-9]$/;
 
 /** The first `{a,b}` or `{a..c}` group at or after `from` the pass expands. */
@@ -96,25 +97,67 @@ function braceAlternatives(inner, budget) {
   );
 }
 
-/** True when some expansion of `text` (from `from` on) holds the bypass. */
-function expansionHasBypass(text, from, bashOnly, budget) {
-  spend(budget, 1);
-  if (bypassIn(text)) return true;
-  const m = firstExpandable(text, from, bashOnly);
-  if (!m) {
-    if (bashOnly) return expansionHasBypass(text, 0, false, budget);
-    if (unresolvedBraces(text)) throw new RangeError('unresolved braces');
-    return false;
+/**
+ * True when `text`, brace-expanded the way bash does it, holds the bypass.
+ * Each group becomes its word repeated once per alternative, space-joined
+ * (`co{mmit,'x -n'}` is `commit cox -n`), which keeps every word bash would
+ * produce in order, so the ordered search in bypassIn misses none. A quoted
+ * space can cut a word short here, which drops a repeat but never reorders.
+ * Bash-style groups go first, so a `{ ...; }` group command is also checked
+ * literal; then every group expands. Every intermediate text is checked.
+ */
+function expansionHasBypass(start, budget) {
+  let text = start;
+  let from = 0;
+  let bashOnly = true;
+  for (;;) {
+    spend(budget, 1);
+    if (text.length > MAX_EXPANDED) throw new RangeError('expansion too long');
+    if (bypassIn(text)) return true;
+    const m = firstExpandable(text, from, bashOnly);
+    if (!m) {
+      if (!bashOnly) {
+        if (unresolvedBraces(text)) throw new RangeError('unresolved braces');
+        return false;
+      }
+      bashOnly = false;
+      from = 0;
+      continue;
+    }
+    const head = text.slice(0, m.index);
+    const tail = text.slice(m.index + m[0].length);
+    const wordStart = wordEdge(head, -1);
+    const wordEnd = wordEdge(tail, 1);
+    const prefix = head.slice(wordStart);
+    const suffix = tail.slice(0, wordEnd);
+    text =
+      head.slice(0, wordStart) +
+      braceAlternatives(m[1], budget)
+        .map((alt) => prefix + alt + suffix)
+        .join(' ') +
+      tail.slice(wordEnd);
+    from = wordStart;
   }
-  const head = text.slice(0, m.index);
-  const tail = text.slice(m.index + m[0].length);
-  // An alternative holds no brace, so a group that the substitution creates
-  // can start no earlier than the last `{` before it.
-  const open = head.lastIndexOf('{');
-  const next = open === -1 ? m.index : open;
-  return braceAlternatives(m[1], budget).some((alt) =>
-    expansionHasBypass(head + alt + tail, next, bashOnly, budget),
-  );
+}
+
+/**
+ * Where the word around a brace group ends: the first whitespace outside any
+ * other brace group, scanning `text` backward (dir -1) or forward (dir 1).
+ */
+function wordEdge(text, dir) {
+  const [into, outOf] = dir === 1 ? ['{', '}'] : ['}', '{'];
+  let depth = 0;
+  for (
+    let k = dir === 1 ? 0 : text.length - 1;
+    k >= 0 && k < text.length;
+    k += dir
+  ) {
+    const c = text[k];
+    if (c === into) depth++;
+    else if (c === outOf) depth = Math.max(0, depth - 1);
+    else if (depth === 0 && /\s/.test(c)) return dir === 1 ? k : k + 1;
+  }
+  return dir === 1 ? text.length : 0;
 }
 
 /** A `{` with a later `,` or `..` left over, in text naming git and commit. */
@@ -146,7 +189,7 @@ function containsHookBypass(command) {
   // A throw (budget spent, braces unresolved) reaches bypassOrUnreadable,
   // which blocks.
   return [...new Set(readings(command))].some((r) =>
-    expansionHasBypass(r, 0, true, budget),
+    expansionHasBypass(r, budget),
   );
 }
 

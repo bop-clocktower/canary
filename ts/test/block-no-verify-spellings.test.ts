@@ -154,6 +154,18 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
       'a wide range before a brace -n',
       `${'{\u0001..\uffff}'.repeat(4)} git commit -{n,}`,
     ],
+    // Ninth review: joined alternatives, and literal groups inside a group.
+    ['alternatives that join into the bypass', 'git {commit,-n}'],
+    ['joined alternatives with a word prefix', 'git co{mmit,} -n'],
+    ['joined alternatives, flag in a quoted one', "git co{mmit,'x -n'}"],
+    ['joined alternatives with a suffix', "git {comm,'x -'}{it,n}"],
+    ['a literal group inside an expanding one', 'git commit -{n{x},m}'],
+    ['a literal group hiding the commit word', 'git {commit{x},y} -n'],
+    ['a stray closing brace', 'git commit -n}'],
+    [
+      'nesting too deep to check',
+      `${'{'.repeat(70)}a${'}'.repeat(70)} git commit -{n,}`,
+    ],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -174,6 +186,8 @@ describe('block-no-verify allows what is not the bypass', () => {
       'git commit -m "$(cat <<\'EOF\'\nfix(hooks): tighten the check\n\nWhy it changed.\nEOF\n)"',
     ],
     ['an amend with no edit', 'git commit --amend --no-edit'],
+    ['a nested JS object literal', 'node -e "f({a:1,b:{c:2}})"'],
+    ['a jq object filter', "jq '{a: .x, b: {c: 1}}' data.json"],
     [
       'brace expansion with no git',
       'mkdir -p out/{a,b,c}/{d,e,f}/{g,h,i}/{j,k,l}',
@@ -211,7 +225,7 @@ describe('block-no-verify allows what is not the bypass', () => {
   });
 
   it('blocks brace expansion too large to check', () => {
-    expect(exitFor(`echo ${'{a,b}'.repeat(11)}`)).toBe(2);
+    expect(exitFor(`echo ${'{a,b}'.repeat(16)}`)).toBe(2);
   });
 });
 
