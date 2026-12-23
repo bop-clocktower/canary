@@ -1209,10 +1209,9 @@ describe('upgrade: failure detail fallbacks', () => {
   });
 });
 
-describe('ticket-update: result coercion and quiet outcomes', () => {
-  // No linkage: the one quiet outcome left. A ticket key with no comment posted
-  // used to be quiet too, and is the failure #1413 made exit 1.
-  function quietResult(): UpdateResult {
+describe('ticket-update: result coercion and the no-linkage abstention', () => {
+  // No linkage used to be a quiet exit 0; #1552 made it abstain.
+  function unlinkedResult(): UpdateResult {
     return new UpdateResult({
       ticket_key: null,
       project_key: null,
@@ -1236,26 +1235,26 @@ describe('ticket-update: result coercion and quiet outcomes', () => {
             fake({
               update: async (s: RunSummary) => {
                 seen.push(s);
-                return quietResult();
+                return unlinkedResult();
               },
             }),
         },
       });
-      expect(res.code).toBe(0);
+      expect(res.code).toBe(3);
       expect(seen.map((s) => s.result)).toEqual(['FAIL']);
     } finally {
       rmTmp(dir);
     }
   });
 
-  it('prints nothing when nothing was posted or attempted', async () => {
+  it('abstains out loud when nothing was posted or attempted', async () => {
     const res = await invokeCanary(['ticket-update'], {
       deps: {
-        makeTicketUpdater: () => fake({ update: async () => quietResult() }),
+        makeTicketUpdater: () => fake({ update: async () => unlinkedResult() }),
       },
     });
-    expect(res.code).toBe(0);
-    // Nothing happened and the updater said nothing, so the CLI adds nothing.
-    expect(res.stdout.trim()).toBe('');
+    expect(res.code).toBe(3);
+    expect(res.stdout).toContain('Abstained');
+    expect(res.stdout).not.toContain('Comment');
   });
 });
