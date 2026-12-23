@@ -84,9 +84,10 @@ under the project's former name) are documented in the
   `--json` lists it in `malformed_files`.
 - **The PR guardian no longer hides changed lines behind a misread comment
   (#1553, #1565).** A `/*` inside a multi-line template, or inside a regex after
-  `)`, blanked the lines below it. A multi-line template could also get a module
-  with runtime code treated as type-only. A long run of empty statements no
-  longer makes that check quadratic.
+  `)`, blanked the lines below it. Where the source can be read two ways, a line
+  now counts if either reading keeps it. A multi-line template could also get a
+  module with runtime code treated as type-only. A long run of empty statements
+  no longer makes that check quadratic.
 - **`heal-test` names every sleep or wait it leaves in place (#1743).** It
   skipped a call that spans lines, or takes a nested call, and printed "No
   auto-fixable patterns found". It now reports the file and line.
