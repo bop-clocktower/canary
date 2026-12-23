@@ -3,16 +3,22 @@
 // Saves a brief session summary before context compaction.
 // Writes to .harness/state/pre-compact-summary.json.
 // Fail-open: always exits 0.
-import {
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+//
+// The plugin runs this hook in every project, so the project's tree decides
+// what `.harness/state` is. A committed symlink on that path would point the
+// write at any file the user can write (CWE-59), so the hook refuses when any
+// segment is a link, and writes the file itself without following one. The
+// helpers ship in the same plugin root (`.claude-plugin` sources ".").
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { standDownFor } from './_harness_dedup.mjs';
+import {
+  symlinkOnPath,
+  writeFileNoFollow,
+} from '../agents/skills/lib/hardening/paths.mjs';
+
+const SUMMARY_REL = join('.harness', 'state', 'pre-compact-summary.json');
 
 function readJsonSafe(path) {
   try {
@@ -80,6 +86,12 @@ async function main() {
 
   try {
     const cwd = process.cwd();
+    if (symlinkOnPath(cwd, SUMMARY_REL)) {
+      process.stderr.write(
+        `[pre-compact-state] ${SUMMARY_REL} is or passes through a symlink — not writing (fail-open)\n`,
+      );
+      process.exit(0);
+    }
     const harnessDir = join(cwd, '.harness');
     const stateDir = join(harnessDir, 'state');
     mkdirSync(stateDir, { recursive: true });
@@ -98,8 +110,10 @@ async function main() {
       currentPhase: (state.position || {}).phase ?? null,
     };
 
-    const outPath = join(stateDir, 'pre-compact-summary.json');
-    writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n');
+    writeFileNoFollow(
+      join(cwd, SUMMARY_REL),
+      JSON.stringify(summary, null, 2) + '\n',
+    );
 
     process.stderr.write('[pre-compact-state] Saved pre-compact summary\n');
     process.exit(0);

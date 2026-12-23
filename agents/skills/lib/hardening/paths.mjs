@@ -62,3 +62,38 @@ export function symlinkOnPath(root, rel) {
 export function realWithin(root, p) {
   return within(fs.realpathSync(root), fs.realpathSync(p));
 }
+
+/**
+ * Write `data` to `file` without ever writing through a symlink at `file`.
+ *
+ * `writeFileSync` follows a link at its target: a dangling one creates the
+ * file it names, anywhere, and a live one rewrites it. So a link at `file`
+ * throws, naming the path so the caller can say why. The open itself carries
+ * O_NOFOLLOW where the platform has it (every POSIX one), so a link planted
+ * between that check and the open fails the open (ELOOP) instead of being
+ * followed: no check-then-use window on the final component. The write is in
+ * place, so the file keeps its mode and a read-only file still refuses it.
+ * Windows has no O_NOFOLLOW; there the `lstat` check stands alone. The PARENT
+ * is the caller's to check (`symlinkOnPath`) before it gets here.
+ *
+ * @param {string} file
+ * @param {string} data
+ */
+export function writeFileNoFollow(file, data) {
+  const refuse = () =>
+    new Error(`refusing to write through a symlink: ${file}`);
+  if (fs.lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())
+    throw refuse();
+  const { O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW = 0 } = fs.constants;
+  let fd;
+  try {
+    fd = fs.openSync(file, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0o666);
+  } catch (exc) {
+    throw exc.code === 'ELOOP' ? refuse() : exc;
+  }
+  try {
+    fs.writeFileSync(fd, data, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}

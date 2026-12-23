@@ -10,7 +10,12 @@ import {
   jsonErrorReason,
   systemErrorReason,
 } from '../lib/hardening/errors.mjs';
-import { realWithin, symlinkOnPath, within } from '../lib/hardening/paths.mjs';
+import {
+  realWithin,
+  symlinkOnPath,
+  within,
+  writeFileNoFollow,
+} from '../lib/hardening/paths.mjs';
 
 const ROOT = path.resolve('/repo');
 
@@ -26,6 +31,45 @@ describe('within: the one containment predicate', () => {
     expect(within(ROOT, p)).toBe(inside);
   });
 });
+
+describe.skipIf(process.platform === 'win32')(
+  'writeFileNoFollow (CWE-59)',
+  () => {
+    let dir: string;
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nofollow-'));
+    });
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    it('writes a new file and replaces an existing one', () => {
+      const f = path.join(dir, 'out.json');
+      writeFileNoFollow(f, 'one\n');
+      writeFileNoFollow(f, 'two\n');
+      expect(fs.readFileSync(f, 'utf8')).toBe('two\n');
+      expect(fs.readdirSync(dir)).toEqual(['out.json']);
+    });
+
+    it('refuses a dangling link and creates nothing at its target', () => {
+      const target = path.join(dir, 'target.json');
+      const link = path.join(dir, 'out.json');
+      fs.symlinkSync(target, link);
+      expect(() => writeFileNoFollow(link, 'x')).toThrow(
+        /refusing to write through a symlink/,
+      );
+      expect(fs.existsSync(target)).toBe(false);
+      expect(fs.readdirSync(dir)).toEqual(['out.json']);
+    });
+
+    it('refuses a live link and leaves its target alone', () => {
+      const target = path.join(dir, 'target.json');
+      fs.writeFileSync(target, 'keep');
+      const link = path.join(dir, 'out.json');
+      fs.symlinkSync(target, link);
+      expect(() => writeFileNoFollow(link, 'x')).toThrow(/symlink/);
+      expect(fs.readFileSync(target, 'utf8')).toBe('keep');
+    });
+  },
+);
 
 describe('symlinkOnPath and realWithin', () => {
   let tmp: string;

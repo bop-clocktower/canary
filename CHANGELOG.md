@@ -657,6 +657,22 @@ under the project's former name) are documented in the
   `BASE_REF` that does not resolve is an error, not a silent fall-back to
   `main`.
 
+### Security
+
+- **The PreCompact hook and canary-katana no longer write through a symlink the
+  repository planted (CWE-59).** The plugin's `hooks/pre-compact-state.mjs` runs
+  in every project and wrote `.harness/state/pre-compact-summary.json`, and
+  katana wrote its default ledger `.canary/quarantine.json`, both following
+  symlinks. A branch that committed either path, or `.harness`, `.harness/state`
+  or `.canary`, as a link could make them create or overwrite any file the user
+  can write. Both now refuse when any segment of the path is a symlink: the hook
+  prints a note and still exits 0, and katana exits 1 (3 under `--check`) and
+  writes nothing. The write itself goes through a new `writeFileNoFollow` in
+  `agents/skills/lib/hardening/paths.mjs`, which opens with `O_NOFOLLOW` where
+  the platform has it. A `--ledger` outside the repository is the operator's
+  choice and is still allowed, but katana never writes through a link at the
+  ledger file itself.
+
 ## [10.2.0] - 2026-12-21
 
 ### Added

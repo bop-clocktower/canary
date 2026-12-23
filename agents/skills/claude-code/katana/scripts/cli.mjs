@@ -31,6 +31,7 @@ import * as ledger from './ledger.mjs';
 import { checkUsageError, runCheck } from './check.mjs';
 import { abstains, renderText, visible } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { symlinkOnPath, within } from '../../../lib/hardening/paths.mjs';
 
 const PREFIX = 'canary-katana:';
 
@@ -212,6 +213,12 @@ export function main(argv = [], deps = {}) {
 
   const repo = args.repo;
   const ledgerPath = ledgerPathFor(args);
+  const linked = linkedLedger(repo, ledgerPath);
+  if (linked) {
+    warn(linked);
+    // --check: a ledger that cannot be read abstains (3), as a corrupt one does.
+    return args.check ? 3 : 1;
+  }
   if (args.check) return runCheck(args, positionals, ledgerPath);
 
   const loaded = readDiff(repo, args.diffFile);
@@ -266,6 +273,31 @@ function ledgerPathFor(args) {
   return args.ledger != null
     ? args.ledger
     : path.join(args.repo, '.canary', 'quarantine.json');
+}
+
+/**
+ * Why the ledger path must not be used, or null. Inside the repository the
+ * checked-out tree decides what is a symlink, so a link on any segment --
+ * `.canary` itself, or the ledger file, dangling or not -- would point katana's
+ * write at a file the operator never named (CWE-59). A path outside the repo is
+ * the operator's own choice and is left alone; `appendEntries` still refuses a
+ * link at the file itself.
+ */
+function linkedLedger(repo, ledgerPath) {
+  const root = path.resolve(repo);
+  const abs = path.resolve(ledgerPath);
+  if (!within(root, abs)) return null;
+  let linked;
+  try {
+    linked = symlinkOnPath(root, path.relative(root, abs));
+  } catch {
+    // A segment that is not a directory (ENOTDIR) holds no link below it;
+    // the ledger read or write reports that failure itself, as before.
+    return null;
+  }
+  return linked
+    ? `ledger path is or passes through a symlink; refusing to read or write it: ${ledgerPath}`
+    : null;
 }
 
 /** The diff to scan, or null after printing why it could not be read. */

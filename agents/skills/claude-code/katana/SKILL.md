@@ -260,7 +260,14 @@ against the file's git history.
 ## The ledger
 
 Append-only JSON at `.canary/quarantine.json` (override with `--ledger`). Each
-row carries full provenance so a vanished test leaves a trail:
+row carries full provenance so a vanished test leaves a trail.
+
+A ledger path inside the repository that is, or passes through, a symlink
+(`.canary` itself, or the file, dangling or not) is refused: katana names it,
+exits `1` (`3` under `--check`) and writes nothing, because the checked-out
+branch decides what is a link (CWE-59). A `--ledger` outside the repository is
+your own choice and is allowed, but a link at the ledger file itself is never
+written through.
 
 ```json
 {
@@ -434,11 +441,11 @@ canary skills run canary-katana -- --check tests/e2e  # narrowed to PATHs
 canary skills run canary-katana -- --check --json
 ```
 
-| Exit | Meaning                                                                                                                                  |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `0`  | every static skip has a ledger row, and nothing is focused                                                                               |
-| `1`  | a static skip has no row (listed as `file:line`, title, marker, and the fix), or a focus marker is committed                             |
-| `3`  | abstained: zero test files and zero parked units read, a PATH that selected neither, or a ledger that is not valid JSON or not an object |
+| Exit | Meaning                                                                                                                                                                            |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | every static skip has a ledger row, and nothing is focused                                                                                                                         |
+| `1`  | a static skip has no row (listed as `file:line`, title, marker, and the fix), or a focus marker is committed                                                                       |
+| `3`  | abstained: zero test files and zero parked units read, a PATH that selected neither, a ledger that is not valid JSON or not an object, or an in-repo ledger path through a symlink |
 
 **What counts as static.** The patterns are the ones diffscan uses when it
 records a skip, so the check and the recorder agree on what a skip is:
@@ -640,11 +647,11 @@ mainline. It does not assume the mainline is `main`, because many repos
 integrate elsewhere (develop -> uat -> main). The first source that resolves
 wins:
 
-1. **`BASE_REF`**: your integration branch. A bare name (`develop`) is tried
-   as a local branch, then as `origin/develop`. Set but unresolvable is an
-   error (exit 1, nothing written), never a quiet fall-back to another branch.
-2. **`GITHUB_BASE_REF`**: the PR's base in GitHub Actions, as
-   `origin/<base>`. Skipped when the checkout has not fetched it.
+1. **`BASE_REF`**: your integration branch. A bare name (`develop`) is tried as
+   a local branch, then as `origin/develop`. Set but unresolvable is an error
+   (exit 1, nothing written), never a quiet fall-back to another branch.
+2. **`GITHUB_BASE_REF`**: the PR's base in GitHub Actions, as `origin/<base>`.
+   Skipped when the checkout has not fetched it.
 3. **`origin/HEAD`**: the remote's default branch, when the clone records it.
 4. `origin/main`, `origin/master`, `main`, `master`, `develop`, then HEAD's
    parent.

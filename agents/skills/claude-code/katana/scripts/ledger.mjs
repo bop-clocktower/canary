@@ -19,6 +19,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { writeFileNoFollow } from '../../../lib/hardening/paths.mjs';
+
 export const SCHEMA_VERSION = 2;
 
 // The fields, in the order they define a row's identity for de-duplication.
@@ -269,6 +271,8 @@ export function appendEntries(filePath, entries) {
 
   doc.schema_version = SCHEMA_VERSION;
   fs.mkdirSync(path.dirname(path.resolve(filePath)), { recursive: true });
-  fs.writeFileSync(filePath, `${JSON.stringify(doc, null, indent)}\n`, 'utf8');
+  // Never through a link at the file itself (CWE-59): a dangling one would
+  // create the file it names, a live one rewrite it.
+  writeFileNoFollow(filePath, `${JSON.stringify(doc, null, indent)}\n`);
   return doc;
 }
