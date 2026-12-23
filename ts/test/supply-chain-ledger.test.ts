@@ -365,7 +365,8 @@ describe('supply-chain audit: real npm over nested lockfiles (#1436)', () => {
       expect(r.code, r.log).toBe(0);
       const line = supplyLine(render(dir));
       expect(line).toMatch(/Supply chain:\*\* 0 \(/);
-      expect(line).toContain('1 lockfile');
+      // Unqualified, a measured 0 reads as the whole supply chain (#1555).
+      expect(line).toContain('1 npm lockfile (Python not audited)');
       expect(line).not.toContain('not measured');
     },
     NPM_TIMEOUT,

@@ -100,7 +100,8 @@ function fmtMeasured(audit, lockfiles) {
   return (
     `${sum('total')} (` +
     SEVERITIES.map((k) => `${k}: ${sum(k)}`).join(', ') +
-    `) across ${lockfiles.length} ${noun}, ` +
+    // Name what was covered: `requirements-dev.txt` is never audited (#1555).
+    `) across ${lockfiles.length} npm ${noun} (Python not audited), ` +
     `audited ${String(audit.capturedAt ?? '?').slice(0, 10)} ` +
     `at \`${String(audit.commit ?? '').slice(0, 12)}\``
   );
