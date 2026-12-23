@@ -14,7 +14,7 @@
  */
 
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Command } from 'commander';
@@ -431,16 +431,19 @@ interface VerifyOptions {
 /**
  * Run the examples half, or explain why it could not run.
  *
- * The examples half spawns a CLI. When there is no built one, the honest result
- * is a zero denominator carrying the reason -- an unrunnable runner must never
- * look like a clean corpus.
+ * The examples half spawns a CLI: the running one unless `--canary-bin` names
+ * another. When that file is missing, the honest result is a zero denominator
+ * carrying the reason -- an unrunnable runner must never look like a clean
+ * corpus.
  */
 function exampleHalf(
   opts: VerifyOptions,
   surfaces: SurfaceDeclaration[],
   root: string,
 ): GateResult<ExampleFinding> {
-  const bin = opts.canaryBin ?? join(root, 'ts', 'bin', 'canary.js');
+  // The running CLI, never `<root>/ts/bin/canary.js`: the root is the tree
+  // under inspection, often a clone, and its own SKILL.md picks the examples.
+  const bin = opts.canaryBin ?? CANARY_BIN;
   if ((opts.runExamples ?? true) && existsSync(bin)) {
     return checkExamples(surfaces, spawnRunner(bin), root);
   }
@@ -453,7 +456,7 @@ function exampleHalf(
         reason:
           opts.runExamples === false
             ? '--no-run-examples was passed'
-            : `no built CLI at ${bin} (run \`npm --prefix ts run build\`)`,
+            : `no CLI at ${bin} (check --canary-bin)`,
       },
     ],
   };
@@ -638,7 +641,10 @@ function registerVerify(program: Command, deps: MainDeps): void {
       '--no-run-examples',
       'Inspect declarations only; do not execute documented examples.',
     )
-    .option('--canary-bin <path>', 'CLI to spawn for documented examples.')
+    .option(
+      '--canary-bin <path>',
+      'CLI to spawn for documented examples (default: this canary).',
+    )
     .action((opts: VerifyOptions, cmd: Command) => {
       verifyCmd(opts, deps, canaryCommandsOf(cmd));
     });

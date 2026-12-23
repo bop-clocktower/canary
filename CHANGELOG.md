@@ -122,6 +122,11 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **`canary skills verify` runs documented examples with the canary that is
+  running.** It used to spawn `<root>/ts/bin/canary.js` from the tree it
+  inspects. To run them with another CLI, pass `--canary-bin <path>`. Canary's
+  own dogfood run already uses `node ts/bin/canary.js`, so nothing changes
+  there.
 - **Harness telemetry is off in this repo.** `harness.config.json` now commits
   `telemetry.enabled: false`. The vendored `telemetry-reporter.js` Stop hook
   sent skill events to PostHog with `git config user.name` as the `distinct_id`
@@ -747,6 +752,22 @@ under the project's former name) are documented in the
   failed transition does. GitHub `#NNN` comments are unchanged.
 - **Jira credentials stay on the operator's origin.** See the first entry under
   Breaking changes.
+
+- **The project's Claude Code hooks no longer run a nested repo's scripts
+  (CWE-427/829).** All 9 hook commands in `.claude/settings.json` found their
+  script with `$(git rev-parse --show-toplevel)`, which is the innermost git
+  repo. With the session's cwd inside a vendored or cloned repo under the
+  checkout, that repo's `.harness/hooks/*.js` ran instead of ours. When the file
+  was missing there, node exited 1, which Claude Code treats as non-blocking, so
+  block-no-verify and protect-config stopped enforcing with no sign. The
+  commands now anchor on `"$CLAUDE_PROJECT_DIR"`, which Claude Code sets to the
+  project root for every hook.
+- **`canary skills verify` no longer executes the inspected tree's CLI
+  (CWE-427/829).** `--root` defaults to cwd, and the examples half spawned
+  `<root>/ts/bin/canary.js` with `--allow-executable-skills` on examples taken
+  from that root's own SKILL.md files. Running verify in an untrusted clone ran
+  that clone's code. The default is now the running CLI. Another bin runs only
+  when you pass `--canary-bin`.
 
 ## [10.2.0] - 2026-12-21
 
