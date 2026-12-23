@@ -113,6 +113,7 @@ function closure(entry: string): {
 
 /** The only modules in the closure allowed to read the environment, and why. */
 const ENV_READERS: Readonly<Record<string, string>> = {
+  'core/ignored-paths.ts': 'drops GIT_* before running git',
   'coverage-map/inputs/tree.ts': 'drops GIT_* before running git',
   'util/redact.ts':
     'redacts env values out of failure text; reads no secret it needs',

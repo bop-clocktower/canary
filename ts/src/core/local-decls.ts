@@ -13,6 +13,8 @@
  * so a declaration written inside a fixture string is never seen.
  */
 
+import { scanStructure } from './js-literals.js';
+
 /**
  * A local declaration whose body may reach the target set.
  *
@@ -249,4 +251,43 @@ function destructuredAssignDecls(code: string): LocalDecl[] {
     if (names.length > 0) decls.push({ names, body, start });
   }
   return decls;
+}
+
+const SETUP_HOOK = /(?<![\w$.])(?:beforeEach|beforeAll)\s*\(/g;
+const LINE_COMMENT = /\/\/.*$/gm;
+/**
+ * A name the statement assigns (`app =`), calls into (`app.register(`), or
+ * passes on (`mount(app, routes)`). A comparison (`if (app == routes)`) wires
+ * nothing.
+ */
+const WIRED_NAME =
+  /(?<![\w$.])([A-Za-z_$][\w$]*)\s*(?:=(?![=>])|[?!]?\.|(?=[,)]))/g;
+
+/**
+ * Which of `pending` (module-level `let`s with no initializer) a setup hook
+ * wires to the target (#1388): `app = Fastify(); await app.register(routes)`
+ * makes `app` a handle on `routes`. Only a name sharing a STATEMENT with the
+ * target counts; crediting the whole hook would clear a test that never uses it.
+ */
+export function hookWiredNames(
+  code: string,
+  pending: ReadonlySet<string>,
+  reachesTarget: (statement: string) => boolean,
+): Set<string> {
+  const wired = new Set<string>();
+  if (pending.size === 0) return wired;
+  const { parens } = scanStructure(code);
+  for (const m of code.matchAll(SETUP_HOOK)) {
+    const open = m.index + m[0].length - 1;
+    const close = parens.get(open);
+    if (close === undefined) continue;
+    const body = code.slice(open + 1, close).replace(LINE_COMMENT, '');
+    // A semicolon-free file has one statement per line, near enough.
+    for (const statement of body.split(body.includes(';') ? ';' : '\n')) {
+      if (!reachesTarget(statement)) continue;
+      for (const [, name] of statement.matchAll(WIRED_NAME))
+        if (pending.has(name!)) wired.add(name!);
+    }
+  }
+  return wired;
 }

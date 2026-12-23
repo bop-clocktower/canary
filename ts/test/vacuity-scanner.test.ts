@@ -1178,7 +1178,7 @@ describe('VAC-003 — every assertion asserts absence', () => {
         `it('x', () => {\n` +
         `  const subs = [1];\n` +
         `  save(subs);\n` +
-        `  expect(subs).not.toBeNull();\n` +
+        `  expect(subs).toBeNull();\n` +
         `});\n`,
     );
     expect(rules(r.findings)).toContain('VAC-003');
@@ -1296,14 +1296,14 @@ describe('VAC-005 — trivially true presence on a bystander (#870)', () => {
   });
 
   it('leaves an all-absence test to VAC-003 rather than reporting it twice', () => {
-    // `.not.toBeNull()` already counts as absence (via `.not.to*`), so an
-    // all-negated test is VAC-003's to judge. VAC-005 needs at least one plain
-    // presence matcher.
+    // Two rules on one test make an author dismiss both. A negated absence
+    // (`.not.toBeNull()`) is presence since #1364, so it is VAC-005's to judge.
     const r = scan(
       'a.test.ts',
       IMPORTS +
-        `it('x', () => {\n  const subs = [1];\n  save(subs);\n  expect(subs).not.toBeNull();\n});\n`,
+        `it('x', () => {\n  const subs = [1];\n  save(subs);\n  expect(subs).toBeNull();\n});\n`,
     );
+    expect(rules(r.findings)).toEqual(['VAC-003']);
     expect(rules(r.findings)).not.toContain('VAC-005');
   });
 

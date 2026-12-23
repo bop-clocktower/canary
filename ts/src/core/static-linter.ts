@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 
-import { commentEnd, literalEnd } from './js-literals.js';
+import { commentEnd, literalEnd, scanStructure } from './js-literals.js';
 import { isJsxPath, maskJsxText } from './jsx-text.js';
 import { localDecls } from './local-decls.js';
 import { blankStringContent } from './string-literals.js';
@@ -805,9 +805,16 @@ export function enumerateTests(
     return out;
   }
   const suites = skippedSuiteSpans(code);
-  const decls = [...code.matchAll(TEST_FN_JS)].filter(
-    (m) => !inLineComment(code, m.index! + (/^\s/.test(m[0]) ? 1 : 0)),
-  );
+  // #1367: `inLineComment` reads one line, so prose on a middle line of a block
+  // comment ("finish reading it (`Done`)") declared a phantom test.
+  const { blockComments } = scanStructure(code);
+  const decls = [...code.matchAll(TEST_FN_JS)].filter((m) => {
+    const kw = m.index! + (/^\s/.test(m[0]) ? 1 : 0);
+    return (
+      !inLineComment(code, kw) &&
+      !blockComments.some(([from, to]) => kw >= from && kw < to)
+    );
+  });
   for (let i = 0; i < decls.length; i += 1) {
     const m = decls[i]!;
     const start = m.index!;

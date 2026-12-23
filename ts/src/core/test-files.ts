@@ -17,6 +17,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
+import { ignoredPaths } from './ignored-paths.js';
 import { JS_TEST_EXTENSIONS } from './static-linter.js';
 
 /** True when `p` is a readable directory. A missing path is not one. */
@@ -50,22 +51,45 @@ function isLinkToFile(p: string): boolean {
   }
 }
 
+interface WalkOptions {
+  /** Follow a symlink to a FILE. A linked directory is never walked. */
+  links?: boolean;
+  /** Paths to leave out, files or directories. */
+  ignored?: ReadonlySet<string>;
+  /**
+   * Called with each directory below the root holding its own `.git` -- a
+   * worktree, clone or submodule -- which is then left out. Omit to walk them.
+   */
+  onNestedRepo?: (dir: string) => void;
+}
+
 /**
- * Every file under `dir`. A symlink is followed only with `links`, and only to
- * a file: a linked DIRECTORY is never walked, so a link cycle cannot loop.
+ * Every file under `dir`. A linked DIRECTORY is never walked, so a link cycle
+ * cannot loop. Appends to one array rather than spreading each child's result
+ * into `push()`, which overflows the stack past ~100k entries (#1362).
  */
-function walkFiles(dir: string, links = false): string[] {
-  const out: string[] = [];
+function walkFiles(
+  dir: string,
+  options: WalkOptions = {},
+  out: string[] = [],
+  root = dir,
+): string[] {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
   } catch {
     return out;
   }
+  const { links, ignored, onNestedRepo } = options;
+  if (onNestedRepo && dir !== root && entries.some((e) => e.name === '.git')) {
+    onNestedRepo(dir);
+    return out;
+  }
   for (const e of entries) {
     const full = join(dir, e.name);
+    if (ignored?.has(full)) continue;
     if (e.isDirectory()) {
-      if (!IGNORED_DIRS.has(e.name)) out.push(...walkFiles(full, links));
+      if (!IGNORED_DIRS.has(e.name)) walkFiles(full, options, out, root);
     } else if (e.isFile()) out.push(full);
     else if (links && e.isSymbolicLink() && isLinkToFile(full)) out.push(full);
   }
@@ -97,9 +121,18 @@ export function isCollectedTestFile(name: string): boolean {
   return PY_TEST_FILE_RE.test(name) || JS_TEST_FILE_RE.test(name);
 }
 
-/** Recursive test-file glob (union of the test patterns), sorted by path. */
-export function collectTestFiles(dir: string): string[] {
-  return walkFiles(dir)
+/**
+ * Recursive test-file glob (union of the test patterns), sorted by path.
+ *
+ * Leaves out what git ignores and any nested checkout (#1362). Each nested
+ * checkout git does NOT ignore is passed to `onNestedRepo`, so a caller can
+ * say that the scan was narrowed.
+ */
+export function collectTestFiles(
+  dir: string,
+  onNestedRepo: (dir: string) => void = () => {},
+): string[] {
+  return walkFiles(dir, { ignored: ignoredPaths(dir), onNestedRepo })
     .filter((p) => isCollectedTestFile(basename(p)))
     .sort();
 }
@@ -107,10 +140,12 @@ export function collectTestFiles(dir: string): string[] {
 /**
  * {@link collectTestFiles} plus symlinks to test files. For asking whether a
  * test still exists (#1561), not for scanning: the inventory does not collect
- * a linked test, so its absence there says nothing about the disk.
+ * a linked test, so its absence there says nothing about the disk. For the same
+ * reason it filters nothing: a gitignored test missing here would be read as
+ * deleted, and its history retired.
  */
 export function collectTestFilesAndLinks(dir: string): string[] {
-  return walkFiles(dir, true)
+  return walkFiles(dir, { links: true })
     .filter((p) => isCollectedTestFile(basename(p)))
     .sort();
 }

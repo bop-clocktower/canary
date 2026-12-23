@@ -17,13 +17,10 @@
 import { readFileSync } from 'node:fs';
 import { posix, relative, sep } from 'node:path';
 
+import { isAssertion, isWeakAssertion } from './assertion-vocabulary.js';
 import { enumerateTests, frameworkForPath } from './static-linter.js';
 import { blankStringContent } from './string-literals.js';
-import {
-  isAssertion,
-  isPythonStdlibModule,
-  isWeakAssertion,
-} from './vacuity-scanner.js';
+import { isPythonStdlibModule } from './vacuity-scanner.js';
 
 export const INVENTORY_SCHEMA_VERSION = 1;
 
