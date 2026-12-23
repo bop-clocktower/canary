@@ -48,6 +48,9 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import type { GateResult, SkipEntry } from './gate-result.js';
 import { SurfaceKind, type SurfaceDeclaration } from './skill-surfaces.js';
@@ -322,18 +325,51 @@ export function extractExamples(
   return out;
 }
 
+/**
+ * Why an executable example must still not be run, or null to run it. The
+ * caller's trust policy: see {@link untrustedSkillRun}.
+ */
+export type ExampleRefusal = (command: string) => string | null;
+
+const NO_REFUSAL: ExampleRefusal = () => null;
+
+/**
+ * Refuse a `canary skills run <name>` example whose skill is not bundled.
+ *
+ * The runner grants `--allow-executable-skills` (see {@link exampleArgv}), and
+ * the child discovers skills beyond the bundled tier. An example naming a
+ * skill the inspected tree supplies would therefore execute that tree's code
+ * through our own trusted CLI (CWE-427/829). `bundled` null means the bundled
+ * tier could not be read, so no skill is trusted.
+ */
+export function untrustedSkillRun(
+  command: string,
+  bundled: ReadonlySet<string> | null,
+): string | null {
+  const [, sub, verb, ...rest] = command.split(/\s+/);
+  if (sub !== 'skills' || verb !== 'run') return null;
+  const name = rest.find((t) => !t.startsWith('-'));
+  if (name === undefined || bundled?.has(name)) return null;
+  return (
+    `\`${name}\` is not a bundled skill, so running it would execute code ` +
+    'from the inspected tree'
+  );
+}
+
 /** Execute the executable examples; report a verdict for every example. */
 export function runExamples(
   examples: DocumentedExample[],
   run: ExampleRunner,
   cwd: string,
+  refuse: ExampleRefusal = NO_REFUSAL,
 ): ExampleResult[] {
   return examples.map((example) => {
-    if (!example.executable) {
+    const refusal = example.executable ? refuse(example.command) : null;
+    if (!example.executable || refusal !== null) {
       return {
         example,
         verdict: ExampleVerdict.Unverifiable,
-        detail: example.reason ?? 'unverifiable',
+        detail: refusal ?? example.reason ?? 'unverifiable',
       };
     }
     const { status, output } = run(example.command, cwd);
@@ -405,6 +441,7 @@ export function checkExamples(
   surfaces: SurfaceDeclaration[],
   run: ExampleRunner,
   cwd: string,
+  refuse: ExampleRefusal = NO_REFUSAL,
 ): GateResult<ExampleFinding> {
   const tally: ExampleTally = { checked: 0, findings: [], skipped: [] };
 
@@ -443,7 +480,7 @@ export function checkExamples(
           'Add one placeholder-free help-shaped example (its own `--help`).',
       });
     }
-    tallyDeclaration(decl, runExamples(examples, run, cwd), tally);
+    tallyDeclaration(decl, runExamples(examples, run, cwd, refuse), tally);
   }
 
   return tally;
@@ -494,4 +531,22 @@ export function spawnRunner(canaryBin: string): ExampleRunner {
       output: `${res.stdout ?? ''}${res.stderr ?? ''}`,
     };
   };
+}
+
+/**
+ * Run `fn` with a fresh empty directory to use as the examples' cwd.
+ *
+ * The child's local skill tier walks cwd up to the nearest `.git`, so a cwd
+ * inside the inspected tree would let that tree's `.canary/skills/` shadow a
+ * bundled skill. A `.git` directory inside the scratch dir stops the walk
+ * there, so it never reaches a shared ancestor such as the system tmp dir.
+ */
+export function inNeutralDir<T>(fn: (cwd: string) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'canary-examples-'));
+  try {
+    mkdirSync(join(dir, '.git'));
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }

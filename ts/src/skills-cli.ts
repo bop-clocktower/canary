@@ -34,7 +34,9 @@ import { block, text } from './core/hardening/human.js';
 import {
   checkExamples,
   countDeclaredIllustrative,
+  inNeutralDir,
   spawnRunner,
+  untrustedSkillRun,
   type ExampleFinding,
 } from './core/skill-examples.js';
 import {
@@ -439,13 +441,19 @@ interface VerifyOptions {
 function exampleHalf(
   opts: VerifyOptions,
   surfaces: SurfaceDeclaration[],
-  root: string,
+  deps: MainDeps,
 ): GateResult<ExampleFinding> {
   // The running CLI, never `<root>/ts/bin/canary.js`: the root is the tree
   // under inspection, often a clone, and its own SKILL.md picks the examples.
   const bin = opts.canaryBin ?? CANARY_BIN;
   if ((opts.runExamples ?? true) && existsSync(bin)) {
-    return checkExamples(surfaces, spawnRunner(bin), root);
+    // Only bundled skills may run, and never from inside the inspected tree.
+    const bundled = deps.makeSkillRegistry().bundledNames();
+    return inNeutralDir((cwd) =>
+      checkExamples(surfaces, spawnRunner(bin), cwd, (command) =>
+        untrustedSkillRun(command, bundled),
+      ),
+    );
   }
   return {
     checked: 0,
@@ -587,7 +595,7 @@ function verifyCmd(
   const root = resolve(opts.root ?? deps.cwd());
   const surfaces = collectSurfaces(root);
   const surfaceResult = checkSurfaces(root, canaryCommands);
-  const exampleResult = exampleHalf(opts, surfaces, root);
+  const exampleResult = exampleHalf(opts, surfaces, deps);
 
   if (opts.json) {
     deps.out(verifyJson(root, surfaceResult, exampleResult));

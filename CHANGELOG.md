@@ -762,12 +762,29 @@ under the project's former name) are documented in the
   block-no-verify and protect-config stopped enforcing with no sign. The
   commands now anchor on `"$CLAUDE_PROJECT_DIR"`, which Claude Code sets to the
   project root for every hook.
+
+  checkout, that repo's `.harness/hooks/*.js` ran instead of ours. When the file
+  was missing there, node exited 1, which Claude Code treats as non-blocking, so
+  block-no-verify and protect-config stopped enforcing with no sign. The
+  commands now anchor on `"$CLAUDE_PROJECT_DIR"`, which Claude Code sets to the
+  project root for every hook.
+
+- **The quality-warner hook no longer runs a nested repo's formatter
+  (CWE-427/829).** It detected and ran Prettier from the session's cwd, so with
+  the cwd inside a nested repo, that repo's `.prettierrc.js` and
+  `node_modules/.bin/prettier` ran. It now works from `$CLAUDE_PROJECT_DIR`, and
+  it skips files inside a nested git repo, because Prettier would load that
+  repo's config for them.
 - **`canary skills verify` no longer executes the inspected tree's CLI
   (CWE-427/829).** `--root` defaults to cwd, and the examples half spawned
   `<root>/ts/bin/canary.js` with `--allow-executable-skills` on examples taken
   from that root's own SKILL.md files. Running verify in an untrusted clone ran
   that clone's code. The default is now the running CLI. Another bin runs only
-  when you pass `--canary-bin`.
+  when you pass `--canary-bin`. A `skills run` example also runs only when it
+  names a bundled skill, and examples run from an empty scratch directory. Any
+  other skill would have been found in the inspected tree's `.canary/skills/`
+  and run with `--allow-executable-skills`. Those examples are now reported as
+  unverifiable, with the reason.
 
 ## [10.2.0] - 2026-12-21
 
