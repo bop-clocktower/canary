@@ -244,7 +244,7 @@ describe('attributeLines: the lexical continuation judgement', () => {
 /**
  * #1408: a source the lexer loses falls back to "nearest record above". The
  * lexer is lost here by a regex after `)`, which the regex rule reads as
- * division, so its `//` is stripped as a comment and its `\(` stays open. (The
+ * division, so its `\(` stays open. (The
  * `report-anchor.ts` trigger stopped losing the lexer in #1515; this fixture has
  * to stay lost to reach the fallback.) With no record above, that pointed a line at
  * line 0, which has no hits, so module-load imports became a finding. Synthesized

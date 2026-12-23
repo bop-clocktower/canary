@@ -122,6 +122,15 @@ describe('stripComments: a certain regex leaves later comments alone (#1565)', (
   });
 });
 
+describe('a quoted `*/` before a `/*` in a template (#1553)', () => {
+  it('does not hide the changed line after the template', () => {
+    const source =
+      'const t = `\n"*/" /* x\n`;\nrun(\n  a);\n// */\nconst g = 1;';
+    expect(stripComments(source)).toBe(source.replace('// */', ''));
+    expect(attributeLines([5], new Set([1, 4, 7]), source)?.get(5)).toBe(4);
+  });
+});
+
 describe('continuation lexer: holes are code, template text is not (#1565)', () => {
   it('groups the statement after a multi-line template with a nested one', () => {
     const source = [

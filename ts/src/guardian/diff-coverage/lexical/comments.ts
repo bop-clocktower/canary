@@ -19,6 +19,8 @@ interface CommentScan {
   kept: boolean;
   /** No `/` before this index of the line opens a comment or a regex. */
   slashFrom: number;
+  /** The line's last backtick, found once: a search per `/` is quadratic. */
+  lastTick: number;
   /** Literals open at the current position. */
   open: Open;
   /** A backtick may have been misread: template text and code may be swapped. */
@@ -39,12 +41,13 @@ export function stripComments(source: string, unsure = false): string {
     guessed: false,
     kept: false,
     slashFrom: 0,
+    lastTick: -1,
     open: [],
     unsure,
   };
   const code = splitLines(source).map((line) => {
     const out = stripLine(line, scan);
-    if (endLine(out, scan.open) && line.includes('`')) scan.unsure = true;
+    if (endLine(out, scan.open) && scan.lastTick >= 0) scan.unsure = true;
     scan.tail = out.trimEnd().at(-1) ?? scan.tail;
     return out;
   });
@@ -71,6 +74,7 @@ function stripLine(line: string, scan: CommentScan): string {
   scan.guessed = false;
   scan.kept = false;
   scan.slashFrom = 0;
+  scan.lastTick = line.lastIndexOf('`');
   while (i < line.length) {
     if (scan.inBlock) {
       const end = line.indexOf('*/', i);
@@ -131,6 +135,7 @@ function commentStart(line: string, from: number, scan: CommentScan): number {
     } else if (startsRegex(line[i]!, scan.before)) {
       i = guessRegex(line, i, scan);
     } else {
+      if (line[i] === '/') doubtDivision(line, i, scan);
       scan.before = afterCode(scan.before, line[i]!);
     }
   }
@@ -151,8 +156,23 @@ function guessRegex(line: string, i: number, scan: CommentScan): number {
   const prev = line.slice(0, i).trimEnd().at(-1) ?? scan.tail;
   if (closed && NO_DIVISION.has(prev)) return end;
   scan.slashFrom = line.length;
-  scan.unsure ||= line.includes('`', i);
+  scan.unsure ||= scan.lastTick > i;
   return closed ? end : i;
+}
+
+/**
+ * The `/` at `i` reads as division, but after a `)` or a keyword the rule lacks
+ * it may open a regex. If one could close on this line, no comment opens before
+ * its end: `if (x) /a\/*b/.test(y);` blanked every line to the next `*\/`
+ * (#1553). A real comment is not inside that span, its own `/` ends it.
+ */
+function doubtDivision(line: string, i: number, scan: CommentScan): void {
+  if (!/[)a-z]$/.test(scan.before)) return; // `2 /`, `] /`: only division
+  const end = skipRegex(line, i);
+  scan.slashFrom = end;
+  if (end < line.length && hasQuote(line, i, end)) {
+    scan.unsure ||= scan.lastTick > i;
+  }
 }
 
 const QUOTES: ReadonlySet<string> = new Set(["'", '"', '`']);
@@ -178,12 +198,9 @@ const REGEX_BEFORE = /(?:^|[=([,:?!&|{};+\-*%<>~^]|\breturn|\btypeof)$/;
  * (`'x' / b; // a/b/*.ts`), `stripLine` keeps that `/*` as code unless it
  * closes on the line (#1583).
  *
- * A regex read as division (after `)`, or a keyword the rule lacks) is what this
- * module did for every regex before #1515: a `//` in it drops the rest of the
- * line, and a `/*` in it drops the lines up to the next `*\/`.
- *
- * The continuation lexer reads a blanked line as non-coverable. The type-only
- * detector fails closed on both, see `stepCode` in `type-only.ts`.
+ * A regex read as division (after `)`, or a keyword the rule lacks) keeps its
+ * text too, see {@link doubtDivision}. The type-only detector fails closed on
+ * both, see `stepCode` in `type-only.ts`.
  */
 export function startsRegex(ch: string, before: string): boolean {
   return ch === '/' && REGEX_BEFORE.test(before);
