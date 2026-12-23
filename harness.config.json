@@ -693,7 +693,7 @@
     "domainBlocklist": [".remember", ".kiro"]
   },
   "telemetry": {
-    "enabled": true
+    "enabled": false
   },
   "adoption": {
     "enabled": true

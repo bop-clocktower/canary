@@ -104,6 +104,15 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **Harness telemetry is off in this repo.** `harness.config.json` now commits
+  `telemetry.enabled: false`. The vendored `telemetry-reporter.js` Stop hook
+  sent skill events to PostHog with `git config user.name` as the
+  `distinct_id` whenever `.harness/telemetry.json` set no alias, so every
+  contributor who opened this public repo in Claude Code sent their name by
+  default. Nothing in canary reads that data.
+  `ts/test/harness-telemetry-off.test.ts` runs the real hook against the
+  committed config, with a positive control, so the off switch cannot rot
+  silently. (Audit pass 2, 2026-12-22.)
 - **`main` now merges through GitHub's merge queue.** Ruleset 16189198 carries a
   `merge_queue` rule (squash, all-green batches of up to 5, 30-minute check
   timeout), and `.github/required-checks.json` records it under `rulesetRules`.
