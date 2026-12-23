@@ -170,6 +170,9 @@ describe('<canary-pipeline-health> (criterion 10)', () => {
     ).querySelector('li')!;
     expect(li.textContent).not.toContain('0/0');
     expect(li.textContent).toContain('— (no tests counted)');
+    // #2084: nor a green pill, which says the opposite of the count beside it.
+    expect(li.getAttribute('data-state')).toBe('dark');
+    expect(li.querySelector('.pill')!.textContent).toBe('no tests counted');
   });
 
   it('prints no n/n for a run missing shards (#1200)', () => {

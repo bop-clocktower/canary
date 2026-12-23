@@ -311,3 +311,96 @@ describe('routing', () => {
     assert.equal(router.isTsCommand(['uninstall', '--global']), true);
   });
 });
+
+// A repo can track a symlink, so every project path is one the checkout can
+// aim. Following it deletes files the prompt never named (CWE-59, #2106).
+describe('project paths that pass through a symlink are left alone', () => {
+  let elsewhere;
+  beforeEach(() => {
+    elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'canary-uninst-else-'));
+  });
+  afterEach(() => {
+    fs.rmSync(elsewhere, { recursive: true, force: true });
+  });
+
+  const seed = (...rel) => {
+    const file = path.join(elsewhere, ...rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{"mcpServers":{"canary-mcp":{}}}');
+    return file;
+  };
+  const apply = (...flags) => {
+    const out = collector();
+    const code = uninstall.run(
+      ['--project', '--apply', ...flags],
+      deps({ out }),
+    );
+    return { code, text: out.get() };
+  };
+
+  for (const flags of [[], ['--include-generated']]) {
+    it(`keeps the files behind a linked .canary (${flags.join() || 'no flags'})`, () => {
+      const ledger = seed('quarantine.json');
+      const other = seed('notes', 'precious.txt');
+      fs.symlinkSync(elsewhere, path.join(project, '.canary'), 'dir');
+
+      const { code, text } = apply(...flags);
+
+      assert.ok(fs.existsSync(ledger));
+      assert.ok(fs.existsSync(other));
+      assert.equal(code, 0);
+      assert.match(text, /0 removed, 2 skipped/);
+      assert.match(text, /symlink/);
+    });
+  }
+
+  it('keeps reports behind a linked test-results', () => {
+    const file = seed('reports', 'precious.txt');
+    fs.symlinkSync(elsewhere, path.join(project, 'test-results'), 'dir');
+    const { text } = apply();
+    assert.ok(fs.existsSync(file));
+    assert.match(text, /0 removed/);
+  });
+
+  it('keeps generated tests behind a linked tests/, even when opted in', () => {
+    const file = seed('generated', 'precious.txt');
+    fs.symlinkSync(elsewhere, path.join(project, 'tests'), 'dir');
+    apply('--include-generated');
+    assert.ok(fs.existsSync(file));
+  });
+
+  it('does not rewrite the file a linked .mcp.json points at', () => {
+    const file = seed('shared.json');
+    const before = fs.readFileSync(file, 'utf8');
+    fs.symlinkSync(file, path.join(project, '.mcp.json'));
+    apply();
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+  });
+
+  it('refuses at removal time when .canary became a link after the scan', () => {
+    const canary = path.join(project, '.canary');
+    fs.mkdirSync(canary);
+    fs.writeFileSync(path.join(canary, 'quarantine.json'), '{}');
+    const artifacts = uninstall.enumerate({ scope: 'project' }, deps());
+    const other = seed('precious.txt');
+    fs.rmSync(canary, { recursive: true });
+    fs.symlinkSync(elsewhere, canary, 'dir');
+
+    const { removed, failed } = uninstall.removeAll(artifacts, deps());
+
+    assert.ok(fs.existsSync(other));
+    assert.equal(removed.length, 0);
+    assert.equal(failed.length, 1);
+    assert.match(failed[0].error, /symlink/);
+  });
+
+  it('still removes a real .canary holding a link, without following it', () => {
+    const file = seed('precious.txt');
+    fs.mkdirSync(path.join(project, '.canary'));
+    fs.symlinkSync(elsewhere, path.join(project, '.canary', 'link'), 'dir');
+    const { text } = apply();
+    assert.equal(fs.existsSync(path.join(project, '.canary')), false);
+    assert.ok(fs.existsSync(file));
+    assert.match(text, /1 removed/);
+  });
+});

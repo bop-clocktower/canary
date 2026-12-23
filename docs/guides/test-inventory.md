@@ -21,7 +21,8 @@ $ canary ci-ready
   similar directories.
 - Exit codes: `0` when the file was written. `3` (abstained) when no test was
   found, in which case **no file is written**. An empty inventory must not look
-  like a real input.
+  like a real input. `1` when `.canary` or the file is a symlink, which is never
+  written through.
 
 Run `canary inventory` before `canary ci-ready` wherever the inventory can go
 stale, for example as a CI step.

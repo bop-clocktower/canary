@@ -340,7 +340,13 @@ function initCmd(opts: InitOptions, deps: MainDeps): void {
     role_annotations_confirmed: true,
     atlassian_url: resolvedUrl,
   });
-  wd.write(mapping);
+  try {
+    wd.write(mapping);
+  } catch (exc) {
+    if (!(exc instanceof WorkflowDiscoveryError)) throw exc;
+    deps.out(`${pc.red(CROSS)} ${text(exc.message)}`);
+    throw new CliExitError(1);
+  }
 
   deps.out(`${pc.green(CHECK)} Created ${text(mappingPath)}`);
   deps.out(`  qa_passed  ${'\u{2192}'} '${text(opts.qaPassed)}'`);

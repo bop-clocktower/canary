@@ -18,6 +18,7 @@ import {
   PLUGIN_KEY,
   defaultGit,
   dirSize,
+  linkBelow,
   readJson,
   type Artifact,
   type EnumerateOptions,
@@ -256,7 +257,21 @@ function enumerateProject(
     });
   }
 
-  return found;
+  return found.map((a) => withoutLinks(a, cwd));
+}
+
+/**
+ * Removing a path that passes through a symlink deletes files the report never
+ * named, so it is skipped and the link is named instead.
+ */
+function withoutLinks(a: Artifact, cwd: string): Artifact {
+  const link = a.path && linkBelow(cwd, a.path);
+  if (!link) return a;
+  return {
+    ...a,
+    disposition: 'blocked',
+    reason: `${path.relative(cwd, link)} is a symlink; remove the link yourself if you no longer want it`,
+  };
 }
 
 export function enumerate(
@@ -272,14 +287,3 @@ export function enumerate(
   }
   return out;
 }
-
-export interface RemovalOutcome {
-  removed: Artifact[];
-  failed: Array<{ artifact: Artifact; error: string }>;
-}
-
-/**
- * Remove `.canary/` while preserving the quarantine ledger when it was not
- * opted into. Deleting the directory wholesale would take the ledger with it,
- * silently undoing the protection the `blocked` disposition just promised.
- */

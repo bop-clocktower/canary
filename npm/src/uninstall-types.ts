@@ -67,6 +67,21 @@ export function readJson(file: string): unknown {
   }
 }
 
+/**
+ * The first symlink on the way from `root` down to `target`, `target` itself
+ * included, or null. `root` and its ancestors are the user's own choice; what
+ * lies below is the checkout's, and a repo can track a symlink (CWE-59, #2106).
+ */
+export function linkBelow(root: string, target: string): string | null {
+  let current = root;
+  for (const part of path.relative(root, target).split(path.sep)) {
+    current = path.join(current, part);
+    const st = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (st?.isSymbolicLink()) return current;
+  }
+  return null;
+}
+
 /** Recursive byte size; best-effort, never throws. */
 export function dirSize(target: string): number {
   let total = 0;

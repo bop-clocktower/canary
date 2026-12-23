@@ -48,6 +48,16 @@ export function stateOf(latest, now) {
   return { state, text: state };
 }
 
+/**
+ * stateOf, except that a run which counted no tests (all skipped, or none) is
+ * grey and says so: its `passed` status proves nothing (#2084).
+ */
+export function provenState(latest, now) {
+  const found = stateOf(latest, now);
+  const why = found.state === 'passing' ? rateProblem(latest) : null;
+  return why ? { state: 'dark', text: why } : found;
+}
+
 export const failedOf = (run) => run.totals.failed + run.totals.timed_out;
 
 /** The contract lets a run say `passed` over failed tests; that still counts. */
@@ -131,7 +141,8 @@ export function countable(doc, now) {
  * one source for pipeline health's line and <canary-summary>'s tile, so the
  * two can never disagree. With nothing declared (null or []) there is no
  * denominator to count against (D12). Red only when a suite is failing: a
- * dark or never-reported suite is unproven, not failed, so it reads grey.
+ * dark or never-reported suite, or one whose run counted no tests, is unproven,
+ * not failed, so it reads grey.
  */
 export function suitesPassing(doc, now) {
   if (!doc.suites?.length)
@@ -140,7 +151,7 @@ export function suitesPassing(doc, now) {
       why: 'No expected suites are declared, so suites passing has no denominator.',
     };
   const states = suitesOf(doc).map((s) => {
-    const { state } = stateOf(s.latest, now);
+    const { state } = provenState(s.latest, now);
     return hasFailed(s, state) ? 'failing' : state;
   });
   const passing = states.filter((s) => s === 'passing').length;
