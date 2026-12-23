@@ -58,6 +58,23 @@ describe('canary vacuity-check', () => {
     }
   });
 
+  it('names a nested checkout that a directory scan left out (#1362)', async () => {
+    const home = mkTmp();
+    try {
+      const nested = join(home, 'tests', 'clone');
+      mkdirSync(join(nested, '.git'), { recursive: true });
+      writeFileSync(join(home, 'tests', 'a.test.ts'), SOUND, 'utf-8');
+      writeFileSync(join(nested, 'b.test.ts'), VACUOUS, 'utf-8');
+      const args = ['vacuity-check', join(home, 'tests'), '--json'];
+      const payload = JSON.parse((await invokeCanary(args)).stdout);
+      expect(payload.skipped_nested_repos).toEqual([nested]);
+      expect(payload.findings).toEqual([]);
+      expect(payload.checked).toBe(1);
+    } finally {
+      rmTmp(home);
+    }
+  });
+
   it('exits 3 when it matched no test file — abstention, not a pass', async () => {
     const home = mkTmp();
     try {

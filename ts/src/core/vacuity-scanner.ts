@@ -1134,8 +1134,6 @@ function absenceOnly(
   const { path: file, python } = ctx;
   // A Playwright locator shares Testing Library's names but is lazy.
   const queriesThrow = !python && !inE2EContext(ctx, block);
-  const provenBySibling = () =>
-    !python && targets !== null && ctx.siblings(block, targets, queriesThrow);
   if (targets === null) return [];
   const assertions = lines.filter((l) => isAssertion(l.text, python));
   if (assertions.length === 0) {
@@ -1153,7 +1151,7 @@ function absenceOnly(
   if (!assertions.every((l) => isAbsence(l.text, python))) return [];
   if (assertions.some((l) => mentionsAny(l.text, targets))) return [];
   if (queriesThrow && lines.some((l) => isThrowingQuery(l.text))) return [];
-  if (provenBySibling()) {
+  if (ctx.siblings(block, targets, queriesThrow)) {
     const skip: SiblingSkip = {
       name: skipLabel('VAC-003', file, block),
       reason: SIBLING_REASON,
@@ -1651,7 +1649,7 @@ export function scanVacuity(path: string): VacuityResult {
       onlyTestkitTargets(source, inference.direct),
     sourceLines: source.split('\n'),
     helperAbstentions: [],
-    siblings: () => false,
+    siblings: () => false, // Python is not covered by the sibling rule
   };
   const runnable = runnableBlocks(blocks, path, skipped);
   if (!python) ctx.siblings = siblingsOf(ctx, runnable);
