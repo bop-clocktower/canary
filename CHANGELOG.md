@@ -122,6 +122,11 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **`canary skills verify` runs documented examples with the canary that is
+  running.** It used to spawn `<root>/ts/bin/canary.js` from the tree it
+  inspects. To run them with another CLI, pass `--canary-bin <path>`. Canary's
+  own dogfood run already uses `node ts/bin/canary.js`, so nothing changes
+  there.
 - **Harness telemetry is off in this repo.** `harness.config.json` now commits
   `telemetry.enabled: false`. The vendored `telemetry-reporter.js` Stop hook
   sent skill events to PostHog with `git config user.name` as the `distinct_id`
@@ -747,6 +752,74 @@ under the project's former name) are documented in the
   failed transition does. GitHub `#NNN` comments are unchanged.
 - **Jira credentials stay on the operator's origin.** See the first entry under
   Breaking changes.
+
+- **The project's Claude Code hooks no longer run a nested repo's scripts
+  (CWE-427/829).** All 9 hook commands in `.claude/settings.json` found their
+  script with `$(git rev-parse --show-toplevel)`, which is the innermost git
+  repo. With the session's cwd inside a vendored or cloned repo under the
+  checkout, that repo's `.harness/hooks/*.js` ran instead of ours. When the file
+  was missing there, node exited 1, which Claude Code treats as non-blocking, so
+  block-no-verify and protect-config stopped enforcing with no sign. The
+  commands now anchor on `"$CLAUDE_PROJECT_DIR"`, which Claude Code sets to the
+  project root for every hook.
+
+  checkout, that repo's `.harness/hooks/*.js` ran instead of ours. When the file
+  was missing there, node exited 1, which Claude Code treats as non-blocking, so
+  block-no-verify and protect-config stopped enforcing with no sign. The
+  commands now anchor on `"$CLAUDE_PROJECT_DIR"`, which Claude Code sets to the
+  project root for every hook.
+
+- **The quality-warner hook no longer runs a nested repo's formatter
+  (CWE-427/829).** It detected and ran Prettier from the session's cwd, so with
+  the cwd inside a nested repo, that repo's `.prettierrc.js` and
+  `node_modules/.bin/prettier` ran. It now works from `$CLAUDE_PROJECT_DIR`, and
+  it skips files inside a nested git repo, because Prettier would load that
+  repo's config for them. It also hands Prettier the resolved real path it
+  checked, so a directory symlink from a nested or outside repo into the project
+  cannot walk Prettier through the foreign tree.
+- **`canary skills verify` no longer executes the inspected tree's CLI
+  (CWE-427/829).** `--root` defaults to cwd, and the examples half spawned
+  `<root>/ts/bin/canary.js` with `--allow-executable-skills` on examples taken
+  from that root's own SKILL.md files. Running verify in an untrusted clone ran
+  that clone's code. The default is now the running CLI. Another bin runs only
+  when you pass `--canary-bin`. A `skills run` example also runs only when it
+  names a bundled skill, and examples run from an empty scratch directory. Any
+  other skill would have been found in the inspected tree's `.canary/skills/`
+  and run with `--allow-executable-skills`. Those examples are now reported as
+  unverifiable, with the reason. Only help-shaped examples run at all:
+  `canary skills list`, `canary <subcommand words> --help` with the help flag
+  last, and `canary skills run <bundled skill> -- --help`. A help flag anywhere
+  in a command used to qualify it, so a document could hide extra options such
+  as `--canary-bin` in front of it.
+- **The MCP `analyze_file` tool no longer stalls on a hostile file
+  (CWE-1333/400).** Its function-name patterns took quadratic time on a file of
+  blank lines (40,000 newlines blocked the stdio server for every client for
+  about 1.5 s), and it read the whole file. The patterns are linear now, and it
+  reads at most 1 MiB.
+- **canary-blackhawk's naive-datetime rule no longer stalls on a long line
+  (CWE-1333).** The `BH004` pattern re-walked a long dotted name from every
+  offset, so one long line in a pull request could hold the strict CI step for
+  seconds to minutes.
+- **canary-savant keeps its JUnit reports private (CWE-377/379).** Reports went
+  to a fixed name in the shared temp directory, so on Linux another local user
+  could plant one savant would read as this run's results, concurrent runs
+  overwrote each other, and a run that wrote no report read the previous one.
+  Each run now uses its own private temp directory, and any old report is
+  removed before pytest runs.
+- **The block-no-verify hook catches every spelling of the bypass flag
+  (CWE-693/184).** It matched patterns over the command with quoted text
+  deleted, so a quoted flag, a combined short-flag cluster such as `-anm`, an
+  abbreviated long flag, and a commit on the same line as a heredoc opener all
+  got through. It is now strict: it removes quoting the way bash would
+  (including `$'...'` escapes) and blocks whenever `git`, then `commit`, are
+  followed anywhere by a short-option cluster containing `n` or a prefix of the
+  long flag. **Behaviour change:** some commands that are not a bypass now
+  block, for example `-n` in a later command of the same call
+  (`git commit -m x && git log -n 3`), a quoted mention of the flag, or a commit
+  message with a word that starts with `-` and contains `n`, such as "use
+  -only". A command over 64 KiB, or one whose brace expansion is too large to
+  check, also blocks. Run the commit on its own, or take the message from a file
+  with `git commit -F <file>`.
 
 ## [10.2.0] - 2026-12-21
 

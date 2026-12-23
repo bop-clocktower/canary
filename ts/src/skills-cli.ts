@@ -13,7 +13,8 @@
  * a file: it is spawned as `node <this package's bin> <subcmd> ...`.
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +36,7 @@ import {
   checkExamples,
   countDeclaredIllustrative,
   spawnRunner,
+  unsafeExample,
   type ExampleFinding,
 } from './core/skill-examples.js';
 import {
@@ -431,18 +433,27 @@ interface VerifyOptions {
 /**
  * Run the examples half, or explain why it could not run.
  *
- * The examples half spawns a CLI. When there is no built one, the honest result
- * is a zero denominator carrying the reason -- an unrunnable runner must never
- * look like a clean corpus.
+ * The examples half spawns a CLI: the running one unless `--canary-bin` names
+ * another. When that file is missing, the honest result is a zero denominator
+ * carrying the reason -- an unrunnable runner must never look like a clean
+ * corpus.
  */
 function exampleHalf(
   opts: VerifyOptions,
   surfaces: SurfaceDeclaration[],
-  root: string,
+  deps: MainDeps,
 ): GateResult<ExampleFinding> {
-  const bin = opts.canaryBin ?? join(root, 'ts', 'bin', 'canary.js');
+  // The running CLI, never `<root>/ts/bin/canary.js`: the root is the tree
+  // under inspection, often a clone, and its own SKILL.md picks the examples.
+  const bin = opts.canaryBin ?? CANARY_BIN;
   if ((opts.runExamples ?? true) && existsSync(bin)) {
-    return checkExamples(surfaces, spawnRunner(bin), root);
+    // Only bundled skills may run, and never from inside the inspected tree.
+    const bundled = deps.makeSkillRegistry().bundledNames();
+    return inNeutralDir((cwd) =>
+      checkExamples(surfaces, spawnRunner(bin), cwd, (command) =>
+        unsafeExample(command, bundled),
+      ),
+    );
   }
   return {
     checked: 0,
@@ -453,7 +464,7 @@ function exampleHalf(
         reason:
           opts.runExamples === false
             ? '--no-run-examples was passed'
-            : `no built CLI at ${bin} (run \`npm --prefix ts run build\`)`,
+            : `no CLI at ${bin} (check --canary-bin)`,
       },
     ],
   };
@@ -584,7 +595,7 @@ function verifyCmd(
   const root = resolve(opts.root ?? deps.cwd());
   const surfaces = collectSurfaces(root);
   const surfaceResult = checkSurfaces(root, canaryCommands);
-  const exampleResult = exampleHalf(opts, surfaces, root);
+  const exampleResult = exampleHalf(opts, surfaces, deps);
 
   if (opts.json) {
     deps.out(verifyJson(root, surfaceResult, exampleResult));
@@ -638,7 +649,10 @@ function registerVerify(program: Command, deps: MainDeps): void {
       '--no-run-examples',
       'Inspect declarations only; do not execute documented examples.',
     )
-    .option('--canary-bin <path>', 'CLI to spawn for documented examples.')
+    .option(
+      '--canary-bin <path>',
+      'CLI to spawn for documented examples (default: this canary).',
+    )
     .action((opts: VerifyOptions, cmd: Command) => {
       verifyCmd(opts, deps, canaryCommandsOf(cmd));
     });
@@ -666,4 +680,22 @@ export function buildSkillsCommand(deps: MainDeps): Command {
   }
 
   return program;
+}
+
+/**
+ * Run `fn` with a fresh empty directory to use as the examples' cwd.
+ *
+ * The child's local skill tier walks cwd up to the nearest `.git`, so a cwd
+ * inside the inspected tree would let that tree's `.canary/skills/` shadow a
+ * bundled skill. A `.git` directory inside the scratch dir stops the walk
+ * there, so it never reaches a shared ancestor such as the system tmp dir.
+ */
+function inNeutralDir<T>(fn: (cwd: string) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'canary-examples-'));
+  try {
+    mkdirSync(join(dir, '.git'));
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
