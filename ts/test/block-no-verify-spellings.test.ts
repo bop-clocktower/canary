@@ -126,6 +126,16 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
     ['commit spelled with ANSI-C quoting', "git com$'m'it -n"],
     ['the whole word in ANSI-C quoting', `git $'commit' ${FLAG}`],
     ['a heredoc fed to make', "make -f - <<'EOF'\nx:\n\tgit commit -n\nEOF"],
+    // Review of the strict check: escapes and brace expansion.
+    [
+      'an ANSI-C newline before the commit',
+      "bash -c $'cd repo\\ngit commit -n'",
+    ],
+    ['an ANSI-C tab before -n', `git $'commit\\t-n'`],
+    ['a brace-expanded -n', 'git commit -{n,}'],
+    ['a brace-expanded commit word', 'git com{m,}it -n'],
+    ['a brace-expanded git word', '{gi,x}t commit -n'],
+    ['a brace range reaching n', 'git commit -{m..n}'],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -146,6 +156,10 @@ describe('block-no-verify allows what is not the bypass', () => {
       'git commit -m "$(cat <<\'EOF\'\nfix(hooks): tighten the check\n\nWhy it changed.\nEOF\n)"',
     ],
     ['an amend with no edit', 'git commit --amend --no-edit'],
+    [
+      'brace expansion with no git',
+      'mkdir -p out/{a,b,c}/{d,e,f}/{g,h,i}/{j,k,l}',
+    ],
     ['a message from $(...)', 'git commit -m "$(cat msg)"'],
   ])('allows %s', (_label, command) => {
     expect(exitFor(command)).toBe(0);

@@ -33,13 +33,62 @@ function decodeEscape(_all, hex, u4, u8, oct) {
   return cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
 }
 
-/** The command as bash would hand its words over: quoting gone. */
-function normalise(command) {
-  return command
-    .replace(/\\\n/g, '')
+/**
+ * The readings of the command a check must cover, quoting gone. Where bash's
+ * reading depends on context the check cannot see, every plausible reading is
+ * kept: a backslash-newline joins words or separates them, and inside `$'...'`
+ * a `\n` or `\t` is whitespace while outside it is a plain letter.
+ */
+function readings(command) {
+  const base = command
     .replace(ANSI_ESCAPE, decodeEscape)
-    .replace(/\$(?=['"])/g, '')
-    .replace(/[\\'"]/g, '');
+    .replace(/\$(?=['"])/g, '');
+  return [
+    base.replace(/\\\n/g, ''),
+    base.replace(/\\\n/g, ' '),
+    base.replace(/\\\n/g, '').replace(/\\(?:[abefnrtv]|c.)/g, ' '),
+  ].map((text) => text.replace(/[\\'"]/g, ''));
+}
+
+// Brace expansion (`-{n,}`, `com{m,}it`, `-{m..n}`) can build any word, so
+// each reading is expanded, up to a budget. Past it the check fails closed
+// when the text, braces removed, still mentions git or commit.
+const BRACE = /\{([^{}]*(?:,|\.\.)[^{}]*)\}/;
+const MAX_EXPANSIONS = 64;
+
+function braceAlternatives(inner) {
+  if (inner.includes(',')) return inner.split(',');
+  const [from, to] = inner.split('..');
+  if (from?.length !== 1 || to?.length !== 1) return [inner];
+  const lo = Math.min(from.charCodeAt(0), to.charCodeAt(0));
+  const hi = Math.max(from.charCodeAt(0), to.charCodeAt(0));
+  return Array.from({ length: hi - lo + 1 }, (_, k) =>
+    String.fromCharCode(lo + k),
+  );
+}
+
+function expandBraces(text, out, budget) {
+  const m = BRACE.exec(text);
+  if (!m) {
+    if (--budget.left < 0) throw new RangeError('too many expansions');
+    out.push(text);
+    return out;
+  }
+  const head = text.slice(0, m.index);
+  const tail = text.slice(m.index + m[0].length);
+  for (const alt of braceAlternatives(m[1]))
+    expandBraces(head + alt + tail, out, budget);
+  return out;
+}
+
+function expansions(text) {
+  try {
+    return expandBraces(text, [], { left: MAX_EXPANSIONS });
+  } catch {
+    const plain = text.replace(/[{},]/g, '');
+    if (/git|commit/.test(plain)) throw new RangeError('unexpandable');
+    return [plain];
+  }
 }
 
 // A short-option cluster holding `n` (`-n`, `-anm`, `-n1`) or any prefix of
@@ -52,7 +101,10 @@ const BYPASS_TOKEN = /(?:^|[^\w-])(?:-[a-zA-Z]*n|--no-veri)/;
  * search. (A lazy `git.*?commit.*?flag` pattern was cubic on repeats.)
  */
 function containsHookBypass(command) {
-  const text = normalise(command);
+  return readings(command).some((r) => expansions(r).some(bypassIn));
+}
+
+function bypassIn(text) {
   const git = text.search(/\bgit\b/);
   if (git === -1) return false;
   const rest = text.slice(git);
