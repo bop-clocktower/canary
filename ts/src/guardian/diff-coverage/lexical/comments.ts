@@ -11,16 +11,45 @@ interface CommentScan {
   inBlock: boolean;
   /** The code before the current position, for {@link startsRegex}. */
   before: string;
+  /** The last character of the lines above, literals included. */
+  tail: string;
   /** True once a regex has been guessed on the current line. */
   guessed: boolean;
+  /** The rest of the line stays code, comment text included. */
+  kept: boolean;
+  /** No `/` before this index of the line opens a comment or a regex. */
+  slashFrom: number;
+  /** Literals open at the current position. */
+  open: Open;
+  /** A backtick may have been misread: template text and code may be swapped. */
+  unsure: boolean;
 }
 
-/** Drop `//` and `/* *\/` comments so keywords inside prose never count. */
-export function stripComments(source: string): string {
-  const scan: CommentScan = { inBlock: false, before: '', guessed: false };
-  return splitLines(source)
-    .map((line) => stripLine(line, scan))
-    .join('\n');
+/**
+ * Drop `//` and `/* *\/` comments so keywords inside prose never count.
+ *
+ * A template still open at the end means a backtick was misread at an unknown
+ * place, so the whole source is read again as unsure (#1565).
+ */
+export function stripComments(source: string, unsure = false): string {
+  const scan: CommentScan = {
+    inBlock: false,
+    before: '',
+    tail: ';',
+    guessed: false,
+    kept: false,
+    slashFrom: 0,
+    open: [],
+    unsure,
+  };
+  const code = splitLines(source).map((line) => {
+    const out = stripLine(line, scan);
+    if (endLine(out, scan.open) && line.includes('`')) scan.unsure = true;
+    scan.tail = out.trimEnd().at(-1) ?? scan.tail;
+    return out;
+  });
+  if (scan.open.length > 0 && !unsure) return stripComments(source, true);
+  return code.join('\n');
 }
 
 /**
@@ -33,11 +62,15 @@ export function stripComments(source: string): string {
  * which blanked every line to the next `*\/`. Gating the block, not the guess,
  * keeps a real `/re/// note` stripped. The cost is noise: a real multi-line
  * comment after a real regex leaves its later lines as code, never hidden.
+ *
+ * An unsure scan gates every `/*` the same way, for the same reason (#1565).
  */
 function stripLine(line: string, scan: CommentScan): string {
   let out = '';
   let i = 0;
   scan.guessed = false;
+  scan.kept = false;
+  scan.slashFrom = 0;
   while (i < line.length) {
     if (scan.inBlock) {
       const end = line.indexOf('*/', i);
@@ -48,14 +81,22 @@ function stripLine(line: string, scan: CommentScan): string {
     }
     const start = commentStart(line, i, scan);
     out += line.slice(i, start);
-    if (line[start + 1] !== '*') return out;
-    if (scan.guessed && !line.includes('*/', start + 2)) {
+    const block = line[start + 1] === '*';
+    if (scan.kept || (block && staysCode(line, start, scan))) {
+      // The backticks in a comment kept as code are read as code from here on.
+      scan.unsure ||= block;
       return out + line.slice(start);
     }
+    if (!block) return out;
     scan.inBlock = true;
     i = start + 2;
   }
   return out;
+}
+
+/** True if the `/*` at `start` is not to be trusted to open a block. */
+function staysCode(line: string, start: number, scan: CommentScan): boolean {
+  return (scan.guessed || scan.unsure) && !line.includes('*/', start + 2);
 }
 
 /**
@@ -65,40 +106,56 @@ function stripLine(line: string, scan: CommentScan): string {
  * A glob-typed literal such as `'**\/*.test.ts'` is ordinary in a types file;
  * read as a comment opener, its `/*` blanked every following line, so runtime
  * code after it was never judged and the module was wrongly suppressed. A
- * regex has the same shape (`/^\.\//`, #1515). A quote left open at end of
- * line just ends the scan: the rest stays code, which can only keep a finding,
- * never hide one.
+ * regex has the same shape (`/^\.\//`, #1515), and so has the text of a
+ * template, on any of its lines (#1565).
  *
  * The comment check comes first because no regex can start with `//` or `/*`.
  * That makes a stale regex context harmless at the common `'x' // note`.
  *
- * A guessed regex with a quote in it ends the scan the same way. If the guess
+ * After a guessed regex with a quote in it, the rest stays code. If the guess
  * was wrong, its end sits inside a string and the next quote opens rather than
  * closes, which exposes a `/*` that really is string text. Reading it as
  * division instead does the same to a real `/'/`. Neither reading can be trusted
- * here, so nothing later on the line counts as a comment.
+ * here, so nothing later on the line counts as a comment. The same goes for a
+ * guess that never closes: it was a division, perhaps inside a comment.
  */
 function commentStart(line: string, from: number, scan: CommentScan): number {
-  let quote: string | null = null;
   for (let i = from; i < line.length; i++) {
-    const ch = line[i]!;
-    if (quote !== null || QUOTES.has(ch)) {
-      [quote, i] = stepQuote(line, i, quote);
+    const literal = stepLiteral(line, i, scan.open);
+    if (literal !== null) {
+      i = literal;
+    } else if (i < scan.slashFrom) {
+      scan.before = afterCode(scan.before, line[i]!);
     } else if (opensComment(line, i)) {
       return i;
-    } else if (startsRegex(ch, scan.before)) {
-      const end = skipRegex(line, i);
-      if (hasQuote(line, i, end)) return line.length;
-      scan.guessed = true;
-      i = end;
+    } else if (startsRegex(line[i]!, scan.before)) {
+      i = guessRegex(line, i, scan);
     } else {
-      scan.before = afterCode(scan.before, ch);
+      scan.before = afterCode(scan.before, line[i]!);
     }
   }
   return line.length;
 }
 
-export const QUOTES: ReadonlySet<string> = new Set(["'", '"', '`']);
+/** A character a division cannot follow, so the regex guess is sound. */
+const NO_DIVISION: ReadonlySet<string> = new Set('=(,:[!&|?{;');
+
+/** Take the `/` at `i` for a regex: the index of the last character it covers. */
+function guessRegex(line: string, i: number, scan: CommentScan): number {
+  const end = skipRegex(line, i);
+  const closed = end < line.length;
+  scan.guessed = true;
+  if (closed && !hasQuote(line, i, end)) return end;
+  scan.kept = true;
+  // `scan.before` skips literals, so the character is read off the line.
+  const prev = line.slice(0, i).trimEnd().at(-1) ?? scan.tail;
+  if (closed && NO_DIVISION.has(prev)) return end;
+  scan.slashFrom = line.length;
+  scan.unsure ||= line.includes('`', i);
+  return closed ? end : i;
+}
+
+const QUOTES: ReadonlySet<string> = new Set(["'", '"', '`']);
 const COMMENT_SECOND: ReadonlySet<string> = new Set(['/', '*']);
 
 /** True if a `//` or `/*` begins at `text[i]`. */
@@ -158,14 +215,52 @@ export function afterCode(before: string, ch: string): string {
   return ch.trim() === '' ? before : (before + ch).slice(-8);
 }
 
-/** Advance through a string literal: the new quote state and index. */
-export function stepQuote(
+/** Open literals, innermost last: a quote, or a `${` hole's brace depth. */
+export type Open = (string | number)[];
+
+/**
+ * Consume `line[i]` if it belongs to a literal: the last index consumed, or
+ * `null` when it is code. The code in a template's `${...}` hole is code.
+ */
+export function stepLiteral(
   line: string,
   i: number,
-  quote: string | null,
-): [string | null, number] {
+  open: Open,
+): number | null {
   const ch = line[i]!;
-  if (quote === null) return [ch, i];
-  if (ch === '\\') return [quote, i + 1];
-  return [ch === quote ? null : quote, i];
+  const top = open.at(-1);
+  if (typeof top === 'string') {
+    if (ch === '\\') return i + 1;
+    if (ch === top) open.pop();
+    else if (top === '`' && line.startsWith('${', i)) {
+      open.push(0);
+      return i + 1;
+    }
+    return i;
+  }
+  if (QUOTES.has(ch)) {
+    open.push(ch);
+    return i;
+  }
+  return top !== undefined && stepHole(ch, top, open) ? i : null;
+}
+
+/** Count a hole's braces; true at the `}` that closes it. */
+function stepHole(ch: string, depth: number, open: Open): boolean {
+  if (ch === '}' && depth === 0) return open.pop() !== undefined;
+  if (ch === '{') open[open.length - 1] = depth + 1;
+  if (ch === '}') open[open.length - 1] = depth - 1;
+  return false;
+}
+
+/**
+ * End `line`: only a template, or a quote after a final `\`, stays open. True
+ * if a quote was dropped, so it was never a string (an apostrophe in JSX text).
+ */
+export function endLine(line: string, open: Open): boolean {
+  const top = open.at(-1);
+  if (typeof top !== 'string' || top === '`') return false;
+  if (/(?:^|[^\\])(?:\\\\)*\\$/.test(line)) return false;
+  open.pop();
+  return true;
 }

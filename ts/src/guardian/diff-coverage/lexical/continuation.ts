@@ -11,11 +11,12 @@ import { join } from 'node:path';
 
 import {
   afterCode,
-  QUOTES,
+  endLine,
   skipRegex,
   startsRegex,
-  stepQuote,
+  stepLiteral,
   stripComments,
+  type Open,
 } from './comments.js';
 import {
   expandRanges,
@@ -58,7 +59,7 @@ interface Pass {
   frames: Frame[];
   ctx: Ctx;
   before: string;
-  inTemplate?: boolean;
+  open: Open; // string and template literals, carried across lines
   lost: boolean; // unbalanced brackets: the grouping is not trusted
 }
 
@@ -67,11 +68,11 @@ const newCtx = (parent: Ctx | null): Ctx => ({ ...FRESH, parent, pending: [] });
 
 /** Consume one line of comment-free code, updating nesting and statement end. */
 function scanLine(code: string, p: Pass): void {
-  let quote: string | null = p.inTemplate ? '`' : null;
   for (let i = 0; i < code.length && !p.lost; i++) {
     const ch = code[i]!;
-    if (quote !== null || QUOTES.has(ch)) {
-      [quote, i] = stepQuote(code, i, quote);
+    const literal = stepLiteral(code, i, p.open);
+    if (literal !== null) {
+      i = literal;
     } else if (startsRegex(ch, p.before)) {
       i = skipRegex(code, i);
     } else {
@@ -79,7 +80,7 @@ function scanLine(code: string, p: Pass): void {
       p.before = afterCode(p.before, ch);
     }
   }
-  p.inTemplate = quote === '`';
+  endLine(code, p.open);
 }
 
 /** Track one code character's effect on nesting and statement end. */
@@ -118,7 +119,7 @@ function close(ch: string, p: Pass): void {
 /** True if a line starting in `ctx` continues that context's open statement. */
 function continues(ctx: Ctx, p: Pass, prev: string, line: string): boolean {
   if (ctx.ended) return false;
-  if (p.inTemplate || ctx.exprDepth > 0) return true;
+  if (p.open.length > 0 || ctx.exprDepth > 0) return true;
   return TRAILING_OP.test(prev) || LEADING_OP.test(line);
 }
 
@@ -136,7 +137,13 @@ function place(ln: number, ctx: Ctx, rec: boolean, out: LineMap): void {
 
 /** One forward pass: every non-blank line mapped to its statement's owner. */
 function groupStatements(code: string[], measured: ReadonlySet<number>) {
-  const p: Pass = { frames: [], ctx: newCtx(null), before: '', lost: false };
+  const p: Pass = {
+    frames: [],
+    ctx: newCtx(null),
+    before: '',
+    open: [],
+    lost: false,
+  };
   const map: LineMap = new Map();
   let prev = '';
   for (let ln = 1; ln < code.length && !p.lost; ln++) {
@@ -153,7 +160,7 @@ function groupStatements(code: string[], measured: ReadonlySet<number>) {
     place(ln, ctx, measured.has(ln), map);
     prev = line;
   }
-  return { map, lost: p.lost || p.frames.length > 0 || p.inTemplate === true };
+  return { map, lost: p.lost || p.frames.length + p.open.length > 0 };
 }
 
 /**
