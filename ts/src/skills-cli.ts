@@ -36,7 +36,7 @@ import {
   countDeclaredIllustrative,
   inNeutralDir,
   spawnRunner,
-  untrustedSkillRun,
+  unsafeExample,
   type ExampleFinding,
 } from './core/skill-examples.js';
 import {
@@ -451,7 +451,7 @@ function exampleHalf(
     const bundled = deps.makeSkillRegistry().bundledNames();
     return inNeutralDir((cwd) =>
       checkExamples(surfaces, spawnRunner(bin), cwd, (command) =>
-        untrustedSkillRun(command, bundled),
+        unsafeExample(command, bundled),
       ),
     );
   }

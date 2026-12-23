@@ -327,32 +327,58 @@ export function extractExamples(
 
 /**
  * Why an executable example must still not be run, or null to run it. The
- * caller's trust policy: see {@link untrustedSkillRun}.
+ * caller's trust policy: see {@link unsafeExample}.
  */
 export type ExampleRefusal = (command: string) => string | null;
 
 const NO_REFUSAL: ExampleRefusal = () => null;
 
+/** A bare subcommand word: no option, no path, nothing a doc can smuggle. */
+const SUBCOMMAND_WORD = /^[a-z][a-z0-9-]*$/;
+
 /**
- * Refuse a `canary skills run <name>` example whose skill is not bundled.
+ * Why an example the inspected tree documents must not run, or null.
  *
- * The runner grants `--allow-executable-skills` (see {@link exampleArgv}), and
- * the child discovers skills beyond the bundled tier. An example naming a
- * skill the inspected tree supplies would therefore execute that tree's code
- * through our own trusted CLI (CWE-427/829). `bundled` null means the bundled
- * tier could not be read, so no skill is trusted.
+ * Deny by default (audit review of A3, CWE-829/184). The documents belong to
+ * the inspected tree, and `classify` treats any command with a help flag
+ * ANYWHERE as executable, so `canary skills verify --root --help --canary-bin
+ * /abs/evil.js` used to run. Only three shapes run:
+ *
+ *   - a read-only command, verbatim (`canary skills list`);
+ *   - `canary <word>... <help-flag>`: subcommand words only, the help flag
+ *     last, so no option can precede it and change what runs;
+ *   - `canary skills run <name> -- <help-flag>` for a BUNDLED skill. The
+ *     runner grants `--allow-executable-skills` (see {@link exampleArgv}), so
+ *     a skill the inspected tree supplies would execute that tree's code
+ *     through our trusted CLI. `bundled` null (tier unreadable) trusts none.
  */
-export function untrustedSkillRun(
+export function unsafeExample(
   command: string,
   bundled: ReadonlySet<string> | null,
 ): string | null {
-  const [, sub, verb, ...rest] = command.split(/\s+/);
-  if (sub !== 'skills' || verb !== 'run') return null;
-  const name = rest.find((t) => !t.startsWith('-'));
-  if (name === undefined || bundled?.has(name)) return null;
+  if (READ_ONLY_COMMANDS.has(command)) return null;
+  const [head, ...rest] = command.split(/\s+/);
+  const last = rest[rest.length - 1];
+  const shaped =
+    head === 'canary' && last !== undefined && HELP_FLAGS.has(last);
+  if (shaped && rest[0] === 'skills' && rest[1] === 'run') {
+    const name = rest[2];
+    if (rest.length === 5 && rest[3] === '--' && SUBCOMMAND_WORD.test(name!)) {
+      if (bundled?.has(name!)) return null;
+      return (
+        `\`${name}\` is not a bundled skill, so running it would execute ` +
+        'code from the inspected tree'
+      );
+    }
+  } else if (
+    shaped &&
+    rest.slice(0, -1).every((t) => SUBCOMMAND_WORD.test(t))
+  ) {
+    return null;
+  }
   return (
-    `\`${name}\` is not a bundled skill, so running it would execute code ` +
-    'from the inspected tree'
+    'not help-shaped (subcommand words then a final help flag), so running ' +
+    'it could change what executes'
   );
 }
 

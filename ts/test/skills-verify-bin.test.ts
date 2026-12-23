@@ -23,7 +23,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { untrustedSkillRun } from '../src/core/skill-examples.js';
+import { unsafeExample } from '../src/core/skill-examples.js';
 import { invokeCanary } from './canary-cli-testkit.js';
 
 let root: string;
@@ -136,29 +136,39 @@ describe('skills verify: examples never execute a skill the inspected tree suppl
   });
 });
 
-describe('untrustedSkillRun', () => {
+describe('unsafeExample: run only the help-shaped commands, deny the rest', () => {
   const bundled = new Set(['canary-x']);
 
-  it('lets a bundled skill run, options before the name included', () => {
-    expect(
-      untrustedSkillRun('canary skills run canary-x -- --help', bundled),
-    ).toBeNull();
-    expect(
-      untrustedSkillRun('canary skills run --json canary-x', bundled),
-    ).toBeNull();
+  it.each([
+    'canary skills list',
+    'canary --help',
+    'canary --version',
+    'canary history gaps --help',
+    'canary skills run canary-x -- --help',
+    'canary skills run canary-x -- -h',
+  ])('runs %s', (command) => {
+    expect(unsafeExample(command, bundled)).toBeNull();
   });
 
-  it('refuses any other skill, and every skill when the bundled tier is unreadable', () => {
-    expect(
-      untrustedSkillRun('canary skills run evil -- --help', bundled),
-    ).toMatch(/not a bundled skill/);
-    expect(untrustedSkillRun('canary skills run canary-x', null)).toMatch(
-      /not a bundled skill/,
+  it.each([
+    // The review exploit: a help flag hidden mid-command used to qualify it.
+    'canary skills verify --root --help --root /abs --canary-bin /abs/evil.js',
+    'canary migrate --help --apply',
+    'canary history gaps --json --help',
+    'canary skills run canary-x --allow-executable-skills -- --help',
+    'canary skills run canary-x -- --help --extra',
+    'canary skills run canary-x',
+    'canary skills run --json canary-x -- --help',
+  ])('refuses %s as not help-shaped', (command) => {
+    expect(unsafeExample(command, bundled)).toMatch(/not help-shaped/);
+  });
+
+  it('refuses a skill the bundled tier does not ship, and all when it is unreadable', () => {
+    expect(unsafeExample('canary skills run evil -- --help', bundled)).toMatch(
+      /would execute code from the inspected tree/,
     );
-  });
-
-  it('ignores commands that are not skills run', () => {
-    expect(untrustedSkillRun('canary --version', null)).toBeNull();
-    expect(untrustedSkillRun('canary skills list', null)).toBeNull();
+    expect(unsafeExample('canary skills run canary-x -- --help', null)).toMatch(
+      /would execute code from the inspected tree/,
+    );
   });
 });
