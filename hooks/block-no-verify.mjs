@@ -52,41 +52,59 @@ function readings(command) {
 }
 
 // Brace expansion (`-{n,}`, `com{m,}it`, `-{m..n}`) can build any word, so
-// each reading is also checked expanded. Every `{...}` group is expanded,
-// even one bash would not (a `{ ...; }` group command, or one whose space was
-// quoted): an expansion only adds readings, since the plain one is checked
-// too. One budget of steps is shared by all readings; when it runs out the
-// check fails closed, as it does for a command over MAX_COMMAND.
+// each reading is also checked part-expanded and expanded. Groups bash would
+// expand (no space or `;` inside) go first, so the check also sees them with
+// any `{ ...; }` group command still literal; then the rest expand too, since
+// quote removal hides a quoted space. Every intermediate text is checked, not
+// just the leaves. One budget is shared by all readings and charged before
+// alternatives are built; when it runs out the check fails closed, as it does
+// for a command over MAX_COMMAND or for braces it cannot resolve.
 const BRACE_GROUP = /\{([^{}]*)\}/g;
-const MAX_EXPANSION_STEPS = 1024;
+const MAX_EXPANSION_STEPS = 4096;
 const MAX_COMMAND = 64 * 1024;
+const ALNUM = /^[A-Za-z0-9]$/;
 
-/** The first `{a,b}` or `{a..c}` group at or after `from`. */
-function firstExpandable(text, from) {
+/** The first `{a,b}` or `{a..c}` group at or after `from` the pass expands. */
+function firstExpandable(text, from, bashOnly) {
   BRACE_GROUP.lastIndex = from;
   for (let m; (m = BRACE_GROUP.exec(text));) {
+    if (bashOnly && /[\s;]/.test(m[1])) continue;
     if (m[1].includes(',') || m[1].includes('..')) return m;
   }
   return null;
 }
 
-function braceAlternatives(inner) {
-  if (inner.includes(',')) return inner.split(',');
+function spend(budget, n) {
+  budget.left -= n;
+  if (budget.left < 0) throw new RangeError('too many expansions');
+}
+
+/** A group's alternatives, charged to the budget before they are built. */
+function braceAlternatives(inner, budget) {
+  if (inner.includes(',')) {
+    spend(budget, inner.split(',').length);
+    return inner.split(',');
+  }
   const [from, to] = inner.split('..');
-  if (from?.length !== 1 || to?.length !== 1) return [inner];
+  // Only letter and digit ranges expand, as in bash; others stay literal.
+  if (!ALNUM.test(from ?? '') || !ALNUM.test(to ?? '')) return [inner];
   const lo = Math.min(from.charCodeAt(0), to.charCodeAt(0));
   const hi = Math.max(from.charCodeAt(0), to.charCodeAt(0));
+  spend(budget, hi - lo + 1);
   return Array.from({ length: hi - lo + 1 }, (_, k) =>
     String.fromCharCode(lo + k),
   );
 }
 
-function expandBraces(text, from, out, budget) {
-  if (--budget.left < 0) throw new RangeError('too many expansions');
-  const m = firstExpandable(text, from);
+/** True when some expansion of `text` (from `from` on) holds the bypass. */
+function expansionHasBypass(text, from, bashOnly, budget) {
+  spend(budget, 1);
+  if (bypassIn(text)) return true;
+  const m = firstExpandable(text, from, bashOnly);
   if (!m) {
-    out.push(text);
-    return out;
+    if (bashOnly) return expansionHasBypass(text, 0, false, budget);
+    if (unresolvedBraces(text)) throw new RangeError('unresolved braces');
+    return false;
   }
   const head = text.slice(0, m.index);
   const tail = text.slice(m.index + m[0].length);
@@ -94,9 +112,21 @@ function expandBraces(text, from, out, budget) {
   // can start no earlier than the last `{` before it.
   const open = head.lastIndexOf('{');
   const next = open === -1 ? m.index : open;
-  for (const alt of braceAlternatives(m[1]))
-    expandBraces(head + alt + tail, next, out, budget);
-  return out;
+  return braceAlternatives(m[1], budget).some((alt) =>
+    expansionHasBypass(head + alt + tail, next, bashOnly, budget),
+  );
+}
+
+/** A `{` with a later `,` or `..` left over, in text naming git and commit. */
+function unresolvedBraces(text) {
+  const open = text.indexOf('{');
+  if (open === -1) return false;
+  const rest = text.slice(open);
+  return (
+    (rest.includes(',') || rest.includes('..')) &&
+    /git/.test(text) &&
+    /commit/.test(text)
+  );
 }
 
 // A short-option cluster holding `n` (`-n`, `-anm`, `-n1`) or any prefix of
@@ -113,9 +143,10 @@ function containsHookBypass(command) {
   // The plain reading always counts: an expansion adds readings, never
   // replaces one.
   const budget = { left: MAX_EXPANSION_STEPS };
-  // A throw (budget spent) reaches bypassOrUnreadable, which blocks.
-  return readings(command).some(
-    (r) => bypassIn(r) || expandBraces(r, 0, [], budget).some(bypassIn),
+  // A throw (budget spent, braces unresolved) reaches bypassOrUnreadable,
+  // which blocks.
+  return [...new Set(readings(command))].some((r) =>
+    expansionHasBypass(r, 0, true, budget),
   );
 }
 

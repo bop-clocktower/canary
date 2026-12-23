@@ -143,6 +143,17 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
     // Seventh review: quoted space or ';' inside a brace group.
     ['a brace group with a quoted space', "git commit -{n,m'fix it'}"],
     ['a brace group with a quoted semicolon', "git commit -{n,m'a;b'}"],
+    // Eighth review: literal readings of groups, and unresolved braces.
+    ['a group command holding a brace -n', '{ git commit -m a,b -{n,mx}; }'],
+    [
+      'a function body holding a brace -n',
+      'f() { git commit -m a,b -{n,mx}; }; f',
+    ],
+    ['a nested group the scanner leaves', 'git commit -{n{x},m}'],
+    [
+      'a wide range before a brace -n',
+      `${'{\u0001..\uffff}'.repeat(4)} git commit -{n,}`,
+    ],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -200,7 +211,7 @@ describe('block-no-verify allows what is not the bypass', () => {
   });
 
   it('blocks brace expansion too large to check', () => {
-    expect(exitFor(`echo ${'{a,b}'.repeat(9)}`)).toBe(2);
+    expect(exitFor(`echo ${'{a,b}'.repeat(11)}`)).toBe(2);
   });
 });
 
