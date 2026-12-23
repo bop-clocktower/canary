@@ -25,6 +25,8 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
+import { blankStringContent } from './string-literals.js';
+
 // ---------------------------------------------------------------------------
 // Result types
 // ---------------------------------------------------------------------------
@@ -84,10 +86,6 @@ const PY_SLEEP =
 // page.waitForTimeout(N) → # TODO: replace with event-based wait
 const PW_WAIT_TIMEOUT =
   /(?:^|(?<=\n))([ \t]*)(await[ \t]+)?page\.waitForTimeout[ \t]*\([^)\n]*\)[ \t]*;?[ \t]*(?=\r?\n|$)/g;
-
-// A sleep/wait call and the rest of its line, outside a comment line.
-const WAIT_CALL =
-  /(?:^|(?<=\n))(?![ \t]*(?:#|\/\/|\*))[^\n]*?(?<![\w$.])(time\.sleep|page\.waitForTimeout)[ \t]*\(([^\n]*)/g;
 
 // Missing await before Playwright action — line starts with indentation then
 // page/frame/locator.<action>( without a leading await
@@ -179,23 +177,50 @@ function fixMissingAwait(code: string, changes: HealChange[]): string {
   );
 }
 
-/** Is the call whose text after `(` is `rest` still open at the line's end? */
-function spansLines(rest: string): boolean {
-  let depth = 1;
-  for (const ch of rest.replace(/(?:^|\s)(?:#|\/\/).*/, '')) {
-    if (ch === '(') depth++;
-    else if (ch === ')' && --depth === 0) return false;
-  }
-  return true;
+interface Wait {
+  name: string;
+  line: number;
+  spansLines: boolean;
 }
 
-/** Name each multi-line sleep/wait: silence would read as a clean file (#1743). */
-function noteMultiLineWaits(code: string, result: HealResult): void {
-  for (const m of code.matchAll(WAIT_CALL)) {
-    if (!spansLines(m[2]!)) continue;
-    result.unhealed++;
+/** The sleep/wait calls in `code`, outside strings and comments. */
+function findWaits(code: string, path: string): Wait[] {
+  const python = path.endsWith('.py');
+  const comment = python ? '#[^\\n]*' : '//[^\\n]*|/\\*[^]*?(?:\\*/|$)';
+  const token = new RegExp(
+    `${comment}|(?<![\\w$.])(time\\.sleep|page\\.waitForTimeout)\\s*\\(|[\\n()]`,
+    'g',
+  );
+  const waits: Wait[] = [];
+  const open: (Wait | null)[] = [];
+  let line = 1;
+  // One pass that carries the line number, so many waits stay linear.
+  for (const m of blankStringContent(code, { python, path }).matchAll(token)) {
+    if (m[1] !== undefined) {
+      // Until its `)` turns up on the same line, a call spans lines.
+      const wait = { name: m[1], line, spansLines: true };
+      waits.push(wait);
+      open.push(wait);
+    } else if (m[0] === '(') open.push(null);
+    else if (m[0] === ')') {
+      const wait = open.pop();
+      if (wait) wait.spansLines = wait.line !== line;
+    }
+    line += m[0].split('\n').length - 1;
+  }
+  return waits;
+}
+
+/** Name each sleep/wait left in place: silence reads as a clean file (#1743). */
+function noteUnhealedWaits(code: string, result: HealResult): void {
+  const waits = findWaits(code, result.file);
+  result.unhealed = waits.length;
+  for (const { name, line, spansLines } of waits) {
+    const why = spansLines
+      ? 'spans lines'
+      : 'shares its line or takes a nested call';
     result.skipped.push(
-      `${result.file}:${lineOf(code, m.index)}: ${m[1]}(...) spans lines, so it was not auto-fixed. ` +
+      `${result.file}:${line}: ${name}(...) ${why}, so it was not auto-fixed. ` +
         'Replace it with an event-based wait by hand.',
     );
   }
@@ -223,7 +248,7 @@ export class PatternHealer {
     result.patched_content = code;
 
     // Note what we deliberately skip.
-    noteMultiLineWaits(code, result);
+    noteUnhealedWaits(code, result);
     if (SELECTOR_SKIP.test(original)) {
       result.skipped.push(
         'Brittle selectors detected but not auto-fixed — selector swaps require DOM context. ' +
