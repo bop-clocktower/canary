@@ -23,9 +23,23 @@ under the project's former name) are documented in the
 - **`canary critical-areas` no longer writes `rank_score` (#1557).** It was a
   second name for `risk_score`. Read `risk_score` instead. `canary briefing`
   reads it too, and falls back to `rank_score` for an older file.
+- **`canary ticket-update` skips the Jira step for a GitHub ticket (#1552).** A
+  passing run on `#12` posted its comment and then exited 1, because `#12` is
+  not a Jira key. It now posts the comment and exits 0. With `--transition-only`
+  there is nothing to do, so it exits 3.
 
 ### Changed
 
+- **`canary ci-ready` no longer fails on a single flake (#1523).** The flakiness
+  check fails only when one test is at or over 10% and went wrong at least twice
+  in the window. Anything less warns. The output names the test and how many
+  times it went wrong.
+- **`canary-katana` records a retitled test as `renamed` (#1528).** A new title
+  on an unchanged test was recorded as `removed`, which could alarm or exit 3
+  under `--strict`. Katana now records both titles and warns that the title
+  changed, because test history and test-case systems match on it. If the body
+  changed, or anything else in the file outside its tests, it is still a
+  removal. Python and JS/TS only.
 - **Directory scans follow `.gitignore` and leave out nested checkouts
   (#1362).** `vacuity-check`, `review-test`, `flake-check`, `inventory`,
   `canary-savant` and `canary-blackhawk` read every copy of a suite kept in a
@@ -47,6 +61,9 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary ticket-update --dry-run` no longer promises a GitHub comment that the
+  live run cannot post (#1552).** Without a usable `owner/repo`, both exit 1 and
+  say how to name the repository.
 - **`review-test` and `flake-check` no longer go blind after a quoted backtick or
   triple quote (#1313).** A delimiter inside a string or comment, such as
   `'```'`, was read as opening a multi-line string, so real sleeps and magic
