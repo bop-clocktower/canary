@@ -257,6 +257,14 @@ function measuredSidecar(total: number): string {
   });
 }
 
+/** A sidecar of one measured lockfile carrying `vulnerabilities` as given. */
+function oneEntry(vulnerabilities: Record<string, number>): string {
+  const path = 'x/package-lock.json';
+  return JSON.stringify({
+    lockfiles: [{ path, status: 'measured', vulnerabilities }],
+  });
+}
+
 function timeline(total: number): string {
   return `${JSON.stringify(
     {
@@ -419,17 +427,17 @@ describe('supply-chain audit: real npm over nested lockfiles (#1436)', () => {
     NPM_TIMEOUT,
   );
 
-  it(
-    'a tracked lockfile npm cannot audit is named, not skipped',
-    async () => {
+  it.each(['yarn.lock', 'bun.lockb', 'deno.lock'])(
+    'a tracked %s, which npm cannot audit, is named, not skipped',
+    async (name) => {
       const dir = makeRepo({
         ...npmProject('ts', '0.0.8'),
-        'site/yarn.lock': '# yarn lockfile v1\n',
+        [`site/${name}`]: 'fixture\n',
       });
       await runAudit(dir);
       const line = supplyLine(render(dir));
       expect(line).toContain('not measured');
-      expect(line).toContain('site/yarn.lock');
+      expect(line).toContain(`site/${name}`);
     },
     NPM_TIMEOUT,
   );
@@ -657,6 +665,9 @@ describe('the renderer reads only the sidecar (#1436)', () => {
         ],
       }),
     ],
+    ['a negative count', oneEntry({ ...counts(1), high: 2, low: -1 })],
+    ['a negative total', oneEntry(counts(-1))],
+    ['a total under its severities', oneEntry({ ...counts(3), total: 0 })],
     [
       'a missing count',
       JSON.stringify({
@@ -670,12 +681,24 @@ describe('the renderer reads only the sidecar (#1436)', () => {
     expect(line).not.toMatch(/Supply chain:\*\* \d/);
   });
 
-  it('never writes audit results into the harness timeline', () => {
-    const before = timeline(0);
-    const dir = makeRepo({ [TIMELINE]: before, [SIDECAR]: measuredSidecar(4) });
-    render(dir);
-    expect(readFileSync(join(dir, TIMELINE), 'utf8')).toBe(before);
-  });
+  it(
+    'neither the audit nor the renderer writes results into the harness timeline',
+    async () => {
+      const before = timeline(0);
+      const dir = makeRepo({
+        ...npmProject('ts', '0.0.8'),
+        [TIMELINE]: before,
+      });
+      const r = await runAudit(dir);
+      expect(r.code, r.log).toBe(0);
+      // Without a real count there would be nothing to leak into the timeline.
+      expect(sidecar(dir).lockfiles[0]!.vulnerabilities!.total).toBe(1);
+      expect(readFileSync(join(dir, TIMELINE), 'utf8')).toBe(before);
+      expect(supplyLine(render(dir))).toMatch(/Supply chain:\*\* 1 \(/);
+      expect(readFileSync(join(dir, TIMELINE), 'utf8')).toBe(before);
+    },
+    NPM_TIMEOUT,
+  );
 
   it('never runs npm, and renders the same bytes twice', () => {
     const dir = makeRepo({
@@ -754,7 +777,19 @@ describe('the freshness guard stays deterministic (#1436)', () => {
     write(dir, SIDECAR, measuredSidecar(5));
     git(dir, 'add', '-A');
     git(dir, 'commit', '--quiet', '--no-verify', '-m', 'new audit, old ledger');
-    expect(run().status).not.toBe(0);
+    const r = run();
+    expect(r.status).not.toBe(0);
+    // This sidecar is committed, so it is not what a local audit left behind.
+    expect(r.stdout).not.toContain('left by a local audit');
+  });
+
+  it('names an uncommitted sidecar left by a local audit (#1567)', () => {
+    const { dir, run } = runGuard({});
+    write(dir, SIDECAR, measuredSidecar(4));
+    const r = run();
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).toContain('left by a local audit');
+    expect(r.stdout).toContain(SIDECAR);
   });
 });
 

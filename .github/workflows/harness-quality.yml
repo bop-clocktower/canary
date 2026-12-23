@@ -432,6 +432,12 @@ jobs:
             echo
             echo "::error::Security ledger is stale."
             echo "Run \`node scripts/security_ledger.mjs\` locally and commit the diff."
+            # The renderer reads the working tree, so a local audit's output
+            # changes the ledger without showing in the diff above (#1567).
+            sidecar=.harness/security/supply-chain.json
+            if [ -n "$(git status --porcelain -- "$sidecar")" ]; then
+              echo "$sidecar is not committed. If it was left by a local audit, delete or restore it and re-run the renderer."
+            fi
             exit 1
           fi
 

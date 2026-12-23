@@ -9,12 +9,12 @@
  * had appended to the timeline (#1446 part 1, an upstream CLI defect). That is
  * noise in unrelated diffs and a source of CHANGELOG-style merge conflicts.
  *
- * `scripts/security_ledger.mjs` derives its two outputs from exactly one data
- * input, the timeline, plus its own source. So the step now runs only when the
- * commit stages one of those, or the ledger itself. CI stays the canonical
- * writer: `harness-security.yml` refreshes the ledger after every scan on
- * `main`, and `harness-quality.yml`'s freshness guard fails a PR whose staged
- * timeline and ledger disagree.
+ * `scripts/security_ledger.mjs` derives its two outputs from two data inputs,
+ * the timeline and the supply-chain sidecar (#1436), plus its own source. So the
+ * step now runs only when the commit stages one of those, or the ledger itself.
+ * CI stays the canonical writer: `harness-security.yml` refreshes the ledger
+ * after every scan on `main`, and `harness-quality.yml`'s freshness guard fails a
+ * PR whose staged inputs and ledger disagree.
  *
  * Hermetic: each case runs the real hook and the real ledger script in a
  * throwaway git repo. No markdown or `ts/` file is staged, so the markdownlint

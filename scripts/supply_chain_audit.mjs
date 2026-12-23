@@ -50,6 +50,8 @@ const OTHER_LOCKFILES = new Set([
   'pnpm-lock.yaml',
   'yarn.lock',
   'bun.lock',
+  'bun.lockb',
+  'deno.lock',
   'composer.lock',
   'poetry.lock',
   'uv.lock',

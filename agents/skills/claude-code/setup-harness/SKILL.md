@@ -181,6 +181,27 @@ description: >
    the security job must run the ledger script and commit if changed. Without
    this, the security ledger goes stale and the Quality gate fails.
 
+   A workflow copied from canary also runs canary's own scripts: the fetch
+   retry, the lockfile audit and the ledger renderer. Copy them with it, or the
+   job goes red at the first missing one. Run this from the root of a canary
+   checkout, with `DEST` set to the root of your repo:
+
+   <!-- security-copy-list: ts/test/leak-gate-copy-list.test.ts -->
+
+   ```bash
+   for f in \
+     scripts/retry-fetch.mjs \
+     scripts/security_ledger.mjs \
+     scripts/supply_chain_audit.mjs \
+     scripts/lib/is-main.mjs \
+     scripts/lib/workflow-command.mjs \
+     agents/skills/lib/hardening/text.mjs; do
+     mkdir -p "$DEST/$(dirname "$f")" && cp "$f" "$DEST/$f"
+   done
+   ```
+
+   A canary test keeps this list equal to what the workflow runs and imports.
+
 5. **Run `docs-lint.yml` on every pull request, unfiltered.** Its checks are
    required, so the workflow must never carry a trigger-level `paths:` filter. A
    required check behind a path filter never reports on a PR that touches none
@@ -253,8 +274,11 @@ description: >
   Committed so all contributors share them.
 - **`.github/workflows/`** — CI workflows that run the harness gates on every
   PR.
+- **`scripts/supply_chain_audit.mjs`** — Audits every tracked npm lockfile into
+  `.harness/security/supply-chain.json`, which the ledger script reads.
 - **`scripts/security_ledger.mjs`** — Regenerates `docs/SECURITY_LEDGER.md` from
-  `.harness/security/timeline.json`. Must be run after every security scan.
+  `.harness/security/timeline.json` and that sidecar. Must be run after every
+  security scan.
 - **`docs/CANARY_STATE.md`** — Project ledger. Log setup completion here.
 
 ## Success Criteria
