@@ -119,16 +119,17 @@ jobs:
       # fan out into a red abstention per ratchet.
       # `ts/test/workflow-false-green.test.ts` fails on a step that drops either.
 
-      # #1249. `agents/commands/gemini-cli/harness/*.toml` are generated from
-      # each skill's SKILL.md and headed "Do not edit", yet nothing regenerated
-      # or checked them, so Gemini users read instructions months out of date.
+      # #1249, #1269. `agents/commands/{gemini-cli,claude-code}/harness/` are
+      # generated from each skill's SKILL.md and skill.yaml and headed "Do not
+      # edit", yet nothing regenerated or checked them, so Gemini users read
+      # instructions months out of date and Claude Code was missing commands.
       # This regenerates into a temp dir with `$HARNESS_CLI_EXACT` (the version
       # resolved above, so the generator is the one the log reports, #1248) and fails
       # on any changed, missing or stale file; the log names the regenerate
       # command. `npx -p` puts that CLI on PATH. If the generator is unavailable
-      # or emits nothing, the script abstains with exit 3, which fails this
-      # step: a check that could not run is not a pass.
-      - name: Gemini CLI commands drift gate (blocking)
+      # or emits nothing for either platform, the script abstains with exit 3,
+      # which fails this step: a check that could not run is not a pass.
+      - name: Harness commands drift gate (blocking)
         if: ${{ !cancelled() && steps.harness-cli.outcome == 'success' }}
         run: |
           npx --yes -p "$HARNESS_CLI_EXACT" -c 'node scripts/gemini-commands-drift.mjs'

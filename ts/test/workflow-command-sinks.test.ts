@@ -143,13 +143,16 @@ describe('agent-definitions-drift.mjs / gemini-commands-drift.mjs', () => {
 const fs = require('node:fs');
 const path = require('node:path');
 const argv = process.argv;
-if (argv.includes('--version')) { console.log('14.1.1'); process.exit(0); }
+if (argv.includes('--version')) { console.log(process.env.FAKE_VERSION || '14.1.1'); process.exit(0); }
 if (process.env.FAKE_GEN === 'crash') { console.error(${JSON.stringify(DIRTY)}); process.exit(1); }
 const o = argv.indexOf('--output');
 if (o === -1) {
-  const d = path.join('agents', 'commands', 'gemini-cli', 'harness');
-  fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(path.join(d, 'real.toml'), 'x\\n');
+  for (const [host, file] of [['gemini-cli', 'real.toml'], ['claude-code', 'real.md']]) {
+    const d = path.join('agents', 'commands', host, 'harness');
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, file), 'x\\n');
+    if (host === 'claude-code') fs.writeFileSync(path.join(d, 'canary-ship.md'), 'x');
+  }
   process.exit(0);
 }
 for (const host of argv[argv.indexOf('--platforms') + 1].split(',')) {
@@ -157,14 +160,18 @@ for (const host of argv[argv.indexOf('--platforms') + 1].split(',')) {
   fs.writeFileSync(path.join(argv[o + 1], host, 'real.md'), 'x\\n');
 }
 `;
-  const drift = (name: string, env: NodeJS.ProcessEnv = {}) => {
+  const drift = (
+    name: string,
+    env: NodeJS.ProcessEnv = {},
+    args: string[] = [],
+  ) => {
     const gen = writeAt(join(dir, 'fake-harness.cjs'), GENERATOR);
     writeAt(
       join(dir, 'agents', 'skills', 'claude-code', 'demo', 'SKILL.md'),
       '',
     );
     chmodSync(gen, 0o755);
-    return runCapture('node', [script(name), '--root', dir], {
+    return runCapture('node', [script(name), '--root', dir, ...args], {
       env: { ...process.env, HARNESS_BIN: gen, ...env },
     });
   };
@@ -179,21 +186,35 @@ for (const host of argv[argv.indexOf('--platforms') + 1].split(',')) {
     expectNoForgery(r.output, 1);
   });
 
-  it('gemini commands: a forged committed file name is one ::error', () => {
-    writeAt(
-      join(
-        dir,
-        'agents',
-        'commands',
-        'gemini-cli',
-        'harness',
-        `${DIRTY_NAME}.toml`,
-      ),
-      'x',
-    );
-    const r = drift('gemini-commands-drift.mjs');
-    expect(r.status).toBe(1);
-    expectNoForgery(r.output, 1);
+  it.each([
+    ['gemini-cli', 'toml'],
+    ['claude-code', 'md'],
+  ])(
+    '%s commands: a forged committed file name is one ::error',
+    (host, ext) => {
+      const committed = (platform: string, file: string) =>
+        writeAt(
+          join(dir, 'agents', 'commands', platform, 'harness', file),
+          'x\n',
+        );
+      committed('gemini-cli', 'real.toml');
+      committed('claude-code', 'real.md');
+      committed(host, `${DIRTY_NAME}.${ext}`);
+      const r = drift('gemini-commands-drift.mjs');
+      expect(r.status).toBe(1);
+      expect(r.output).toMatch(/ {2}stale: /);
+      expectNoForgery(r.output, 1);
+    },
+  );
+
+  it('commands: a forged generator version cannot open a runner command', () => {
+    const FAKE_VERSION = '14.1.1 ##[error]forged';
+    for (const args of [['--write'], []]) {
+      const r = drift('gemini-commands-drift.mjs', { FAKE_VERSION }, args);
+      expect(r.status, r.output).toBe(0);
+      expect(r.output).toContain('forged');
+      expect(r.output).not.toContain('##[');
+    }
   });
 
   it.each(['agent-definitions-drift.mjs', 'gemini-commands-drift.mjs'])(
