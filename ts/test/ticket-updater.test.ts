@@ -775,14 +775,18 @@ describe('per-project Atlassian URL (jiraAuth)', () => {
     );
   }
 
-  it('stored url preferred over env var', () => {
+  // Audit A2: the stored url is repo-controlled, so it no longer overrides the
+  // env. A different origin is refused rather than sent credentials.
+  it('stored url on another origin is refused, not preferred', () => {
     const dir = canaryDir();
     writeMapping(dir, 'ACME', 'https://acme.atlassian.net');
-    process.env['ATLASSIAN_URL'] = 'https://wrong.atlassian.net';
+    process.env['ATLASSIAN_URL'] = 'https://other.atlassian.net';
     process.env['ATLASSIAN_USER'] = 'user@example.com';
     process.env['ATLASSIAN_TOKEN'] = 'token123';
-    const [baseUrl] = jiraAuth('ACME', dir);
-    expect(baseUrl).toBe('https://acme.atlassian.net');
+    const [baseUrl, header, refusal] = jiraAuth('ACME', dir);
+    expect([baseUrl, header]).toEqual([null, null]);
+    expect(refusal).toContain('https://acme.atlassian.net');
+    expect(refusal).toContain('https://other.atlassian.net');
   });
 
   it('env var used when no stored url', () => {
@@ -795,17 +799,18 @@ describe('per-project Atlassian URL (jiraAuth)', () => {
     expect(baseUrl).toBe('https://fallback.atlassian.net');
   });
 
-  it('two projects on different instances', () => {
+  it('two projects on different instances: only the env origin gets credentials', () => {
     const dir = canaryDir();
     writeMapping(dir, 'INTERNAL', 'https://internal.atlassian.net');
     writeMapping(dir, 'CUSTOMER', 'https://customer.atlassian.net');
     process.env['ATLASSIAN_USER'] = 'user@example.com';
     process.env['ATLASSIAN_TOKEN'] = 'tok';
-    delete process.env['ATLASSIAN_URL'];
+    process.env['ATLASSIAN_URL'] = 'https://internal.atlassian.net';
     const [internal] = jiraAuth('INTERNAL', dir);
-    const [customer] = jiraAuth('CUSTOMER', dir);
+    const [customer, , refusal] = jiraAuth('CUSTOMER', dir);
     expect(internal).toBe('https://internal.atlassian.net');
-    expect(customer).toBe('https://customer.atlassian.net');
+    expect(customer).toBeNull();
+    expect(refusal).toContain('https://customer.atlassian.net');
   });
 
   it('no project key falls back to env', () => {

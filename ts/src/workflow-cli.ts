@@ -16,6 +16,7 @@ import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2, normalizeUsageExit } from './cli-common.js';
 import { text } from './core/hardening/human.js';
+import { storableAtlassianUrl } from './core/jira-origin.js';
 import {
   SemanticRole,
   WorkflowDiscoveryError,
@@ -321,11 +322,7 @@ function initCmd(opts: InitOptions, deps: MainDeps): void {
     throw new CliExitError(1);
   }
 
-  const resolvedUrl =
-    (opts.atlassianUrl || deps.env['ATLASSIAN_URL'] || '').replace(
-      /\/+$/,
-      '',
-    ) || null;
+  const resolvedUrl = initAtlassianUrl(opts.atlassianUrl ?? '', deps);
 
   const semanticRoles: Record<string, SemanticRole> = {
     qa_passed: new SemanticRole(opts.qaPassed, 'Story'),
@@ -356,6 +353,24 @@ function initCmd(opts: InitOptions, deps: MainDeps): void {
   deps.out(
     `\n${pc.dim(`Verify with: ${pc.bold(`canary workflow show --project ${text(opts.project)} --roles-only`)}`)}`,
   );
+}
+
+/** The `atlassian_url` `workflow init` stores; refuses one ticket-update would (A2). */
+function initAtlassianUrl(flagUrl: string, deps: MainDeps): string | null {
+  const envUrl = deps.env['ATLASSIAN_URL'] ?? '';
+  const target = storableAtlassianUrl(flagUrl, envUrl);
+  if (target.refusal !== null) {
+    deps.err(text(target.refusal));
+    throw new CliExitError(1);
+  }
+  if (flagUrl !== '' && envUrl === '') {
+    deps.out(
+      pc.dim(
+        'Note: ticket-update sends credentials only when ATLASSIAN_URL is set to this origin.',
+      ),
+    );
+  }
+  return target.baseUrl;
 }
 
 /** Build the `workflow` sub-app wired to `deps`. */
@@ -407,7 +422,10 @@ export function buildWorkflowCommand(deps: MainDeps): Command {
       'Exact Jira status name that means QA passed.',
     )
     .option('--in-qa <status>', "Exact Jira status name for 'in QA'. Optional.")
-    .option('--atlassian-url <url>', 'Jira base URL for this project.')
+    .option(
+      '--atlassian-url <url>',
+      'Jira base URL for this project. Must be https and on the ATLASSIAN_URL origin.',
+    )
     .option('--force', 'Overwrite an existing mapping file.')
     .action((opts: InitOptions) => {
       initCmd(opts, deps);

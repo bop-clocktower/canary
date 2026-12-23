@@ -540,6 +540,24 @@ describe('Jira error paths', () => {
     );
   });
 
+  // Audit A2: discovery sends Basic auth to ATLASSIAN_URL and persists it as
+  // the mapping's atlassian_url, so it holds to the same https-only rule.
+  it('an http ATLASSIAN_URL is refused before any request', async () => {
+    setCreds();
+    process.env['ATLASSIAN_URL'] = 'http://fake.atlassian.net';
+    const calls: string[] = [];
+    const http: HttpClient = async (req) => {
+      calls.push(req.url);
+      return { ok: true, status: 200, text: '[]' };
+    };
+    const wd = new WorkflowDiscovery(tmp(), { http });
+    await expect(wd.fetchJira('PROJ')).rejects.toThrow(/https/);
+    await expect(wd.fetchJira('PROJ')).rejects.toBeInstanceOf(
+      WorkflowDiscoveryError,
+    );
+    expect(calls).toEqual([]);
+  });
+
   it('http error raises WorkflowDiscoveryError', async () => {
     setCreds();
     const http: HttpClient = async () => ({

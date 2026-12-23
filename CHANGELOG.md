@@ -16,6 +16,24 @@ under the project's former name) are documented in the
 
 ### Breaking changes
 
+- **Jira credentials go only to the `ATLASSIAN_URL` origin, over https.**
+  `.canary/workflow-<KEY>.json` is committed to the repo, and its
+  `atlassian_url` used to win over `ATLASSIAN_URL`. So a pull request could
+  point `canary ticket-update` at any host, plain http included, and CI would
+  send it `ATLASSIAN_USER:ATLASSIAN_TOKEN` as Basic auth. The file's
+  `atlassian_url` no longer overrides anything. Requests always go to
+  `ATLASSIAN_URL`, which must be https, and credentials are refused, with a
+  message naming both origins, in four cases: the stored URL names a different
+  scheme, host or port; `ATLASSIAN_URL` is http; the file has a URL but
+  `ATLASSIAN_URL` is unset; or `ATLASSIAN_URL` is not a URL. A refused comment
+  or transition exits 1, not the exit-3 abstention used for missing credentials,
+  and a dry run reports it too. Several projects on different Jira instances in
+  one run are no longer supported: run them with separate `ATLASSIAN_URL`
+  values. `canary workflow init --atlassian-url` and `canary workflow discover`
+  refuse an http URL, and `init` refuses a URL on a different origin from
+  `ATLASSIAN_URL`. To migrate, set `ATLASSIAN_URL` to the `https://` origin your
+  mapping files name, or remove `atlassian_url` from them.
+
 - **A layered skill that replaces a bundled skill must declare it (#1972, ADR
   0055).** An overlay, `~/.canary/skills/` or `.canary/skills/` skill whose
   `name:` is a bundled skill's name used to replace it silently, so a stub could
@@ -713,11 +731,22 @@ under the project's former name) are documented in the
   it runs in the cwd of every repo you open, and its `python3 -c` / `python3 -`
   calls put that cwd first on `sys.path`: a repo carrying a `json.py` ran its
   own code at session start. Every `python3` in `canary-session-siren.sh` and
-  `canary-deep-siren.sh` now runs with `-I` (isolated mode), which drops the
-  cwd from `sys.path` and ignores `PYTHON*` env and the user site. Machines
-  with installed copies in `~/.claude/hooks/` pick this up with
+  `canary-deep-siren.sh` now runs with `-I` (isolated mode), which drops the cwd
+  from `sys.path` and ignores `PYTHON*` env and the user site. Machines with
+  installed copies in `~/.claude/hooks/` pick this up with
   `node scripts/install-siren.mjs --install-hooks` (the siren's check 0 names
   the same remedy once the marketplace clone has it).
+
+- **`ticket-update` sends only a Jira-shaped key to Jira.** A `# canary:ticket:`
+  frontmatter key could be anything without spaces, and the transition ran for
+  every key shape, so a key like `../x` or `ABC-1?x=` went into the Jira REST
+  path as written, with credentials attached. A key must now match `PROJ-123` (a
+  capital letter, then capitals, digits or `_`, a dash and digits) before any
+  Jira call, and the key is percent-encoded in every Jira URL as a second guard.
+  A non-Jira key gets a "Transition was NOT attempted" warning and exit 1, as a
+  failed transition does. GitHub `#NNN` comments are unchanged.
+- **Jira credentials stay on the operator's origin.** See the first entry under
+  Breaking changes.
 
 ## [10.2.0] - 2026-12-21
 

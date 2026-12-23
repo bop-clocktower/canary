@@ -205,17 +205,15 @@ describe('#1413 path 2: missing credentials abstain', () => {
     expect(res.stdout.includes('Would post comment')).toBe(dryRun);
   });
 
-  it('exits 1, not 3, when the comment landed but the transition has no credentials', async () => {
+  it('exits 1, not 3, when the comment landed but the transition was refused', async () => {
     // Abstaining would say nothing happened, and a comment did: the ticket
     // changed, so a caller must not read this as a clean no-op to retry. The
-    // comment resolves PROJ's stored URL, the transition OTHER's absent one.
-    writeMapping('PROJ', 'https://jira.example.test');
-    writeMapping('OTHER');
-    const res = await run(['--project', 'OTHER', '--result', passReport], {
-      env: { ATLASSIAN_USER: 'user', ATLASSIAN_TOKEN: 'token' },
-    });
+    // comment resolves PROJ (no stored URL), the transition OTHER, whose
+    // stored URL names a foreign origin and is refused (audit A2).
+    writeMapping('OTHER', 'https://other.example.test');
+    const res = await run(['--project', 'OTHER', '--result', passReport]);
     expect(res.stdout).toContain('Comment posted to PROJ-1');
-    expect(res.stdout).toContain('credentials not configured');
+    expect(res.stdout).toContain('not the ATLASSIAN_URL origin');
     expect(res.code).toBe(1);
   });
 
@@ -234,36 +232,40 @@ describe('#1413 path 2: missing credentials abstain', () => {
 describe('#1413: credentials on one side only excuse that side', () => {
   // `--project` can name a different project from the ticket's prefix, and the
   // stored URL is per project, so the comment and the transition can resolve
-  // different credentials. Exit 3 says "verified zero items", which is only
-  // true when neither action got anywhere.
-  const USER_AND_TOKEN = { ATLASSIAN_USER: 'user', ATLASSIAN_TOKEN: 'token' };
+  // different answers. Since audit A2 a stored URL never supplies the origin,
+  // it can only be refused, so a one-sided outcome is now a refusal (exit 1).
+  // Exit 3 says "verified zero items", which is only true when neither action
+  // got anywhere.
   const FLAGS = () => ['--project', 'OTHER', '--result', passReport];
+  const FOREIGN = 'https://elsewhere.example.test';
   const posts = (calls: string[], suffix: string) =>
     calls.filter((c) => c.startsWith('POST ') && c.endsWith(suffix));
 
   it('cell A: exits 1, not 3, after the transition really moved the ticket', async () => {
-    writeMapping('OTHER', 'https://other.example.test');
+    writeMapping('PROJ', FOREIGN);
+    writeMapping('OTHER');
     const { http, calls } = fakeJira();
-    const res = await run(FLAGS(), { http, env: USER_AND_TOKEN });
+    const res = await run(FLAGS(), { http });
     expect(posts(calls, '/transitions')).toHaveLength(1);
+    expect(posts(calls, '/comment')).toHaveLength(0);
     expect(res.stdout).toContain('Transitioned PROJ-1');
     expect(res.stderr).toContain('Comment not posted to PROJ-1');
     expect(res.stdout).not.toContain('Abstained');
     expect(res.code).toBe(1);
   });
 
-  it('cell B: exits 1, not 3, when Jira rejected the comment and only the transition lacks credentials', async () => {
-    writeMapping('PROJ', 'https://jira.example.test');
-    writeMapping('OTHER');
+  it('cell B: exits 1, not 3, when Jira rejected the comment and the transition was refused', async () => {
+    writeMapping('OTHER', FOREIGN);
     const { http, calls } = fakeJira({ commentOk: false });
-    const res = await run(FLAGS(), { http, env: USER_AND_TOKEN });
+    const res = await run(FLAGS(), { http });
     expect(posts(calls, '/comment')).toHaveLength(1);
+    expect(posts(calls, '/transitions')).toHaveLength(0);
     expect(res.stderr).toContain('Comment not posted to PROJ-1');
     expect(res.stdout).not.toContain('Abstained');
     expect(res.code).toBe(1);
   });
 
-  it('cell C: exits 1, not 3, when gh failed and only the transition lacks credentials', async () => {
+  it('cell C: exits 1, not 3, when gh failed and the transition lacks credentials', async () => {
     const subprocess = (() => ({
       returncode: 1,
       stdout: '',
@@ -279,14 +281,10 @@ describe('#1413: credentials on one side only excuse that side', () => {
   });
 
   // A dry run predicts the real run, so it must exit as the real run would.
-  it('a dry run of the comment-lands, no-transition-credentials cell exits 1 like the live run', async () => {
-    writeMapping('PROJ', 'https://jira.example.test');
-    writeMapping('OTHER');
+  it('a dry run of the comment-lands, transition-refused cell exits 1 like the live run', async () => {
+    writeMapping('OTHER', FOREIGN);
     const { http, calls } = fakeJira();
-    const res = await run([...FLAGS(), '--dry-run'], {
-      http,
-      env: USER_AND_TOKEN,
-    });
+    const res = await run([...FLAGS(), '--dry-run'], { http });
     expect(calls).toEqual([]);
     expect(res.stdout).toContain('Would post comment');
     expect(res.stdout).not.toContain('Abstained');
@@ -294,14 +292,13 @@ describe('#1413: credentials on one side only excuse that side', () => {
   });
 
   it('a dry run of cell A exits 1 like the live run', async () => {
-    writeMapping('OTHER', 'https://other.example.test');
+    writeMapping('PROJ', FOREIGN);
+    writeMapping('OTHER');
     const { http, calls } = fakeJira();
-    const res = await run([...FLAGS(), '--dry-run'], {
-      http,
-      env: USER_AND_TOKEN,
-    });
+    const res = await run([...FLAGS(), '--dry-run'], { http });
     expect(calls.every((c) => c.startsWith('GET '))).toBe(true);
     expect(res.stdout).toContain('Would transition');
+    expect(res.stdout).not.toContain('Would post comment');
     expect(res.stdout).not.toContain('Abstained');
     expect(res.code).toBe(1);
   });
@@ -329,6 +326,7 @@ describe('#1413: credentials on one side only excuse that side', () => {
   // against a contract stated independently of the implementation. The cells
   // above are the ones that escaped; this is what stops the next one.
   describe('the exit contract across every combination', () => {
+    const ENV_URL = 'https://jira.example.test';
     const SECRET = { ATLASSIAN_USER: 'sekrit-u', ATLASSIAN_TOKEN: 'sekrit-t' };
     const bools = [true, false];
     const modes = [
@@ -346,41 +344,68 @@ describe('#1413: credentials on one side only excuse that side', () => {
         transition: true,
       },
     ];
+    // `stored` per side: whether that project's mapping has an atlassian_url.
+    // With ATLASSIAN_URL set, a stored URL names the same origin and a side
+    // without one names a FOREIGN origin (refused). With it unset, a stored
+    // URL is refused and no URL at all is plain missing credentials.
     const cells = modes.flatMap((mode) =>
       [false, true].flatMap((dryRun) =>
-        bools.flatMap((commentUrl) =>
-          bools.flatMap((transitionUrl) =>
-            bools.flatMap((commentOk) =>
-              bools.map((transitionOk) => ({
-                mode,
-                dryRun,
-                commentUrl,
-                transitionUrl,
-                commentOk,
-                transitionOk,
-              })),
+        bools.flatMap((envUrl) =>
+          bools.flatMap((commentUrl) =>
+            bools.flatMap((transitionUrl) =>
+              bools.flatMap((commentOk) =>
+                bools.map((transitionOk) => ({
+                  mode,
+                  dryRun,
+                  envUrl,
+                  commentUrl,
+                  transitionUrl,
+                  commentOk,
+                  transitionOk,
+                })),
+              ),
             ),
           ),
         ),
       ),
     );
     type Cell = (typeof cells)[number];
+    type Side = 'runs' | 'refused' | 'missing';
 
-    /** 1 if anything failed or some but not all could run, 3 if none could. */
+    function side(c: Cell, stored: boolean): Side {
+      if (c.envUrl) return stored ? 'runs' : 'refused';
+      return stored ? 'refused' : 'missing';
+    }
+
+    /** 1 if anything failed or was refused, or some but not all could run; 3 if none could. */
     function expectedExit(c: Cell): number {
       const asked = [
-        { wanted: c.mode.comment, url: c.commentUrl, ok: c.commentOk },
-        { wanted: c.mode.transition, url: c.transitionUrl, ok: c.transitionOk },
+        {
+          wanted: c.mode.comment,
+          side: side(c, c.commentUrl),
+          ok: c.commentOk,
+        },
+        {
+          wanted: c.mode.transition,
+          side: side(c, c.transitionUrl),
+          ok: c.transitionOk,
+        },
       ].filter((action) => action.wanted);
-      const runnable = asked.filter((action) => action.url);
+      if (asked.some((action) => action.side === 'refused')) return 1;
+      const runnable = asked.filter((action) => action.side === 'runs');
       // A dry run posts nothing, so Jira cannot reject anything in one.
       if (!c.dryRun && runnable.some((action) => !action.ok)) return 1;
       if (runnable.length === asked.length) return 0;
       return runnable.length > 0 ? 1 : 3;
     }
 
+    function storedUrl(c: Cell, stored: boolean, host: string) {
+      if (c.envUrl) return stored ? ENV_URL : `https://${host}.example.test`;
+      return stored ? `https://${host}.example.test` : undefined;
+    }
+
     it('exercises every exit code, so the sweep below is not vacuous', () => {
-      expect(cells).toHaveLength(96);
+      expect(cells).toHaveLength(192);
       const codes = new Set(cells.map(expectedExit));
       expect([...codes].sort()).toEqual([0, 1, 3]);
     });
@@ -388,21 +413,16 @@ describe('#1413: credentials on one side only excuse that side', () => {
     it.each(cells.map((c) => [describeCell(c), c] as const))(
       '%s',
       async (_name, c) => {
-        writeMapping(
-          'PROJ',
-          c.commentUrl ? 'https://p.example.test' : undefined,
-        );
-        writeMapping(
-          'OTHER',
-          c.transitionUrl ? 'https://o.example.test' : undefined,
-        );
+        writeMapping('PROJ', storedUrl(c, c.commentUrl, 'p'));
+        writeMapping('OTHER', storedUrl(c, c.transitionUrl, 'o'));
         const { http, calls } = fakeJira({
           commentOk: c.commentOk,
           transitionOk: c.transitionOk,
         });
+        const env = c.envUrl ? { ...SECRET, ATLASSIAN_URL: ENV_URL } : SECRET;
         const res = await run(
           [...FLAGS(), ...c.mode.flags, ...(c.dryRun ? ['--dry-run'] : [])],
-          { http, env: SECRET },
+          { http, env },
         );
         expect(res.code).toBe(expectedExit(c));
         // The docblock's and the PR's claim: exit 3 reached Jira zero times.
@@ -415,6 +435,10 @@ describe('#1413: credentials on one side only excuse that side', () => {
         if (c.dryRun) {
           expect(calls.every((call) => call.startsWith('GET '))).toBe(true);
         }
+        // A2: no request ever leaves for an origin other than ATLASSIAN_URL.
+        for (const call of calls) {
+          expect(new URL(call.split(' ')[1]!).origin).toBe(ENV_URL);
+        }
         // Messages name the env vars, never their values.
         const printed = res.stdout + res.stderr;
         expect(printed).not.toContain('sekrit');
@@ -425,8 +449,9 @@ describe('#1413: credentials on one side only excuse that side', () => {
       return [
         c.mode.name,
         c.dryRun ? 'dry' : 'live',
-        `comment ${c.commentUrl ? 'url' : 'no-url'}/${c.commentOk ? 'ok' : '500'}`,
-        `transition ${c.transitionUrl ? 'url' : 'no-url'}/${c.transitionOk ? 'ok' : '500'}`,
+        c.envUrl ? 'env url' : 'no env url',
+        `comment ${c.commentUrl ? 'stored' : 'unstored'}/${c.commentOk ? 'ok' : '500'}`,
+        `transition ${c.transitionUrl ? 'stored' : 'unstored'}/${c.transitionOk ? 'ok' : '500'}`,
       ].join(', ');
     }
   });
