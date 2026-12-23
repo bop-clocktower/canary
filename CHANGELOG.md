@@ -687,6 +687,18 @@ under the project's former name) are documented in the
   repository is the operator's choice and is still allowed, but a link at the
   ledger file itself is never written through.
 
+- **The MCP write tools, `init_suite` and `migrate --apply` no longer write
+  through a symlink (CWE-59).** A dangling symlink inside the project, such as
+  `x.test.ts -> ../outside/escaped.test.ts`, passed the `write_test_file`
+  containment check because only its parent directory was resolved. The write
+  then followed the link out of the project while `written_path` still named the
+  link. The scaffolder and the workflow install had the same gap for their fixed
+  template files. Now a dangling link anywhere on the path, a symlink at the
+  file being written, or a symlinked template or `.github/workflows` directory
+  is refused with an error that names the link, and nothing is written. The
+  final file is opened with `O_NOFOLLOW`. A live symlinked directory that
+  resolves inside the project is still followed by `write_test_file`.
+
 ## [10.2.0] - 2026-12-21
 
 ### Added

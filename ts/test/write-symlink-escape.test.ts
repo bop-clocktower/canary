@@ -1,0 +1,219 @@
+/**
+ * The write paths never follow a symlink out of the served root (CWE-59/22).
+ *
+ * `write_test_file`, `init_suite` and `migrate --apply` each create files under
+ * a directory the caller names. A path check that resolves only the nearest
+ * EXISTING ancestor cannot see a dangling symlink -- `existsSync` follows the
+ * link and reports false -- so the link's own name was re-joined as a
+ * not-yet-created tail, the check passed, and the write then followed the link
+ * to wherever it pointed. Each case below plants a link inside the root that
+ * points outside it and asserts two outcomes: the call is refused with an
+ * error naming the link, and nothing lands outside. Each surface keeps a
+ * positive control so a guard that refuses everything cannot pass.
+ */
+
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { HarnessMigrator } from '../src/core/migrator.js';
+import { Scaffolder } from '../src/core/scaffolder.js';
+import { initSuiteImpl, writeTestFileImpl } from '../src/mcp-server.js';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+// Creating a symlink on Windows needs a privilege CI runners lack.
+const posixOnly = describe.skipIf(process.platform === 'win32');
+
+/** A served root and a sibling outside it, both realpath'd (macOS /var). */
+function rootAndOutside(): { root: string; outside: string } {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'canary-symlink-')));
+  dirs.push(base);
+  const root = join(base, 'root');
+  const outside = join(base, 'outside');
+  mkdirSync(root);
+  mkdirSync(outside);
+  return { root, outside };
+}
+
+posixOnly('write_test_file refuses to write through a symlink', () => {
+  it('refuses a dangling symlink at the target and writes nothing outside', () => {
+    const { root, outside } = rootAndOutside();
+    const link = join(root, 'x.test.ts');
+    symlinkSync(join(outside, 'escaped.test.ts'), link);
+    const result = writeTestFileImpl('x.test.ts', 'PWNED', 'vitest', root);
+    expect(result['written_path']).toBeUndefined();
+    expect(String(result['error'])).toContain('symlink');
+    expect(String(result['error'])).toContain(link);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it('refuses a symlink to an existing file outside and leaves it intact', () => {
+    const { root, outside } = rootAndOutside();
+    const victim = join(outside, 'victim.test.ts');
+    writeFileSync(victim, 'ORIGINAL', 'utf-8');
+    symlinkSync(victim, join(root, 'x.test.ts'));
+    const result = writeTestFileImpl('x.test.ts', 'PWNED', 'vitest', root);
+    expect(result['written_path']).toBeUndefined();
+    expect(String(result['error'])).toBeTruthy();
+    expect(readFileSync(victim, 'utf-8')).toBe('ORIGINAL');
+  });
+
+  it('refuses a symlink at the target even when it points inside the root', () => {
+    // An overwrite through a link writes a file other than the one reported
+    // in `written_path`; the final component is lstat'd, never followed.
+    const { root } = rootAndOutside();
+    writeFileSync(join(root, 'real.test.ts'), 'ORIGINAL', 'utf-8');
+    const link = join(root, 'x.test.ts');
+    symlinkSync(join(root, 'real.test.ts'), link);
+    const result = writeTestFileImpl('x.test.ts', 'PWNED', 'vitest', root);
+    expect(String(result['error'])).toContain(link);
+    expect(readFileSync(join(root, 'real.test.ts'), 'utf-8')).toBe('ORIGINAL');
+  });
+
+  it('refuses a dangling symlinked directory in the not-yet-created tail', () => {
+    const { root, outside } = rootAndOutside();
+    const link = join(root, 'sub');
+    symlinkSync(join(outside, 'made'), link);
+    const result = writeTestFileImpl('sub/t.test.ts', 'PWNED', 'vitest', root);
+    expect(result['written_path']).toBeUndefined();
+    expect(String(result['error'])).toContain(link);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it('still overwrites a regular file inside the root', () => {
+    const { root } = rootAndOutside();
+    writeFileSync(join(root, 'x.test.ts'), 'OLD', 'utf-8');
+    const result = writeTestFileImpl('x.test.ts', 'NEW', 'vitest', root);
+    expect(result).toEqual({ written_path: join(root, 'x.test.ts') });
+    expect(readFileSync(join(root, 'x.test.ts'), 'utf-8')).toBe('NEW');
+  });
+
+  it('still accepts a `..`-prefixed descendant name (#1473)', () => {
+    const { root } = rootAndOutside();
+    const result = writeTestFileImpl('..foo.test.ts', 'ok', 'vitest', root);
+    expect(result).toEqual({ written_path: join(root, '..foo.test.ts') });
+  });
+});
+
+posixOnly('init_suite / Scaffolder refuse to write through a symlink', () => {
+  it('refuses a dangling symlink at a template file and writes nothing outside', () => {
+    const { root, outside } = rootAndOutside();
+    const link = join(root, 'vitest.config.ts');
+    symlinkSync(join(outside, 'escaped.ts'), link);
+    expect(() => new Scaffolder().scaffold('vitest', root)).toThrow(link);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it('init_suite refuses (the tool wrapper turns the throw into an error)', () => {
+    const { root, outside } = rootAndOutside();
+    const link = join(root, 'vitest.config.ts');
+    symlinkSync(join(outside, 'escaped.ts'), link);
+    expect(() => initSuiteImpl('vitest', '', root)).toThrow(link);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it('refuses before creating anything when any template path is a link', () => {
+    // Pre-flight: a refusal must not leave a half-scaffolded suite behind.
+    const { root, outside } = rootAndOutside();
+    symlinkSync(join(outside, 'escaped.ts'), join(root, 'vitest.config.ts'));
+    expect(() => new Scaffolder().scaffold('vitest', root)).toThrow();
+    expect(existsSync(join(root, 'tests'))).toBe(false);
+  });
+
+  it('refuses a symlinked template directory pointing outside', () => {
+    const { root, outside } = rootAndOutside();
+    const link = join(root, 'tests');
+    symlinkSync(outside, link);
+    expect(() => new Scaffolder().scaffold('vitest', root)).toThrow(link);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it('still scaffolds into a clean root and skips an existing regular file', () => {
+    const { root } = rootAndOutside();
+    writeFileSync(join(root, 'vitest.config.ts'), 'MINE', 'utf-8');
+    const result = new Scaffolder().scaffold('vitest', root);
+    expect(result['status']).toBe('scaffolded');
+    expect(result['skipped_files']).toContain('vitest.config.ts');
+    expect(readFileSync(join(root, 'vitest.config.ts'), 'utf-8')).toBe('MINE');
+  });
+});
+
+posixOnly(
+  'migrate --apply workflow install refuses to write through a symlink',
+  () => {
+    const YML = 'name: probe\non: pull_request\njobs: {}\n';
+
+    function setup(): {
+      root: string;
+      outside: string;
+      overlay: string;
+      mig: HarnessMigrator;
+    } {
+      const { root, outside } = rootAndOutside();
+      const overlay = join(root, '..', 'overlay');
+      const home = join(root, '..', 'home');
+      const skillDir = join(
+        overlay,
+        '.canary',
+        'skills',
+        'canary-symlink-probe',
+      );
+      mkdirSync(join(skillDir, 'templates'), { recursive: true });
+      mkdirSync(home);
+      writeFileSync(
+        join(skillDir, 'SKILL.md'),
+        '---\nname: canary-symlink-probe\ndeploy_to: [all]\n' +
+          'install_workflows: [templates/probe.yml]\n---\n\n# probe\n',
+        'utf-8',
+      );
+      writeFileSync(join(skillDir, 'templates', 'probe.yml'), YML, 'utf-8');
+      return { root, outside, overlay, mig: new HarnessMigrator(home) };
+    }
+
+    it('refuses a dangling symlink at the workflow destination', () => {
+      const { root, outside, overlay, mig } = setup();
+      mkdirSync(join(root, '.github', 'workflows'), { recursive: true });
+      const link = join(root, '.github', 'workflows', 'probe.yml');
+      symlinkSync(join(outside, 'escaped.yml'), link);
+      expect(() => mig.installWorkflows(['api'], overlay, root, false)).toThrow(
+        link,
+      );
+      expect(readdirSync(outside)).toEqual([]);
+    });
+
+    it('refuses a symlinked .github directory pointing outside', () => {
+      const { root, outside, overlay, mig } = setup();
+      const link = join(root, '.github');
+      symlinkSync(outside, link);
+      expect(() => mig.installWorkflows(['api'], overlay, root, false)).toThrow(
+        link,
+      );
+      expect(readdirSync(outside)).toEqual([]);
+    });
+
+    it('still installs into a clean target', () => {
+      const { root, overlay, mig } = setup();
+      const results = mig.installWorkflows(['api'], overlay, root, false);
+      expect(results.map((r) => r.status)).toEqual(['installed']);
+      expect(existsSync(join(root, '.github', 'workflows', 'probe.yml'))).toBe(
+        true,
+      );
+    });
+  },
+);

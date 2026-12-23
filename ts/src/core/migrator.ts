@@ -85,7 +85,13 @@ import {
 } from './workspace-detect.js';
 import { FrameworkRegistry } from './framework-registry.js';
 import { EXIT_ABSTAINED, gateOutcome, GateResult } from './gate-result.js';
-import { Scaffolder, scaffoldableFrameworks, TEMPLATES } from './scaffolder.js';
+import {
+  refuseSymlinkBelow,
+  Scaffolder,
+  scaffoldableFrameworks,
+  TEMPLATES,
+  writeFileNoFollow,
+} from './scaffolder.js';
 import { SkillInfo, SkillRegistry } from './skill-registry.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
 
@@ -2389,8 +2395,11 @@ export class HarnessMigrator {
           manifestDirty = true;
         };
         const install = (): void => {
+          // CWE-59: a planted `.github` / `workflows` / `<name>.yml` link
+          // would carry these bytes outside the target. Refused by name.
+          refuseSymlinkBelow(targetRoot, join('.github', 'workflows', name));
           mkdirSync(workflowsDir, { recursive: true });
-          writeFileSync(dest, templateBytes);
+          writeFileNoFollow(dest, templateBytes);
           record();
         };
         const push = (status: string, detail: string): void => {
