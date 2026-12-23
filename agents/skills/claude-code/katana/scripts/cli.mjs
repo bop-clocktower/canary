@@ -62,8 +62,8 @@ const USAGE =
   `                         ${DEFAULT_MAX_AGE_DAYS}); its \`generated\` stamp is the age\n` +
   '  --json                 emit machine-readable output instead of human text\n' +
   '  --strict               exit 1 on a real alarm, 3 when abstained (empty diff,\n' +
-  '                         a touched area katana cannot assess, or a stale or\n' +
-  '                         undated map); degraded runs stay 0\n' +
+  '                         a touched area katana cannot assess, a malformed\n' +
+  '                         diff, or a stale or undated map); degraded runs stay 0\n' +
   '  --no-write             do not append to the ledger (read-only run)\n' +
   '  --check                fail (exit 1) when a static skip in the test files\n' +
   '                         has no ledger row; 3 when nothing could be checked.\n' +
@@ -175,6 +175,7 @@ function jsonPayload(run, ledgerPath) {
     },
     // #1325: how old the map scored against is; absent when there is no map.
     ...(run.freshness ? { map: freshnessToDict(run.freshness) } : {}),
+    ...(run.malformed.length ? { malformed_files: run.malformed } : {}),
   };
 }
 
@@ -252,6 +253,7 @@ export function main(argv = [], deps = {}) {
     deletions,
     verdict,
     freshness,
+    malformed: diffscan.malformedFiles(diff),
   };
 
   if (args.json) {

@@ -1287,9 +1287,12 @@ export function healTestCmd(
   }
 
   if (!result.changed) {
-    deps.out(
-      pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
-    );
+    // #1743: a wait the healer left in place is not a clean file.
+    if (!result.unhealed) {
+      deps.out(
+        pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
+      );
+    }
     for (const s of result.skipped) {
       deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${text(s)}`);
     }
@@ -1529,7 +1532,11 @@ export async function ticketUpdateCmd(
 
   const exitCode = ticketUpdateExitCode(updateResult, opts);
   if (exitCode === EXIT_ABSTAINED) {
-    abstain('Configure the Jira credentials and re-run.', deps, false);
+    const remedy =
+      updateResult.ticket_key === null
+        ? 'Link the run to a ticket and re-run.'
+        : 'Configure the Jira credentials and re-run.';
+    abstain(remedy, deps, false);
   }
   if (exitCode !== 0) throw new CliExitError(exitCode);
 }
@@ -1571,8 +1578,8 @@ function renderTicketUpdate(
  * is why it is told apart by reason, not by the dry-run flag: an unreachable
  * target is the same shape and the real run would reject it.
  *
- * Missing credentials abstain (3): nothing was reached, so this is not a
- * verdict on the ticket. Each action's credentials excuse only that action,
+ * No linked ticket abstains (3), and so do missing credentials: nothing was
+ * reached, so this is not a verdict on the ticket. Each action's credentials excuse only that action,
  * since `--project` can give the two different ones. Failures outrank the
  * abstention, and so does the other action having run (or, in a dry run, being
  * able to), because "nothing happened" would then be false. So exit 3 always
@@ -1589,6 +1596,8 @@ function ticketUpdateExitCode(
   const commentBlocked = res.comment_credentials_missing;
   const commentFailed = commentMissing(res, opts) && !commentBlocked;
   if (transitionFailed || commentFailed) return 1;
+  // #1552: with no linked ticket the run had nothing to post to or move.
+  if (res.ticket_key === null) return EXIT_ABSTAINED;
   if (!commentBlocked && !tr.credentials_missing) return 0;
   // A dry run marks a comment it would post as posted, whatever the credentials.
   const commentRan = res.comment_posted && !commentBlocked;

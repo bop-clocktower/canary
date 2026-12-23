@@ -34,10 +34,14 @@ const SKILL = 'agents/skills/claude-code/setup-harness/SKILL.md';
 const MARKER =
   '<!-- leak-gate-copy-list: ts/test/leak-gate-copy-list.test.ts -->';
 
-/** The `.mjs` paths in the fenced block that follows MARKER. */
-function documentedFiles(): string[] {
+/** The same, for the scripts `harness-security.yml` runs (#1567). */
+const SECURITY_MARKER =
+  '<!-- security-copy-list: ts/test/leak-gate-copy-list.test.ts -->';
+
+/** The `.mjs` paths in the fenced block that follows `marker`. */
+function documentedFiles(marker = MARKER): string[] {
   const text = readFileSync(join(REPO_ROOT, SKILL), 'utf8');
-  const at = text.indexOf(MARKER);
+  const at = text.indexOf(marker);
   if (at < 0) return [];
   const block = /```[a-z]*\n([\s\S]*?)```/.exec(text.slice(at));
   if (!block) return [];
@@ -55,6 +59,25 @@ describe('leak-gate copy list (#2046)', () => {
 
   it('SKILL.md lists exactly the files the gate imports', () => {
     expect(documentedFiles()).toEqual(leakGateFiles());
+  });
+});
+
+describe('harness-security.yml copy list (#1567)', () => {
+  it('SKILL.md lists every script the workflow runs, and their imports', () => {
+    const workflow = readFileSync(
+      join(REPO_ROOT, '.github/workflows/harness-security.yml'),
+      'utf8',
+    );
+    const entries = new Set(
+      [...workflow.matchAll(/\bnode (scripts\/[\w./-]+\.mjs)/g)].map(
+        (m) => m[1]!,
+      ),
+    );
+    expect(entries).toContain('scripts/supply_chain_audit.mjs');
+    const files = [...entries].flatMap((e) => importClosure(e, REPO_ROOT));
+    expect(documentedFiles(SECURITY_MARKER)).toEqual(
+      [...new Set(files)].sort(),
+    );
   });
 });
 

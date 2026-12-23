@@ -111,19 +111,38 @@ module. Imports are read, not resolved:
 - a `vi.mock`/`jest.mock` of the module is not an import, because a test that
   mocks a module does not exercise it.
 
+A test file that **mocks the area** never covers it, whatever it imports, is
+named or says in its titles (#1333). It mocks the area when it replaces the
+area's module, or its directory's barrel without also importing the module
+directly. These still run the real code, so they do not count as mocks: a
+factory that calls `importActual`, `requireActual` or vitest's `importOriginal`
+parameter for that module, `{ spy: true }`, a file that calls `unmock` on it,
+and a mock of any other module.
+
+A **deleted** test that mocked the area was never its coverage either. It is
+judged by its file as it was before the diff, rebuilt by undoing the diff's
+hunks on the file on disk, so a mock the same diff adds does not excuse the
+deletion. A file the diff renamed is judged by its old path: that is where its
+imports resolved and what it sat near. The finding names the new path, the one
+you can open, and its evidence gives the old one. When the two do not match and
+a mock of the area is in sight, katana cannot tell, and the area is reported as
+`unlinked`, at stake. Remaining coverage is always read from the file as it is
+now.
+
 With those terms:
 
 1. **The deleted test must have belonged to the area.** Its file is near the
-   area, is named for it, or imported it. Imports of a deleted file are read
-   from the diff, since the file is gone from disk. Deleting an unrelated
-   `engine signal` UI test is not a coverage loss for `src/engine.ts`, even
-   though the names match. A deleted test that imports the area directly is tied
-   to it even when its title only describes behaviour ("creates a link whose
-   page is the run report"), as integration tests usually do (#1253).
+   area, is named for it, or imported it. Its imports are those its file had
+   before the diff; for a deleted file they are read from the diff. Deleting an
+   unrelated `engine signal` UI test is not a coverage loss for `src/engine.ts`,
+   even though the names match. A deleted test that imports the area directly is
+   tied to it even when its title only describes behaviour ("creates a link
+   whose page is the run report"), as integration tests usually do (#1253).
 2. **A remaining test file still covers the area** when it has at least one test
    and either imports the area, or is near it and named for it, whatever its
    titles say. Failing that, it still covers the area if it is near (or imports
-   the area's directory) and a title names the symbol.
+   the area's directory) and a title names the symbol. A file that mocks the
+   area is never coverage.
 
 ### Declared `symbols`
 
@@ -164,12 +183,12 @@ Some areas katana **cannot** alarm on, whatever the diff deletes, and some it
 cannot decide for this particular diff. Each one is reported with a reason, so
 "0 alarms" can be told apart from "unable to tell":
 
-| Reason             | Why the name-matched alarm cannot fire                                                                                                                                                                                                                                                                                                                                                 | Fix                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `symbol-saturated` | a test near the area names its symbol but neither imports the area nor is its own test file (named for it and strongly near). For example, `validator.test.ts` saying "rules" beside `rules.ts`. So the area always reads as covered                                                                                                                                                   | declare narrower `symbols`       |
-| `no-symbol`        | no `symbols` declared and the basename gives no symbol of 4+ letters or digits (`db.ts`, `utils.ts`)                                                                                                                                                                                                                                                                                   | declare `symbols`                |
-| `invalid-area`     | the entry fails the critical-areas contract                                                                                                                                                                                                                                                                                                                                            | fix the entry the evidence names |
-| `unlinked`         | this diff deleted a test related to the area (near it, sharing a significant directory such as the package, or — for an area with `risk_score` ≥ 0.7 — under the root `test/`/`tests/`) that katana cannot tie to it, and no remaining test imports it or is its own test file. Typical: integration tests in a central `test/` that drive a service over HTTP through a server module | add a test that imports the area |
+| Reason             | Why the name-matched alarm cannot fire                                                                                                                                                                                                                                                                                                                                                         | Fix                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `symbol-saturated` | a test near the area names its symbol but neither imports the area nor is its own test file (named for it and strongly near). For example, `validator.test.ts` saying "rules" beside `rules.ts`. So the area always reads as covered. Or every test left on the area only names it through a mock of a module katana cannot resolve (`vi.mock('@pkg/api', () => ({ useGatekeeper }))`) (#1333) | declare narrower `symbols`, or add a test that imports the area |
+| `no-symbol`        | no `symbols` declared and the basename gives no symbol of 4+ letters or digits (`db.ts`, `utils.ts`)                                                                                                                                                                                                                                                                                           | declare `symbols`                                               |
+| `invalid-area`     | the entry fails the critical-areas contract                                                                                                                                                                                                                                                                                                                                                    | fix the entry the evidence names                                |
+| `unlinked`         | this diff deleted a test related to the area (near it, sharing a significant directory such as the package, or — for an area with `risk_score` ≥ 0.7 — under the root `test/`/`tests/`) that katana cannot tie to it, and no remaining test imports it or is its own test file. Typical: integration tests in a central `test/` that drive a service over HTTP through a server module         | add a test that imports the area                                |
 
 Saturation is read from the tree on disk, which is the tree before the diff
 minus what the diff deleted: a deleted test cannot keep anything covered.
@@ -726,13 +745,17 @@ a usage request or a typo never mutates the working tree.
 A degraded run adds a top-level `"degraded_notice"` and an empty `findings`, and
 has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 `age_days` is `null` (and `generated` is `null` when the field is missing).
-`abstained` is `true` in four cases, and `--strict` exits `3` exactly then:
+`abstained` is `true` in five cases, and `--strict` exits `3` exactly then:
 
 - the diff was empty;
 - deletions were captured but the critical-areas file lists **0 areas** (a zero
   denominator, not a pass);
 - `findings` is empty and an `at_stake` area is not assessed;
-- `findings` is empty and `map.freshness` is `stale` or `unknown` (#1325).
+- `findings` is empty and `map.freshness` is `stale` or `unknown` (#1325);
+- `findings` is empty and `malformed_files` is present: the hunks of those test
+  files do not match their own line counts (a diff cut off by a size limit, or
+  edited by hand), so a deletion may be missing. A degraded run lists them but
+  stays `0`.
 
 A critical-areas file with no `areas` list at all is degraded (recording only,
 exit 0), like a missing file.
@@ -763,7 +786,7 @@ don't let it read as green:
     case "$rc" in
       0) echo "katana: no critical area lost its last coverage." ;;
       1) echo "::error title=Last coverage removed::see the step log"; exit 1 ;;
-      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), or a stale or undated critical-areas map (see map)" ;;
+      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), or a stale or undated critical-areas map (see map)" ;;
       *) echo "::error title=Katana failed::unexpected exit $rc"; exit "$rc" ;;
     esac
 ```
@@ -783,6 +806,10 @@ don't let it read as green:
   counts only when a title also names the symbol, since a barrel re-exports many
   modules. A re-export under another name or from another directory is not seen
   at all, so such a test must sit near the area to count.
+- **Mocks are read from the test file only.** `doMock`, a mock in a setup file
+  or in `__mocks__`, and Python's `mock.patch` are not seen. A mocked package
+  that re-exports the area is noticed only when the factory, or an import from
+  that package, names the symbol.
 - **Root test directories are related by risk, not by reading.** katana does not
   follow a test's imports through a server module, so an integration test under
   the root `test/`/`tests/` can't be tied to the `src/` area it exercises. For

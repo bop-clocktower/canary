@@ -7,8 +7,8 @@
  * what the updater actually returns (an unreachable target reported as
  * attempted, a credential failure indistinguishable from a failed POST).
  *
- * Exit contract: 0 = done or legitimately nothing to do, 1 = an action failed
- * or would fail, 3 = abstained, nothing could be reached at all.
+ * Exit contract: 0 = done, or a safety gate held the transition; 1 = an action
+ * failed or would fail; 3 = abstained, no ticket was linked or reachable.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -200,6 +200,8 @@ describe('#1413 path 2: missing credentials abstain', () => {
     expect(calls).toEqual([]);
     expect(res.stdout).toContain('Abstained');
     expect(res.stdout).toContain('ATLASSIAN_TOKEN');
+    expect(res.stdout).toContain('Configure the Jira credentials');
+    expect(res.stdout).not.toContain('Link the run to a ticket');
     expect(res.stdout).not.toContain('Comment posted');
     expect(res.stdout).not.toContain('Would transition');
     expect(res.stdout.includes('Would post comment')).toBe(dryRun);
@@ -544,6 +546,53 @@ describe('#1413: outcomes that are legitimately exit 0', () => {
     const res = await run(['--comment-only']);
     expect(res.code).toBe(0);
     expect(res.stdout).toContain('Comment posted to PROJ-1');
+  });
+});
+
+describe('#1552: a run with no ticket linkage abstains', () => {
+  const unlinked = (args: string[], http: HttpClient) =>
+    invokeCanary(['ticket-update', ...args], {
+      env: CREDS,
+      deps: {
+        makeTicketUpdater: () =>
+          new TicketUpdater(canaryDir, {
+            http,
+            subprocess: (() => ({
+              returncode: 0,
+              stdout: 'main\n',
+              stderr: '',
+            })) as unknown as SubprocessRun,
+          }),
+      },
+    });
+
+  it.each([
+    ['a live run', []],
+    ['a dry run', ['--dry-run']],
+    ['--comment-only', ['--comment-only']],
+    ['--transition-only', ['--transition-only']],
+    ['a passing report', ['--result', 'PASS_REPORT']],
+    ['a test file with no ticket', ['--test-file', 'missing.spec.ts']],
+  ])('%s exits 3, says why, and calls nothing', async (_name, extra) => {
+    const { http, calls } = fakeJira();
+    const res = await unlinked(
+      extra.map((a) => (a === 'PASS_REPORT' ? passReport : a)),
+      http,
+    );
+    expect(res.code).toBe(3);
+    expect(res.stdout).toContain('No ticket linkage found');
+    expect(res.stdout).toContain('Abstained');
+    expect(res.stdout).toContain('Link the run to a ticket');
+    expect(res.stdout).not.toContain('credentials');
+    expect(calls).toEqual([]);
+  });
+
+  it('the help names the exit code', () => {
+    const cmd = createCanaryCommand().commands.find(
+      (c) => c.name() === 'ticket-update',
+    );
+    expect(cmd!.description()).toContain('no linked ticket');
+    expect(cmd!.description()).toContain('exit 3');
   });
 });
 

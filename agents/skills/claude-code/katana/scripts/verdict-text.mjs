@@ -1,9 +1,10 @@
 // verdict-text -- when a katana run abstains, and how it says so in text.
 //
-// A run is `{scanned, degraded, deletions, verdict, freshness}`: whether the
+// A run is `{scanned, degraded, deletions, verdict, freshness, malformed}`: whether the
 // diff had any text, whether critical-area data was missing, what was
 // captured, what alarm.assess returned, and how old the map is (null when
-// there is no map, #1325).
+// there is no map, #1325). `malformed` lists the test files whose hunks do not
+// match their own line counts.
 
 import { DEGRADED_NOTICE } from './alarm.mjs';
 
@@ -47,6 +48,11 @@ const untrustedMapAbstainLine =
   '\u{26A0} Abstained \u{2014} katana scored this diff against a map it ' +
   'cannot vouch is current, so 0 alarms is not a pass.';
 
+const malformedLine = (files) =>
+  `\u{26A0} The diff is malformed or cut off at ${files.join(', ')}: its hunks ` +
+  'do not match their line counts, so a deleted test may be missing and 0 ' +
+  'alarms is not a pass.';
+
 /** `\xHH` up to U+00FF, `\u{H...}` above: the code point, not its UTF-16 units. */
 const escapeCodePoint = (c) => {
   const cp = c.codePointAt(0) ?? 0;
@@ -76,14 +82,17 @@ const zeroAreas = (run) =>
 /**
  * Abstain on an empty diff; on deletions with an empty areas list (a zero
  * denominator, #1246 review); or on no findings when the diff touched an area
- * katana cannot alarm on, where silence means "could not tell". Findings
+ * katana cannot alarm on, where silence means "could not tell", or when a test
+ * file's hunks are malformed, so that a deletion may have gone unread. Findings
  * outrank the area abstention (ADR 0009): an alarm proves a real check ran.
  */
 export const abstains = (run) =>
   !run.scanned ||
   zeroAreas(run) ||
   (run.verdict.findings.length === 0 &&
-    (atStakeCount(run.verdict) > 0 || untrustedMap(run)));
+    (atStakeCount(run.verdict) > 0 ||
+      untrustedMap(run) ||
+      (!run.degraded && run.malformed.length > 0)));
 
 /** `N deletion(s) captured`, plus the area denominator and map age (#1325). */
 function summaryLine(run) {
@@ -143,6 +152,7 @@ export function renderText(run) {
       `  [${f.severity.value}] ${f.file}::${f.test} removed the last coverage of ${f.area}`,
     );
   }
+  if (run.malformed.length) lines.push(malformedLine(run.malformed));
   lines.push(...renderAreas(run.verdict));
   const atStake = atStakeCount(run.verdict);
   if (!findings.length && atStake) lines.push(notAssessedLine(atStake));

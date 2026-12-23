@@ -1,4 +1,6 @@
 /** The `symbols` a person declared in an existing map, kept through a rewrite. */
+import { existsSync } from 'node:fs';
+
 import { readRegularFile } from './regular-file.js';
 
 /**
@@ -9,17 +11,19 @@ import { readRegularFile } from './regular-file.js';
 const MIN_SYMBOL_CHARS = 3;
 
 /**
- * The existing file's rows, or none when it is absent or malformed (D17), or
+ * The existing file's rows, or null when it is unreadable, malformed (D17), or
  * not a regular file: a tracked link to `/dev/zero` hung the scan (#1575).
  */
-function existingRows(out: string): { path?: unknown; symbols?: unknown }[] {
+function existingRows(
+  out: string,
+): { path?: unknown; symbols?: unknown }[] | null {
   try {
     const text = readRegularFile(out);
-    if (text === null) return [];
+    if (text === null) return null;
     const data = JSON.parse(text) as { areas?: unknown };
-    return Array.isArray(data?.areas) ? data.areas : [];
+    return Array.isArray(data?.areas) ? data.areas : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -33,22 +37,40 @@ const isSymbolList = (value: unknown): value is string[] =>
 function readDeclaredSymbols(out: string) {
   const declared = new Map<string, string[]>();
   const rejected: string[] = [];
-  for (const row of existingRows(out)) {
+  const rows = existingRows(out);
+  for (const row of rows ?? []) {
     if (typeof row?.path !== 'string' || row.symbols === undefined) continue;
     if (isSymbolList(row.symbols)) declared.set(row.path, row.symbols);
     else rejected.push(row.path);
   }
-  return { declared, rejected };
+  // No file at all is the first run, and loses nothing.
+  const unread = rows === null && existsSync(out);
+  return { declared, rejected, unread };
 }
 
-/** A person chose these (D13); only a path not tracked in HEAD loses them. */
+/**
+ * A person chose these (D13); only a path not tracked in HEAD loses them.
+ * `lost` is every other outcome, so the caller can say what was not carried.
+ */
 export function keepSymbols(out: string, trackedPaths: string[]) {
   const tracked = new Set(trackedPaths);
-  const { declared, rejected } = readDeclaredSymbols(out);
+  const { declared, rejected, unread } = readDeclaredSymbols(out);
   const rows = [...declared];
   return {
     kept: new Map(rows.filter(([path]) => tracked.has(path))),
-    dropped: rows.map(([path]) => path).filter((p) => !tracked.has(p)),
-    rejected,
+    lost: [
+      {
+        why: 'an existing map that could not be read, if it declared any',
+        paths: unread ? [out] : [],
+      },
+      {
+        why: 'paths that are not a tracked file in HEAD',
+        paths: rows.map(([path]) => path).filter((p) => !tracked.has(p)),
+      },
+      {
+        why: 'paths whose list katana rejects (empty, not strings, or a name under 3 letters or digits)',
+        paths: rejected,
+      },
+    ],
   };
 }

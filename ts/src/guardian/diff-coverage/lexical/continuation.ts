@@ -11,11 +11,12 @@ import { join } from 'node:path';
 
 import {
   afterCode,
-  QUOTES,
+  endLine,
   skipRegex,
   startsRegex,
-  stepQuote,
+  stepLiteral,
   stripComments,
+  type Literals,
 } from './comments.js';
 import {
   expandRanges,
@@ -54,11 +55,10 @@ interface Ctx {
 
 type LineMap = Map<number, number>;
 
-interface Pass {
+interface Pass extends Literals {
   frames: Frame[];
   ctx: Ctx;
   before: string;
-  inTemplate?: boolean;
   lost: boolean; // unbalanced brackets: the grouping is not trusted
 }
 
@@ -67,11 +67,11 @@ const newCtx = (parent: Ctx | null): Ctx => ({ ...FRESH, parent, pending: [] });
 
 /** Consume one line of comment-free code, updating nesting and statement end. */
 function scanLine(code: string, p: Pass): void {
-  let quote: string | null = p.inTemplate ? '`' : null;
   for (let i = 0; i < code.length && !p.lost; i++) {
     const ch = code[i]!;
-    if (quote !== null || QUOTES.has(ch)) {
-      [quote, i] = stepQuote(code, i, quote);
+    const literal = stepLiteral(code, i, p);
+    if (literal !== null) {
+      i = literal;
     } else if (startsRegex(ch, p.before)) {
       i = skipRegex(code, i);
     } else {
@@ -79,7 +79,7 @@ function scanLine(code: string, p: Pass): void {
       p.before = afterCode(p.before, ch);
     }
   }
-  p.inTemplate = quote === '`';
+  endLine(code, p);
 }
 
 /** Track one code character's effect on nesting and statement end. */
@@ -118,7 +118,7 @@ function close(ch: string, p: Pass): void {
 /** True if a line starting in `ctx` continues that context's open statement. */
 function continues(ctx: Ctx, p: Pass, prev: string, line: string): boolean {
   if (ctx.ended) return false;
-  if (p.inTemplate || ctx.exprDepth > 0) return true;
+  if (p.open.length > 0 || ctx.exprDepth > 0) return true;
   return TRAILING_OP.test(prev) || LEADING_OP.test(line);
 }
 
@@ -134,9 +134,23 @@ function place(ln: number, ctx: Ctx, rec: boolean, out: LineMap): void {
   else ctx.pending.push(ln);
 }
 
-/** One forward pass: every non-blank line mapped to its statement's owner. */
-function groupStatements(code: string[], measured: ReadonlySet<number>) {
-  const p: Pass = { frames: [], ctx: newCtx(null), before: '', lost: false };
+/**
+ * One forward pass: every non-blank line mapped to its statement's owner, or
+ * to the nearest record above when the lexer is lost.
+ */
+function groupStatements(
+  code: string[],
+  measured: ReadonlySet<number>,
+  whole: boolean,
+): LineMap {
+  const p: Pass = {
+    frames: [],
+    ctx: newCtx(null),
+    before: '',
+    open: [],
+    whole,
+    lost: false,
+  };
   const map: LineMap = new Map();
   let prev = '';
   for (let ln = 1; ln < code.length && !p.lost; ln++) {
@@ -153,7 +167,8 @@ function groupStatements(code: string[], measured: ReadonlySet<number>) {
     place(ln, ctx, measured.has(ln), map);
     prev = line;
   }
-  return { map, lost: p.lost || p.frames.length > 0 || p.inTemplate === true };
+  const lost = p.lost || p.frames.length + p.open.length > 0;
+  return lost ? nearestRecordAbove(code, measured) : map;
 }
 
 /**
@@ -162,7 +177,10 @@ function groupStatements(code: string[], measured: ReadonlySet<number>) {
  * gets none: there is no statement to inherit from, so it stays non-coverable,
  * as a statement recorded nowhere does in a trusted pass (#1408).
  */
-function nearestRecordAbove(code: string[], measured: ReadonlySet<number>) {
+function nearestRecordAbove(
+  code: string[],
+  measured: ReadonlySet<number>,
+): LineMap {
   const map: LineMap = new Map();
   let last: number | null = null;
   for (let ln = 1; ln < code.length; ln++) {
@@ -172,22 +190,33 @@ function nearestRecordAbove(code: string[], measured: ReadonlySet<number>) {
   return map;
 }
 
-/** Changed line -> the line whose hits decide it; `null`: cannot judge at all. */
+/**
+ * Changed line -> the line whose hits decide it; `null`: cannot judge at all.
+ *
+ * Where the two readings of the source differ, one has misread a literal and
+ * may have dropped code as a comment. Then a line counts if either reading
+ * keeps it. The line by line reading goes first: it is the one that recovers.
+ */
 export function attributeLines(
   added: number[],
   measured: ReadonlySet<number>,
   source: string | null,
 ): Map<number, number> | null {
   if (source === null || source.length > MAX_SOURCE_CHARS) return null;
-  const code = ['', ...splitLines(stripComments(source))];
+  const code = ['', ...splitLines(stripComments(source, false))];
   if (added.some((ln) => ln >= code.length)) return null;
-  const grouped = groupStatements(code, measured);
-  const all = grouped.lost ? nearestRecordAbove(code, measured) : grouped.map;
+  const maps = [groupStatements(code, measured, false)];
+  const other = ['', ...splitLines(stripComments(source))];
+  if (other.some((line, ln) => line !== code[ln])) {
+    maps.push(groupStatements(other, measured, true));
+    maps.push(nearestRecordAbove(other, measured));
+  }
   const out = new Map<number, number>();
   for (const ln of added) {
     // A recorded line always scores itself, whatever the grouping says.
-    const at = measured.has(ln) ? ln : all.get(ln);
-    if (at !== undefined) out.set(ln, at);
+    const map = maps.find((m) => m.has(ln));
+    if (measured.has(ln)) out.set(ln, ln);
+    else if (map) out.set(ln, map.get(ln)!);
   }
   return out;
 }

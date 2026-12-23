@@ -632,7 +632,12 @@ Python from the plugin hooks and maintenance scripts. There is no longer a
   snapshots. Note the capture script they cite
   (`scripts/capture_analysis_golden.py`) no longer exists, so there is currently
   **no supported way to regenerate them** — treat a mismatch as a TS regression
-  to fix, not a fixture to refresh, unless you first restore a capture path.
+  to fix, not a fixture to refresh, unless you first restore a capture path. The
+  same holds for `ts/test/core-parity.test.ts` and
+  `ts/test/fixtures/core-golden/`, with one recorded exception (#1743): the
+  `time_sleep`, `wait_for_timeout` and `multi_fix` cases in
+  `pattern-healer.json` were rebaselined by hand in #1736, because the Python
+  output pinned the bug in #1310. Do not revert them to the Python output.
 - **Historical plan:**
   [docs/plans/2026-07-22-ts-migration-pilot-analysis-plan.md](docs/plans/2026-07-22-ts-migration-pilot-analysis-plan.md)
   (describes the migration as it was planned; kept as a record).

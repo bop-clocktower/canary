@@ -360,7 +360,7 @@ export function createCanaryCommand(depsInit: Partial<MainDeps> = {}): Command {
   program
     .command('ticket-update')
     .description(
-      'Post a run comment and/or transition the linked ticket after a test run.',
+      'Post a run comment and/or transition the linked ticket after a test run. A run with no linked ticket abstains (exit 3).',
     )
     .option(
       '--test-file <path>',

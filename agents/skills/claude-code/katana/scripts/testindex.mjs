@@ -2,8 +2,9 @@
 
 import fs from 'node:fs';
 
+import { parseDiff } from './diffparse.mjs';
 import { isTestFile } from './diffscan.mjs';
-import { importsOf } from './imports.mjs';
+import { importsOf, mocksOf } from './imports.mjs';
 
 // Heavy/ignored directories never worth walking for test files (#395).
 const SKIP_DIRS = new Set([
@@ -85,7 +86,7 @@ const readTextSafe = (p) => {
 };
 
 /**
- * A lazy accessor for `{rel, names, imports}` per readable test file, so a run
+ * A lazy accessor for `{rel, names, imports, mocks}` per readable test file, so a run
  * that never needs the repo never walks it, and one that does walks it once.
  * A file that cannot be read is skipped, not fatal (#395).
  */
@@ -101,56 +102,92 @@ function testIndex(repo) {
         rel,
         names: testNames(text),
         imports: importsOf(rel, text),
+        mocks: mocksOf(rel, text),
       });
     }
     return index;
   };
 }
 
-const stripAb = (p) =>
-  p.startsWith('a/') || p.startsWith('b/') ? p.slice(2) : p;
-
-/** The text of every file a diff touches, from its hunk lines on both sides. */
-function diffFileTexts(diff) {
-  const texts = new Map();
-  let minus = null;
-  let file = null;
-  for (const raw of String(diff).split('\n')) {
-    if (raw.startsWith('diff --git')) file = minus = null;
-    else if (raw.startsWith('--- ')) minus = stripAb(raw.slice(4).trim());
-    else if (raw.startsWith('+++ ')) {
-      const plus = stripAb(raw.slice(4).trim());
-      file = plus === '/dev/null' ? minus : plus;
-    } else if (file && /^[-+ ]/.test(raw)) {
-      texts.set(file, `${texts.get(file) ?? ''}${raw.slice(1)}\n`);
-    }
-  }
-  return texts;
-}
-
 /**
- * Imports per file as the diff shows them, so a deleted test file -- gone from
- * disk -- can still be tied to the area it imported.
+ * A file as it was before the diff: the text on disk with every hunk undone,
+ * or null when the two do not match (a tree the diff was not taken from).
  */
-function diffImports(diff) {
-  const out = new Map();
-  for (const [file, text] of diffFileTexts(diff)) {
-    out.set(file, importsOf(file, text));
+function undo(text, hunks) {
+  const lines = text.split('\n');
+  for (const { newStart, lines: body } of [...hunks].reverse()) {
+    const side = (skip) =>
+      body.filter((l) => l[0] !== skip).map((l) => l.slice(1));
+    const after = side('-');
+    // With no new-side lines, the hunk sits after the line it names.
+    const at = after.length ? newStart - 1 : newStart;
+    const found = lines.slice(at, at + after.length);
+    if (at < 0 || found.join('\n') !== after.join('\n')) return null;
+    lines.splice(at, after.length, ...side('+'));
   }
-  return out;
+  return lines.join('\n');
+}
+
+const entryFor = (rel, text) => ({
+  imports: importsOf(rel, text),
+  mocks: mocksOf(rel, text),
+});
+
+/** The path a deleted test's file had before the diff. */
+export const oldPath = (deletion) => deletion.was ?? deletion.file;
+
+/**
+ * The text of a file the diff names, or null. Not looked up in the index: the
+ * diff may have renamed a test to a name that is no longer a test's.
+ */
+function touchedText(repo, file) {
+  if (file.split('/').includes('..')) return null;
+  const abs = `${repo}/${file}`;
+  const isFile = fs.lstatSync(abs, { throwIfNoEntry: false })?.isFile();
+  return isFile ? readTextSafe(abs) : null;
+}
+
+/** The old text of a file, or null when the diff and the disk cannot give it. */
+function oldText(sections, disk) {
+  const [section, ...others] = sections;
+  if (others.length || section.malformed) return null;
+  if (!section.deleted) return disk === null ? null : undo(disk, section.hunks);
+  const lines = section.hunks.flatMap((h) => h.lines);
+  return lines.map((l) => l.slice(1)).join('\n');
 }
 
 /**
- * What the run can see: the repo's test files (lazily), and each touched
- * file's imports -- from the diff when it carries the file (a deleted file is
- * gone from disk), else from disk.
+ * What the run can see: the repo's test files as they are now (lazily), and
+ * each deleted test's file `before` the diff, read at its old path: the diff
+ * may itself rename the file, or add or remove an import or a mock (#1333).
+ * `sure` is false when the old file cannot be rebuilt; `entries` are then the
+ * partial views there are, the lines the diff shows and the file on disk.
  */
 export function scopeOf(repo, diff) {
   const index = testIndex(repo);
-  const fromDiff = diffImports(diff);
+  const sections = parseDiff(diff);
+  const seen = new Map();
+  const rebuild = (deletion) => {
+    const { file } = deletion;
+    const rel = oldPath(deletion);
+    const touched = sections.filter((s) => s.file === file);
+    const disk = touchedText(repo, file);
+    const text = touched.length ? oldText(touched, disk) : disk;
+    if (text !== null) return { sure: true, entries: [entryFor(rel, text)] };
+    const lines = touched.flatMap((s) => s.hunks.flatMap((h) => h.lines));
+    const shown = lines.map((l) => l.slice(1)).join('\n');
+    const views = disk === null ? [shown] : [shown, disk];
+    return { sure: false, entries: views.map((v) => entryFor(rel, v)) };
+  };
+  const before = (deletion) => {
+    const { file } = deletion;
+    const key = `${file}\u0000${oldPath(deletion)}`;
+    if (!seen.has(key)) seen.set(key, rebuild(deletion));
+    return seen.get(key);
+  };
   return {
     index,
-    importsOf: (file) =>
-      fromDiff.get(file) ?? index().find((e) => e.rel === file)?.imports ?? [],
+    before,
+    importsOf: (deletion) => before(deletion).entries.flatMap((e) => e.imports),
   };
 }

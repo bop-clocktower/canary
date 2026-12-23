@@ -7,7 +7,7 @@
 // API (validateDocument, validateText) lives in document.mjs and is
 // re-exported here, so existing importers are unchanged.
 //
-// Exit codes (CLI): 0 valid, 1 refused (invalid OR unparseable; a parse
+// Exit codes (CLI): 0 valid (a warning never refuses), 1 refused (invalid OR unparseable; a parse
 // failure is never a pass), 2 usage or unreadable input. There is no exit 3:
 // a parsed document always has a denominator of at least 1 (fork N).
 
@@ -16,7 +16,12 @@ import process from 'node:process';
 
 import { isMain } from '../is-main.mjs';
 import { createParser, EXIT_USAGE, formatUsageError } from '../parse-args.mjs';
-import { LAYERS, validateDocument, validateText } from './document.mjs';
+import {
+  LAYERS,
+  problemLine,
+  validateDocument,
+  validateText,
+} from './document.mjs';
 
 export { validateDocument, validateText };
 
@@ -33,7 +38,7 @@ const HELP = `usage: ${PROG} [-h] [--layer {run,assessment,site}] [--json] [file
 Validate one canary QA contract document (canary.run/1, canary.assessment/1,
 canary.site/1). Reads stdin when file is omitted or '-'.
 
-exit codes: 0 valid · 1 refused (invalid or unparseable) · 2 usage or unreadable file/stdin`;
+exit codes: 0 valid (warnings included) · 1 refused (invalid or unparseable) · 2 usage or unreadable file/stdin`;
 
 const parse = createParser({
   prog: PROG,
@@ -70,12 +75,16 @@ function printVerdict(res, json) {
     globalThis.console.log(JSON.stringify(res));
   } else if (res.valid) {
     const noun = res.checked === 1 ? 'record' : 'records';
+    for (const w of res.warnings)
+      globalThis.console.error(`warning: ${problemLine(w)}`);
+    const warned = res.warnings.length
+      ? `, ${res.warnings.length} warning(s)`
+      : '';
     globalThis.console.log(
-      `valid ${res.contract}: ${res.checked} ${noun} checked, 0 errors`,
+      `valid ${res.contract}: ${res.checked} ${noun} checked, 0 errors${warned}`,
     );
   } else {
-    for (const e of res.errors)
-      globalThis.console.error(`${e.path}: ${e.message}`);
+    for (const e of res.errors) globalThis.console.error(problemLine(e));
     globalThis.console.error(`refused: ${res.errors.length} error(s)`);
   }
 }

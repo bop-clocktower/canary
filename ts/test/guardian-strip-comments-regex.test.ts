@@ -11,9 +11,8 @@
  * Telling a regex from division is a guess, so each wrong guess is pinned too.
  * A division read as a regex usually keeps comment text as code (noise), and may
  * not cross a quote, because that exposes a `/*` in a string. A regex read as
- * division still drops text, as every regex did before, so the detector below
- * has to refuse what that leaves behind; that known way left to blank lines is
- * pinned as a limit. After a guess, a `/*` must close on its line (#1583).
+ * division drops no text it could hold (#1553), and the detector below refuses
+ * the `/` it leaves behind. After a guess, a `/*` must close on its line (#1583).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { attributeLines } from '../src/guardian/diff-coverage/lexical/continuation.js';
 import { stripComments } from '../src/guardian/diff-coverage/lexical/comments.js';
 import { isTypeOnlyModule } from '../src/guardian/diff-coverage/type-only.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 
 /** The line from `report-anchor.ts` that #1515 was found on. */
 const TRIGGER = "const clean = p.replace(/^\\.\\//, '');";
@@ -136,24 +136,58 @@ describe('stripComments: a wrong guess keeps code rather than dropping it', () =
     expect(stripComments(source)).toBe(source);
   });
 
-  it('a regex misread as division loses only its own line', () => {
-    // No rule entry for `)`: `if (x) /re/` reads as division. The rest of the
-    // line goes, as it did before #1515, and the next line is still code.
-    expect(stripComments('if (x) /a\\//.test(y);\nregister();')).toBe(
-      'if (x) /a\\\nregister();',
-    );
+  it('a `//` in a regex misread as division keeps the rest of its line', () => {
+    // No rule entry for `)`: `if (x) /re/` reads as division. Until #1553 the
+    // rest of the line went.
+    const source = 'if (x) /a\\//.test(y);\nregister();';
+    expect(stripComments(source)).toBe(source);
   });
 });
 
-describe('stripComments: the known limit of a regex read as division', () => {
-  it('a `/*` in one blanks the lines up to the next `*/`', () => {
-    // Unchanged by #1515, and only after `)` or a keyword the rule lacks. The
-    // type-only detector refuses the `/` this leaves; the continuation lexer
-    // sees blank lines, which the PR records as an unresolved finding.
-    expect(stripComments('if (x) /a\\/*b/.test(y);\nrun();\n// */\nz();')).toBe(
-      'if (x) /a\\\n\n\nz();',
-    );
+describe('stripComments: a `/*` where a regex may be is not a comment (#1553)', () => {
+  // Only after `)`, or a keyword the rule lacks. This was pinned as a known
+  // limit until #1553: it blanked the lines up to the next `*/`, and the
+  // continuation lexer read a changed line there as non-executable.
+  it.each([
+    ['after `)`', 'if (x) /a\\/*b/.test(y);'],
+    ['in a character class', 'if (x) /[/*]/.test(y);'],
+    ['after a keyword the rule lacks', 'else /a\\/*b/.test(y);'],
+    ['after a real division', 'n = a / b; if (x) /a\\/*b/.test(y);'],
+    ['holding a backtick', 'if (x) /`\\/*b/.test(y); f(`/*`);'],
+    ['holding a quote before a template', "if (x) /'/.test(y); f(`/*`);"],
+  ])('%s: later lines are kept', (_name, head) => {
+    const source = `${head}\nrun();\nconst g = \`a/*.ts\`;\nz(); /* */`;
+    const lines = stripComments(source).split('\n');
+    expect(lines.slice(0, 2)).toEqual([head, 'run();']);
+    expect(lines[3]).toBe('z(); ');
   });
+
+  it('the changed line after one is attributed, not hidden', () => {
+    const source = 'if (x) /a\\/*b/.test(y);\nrun(\n  a);\n// */\nz();';
+    const at = attributeLines([3], new Set([1, 2, 5]), source);
+    expect(at?.get(3)).toBe(2);
+  });
+
+  it('a comment between a division and a later slash is still a comment', () => {
+    expect(stripComments('a / b /* c */ / d; // e')).toBe('a / b  / d; ');
+  });
+
+  // The quoted shape cost 1.1 s at 800 kB while each `/` searched the line for
+  // a backtick; a native search is fast, so the size has to be large to show it.
+  it.each([
+    ['classes that never close', 'a/[b ', 4000],
+    ['slashes around quotes', "a/'b'", 20_000],
+    ['regexes that never close', '/[', 1000],
+  ])(
+    'stays linear on %s',
+    (_name, unit, n) => {
+      expectScaling((m) => {
+        const source = unit.repeat(n * m);
+        return () => stripComments(source);
+      });
+    },
+    SCALING_TIMEOUT_MS,
+  );
 });
 
 describe('a guessed regex may not cross a quote (PR #1548 review)', () => {
@@ -304,8 +338,7 @@ describe('continuation lexer: a regex no longer costs the whole file', () => {
   });
 
   it('a regex misread as division still falls back, to the noisy answer', () => {
-    // After `)` the rule says division, so the regex's `//` strips the line and
-    // the regex's own `(` stays open.
+    // After `)` the rule says division, so the regex's own `(` stays open.
     const source = withLine2('  if (p) /\\(\\//.test(p);');
     expect(attributeLines([3], MEASURED, source)?.get(3)).toBe(2);
   });

@@ -62,11 +62,14 @@ function loadSupplyChain() {
   }
 }
 
+// The sidecar can be hand-edited, and a negative count or a total that is not
+// the sum would print as a measurement nobody made (#1567).
 function hasCounts(entry) {
   const v = entry?.vulnerabilities;
   return (
     entry?.status === 'measured' &&
-    [...SEVERITIES, 'total'].every((k) => Number.isInteger(v?.[k]))
+    SEVERITIES.every((k) => Number.isInteger(v?.[k]) && v[k] >= 0) &&
+    v.total === SEVERITIES.reduce((acc, k) => acc + v[k], 0)
   );
 }
 

@@ -128,10 +128,13 @@ describe('buildDocument scoring', () => {
     expect(area(d, 'below.ts').recommended_test_types).toEqual(['unit']);
   });
 
-  it('writes rank_score equal to risk_score on every area (D14)', () => {
+  it('writes the score once, as risk_score (#1557)', () => {
     const d = doc([file('a.ts', 3, 1), file('b.ts', 1, 3), file('c.ts', 2, 2)]);
     expect(d.areas.length).toBe(3);
-    for (const a of d.areas) expect(a.rank_score).toBe(a.risk_score);
+    for (const a of d.areas) {
+      expect(typeof a.risk_score).toBe('number');
+      expect(a).not.toHaveProperty('rank_score');
+    }
   });
 });
 

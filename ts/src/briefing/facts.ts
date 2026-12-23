@@ -51,7 +51,7 @@ export interface BriefingUnit {
   imported_by: string[] | null;
   /** Added lines a coverage run proved unhit. Empty unless measured. */
   uncovered_lines: number[];
-  /** `.canary/critical-areas.json` rank, when one was readable. */
+  /** `.canary/critical-areas.json` `risk_score`, when one was readable. */
   rank_score?: number;
 }
 
@@ -106,7 +106,7 @@ export interface FactsInput {
   skipped: BriefingSkip[];
   /** Inventory import targets by module path, or `null` when unreadable. */
   imports: Map<string, string[]> | null;
-  /** `rank_score` by path, or `null` when unreadable. */
+  /** Risk score by path, or `null` when unreadable. */
   ranks: Map<string, number> | null;
 }
 

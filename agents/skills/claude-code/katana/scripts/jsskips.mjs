@@ -42,7 +42,7 @@ const TRUTHY = /^(?:true|!0|!false|1|\(\)\s*=>\s*true)$/;
 const FALSY = /^(?:false|!1|!true|0|\(\)\s*=>\s*false)$/;
 
 /** [start, end) of every comment and literal in `code`, in order. */
-function opaqueSpans(code) {
+export function opaqueSpans(code) {
   const spans = [];
   let last = -1;
   for (let i = 0; i < code.length; i += 1) {

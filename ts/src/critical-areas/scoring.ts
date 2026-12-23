@@ -108,7 +108,6 @@ function areaOf(file: FileSignals, max: Maxima, symbols: string[] | undefined) {
   return {
     path: file.path,
     risk_score: score,
-    rank_score: score,
     signals,
     recommended_test_types: signals.includes('many_dependents')
       ? ['unit', 'integration']

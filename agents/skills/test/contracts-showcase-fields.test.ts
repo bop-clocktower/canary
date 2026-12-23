@@ -199,3 +199,87 @@ describe('site: what a feed can declare', () => {
     expect(refused('site', (doc) => (doc.sample = 'yes'))).toEqual(['sample']);
   });
 });
+
+describe('cross-record warnings (#1151)', () => {
+  const warned = (change: (doc: Doc) => void) => {
+    const doc = fixture('site');
+    change(doc);
+    const res = validateDocument(doc);
+    // A warning never refuses: producers that passed before still pass.
+    expect(res).toMatchObject({ valid: true, errors: [] });
+    return res.warnings;
+  };
+
+  it('a consistent feed has none', () => {
+    expect(warned(() => {})).toEqual([]);
+  });
+
+  it("warns on a run whose scope is missing from scopes, and only that run's", () => {
+    expect(
+      warned((d) => {
+        d.runs[0].scope = { id: 'canary', env: 'nightly' };
+      }),
+    ).toEqual([
+      { path: 'runs[0].scope', message: 'canary/nightly is not in scopes' },
+      {
+        path: 'runs[0].results',
+        message: expect.stringContaining('latest run of suite "ts-engine"'),
+      },
+    ]);
+  });
+
+  it("warns when a suite's latest run carries no results, whatever the row order", () => {
+    const drop = (d: Doc) => {
+      d.runs[1].results = null;
+    };
+    expect(warned(drop).map((w) => w.path)).toEqual(['runs[1].results']);
+    expect(
+      warned((d) => {
+        drop(d);
+        d.runs.reverse();
+      }).map((w) => w.path),
+    ).toEqual(['runs[0].results']);
+  });
+
+  it('judges a sharded run as one run: an earlier shard without results warns', () => {
+    expect(
+      warned((d) => {
+        const [old, latest] = d.runs;
+        latest.run.shard = { index: 2, total: 2 };
+        latest.run.id = '9002-1-s2of2';
+        const first = structuredClone(latest);
+        first.run.shard.index = 1;
+        first.run.id = '9002-1-s1of2';
+        first.run.finished_at = '2026-10-05T10:01:00Z';
+        first.results = null;
+        d.runs = [old, first, latest];
+      }).map((w) => w.path),
+    ).toEqual(['runs[1].results']);
+  });
+
+  it('compares finish times as instants, not as text', () => {
+    // 09:30-05:00 is 14:30Z, later than 10:04Z though it sorts before it.
+    expect(
+      warned((d) => {
+        d.runs[0].run.finished_at = '2026-10-05T09:30:00-05:00';
+      }).map((w) => w.path),
+    ).toEqual(['runs[0].results']);
+  });
+
+  it('warns when flaky_runs is above window_runs, not when equal', () => {
+    const flaky = (n: number) => (d: Doc) => {
+      d.flaky[0].flaky_runs = n;
+    };
+    expect(warned(flaky(30))).toEqual([]);
+    expect(warned(flaky(31))).toEqual([
+      { path: 'flaky[0].flaky_runs', message: 'is 31 but window_runs is 30' },
+    ]);
+  });
+
+  it('a refused feed reports its errors only', () => {
+    const doc = fixture('site');
+    doc.flaky[0].flaky_runs = 31;
+    doc.scopes = 'canary';
+    expect(validateDocument(doc)).toMatchObject({ valid: false, warnings: [] });
+  });
+});

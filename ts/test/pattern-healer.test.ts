@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { PatternHealer } from '../src/core/pattern-healer.js';
+import { invokeCanary } from './canary-cli-testkit.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 
 let tmp: string;
 const healer = new PatternHealer();
@@ -248,5 +250,104 @@ describe('blank lines around a healed line', () => {
     expect(result.patched_content).toBe(
       'import time\r\n# TODO(canary): replace with an event-based wait (e.g. waitFor, wait_for_selector)\r\nassert True\r\n',
     );
+  });
+});
+
+// A multi-line wait is left alone (#1310), so the output has to say so: with no
+// note the CLI called a file that still sleeps clean (#1743).
+describe('multi-line sleeps and waits are reported as skipped (#1743)', () => {
+  it.each([
+    ['time.sleep(', 'def test_a():\n    time.sleep(\n        2\n    )\n', 2],
+    [
+      'page.waitForTimeout(',
+      "test('x', async () => {\n\n  await page.waitForTimeout(\n    100,\n  );\n});\n",
+      3,
+    ],
+    [
+      'time.sleep(',
+      'def test_a():\n    time.sleep(delay(1) +  # settle :)\n        2)\n',
+      2,
+    ],
+    ['time.sleep(', 'import time\r\ntime.sleep(\r\n    2\r\n)\r\n', 2],
+    // Never closed: a file cut off mid-call.
+    ['time.sleep(', 'import time\ntime.sleep(\n', 2],
+  ])('names the file and line of %s', (call, source, line) => {
+    const file = pyFile(source);
+    const result = healer.heal(file);
+    expect(result.changed).toBe(false);
+    expect(result.skipped).toEqual([
+      expect.stringContaining(`${file}:${line}: ${call}...) spans lines`),
+    ]);
+  });
+
+  it('counts lines in the original file when another wait was healed', () => {
+    const file = pyFile('time.sleep(1)\ntime.sleep(\n    2\n)\n');
+    const result = healer.heal(file);
+    expect(result.changes.map((c) => c.line)).toEqual([1]);
+    expect(result.skipped).toEqual([expect.stringContaining(`${file}:2:`)]);
+  });
+
+  it('adds no note for a one-line wait, a comment or another call', () => {
+    const result = healer.heal(
+      pyFile('time.sleep(1)\n# time.sleep(\nmy.time.sleep(\n2)\nrun(\n3)\n'),
+    );
+    expect(result.skipped).toEqual([]);
+  });
+
+  it.each([
+    ['nested call', 'await page.waitForTimeout(d(1));\n'],
+    ['paren in a string', 'await page.waitForTimeout(len("("));\n'],
+    ['mid-line', 'const p = page.waitForTimeout(5);\n'],
+  ])(
+    'names a one-line wait it cannot heal, but not as multi-line: %s',
+    (_n, s) => {
+      const { skipped } = healer.heal(tsFile(s));
+      expect(skipped).toEqual([expect.stringContaining('sample.spec.ts:1: ')]);
+      expect(skipped[0]).toContain('shares its line or takes a nested call');
+      expect(skipped[0]).not.toContain('spans lines');
+    },
+  );
+
+  it('names both waits when a one-line and a multi-line share a line', () => {
+    const { skipped } = healer.heal(
+      tsFile('await page.waitForTimeout(1); await page.waitForTimeout(\n2);\n'),
+    );
+    expect(skipped.map((n) => n.includes('spans lines'))).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it.each([
+    ['a string', 'const s = "page.waitForTimeout(";\n'],
+    ['a block comment', '/*\n page.waitForTimeout(\n*/\n'],
+    ['a line comment', 'f(); // page.waitForTimeout(5)\n'],
+  ])('does not read a wait inside %s', (_name, source) => {
+    expect(healer.heal(tsFile(source)).skipped).toEqual([]);
+  });
+
+  it(
+    'scales linearly with the number of waits (#2063)',
+    () => {
+      expectScaling((m) => {
+        const file = join(tmp, `n${m}.spec.ts`);
+        const waits = 1_000 * m;
+        writeFileSync(file, 'page.waitForTimeout(\n'.repeat(waits), 'utf-8');
+        expect(healer.heal(file).skipped).toHaveLength(waits);
+        return () => healer.heal(file);
+      });
+    },
+    SCALING_TIMEOUT_MS,
+  );
+
+  it.each([
+    ['a multi-line sleep', 'time.sleep(\n    2\n)\n', false],
+    ['nothing to heal', 'x = 1\n', true],
+  ])('the CLI on %s', async (_name, source, clean) => {
+    const file = pyFile(source);
+    const res = await invokeCanary(['heal-test', file]);
+    expect(res.code).toBe(0);
+    expect(res.stdout.includes('No auto-fixable patterns found')).toBe(clean);
+    expect(res.stdout.includes(`${file}:1: time.sleep(`)).toBe(!clean);
   });
 });

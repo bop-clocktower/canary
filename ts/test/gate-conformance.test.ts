@@ -403,6 +403,15 @@ const ROWS: GateRow[] = [
     run: (base) =>
       invokeCanary(['ticket-update', '--ticket', 'PROJ-1'], { cwd: base }),
   },
+  {
+    // No ticket: there was nothing to post to or move (#1552).
+    command: 'ticket-update (no ticket linkage)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['Comment posted', 'Transitioned'],
+    run: (base) => invokeCanary(['ticket-update'], { cwd: base }),
+  },
   // --- test-signal quality: the #605/#612/#477 chain ------------------------
   //
   // Three rows, not one, because these commands have three DIFFERENT zeros and

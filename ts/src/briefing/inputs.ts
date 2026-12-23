@@ -62,8 +62,14 @@ function indexInventoryFile(file: unknown, index: ImportIndex): void {
 }
 
 /**
- * Read `rank_score` per path from `.canary/critical-areas.json`, or `null`.
- *
+ * `rank_score` is the fallback, for a file written before #1557. Parsed as
+ * katana parses it: the contract also accepts a numeric string.
+ */
+const scoreOf = (row: Record<string, unknown>): number =>
+  Number.parseFloat(String(row['risk_score'] ?? row['rank_score']));
+
+/**
+ * Read `risk_score` per path from `.canary/critical-areas.json`, or `null`.
  * Tolerant of both shapes seen in the wild (a bare array, or an `areas` key)
  * because the file has no committed schema yet; an unreadable file is a stated
  * "risk ranking unavailable", never an inline ranking computed here (D6).
@@ -80,8 +86,8 @@ export function readRankIndex(root: string): Map<string, number> | null {
   for (const row of rows) {
     if (!isRecord(row)) continue;
     const path = row['path'];
-    const score = row['rank_score'];
-    if (typeof path === 'string' && typeof score === 'number') {
+    const score = scoreOf(row);
+    if (typeof path === 'string' && Number.isFinite(score)) {
       index.set(path, score);
     }
   }

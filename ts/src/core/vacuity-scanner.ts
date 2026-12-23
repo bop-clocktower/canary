@@ -82,7 +82,7 @@ import {
   frameworkForPath,
   type TestBlock,
 } from './static-linter.js';
-import { regexLiteralEnd } from './js-literals.js';
+import { regexLiteralEnd, scanStructure } from './js-literals.js';
 import { siblingFinder, type SiblingFinder } from './sibling-proof.js';
 import { hookWiredNames, type LocalDecl, localDecls } from './local-decls.js';
 import { blankStringContent } from './string-literals.js';
@@ -304,13 +304,6 @@ function relativeImportNames(
   return names;
 }
 
-/** JS/TS first-party imports: any `import`/`require` with a relative specifier. */
-function jsImportedTargets(code: string): Set<string> {
-  const names = relativeImportNames(code, () => true);
-  for (const n of subprocessScriptHandles(code)) names.add(n);
-  return names;
-}
-
 /** `./required-checks-testkit.js`, `./testkit.js`: shared test plumbing. */
 const TESTKIT_SPECIFIER = /testkit[^/]*$/i;
 
@@ -343,14 +336,53 @@ function onlyTestkitTargets(source: string, direct: Set<string>): boolean {
  * included. A launch site must be present in the file: a path literal on its own
  * is data (a fixture, an expected value), not an invocation.
  */
-function subprocessScriptHandles(code: string): Set<string> {
+function subprocessScriptHandles(
+  source: string,
+  code: string,
+  decls: LocalDecl[],
+): Set<string> {
   const names = new Set<string>();
-  if (!SUBPROCESS_LAUNCH.test(code)) return names;
+  if (!SUBPROCESS_LAUNCH.test(source)) return names;
+  const launchers = closeOverLocals(decls, LAUNCH_NAMES);
   JS_SIMPLE_DECL.lastIndex = 0;
-  for (const m of code.matchAll(JS_SIMPLE_DECL)) {
-    if (SCRIPT_PATH_LITERAL.test(m[2] ?? '')) names.add(m[1]!);
+  for (const m of source.matchAll(JS_SIMPLE_DECL)) {
+    const [, name, rhs] = m as unknown as [string, string, string];
+    // A literal that is only compared (`p === 'x.mjs'`) is never the value.
+    if (!SCRIPT_PATH_LITERAL.test(rhs.replace(COMPARED_LITERAL, ''))) continue;
+    if (!isHelperInput(name, rhs, code, decls, launchers)) names.add(name);
   }
   return names;
+}
+
+const COMPARED_LITERAL = /[!=]==?\s*(['"`])(?:(?!\1).)*\1/g;
+const LAUNCH_NAMES = new Set(
+  'execFileSync execSync spawnSync execFile spawn fork'.split(' '),
+);
+
+/**
+ * `found = findCalls('x.sh', text)`: the file name is input to a same-file
+ * helper that launches nothing, and no launch is given the result (#1231).
+ * Every other spelling is read as a path: a list of path spellings never ends,
+ * and a missed one hides a real finding.
+ */
+function isHelperInput(
+  name: string,
+  rhs: string,
+  code: string,
+  decls: LocalDecl[],
+  launchers: Set<string>,
+): boolean {
+  const call = /^(?:await\s+)?(\w+)\s*\(/.exec(rhs);
+  if (call === null || launchers.has(call[1]!)) return false;
+  if (!decls.some((d) => d.names.includes(call[1]!))) return false;
+  const close = closingParen(rhs, call[0].length - 1);
+  if (close >= 0 && SCRIPT_PATH_LITERAL.test(rhs.slice(close))) return false;
+  const built = closeOverLocals(decls, new Set([name]));
+  const callees = [...launchers].filter((n) => /^\w+$/.test(n)).join('|');
+  const launches = new RegExp(`(?<![\\w$.])(?:${callees})\\s*\\(`, 'g');
+  return !callArguments(code, code, launches).some((a) =>
+    mentionsAny(a, built),
+  );
 }
 
 /**
@@ -464,7 +496,9 @@ function callArguments(code: string, raw: string, re: RegExp): string[] {
 
 /** Names imported from first-party (relative) modules. */
 function importedTargets(code: string, python: boolean): Set<string> {
-  return python ? pythonImportedTargets(code) : jsImportedTargets(code);
+  return python
+    ? pythonImportedTargets(code)
+    : relativeImportNames(code, () => true);
 }
 
 /**
@@ -891,7 +925,8 @@ function scanBlock(
   skipped: SkipEntry[],
   outOfBand: boolean,
 ): VacuityFinding[] {
-  const { code, source, path: file, python, inference } = ctx;
+  const { code, source, path: file, python } = ctx;
+  const inference = inferenceAt(ctx.inference, block.bodyStart);
   const lines = codeLines(bodyLines(code, source, block), python);
   const reaching = inference?.reaching ?? null;
   const targets = annotated !== null ? new Set([annotated]) : reaching;
@@ -1337,13 +1372,16 @@ function resolveTargets(
   source: string,
   code: string,
   python: boolean,
+  readEach = true,
 ): TargetInference | null {
+  let callbacks: Span[] = [];
   const direct = importedTargets(source, python);
   const decls = localDecls(code, python);
   if (!python) {
     const paths = scriptPathNames(source, decls);
+    for (const n of subprocessScriptHandles(source, code, decls)) direct.add(n);
     for (const n of outOfBandHandles(source, decls, paths)) direct.add(n);
-    for (const n of eachParameterHandles(code, direct)) direct.add(n);
+    if (readEach) callbacks = eachParameterHandles(code, decls, direct);
     bindAliases(decls, direct);
     decls.push(...reachingHookAssigns(source, code, decls, direct, paths));
     const reach = new Set([...direct, ...oneLevelHelpers(decls, direct)]);
@@ -1359,7 +1397,22 @@ function resolveTargets(
     reaching: closeOverLocals(decls, direct),
     oneLevel: oneLevelHelpers(decls, direct),
     unresolved: python ? new Set() : unresolvedNames(code, decls),
+    callbacks,
+    outside:
+      callbacks.length > 0 ? resolveTargets(source, code, python, false) : null,
   };
+}
+
+/** An `.each` parameter is a target only inside its own callback (#1231). */
+function inferenceAt(
+  inference: TargetInference | null,
+  at: number,
+): TargetInference | null {
+  const outside = inference?.outside ?? null;
+  if (inference === null || outside === null) return inference;
+  return inference.callbacks.some(([from, to]) => from < at && at < to)
+    ? inference
+    : outside;
 }
 
 /**
@@ -1370,23 +1423,36 @@ function resolveTargets(
  * this way, and every test reached them only through `mod` -- 33 VAC-002
  * findings in one file. For an array-of-arrays table a parameter is bound only
  * when its COLUMN names a target, so `_name` (a label) stays a bystander; any
- * other table shape whose text names a target binds every parameter.
+ * other table shape whose text names a target binds every parameter. Adds the
+ * names to `direct` and returns the span of each callback that binds one.
  */
-function eachParameterHandles(code: string, direct: Set<string>): Set<string> {
+function eachParameterHandles(
+  code: string,
+  decls: LocalDecl[],
+  direct: Set<string>,
+): Span[] {
   const names = new Set<string>();
+  const spans: Span[] = [];
+  const { parens } = scanStructure(code);
   EACH_CALL.lastIndex = 0;
   for (const m of code.matchAll(EACH_CALL)) {
     const open = m.index + m[0].length - 1;
     const close = closingParen(code, open);
-    const table = close < 0 ? '' : code.slice(open + 1, close);
+    const arg = close < 0 ? '' : code.slice(open + 1, close).trim();
+    // `describe.each(ROWS)`: read the nearest `ROWS` above the call (#1231).
+    const rows = decls.filter((d) => d.start < open && d.names.includes(arg));
+    const table = rows.at(-1)?.body ?? arg;
     if (!mentionsAny(table, direct)) continue;
     const columns = targetColumns(table, direct);
     eachCallbackParameters(code, close).forEach((p, i) => {
       if (columns === null || columns.has(i))
         for (const n of parameterNames(p)) names.add(n);
     });
+    const callback = code.indexOf('(', close);
+    spans.push([callback, parens.get(callback) ?? code.length]);
   }
-  return names;
+  for (const n of names) direct.add(n);
+  return spans;
 }
 
 /** The parameter list of the callback after the table closing at `close`. */
@@ -1403,7 +1469,11 @@ const EACH_CALLBACK =
 
 /** Columns of an array-of-arrays table naming a target; `null` for any other shape. */
 function targetColumns(table: string, direct: Set<string>): Set<number> | null {
-  const t = table.trim();
+  // A comment above the first row, or `as const`, must not hide the rows.
+  const t = table
+    .replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')
+    .replace(/\]\s*(?:as|satisfies)\b[^\]]*$/, ']')
+    .trim();
   if (!t.startsWith('[') || !t.endsWith(']')) return null;
   const rows = splitTopLevel(t.slice(1, -1)).filter((r) => r !== '');
   if (!rows.every((r) => r.startsWith('['))) return new Set([0]);
@@ -1492,6 +1562,9 @@ interface TargetInference {
   reaching: Set<string>;
   oneLevel: Set<string>;
   unresolved: Set<string>;
+  /** `.each` callbacks binding a target; `outside` is the reading without them. */
+  callbacks: Span[];
+  outside: TargetInference | null;
 }
 
 /**
