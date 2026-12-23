@@ -101,7 +101,7 @@ describe('starling refuses a timestamp the validator refuses (#1225 item 1)', ()
       SCOPE,
     );
     expect(rows).toEqual([]);
-    expect(skipped).toEqual(['ledger row tests/a.test.ts :: t: no date']);
+    expect(skipped).toEqual(['ledger row tests/a.test.ts > t: no date']);
   });
 });
 
@@ -131,6 +131,6 @@ describe('starling refuses a file the validator refuses (#1225 item 3)', () => {
       SCOPE,
     );
     expect(rows).toEqual([]);
-    expect(skipped).toEqual(['ledger row . :: t: no repo-relative file']);
+    expect(skipped).toEqual(['ledger row . > t: no repo-relative file']);
   });
 });

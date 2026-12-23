@@ -24,7 +24,7 @@ function missingFields(r) {
 }
 
 const skipNote = (r, missing) =>
-  `ledger row ${r.file || '?'} :: ${r.test || '?'}: no ${missing.join(', ')}`;
+  `ledger row ${r.file || '?'} > ${r.test || '?'}: no ${missing.join(', ')}`;
 
 function toRow(r, scope) {
   return {
@@ -47,7 +47,7 @@ const stated = (v) => v !== undefined && v !== null && v !== '';
 
 /** The row stays: a typo in its expiry is no reason to hide a quarantine. */
 const expiryNote = (r) =>
-  `ledger row ${r.file} :: ${r.test}: expiry ${JSON.stringify(r.expiry)} is not a real YYYY-MM-DD date, so it is carried with no expiry`;
+  `ledger row ${r.file} > ${r.test}: expiry ${JSON.stringify(r.expiry)} is not a real YYYY-MM-DD date, so it is carried with no expiry`;
 
 export function registerRows(ledgerRows, scope) {
   const rows = [];

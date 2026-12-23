@@ -801,7 +801,7 @@ describe('canary-starling (end to end)', () => {
     });
     const res = capture(() => starlingMain(argv(dir)));
     expect(res.code).toBe(0);
-    expect(res.stderr).toContain(':: b: expiry "soon" is not a real');
+    expect(res.stderr).toContain('> b: expiry "soon" is not a real');
     const site = JSON.parse(readFileSync(join(dir, 'site.json'), 'utf8'));
     expect(site.runs[0].results[0]).toMatchObject({
       tags: ['case:ABC-1'],
@@ -837,6 +837,26 @@ describe('canary-starling (end to end)', () => {
     expect(res.code).toBe(0);
     expect(existsSync(join(dir, 'site.json'))).toBe(true);
     expect(res.stderr).toMatch(/feed warning: runs\[0\]\.results: is null/);
+  });
+
+  it('never prints a legacy workflow command from a scope or a run id (#1151)', () => {
+    const dir = fixture({
+      'canary-site.config.json': {
+        scope: { id: 'canary', env: '##[error]scope' },
+        suites: ['ts-engine'],
+      },
+      'history-v2.jsonl': [
+        historyRow({ tests: undefined }),
+        historyRow({ run_id: '##[error]run', duration_ms: null }),
+      ],
+      'ledger.json': { schema_version: 1, entries: [] },
+    });
+    const res = capture(() => starlingMain(argv(dir)));
+    expect(res.code).toBe(0);
+    // The feed warning names the scope, the left-out note names the run.
+    expect(res.stderr).toMatch(/feed warning: .*## \[error\]scope/);
+    expect(res.stderr).toMatch(/left out .*## \[error\]run/);
+    expect(res.stderr).not.toContain('##[');
   });
 
   it('exits 1 on a missing config — scope is never inferred', () => {

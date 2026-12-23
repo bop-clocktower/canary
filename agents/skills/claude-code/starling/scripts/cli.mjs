@@ -20,7 +20,7 @@ import {
 import { isMain } from '../../../lib/is-main.mjs';
 import { composeFeed, gatherInputs } from './feed.mjs';
 import { writeJson } from './config.mjs';
-import { plain } from '../../../lib/hardening/output.mjs';
+import { logLine } from '../../../lib/hardening/output.mjs';
 
 const PREFIX = 'canary-starling:';
 const EXIT_ABSTAINED = 3;
@@ -81,22 +81,22 @@ export function main(argv = []) {
   try {
     parts = gatherInputs({ ...args, records: positionals }, notes, now);
   } catch (exc) {
-    console.error(`${PREFIX} ${plain(exc.message, 4000)}`);
+    console.error(`${PREFIX} ${logLine(exc.message, 4000)}`);
     return 1;
   }
-  for (const n of notes) console.error(`${PREFIX} ${plain(n, 4000)}`);
+  for (const n of notes) console.error(`${PREFIX} ${logLine(n, 4000)}`);
   const { doc, errors, warnings } = composeFeed({ ...parts, now });
   if (errors.length) {
     for (const e of errors)
       console.error(
-        `${PREFIX} invalid feed: ${plain(`${e.path}: ${e.message}`, 4000)}`,
+        `${PREFIX} invalid feed: ${logLine(`${e.path}: ${e.message}`, 4000)}`,
       );
     console.error(`${PREFIX} ${args.out} not written`);
     return 1;
   }
   for (const w of warnings)
     console.error(
-      `${PREFIX} feed warning: ${plain(`${w.path}: ${w.message}`, 4000)}`,
+      `${PREFIX} feed warning: ${logLine(`${w.path}: ${w.message}`, 4000)}`,
     );
   const failed = writeJson(args.out, doc);
   if (failed) {
