@@ -469,9 +469,9 @@ describe('StaticLinter', () => {
 
   // #590. A downstream overlay adopting 6.7.0 got 4 LINT-006 findings on one
   // suite and all 4 were false. The cases below fall through the seam between
-  // the two blanking mechanisms: `blankMultilineInteriors` only toggles on an ODD
-  // count of a delimiter per line, so a template literal that opens AND closes
-  // on the same physical line is skipped; and the single-line stripper
+  // the two blanking mechanisms: `blankMultilineInteriors` blanks only the
+  // lines strictly inside a literal, so a template literal that opens AND closes
+  // on the same physical line is untouched; and the single-line stripper
   // (STRING_LITERAL) has no backtick in its character class and was never
   // applied to the assertion scanners at all. A `\n`-escaped fixture is
   // therefore invisible to both, which is why the multi-line test above passes

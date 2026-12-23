@@ -34,7 +34,7 @@ under the project's former name) are documented in the
 ### Fixed
 
 - **`review-test` and `flake-check` no longer go blind after a quoted backtick or
-  triple quote (#1313).** A delimiter inside a string, regex or comment, such as
+  triple quote (#1313).** A delimiter inside a string or comment, such as
   `'```'`, was read as opening a multi-line string, so real sleeps and magic
   timings below it were reported as "No issues found". An unterminated `'` or
   `"` now ends at its own line instead of hiding the code after it.

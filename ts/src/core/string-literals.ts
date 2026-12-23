@@ -65,8 +65,6 @@ export interface BlankOptions {
   path?: string;
 }
 
-const SPACE = ' ';
-
 /**
  * Replace the content of every CLOSED string literal in `code` with spaces,
  * preserving length, newline positions, and the quote characters themselves.
@@ -90,10 +88,16 @@ export function blankMultilineInteriors(
 ): string {
   const read = readable(code, options);
   const { whole } = scanLiterals(read, options.python === true);
-  const inner = whole.map(([start, end]): Span => {
+  const inner: Span[] = [];
+  // Last to close first, so an outer literal comes before those inside it: they
+  // are already covered, and re-reading them is quadratic in the nesting.
+  let outer = read.length;
+  for (const [start, end] of whole.reverse()) {
+    if (end >= outer) continue;
+    outer = start;
     const text = read.slice(start, end);
-    return [start + text.indexOf('\n'), start + text.lastIndexOf('\n')];
-  });
+    inner.push([start + text.indexOf('\n'), start + text.lastIndexOf('\n')]);
+  }
   return blankSpans(read, inner);
 }
 
@@ -115,7 +119,7 @@ function blankSpans(read: string, spans: Span[]): string {
   for (const [start, end] of spans) {
     for (let i = start; i < end; i += 1) {
       // Newlines survive so line numbering is unchanged; everything else goes.
-      if (out[i] !== '\n') out[i] = SPACE;
+      if (out[i] !== '\n') out[i] = ' ';
     }
   }
   return out.join('');

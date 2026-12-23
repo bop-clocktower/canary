@@ -4,10 +4,9 @@
  *
  * Fidelity limits (a state machine, not a parser):
  * - Comments and regex literals are skipped, so a quote inside one (an
- *   apostrophe in a comment, the quotes in `/['"]/`) never opens a string. A `/` is a regex only where an
- *   expression may start (`regexLiteralEnd`); misread as division, a regex
- *   with a quote can still open a phantom string, and because an
- *   unterminated run is discarded the usual outcome is a no-op.
+ *   apostrophe in a comment, the quotes in `/['"]/`) never opens a string. A
+ *   `/` is a regex only where an expression may start (`regexLiteralEnd`); one
+ *   misread as division can still open a phantom string, usually discarded.
  * - A Python f-string's `{...}` replacement field is CODE, like a template's
  *   `${...}` (#1704); `{{` is an escape, and the format spec after a top-level
  *   `:` is content. A spec fill of the string's OWN quote is not modelled.
@@ -20,7 +19,7 @@ import { commentEnd, regexLiteralEnd } from './js-literals.js';
 /** A resolved span, half-open: [start, end). */
 export type Span = [number, number];
 
-/** Closed literals: each run of content, and each whole literal's extent. */
+/** Closed literals: runs of content (maybe empty), and whole extents. */
 interface Literals {
   content: Span[];
   whole: Span[];
@@ -36,11 +35,10 @@ interface Literals {
 export function scanLiterals(code: string, python: boolean): Literals {
   const found: Literals = { content: [], whole: [] };
   const stack: Frame[] = [];
-  const top = (): Frame | undefined => stack[stack.length - 1];
 
   for (let i = 0; i < code.length; i += 1) {
     const ch = code[i]!;
-    const frame = top();
+    const frame = stack[stack.length - 1];
 
     if (frame?.kind === 'string') {
       i = advanceInsideString(code, i, frame, found, stack);
@@ -142,7 +140,7 @@ function advanceInsideString(
   if (ch === '\\') return code.startsWith('\r\n', i + 1) ? i + 2 : i + 1;
 
   if (code.startsWith(frame.quote, i)) {
-    pushSpan(found.content, frame.start, i);
+    found.content.push([frame.start, i]);
     found.whole.push([frame.open, i]);
     stack.pop();
     return i + frame.quote.length - 1;
@@ -154,7 +152,7 @@ function advanceInsideString(
 
   // Template interpolation closes the current content run and opens code.
   if (frame.quote === '`' && ch === '$' && code[i + 1] === '{') {
-    pushSpan(found.content, frame.start, i);
+    found.content.push([frame.start, i]);
     stack.push({ kind: 'interp', depth: 0 });
     return i + 1;
   }
@@ -162,7 +160,7 @@ function advanceInsideString(
   // An f-string field opens on `{`; `{{` is an escaped brace, content (#1704).
   if (frame.fstring === true && ch === '{') {
     if (code[i + 1] === '{') return i + 1;
-    pushSpan(found.content, frame.start, i);
+    found.content.push([frame.start, i]);
     stack.push({ kind: 'interp', depth: 0, field: true });
   }
 
@@ -175,11 +173,6 @@ function stringFrame(code: string, i: number, quote: string, py: boolean) {
   const fstring = py && /(?:^|\W)(?:[fF][rR]?|[rR][fF])$/.test(prefix);
   const start = i + quote.length;
   return { kind: 'string' as const, quote, open: i, start, fstring };
-}
-
-/** Record a content span, skipping empty ones. */
-function pushSpan(spans: Span[], start: number, end: number): void {
-  if (end > start) spans.push([start, end]);
 }
 
 /**
@@ -199,12 +192,8 @@ function commentAt(code: string, i: number, python: boolean): number | null {
  * is never mistaken for an empty string followed by an opener.
  */
 function readOpener(code: string, i: number, python: boolean): string | null {
-  if (python) {
-    if (code.startsWith('"""', i)) return '"""';
-    if (code.startsWith("'''", i)) return "'''";
-  }
   const ch = code[i]!;
-  if (ch === "'" || ch === '"') return ch;
-  if (!python && ch === '`') return '`';
-  return null;
+  if (ch === '`') return python ? null : ch;
+  if (ch !== "'" && ch !== '"') return null;
+  return python && code.startsWith(ch.repeat(3), i) ? ch.repeat(3) : ch;
 }

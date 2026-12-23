@@ -716,7 +716,6 @@ export class TicketUpdater {
         false,
         currentStatus,
         targetStatus,
-        // The glyph marks a failure for the CLI, as for the status fetch above.
         `\u26A0  Could not fetch the available transitions for ${ticketKey}.`,
       );
     }
@@ -799,10 +798,7 @@ export class TicketUpdater {
     }
   }
 
-  /**
-   * The id of the transition to `targetStatus`; null when Jira does not offer
-   * one, undefined when the list could not be read (#1552).
-   */
+  /** Null: Jira does not offer it. Undefined: the list was unreadable (#1552). */
   async jiraFindTransition(
     baseUrl: string,
     authHeader: string,
@@ -929,21 +925,16 @@ export function jiraAuth(
   return [target.baseUrl, `Basic ${auth}`];
 }
 
-/** The dry-run line for a comment that would be posted (#2000: inert key). */
 /** Only a run with a test file looks at the branch name (#1552). */
 function linkageAdvice(testFile: string): string {
-  if (!isTruthy(testFile)) {
-    return (
-      'Pass --ticket PROJ-123, or --test-file to read the ticket from ' +
-      'that file or the branch name.'
-    );
-  }
-  return (
-    "Add '# canary:ticket: PROJ-123' to the test file frontmatter, " +
-    "a '@ticket:PROJ-123' tag, or run from a branch named feature/PROJ-123."
-  );
+  return isTruthy(testFile)
+    ? "Add '# canary:ticket: PROJ-123' to the test file frontmatter, " +
+        "a '@ticket:PROJ-123' tag, or run from a branch named feature/PROJ-123."
+    : 'Pass --ticket PROJ-123, or --test-file to read the ticket from ' +
+        'that file or the branch name.';
 }
 
+/** The dry-run line for a comment that would be posted (#2000: inert key). */
 function wouldPostComment(ticketKey: string, body: string): string {
   return (
     `Would post comment to ${plain(ticketKey)} ` +

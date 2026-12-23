@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { blankStringContent } from '../src/core/string-literals.js';
+import {
+  blankMultilineInteriors,
+  blankStringContent,
+} from '../src/core/string-literals.js';
+import { expectScaling, SCALING_TIMEOUT_MS } from './scaling-ratio-testkit.js';
 
 /** The invariant every caller depends on: offsets and line numbers survive. */
 function expectShapePreserved(code: string, out: string): void {
@@ -32,8 +36,8 @@ describe('blankStringContent', () => {
   });
 
   it('blanks a template literal that opens and closes on one line', () => {
-    // The exact #590 seam: blankMultilineInteriors only toggles on an ODD
-    // delimiter count, so this line was skipped entirely.
+    // The exact #590 seam: blankMultilineInteriors blanks only the
+    // lines strictly inside a literal, so it leaves this one alone.
     const body = "test('a', () => {});";
     expect(blankStringContent(`const f = \`${body}\`;`)).toBe(
       `const f = \`${blanked(body)}\`;`,
@@ -223,4 +227,31 @@ describe('blankStringContent', () => {
       "// every 👎 counts\nconst s = '   ';\n",
     );
   });
+});
+
+describe('blankMultilineInteriors', () => {
+  it('blanks inner lines once, with nested and neighbouring literals', () => {
+    const code = 'a(`x\n${b(`y\nin1\nz`)}\nin2\n`);\nkeep();\nc(`p\nin3\nq`);';
+    expect(
+      blankMultilineInteriors(code)
+        .split('\n')
+        .map((l) => l.trim()),
+    ).toEqual(['a(`x', '', '', '', '', '`);', 'keep();', 'c(`p', '', 'q`);']);
+  });
+
+  it('still blanks a closed literal nested in one that never closes', () => {
+    const code = 'a(`x ${b(`y\nin1\nz`)}\nkeep();';
+    expect(blankMultilineInteriors(code)).toBe(code.replace('in1', '   '));
+  });
+
+  it(
+    'reads deeply nested templates in linear time',
+    () => {
+      expectScaling((m) => {
+        const code = '`\n${'.repeat(1000 * m) + '}\n`'.repeat(1000 * m);
+        return () => blankMultilineInteriors(code);
+      });
+    },
+    SCALING_TIMEOUT_MS,
+  );
 });
