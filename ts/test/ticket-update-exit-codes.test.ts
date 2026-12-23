@@ -200,6 +200,8 @@ describe('#1413 path 2: missing credentials abstain', () => {
     expect(calls).toEqual([]);
     expect(res.stdout).toContain('Abstained');
     expect(res.stdout).toContain('ATLASSIAN_TOKEN');
+    expect(res.stdout).toContain('Configure the Jira credentials');
+    expect(res.stdout).not.toContain('Link the run to a ticket');
     expect(res.stdout).not.toContain('Comment posted');
     expect(res.stdout).not.toContain('Would transition');
     expect(res.stdout.includes('Would post comment')).toBe(dryRun);

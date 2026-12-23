@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { readRankIndex } from '../src/briefing/inputs.js';
 import { EXIT_ABSTAINED } from '../src/core/gate-result.js';
 import { FakeGitHubClient, STICKY_MARKER } from '../src/guardian/pr-comment.js';
 import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
@@ -388,6 +389,21 @@ describe('canary briefing', () => {
       'src/discount.ts',
     ]);
     expect(facts.units[0].rank_score).toBe(0.9);
+  });
+
+  it('skips a risk row with no path or no usable score', () => {
+    mkdirSync(join(root, '.canary'), { recursive: true });
+    writeFileSync(
+      join(root, '.canary', 'critical-areas.json'),
+      JSON.stringify([
+        { path: 'src/a.ts', risk_score: 'high' },
+        { path: 'src/b.ts' },
+        { risk_score: 1 },
+        { path: 'src/c.ts', risk_score: 0.5 },
+      ]),
+      'utf-8',
+    );
+    expect([...readRankIndex(root)!]).toEqual([['src/c.ts', 0.5]]);
   });
 
   /** Section 7: a filtered file is named with its reason, never dropped. */

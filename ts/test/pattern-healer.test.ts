@@ -269,6 +269,8 @@ describe('multi-line sleeps and waits are reported as skipped (#1743)', () => {
       2,
     ],
     ['time.sleep(', 'import time\r\ntime.sleep(\r\n    2\r\n)\r\n', 2],
+    // Never closed: a file cut off mid-call.
+    ['time.sleep(', 'import time\ntime.sleep(\n', 2],
   ])('names the file and line of %s', (call, source, line) => {
     const file = pyFile(source);
     const result = healer.heal(file);

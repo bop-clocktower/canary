@@ -395,6 +395,44 @@ describe('VAC-002 credits a script handed to a same-file helper (#1231)', () => 
     const r = suite(helper, [body, `expect(res.status).toBe(2);`]);
     expect(vac002(r)).toEqual(['adds']);
   });
+
+  const AT = `const at = (name) => join(HOOKS, name);`;
+  it.each([
+    [
+      'one launch of several is given it',
+      `${AT}\nconst cli = at('guard.js');`,
+      [`spawnSync('git', ['init']);`, `const res = spawnSync('node', [cli]);`],
+    ],
+    [
+      'the literal follows the helper call',
+      `${AT}\nconst cli = at('a') + '/guard.js';`,
+      [`spawnSync('git', ['init']);`, `const res = statSync(cli);`],
+    ],
+    [
+      'the helper call is only part of the path',
+      `${AT}\nconst cli = ROOT + at('guard.js');`,
+      [`spawnSync('git', ['init']);`, `const res = statSync(cli);`],
+    ],
+    [
+      'the function is not declared in the file',
+      `const cli = realpathSync('guard.js');`,
+      [`spawnSync('git', ['init']);`, `const res = statSync(cli);`],
+    ],
+  ])('keeps the handle when %s', (_name, head, body) => {
+    const r = suite(head, [...body, `expect(res.status).toBe(2);`]);
+    expect(vac002(r)).toEqual(['adds']);
+  });
+
+  it('does not read an awaited parser result as a handle', () => {
+    const r = suite(
+      `const git = () => spawnSync('git', ['init']);\nconst parse = async (name, text) => [name, text];`,
+      [
+        `const found = await parse('x.sh', 'text');`,
+        `expect(found).toHaveLength(2);`,
+      ],
+    );
+    expect(vac002(r)).toEqual(['blocks', 'adds']);
+  });
 });
 
 describe('VAC-002 follows a named describe.each table (#1231 shape C)', () => {
@@ -441,6 +479,23 @@ describe('VAC-002 follows a named describe.each table (#1231 shape C)', () => {
     ].join('\n');
     const r = vacuity({ 'own.test.ts': src }, 'own.test.ts');
     expect(vac002(r)).toEqual(['vacuous']);
+  });
+
+  it('scopes each of two tables, and a test above them', () => {
+    const src = [
+      `import { scan } from './a.js';`,
+      `it('early', () => { const value = 2; expect(value).toBe(2); });`,
+      // Ends `early`: an `it.each` is not yet read as a boundary (#1703).
+      `it('plain', () => { expect(scan('c')).toBe(1); });`,
+      `const ROWS = [[scan('a')]];`,
+      `it.each(ROWS)('one', (value) => { expect(value).toBeDefined(); });`,
+      `it.each([[scan('b')]])('two', (other) => { expect(other).toBe(1); });`,
+      `describe.each( ROWS )('d', (value) => {`,
+      `  it('inner', () => { expect(value).toBe(1); });`,
+      `});`,
+    ].join('\n');
+    const r = vacuity({ 'scope.test.ts': src }, 'scope.test.ts');
+    expect(vac002(r)).toEqual(['early']);
   });
 
   it('reads the nearest table when two share a name', () => {
