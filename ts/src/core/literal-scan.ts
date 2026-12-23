@@ -45,18 +45,11 @@ export function scanLiterals(code: string, python: boolean): Literals {
       continue;
     }
 
-    // Code context: top level, or inside a `${ ... }` interpolation.
-    const comment = commentAt(code, i, python);
-    if (comment !== null) {
-      i = comment - 1;
-      continue;
-    }
-
-    // A regex literal is data; a quote inside one (`/don't/`) must not open
-    // a phantom string. Common in RTL suites: getByText(/you don't/i).
-    const regexEnd = python ? null : regexLiteralEnd(code, i);
-    if (regexEnd !== null) {
-      i = regexEnd - 1;
+    // Code context: top level, or inside a `${ ... }` interpolation. A quote in
+    // a comment or a regex (RTL's getByText(/you don't/i)) opens nothing.
+    const skipTo = commentOrRegexEnd(code, i, python);
+    if (skipTo !== null) {
+      i = skipTo - 1;
       continue;
     }
 
@@ -176,12 +169,12 @@ function stringFrame(code: string, i: number, quote: string, py: boolean) {
 }
 
 /**
- * If a comment starts at `i`, the index just past it. Python has only `#`: its
+ * The index just past a comment or regex at `i`. Python has only `#`: its
  * `//` is floor division, and read as a comment it hid a triple quote opened
  * later on the line, so that string's content was scanned as code.
  */
-function commentAt(code: string, i: number, python: boolean): number | null {
-  if (!python) return commentEnd(code, i);
+function commentOrRegexEnd(code: string, i: number, python: boolean) {
+  if (!python) return commentEnd(code, i) ?? regexLiteralEnd(code, i);
   if (code[i] !== '#') return null;
   const nl = code.indexOf('\n', i);
   return nl === -1 ? code.length : nl;
