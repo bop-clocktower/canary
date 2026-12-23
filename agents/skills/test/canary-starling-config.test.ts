@@ -274,7 +274,7 @@ describe('quarantine expiry (criterion 9)', () => {
     expect(out.skipped).toEqual([]);
     expect(out.rows[0].expires_on).toBeNull();
     expect(out.unreadable).toHaveLength(1);
-    expect(out.unreadable[0]).toContain('tests/cart.test.ts :: adds');
+    expect(out.unreadable[0]).toContain('tests/cart.test.ts > adds');
     expect(out.unreadable[0]).toContain(JSON.stringify(expiry));
   });
 });
