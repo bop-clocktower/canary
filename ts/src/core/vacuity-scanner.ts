@@ -348,10 +348,32 @@ function subprocessScriptHandles(code: string): Set<string> {
   if (!SUBPROCESS_LAUNCH.test(code)) return names;
   JS_SIMPLE_DECL.lastIndex = 0;
   for (const m of code.matchAll(JS_SIMPLE_DECL)) {
-    if (SCRIPT_PATH_LITERAL.test(m[2] ?? '')) names.add(m[1]!);
+    const rhs = m[2]!;
+    if (SCRIPT_PATH_LITERAL.test(rhs) && isPathExpression(rhs))
+      names.add(m[1]!);
   }
   return names;
 }
+
+/**
+ * Is `rhs` itself a path, rather than a call that was handed one (#1231)?
+ * `const found = findCalls('x.sh', text)` made `found` a script handle, and a
+ * test naming any other symbol drew VAC-002.
+ */
+function isPathExpression(rhs: string): boolean {
+  const head = PATH_HEAD.exec(rhs)?.[0];
+  if (head === undefined) return false;
+  if (!head.endsWith('(')) return PATH_TAIL.test(rhs.slice(head.length));
+  const close = closingParen(rhs, head.length - 1);
+  // Unclosed: the call wraps onto the next line, past the captured text.
+  return close < 0 || PATH_TAIL.test(rhs.slice(close + 1));
+}
+
+/** Optional `(a) =>` and `X ??` / `X +`, then a literal or a path builder. */
+const PATH_HEAD =
+  /^(?:(?:\([^()]*\)|\w+)\s*=>\s*)?(?:[\w$.]+\s*(?:\?\?|\|\||\+)\s*)?(?:(['"`])(?:(?!\1).)*\1|(?:new\s+)?(?:\w+\.)?(?:join|resolve|normalize|fileURLToPath|pathToFileURL|URL)\s*\()/;
+const PATH_TAIL =
+  /^(?:\.(?:href|pathname))?\s*(?:as\s+\w+\s*)?(?:\+.*|\/\/.*)?$/;
 
 /**
  * Does this test body itself reach first-party code the target set cannot name?
@@ -408,15 +430,17 @@ function outOfBandHandles(
   source: string,
   decls: LocalDecl[],
   paths: Set<string>,
+  launchers: RegExp[] = [],
 ): Set<string> {
   const names = new Set<string>();
   const firstParty = (a: string) =>
     RELATIVE_SPECIFIER_ARG.test(a) || mentionsAny(a, paths);
+  const launches = [LAUNCH_CALLS, ...launchers];
   for (const d of decls) {
     const raw = source.slice(d.start, d.start + d.body.length);
     const reaches =
-      callArguments(d.body, raw, LAUNCH_CALLS).some((a) =>
-        SCRIPT_PATH_LITERAL.test(a),
+      launches.some((re) =>
+        callArguments(d.body, raw, re).some((a) => SCRIPT_PATH_LITERAL.test(a)),
       ) ||
       [DYNAMIC_IMPORT_CALLS, REQUIRE_CALLS].some((re) =>
         callArguments(d.body, raw, re).some(firstParty),
@@ -425,6 +449,26 @@ function outOfBandHandles(
   }
   return names;
 }
+
+/**
+ * Calls of a same-file helper that launches what it is given (#1231):
+ * `const run = await runLate([join(HOOKS, 'guard.js')])` drives `guard.js`.
+ * One that launches a bare command (`git`) is not a launcher: its file names
+ * are fixtures.
+ */
+function localLauncherCalls(source: string, decls: LocalDecl[]): RegExp[] {
+  const names = decls.flatMap((d) => {
+    const raw = source.slice(d.start, d.start + d.body.length);
+    const launched = callArguments(d.body, raw, LAUNCH_CALLS);
+    return launched.some((a) => !BARE_COMMAND_ARG.test(a)) ? d.names : [];
+  });
+  const plain = names.filter((n) => /^\w+$/.test(n));
+  return plain.length === 0
+    ? []
+    : [new RegExp(`(?<![\\w$.])(?:${plain.join('|')})\\s*\\(`, 'g')];
+}
+
+const BARE_COMMAND_ARG = /^\(\s*['"`](?!(?:node|python3?|bash|sh)['"`])/;
 
 /**
  * Same-file names whose declaration holds a first-party script path literal --
@@ -1342,8 +1386,12 @@ function resolveTargets(
   const decls = localDecls(code, python);
   if (!python) {
     const paths = scriptPathNames(source, decls);
-    for (const n of outOfBandHandles(source, decls, paths)) direct.add(n);
-    for (const n of eachParameterHandles(code, direct)) direct.add(n);
+    // A launched result credits its own test; it must not give a file that had
+    // no target one, which would arm VAC-002 for every other test in it.
+    const launchers = direct.size > 0 ? localLauncherCalls(source, decls) : [];
+    for (const n of outOfBandHandles(source, decls, paths, launchers))
+      direct.add(n);
+    for (const n of eachParameterHandles(code, decls, direct)) direct.add(n);
     bindAliases(decls, direct);
     decls.push(...reachingHookAssigns(source, code, decls, direct, paths));
     const reach = new Set([...direct, ...oneLevelHelpers(decls, direct)]);
@@ -1372,13 +1420,19 @@ function resolveTargets(
  * when its COLUMN names a target, so `_name` (a label) stays a bystander; any
  * other table shape whose text names a target binds every parameter.
  */
-function eachParameterHandles(code: string, direct: Set<string>): Set<string> {
+function eachParameterHandles(
+  code: string,
+  decls: LocalDecl[],
+  direct: Set<string>,
+): Set<string> {
   const names = new Set<string>();
   EACH_CALL.lastIndex = 0;
   for (const m of code.matchAll(EACH_CALL)) {
     const open = m.index + m[0].length - 1;
     const close = closingParen(code, open);
-    const table = close < 0 ? '' : code.slice(open + 1, close);
+    const arg = close < 0 ? '' : code.slice(open + 1, close).trim();
+    // `describe.each(ROWS)`: read the rows where they are declared (#1231).
+    const table = decls.find((d) => d.names.includes(arg))?.body ?? arg;
     if (!mentionsAny(table, direct)) continue;
     const columns = targetColumns(table, direct);
     eachCallbackParameters(code, close).forEach((p, i) => {
@@ -1403,7 +1457,11 @@ const EACH_CALLBACK =
 
 /** Columns of an array-of-arrays table naming a target; `null` for any other shape. */
 function targetColumns(table: string, direct: Set<string>): Set<number> | null {
-  const t = table.trim();
+  // A comment above the first row, or `as const`, must not hide the rows.
+  const t = table
+    .replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')
+    .replace(/\]\s*(?:as|satisfies)\b[^\]]*$/, ']')
+    .trim();
   if (!t.startsWith('[') || !t.endsWith(']')) return null;
   const rows = splitTopLevel(t.slice(1, -1)).filter((r) => r !== '');
   if (!rows.every((r) => r.startsWith('['))) return new Set([0]);

@@ -128,7 +128,11 @@ import (`const { save } = await import('./store.js')`), and a handle bound to a
 first-party **script path** that a `spawnSync`/`execFileSync`-family call then
 runs. The last is what a subprocess test has instead of a symbol; the
 discriminator is the path, so spawning a bare command (`spawnSync('git', …)`)
-still counts as reaching nothing. A test that launches a script path written
+still counts as reaching nothing. The declaration must itself be a path — a
+literal or a `join`/`resolve`/`URL` builder — so `found = parse('x.sh', text)`
+is not a handle (#1231). When the file has another target, the result of a
+same-file launcher is one: `run = await launch([join(HOOKS, 'guard.js')])`,
+where `launch` spawns its arguments. A test that launches a script path written
 inline, or that carries a bare `await import('./x.js')`, is likewise read as
 reaching its target — but `VAC-003` stays dark for it and says so in the skip
 list, because "did an assertion observe the target" needs a symbol that a
@@ -156,7 +160,9 @@ where `SCRIPT_URL` is `pathToFileURL(join(..., 'install-siren.mjs')).href`, and
 **Rebinding is not a helper level** (#1751). `const { a, b } = mod as T` makes
 `a` and `b` as direct as `mod`. A `describe.each`/`it.each` table naming a
 target binds the callback parameter that receives it — by column for a table of
-rows, so `(_name, mod)` binds `mod` and leaves the label `_name` a bystander.
+rows, so `(_name, mod)` binds `mod` and leaves the label `_name` a bystander. A
+table passed by name, `describe.each(ROWS)`, is read where `ROWS` is declared in
+the same file (#1231).
 
 **A testkit is not the target** (#1751). When every inferred target is a name
 imported from a `*testkit*` module — shared test plumbing — the inference says

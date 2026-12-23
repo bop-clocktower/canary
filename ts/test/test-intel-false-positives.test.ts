@@ -291,3 +291,134 @@ describe('cassandra VAC-002 follows a namespace import through describe.each', (
     expect(vac002(r)).toEqual(['only reads the label']);
   });
 });
+
+describe('VAC-002 script handles are path expressions only (#1231 shape B)', () => {
+  const SPAWNS = `import { execFileSync } from 'node:child_process';\n`;
+
+  it('does not read a call given a file name as a script handle', () => {
+    // The parser under test lives in the test file. `found` was the only
+    // "target", so every test that did not name `found` was accused.
+    const r = vacuity(
+      {
+        'guard.test.ts': [
+          SPAWNS,
+          `const tracked = () => execFileSync('git', ['ls-files']);`,
+          `function findCalls(path, text) { return text.split(path); }`,
+          `it('finds two', () => {`,
+          `  const found = findCalls('x.sh', 'sync --apply');`,
+          `  expect(found).toHaveLength(2);`,
+          `});`,
+          `it('finds none', () => {`,
+          `  expect(findCalls('x.yml', 'reconcile')).toHaveLength(0);`,
+          `});`,
+        ].join('\n'),
+      },
+      'guard.test.ts',
+    );
+    expect(vac002(r)).toEqual([]);
+  });
+
+  it.each([
+    [`'scripts/cli.mjs'`, 'cli'],
+    [`join(ROOT, 'scripts', 'cli.mjs')`, 'cli'],
+    [`path.resolve(ROOT, 'cli.mjs'); // the bin`, 'cli'],
+    [`ROOT + '/cli.mjs'`, 'cli'],
+    [`process.env.CLI ?? join(ROOT, 'cli.mjs')`, 'cli'],
+    [`fileURLToPath(new URL('../cli.mjs', import.meta.url))`, 'cli'],
+    [`pathToFileURL(join(ROOT, 'cli.mjs')).href`, 'cli'],
+    [`(tool: string) => path.join(ROOT, tool, 'cli.mjs')`, `cli('a')`],
+  ])('still binds %s, and still flags a test that skips it', (rhs, use) => {
+    const r = vacuity(
+      {
+        'cli.test.ts': [
+          SPAWNS,
+          `const cli = ${rhs}`,
+          `it('runs', () => { expect(execFileSync(${use})).toBe('ok'); });`,
+          `it('adds', () => { expect(sum(1, 1)).toBe(2); });`,
+        ].join('\n'),
+      },
+      'cli.test.ts',
+    );
+    expect(vac002(r)).toEqual(['adds']);
+  });
+});
+
+describe('VAC-002 credits a script handed to a same-file launcher (#1231)', () => {
+  const suite = (launch: string) =>
+    vacuity(
+      {
+        'hooks.test.ts': [
+          `import { spawnSync } from 'node:child_process';`,
+          `import { readAll } from './read-all.js';`,
+          `const launch = (args) => ${launch};`,
+          `it('reads', () => { expect(readAll()).toBe('x'); });`,
+          `it('blocks', () => {`,
+          `  const res = launch([join(HOOKS, 'guard.js')]);`,
+          `  expect(res.status).toBe(2);`,
+          `});`,
+        ].join('\n'),
+      },
+      'hooks.test.ts',
+    );
+
+  it.each([`spawnSync(process.execPath, args)`, `spawnSync('node', args)`])(
+    'credits the result of %s',
+    (launch) => {
+      expect(vac002(suite(launch))).toEqual([]);
+    },
+  );
+
+  it('does not arm a file that has no other target', () => {
+    const src = [
+      `import { spawnSync } from 'node:child_process';`,
+      `const step = (out) => spawnSync('bash', ['-c', out]);`,
+      `it('warns', () => {`,
+      `  const res = step('unverified: hooks/a.sh');`,
+      `  expect(res.status).toBe(0);`,
+      `});`,
+      `it('reads yaml', () => { expect(load(Y)).toBeTruthy(); });`,
+    ].join('\n');
+    expect(vac002(vacuity({ 'wf.test.ts': src }, 'wf.test.ts'))).toEqual([]);
+  });
+
+  it('does not credit a launcher of a bare command', () => {
+    expect(vac002(suite(`spawnSync('git', args)`))).toEqual(['blocks']);
+  });
+});
+
+describe('VAC-002 follows a named describe.each table (#1231 shape C)', () => {
+  const scanRows = (table: string) =>
+    vacuity(
+      {
+        'rows.test.ts': [
+          `import { scan as scanA } from './a.js';`,
+          `import { scan as scanB } from './b.js';`,
+          table,
+          `const linesOf = (scan, text) => scan(text).map((f) => f.line);`,
+          `describe.each(ROWS)('%s', (label, scan, text) => {`,
+          `  it('scans', () => { expect(linesOf(scan, text)).toEqual([1]); });`,
+          `  it('has a label', () => { expect(label).toBe(text); });`,
+          `});`,
+        ].join('\n'),
+      },
+      'rows.test.ts',
+    );
+
+  it.each([
+    [
+      'typed, with a commented header row',
+      `const ROWS: Array<[string, Scan, string]> = [\n  // [label, scan, text]\n  ['a', scanA as Scan, 'x'],\n  ['b', scanB as Scan, 'y'],\n];`,
+    ],
+    [
+      'as const',
+      `const ROWS = [['a', scanA, 'x'], ['b', scanB, 'y']] as const;`,
+    ],
+  ])('binds only the target column: %s', (_shape, table) => {
+    expect(vac002(scanRows(table))).toEqual(['has a label']);
+  });
+
+  it('binds nothing when the named table holds no target', () => {
+    const r = scanRows(`const ROWS = [['a', 1, 'x']];`);
+    expect(vac002(r)).toEqual(['scans', 'has a label']);
+  });
+});
