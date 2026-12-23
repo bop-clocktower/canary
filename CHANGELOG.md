@@ -14,6 +14,16 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **`canary ticket-update` with no linked ticket exits 3, not 0 (#1552).** The
+  run had nothing to post to or move, so 0 read as success. It now abstains,
+  live and with `--dry-run`. To migrate, link the run to a ticket, or treat exit
+  3 as "nothing to do" in the calling script.
+- **`canary critical-areas` no longer writes `rank_score` (#1557).** It was a
+  second name for `risk_score`. Read `risk_score` instead. `canary briefing`
+  reads it too, and falls back to `rank_score` for an older file.
+
 ### Changed
 
 - **Directory scans follow `.gitignore` and leave out nested checkouts
@@ -30,6 +40,10 @@ under the project's former name) are documented in the
   the same target, the test is a guard. It becomes a `skipped` entry marked
   `"sibling_positive": true`, so fewer tests are reported and the rest can still
   be audited. JS/TS only.
+- **The `canary.site/1` validator warns about records that disagree (#1151).** It
+  warns when a run's scope is missing from `scopes`, when a suite's latest run
+  has no results, and when `flaky_runs` is more than `window_runs`. The exit code
+  stays 0. `--json` gains `warnings`, and `canary-starling` prints them.
 
 ### Fixed
 
@@ -61,6 +75,36 @@ under the project's former name) are documented in the
 - **Fewer false alarms from `canary-savant`.** `SV001` ignores a declaration
   inside a template literal (#1389), and `SV004` ignores a comment that narrates
   one test's own steps (#1390).
+- **`canary-katana` no longer passes when the last real test of a critical area
+  goes (#1333).** A test that mocks the area (`vi.mock` or `jest.mock`, directly
+  or through its barrel) does not count as its coverage. A deleted test is
+  judged by its file as it was before the diff, at its old path if the diff
+  renamed it. A line inside a hunk is no longer mistaken for a file header. When
+  a test file's hunks do not match their line counts, `--strict` exits 3 and
+  `--json` lists it in `malformed_files`.
+- **The PR guardian no longer hides changed lines behind a misread comment
+  (#1553, #1565).** A `/*` inside a multi-line template, or inside a regex after
+  `)`, blanked the lines below it. A multi-line template could also get a module
+  with runtime code treated as type-only. A long run of empty statements no
+  longer makes that check quadratic.
+- **`heal-test` names a sleep or wait that spans lines (#1743).** It skipped the
+  call and printed "No auto-fixable patterns found". It now reports the file and
+  line.
+- **`vacuity-check` no longer reads a call that was given a file name as a script
+  handle (#1231).** `parse('x.sh', text)` made every other test in the file look
+  vacuous. It also follows a `describe.each(ROWS)` table passed by name.
+- **`canary critical-areas` says what it lost and why it stopped (#1575).** It
+  names an existing map it could not read, whose declared symbols are dropped,
+  and says what is wrong with `--root`: missing, a file, a bare repository, or
+  inside `.git`. A failed write no longer gives "undefined" as its cause.
+- **`canary critical-areas` never fetches from a partial clone (#1575).** Churn
+  that needs missing history reads `null`, with a reason.
+- **The security ledger reads "not measured" for impossible counts and for a
+  tracked `bun.lockb` or `deno.lock` (#1567).** Its freshness check names a
+  leftover local audit file.
+- **Text quoted from a feed can no longer forge a CI command or a terminal escape
+  (#1151).** This covers the contract validator's text output and
+  `canary-starling`'s stderr.
 
 ## [11.0.0] - 2026-12-23
 
