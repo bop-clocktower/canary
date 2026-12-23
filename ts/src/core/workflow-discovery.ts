@@ -37,6 +37,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ensureAscii } from '../util/ensure-ascii.js';
+import { httpsRefusal } from './jira-origin.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -254,7 +255,7 @@ export class WorkflowMapping {
   issue_types: IssueType[];
   semantic_roles: Record<string, SemanticRole>;
   role_annotations_confirmed: boolean;
-  atlassian_url: string | null; // per-project Jira base URL; overrides env
+  atlassian_url: string | null; // per-project Jira base URL; must match ATLASSIAN_URL's origin (A2)
 
   constructor(init: {
     project_key: string;
@@ -450,6 +451,10 @@ function jiraCredentials(): {
         'Tip: add them to .canary/company.local.json or your shell profile.',
     );
   }
+  // Audit A2: Basic auth goes over https only, and this URL is also what
+  // discovery persists as the mapping's atlassian_url.
+  const refusal = httpsRefusal(baseUrl, 'ATLASSIAN_URL');
+  if (refusal !== null) throw new WorkflowDiscoveryError(refusal);
 
   const auth = Buffer.from(`${user}:${token}`).toString('base64');
   return {
