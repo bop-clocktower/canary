@@ -56,6 +56,33 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
   ])('blocks %s', (_label, command) => {
     expect(exitFor(command)).toBe(2);
   });
+
+  // Second review of the scanner: redirections, substitutions, here-strings,
+  // arithmetic, ANSI-C quoting and wrapper commands each split or hid words.
+  it.each([
+    ['the flag after 2>&1', `git commit 2>&1 ${FLAG}`],
+    ['-n after &>log', 'git commit &>log -n'],
+    ['the flag after >file', `git commit >out ${FLAG}`],
+    ['the flag after a $(...) word', `git commit $(echo) ${FLAG}`],
+    ['the flag after a backtick word', `git commit \`true\` ${FLAG}`],
+    ['a commit inside a quoted $(...)', 'echo "$(git commit -n)"'],
+    ['a commit inside quoted backticks', 'echo "`git commit -n`"'],
+    ['an ANSI-C quoted flag', `git commit $'${FLAG}'`],
+    ['an ANSI-C hex-escaped -n', "git commit $'\\x2dn'"],
+    ['a commit after a here-string', 'cat <<<x\ngit commit -n'],
+    ['a commit after an arithmetic shift', 'echo $((1<<2))\ngit commit -n'],
+    ['a commit after an arithmetic command', '(( x = 1<<2 ))\ngit commit -n'],
+    [
+      'git behind a wrapper with a git-named value',
+      'sudo -u git git commit -n',
+    ],
+    ['a commit after an unterminated heredoc', 'cat <<EOF\ngit commit -n'],
+    ['git --attr-source before commit', `git --attr-source x commit ${FLAG}`],
+    // Crashed the scanner, and the hook failed open on the exception.
+    ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
+  ])('blocks %s', (_label, command) => {
+    expect(exitFor(command)).toBe(2);
+  });
 });
 
 describe('block-no-verify allows what is not the bypass', () => {
@@ -73,6 +100,12 @@ describe('block-no-verify allows what is not the bypass', () => {
     ['the flag in a heredoc body', `cat <<EOF\ngit commit ${FLAG}\nEOF`],
     ['the flag in a comment', `git commit -m x # not ${FLAG}`],
     ['git push with -n (dry run)', 'git push -n'],
+    ['-n in a pipeline after a redirect', 'git commit -m x 2>&1 | head -n 5'],
+    ['a message from $(...)', 'git commit -m "$(cat msg)"'],
+    [
+      'a heredoc message then -n elsewhere',
+      'git commit -F - <<EOF\nmsg\nEOF\nls -n',
+    ],
   ])('allows %s', (_label, command) => {
     expect(exitFor(command)).toBe(0);
   });

@@ -10,21 +10,43 @@
 // CWE-693/184). Regexes over a string with quoted text deleted missed a
 // quoted flag, a short-flag cluster, a long-option abbreviation, and a commit
 // on a heredoc opener line, and flagged `-n` in a later unrelated command.
+//
+// This is a guardrail against an agent, not a sandbox: variables, `eval`,
+// aliases and `-c core.hooksPath=` still get past any static reading of the
+// command. CI re-runs every gate the hooks run, and that is the real control.
 
 /**
  * Split `cmd` into simple commands, each a list of words with quotes removed.
- * Heredoc bodies are skipped, but the rest of the opener line is kept, since
- * bash still runs it. Command substitution and backticks start a new command.
+ *
+ * Modelled closely enough that no word can hide from the check:
+ *   - a redirection (`2>&1`, `&>log`, `>file`, `<<<word`) is one unit, its fd
+ *     and target dropped, never a command boundary;
+ *   - `$(...)`, backticks and `$((...))` are lexed recursively, inside double
+ *     quotes too, and leave a placeholder in the surrounding word;
+ *   - `$'...'` is decoded (ANSI-C escapes) and `$"..."` is a double quote;
+ *   - heredoc bodies are skipped, but the rest of the opener line is kept,
+ *     and a heredoc whose terminator never comes is lexed as commands (fail
+ *     closed). Arithmetic `<<` is a shift, not a heredoc.
  */
-function simpleCommands(cmd) {
-  const lx = { cmd, i: 0, word: null, words: [], commands: [], heredocs: [] };
+function simpleCommands(cmd, arithmetic = false) {
+  const lx = {
+    cmd,
+    arithmetic,
+    i: 0,
+    word: null,
+    words: [],
+    commands: [],
+    heredocs: [],
+    dropNext: false,
+  };
   while (lx.i < cmd.length) step(lx);
   endCommand(lx);
   return lx.commands;
 }
 
 function endWord(lx) {
-  if (lx.word !== null) lx.words.push(lx.word);
+  if (lx.word !== null && !lx.dropNext) lx.words.push(lx.word);
+  if (lx.word !== null) lx.dropNext = false;
   lx.word = null;
 }
 
@@ -42,37 +64,169 @@ function step(lx) {
   const { cmd, i } = lx;
   const c = cmd[i];
   if (c === "'") return singleQuoted(lx);
-  if (c === '"') return doubleQuoted(lx);
+  if (c === '"') return doubleQuoted(lx, i + 1);
   if (c === '\\') return escaped(lx);
+  if (c === '$' || c === '`') return dollarOrBacktick(lx);
   if (c === '#' && lx.word === null) return comment(lx);
   if (c === '\n') return newline(lx);
-  if (cmd.startsWith('<<', i) && !cmd.startsWith('<<<', i)) return heredoc(lx);
-  if (cmd.startsWith('$(', i)) {
-    lx.i += 2;
-    return endCommand(lx);
-  }
-  if (';&|()`'.includes(c)) {
-    lx.i++;
-    return endCommand(lx);
-  }
+  if (cmd.startsWith('((', i) && lx.word === null) return arithmeticCommand(lx);
+  if (cmd.startsWith('<<<', i)) return redirect(lx, 3);
+  if (cmd.startsWith('<<', i) && !lx.arithmetic) return heredoc(lx);
+  const op = REDIRECT.exec(cmd.slice(i, i + 3));
+  if (op) return redirect(lx, op[0].length);
   lx.i++;
-  if (' \t<>'.includes(c)) return endWord(lx);
+  if (';&|()'.includes(c)) return endCommand(lx);
+  if (c === ' ' || c === '\t') return endWord(lx);
   append(lx, c);
 }
 
-function singleQuoted(lx) {
-  const end = lx.cmd.indexOf("'", lx.i + 1);
-  const stop = end === -1 ? lx.cmd.length : end;
-  append(lx, lx.cmd.slice(lx.i + 1, stop));
-  lx.i = stop + 1;
+// `&>` before the `&` separator; `>&`/`<&` take an fd (or `-`) as target.
+const REDIRECT = /^(?:&>>|&>|>>|>&|<&|>\||<>|>|<)/;
+
+function redirect(lx, length) {
+  const op = lx.cmd.slice(lx.i, lx.i + length);
+  // `2>file`: an all-digit word right before the operator is its fd.
+  if (lx.word !== null && /^\d+$/.test(lx.word)) lx.word = null;
+  else endWord(lx);
+  lx.i += length;
+  if (op.endsWith('&')) {
+    const fd = /^[ \t]*(?:\d+|-)(?=[\s;&|()<>]|$)/.exec(lx.cmd.slice(lx.i));
+    if (fd) {
+      lx.i += fd[0].length;
+      return;
+    }
+  }
+  lx.dropNext = true;
 }
 
-function doubleQuoted(lx) {
+/** `$(`, `$((`, `$'`, `$"` and backticks; a bare `$` is literal. */
+function dollarOrBacktick(lx) {
+  const { cmd, i } = lx;
+  if (cmd[i] === '`' || cmd.startsWith('$(', i)) {
+    lx.i = substitution(lx, i);
+    return append(lx, '$()');
+  }
+  if (cmd.startsWith("$'", i)) return ansiC(lx);
+  if (cmd.startsWith('$"', i)) return doubleQuoted(lx, i + 2);
+  lx.i++;
+  append(lx, '$');
+}
+
+/**
+ * Lex the substitution opening at `at` (`$(`, `$((` or a backtick) into its
+ * own commands and return the index just past its close.
+ */
+function substitution(lx, at) {
+  const { cmd } = lx;
+  if (cmd[at] === '`') {
+    let j = at + 1;
+    while (j < cmd.length && cmd[j] !== '`') j += cmd[j] === '\\' ? 2 : 1;
+    lx.commands.push(...simpleCommands(cmd.slice(at + 1, j)));
+    return j + 1;
+  }
+  const arith = cmd.startsWith('$((', at);
+  const open = arith ? 3 : 2;
+  // `close` is the paren that balances: for `$((`, the second of `))`.
+  const close = matchingClose(cmd, at + open, arith ? 2 : 1);
+  const inner = cmd.slice(at + open, arith ? close - 1 : close);
+  lx.commands.push(...simpleCommands(inner, arith));
+  return close + 1;
+}
+
+/** `(( expr ))`: arithmetic, so `<<` inside is a shift. */
+function arithmeticCommand(lx) {
+  endCommand(lx);
+  const close = matchingClose(lx.cmd, lx.i + 2, 2);
+  lx.commands.push(...simpleCommands(lx.cmd.slice(lx.i + 2, close - 1), true));
+  lx.i = close + 1;
+}
+
+/** Index of the `)` that brings `depth` open parens to zero, skipping quotes. */
+function matchingClose(cmd, from, depth) {
+  for (let j = from; j < cmd.length; j++) {
+    const c = cmd[j];
+    if (c === '\\') j++;
+    else if (c === "'" || c === '"') j = quoteEnd(cmd, j);
+    else if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return j;
+  }
+  return cmd.length;
+}
+
+/** Index of the quote closing the one at `at`. */
+function quoteEnd(cmd, at) {
+  const q = cmd[at];
+  let j = at + 1;
+  while (j < cmd.length && cmd[j] !== q)
+    j += q === '"' && cmd[j] === '\\' ? 2 : 1;
+  return j;
+}
+
+function singleQuoted(lx) {
+  const end = quoteEnd(lx.cmd, lx.i);
+  append(lx, lx.cmd.slice(lx.i + 1, end));
+  lx.i = end + 1;
+}
+
+/** A double-quoted string starting after its quote at `from`. */
+function doubleQuoted(lx, from) {
+  const { cmd } = lx;
   let out = '';
-  let j = lx.i + 1;
-  for (; j < lx.cmd.length && lx.cmd[j] !== '"'; j++) {
-    if (lx.cmd[j] === '\\' && '$`"\\\n'.includes(lx.cmd[j + 1] ?? '')) j++;
-    out += lx.cmd[j];
+  let j = from;
+  while (j < cmd.length && cmd[j] !== '"') {
+    if (cmd[j] === '`' || cmd.startsWith('$(', j)) {
+      j = substitution(lx, j);
+      out += '$()';
+    } else if (cmd[j] === '\\' && cmd[j + 1] === '\n') {
+      j += 2;
+    } else if (cmd[j] === '\\' && '$`"\\'.includes(cmd[j + 1] ?? '')) {
+      out += cmd[j + 1];
+      j += 2;
+    } else {
+      out += cmd[j++];
+    }
+  }
+  append(lx, out);
+  lx.i = j + 1;
+}
+
+const ANSI_SIMPLE = {
+  a: '\x07',
+  b: '\b',
+  e: '\x1b',
+  E: '\x1b',
+  f: '\f',
+  n: '\n',
+  r: '\r',
+  t: '\t',
+  v: '\v',
+};
+
+/** `$'...'`: decode the ANSI-C escapes bash decodes. */
+function ansiC(lx) {
+  const { cmd } = lx;
+  let out = '';
+  let j = lx.i + 2;
+  while (j < cmd.length && cmd[j] !== "'") {
+    if (cmd[j] !== '\\') {
+      out += cmd[j++];
+      continue;
+    }
+    const m =
+      /^\\(?:x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8})|([0-7]{1,3})|(.))/s.exec(
+        cmd.slice(j, j + 10),
+      );
+    if (!m) {
+      out += '\\'; // a trailing backslash is literal
+      j++;
+      continue;
+    }
+    const [all, hex, u4, u8, oct, ch] = m;
+    if (hex || u4 || u8)
+      out += String.fromCodePoint(parseInt(hex ?? u4 ?? u8, 16));
+    else if (oct) out += String.fromCharCode(parseInt(oct, 8));
+    else out += ANSI_SIMPLE[ch] ?? ch;
+    j += all.length;
   }
   append(lx, out);
   lx.i = j + 1;
@@ -93,13 +247,20 @@ function comment(lx) {
 function newline(lx) {
   lx.i++;
   endCommand(lx);
-  for (const { tag, tabs } of lx.heredocs.splice(0)) {
-    while (lx.i < lx.cmd.length) {
-      const end = lx.cmd.indexOf('\n', lx.i);
-      const stop = end === -1 ? lx.cmd.length : end;
-      const line = lx.cmd.slice(lx.i, stop);
-      lx.i = stop + 1;
-      if ((tabs ? line.replace(/^\t+/, '') : line) === tag) break;
+  for (const { tag, tabs } of lx.heredocs.splice(0)) skipHeredoc(lx, tag, tabs);
+}
+
+/** Skip one body up to its terminator; with no terminator, skip nothing. */
+function skipHeredoc(lx, tag, tabs) {
+  let j = lx.i;
+  while (j < lx.cmd.length) {
+    const end = lx.cmd.indexOf('\n', j);
+    const stop = end === -1 ? lx.cmd.length : end;
+    const line = lx.cmd.slice(j, stop);
+    j = stop + 1;
+    if ((tabs ? line.replace(/^\t+/, '') : line) === tag) {
+      lx.i = j;
+      return;
     }
   }
 }
@@ -127,19 +288,27 @@ const GIT_VALUE_GLOBALS = new Set([
   '--work-tree',
   '--namespace',
   '--config-env',
+  '--attr-source',
 ]);
 
-/** The words after `commit` when `words` is a git commit, else null. */
-function commitArgs(words) {
-  let i = words.findIndex((w) => w === 'git' || w.endsWith('/git'));
-  if (i === -1) return null;
-  for (i++; i < words.length; i++) {
-    const w = words[i];
-    if (GIT_VALUE_GLOBALS.has(w)) i++;
-    else if (!w.startsWith('-'))
-      return w === 'commit' ? words.slice(i + 1) : null;
-  }
-  return null;
+/**
+ * The words after `commit` for every way `words` can read as a git commit.
+ * Every `git` word is a candidate, so a wrapper whose own value is `git`
+ * (`sudo -u git git commit`) cannot hide the real one.
+ */
+function commitArgLists(words) {
+  const lists = [];
+  words.forEach((w, at) => {
+    if (w !== 'git' && !w.endsWith('/git')) return;
+    for (let i = at + 1; i < words.length; i++) {
+      if (GIT_VALUE_GLOBALS.has(words[i])) i++;
+      else if (!words[i].startsWith('-')) {
+        if (words[i] === 'commit') lists.push(words.slice(i + 1));
+        return;
+      }
+    }
+  });
+  return lists;
 }
 
 // harness-ignore SEC-AGT-006: definitional — the flag the hook detects.
@@ -194,11 +363,22 @@ function commitBypasses(args) {
   return false;
 }
 
+/**
+ * A scanner error must not be a way past the hook, so a command it cannot
+ * read fails closed when it mentions `commit` at all.
+ */
+function bypassOrUnreadable(command) {
+  try {
+    return containsHookBypass(command);
+  } catch {
+    return /commit/.test(command);
+  }
+}
+
 function containsHookBypass(command) {
-  return simpleCommands(command).some((words) => {
-    const args = commitArgs(words);
-    return args !== null && commitBypasses(args);
-  });
+  return simpleCommands(command).some((words) =>
+    commitArgLists(words).some(commitBypasses),
+  );
 }
 
 async function readStdin() {
@@ -232,7 +412,7 @@ async function main() {
     const command = data?.tool_input?.command ?? '';
     if (typeof command !== 'string') process.exit(0);
 
-    if (containsHookBypass(command)) {
+    if (bypassOrUnreadable(command)) {
       process.stderr.write(
         // harness-ignore SEC-AGT-006: definitional — the block message text.
         'BLOCKED: --no-verify flag detected. Hooks must not be bypassed.\n',
