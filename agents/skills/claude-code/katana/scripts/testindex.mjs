@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 
 import { isTestFile } from './diffscan.mjs';
-import { importsOf } from './imports.mjs';
+import { importsOf, mocksOf } from './imports.mjs';
 
 // Heavy/ignored directories never worth walking for test files (#395).
 const SKIP_DIRS = new Set([
@@ -85,7 +85,7 @@ const readTextSafe = (p) => {
 };
 
 /**
- * A lazy accessor for `{rel, names, imports}` per readable test file, so a run
+ * A lazy accessor for `{rel, names, imports, mocks}` per readable test file, so a run
  * that never needs the repo never walks it, and one that does walks it once.
  * A file that cannot be read is skipped, not fatal (#395).
  */
@@ -101,6 +101,7 @@ function testIndex(repo) {
         rel,
         names: testNames(text),
         imports: importsOf(rel, text),
+        mocks: mocksOf(rel, text),
       });
     }
     return index;
@@ -129,13 +130,16 @@ function diffFileTexts(diff) {
 }
 
 /**
- * Imports per file as the diff shows them, so a deleted test file -- gone from
+ * Imports and mocks per file as the diff shows them, so a deleted test file -- gone from
  * disk -- can still be tied to the area it imported.
  */
 function diffImports(diff) {
   const out = new Map();
   for (const [file, text] of diffFileTexts(diff)) {
-    out.set(file, importsOf(file, text));
+    out.set(file, {
+      imports: importsOf(file, text),
+      mocks: mocksOf(file, text),
+    });
   }
   return out;
 }
@@ -143,14 +147,17 @@ function diffImports(diff) {
 /**
  * What the run can see: the repo's test files (lazily), and each touched
  * file's imports -- from the diff when it carries the file (a deleted file is
- * gone from disk), else from disk.
+ * gone from disk), else from disk. `entryOf` prefers the disk: a hunk need not
+ * show the mock at the top of a file that is still there.
  */
 export function scopeOf(repo, diff) {
   const index = testIndex(repo);
   const fromDiff = diffImports(diff);
+  const onDisk = (file) => index().find((e) => e.rel === file);
+  const none = { imports: [], mocks: [] };
   return {
     index,
-    importsOf: (file) =>
-      fromDiff.get(file) ?? index().find((e) => e.rel === file)?.imports ?? [],
+    importsOf: (file) => (fromDiff.get(file) ?? onDisk(file) ?? none).imports,
+    entryOf: (file) => onDisk(file) ?? fromDiff.get(file) ?? none,
   };
 }

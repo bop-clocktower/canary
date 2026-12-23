@@ -852,3 +852,166 @@ describe('a root test(s)/ deletion abstains for high-risk areas (#1255)', () => 
     expect(summary(v)).toEqual({ findings: [], notAssessed: [] });
   });
 });
+
+// --- #1333: a test that mocks the area does not cover it -----------------------
+
+describe('a test that mocks the area is not coverage (#1333)', () => {
+  const GATE = 'src/earnings/gatekeeper.ts';
+  const OWN = 'src/earnings/__tests__/gatekeeper.test.ts';
+  // Named for the area and beside it, so only its mock says it is no coverage.
+  const UI = 'src/earnings/__tests__/gatekeeper-banner.test.tsx';
+  const ownGone = delFile(OWN, [
+    "import { isOpen } from '../gatekeeper';",
+    "it('gatekeeper opens', () => {});",
+  ]);
+  const left = (file: string, ...lines: string[]) =>
+    summary(verdict({ [file]: lines.join('\n') }, AREA(GATE), ownGone));
+  const ALARM = {
+    findings: [`critical gatekeeper opens -> ${GATE}`],
+    notAssessed: [],
+  };
+  const COVERED = { findings: [], notAssessed: [] };
+  const UNSURE = {
+    findings: [],
+    notAssessed: [`${GATE} symbol-saturated atStake=true`],
+  };
+  const SHOWS = "it('shows the banner', () => {});";
+  const IMPORT = "import { isOpen } from '../gatekeeper';";
+
+  it.each([
+    ['vi.mock with a factory', "vi.mock('../gatekeeper', () => ({}));"],
+    ['jest automock', "jest.mock('../gatekeeper');"],
+    ['vi.mock(import())', "vi.mock(import('../gatekeeper'), () => ({}));"],
+    ['a typed mock', "jest.mock<typeof G>('../gatekeeper', () => ({}));"],
+    [
+      'a factory that takes the real module of another',
+      "vi.mock('../gatekeeper', async () => vi.importActual('../fake-gate'));",
+    ],
+  ])('%s: importing the mocked area alarms', (_, mock) => {
+    expect(left(UI, mock, IMPORT, SHOWS)).toEqual(ALARM);
+  });
+
+  it('a mock of the barrel that re-exports the area alarms', () => {
+    expect(
+      left(
+        'test/banner.test.tsx',
+        "import { isOpen } from '../src/earnings';",
+        "vi.mock('../src/earnings', () => ({ isOpen: vi.fn() }));",
+        "it('gatekeeper banner shows', () => {});",
+      ),
+    ).toEqual(ALARM);
+  });
+
+  it('the area mocked under a real barrel import alarms', () => {
+    expect(
+      left(
+        'test/banner.test.tsx',
+        "import { isOpen } from '../src/earnings';",
+        "vi.mock('../src/earnings/gatekeeper');",
+        "it('gatekeeper banner shows', () => {});",
+      ),
+    ).toEqual(ALARM);
+  });
+
+  it.each([
+    [
+      'its factory',
+      "vi.mock('@pkg/api', () => ({ useGatekeeperBanner: vi.fn() }));",
+    ],
+    [
+      'an import from it',
+      "import { useGatekeeperBanner } from '@pkg/api';\nvi.mock('@pkg/api');",
+    ],
+  ])(
+    'a mocked package that names the symbol in %s is not assessed',
+    (_, mock) => {
+      // The alias cannot be resolved, so katana cannot say the area is mocked;
+      // it must not say the area is covered either.
+      expect(left(UI, mock, SHOWS)).toEqual(UNSURE);
+    },
+  );
+
+  it.each([
+    [
+      'vi.importActual',
+      "vi.mock('../gatekeeper', async () => ({ ...(await vi.importActual('../gatekeeper')), a: 1 }));",
+    ],
+    [
+      'a typed importActual',
+      "vi.mock('../gatekeeper', async () => ({ ...(await vi.importActual<typeof import('../gatekeeper')>('../gatekeeper')) }));",
+    ],
+    [
+      'jest.requireActual',
+      "jest.mock('../gatekeeper', () => ({ ...jest.requireActual('../gatekeeper'), a: 1 }));",
+    ],
+    [
+      'importOriginal',
+      "vi.mock('../gatekeeper', async (orig) => ({ ...(await orig()), a: 1 }));",
+    ],
+    [
+      'a typed importOriginal parameter',
+      "vi.mock('../gatekeeper', async (orig: () => Promise<object>) => { return { ...(await orig()) }; });",
+    ],
+    [
+      'a bare importOriginal parameter',
+      "vi.mock('../gatekeeper', async orig => ({ ...(await orig()) }));",
+    ],
+    ['spy: true', "vi.mock('../gatekeeper', { spy: true });"],
+    ['a mock of another module', "vi.mock('../clock', () => ({ now: 1 }));"],
+    [
+      'a mock of another module named like the area',
+      "vi.mock('../gatekeeper-client', () => ({ gatekeeperClient: 1 }));",
+    ],
+    [
+      'a mocked barrel beside a direct import',
+      "vi.mock('..', () => ({ gatekeeper: 1 }));",
+    ],
+    ['a commented-out mock', "// vi.mock('../gatekeeper');"],
+    ['a mock quoted in a string', 'const s = "vi.mock(\'../gatekeeper\')";'],
+  ])('%s: the test still covers the area', (_, mock) => {
+    expect(left(UI, mock, IMPORT, SHOWS)).toEqual(COVERED);
+  });
+
+  it('a real test beside a mocking one keeps the area covered', () => {
+    const v = verdict(
+      {
+        [UI]: `vi.mock('@pkg/api', () => ({ useGatekeeper: 1 }));\n${SHOWS}\n`,
+        'src/earnings/__tests__/flow.test.ts': `${IMPORT}\nit('runs', () => {});\n`,
+      },
+      AREA(GATE),
+      ownGone,
+    );
+    expect(summary(v)).toEqual(COVERED);
+  });
+
+  it('deleting a mocking test is not a lost last coverage, but says so', () => {
+    // It never ran the area; nothing left does either, which is worth saying.
+    const v = verdict(
+      { 'src/earnings/__tests__/clock.test.ts': "it('ticks', () => {});" },
+      AREA(GATE),
+      delFile(UI, ["vi.mock('../gatekeeper');", IMPORT, SHOWS]),
+    );
+    expect(summary(v)).toEqual({
+      findings: [],
+      notAssessed: [`${GATE} unlinked atStake=true`],
+    });
+  });
+
+  it('one test deleted from a file that mocks the area does not alarm', () => {
+    // The hunk does not show the mock; the file on disk does.
+    const v = verdict(
+      { [UI]: `vi.mock('../gatekeeper');\n${SHOWS}\n` },
+      AREA(GATE),
+      delLine(UI, "it('gatekeeper hides', () => {});"),
+    );
+    expect(v.findings).toEqual([]);
+  });
+
+  it.each([
+    ["vi.mock('../gatekeeper');", 1],
+    ["vi.mock('@pkg/api', () => ({ useGatekeeper: 1 }));", 3],
+  ])('--strict is not green over %s', (mock, code) => {
+    const files = { [UI]: `${mock}\n${SHOWS}\n` };
+    expect(cli(files, AREA(GATE), ownGone, ['--strict']).code).toBe(code);
+  });
+});

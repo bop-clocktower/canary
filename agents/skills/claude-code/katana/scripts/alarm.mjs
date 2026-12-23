@@ -17,11 +17,9 @@
 import {
   areaContext,
   areaSymbols,
-  coveringSymbol,
   CRITICAL_RISK,
   loadCriticalAreas,
   MIN_DERIVED_SYMBOL,
-  nameCovers,
 } from './areas.mjs';
 import { importKind } from './imports.mjs';
 import {
@@ -32,7 +30,13 @@ import {
   significantDirs,
 } from './nearby.mjs';
 import { repoTestFiles, scopeOf } from './testindex.mjs';
-import { covers, related, tiedDeletion, tiedToArea } from './ties.mjs';
+import {
+  covers,
+  mocksArea,
+  related,
+  saturation,
+  tiedDeletion,
+} from './ties.mjs';
 
 // Imported then re-exported (not `export ... from`): the entropy scanner's
 // reachability model drops a module that is both imported and re-exported.
@@ -64,7 +68,8 @@ const NotAssessed = {
   // No declared symbols and a basename too short to match on.
   NO_SYMBOL: 'no-symbol',
   // A test near the area names the symbol without importing the area or being
-  // named for it, so deleting the area's real tests always leaves it "covered".
+  // named for it, so deleting the area's real tests always leaves it "covered";
+  // or every test left on it only names it through a mock (#1333).
   SYMBOL_SATURATED: 'symbol-saturated',
   // The diff deleted a test beside the area that katana cannot tie to it (no
   // import of it, not named for it -- e.g. it drives the area over HTTP), and
@@ -170,23 +175,6 @@ function findingsFor(deletions, contexts, scope) {
   );
 }
 
-/** The first near test that names the symbol without being tied to the area. */
-function saturation(index, ctx) {
-  for (const e of index) {
-    if (!isNear(e.rel, ctx) || tiedToArea(e, ctx)) continue;
-    const name = e.names.find((n) => nameCovers(n, ctx.syms));
-    if (name === undefined) continue;
-    return {
-      reason: NotAssessed.SYMBOL_SATURATED,
-      evidence:
-        `'${name}' in ${e.rel} matches '${coveringSymbol(name, ctx.syms)}' ` +
-        `but neither imports ${ctx.path} nor is its own test file, so ` +
-        `${ctx.path} always reads as covered; declare narrower symbols`,
-    };
-  }
-  return null;
-}
-
 /**
  * Why the gate cannot alarm on this area, or null when it can. Saturation is
  * read from the tree on disk, which is the tree before the diff minus what the
@@ -208,7 +196,8 @@ function notAssessedReason(index, ctx) {
         'symbols are declared',
     };
   }
-  return saturation(index, ctx);
+  const evidence = saturation(index, ctx);
+  return evidence && { reason: NotAssessed.SYMBOL_SATURATED, evidence };
 }
 
 /**
@@ -239,12 +228,14 @@ function unlinked(deletions, ctx, scope) {
   const untied = deletions.find((d) => related(d, ctx));
   if (untied === undefined) return null;
   if (scope.index().some((e) => covers(e, ctx))) return null;
+  const how = mocksArea(scope.entryOf(untied.file), ctx)
+    ? 'mocks it'
+    : 'neither imports it nor is named for it';
   return {
     reason: NotAssessed.UNLINKED,
     evidence:
-      `${untied.file} was deleted ${whereRelated(untied, ctx)} but neither ` +
-      'imports it ' +
-      'nor is named for it, and no remaining test imports it or is its own ' +
+      `${untied.file} was deleted ${whereRelated(untied, ctx)} but ${how}, and ` +
+      'no remaining test imports it or is its own ' +
       'test file, so katana cannot tell whether its coverage went too; add a ' +
       'test that imports it',
   };
