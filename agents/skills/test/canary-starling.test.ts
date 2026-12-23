@@ -828,6 +828,17 @@ describe('canary-starling (end to end)', () => {
     expect(res.stderr).toContain('run.json');
   });
 
+  it('writes a feed whose latest run has no results, and names it on stderr (#1151)', () => {
+    const dir = fixture({
+      'history-v2.jsonl': [historyRow({ tests: undefined })],
+      'ledger.json': { schema_version: 1, entries: [] },
+    });
+    const res = capture(() => starlingMain(argv(dir)));
+    expect(res.code).toBe(0);
+    expect(existsSync(join(dir, 'site.json'))).toBe(true);
+    expect(res.stderr).toMatch(/feed warning: runs\[0\]\.results: is null/);
+  });
+
   it('exits 1 on a missing config — scope is never inferred', () => {
     const dir = fixture({ 'canary-site.config.json': null });
     const res = capture(() => starlingMain(argv(dir)));

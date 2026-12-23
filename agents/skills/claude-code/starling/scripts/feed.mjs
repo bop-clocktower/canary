@@ -46,7 +46,8 @@ export function composeFeed({
     tag_groups: config.tagGroups,
     not_applicable: config.notApplicable,
   };
-  return { doc, errors: validateDocument(doc, { layer: 'site' }).errors };
+  const { errors, warnings } = validateDocument(doc, { layer: 'site' });
+  return { doc, errors, warnings };
 }
 
 /**

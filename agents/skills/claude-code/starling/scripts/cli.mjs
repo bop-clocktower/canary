@@ -85,7 +85,7 @@ export function main(argv = []) {
     return 1;
   }
   for (const n of notes) console.error(`${PREFIX} ${plain(n, 4000)}`);
-  const { doc, errors } = composeFeed({ ...parts, now });
+  const { doc, errors, warnings } = composeFeed({ ...parts, now });
   if (errors.length) {
     for (const e of errors)
       console.error(
@@ -94,6 +94,10 @@ export function main(argv = []) {
     console.error(`${PREFIX} ${args.out} not written`);
     return 1;
   }
+  for (const w of warnings)
+    console.error(
+      `${PREFIX} feed warning: ${plain(`${w.path}: ${w.message}`, 4000)}`,
+    );
   const failed = writeJson(args.out, doc);
   if (failed) {
     console.error(`${PREFIX} ${failed}`);

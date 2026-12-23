@@ -142,6 +142,10 @@ says about its own tests wins, including `[]` ("covers no feature").
   `observed_at` (treated as absent, and named on stderr), or a check that
   skipped or measured nothing, each metric is a `not-assessed` assessment whose
   `reason` names the missing input.
+- **Feed warnings**: a feed that breaks one of the contract's cross-record
+  checks (for example the latest run came from a history row with no per-test
+  rows, so its `results` are `null`) is still written. Each is named on stderr
+  as `feed warning:` and the exit code does not change.
 - **Zero runs**: `ABSTAINED` on stdout; the feed is still written, and exits 3
   under `--strict`.
 - **Invalid input**: a RECORD file that is not a valid run or assessment record,

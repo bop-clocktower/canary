@@ -65,6 +65,7 @@ describe('valid corpus (planted positives)', () => {
             '"canary.tool-review/1" is a standalone contract: validate it with validateToolReview from tool-review.mjs, not validate.mjs (ADR 0045)',
         },
       ],
+      warnings: [],
     });
   });
 

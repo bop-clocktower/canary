@@ -9,14 +9,15 @@
 // Zero dependencies. Schema-driven: the three *.v1.schema.json files beside
 // this module ARE the contract, interpreted by schema-check.mjs. Anything they
 // cannot express is a named rule in rules.mjs. Errors are {path, message}; the
-// document root is `$`.
+// document root is `$`. Warnings have the same shape and never refuse.
 
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 
 import { auditedValidator } from './schema-problems.mjs';
 import { crossFieldErrors } from './rules.mjs';
-import { jsonErrorReason } from '../hardening/errors.mjs';
+import { siteWarnings } from './site-rules.mjs';
+import { jsonErrorReason, logLine } from '../hardening/output.mjs';
 
 export const LAYERS = ['run', 'assessment', 'site'];
 const SUPPORTED_MAJOR = 1;
@@ -48,6 +49,14 @@ function loadRegistry() {
 // Throws at import over any schema that would enforce less than it reads as
 // enforcing, so the CLI and the API both refuse to run at all.
 const checkSchema = auditedValidator(loadRegistry());
+
+/**
+ * An error or warning as one printable line. Its text can quote the document,
+ * so it is made inert: no line break, escape sequence or CI workflow command.
+ * Here, not in validate.mjs, which has no import to spare (perf coupling).
+ */
+export const problemLine = ({ path, message }) =>
+  logLine(`${path}: ${message}`, 4000);
 
 /** null for a JSON object; otherwise what the document is instead. */
 function notAnObject(doc) {
@@ -112,12 +121,13 @@ function countRecords(layer, doc) {
   return SITE_RECORD_KEYS.reduce((n, key) => n + len(key), 1);
 }
 
-function verdict(layer, errors, checked) {
+function verdict(layer, errors, checked, warnings = []) {
   return {
     valid: errors.length === 0,
     contract: layer ? `canary.${layer}/${SUPPORTED_MAJOR}` : null,
     checked,
     errors,
+    warnings,
   };
 }
 
@@ -125,7 +135,7 @@ function verdict(layer, errors, checked) {
  * Validate one parsed document.
  * @param {unknown} doc
  * @param {{layer?: string|null}} [opts] refuse a document of any other layer
- * @returns {{valid: boolean, contract: string|null, checked: number, errors: {path: string, message: string}[]}}
+ * @returns {{valid: boolean, contract: string|null, checked: number, errors: {path: string, message: string}[], warnings: {path: string, message: string}[]}}
  */
 export function validateDocument(doc, opts = {}) {
   const got = notAnObject(doc);
@@ -142,7 +152,10 @@ export function validateDocument(doc, opts = {}) {
     ...checkSchema(schemaId(claim.layer), doc),
     ...crossFieldErrors(claim.layer, doc),
   ];
-  return verdict(claim.layer, errors, countRecords(claim.layer, doc));
+  // Only on a feed with no errors: these rules trust the shape.
+  const warnings =
+    claim.layer === 'site' && !errors.length ? siteWarnings(doc) : [];
+  return verdict(claim.layer, errors, countRecords(claim.layer, doc), warnings);
 }
 
 /**
