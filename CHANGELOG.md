@@ -87,12 +87,15 @@ under the project's former name) are documented in the
   `)`, blanked the lines below it. A multi-line template could also get a module
   with runtime code treated as type-only. A long run of empty statements no
   longer makes that check quadratic.
-- **`heal-test` names a sleep or wait that spans lines (#1743).** It skipped the
-  call and printed "No auto-fixable patterns found". It now reports the file and
-  line.
-- **`vacuity-check` no longer reads a call that was given a file name as a script
-  handle (#1231).** `parse('x.sh', text)` made every other test in the file look
-  vacuous. It also follows a `describe.each(ROWS)` table passed by name.
+- **`heal-test` names every sleep or wait it leaves in place (#1743).** It
+  skipped a call that spans lines, or takes a nested call, and printed "No
+  auto-fixable patterns found". It now reports the file and line.
+- **`vacuity-check` no longer reads a file name handed to a parser as a script
+  handle (#1231).** `parse('x.sh', text)`, or a file name that is only compared,
+  made every other test in the file look vacuous. It also follows a
+  `describe.each(ROWS)` table passed by name. An `.each` parameter now counts
+  only inside its own callback, which can surface vacuous tests that were hidden
+  before.
 - **`canary critical-areas` says what it lost and why it stopped (#1575).** It
   names an existing map it could not read, whose declared symbols are dropped,
   and says what is wrong with `--root`: missing, a file, a bare repository, or
