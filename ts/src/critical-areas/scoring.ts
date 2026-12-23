@@ -108,8 +108,6 @@ function areaOf(file: FileSignals, max: Maxima, symbols: string[] | undefined) {
   return {
     path: file.path,
     risk_score: score,
-    // A second name for risk_score: canary-edge-case-discovery reads it (#1557).
-    rank_score: score,
     signals,
     recommended_test_types: signals.includes('many_dependents')
       ? ['unit', 'integration']

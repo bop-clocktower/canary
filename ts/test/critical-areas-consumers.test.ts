@@ -83,7 +83,6 @@ function commit(
 interface WrittenArea {
   path: string;
   risk_score: number;
-  rank_score: number;
 }
 
 it('the command names no agent that does not exist', () => {
@@ -215,7 +214,7 @@ describe('generated critical-areas output', () => {
     const rows = written();
     expect(rows.length).toBeGreaterThan(0);
     expect(readRankIndex(root)).toEqual(
-      new Map(rows.map((a) => [a.path, a.rank_score])),
+      new Map(rows.map((a) => [a.path, a.risk_score])),
     );
   });
 });
