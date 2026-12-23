@@ -370,7 +370,7 @@ describe('availability: a linter that hangs is not advisory, it is down', () => 
     // Measured on the first cut: 42 backslashes took 5.0s, 36 took 142ms, and
     // the growth is exponential — `\\.` and `[^`]` both match a backslash, so
     // the alternation is ambiguous and an absent closing backtick makes the
-    // engine explore every parse. Reachable because `blankMultilineStrings`
+    // engine explore every parse. Reachable because `blankMultilineInteriors`
     // blanks only lines BETWEEN the delimiters, so a multi-line template's
     // opening line always arrives here intact.
     const path = write(

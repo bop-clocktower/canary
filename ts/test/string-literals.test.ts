@@ -32,7 +32,7 @@ describe('blankStringContent', () => {
   });
 
   it('blanks a template literal that opens and closes on one line', () => {
-    // The exact #590 seam: blankMultilineStrings only toggles on an ODD
+    // The exact #590 seam: blankMultilineInteriors only toggles on an ODD
     // delimiter count, so this line was skipped entirely.
     const body = "test('a', () => {});";
     expect(blankStringContent(`const f = \`${body}\`;`)).toBe(
@@ -79,7 +79,7 @@ describe('blankStringContent', () => {
   it('does NOT blank to end of file on an unterminated quote', () => {
     // Blanking an unclosed run to EOF would silently disable every downstream
     // rule from that point on -- the abstention shape, inside the linter. An
-    // unclosed frame is discarded instead, matching blankMultilineStrings.
+    // unclosed frame is discarded instead, matching blankMultilineInteriors.
     // A bare backtick in CODE (not a comment) is the case that reaches the
     // discard path; the declaration below it must stay fully readable.
     const code = ['const x = 1; `', "it('y', () => { expect(1); });"].join(
@@ -89,6 +89,24 @@ describe('blankStringContent', () => {
     expectShapePreserved(code, out);
     expect(out).toContain('it(');
     expect(out).toContain('expect(1)');
+  });
+
+  it('ends an unterminated quote at the newline it cannot cross (#1313)', () => {
+    expect(blankStringContent("const a = 'oops;\nconst b = 'x';")).toBe(
+      "const a = 'oops;\nconst b = ' ';",
+    );
+  });
+
+  it('lets an escaped newline continue a quoted string', () => {
+    expect(blankStringContent("a = 'x\\\ny'; b = 'z';")).toBe(
+      "a = '  \n '; b = ' ';",
+    );
+  });
+
+  it('reads a CRLF line continuation as one escape', () => {
+    expect(blankStringContent("a = 'x\\\r\ny'; b = 'z';")).toBe(
+      "a = '   \n '; b = ' ';",
+    );
   });
 
   it('does not let a stray backtick in a comment open a literal at all', () => {

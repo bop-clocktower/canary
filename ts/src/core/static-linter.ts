@@ -9,9 +9,12 @@ import { readFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 
 import { commentEnd, literalEnd, scanStructure } from './js-literals.js';
-import { isJsxPath, maskJsxText } from './jsx-text.js';
+import { isJsxPath } from './jsx-text.js';
 import { localDecls } from './local-decls.js';
-import { blankStringContent } from './string-literals.js';
+import {
+  blankMultilineInteriors,
+  blankStringContent,
+} from './string-literals.js';
 
 export interface LintFinding {
   file: string;
@@ -120,7 +123,7 @@ export const ASSERT_JS =
  * `const p = 'C:` followed by 42 backslashes and no closing quote took **5.9
  * seconds**, at 36 backslashes 142ms, and the growth is exponential -- ~55 is
  * minutes. A linter that hangs on a Windows-path fixture is not advisory, it is
- * down, and the input reaches here routinely because `blankMultilineStrings`
+ * down, and the input reaches here routinely because `blankMultilineInteriors`
  * blanks only the lines BETWEEN delimiters, so a multi-line literal's opening
  * line always arrives intact.
  *
@@ -420,44 +423,6 @@ function scanMissingAwait(lines: string[], file: string): LintFinding[] {
       );
     }
   });
-  return out;
-}
-
-/** Multi-line string delimiters: JS template literal, Python triple quotes. */
-const MULTILINE_DELIMS = ['`', '"""', "'''"];
-
-/**
- * Blank the INTERIOR of multi-line strings, preserving line count and numbering.
- *
- * Every per-line rule (magic numbers, selectors, flakiness) sees one line at a
- * time, so a line inside a multi-line template literal or a Python
- * triple-quoted block reads as bare code. Canary's own diff fixtures are
- * template literals, so `100644` -- a git file mode sitting in test DATA -- was
- * reported as a magic number 30 times. Any consumer with a multi-line SQL,
- * JSON, HTML, or diff fixture has the same defect.
- *
- * Deliberately conservative about an UNBALANCED delimiter (a stray backtick in
- * a comment, say): blanking to end-of-file would silently disable these rules
- * from that point down -- the abstention shape, one layer inside the linter. An
- * unclosed run is therefore discarded rather than applied.
- */
-function blankMultilineStrings(lines: string[]): string[] {
-  const out = [...lines];
-  for (const delim of MULTILINE_DELIMS) {
-    let openAt: number | null = null;
-    for (let i = 0; i < out.length; i += 1) {
-      const hits = out[i]!.split(delim).length - 1;
-      // An even count opens and closes on the same line, which the single-line
-      // stripper already handles; only an odd count toggles the state.
-      if (hits === 0 || hits % 2 === 0) continue;
-      if (openAt === null) {
-        openAt = i;
-      } else {
-        for (let j = openAt + 1; j < i; j += 1) out[j] = '';
-        openAt = null;
-      }
-    }
-  }
   return out;
 }
 
@@ -1021,12 +986,10 @@ export class StaticLinter {
     // declaration inside a fixture does not just add a finding, it truncates a
     // real test's body and attributes its assertion past the end (#590).
     // Both blankers preserve line numbering, so findings agree on line numbers.
-    const jsx = isJsxPath(path);
-    const lines = blankMultilineStrings(
-      (jsx ? maskJsxText(code) : code).split('\n'),
-    );
     const fw = requireFramework(path, framework);
-    const scanned = blankStringContent(code, { python: fw === 'pytest', jsx });
+    const options = { python: fw === 'pytest', path };
+    const lines = blankMultilineInteriors(code, options).split('\n');
+    const scanned = blankStringContent(code, options);
     const findings: LintFinding[] = [
       ...scanFlakiness(lines, path),
       ...scanSelectors(
@@ -1049,12 +1012,10 @@ export class StaticLinter {
   /** Flakiness-only subset. */
   flakeCheck(path: string): LintFinding[] {
     const code = readFileSync(path, 'utf-8');
-    // Same JSX masking as lint(), so the two never disagree on a .tsx file.
-    const source = isJsxPath(path) ? maskJsxText(code) : code;
-    const findings = scanFlakiness(
-      blankMultilineStrings(source.split('\n')),
-      path,
-    );
+    // Same blanking as lint(), so the two never disagree on a file.
+    const python = frameworkForPath(path) === 'pytest';
+    const lines = blankMultilineInteriors(code, { python, path }).split('\n');
+    const findings = scanFlakiness(lines, path);
     findings.sort((a, b) => a.line - b.line);
     return findings;
   }
