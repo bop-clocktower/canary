@@ -47,14 +47,26 @@ function readings(command) {
     base.replace(/\\\n/g, ''),
     base.replace(/\\\n/g, ' '),
     base.replace(/\\\n/g, '').replace(/\\(?:[abefnrtv]|c.)/g, ' '),
+    base.replace(/\\\n/g, '').replace(/\\[abefnrtv]/g, ' '),
   ].map((text) => text.replace(/[\\'"]/g, ''));
 }
 
 // Brace expansion (`-{n,}`, `com{m,}it`, `-{m..n}`) can build any word, so
-// each reading is expanded, up to a budget. Past it the check fails closed
-// when the text, braces removed, still mentions git or commit.
-const BRACE = /\{([^{}]*(?:,|\.\.)[^{}]*)\}/;
-const MAX_EXPANSIONS = 64;
+// each reading is also checked expanded. Only a brace group with no space or
+// `;` inside expands, as in bash; a `{ ...; }` group command does not. Past
+// the budget, or for a command over MAX_COMMAND, the check fails closed.
+const BRACE_GROUP = /\{([^{}\s;]*)\}/g;
+const MAX_EXPANSIONS = 256;
+const MAX_COMMAND = 64 * 1024;
+
+/** The first expandable group: `{a,b}` or `{a..c}`. Linear: no backtracking. */
+function firstExpandable(text) {
+  BRACE_GROUP.lastIndex = 0;
+  for (let m; (m = BRACE_GROUP.exec(text));) {
+    if (m[1].includes(',') || m[1].includes('..')) return m;
+  }
+  return null;
+}
 
 function braceAlternatives(inner) {
   if (inner.includes(',')) return inner.split(',');
@@ -68,7 +80,7 @@ function braceAlternatives(inner) {
 }
 
 function expandBraces(text, out, budget) {
-  const m = BRACE.exec(text);
+  const m = firstExpandable(text);
   if (!m) {
     if (--budget.left < 0) throw new RangeError('too many expansions');
     out.push(text);
@@ -81,14 +93,9 @@ function expandBraces(text, out, budget) {
   return out;
 }
 
+/** A throw here reaches bypassOrUnreadable, which blocks. */
 function expansions(text) {
-  try {
-    return expandBraces(text, [], { left: MAX_EXPANSIONS });
-  } catch {
-    const plain = text.replace(/[{},]/g, '');
-    if (/git|commit/.test(plain)) throw new RangeError('unexpandable');
-    return [plain];
-  }
+  return expandBraces(text, [], { left: MAX_EXPANSIONS });
 }
 
 // A short-option cluster holding `n` (`-n`, `-anm`, `-n1`) or any prefix of
@@ -101,7 +108,12 @@ const BYPASS_TOKEN = /(?:^|[^\w-])(?:-[a-zA-Z]*n|--no-veri)/;
  * search. (A lazy `git.*?commit.*?flag` pattern was cubic on repeats.)
  */
 function containsHookBypass(command) {
-  return readings(command).some((r) => expansions(r).some(bypassIn));
+  if (command.length > MAX_COMMAND) throw new RangeError('command too long');
+  // The plain reading always counts: an expansion adds readings, never
+  // replaces one.
+  return readings(command).some(
+    (r) => bypassIn(r) || expansions(r).some(bypassIn),
+  );
 }
 
 function bypassIn(text) {

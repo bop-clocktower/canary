@@ -136,6 +136,10 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
     ['a brace-expanded commit word', 'git com{m,}it -n'],
     ['a brace-expanded git word', '{gi,x}t commit -n'],
     ['a brace range reaching n', 'git commit -{m..n}'],
+    // Sixth review: expansions must add readings, never replace them.
+    ['a group command with a comma', '{ echo a,b; git commit -n; }'],
+    ['a function body with a comma', 'f() { echo a,b; git commit -n; }; f'],
+    ['a command over 64 KiB', `git commit -m x ${'a'.repeat(70_000)}`],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -191,6 +195,10 @@ describe('block-no-verify allows what is not the bypass', () => {
       expect(exitFor(command)).toBe(2);
     });
   });
+
+  it('blocks brace expansion too large to check', () => {
+    expect(exitFor(`echo ${'{a,b}'.repeat(9)}`)).toBe(2);
+  });
 });
 
 // A timed-out hook does not block, so the check must stay linear: repeated
@@ -198,6 +206,12 @@ describe('block-no-verify allows what is not the bypass', () => {
 describe('block-no-verify stays fast on large input', () => {
   it('allows a large command that never mentions commit', () => {
     expect(exitFor(`echo ${'a'.repeat(17_000)}`)).toBe(0);
+  });
+
+  it('decides a long unclosed brace list quickly', () => {
+    const started = Date.now();
+    exitFor(`git commit {${'a,'.repeat(20_000)}`);
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 
   it('decides repeated git commit words quickly', () => {
