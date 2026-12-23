@@ -182,8 +182,19 @@ the authorship range `merge_group.base_sha..head_sha`. The scanner also
 withholds match details on every GitHub Actions run now, not only on
 `pull_request_target`, because every log of this public repo is public.
 
-One gap remains that no file can close. A `merge_group` run uses the workflow
-file from the queue commit, unlike `pull_request_target`, so a queued PR can
-edit `leak-gate.yml` itself. The remedy is a settings step: move
-`CANARY_PROPRIETARY_DENYLIST` into an environment whose deployment branches
-allow only trusted refs. `ts/test/leak-gate-workflow.test.ts` pins the rest.
+One gap remains that neither a file nor a setting can close. A `merge_group` run
+uses the workflow file from the queue commit, unlike `pull_request_target`, so a
+queued PR can edit `leak-gate.yml` itself and read the secret. Queuing a PR is
+privilege-equivalent to merging it: every workflow file in the queue commit runs
+as a base-repo event, with repository secrets, and can declare write
+permissions.
+
+An environment does not close it. Queue runs are on
+`refs/heads/gh-readonly-queue/main/*`, so an environment whose deployment
+branches allow only `main` withholds the denylist from the gate, which then
+abstains and fails every queue entry. An environment that allows the queue refs
+hands the secret to any queued workflow again. The control is review: CODEOWNERS
+owns `/.github/workflows/`, ruleset 30195401 requires the code owner's approval,
+and stale approvals should be dismissed on push. If a workflow-touching PR is
+ever queued without that review, rotate `CANARY_PROPRIETARY_DENYLIST`.
+`ts/test/leak-gate-workflow.test.ts` pins the rest.

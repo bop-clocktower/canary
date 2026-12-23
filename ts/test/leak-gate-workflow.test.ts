@@ -256,8 +256,8 @@ describe('leak gate never executes head code under secrets (ADR 0023)', () => {
  * the queue commit is fetched as data and read as blobs.
  *
  * What no file can fix: a merge_group run uses the workflow file FROM THE
- * QUEUE COMMIT, so a queued PR could edit this file itself. That needs the
- * secret behind an environment restricted to trusted refs (a settings step).
+ * QUEUE COMMIT, so a queued PR could edit this file itself. No settings step
+ * closes that either; review of workflow changes is the control.
  */
 describe('leak gate scans the merge_group commit as data (ADR 0023)', () => {
   const checkout = steps.find((s) => s.uses?.startsWith('actions/checkout'));
@@ -268,6 +268,15 @@ describe('leak gate scans the merge_group commit as data (ADR 0023)', () => {
 
   it('runs on merge_group', () => {
     expect(Object.keys(triggers)).toContain('merge_group');
+  });
+
+  // The queue commit becomes main's commit, so the post-merge push run has
+  // the same SHA. Keyed on the SHA alone, the push would queue behind the
+  // queue run, or a pending one would be replaced (#2090).
+  it('keys its concurrency group on the event too', () => {
+    const c = (wf as { concurrency?: { group?: string } }).concurrency;
+    expect(c?.group).toMatch(/github\.event_name\b[\s\S]*github\.sha/);
+    expect(c?.group).toMatch(/^leak-gate-\$\{\{ github\.event_name \}\}-/);
   });
 
   it('checks out main, not the queue commit, on merge_group', () => {
@@ -310,7 +319,13 @@ describe('leak gate scans the merge_group commit as data (ADR 0023)', () => {
       '\non:',
     )[0];
     expect(header).toMatch(/workflow file FROM THE\s+(#\s+)?QUEUE COMMIT/);
-    expect(header).toMatch(/environment/);
+    // No settings step closes it: queue runs are on
+    // refs/heads/gh-readonly-queue/main/*, so a main-only environment starves
+    // the gate and one that allows queue refs re-exposes the secret (#2090
+    // review). Review is the control, and rotation is the response.
+    expect(header).not.toMatch(/environment whose deployment branches/);
+    expect(header).toMatch(/CODEOWNERS/);
+    expect(header).toMatch(/rotat/i);
   });
 });
 

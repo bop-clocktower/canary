@@ -119,6 +119,36 @@ describe('leak gate tree mode reads the named commit, not the working tree', () 
     expect(status).toBe(1);
   });
 
+  // L4 (#2090 review): the removed-symbol half used to print the whole
+  // matched line even on a public log, so a line carrying a denylist term
+  // next to a removed symbol published the term. On a public log it names
+  // path:line and the (public) reason only.
+  it('names only path:line for a removed-symbol hit on a public log', () => {
+    const [root, sha] = committed({
+      'docs/guides/run.md': 'Run `python3 -m agent.cli` near secretline.\n',
+    });
+
+    const { status, out } = run(root, {
+      CANARY_LEAK_SCAN_TREE: sha,
+      GITHUB_EVENT_NAME: 'merge_group',
+    });
+
+    expect(out).toContain('docs/guides/run.md:1');
+    expect(out).not.toContain('secretline');
+    expect(out).not.toContain('python3 -m agent.cli');
+    expect(status).toBe(1);
+  });
+
+  it('prints the removed-symbol line in full on a local run', () => {
+    const [root, sha] = committed({
+      'docs/guides/run.md': 'Run `python3 -m agent.cli` near secretline.\n',
+    });
+
+    const { out } = run(root, { CANARY_LEAK_SCAN_TREE: sha });
+
+    expect(out).toContain('secretline');
+  });
+
   it('does not follow a symlink committed in the head tree', () => {
     const outside = mkdtempSync(join(tmpdir(), 'leak-outside-'));
     roots.push(outside);

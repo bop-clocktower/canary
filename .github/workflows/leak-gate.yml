@@ -46,10 +46,15 @@ name: Leak Gate
 # the authorship range is the queue's own `base_sha..head_sha`, since there is
 # no PR base ref and no `before` on this event.
 #
-# LIMIT no file can close: a merge_group run uses the workflow file FROM THE
-# QUEUE COMMIT, so a queued PR can edit this file itself, unlike under
-# pull_request_target. The remedy is a settings step: move the secret into an
-# environment whose deployment branches allow only trusted refs.
+# LIMIT that neither a file nor a setting closes: a merge_group run uses the
+# workflow file FROM THE QUEUE COMMIT, so a queued PR can edit this file
+# itself, unlike under pull_request_target. Queuing a PR is as privileged as
+# merging it. An environment does not help: queue runs are on
+# refs/heads/gh-readonly-queue/main/*, so an environment limited to main
+# starves this gate of the secret (every entry fails), and one that allows the
+# queue refs hands it to any queued workflow. The control is review: CODEOWNERS
+# owns /.github/workflows/, and a stale approval is dismissed on push. If a
+# workflow-touching PR is ever queued unreviewed, rotate the denylist secret.
 on:
   # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
   # report on the queue commit, or the entry waits out
@@ -79,8 +84,9 @@ permissions:
 # queues).
 concurrency:
   group: >-
-    leak-gate-${{ github.event_name == 'pull_request_target' && format('pr-{0}',
-    github.event.pull_request.number) || github.sha }}
+    leak-gate-${{ github.event_name }}-${{ github.event_name ==
+    'pull_request_target' && format('pr-{0}', github.event.pull_request.number)
+    || github.sha }}
   cancel-in-progress: false
 
 jobs:

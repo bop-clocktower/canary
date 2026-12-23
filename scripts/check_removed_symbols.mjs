@@ -395,10 +395,13 @@ function checkRemovedSymbols() {
       if (ALLOWED_CONTEXT_SUBSTRINGS.some((ctx) => low.includes(ctx))) continue;
       for (const [rx, reason] of patterns) {
         if (rx.test(line)) {
+          // On a public log (see PUBLIC_LOG) the line text stays out: it is
+          // head content and can carry a denylist term beside the removed
+          // symbol (#2090 review). path:line and the reason, which comes from
+          // the public pattern list, are enough to find it.
+          const shown = PUBLIC_LOG ? '' : `: ${inertLine(line)}`;
           violations.push(
-            indent(
-              `${inertPath(rel)}:${i + 1}: ${inertLine(line)}\n    → ${reason}`,
-            ),
+            indent(`${inertPath(rel)}:${i + 1}${shown}\n    → ${reason}`),
           );
         }
       }

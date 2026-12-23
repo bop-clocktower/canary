@@ -817,6 +817,9 @@ describe('workflow false-green invariants', () => {
           'cancel-in-progress'?: unknown;
         };
         expect(cfg.group).toMatch(/github\.sha\b/);
+        // A queue commit becomes main's commit, so the post-merge push run has
+        // the same SHA: without the event in the key, the two share a group.
+        expect(cfg.group).toMatch(/github\.event_name\b/);
         expect([
           undefined,
           false,
@@ -927,9 +930,7 @@ describe('workflow false-green invariants', () => {
       expect(step!.run).toMatch(/--diff\b/);
       expect(step!.run).not.toMatch(/--post-comment|--emit-analysis/);
       const env = (step as { env?: Record<string, string> }).env ?? {};
-      expect(env['QUEUE_BASE_SHA']).toMatch(
-        /github\.event\.merge_group\.base_sha/,
-      );
+      expect(env['QUEUE_BASE_SHA']).toBe('${{ steps.base.outputs.base_sha }}');
     });
 
     // Two producers of one context must never report on the same commit:
@@ -1004,6 +1005,34 @@ describe('workflow false-green invariants', () => {
             expect(c.with?.['persist-credentials']).toBe(false);
         },
       );
+
+      // L2 (#2090 review): one validation, reused. The pr-check step reads
+      // the base SHA the resolve step already checked for hex AND length,
+      // rather than re-reading the payload with a weaker check.
+      it('guardian-queue.yml diffs against the validated base, not the payload', () => {
+        const steps = jobsOf(wfByName('guardian-queue.yml')).flatMap(
+          ([, j]) => j.steps ?? [],
+        );
+        const resolve = steps.find((st) => st.id === 'base');
+        expect(resolve?.run).toMatch(/-ne 40/);
+        expect(resolve?.run).toMatch(/base_sha=.*>> "\$GITHUB_OUTPUT"/);
+        const check = steps.find((st) => st.name === 'Guardian pr-check');
+        const env = (check as { env?: Record<string, string> }).env ?? {};
+        expect(env['QUEUE_BASE_SHA']).toBe(
+          '${{ steps.base.outputs.base_sha }}',
+        );
+      });
+
+      // L5 (#2090 review): base coverage only from a push run of this repo,
+      // never an artifact a fork's run uploaded under the same name.
+      it('guardian-queue.yml accepts base coverage only from this repo', () => {
+        const resolve = jobsOf(wfByName('guardian-queue.yml'))
+          .flatMap(([, j]) => j.steps ?? [])
+          .find((st) => st.id === 'base');
+        expect(resolve?.run).toMatch(
+          /\.workflow_run\.head_repository_id == \.workflow_run\.repository_id/,
+        );
+      });
 
       it('guardian-queue.yml is read-only: contents and actions, nothing else', () => {
         const wf = wfByName('guardian-queue.yml') as { permissions?: unknown };

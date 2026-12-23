@@ -3,8 +3,9 @@
  * CWE-150).
  *
  * `leak-gate.yml` runs `scripts/check_removed_symbols.mjs` under
- * `pull_request_target`, and the removed-symbol half is not withheld on fork
- * runs: a hit prints the fork's file path and the matched doc line. The old
+ * `pull_request_target`, and a removed-symbol hit prints the fork's file path.
+ * Locally it also prints the matched doc line; on a public Actions log only
+ * path:line since #2090, but the path still reaches the log. The old
  * `inert` guard handled CR, LF and `::` only, so ESC/OSC 8, C1, bidi and
  * zero-width characters in either reached the log raw.
  *

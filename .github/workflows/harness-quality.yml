@@ -24,9 +24,12 @@ env:
 # any other event falls back to its own SHA and never cancels, so a push to
 # `main` is never cancelled and never waits on another commit. Pinned by
 # ts/test/workflow-run-cost.test.ts.
+# #2090: the event is in the key because a merge-queue commit becomes main's
+# commit, so its queue run and its post-merge push run share a SHA.
 concurrency:
   group:
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

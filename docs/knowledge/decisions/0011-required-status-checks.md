@@ -293,10 +293,25 @@ get one, so nothing jumps the queue.
 2. Actions event policy 25882 (ADR 0023 addendum) allows `pull_request_target`
    and `push` for `leak-gate.yml`. It must allow `merge_group` too, or the leak
    gate's queue runs end in `startup_failure` and every entry times out.
-3. Recommended: move `CANARY_PROPRIETARY_DENYLIST` into an environment whose
-   deployment branches allow only trusted refs. A `merge_group` run uses the
-   workflow file from the queue commit, so a queued PR can edit `leak-gate.yml`
-   itself and read the secret. No file here can close that.
+3. Owner-applied mitigations for the privilege below (none is a substitute for
+   review): the `VERCEL_*` secrets in the `Production` environment with a
+   main-only deployment-branch policy; a `release` environment restricted to
+   `v*` tags, which `release.yml`'s `publish` job now names, with the npm
+   trusted publisher tied to that environment; and
+   `dismiss_stale_reviews_on_push: true` on ruleset 30195401.
+
+**Queuing a PR is privilege-equivalent to merging it.** A `merge_group` run
+executes every workflow file in the queue commit as a base-repo event. Those
+files come from the PR, so they can read any repository secret and declare write
+permissions, whatever the files on `main` say. The repository's workflows are
+written so that no job reachable on `merge_group` holds a write scope or a
+secret other than the leak gate's, and `ts/test/workflow-false-green.test.ts`
+pins that, but a queued PR can rewrite those files. So the control is review
+before queuing: CODEOWNERS owns `/.github/workflows/`, ruleset 30195401 requires
+the code owner's approval, and stale approvals are dismissed on push. No
+environment or branch setting closes the gap for the leak gate's
+`CANARY_PROPRIETARY_DENYLIST` (see ADR 0023's addendum). If a workflow-touching
+PR is ever queued unreviewed, rotate that secret.
 
 **Open question.** Ruleset 30195401 (`codeowners`) requires one code-owner
 approval, with an admin bypass in `pull_request` mode. The maintainer cannot
@@ -306,14 +321,15 @@ the queue treats the PR as unapproved. Test it on the first PR after the rule is
 applied. If it blocks, the options are a second approver, or a different shape
 for `codeowners`. Adding a bypass to `main` is not an option.
 
-**Known limits.** On a queue commit, `merge_group.base_sha...HEAD` covers every
-entry ahead of this one, so `guardian` may name files from an earlier entry. The
-base-coverage artifact exists only for a `main` commit, so a queue entry built
-on another entry falls back to the loud head-only notice. A `merge_group` run is
-a base-repo event that runs the workflow files of the queue commit. Only a user
-with write access can queue a PR, but the PR can come from a fork, so its code
-is treated as untrusted: no write token, and the one secret only behind the leak
-gate's data-only scan (see setting 3 for what that cannot cover).
+**Known limits.** `merge_group.base_sha` is the parent of the entry's commit:
+`main`, or the commit of the entry ahead of it. So `guardian`'s
+`base_sha...HEAD` diff is this entry's own change, judged on top of everything
+ahead of it. The base-coverage artifact exists only for a `main` commit, so an
+entry built on another entry falls back to the loud head-only notice. A queued
+PR can come from a fork, so its code is treated as untrusted: no write token in
+any job the repository's workflows run on `merge_group`, and the one secret only
+behind the leak gate's data-only scan. That holds only for workflow files a
+reviewer has read (see the privilege note above).
 
 ```bash
 # verify, after applying the rule

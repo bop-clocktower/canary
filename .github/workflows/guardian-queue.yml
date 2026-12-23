@@ -14,9 +14,11 @@ name: PR Guardian (merge queue)
 # from GITHUB_BASE_REF, which is empty on merge_group, and with no base it
 # would diff the clean worktree, scope zero paths, abstain and leave the
 # required check green over nothing. So this run passes an explicit `--diff`
-# from the queue's base to the queue commit. That diff covers every entry
-# ahead of this one too, since the queue commit contains them. Findings print
-# to the log; the hard gate still decides the exit code.
+# from the queue's base to the queue commit. `merge_group.base_sha` is the
+# parent of this entry's commit: `main`, or the commit of the entry ahead of
+# it. So the diff is this entry's own change, judged on top of everything
+# ahead of it. Findings print to the log; the hard gate still decides the
+# exit code.
 #
 # No `paths:` filter (#542): a required check behind one never reports.
 on:
@@ -31,7 +33,7 @@ permissions:
 # One group per queue commit, never cancelled: a cancelled queue run fails the
 # entry.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -66,9 +68,16 @@ jobs:
             exit 1
           fi
       # Base coverage for the coverage-delta tier (#881, #930), looked up by
-      # the queue's base SHA and accepted only from a `main` push run at that
-      # SHA. A queue entry built on another entry has no such artifact, and
-      # gets the loud head-only notice: an abstention, not a pass.
+      # the queue's base SHA and accepted only from a `main` run of THIS repo
+      # at that SHA: a fork's run can upload an artifact under the same name,
+      # and its head repository is not this one. (The artifacts API exposes no
+      # event field, so the branch and repository ids are the filter.) A queue
+      # entry built on another entry has no such artifact, and gets the loud
+      # head-only notice: an abstention, not a pass.
+      #
+      # This step also validates the base SHA once and hands it on as
+      # `base_sha`, so the pr-check step reads a value already checked for
+      # shape and length rather than the raw payload.
       - name: Resolve base coverage for the queue base
         id: base
         env:
@@ -85,6 +94,7 @@ jobs:
             echo "::error title=No queue base::merge_group.base_sha is not a full 40-hex SHA."
             exit 1
           fi
+          echo "base_sha=$QUEUE_BASE_SHA" >> "$GITHUB_OUTPUT"
           BASE="${BASE_REF#refs/heads/}"
           head_only() {
             echo "::notice title=Coverage delta head-only::no base lcov for queue base ${QUEUE_BASE_SHA}: $1"
@@ -94,7 +104,7 @@ jobs:
             head_only "artifact lookup failed"
           fi
           id=$(printf '%s' "$listing" | jq -r --arg sha "$QUEUE_BASE_SHA" --arg br "$BASE" \
-            '[.artifacts[] | select(.expired == false and .workflow_run.head_sha == $sha and .workflow_run.head_branch == $br)][0].id // empty')
+            '[.artifacts[] | select(.expired == false and .workflow_run.head_sha == $sha and .workflow_run.head_branch == $br and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
           if [ -z "$id" ]; then
             head_only "no unexpired artifact from a $BASE run at that SHA"
           fi
@@ -112,11 +122,13 @@ jobs:
       - name: Guardian pr-check
         env:
           BASE_COVERAGE: ${{ steps.base.outputs.path }}
-          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          # Validated (hex, 40 characters) by the step above.
+          QUEUE_BASE_SHA: ${{ steps.base.outputs.base_sha }}
         run: |
-          case "$QUEUE_BASE_SHA" in
-            *[!0-9a-f]* | '') echo "::error title=No queue base::merge_group.base_sha is missing or not hex; refusing to judge an empty diff."; exit 1 ;;
-          esac
+          if [ -z "$QUEUE_BASE_SHA" ]; then
+            echo "::error title=No queue base::the base-coverage step produced no validated base SHA; refusing to judge an empty diff."
+            exit 1
+          fi
           git diff "${QUEUE_BASE_SHA}...HEAD" > "$RUNNER_TEMP/queue.diff"
           base_args=()
           if [ -n "$BASE_COVERAGE" ]; then
