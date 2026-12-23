@@ -774,7 +774,9 @@ under the project's former name) are documented in the
   the cwd inside a nested repo, that repo's `.prettierrc.js` and
   `node_modules/.bin/prettier` ran. It now works from `$CLAUDE_PROJECT_DIR`, and
   it skips files inside a nested git repo, because Prettier would load that
-  repo's config for them.
+  repo's config for them. It also hands Prettier the resolved real path it
+  checked, so a directory symlink from a nested or outside repo into the project
+  cannot walk Prettier through the foreign tree.
 - **`canary skills verify` no longer executes the inspected tree's CLI
   (CWE-427/829).** `--root` defaults to cwd, and the examples half spawned
   `<root>/ts/bin/canary.js` with `--allow-executable-skills` on examples taken
@@ -784,7 +786,34 @@ under the project's former name) are documented in the
   names a bundled skill, and examples run from an empty scratch directory. Any
   other skill would have been found in the inspected tree's `.canary/skills/`
   and run with `--allow-executable-skills`. Those examples are now reported as
-  unverifiable, with the reason.
+  unverifiable, with the reason. Only help-shaped examples run at all:
+  `canary skills list`, `canary <subcommand words> --help` with the help flag
+  last, and `canary skills run <bundled skill> -- --help`. A help flag anywhere
+  in a command used to qualify it, so a document could hide extra options such
+  as `--canary-bin` in front of it.
+- **The MCP `analyze_file` tool no longer stalls on a hostile file
+  (CWE-1333/400).** Its function-name patterns took quadratic time on a file of
+  blank lines (40,000 newlines blocked the stdio server for every client for
+  about 1.5 s), and it read the whole file. The patterns are linear now, and it
+  reads at most 1 MiB.
+- **canary-blackhawk's naive-datetime rule no longer stalls on a long line
+  (CWE-1333).** The `BH004` pattern re-walked a long dotted name from every
+  offset, so one long line in a pull request could hold the strict CI step for
+  seconds to minutes.
+- **canary-savant keeps its JUnit reports private (CWE-377/379).** Reports went
+  to a fixed name in the shared temp directory, so on Linux another local user
+  could plant one savant would read as this run's results, concurrent runs
+  overwrote each other, and a run that wrote no report read the previous one.
+  Each run now uses its own private temp directory, and any old report is
+  removed before pytest runs.
+- **The block-no-verify hook catches every spelling of the bypass flag
+  (CWE-693/184).** It matched patterns over the command with quoted text
+  deleted, so a quoted flag, a combined short-flag cluster such as `-anm`, an
+  abbreviated long flag, and a commit on the same line as a heredoc opener all
+  got through. It now splits the command into shell words the way bash does and
+  reads `git commit`'s options the way git does. As a side effect, `-n` in a
+  separate command such as `git log -n 3` or `head -n 5` no longer blocks a
+  commit.
 
 ## [10.2.0] - 2026-12-21
 
