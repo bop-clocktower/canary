@@ -177,6 +177,7 @@ describe('stripComments: a `/*` where a regex may be is not a comment (#1553)', 
   it.each([
     ['classes that never close', 'a/[b ', 4000],
     ['slashes around quotes', "a/'b'", 20_000],
+    ['regexes that never close', '/[', 1000],
   ])(
     'stays linear on %s',
     (_name, unit, n) => {

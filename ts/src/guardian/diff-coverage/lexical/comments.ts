@@ -7,52 +7,47 @@
 import { splitLines } from '../types.js';
 
 /** Comment state carried across lines. */
-interface CommentScan {
+interface CommentScan extends Literals {
   inBlock: boolean;
   /** The code before the current position, for {@link startsRegex}. */
   before: string;
-  /** The last character of the lines above, literals included. */
-  tail: string;
   /** True once a regex has been guessed on the current line. */
   guessed: boolean;
   /** The rest of the line stays code, comment text included. */
   kept: boolean;
   /** No `/` before this index of the line opens a comment or a regex. */
   slashFrom: number;
-  /** The line's last backtick, found once: a search per `/` is quadratic. */
-  lastTick: number;
-  /** Literals open at the current position. */
-  open: Open;
-  /** A backtick may have been misread: template text and code may be swapped. */
-  unsure: boolean;
 }
 
 /**
  * Drop `//` and `/* *\/` comments so keywords inside prose never count.
  *
- * A template still open at the end means a backtick was misread at an unknown
- * place, so the whole source is read again as unsure (#1565).
+ * There are two readings, and neither is safe alone. The `whole` one carries
+ * templates across lines and allows for a regex after `)` (#1565, #1553), but
+ * one backtick that opens nothing (JSX text) swaps template text and code for
+ * the rest of the file, and a glob in a template then opens a comment. The
+ * other starts every line afresh, so it recovers on the next line but misreads
+ * a real multi-line template. A caller for which a dropped line is a hidden
+ * one has to take both, see `attributeLines`.
  */
-export function stripComments(source: string, unsure = false): string {
+export function stripComments(source: string, whole = true): string {
   const scan: CommentScan = {
     inBlock: false,
     before: '',
-    tail: ';',
     guessed: false,
     kept: false,
     slashFrom: 0,
-    lastTick: -1,
     open: [],
-    unsure,
+    whole,
   };
-  const code = splitLines(source).map((line) => {
-    const out = stripLine(line, scan);
-    if (endLine(out, scan.open) && scan.lastTick >= 0) scan.unsure = true;
-    scan.tail = out.trimEnd().at(-1) ?? scan.tail;
-    return out;
-  });
-  if (scan.open.length > 0 && !unsure) return stripComments(source, true);
-  return code.join('\n');
+  return splitLines(source)
+    .map((line) => {
+      const out = stripLine(line, scan);
+      endLine(out, scan);
+      if (!whole) scan.open = [];
+      return out;
+    })
+    .join('\n');
 }
 
 /**
@@ -63,10 +58,9 @@ export function stripComments(source: string, unsure = false): string {
  * misread as a regex can close on the first `/` of a real `//`, and the
  * comment's own slashes then pair off to expose a `/*` (`'x' / b; // a/b/*.ts`),
  * which blanked every line to the next `*\/`. Gating the block, not the guess,
- * keeps a real `/re/// note` stripped. The cost is noise: a real multi-line
- * comment after a real regex leaves its later lines as code, never hidden.
- *
- * An unsure scan gates every `/*` the same way, for the same reason (#1565).
+ * keeps a real `/re/// note` stripped. The cost: a real multi-line comment after
+ * a real regex leaves its later lines as code. That is mostly noise, but inside
+ * a statement the kept text can split it and leave its tail unattributed.
  */
 function stripLine(line: string, scan: CommentScan): string {
   let out = '';
@@ -74,7 +68,6 @@ function stripLine(line: string, scan: CommentScan): string {
   scan.guessed = false;
   scan.kept = false;
   scan.slashFrom = 0;
-  scan.lastTick = line.lastIndexOf('`');
   while (i < line.length) {
     if (scan.inBlock) {
       const end = line.indexOf('*/', i);
@@ -86,21 +79,13 @@ function stripLine(line: string, scan: CommentScan): string {
     const start = commentStart(line, i, scan);
     out += line.slice(i, start);
     const block = line[start + 1] === '*';
-    if (scan.kept || (block && staysCode(line, start, scan))) {
-      // The backticks in a comment kept as code are read as code from here on.
-      scan.unsure ||= block;
-      return out + line.slice(start);
-    }
+    const gated = block && scan.guessed && !line.includes('*/', start + 2);
+    if (scan.kept || gated) return out + line.slice(start);
     if (!block) return out;
     scan.inBlock = true;
     i = start + 2;
   }
   return out;
-}
-
-/** True if the `/*` at `start` is not to be trusted to open a block. */
-function staysCode(line: string, start: number, scan: CommentScan): boolean {
-  return (scan.guessed || scan.unsure) && !line.includes('*/', start + 2);
 }
 
 /**
@@ -125,7 +110,7 @@ function staysCode(line: string, start: number, scan: CommentScan): boolean {
  */
 function commentStart(line: string, from: number, scan: CommentScan): number {
   for (let i = from; i < line.length; i++) {
-    const literal = stepLiteral(line, i, scan.open);
+    const literal = stepLiteral(line, i, scan);
     if (literal !== null) {
       i = literal;
     } else if (i < scan.slashFrom) {
@@ -134,29 +119,23 @@ function commentStart(line: string, from: number, scan: CommentScan): number {
       return i;
     } else if (startsRegex(line[i]!, scan.before)) {
       i = guessRegex(line, i, scan);
+      if (scan.kept && !scan.whole) return line.length;
     } else {
-      if (line[i] === '/') doubtDivision(line, i, scan);
+      if (line[i] === '/' && scan.whole) i = doubtDivision(line, i, scan);
       scan.before = afterCode(scan.before, line[i]!);
     }
   }
   return line.length;
 }
 
-/** A character a division cannot follow, so the regex guess is sound. */
-const NO_DIVISION: ReadonlySet<string> = new Set('=(,:[!&|?{;');
-
 /** Take the `/` at `i` for a regex: the index of the last character it covers. */
 function guessRegex(line: string, i: number, scan: CommentScan): number {
   const end = skipRegex(line, i);
   const closed = end < line.length;
   scan.guessed = true;
-  if (closed && !hasQuote(line, i, end)) return end;
-  scan.kept = true;
-  // `scan.before` skips literals, so the character is read off the line.
-  const prev = line.slice(0, i).trimEnd().at(-1) ?? scan.tail;
-  if (closed && NO_DIVISION.has(prev)) return end;
-  scan.slashFrom = line.length;
-  scan.unsure ||= scan.lastTick > i;
+  scan.kept = !closed || hasQuote(line, i, end);
+  // Not tried again at the next `/`, which would make the scan quadratic.
+  if (!closed) scan.slashFrom = end;
   return closed ? end : i;
 }
 
@@ -166,13 +145,13 @@ function guessRegex(line: string, i: number, scan: CommentScan): number {
  * its end: `if (x) /a\/*b/.test(y);` blanked every line to the next `*\/`
  * (#1553). A real comment is not inside that span, its own `/` ends it.
  */
-function doubtDivision(line: string, i: number, scan: CommentScan): void {
-  if (!/[)a-z]$/.test(scan.before)) return; // `2 /`, `] /`: only division
+function doubtDivision(line: string, i: number, scan: CommentScan): number {
+  if (!/[)a-z]$/.test(scan.before)) return i; // `2 /`, `] /`: only division
   const end = skipRegex(line, i);
   scan.slashFrom = end;
-  if (end < line.length && hasQuote(line, i, end)) {
-    scan.unsure ||= scan.lastTick > i;
-  }
+  if (end === line.length || opensComment(line, end)) return i;
+  // Stepped over one by one, a quote in the span would open a string.
+  return hasQuote(line, i, end) ? end : i;
 }
 
 const QUOTES: ReadonlySet<string> = new Set(["'", '"', '`']);
@@ -199,7 +178,7 @@ const REGEX_BEFORE = /(?:^|[=([,:?!&|{};+\-*%<>~^]|\breturn|\btypeof)$/;
  * closes on the line (#1583).
  *
  * A regex read as division (after `)`, or a keyword the rule lacks) keeps its
- * text too, see {@link doubtDivision}. The type-only detector fails closed on
+ * text too in the whole reading, see {@link doubtDivision}. The type-only detector fails closed on
  * both, see `stepCode` in `type-only.ts`.
  */
 export function startsRegex(ch: string, before: string): boolean {
@@ -232,8 +211,13 @@ export function afterCode(before: string, ch: string): string {
   return ch.trim() === '' ? before : (before + ch).slice(-8);
 }
 
-/** Open literals, innermost last: a quote, or a `${` hole's brace depth. */
-export type Open = (string | number)[];
+/** The literals open at the current position. */
+export interface Literals {
+  /** Innermost last: a quote, or a `${` hole's brace depth. */
+  open: (string | number)[];
+  /** Read `${}` holes as code and continue strings; else templates are flat. */
+  whole: boolean;
+}
 
 /**
  * Consume `line[i]` if it belongs to a literal: the last index consumed, or
@@ -242,14 +226,14 @@ export type Open = (string | number)[];
 export function stepLiteral(
   line: string,
   i: number,
-  open: Open,
+  { open, whole }: Literals,
 ): number | null {
   const ch = line[i]!;
   const top = open.at(-1);
   if (typeof top === 'string') {
     if (ch === '\\') return i + 1;
     if (ch === top) open.pop();
-    else if (top === '`' && line.startsWith('${', i)) {
+    else if (whole && top === '`' && line.startsWith('${', i)) {
       open.push(0);
       return i + 1;
     }
@@ -263,21 +247,15 @@ export function stepLiteral(
 }
 
 /** Count a hole's braces; true at the `}` that closes it. */
-function stepHole(ch: string, depth: number, open: Open): boolean {
+function stepHole(ch: string, depth: number, open: Literals['open']): boolean {
   if (ch === '}' && depth === 0) return open.pop() !== undefined;
   if (ch === '{') open[open.length - 1] = depth + 1;
   if (ch === '}') open[open.length - 1] = depth - 1;
   return false;
 }
 
-/**
- * End `line`: only a template, or a quote after a final `\`, stays open. True
- * if a quote was dropped, so it was never a string (an apostrophe in JSX text).
- */
-export function endLine(line: string, open: Open): boolean {
-  const top = open.at(-1);
-  if (typeof top !== 'string' || top === '`') return false;
-  if (/(?:^|[^\\])(?:\\\\)*\\$/.test(line)) return false;
-  open.pop();
-  return true;
+/** End `line`: only a template, or a string after a final `\`, stays open. */
+export function endLine(line: string, { open, whole }: Literals): void {
+  if (typeof open.at(-1) !== 'string' || open.at(-1) === '`') return;
+  if (!whole || !/(?:^|[^\\])(?:\\\\)*\\$/.test(line)) open.pop();
 }

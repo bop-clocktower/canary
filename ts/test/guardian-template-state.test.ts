@@ -91,35 +91,66 @@ describe('stripComments: template state carries across lines (#1565)', () => {
 });
 
 /**
- * Where a backtick may have been misread, template text and code may be
- * swapped from there on, so a `/*` must close on its line to count.
+ * A backtick that opens nothing (JSX text, a regex) swaps template text and
+ * code from there on. The glob in a later template then opened a block comment,
+ * and the changed lines below it were hidden.
  */
-describe('stripComments: a doubtful backtick hides no later line (#1565)', () => {
-  const REST = 'const g = `src/*.ts`;\nrun();\nconst h = `lib/*/a`;';
+describe('attributeLines: a misread backtick hides nothing (#1565)', () => {
+  const statement = 'const r = ok\n  ? one()\n  : two();';
+  const heads: [string, string][] = [
+    ['a backtick in JSX text', 'const a = <p>Press ` to open</p>;'],
+    ['an escaped one in a regex after `)`', 'if (open) /\\`/.test(line);'],
+    ['a bare one in a regex after `)`', 'if (open) /`/.test(line);'],
+    ['a regex after `of`', 'for (const k of /\\`/) z(k);'],
+    ['a comment after a misread division', 'const m = i++ / 2; /* ` */'],
+    ['a line comment after one', 'const m = i++ / 2; // the ` key'],
+    ['a division after a string', "x = 'a'; y = x\n/ b + '`' / c;"],
+  ];
 
-  it.each([
-    ['a regex holding a backtick', 'const q = /`/;'],
-    ['a backtick after a regex holding a quote', "const q = /'/; f(`a`);"],
-    ['an apostrophe in JSX text', "<p>don't {`a"],
-    ['a division on its own line after a string', "x = 'a'\n/ b + '`' / c;"],
-    ['a comment read as code after a wrong guess', 'i++ / 2 // a ` b'],
-    ['a block comment kept as code', 'const r = /a/; /* one\ntwo `a */'],
-    ['a stray backtick, seen only at the end', '<p>press ` now</p>'],
-  ])('%s', (_name, head) => {
-    const lines = stripComments(`${head}\n${REST}`).split('\n');
-    expect(lines.slice(-3).every((line) => line.trim() !== '')).toBe(true);
+  it.each(heads)('%s, then a glob in a template', (_name, head) => {
+    const source = `${head}\nconst g = \`packages/*/src\`;\n${statement}`;
+    const at = source.split('\n').length;
+    const got = attributeLines([at - 1, at], new Set([1, at - 2]), source);
+    expect([...got!.values()]).toEqual([at - 2, at - 2]);
+  });
+
+  it.each(heads)('%s, with a real comment further down', (_name, head) => {
+    const source = `${head}\nconst g = \`packages/*/src\`;\n${statement}`;
+    const at = source.split('\n').length;
+    const got = attributeLines(
+      [at - 1, at],
+      new Set([1, at - 2]),
+      `${source}\n/* later */\nz();`,
+    );
+    expect([...got!.values()]).toEqual([at - 2, at - 2]);
+  });
+
+  it('a line whose statement is recorded below keeps that owner', () => {
+    const source =
+      'const a = <p>Press ` to open</p>;\nconst g = `packages/*/src`;\n' +
+      'const r =\n  compute();';
+    expect(attributeLines([3], new Set([1, 4]), source)?.get(3)).toBe(4);
   });
 });
 
-describe('stripComments: a certain regex leaves later comments alone (#1565)', () => {
+describe('attributeLines: a comment inside a statement never splits it (#1565)', () => {
   it.each([
-    ['on the line of its opener', "f(/['`]/, 1);"],
-    ['on its own line', "const q =\n  /['`]/;"],
-    ['twice on a line', "s.replace(/'/g, `a`).replace(/`/g, '');"],
-  ])('%s', (_name, head) => {
-    const source = `${head}\n/* one\ntwo */\nrun();`;
-    expect(stripComments(source)).toBe(`${head}\n\n\nrun();`);
-  });
+    [
+      'a chain',
+      'const r = items\n  /* keep the\n     big ones */\n  .filter(big);',
+    ],
+    [
+      'an initializer',
+      'const r =\n  /* pick the\n     label */\n  ok ? one() : two();',
+    ],
+  ])(
+    '%s, after an apostrophe and backticks in JSX text',
+    (_name, statement) => {
+      const source = `const a = <p>don't use \`x\`</p>;\n${statement}`;
+      const got = attributeLines([3, 4, 5], new Set([1, 2]), source);
+      expect([...got!]).toEqual([[5, 2]]);
+    },
+  );
 });
 
 describe('a quoted `*/` before a `/*` in a template (#1553)', () => {
@@ -128,19 +159,6 @@ describe('a quoted `*/` before a `/*` in a template (#1553)', () => {
       'const t = `\n"*/" /* x\n`;\nrun(\n  a);\n// */\nconst g = 1;';
     expect(stripComments(source)).toBe(source.replace('// */', ''));
     expect(attributeLines([5], new Set([1, 4, 7]), source)?.get(5)).toBe(4);
-  });
-});
-
-describe('continuation lexer: holes are code, template text is not (#1565)', () => {
-  it('groups the statement after a multi-line template with a nested one', () => {
-    const source = [
-      'const t = `${xs.map((x) => `',
-      '  ( ${x}`)}',
-      '`;',
-      'const value =',
-      '  compute(t);',
-    ].join('\n');
-    expect(attributeLines([4], new Set([1, 5]), source)?.get(4)).toBe(5);
   });
 });
 

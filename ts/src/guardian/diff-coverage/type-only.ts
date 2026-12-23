@@ -6,7 +6,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { stepLiteral, stripComments, type Open } from './lexical/comments.js';
+import {
+  stepLiteral,
+  stripComments,
+  type Literals,
+} from './lexical/comments.js';
 import { splitLines } from './types.js';
 
 /**
@@ -124,17 +128,17 @@ interface Scan {
  * code for the rest of the file.
  */
 function scanLine(line: string, scan: Scan): boolean {
-  const open: Open = [];
+  const literals: Literals = { open: [], whole: true };
   scan.starts = scan.depth === 0;
   for (let i = 0; i < line.length; i++) {
     if (scan.starts && !/[\s;,]/.test(line[i]!)) {
       if (!startStatement(line.slice(i), scan)) return false;
     }
-    const literal = stepLiteral(line, i, open);
+    const literal = stepLiteral(line, i, literals);
     if (literal !== null) i = literal;
     else if (!stepCode(line[i]!, scan)) return false;
   }
-  return open.length === 0;
+  return literals.open.length === 0;
 }
 
 /**
