@@ -667,8 +667,9 @@ describe('#1238 actionlint runs in CI', () => {
 });
 
 describe('#1238 the *_BASE_FLAG expansions stay unquoted', () => {
-  // Each flag holds zero or four arguments. Quoting it would fuse four
-  // arguments into one on a PR, and pass an empty "" argument on push.
+  // Each flag holds zero arguments, or four (six for PERF_BASE_FLAG, which
+  // adds --renames). Quoting it would fuse them into one argument on a PR,
+  // and pass an empty "" argument on push.
   const steps = Object.values(workflow('harness-quality.yml').jobs ?? {})
     .flatMap((j) => j.steps ?? [])
     .filter((s) => s.run);
@@ -747,6 +748,9 @@ describe('#1427 a workflow that force-pushes declares a concurrency group', () =
     const { group, 'cancel-in-progress': cancel } = c as Concurrency;
     expect(group).toMatch(/github\.event\.pull_request\.number/);
     expect(group).toMatch(/\|\|\s*github\.sha\b/);
+    // A merge_group run and the post-merge push of the same SHA must not
+    // share a group (#2090).
+    expect(group).toMatch(/github\.event_name\b/);
     expect(cancel).toBe("${{ github.event_name == 'pull_request' }}");
   });
 

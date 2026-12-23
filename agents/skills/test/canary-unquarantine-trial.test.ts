@@ -20,24 +20,24 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { main } from '../claude-code/canary-unquarantine/scripts/cli.mjs';
+import { main } from '../claude-code/unquarantine/scripts/cli.mjs';
 import {
   applyEdits,
   embedManifest,
   planLift,
   readManifest,
-} from '../claude-code/canary-unquarantine/scripts/lift.mjs';
-import { selectRows } from '../claude-code/canary-unquarantine/scripts/trial.mjs';
+} from '../claude-code/unquarantine/scripts/lift.mjs';
+import { selectRows } from '../claude-code/unquarantine/scripts/trial.mjs';
 import {
   downloadResults,
   judge,
   junitCases,
   playwrightCases,
   readCases,
-} from '../claude-code/canary-unquarantine/scripts/results.mjs';
-import { commentFailures } from '../claude-code/canary-unquarantine/scripts/notify.mjs';
-import { spawnRunner } from '../claude-code/canary-unquarantine/scripts/exec.mjs';
-import { renderVerdict } from '../claude-code/canary-unquarantine/scripts/report.mjs';
+} from '../claude-code/unquarantine/scripts/results.mjs';
+import { commentFailures } from '../claude-code/unquarantine/scripts/notify.mjs';
+import { spawnRunner } from '../claude-code/unquarantine/scripts/exec.mjs';
+import { renderVerdict } from '../claude-code/unquarantine/scripts/report.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, 'fixtures', 'unquarantine');

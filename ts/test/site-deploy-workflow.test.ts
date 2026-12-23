@@ -154,8 +154,8 @@ describe('site-deploy.yml triggers and secrets', () => {
       'if-no-files-found': 'error',
     });
     const site = bodyOf(build, 'Build the site');
-    expect(site).toMatch(/canary-starling\S* --strict/);
-    expect(site).toMatch(/canary-barda\S* --strict/);
+    expect(site).toMatch(/\/starling\/\S* --strict/);
+    expect(site).toMatch(/\/barda\/\S* --strict/);
   });
 
   it('gives each attempt its own history entry, since entries never change', () => {

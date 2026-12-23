@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { main } from '../claude-code/canary-katana/scripts/cli.mjs';
+import { main } from '../claude-code/katana/scripts/cli.mjs';
 
 const FIXTURES = path.join(
   path.dirname(fileURLToPath(import.meta.url)),

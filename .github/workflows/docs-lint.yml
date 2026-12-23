@@ -6,6 +6,11 @@ name: Docs Lint
 # for status" and the PR can never merge. Running unconditionally costs ~20s.
 # `markdownlint` is the check that failed on PR #540 and was merged over.
 on:
+  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
+  # report on the queue commit, or the entry waits out
+  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches:
@@ -19,9 +24,12 @@ permissions:
 # any other event falls back to its own SHA and never cancels, so a push to
 # `main` is never cancelled and never waits on another commit. Pinned by
 # ts/test/workflow-run-cost.test.ts.
+# #2090: the event is in the key because a merge-queue commit becomes main's
+# commit, so its queue run and its post-merge push run share a SHA.
 concurrency:
   group:
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

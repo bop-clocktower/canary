@@ -559,7 +559,7 @@ describe('the review page', () => {
     const built = spawnSync(
       process.execPath,
       [
-        path.join(HERE, '../claude-code/canary-barda/scripts/cli.mjs'),
+        path.join(HERE, '../claude-code/barda/scripts/cli.mjs'),
         '--feed',
         path.join(HERE, 'fixtures/contracts/site.optional-fields.valid.json'),
         '--out',

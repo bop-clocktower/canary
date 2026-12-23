@@ -213,3 +213,127 @@ put most of the repository behind review. That path is the ordinary
 `pull_request` trust model, and the defence there is reading the diff.
 `ts/test/codeowners.test.ts` pins the CODEOWNERS half; the ruleset half is a
 live setting, checked by the commands above.
+
+## Merge queue on `main` (addendum, 2026-12-22)
+
+**Problem.** With `strict` true and no queue, PRs merged one at a time. Each
+merge made every other open PR stale, and each of those needed
+`gh pr update-branch` and a full CI cycle (about 5 to 9 minutes) before it could
+merge.
+
+**Rejected: turning `strict` off.** That reopens #678. The arch, entropy and
+perf ratchets are absolute ceilings, so headroom is a shared budget. Two PRs
+that are each green against `main` can land red together. #660 is the worked
+example: its `harness` check passed, and the same commit failed `check-arch` on
+`main`, which #663 then inherited.
+
+**Decision.** Use a GitHub merge queue on `main`. The queue builds each entry on
+top of `main` and every entry ahead of it, runs the required checks on that
+combined commit (the `merge_group` event), and merges only a commit that passed.
+That is the `strict` guarantee without the manual update step, and several PRs
+can be in flight at once.
+
+What the repository does for it:
+
+- Every workflow that produces a required check triggers on
+  `merge_group: types: [checks_requested]`, with no `paths:` filter. A required
+  check that does not report there makes the entry wait out
+  `check_response_timeout_minutes` and fail.
+- `harness-quality.yml` runs its docs, entropy and perf merge-base deltas on
+  `merge_group` too, against `merge_group.base_sha`. This is the reason for the
+  queue: the ceilings and the deltas are measured on the combined tree.
+- `guardian` has two producers, split by event. `guardian.yml` reports it on
+  `pull_request` and holds `pull-requests: write` for its comments. The new
+  `guardian-queue.yml` reports it on `merge_group` with `contents: read` and
+  `actions: read` only, and posts nothing. Permissions cannot vary by event
+  within one job, and queued code must not get a write token. `pr-check` reads
+  `GITHUB_BASE_REF`, which is empty on `merge_group`, so the queue run passes an
+  explicit `--diff merge_group.base_sha...HEAD`. The manifest names the second
+  producer as `mergeGroupWorkflow`.
+- The leak gate treats a queue commit like a fork PR head. It checks out
+  `main`'s tip (a fixed ref, never `merge_group.base_sha`, which can be another
+  unmerged entry), fetches the queue commit as data after a shape check, and
+  scans its blobs. Its authorship range is `merge_group.base_sha..head_sha`,
+  through `CANARY_AUTHOR_SCAN_RANGE`. The scanner withholds match details on
+  every GitHub Actions run, since every log of this repo is public.
+- No job that can run on `merge_group` holds a write scope, and only the leak
+  gate reads a secret there.
+- No `merge_group` run shares a concurrency group with another run, or can be
+  cancelled by one. Groups fall back to `github.sha`, and `cancel-in-progress`
+  is true only on `pull_request`.
+- `ts/test/workflow-false-green.test.ts` fails on a required workflow without
+  the trigger, and on a required job that reads a pull-request-only value
+  (`github.event.pull_request.*`, `github.base_ref`, `github.head_ref`, or an
+  `event_name == 'pull_request'` gate) with no `merge_group` fallback.
+
+**Rule parameters** (intended, recorded as `mergePolicy.mergeQueue` in
+`.github/required-checks.json`, which is observational: the ruleset wins):
+
+| Parameter                           | Value      | Why                                                             |
+| ----------------------------------- | ---------- | --------------------------------------------------------------- |
+| `merge_method`                      | `SQUASH`   | The repo squash-merges.                                         |
+| `grouping_strategy`                 | `ALLGREEN` | Every entry's own commit must pass, not just the group's head.  |
+| `max_entries_to_build`              | 5          | Bounds parallel CI spend.                                       |
+| `max_entries_to_merge`              | 5          | Lets a green group land together.                               |
+| `min_entries_to_merge`              | 1          | A lone PR does not wait for company.                            |
+| `min_entries_to_merge_wait_minutes` | 1          | Short wait to batch PRs that arrive together.                   |
+| `check_response_timeout_minutes`    | 30         | Above the slowest required job, so a slow run is not a failure. |
+
+`strict` stays **true**. The queue only merges commits it tested, so `strict`
+costs nothing on the queue path and still guards any other path.
+
+**How PRs land.** The maintainer's and agents' own PRs enter the queue with
+`gh pr merge <N> --auto`, instead of merging with `--admin`. Do not run
+`gh pr update-branch` first. `main` (16189198) has no bypass list, and must not
+get one, so nothing jumps the queue.
+
+**Repo settings this depends on**, which no file here can express:
+
+1. The `merge_queue` rule on ruleset 16189198, with the parameters above.
+2. Actions event policy 25882 (ADR 0023 addendum) allows `pull_request_target`
+   and `push` for `leak-gate.yml`. It must allow `merge_group` too, or the leak
+   gate's queue runs end in `startup_failure` and every entry times out.
+3. Owner-applied mitigations for the privilege below (none is a substitute for
+   review): the `VERCEL_*` secrets in the `Production` environment with a
+   main-only deployment-branch policy; a `release` environment restricted to
+   `v*` tags, which `release.yml`'s `publish` job now names, with the npm
+   trusted publisher tied to that environment; and
+   `dismiss_stale_reviews_on_push: true` on ruleset 30195401.
+
+**Queuing a PR is privilege-equivalent to merging it.** A `merge_group` run
+executes every workflow file in the queue commit as a base-repo event. Those
+files come from the PR, so they can read any repository secret and declare write
+permissions, whatever the files on `main` say. The repository's workflows are
+written so that no job reachable on `merge_group` holds a write scope or a
+secret other than the leak gate's, and `ts/test/workflow-false-green.test.ts`
+pins that, but a queued PR can rewrite those files. So the control is review
+before queuing: CODEOWNERS owns `/.github/workflows/`, ruleset 30195401 requires
+the code owner's approval, and stale approvals are dismissed on push. No
+environment or branch setting closes the gap for the leak gate's
+`CANARY_PROPRIETARY_DENYLIST` (see ADR 0023's addendum). If a workflow-touching
+PR is ever queued unreviewed, rotate that secret.
+
+**Open question.** Ruleset 30195401 (`codeowners`) requires one code-owner
+approval, with an admin bypass in `pull_request` mode. The maintainer cannot
+approve their own PR, so own PRs have merged through that bypass. It is not
+known whether a bypassed approval lets an own PR **enter** the queue, or whether
+the queue treats the PR as unapproved. Test it on the first PR after the rule is
+applied. If it blocks, the options are a second approver, or a different shape
+for `codeowners`. Adding a bypass to `main` is not an option.
+
+**Known limits.** `merge_group.base_sha` is the parent of the entry's commit:
+`main`, or the commit of the entry ahead of it. So `guardian`'s
+`base_sha...HEAD` diff is this entry's own change, judged on top of everything
+ahead of it. The base-coverage artifact exists only for a `main` commit, so an
+entry built on another entry falls back to the loud head-only notice. A queued
+PR can come from a fork, so its code is treated as untrusted: no write token in
+any job the repository's workflows run on `merge_group`, and the one secret only
+behind the leak gate's data-only scan. That holds only for workflow files a
+reviewer has read (see the privilege note above).
+
+```bash
+# verify, after applying the rule
+gh api repos/bop-clocktower/canary/rulesets/16189198 \
+  --jq '.rules[] | select(.type=="merge_queue") | .parameters'
+gh api repos/bop-clocktower/canary/rulesets/16189198 --jq '.bypass_actors'
+```

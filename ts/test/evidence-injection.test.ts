@@ -329,7 +329,7 @@ describe('ledger cause', () => {
       'agents',
       'skills',
       'claude-code',
-      'canary-katana',
+      'katana',
       'scripts',
       'ledger.mjs',
     );

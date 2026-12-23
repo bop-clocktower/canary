@@ -31,6 +31,7 @@
  */
 
 import { plain } from './workflow-command.mjs';
+import { readRenames } from './perf-renames.mjs'; // roots.renames (#1773)
 
 /**
  * The rules `harness check-perf` reports, and how to recognise each one.
@@ -285,7 +286,9 @@ export function diffFindings(headText, baseText, headCount, baseCount, roots) {
   if (parsed === null) return null;
   const { head, base } = parsed;
   for (const f of head) f.path = relativize(f.file, roots.head);
-  for (const f of base) f.path = relativize(f.file, roots.base);
+  const moved = readRenames(roots.renames ?? null);
+  const rekey = (path) => moved.get(path) ?? path;
+  for (const f of base) f.path = rekey(relativize(f.file, roots.base));
   if (!aligned(head, base)) return 'unaligned';
   return {
     head,

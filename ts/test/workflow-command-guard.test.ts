@@ -67,6 +67,9 @@ const TRUSTED: Record<string, string> = {
   'dogfood.yml:node': '`$(node -v)`',
   'guardian.yml:BASE_SHA': 'git merge-base output, a hex SHA',
   'guardian.yml:1': 'head_only() is called with literal messages',
+  'guardian-queue.yml:QUEUE_BASE_SHA':
+    'merge_group.base_sha, checked 40-hex at the top of the step',
+  'guardian-queue.yml:1': 'head_only() is called with literal messages',
   'leak-gate.yml:PR_STATE': 'the PR state enum from the API',
   'release.yml:1': 'abstain() is called with literal messages',
   'release.yml:attempt': 'a loop counter',

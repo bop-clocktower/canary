@@ -10,18 +10,18 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-harley/scripts/cli.mjs';
-import { loadEngine } from '../claude-code/canary-harley/scripts/engine.mjs';
-import { buildProposal } from '../claude-code/canary-harley/scripts/proposal.mjs';
-import { safe } from '../claude-code/canary-harley/scripts/safe.mjs';
-import { writePlan } from '../claude-code/canary-harley/scripts/write-plan.mjs';
+import { main } from '../claude-code/harley/scripts/cli.mjs';
+import { loadEngine } from '../claude-code/harley/scripts/engine.mjs';
+import { buildProposal } from '../claude-code/harley/scripts/proposal.mjs';
+import { safe } from '../claude-code/harley/scripts/safe.mjs';
+import { writePlan } from '../claude-code/harley/scripts/write-plan.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CLI = path.join(
   HERE,
   '..',
   'claude-code',
-  'canary-harley',
+  'harley',
   'scripts',
   'cli.mjs',
 );

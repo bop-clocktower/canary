@@ -3,16 +3,22 @@
 // Saves a brief session summary before context compaction.
 // Writes to .harness/state/pre-compact-summary.json.
 // Fail-open: always exits 0.
-import {
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+//
+// The plugin runs this hook in every project, so the project's tree decides
+// what `.harness/state` is. A committed symlink on that path would point the
+// write at any file the user can write (CWE-59), so the hook refuses when any
+// segment is a link, and writes the file itself without following one. The
+// helpers ship in the same plugin root (`.claude-plugin` sources ".").
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { standDownFor } from './_harness_dedup.mjs';
+import {
+  symlinkOnPath,
+  writeFileNoFollow,
+} from '../agents/skills/lib/hardening/paths.mjs';
+
+const SUMMARY_REL = join('.harness', 'state', 'pre-compact-summary.json');
 
 function readJsonSafe(path) {
   try {
@@ -79,34 +85,50 @@ async function main() {
   }
 
   try {
-    const cwd = process.cwd();
-    const harnessDir = join(cwd, '.harness');
-    const stateDir = join(harnessDir, 'state');
-    mkdirSync(stateDir, { recursive: true });
-
-    const state = readJsonSafe(join(harnessDir, 'state.json')) ?? {};
-    const session = findActiveSession(join(harnessDir, 'sessions'));
-
-    const summary = {
-      timestamp: new Date().toISOString(),
-      sessionId: session ? session.dir : null,
-      activeStream: session
-        ? ((session.state || {}).currentState ?? null)
-        : null,
-      recentDecisions: (state.decisions ?? []).slice(-5),
-      openQuestions: state.blockers ?? [],
-      currentPhase: (state.position || {}).phase ?? null,
-    };
-
-    const outPath = join(stateDir, 'pre-compact-summary.json');
-    writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n');
-
-    process.stderr.write('[pre-compact-state] Saved pre-compact summary\n');
+    process.stderr.write(`[pre-compact-state] ${saveSummary(process.cwd())}\n`);
     process.exit(0);
   } catch (e) {
     process.stderr.write(`[pre-compact-state] Failed: ${e.message}\n`);
     process.exit(0);
   }
+}
+
+/** The active session's id and stream, both null when there is none. */
+function sessionFields(session) {
+  if (!session) return { sessionId: null, activeStream: null };
+  return {
+    sessionId: session.dir,
+    activeStream: (session.state || {}).currentState ?? null,
+  };
+}
+
+/** The summary of the project's harness state, from what is on disk. */
+function buildSummary(harnessDir) {
+  const state = readJsonSafe(join(harnessDir, 'state.json')) ?? {};
+  return {
+    timestamp: new Date().toISOString(),
+    ...sessionFields(findActiveSession(join(harnessDir, 'sessions'))),
+    recentDecisions: (state.decisions ?? []).slice(-5),
+    openQuestions: state.blockers ?? [],
+    currentPhase: (state.position || {}).phase ?? null,
+  };
+}
+
+/**
+ * Write the summary under `cwd`, refusing a path with a symlink on it
+ * (CWE-59). Returns the line to report; throws on any other failure.
+ */
+function saveSummary(cwd) {
+  if (symlinkOnPath(cwd, SUMMARY_REL))
+    return `${SUMMARY_REL} is or passes through a symlink — not writing (fail-open)`;
+  const harnessDir = join(cwd, '.harness');
+  mkdirSync(join(harnessDir, 'state'), { recursive: true });
+  const summary = buildSummary(harnessDir);
+  writeFileNoFollow(
+    join(cwd, SUMMARY_REL),
+    JSON.stringify(summary, null, 2) + '\n',
+  );
+  return 'Saved pre-compact summary';
 }
 
 main();

@@ -83,7 +83,7 @@ import {
   classifyArchReport,
   loadArchReport,
 } from './arch-verdict.mjs';
-import { annotation, fence, plain } from './lib/workflow-command.mjs';
+import { annotation, fence, logLine } from './lib/workflow-command.mjs';
 import {
   classifyTraceabilityReport,
   loadTraceabilityReport,
@@ -100,7 +100,7 @@ function abstain(message) {
   console.log(
     annotation('error', { title: 'Harness summary unavailable' }, message),
   );
-  console.error(`ABSTAINED: ${plain(message)}`);
+  console.error(`ABSTAINED: ${logLine(message)}`);
   process.exit(3);
 }
 
@@ -143,15 +143,15 @@ function issuesBySeverity(check) {
 
 /** An issue's message and location, both repository text, flattened (#1958). */
 function issueText(issue) {
-  if (!issue.file) return plain(issue.message);
+  if (!issue.file) return logLine(issue.message);
   const at = issue.line ? `${issue.file}:${issue.line}` : issue.file;
-  return `${plain(issue.message)} (${plain(at)})`;
+  return `${logLine(issue.message)} (${logLine(at)})`;
 }
 
 /** One fixed-width line per check — the part #584's log never got to. */
 function checkLine(check) {
-  const status = plain(check.status).padEnd(5);
-  const name = plain(check.name).padEnd(14);
+  const status = logLine(check.status).padEnd(5);
+  const name = logLine(check.name).padEnd(14);
   const count = `${issuesBySeverity(check).total} issue(s)`.padEnd(12);
   return `  ${status} ${name} ${count} ${check.durationMs ?? '?'}ms`;
 }
@@ -176,13 +176,13 @@ function headline(report) {
 function detailFor(check) {
   const { errors, rest, total } = issuesBySeverity(check);
   if (total === 0) return [];
-  const lines = [`${plain(check.name)} — ${total} issue(s):`];
+  const lines = [`${logLine(check.name)} — ${total} issue(s):`];
   // Errors are never capped: an unshown error is the #588 defect exactly.
   for (const issue of errors) {
     lines.push(`  error  ${issueText(issue)}`);
   }
   for (const issue of rest.slice(0, WARN_DETAIL_CAP)) {
-    lines.push(`  ${plain(issue.severity)}  ${issueText(issue)}`);
+    lines.push(`  ${logLine(issue.severity)}  ${issueText(issue)}`);
   }
   const hidden = rest.length - WARN_DETAIL_CAP;
   if (hidden > 0) {

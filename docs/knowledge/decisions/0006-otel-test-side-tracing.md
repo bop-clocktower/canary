@@ -121,6 +121,6 @@ additive extension point preserved."
 ## References
 
 - `docs/changes/canary-instrument/proposal.md`
-- `agents/skills/claude-code/canary-instrument/scripts/span_reader.py`
-- `agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/`
+- `agents/skills/claude-code/instrument/scripts/span_reader.py`
+- `agents/skills/claude-code/instrument/scripts/otel_bootstrap/`
 - Roadmap: "Overlay Upstreaming" → "OTel instrumentation bootstrap"

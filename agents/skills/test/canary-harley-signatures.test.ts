@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   langOf,
   readSignatures,
-} from '../claude-code/canary-harley/scripts/signatures.mjs';
+} from '../claude-code/harley/scripts/signatures.mjs';
 
 const CODEC_TS = `export function encodeToken(text: string): Uint8Array {
   return new TextEncoder().encode(text);

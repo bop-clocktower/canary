@@ -58,6 +58,12 @@ function runGate(root: string): { status: number; stdout: string } {
     encoding: 'utf-8',
     env: {
       ...process.env,
+      // Blanked, unlike the GITHUB_* range inputs: these two change the
+      // verdict's SHAPE (details withheld on any Actions run; a tree required
+      // on pull_request_target and merge_group), and CI runs this suite under
+      // pull_request, push and merge_group alike. Tests that need them set them.
+      GITHUB_EVENT_NAME: '',
+      GITHUB_ACTIONS: '',
       CANARY_LEAK_SCAN_ROOT: root,
       // A synthetic denylist term, so the run is not DEGRADED.
       CANARY_PROPRIETARY_DENYLIST: 'Zorbatron',

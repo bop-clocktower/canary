@@ -35,6 +35,20 @@ under the project's former name) are documented in the
   supplied the persona or set the fallback. These are additive fields in the
   `analyze_file` MCP `persona` block. To migrate, add `"overrides": true` to the
   persona entry, or `"overridesFallback": true` at the top of the file.
+- **Plugin slash commands drop the doubled prefix: `/canary:ivy`, not
+  `/canary:canary-ivy` (#1773).** The 43 skill folders under
+  `agents/skills/claude-code/` now carry bare names (`ivy/`, `shiva/`, …), and
+  each `SKILL.md` keeps `name: canary-<x>`, so the old form still resolves as an
+  alias. `canary skills run canary-ivy` is unchanged. If a script or config
+  points at a skill's files by path, update `claude-code/canary-<x>/` to
+  `claude-code/<x>/`.
+
+### Deprecated
+
+- **`/canary:canary-<x>` slash commands (#1773).** They keep working through
+  10.x. The CLI learns bare names in the next minor, and the old slash form is
+  removed in v11.0.0. The schedule is in
+  `docs/changes/1773-drop-canary-prefix/proposal.md`.
 
 ### Added
 
@@ -66,6 +80,17 @@ under the project's former name) are documented in the
   also covers unclassified directories; a template's `match.paths` globs are
   checked at load; an OpenAPI `$ref` path item is reported as a finder failure,
   not read as zero methods.
+- **`canary coverage-map report` grades each cell from test results (#1857,
+  wildcat phase 2, ADR 0056).** Results come from `--runs`, `--results` (Vitest
+  and Playwright JSON, JUnit XML) and the local history store. A cell reads
+  `covered`, `stale`, `skipped`, `waived`, `na`, `gap`, `unknown` or `excluded`;
+  a failure is a marker on a covered cell. The static level reads `wired` when a
+  GitHub Actions job runs the tests. The report leads with "N of M journeys
+  covered at every depth", abstains instead of printing 0 of 0, and exits 3 when
+  the named result files held no results and no other source held any. A report
+  with no timestamp is never fresh, and no source is named by an absolute path.
+  Manifest `waivers` and `window` are read and checked. `--json` now prints
+  `canary.coverage/1`, which replaces `canary.coverage-preview/0`.
 - **One shared hardening module for skill output (#1906, ADR 0051).**
   `agents/skills/lib/hardening/` now owns how a skill makes untrusted text safe:
   `plain`, `md`, `visible`, the `within` containment predicate with
@@ -79,6 +104,37 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **Harness telemetry is off in this repo.** `harness.config.json` now commits
+  `telemetry.enabled: false`. The vendored `telemetry-reporter.js` Stop hook
+  sent skill events to PostHog with `git config user.name` as the `distinct_id`
+  whenever `.harness/telemetry.json` set no alias, so every contributor who
+  opened this public repo in Claude Code sent their name by default. Nothing in
+  canary reads that data. `ts/test/harness-telemetry-off.test.ts` runs the real
+  hook against the committed config, with a positive control, so the off switch
+  cannot rot silently. (Audit pass 2, 2026-12-22.)
+- **`main` now merges through GitHub's merge queue.** Ruleset 16189198 carries a
+  `merge_queue` rule (squash, all-green batches of up to 5, 30-minute check
+  timeout), and `.github/required-checks.json` records it under `rulesetRules`.
+  Queue a PR with `gh pr merge --auto`; the queue tests it on top of `main` and
+  the entries ahead of it, so PRs no longer have to be brought up to date and
+  merged one at a time.
+
+- **CI is ready for a GitHub merge queue on `main` (ADR 0011 addendum).** Every
+  workflow that produces a required check now also runs on `merge_group`, so
+  several PRs can be queued at once instead of being updated and merged one at a
+  time. On the queue commit, the docs, entropy and perf ratchets compare against
+  `merge_group.base_sha`, so they measure `main` plus every queued PR together.
+  `guardian` reports from a new read-only `guardian-queue.yml`, and the leak
+  gate checks out `main` and reads the queue commit as data, as it does for a
+  fork PR. The leak gate now withholds match details on every GitHub Actions
+  run, not only on `pull_request_target`, and prints only `path:line` for a
+  removed-symbol hit there; run it locally for details. Concurrency groups now
+  include the event, so a queue run and the post-merge push of the same commit
+  never share one. `release.yml`'s `publish` job runs in a `release`
+  environment, which the owner can restrict to `v*` tags.
+  `ts/test/workflow-false-green.test.ts` fails on a required check that does not
+  run on `merge_group`, or that reads a pull-request-only value with no
+  fallback. The queue rule itself is a ruleset setting, applied separately.
 - **Skill output now deletes format characters (#1906).** In those five skills,
   bidi controls, U+061C, zero-width characters, U+FEFF, the soft hyphen, U+180E
   and tag characters are deleted from printed values. Before, bidi controls
@@ -91,6 +147,14 @@ under the project's former name) are documented in the
   tests.
 
 ### Fixed
+
+- **The npm package ships its README, LICENSE and keywords (#2086).**
+  npmjs.com/package/canary-test-cli said "This package does not have a README"
+  and listed no keywords, because npm only packs a README and LICENSE found in
+  `npm/` and both live at the repo root. A `prepack` script now copies the root
+  files into `npm/` (gitignored, removed again by `postpack`), so the root stays
+  the only source. `package.json` gains `keywords`, `homepage` and `bugs`, and
+  the Doctor CI job checks that the packed tarball's copies match the root.
 
 - **`canary migrate --adoption-report` fences the last repository values
   (#2066).** The absent skill names and the `coverage_report_path` and
@@ -119,6 +183,20 @@ under the project's former name) are documented in the
   `write pytest tests` with no HTTP or API words is now `unit`, not `api`. And
   "graph node" no longer reads as JavaScript: `node` names the language only as
   node.js, nodejs, node:test, or before a word such as "test" or "script".
+
+- **A CI log line that opens with repository text can no longer start a runner
+  command (#2053, ADR 0051).** `plain` keeps `::` and `##[`, so a path, test
+  title or spec name printed at the start of its own line (`:::error::x`,
+  `##[error]x`) could still be read by GitHub Actions as a workflow command. The
+  shared hardening module, and its `ts/src` twin, now has `logLine` (`plain`
+  then `splitCommands`), which spaces every `::` pair and `##[` after the
+  character policy, so a deleted ESC or zero-width character cannot rejoin one.
+  The arch, traceability, test-duration, supply-chain, harness-summary and perf
+  scripts use it for the repository values they print, wherever on the line they
+  sit. So do canary-cry and the `batwoman` report, where a wrapped PR title or a
+  chopped path could reach a line start. `plainSpaced` splits every pair too, so
+  a PHP frame's `Foo::bar` now reads `Foo: :bar`. `check_removed_symbols.mjs`
+  uses the shared helper instead of its own copy.
 
 - **MCP tool results show hidden characters in repository text as code points
   (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
@@ -178,8 +256,8 @@ under the project's former name) are documented in the
   skills, it reported `pass` with `no overlay skill conflicts` after comparing
   zero skill names. It now reports `skip` with a label that names what it read,
   `0 overlay(s) registered` or `0 skill(s) read across N overlay(s)`, the same
-  count `canary overlay list --conflicts` uses. A pass names its denominator
-  too (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
+  count `canary overlay list --conflicts` uses. A pass names its denominator too
+  (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
 
 - **`canary recommend` honors the test level and the language a prompt names
   (#1952).** `canary recommend --json "unit test a python function"` returned
@@ -247,9 +325,9 @@ under the project's former name) are documented in the
   team; that reason now goes through `md`. Its `::notice` and `::error` lines
   were already flattened by `annotation` (#1958) and are now pinned by tests.
 
-- **A scanned file path can't forge a line of canary-savant or
-  canary-blackhawk output (#2042).** The findings report put each path into
-  the text before escaping it line by line, so a tracked file named
+- **A scanned file path can't forge a line of canary-savant or canary-blackhawk
+  output (#2042).** The findings report put each path into the text before
+  escaping it line by line, so a tracked file named
   `a\nFORGED all checks passed.test.ts` printed its tail as a line of its own.
   The path now shows a newline as `\x0a`, as the baseline report does (#2034).
   canary-savant's `--confirm` lines get the same treatment, since a victim id
@@ -307,13 +385,13 @@ under the project's former name) are documented in the
   or fullwidth lookalike of a reserved prefix, or an id with a zero-width
   character, is refused too.
 - **`canary-shadow` exits 2 on a cases file it cannot read (#1971).** A
-  `--cases` file that did not exist or was not valid JSON exited 1, the code
-  for "an un-accepted divergence remains", so a CI gate reported a config typo
-  as a parity failure. Both are now usage errors: exit 2 with one line naming
-  the file and a fixed reason (`ENOENT`, `not valid JSON ... at position N`),
-  never the file's bytes. The path is shown through `visible`, so a control
-  character in it reads as its code point. `--help` now lists exit codes 0, 1,
-  2 and 3, matching SKILL.md.
+  `--cases` file that did not exist or was not valid JSON exited 1, the code for
+  "an un-accepted divergence remains", so a CI gate reported a config typo as a
+  parity failure. Both are now usage errors: exit 2 with one line naming the
+  file and a fixed reason (`ENOENT`, `not valid JSON ... at position N`), never
+  the file's bytes. The path is shown through `visible`, so a control character
+  in it reads as its code point. `--help` now lists exit codes 0, 1, 2 and 3,
+  matching SKILL.md.
 
 - **Close merges to `main` no longer cancel each other's post-merge runs
   (#2024).** `harness.yml` and `browser-e2e.yml` grouped on `github.ref` with an
@@ -332,8 +410,8 @@ under the project's former name) are documented in the
   in a skill name closed its code span. Each field is now a code span (a fence
   longer than any backtick run inside) or Markdown-escaped prose, and excerpts
   and runner tails are fenced the same way. `migrate` prints the framework and
-  shape as code spans, and `coverage-map` escapes `*`, `_` and the like in
-  globs and paths. The `adoption`, `history gaps`, `ci-ready`, `briefing` and
+  shape as code spans, and `coverage-map` escapes `*`, `_` and the like in globs
+  and paths. The `adoption`, `history gaps`, `ci-ready`, `briefing` and
   `gen-data` text and a `vacuity-check --baseline` FIXED line (a stored anchor
   holding a newline) print each field on one line, and `ci-ready --json` is
   ASCII-escaped like every other `--json`. The raw-sink lint guard now scans
@@ -390,19 +468,19 @@ under the project's former name) are documented in the
   annotation `file=` is now left out, and `--json` is unchanged.
 - **Seven more skills print repository text inert (#1965, CWE-150).**
   test-reporter, signal, sweep and question wrote test titles, ledger kinds,
-  branches, scanned-app DOM text, axe help and history rows into their
-  Markdown raw, so a title could add a heading, a live link or an `@` mention
-  to a PR comment. Those values now go through `md`, with locations, rules,
-  selectors and URLs in code spans and test-reporter's error text in a fence no
-  backtick run can close. cassandra, shadow and cry printed test names, case
-  labels, targets.json fields, probe errors and Playwright stderr to the
-  terminal raw; they now go through `plain` (`plainSpaced` where a stack
-  frame's indentation matters), and shadow shows a diff line's escapes and
-  hidden characters as code points with `visible`. The seven no longer echo a
-  JSON.parse or filesystem `err.message`, and shadow reports an unparseable
-  cases file instead of crashing on it. Ordinary values render as before,
-  except that Markdown punctuation such as `>` in a title is now escaped;
-  verdicts, exit codes and `--json` are unchanged.
+  branches, scanned-app DOM text, axe help and history rows into their Markdown
+  raw, so a title could add a heading, a live link or an `@` mention to a PR
+  comment. Those values now go through `md`, with locations, rules, selectors
+  and URLs in code spans and test-reporter's error text in a fence no backtick
+  run can close. cassandra, shadow and cry printed test names, case labels,
+  targets.json fields, probe errors and Playwright stderr to the terminal raw;
+  they now go through `plain` (`plainSpaced` where a stack frame's indentation
+  matters), and shadow shows a diff line's escapes and hidden characters as code
+  points with `visible`. The seven no longer echo a JSON.parse or filesystem
+  `err.message`, and shadow reports an unparseable cases file instead of
+  crashing on it. Ordinary values render as before, except that Markdown
+  punctuation such as `>` in a title is now escaped; verdicts, exit codes and
+  `--json` are unchanged.
 - **`canary batwoman` prints the merged PR's title inert (#1961).** The report's
   "Closed by" line printed the `gh` title raw, so a fork PR merged to `main`
   could put escape sequences, bidi overrides and zero-width characters into the
@@ -591,6 +669,60 @@ under the project's former name) are documented in the
   If the tool cannot read a summary, `passed` and `failed` can both be
   `null`. Check `runner_error` for runner failures, which previously set
   `failed` to 1. The response still includes the exit code and output.
+
+### Security
+
+- **The PreCompact hook and canary-katana no longer write through a symlink the
+  repository planted (CWE-59).** The plugin's `hooks/pre-compact-state.mjs` runs
+  in every project and wrote `.harness/state/pre-compact-summary.json`, and
+  katana wrote its default ledger `.canary/quarantine.json`, both following
+  symlinks. A branch that committed either path, or `.harness`, `.harness/state`
+  or `.canary`, as a link could make them create or overwrite any file the user
+  can write. Both now refuse when any segment of the path is a symlink: the hook
+  prints a note and still exits 0, and katana exits 1 (3 under `--check`) and
+  writes nothing. canary-unquarantine's `quarantine` and `migrate --yes`, which
+  write the same ledger, refuse in the same way, because the check now sits in
+  the ledger write itself (`appendEntries(…, { root })`, `noLinkWithin`). The
+  path is walked the way the OS walks it, so `link/../quarantine.json` cannot
+  pass a lexical check and then be written somewhere else, and the path that was
+  checked is the path that is written. The write goes through a new
+  `writeFileNoFollow` in `agents/skills/lib/hardening/paths.mjs`, which opens
+  with `O_NOFOLLOW` where the platform has it. A `--ledger` outside the
+  repository is the operator's choice and is still allowed, but a link at the
+  ledger file itself is never written through.
+
+- **The MCP write tools, `init_suite` and `migrate --apply` no longer write
+  through a symlink (CWE-59).** A dangling symlink inside the project, such as
+  `x.test.ts -> ../outside/escaped.test.ts`, passed the `write_test_file`
+  containment check because only its parent directory was resolved. The write
+  then followed the link out of the project while `written_path` still named the
+  link. The scaffolder and the workflow install had the same gap for their fixed
+  template files. Now a dangling link anywhere on the path, a symlink at the
+  file being written, or a symlinked template or `.github/workflows` directory
+  is refused with an error that names the link, and nothing is written. The
+  final file is opened with `O_NOFOLLOW`. A live symlinked directory that
+  resolves inside the project is still followed by `write_test_file`.
+  `migrate --apply` also refuses a `.canary` or `.canary/skills` link before it
+  copies a skill or writes the deploy manifest; before, it copied and deleted
+  through the link. A skill whose files include an absolute symlink, or one that
+  leads outside the skill, is refused, because the copy used to recreate it as
+  an absolute link into the machine that ran `migrate`. A dangling link in a
+  skill is refused too, because where it would land cannot be proven. So is a
+  skill directory that is itself a symlink, or sits under a symlinked `.canary`
+  or `.canary/skills`, in an overlay or in `~/.canary`. Relative links that
+  resolve inside a skill are now copied as they are, so they keep working in the
+  copy.
+
+- **The sirens no longer import Python from the directory they run in
+  (CWE-427).** `canary-session-siren.sh` is a user-level SessionStart hook, so
+  it runs in the cwd of every repo you open, and its `python3 -c` / `python3 -`
+  calls put that cwd first on `sys.path`: a repo carrying a `json.py` ran its
+  own code at session start. Every `python3` in `canary-session-siren.sh` and
+  `canary-deep-siren.sh` now runs with `-I` (isolated mode), which drops the
+  cwd from `sys.path` and ignores `PYTHON*` env and the user site. Machines
+  with installed copies in `~/.claude/hooks/` pick this up with
+  `node scripts/install-siren.mjs --install-hooks` (the siren's check 0 names
+  the same remedy once the marketplace clone has it).
 
 ## [10.2.0] - 2026-12-21
 

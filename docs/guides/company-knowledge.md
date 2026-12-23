@@ -308,7 +308,7 @@ export OTEL_EXPORTER_OTLP_ENDPOINT="$(canary company-knowledge show --json | jq 
 npx playwright test
 ```
 
-See `agents/skills/claude-code/canary-instrument/SKILL.md` for the full setup.
+See `agents/skills/claude-code/instrument/SKILL.md` for the full setup.
 
 ---
 

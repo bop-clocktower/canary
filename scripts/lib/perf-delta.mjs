@@ -22,7 +22,7 @@ import {
   reportUnusedAllowances,
 } from './perf-findings.mjs';
 import { fail, readReportText, readViolations } from './perf-report.mjs';
-import { annotation, plain } from './workflow-command.mjs';
+import { annotation, logLine } from './workflow-command.mjs';
 
 /**
  * Validate the allowance list, and refuse one that cannot be reviewed.
@@ -52,7 +52,7 @@ export function readAllowances(raw, baseline) {
     if (!KNOWN_RULES.includes(entry.rule)) {
       fail(
         2,
-        `perf-ratchet: ${where} names unknown rule "${plain(entry.rule)}". ` +
+        `perf-ratchet: ${where} names unknown rule "${logLine(entry.rule)}". ` +
           `Known rules: ${KNOWN_RULES.join(', ')}.`,
       );
     }
@@ -113,8 +113,8 @@ function partition(added, allowances) {
       continue;
     }
     console.log(
-      `perf-ratchet: allowed — ${plain(f.path)}: ${plain(f.message)}\n` +
-        `  by allowance ${allowance.rule} ${plain(allowance.path)}: ${plain(allowance.why)}`,
+      `perf-ratchet: allowed — ${logLine(f.path)}: ${logLine(f.message)}\n` +
+        `  by allowance ${logLine(allowance.rule)} ${logLine(allowance.path)}: ${logLine(allowance.why)}`,
     );
   }
   return blocking;
@@ -123,7 +123,7 @@ function partition(added, allowances) {
 /** Name every blocking finding, so the author fixes rather than guesses. */
 function failWithBlocking(blocking) {
   const listed = blocking
-    .map((f) => `  * ${plain(f.path)}\n    ${plain(f.message)}`)
+    .map((f) => `  * ${logLine(f.path)}\n    ${logLine(f.message)}`)
     .join('\n');
   fail(
     1,
@@ -179,7 +179,7 @@ export function requireNoDelta(baseReport, violations, maxViolations, opts) {
     readReportText(baseReport, 'merge-base'),
     violations,
     base,
-    opts.roots,
+    { ...opts.roots, renames: opts.renames },
   );
 
   if (diff === 'unaligned') return abstainUnaligned();

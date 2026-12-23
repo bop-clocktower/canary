@@ -5,11 +5,11 @@
 // ordinary value must render as before.
 import { describe, expect, it } from 'vitest';
 
-import { renderMarkdown as reporter } from '../claude-code/canary-test-reporter/scripts/render.mjs';
-import { renderDigest } from '../claude-code/canary-signal/scripts/digest.mjs';
-import { renderMarkdown as sweep } from '../claude-code/canary-sweep/scripts/render.mjs';
-import { fixFor } from '../claude-code/canary-sweep/scripts/wcag.mjs';
-import { renderMarkdown as question } from '../claude-code/canary-question/scripts/render.mjs';
+import { renderMarkdown as reporter } from '../claude-code/test-reporter/scripts/render.mjs';
+import { renderDigest } from '../claude-code/signal/scripts/digest.mjs';
+import { renderMarkdown as sweep } from '../claude-code/sweep/scripts/render.mjs';
+import { fixFor } from '../claude-code/sweep/scripts/wcag.mjs';
+import { renderMarkdown as question } from '../claude-code/question/scripts/render.mjs';
 import { plainSpaced } from '../lib/hardening/output.mjs';
 import {
   HOSTILE,
@@ -209,6 +209,7 @@ describe('plainSpaced (#1965)', () => {
   });
 
   it('flattens everything else as plain does', () => {
-    expect(plainSpaced('  a\u001b[2J\n::x  \u202eb')).toBe('  a ::x  b');
+    // The `::` is split as well, wherever it sits (#2053).
+    expect(plainSpaced('  a\u001b[2J\n::x  \u202eb')).toBe('  a : :x  b');
   });
 });

@@ -70,6 +70,25 @@ export function plain(value: unknown, max = MAX_TEXT): string {
 }
 
 /**
+ * Split every GitHub Actions runner command prefix in already-inert text
+ * (#2053): each adjacent `::` pair (so an odd `:::` run leaves none) and each
+ * legacy `##[`. Every pair, since a wrap or chop can move any word to a line
+ * start. Run it after `plain` or `visible`, so a deleted character cannot
+ * rejoin a pair. Twin of text.mjs's; runner-prefix-corpus.json pins both.
+ */
+export function splitCommands(text: string): string {
+  return text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
+}
+
+/**
+ * `plain`, then `splitCommands`: one inert line that may open a CI log line.
+ * Clamped first, so the ellipsis never cuts a split pair.
+ */
+export function logLine(value: unknown, max = MAX_TEXT): string {
+  return splitCommands(plain(value, max));
+}
+
+/**
  * `plain`, then Markdown-escaped and autolink-, mention- and issue-reference-
  * defanged (`#` is in MD_META). Clamped before escaping, so an escape is never
  * cut in half.

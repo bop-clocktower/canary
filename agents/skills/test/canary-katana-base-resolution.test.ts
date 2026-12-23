@@ -14,8 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-import * as diffscan from '../claude-code/canary-katana/scripts/diffscan.mjs';
-import { main } from '../claude-code/canary-katana/scripts/cli.mjs';
+import * as diffscan from '../claude-code/katana/scripts/diffscan.mjs';
+import { main } from '../claude-code/katana/scripts/cli.mjs';
 
 const tmps: string[] = [];
 afterEach(() => {

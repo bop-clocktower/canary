@@ -12,11 +12,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import * as runner from '../claude-code/canary-savant/scripts/runner.mjs';
-import {
-  main,
-  renderConfirm,
-} from '../claude-code/canary-savant/scripts/cli.mjs';
+import * as runner from '../claude-code/savant/scripts/runner.mjs';
+import { main, renderConfirm } from '../claude-code/savant/scripts/cli.mjs';
 
 const XML = `<?xml version="1.0"?>
 <testsuites><testsuite name="pytest" tests="4">

@@ -272,7 +272,7 @@ project adapts the copy:
 
 Keep the job id `guardian` if the check is required, since that is the check
 name a required-checks ruleset matches. The
-[canary-setup-harness skill](../../agents/skills/claude-code/canary-setup-harness/SKILL.md)
+[canary-setup-harness skill](../../agents/skills/claude-code/setup-harness/SKILL.md)
 gives the same adaptation as its "Wire up `guardian.yml`" step.
 
 #### Sticky-comment identity

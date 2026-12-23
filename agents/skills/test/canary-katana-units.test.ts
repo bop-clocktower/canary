@@ -14,7 +14,7 @@ import {
   DEFAULT_QUARANTINE_DIRS,
   scanUnits,
   unitOf,
-} from '../claude-code/canary-katana/scripts/units.mjs';
+} from '../claude-code/katana/scripts/units.mjs';
 
 const tmps: string[] = [];
 afterEach(() => {

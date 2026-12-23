@@ -28,7 +28,7 @@ const SETUP_SKILL = join(
   'agents',
   'skills',
   'claude-code',
-  'canary-setup-harness',
+  'setup-harness',
   'SKILL.md',
 );
 

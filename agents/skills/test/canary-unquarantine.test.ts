@@ -19,33 +19,33 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { main } from '../claude-code/canary-unquarantine/scripts/cli.mjs';
+import { main } from '../claude-code/unquarantine/scripts/cli.mjs';
 import {
   audit,
   combine,
   resolveRef,
   verdictOf,
   MAX_HANDOFF_DEPTH,
-} from '../claude-code/canary-unquarantine/scripts/audit.mjs';
+} from '../claude-code/unquarantine/scripts/audit.mjs';
 import {
   extractRefs,
   handoffRefs,
   idTokens,
   pickBlocker,
-} from '../claude-code/canary-unquarantine/scripts/refs.mjs';
+} from '../claude-code/unquarantine/scripts/refs.mjs';
 import {
   commentAbove,
   locate,
   maskJs,
   readSource,
-} from '../claude-code/canary-unquarantine/scripts/markers.mjs';
-import { scanSuite } from '../claude-code/canary-unquarantine/scripts/scan.mjs';
+} from '../claude-code/unquarantine/scripts/markers.mjs';
+import { scanSuite } from '../claude-code/unquarantine/scripts/scan.mjs';
 import {
   githubTracker,
   resolveGithubRepo,
-} from '../claude-code/canary-unquarantine/scripts/trackers.mjs';
-import { jiraTracker } from '../claude-code/canary-unquarantine/scripts/jira.mjs';
-import { ABSTAINED_LINE } from '../claude-code/canary-unquarantine/scripts/report.mjs';
+} from '../claude-code/unquarantine/scripts/trackers.mjs';
+import { jiraTracker } from '../claude-code/unquarantine/scripts/jira.mjs';
+import { ABSTAINED_LINE } from '../claude-code/unquarantine/scripts/report.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE = path.join(HERE, 'fixtures', 'unquarantine');

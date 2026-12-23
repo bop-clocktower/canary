@@ -27,8 +27,8 @@ Verified against the tree: `user_catalog_skill` appears in neither `_KNOWN_KEYS`
 (`ts/src/core/company-knowledge.ts:110-134`) nor `_SCALAR_FIELDS`
 (`ts/src/core/company-knowledge.ts:802-809`). Both skills instruct "Read
 `user_catalog_skill` from `.canary/company.json`"
-(`agents/skills/claude-code/canary-ci-ready/SKILL.md:162`,
-`agents/skills/claude-code/canary-failure-impact/SKILL.md:114`), and
+(`agents/skills/claude-code/ci-ready/SKILL.md:162`,
+`agents/skills/claude-code/failure-impact/SKILL.md:114`), and
 `canary-company-knowledge/SKILL.md:163` documents the key as an _unknown field_
 that the loader warns about and ignores. So the issue body's premise — that the
 skills "already know how to reach" the catalog through the loader — is wrong:

@@ -21,7 +21,7 @@ interface SkillFailures {
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCRIPT = join(
   REPO_ROOT,
-  'agents/skills/claude-code/canary-fail-fast/scripts/failures.mjs',
+  'agents/skills/claude-code/fail-fast/scripts/failures.mjs',
 );
 const skill = (await import(pathToFileURL(SCRIPT).href)) as SkillFailures;
 

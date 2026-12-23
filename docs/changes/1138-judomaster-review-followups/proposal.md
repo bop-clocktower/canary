@@ -85,7 +85,7 @@ unchained brief identical and keeps one ordering for the frame list.
   output; `CanaryTestExecutor.execute` gains an optional options argument.
 - **Registrations required:** none.
 - **Documentation updates:**
-  `agents/skills/claude-code/canary-judomaster/SKILL.md`,
+  `agents/skills/claude-code/judomaster/SKILL.md`,
   `docs/guides/incident-to-regression-test.md` (the cwd / `npx --yes` paragraph
   is now wrong), `CHANGELOG.md` (Unreleased).
 - **Architectural decisions:** none rise to an ADR (small, local changes).

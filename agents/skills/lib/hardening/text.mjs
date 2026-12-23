@@ -25,6 +25,11 @@
 //
 // Source stays ASCII: every special character is written as an escape.
 //
+// `plain` leaves GitHub Actions runner prefixes (`::`, `##[`) alone; repository
+// text printed in a CI log goes through `logLine` instead (#2053), wherever on
+// the line it lands. ts/src/core/hardening/text.ts is the
+// byte-identical twin of all four helpers.
+//
 // The repo scripts' CI annotations use this `plain` too, through
 // scripts/lib/workflow-command.mjs (#1997), so a change here also changes
 // what reaches the GitHub Checks UI.
@@ -85,6 +90,39 @@ export function plain(value, max = MAX_TEXT) {
     .replace(/\s+/g, ' ')
     .trim();
   return clamp(text, max);
+}
+
+/**
+ * Split every GitHub Actions runner command prefix in already-inert text
+ * (#2053). The runner reads a log line as a workflow command when, after
+ * leading whitespace, it starts with `::` or the legacy `##[`; `plain` keeps
+ * both, by design. Every adjacent `::` pair gets a space (a lookahead, so an
+ * odd run such as `:::` leaves none behind), and so does every `##[`. Every
+ * pair, not only a leading one: a wrapped or chopped value can put any of its
+ * words at the start of a line, and with no pair left none can open one.
+ *
+ * Run it AFTER the character policy (`plain` or `visible`), so a character
+ * the policy deletes, such as a ZWSP or an ESC sequence between the two
+ * colons, cannot rejoin a pair. Idempotent.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function splitCommands(text) {
+  return text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
+}
+
+/**
+ * `plain`, then `splitCommands`: one inert line that can also open a CI log
+ * line, or be wrapped onto one, without the runner reading it as a command.
+ * Clamped first, so the ellipsis never cuts a split pair.
+ *
+ * @param {unknown} value
+ * @param {number} [max]
+ * @returns {string}
+ */
+export function logLine(value, max = MAX_TEXT) {
+  return splitCommands(plain(value, max));
 }
 
 /**

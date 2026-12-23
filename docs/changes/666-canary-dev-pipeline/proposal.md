@@ -11,7 +11,7 @@ coverage-ties, critical-areas, abstention, time-budget
 Canary has two pipelines and neither fits the middle of a change.
 `canary-test-pipeline` is validation-shaped: it loops critical-areas, edge
 cases, failure impact, write-test and ci-ready until the suite is CI-ready
-(`agents/skills/claude-code/canary-test-pipeline/SKILL.md`, Phases 0-5).
+(`agents/skills/claude-code/test-pipeline/SKILL.md`, Phases 0-5).
 `canary-pr-guardian` is gate-shaped: it scores a finished diff and blocks once.
 At 10am with a half-written feature open, both are too heavy, so in practice
 nothing runs.
@@ -151,7 +151,7 @@ abstains. Exit 3 means "verified zero items" and nothing else, which stays true.
 
 ## Technical design
 
-### Layout — `agents/skills/claude-code/canary-dev-pipeline/`
+### Layout — `agents/skills/claude-code/dev-pipeline/`
 
 | File                  | Role                                                                                                                                                                                                                    |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

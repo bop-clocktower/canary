@@ -23,7 +23,10 @@
 // CLI, for workflow shell steps that have no other safe way to do it:
 //   node scripts/lib/workflow-command.mjs <cmd> [key=value ...] [-- message]
 
-import { plain as sharedPlain } from '../../agents/skills/lib/hardening/text.mjs';
+import {
+  plain as sharedPlain,
+  splitCommands,
+} from '../../agents/skills/lib/hardening/text.mjs';
 import { isMain } from './is-main.mjs';
 
 const COMMANDS = new Set([
@@ -49,6 +52,19 @@ const MAX = 4000;
  */
 export function plain(text, max = MAX) {
   return sharedPlain(text, max);
+}
+
+/**
+ * `plain`, then the shared `splitCommands` (#2053): every `::` pair and
+ * `##[` split, so the runner cannot read a `::cmd` or `##[cmd]` in the value,
+ * wherever on its log line it lands. Use it for any repository text a script
+ * prints, so no call site has to reason about position.
+ *
+ * @param {unknown} text
+ * @param {number} [max] code points kept, the `...` included
+ */
+export function logLine(text, max = MAX) {
+  return splitCommands(sharedPlain(text, max));
 }
 
 const escapeData = (s) =>

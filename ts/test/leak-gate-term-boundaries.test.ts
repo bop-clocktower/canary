@@ -37,6 +37,9 @@ function scan(denylist: string, body: string): number {
   execFileSync('git', ['-C', root, 'add', '-A']);
   const env: Record<string, string | undefined> = {
     ...process.env,
+    // Blanked: details are withheld on any Actions run, and CI runs this
+    // suite as one. GITHUB_EVENT_NAME is cleared below for the same reason.
+    GITHUB_ACTIONS: undefined,
     CANARY_LEAK_SCAN_ROOT: root,
     CANARY_PROPRIETARY_DENYLIST: denylist,
     CANARY_DENYLIST_FILE: join(root, 'no-such-denylist'),
