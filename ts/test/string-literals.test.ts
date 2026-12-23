@@ -255,3 +255,27 @@ describe('blankMultilineInteriors', () => {
     SCALING_TIMEOUT_MS,
   );
 });
+
+describe('literal boundaries, pinned to the exact output', () => {
+  it.each([
+    [
+      'an unterminated double quote',
+      "a = \"oops;\nb = 'x';",
+      "a = \"oops;\nb = ' ';",
+    ],
+    ['a quote straight after a comment', "/* c */'ab'", "/* c */'  '"],
+    [
+      'text around an interpolation',
+      '`ab${ {k: {}} }cd`',
+      '`  ${ {k: {}} }  `',
+    ],
+  ])('%s', (_name, code, expected) => {
+    expect(blankStringContent(code)).toBe(expected);
+  });
+
+  it('nested brackets inside an f-string field stay code', () => {
+    expect(blankStringContent('f"{g({1: 2})}ab"', { python: true })).toBe(
+      'f"{g({1: 2})}  "',
+    );
+  });
+});
