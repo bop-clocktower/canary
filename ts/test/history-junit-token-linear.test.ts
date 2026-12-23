@@ -4,42 +4,61 @@
  * Each start of an unterminated tag, comment or CDATA section used to scan to
  * the end of the input before failing, so a run of them cost O(n^2). The PI
  * case passes the CLI's well-formedness check, so `canary history record`
- * reaches it. The regex runs synchronously, so a vitest timeout cannot
- * interrupt it: each size finishes in seconds on the unfixed regex and fails
- * the budget, rather than hanging the suite.
+ * reaches it.
+ *
+ * Asserted as a growth ratio, not a wall-clock budget (#2063): 8x the run
+ * costs ~8x on the linear tokenizer and ~64x on a quadratic one, on an idle
+ * laptop or a loaded runner alike. The regex runs synchronously, so a vitest
+ * timeout cannot interrupt it: the sizes keep a quadratic regression to
+ * seconds per call, so it fails the ratio rather than hanging the suite.
  */
 
 import { describe, expect, it } from 'vitest';
 
 import { readJunitReport } from '../src/history/formats/junit-report.js';
 import { isWellFormedXml } from '../src/util/xml.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 
-const BUDGET_MS = 1000;
 const ctx = { suite: 's', repo: 'r', branch: 'b', commitSha: 'c', nowMs: 0 };
 
-const elapsedMs = (xml: string): number => {
-  const start = performance.now();
-  readJunitReport(xml, ctx);
-  return performance.now() - start;
+const readOf = (xml: (m: number) => string) => (m: number) => {
+  const text = xml(m);
+  return () => readJunitReport(text, ctx);
 };
 
 describe('JUnit tokenizer stays linear on unterminated markup', () => {
   it.each([
-    ['unclosed tags', '<a '.repeat(60_000)],
-    ['unclosed double-quoted attributes', '<a "'.repeat(40_000)],
-    ['unclosed single-quoted attributes', "<a '".repeat(40_000)],
-    ['one unclosed long tag name', `<${'a'.repeat(100_000)}`],
-    ['unclosed comments', '<!--'.repeat(100_000)],
-    ['unclosed CDATA sections', '<![CDATA['.repeat(100_000)],
-  ])('reads a run of %s within budget', (_label, body) => {
-    expect(elapsedMs(`<testsuites>${body}`)).toBeLessThan(BUDGET_MS);
-  });
+    ['unclosed tags', '<a ', 4_000],
+    ['unclosed double-quoted attributes', '<a "', 2_500],
+    ['unclosed single-quoted attributes', "<a '", 2_500],
+    ['unclosed comments', '<!--', 6_000],
+    ['unclosed CDATA sections', '<![CDATA[', 6_000],
+  ])(
+    'reads a run of %s in linear time',
+    (_label, unit, n) => {
+      expectScaling(readOf((m) => `<testsuites>${unit.repeat(n * m)}`));
+    },
+    SCALING_TIMEOUT_MS,
+  );
 
-  it('reads a well-formed report hiding tags in a PI within budget', () => {
-    const xml = `<testsuites><?x ${'<a '.repeat(60_000)}' ?></testsuites>`;
-    expect(isWellFormedXml(xml)).toBe(true);
-    expect(elapsedMs(xml)).toBeLessThan(BUDGET_MS);
-  });
+  it(
+    'reads one unclosed long tag name in linear time',
+    () => {
+      expectScaling(readOf((m) => `<testsuites><${'a'.repeat(6_000 * m)}`));
+    },
+    SCALING_TIMEOUT_MS,
+  );
+
+  it(
+    'reads a well-formed report hiding tags in a PI in linear time',
+    () => {
+      const xml = (m: number) =>
+        `<testsuites><?x ${'<a '.repeat(4_000 * m)}' ?></testsuites>`;
+      expect(isWellFormedXml(xml(8))).toBe(true);
+      expectScaling(readOf(xml));
+    },
+    SCALING_TIMEOUT_MS,
+  );
 });
 
 describe('JUnit tokenizer keeps well-formed tokens', () => {
