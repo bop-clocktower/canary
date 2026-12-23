@@ -28,12 +28,17 @@ const HOOK = join(
   'block-no-verify.mjs',
 );
 
-function exitFor(command: string): number | null {
+// `timeout` kills a hung hook, so its status comes back null and fails the
+// assertion: a time bound without reading the clock.
+function exitFor(command: string, timeout?: number): number | null {
   return spawnSync('node', [HOOK], {
     input: JSON.stringify({ tool_input: { command } }),
     encoding: 'utf-8',
+    timeout,
   }).status;
 }
+
+const BOUND_MS = 10_000;
 
 const FLAG = '--no-' + 'verify';
 
@@ -237,21 +242,15 @@ describe('block-no-verify stays fast on large input', () => {
   });
 
   it('decides a long unclosed brace list quickly', () => {
-    const started = Date.now();
-    exitFor(`git commit {${'a,'.repeat(20_000)}`);
-    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(exitFor(`git commit {${'a,'.repeat(20_000)}`, BOUND_MS)).toBe(2);
   });
 
   it('decides thousands of single-alternative brace groups quickly', () => {
-    const started = Date.now();
-    exitFor(`git commit ${'{a..a}'.repeat(10_000)}`);
-    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(exitFor(`git commit ${'{a..a}'.repeat(10_000)}`, BOUND_MS)).toBe(2);
   });
 
   it('decides repeated git commit words quickly', () => {
-    const started = Date.now();
-    expect(exitFor(`$( ${'git commit '.repeat(1_480)}`)).toBe(0);
     // A pathological guard only: the cubic pattern took 40 s at 4,000 repeats.
-    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(exitFor(`$( ${'git commit '.repeat(1_480)}`, BOUND_MS)).toBe(0);
   });
 });
