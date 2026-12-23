@@ -21,7 +21,7 @@ import { oldPath } from './testindex.mjs';
  * Does this file replace the area with a mock, so that its tests never run it
  * (#1333)? Mocking only the barrel leaves a direct import of the area real.
  */
-export function mocksArea(e, ctx) {
+function mocksArea(e, ctx) {
   const kind = importKind(e.mocks, ctx);
   if (kind === 'barrel') return importKind(e.imports, ctx) !== 'direct';
   return kind === 'direct';
