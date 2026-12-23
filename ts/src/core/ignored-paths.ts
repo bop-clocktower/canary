@@ -28,6 +28,9 @@ export function ignoredPaths(root: string): ReadonlySet<string> {
   );
   // The scanned repository is untrusted: `core.fsmonitor` names a program git
   // runs, and a bare repository committed as plain files brings its own config.
+  // A partial clone fetches a missing `.gitignore` over a transport its config
+  // names. `GIT_NO_LAZY_FETCH` stops that; older gits need the protocol block.
+  const offline = { GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none' };
   const safe = ['core.fsmonitor=false', 'safe.bareRepository=explicit'];
   const args = ['ls-files', '-z', '--others', '--ignored'];
   const res = spawnSync(
@@ -37,7 +40,7 @@ export function ignoredPaths(root: string): ReadonlySet<string> {
       ...['-C', root, ...args, '--exclude-standard', '--directory'],
     ],
     {
-      env: { ...env, GIT_OPTIONAL_LOCKS: '0' },
+      env: { ...env, GIT_OPTIONAL_LOCKS: '0', ...offline },
       encoding: 'utf-8',
       maxBuffer: Infinity,
     },

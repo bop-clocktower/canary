@@ -158,4 +158,33 @@ describe('a scanned repository cannot run its own command', () => {
     expect(names(collectTestFiles(bare))).toEqual(['bare/a.test.ts']);
     expect(existsSync(marker)).toBe(false);
   });
+
+  it('through a partial clone that fetches a missing .gitignore', () => {
+    git('init', '-q');
+    put('a.test.ts');
+    put('sub/b.test.ts'); // git reads ignore rules only on meeting a directory
+    put('.gitignore', 'generated/\n');
+    git('add', '.');
+    const blob = String(git('rev-parse', ':.gitignore')).trim();
+    git('update-index', '--skip-worktree', '.gitignore');
+    rmSync(join(root, '.gitignore'));
+    rmSync(join(root, '.git/objects', blob.slice(0, 2), blob.slice(2)), {
+      force: true,
+    });
+    const marker = join(root, 'ssh-ran');
+    for (const [key, value] of [
+      ['core.repositoryformatversion', '1'],
+      ['extensions.partialClone', 'origin'],
+      ['remote.origin.url', 'ssh://host.invalid/repo'],
+      ['remote.origin.promisor', 'true'],
+      ['remote.origin.partialclonefilter', 'blob:none'],
+      ['core.sshCommand', `touch '${marker}'; false`],
+    ] as const)
+      git('config', key, value);
+    expect(names(collectTestFiles(root))).toEqual([
+      'a.test.ts',
+      'sub/b.test.ts',
+    ]);
+    expect(existsSync(marker)).toBe(false);
+  });
 });
