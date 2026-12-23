@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { CliExitError } from '../src/cli-common.js';
 import { buildCoverageMapCommand } from '../src/coverage-map/cli.js';
+import { md } from '../src/core/md-code.js';
 
 const FIXTURES = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -111,7 +112,7 @@ describe('coverage-map report on the graded fixture (wildcat P2)', () => {
       VITEST,
       ...NOW,
     ]);
-    expect(r.out).toContain(`waived (${ISSUE})`);
+    expect(r.out).toContain(`waived (${md(ISSUE)})`);
     expect(r.out).toContain('**1 of 2 journeys covered at every depth**');
   });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { GradedCell, Grading } from '../src/coverage-map/grading/types.js';
 import { windows } from '../src/coverage-map/inputs/waivers.js';
+import { md } from '../src/core/md-code.js';
 import {
   cellText,
   gradingLines,
@@ -59,7 +60,8 @@ describe('cellText', () => {
           issue: 'https://github.com/acme/app/issues/123',
         },
       }),
-      'waived (https://github.com/acme/app/issues/123)',
+      // The issue is repository text, so it prints neutralised (#2015).
+      `waived (${md('https://github.com/acme/app/issues/123')})`,
     ],
     [
       cell({ state: 'unknown', source: 'no catalog adapter' }),

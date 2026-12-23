@@ -15,6 +15,12 @@ import type {
 } from '../grading/types.js';
 import { DEFAULT_HISTORY } from '../results/collect.js';
 import { DEPTHS } from '../types.js';
+import { md } from '../../core/md-code.js';
+
+// Repository text (ids, paths, issues, sources, errors) is `md` where it is
+// interpolated, as in render.ts (#2015). Enums and counts print as they are.
+const names = (values: readonly string[]): string =>
+  values.map((v) => md(v)).join(', ');
 
 const coveredText = (c: GradedCell): string => {
   const marker = c.marker === undefined ? '' : ` + ${c.marker}`;
@@ -24,12 +30,15 @@ const coveredText = (c: GradedCell): string => {
 
 const STATE_TEXT: Readonly<Record<CellState, (c: GradedCell) => string>> = {
   covered: coveredText,
-  stale: (c) => `stale (last run ${c.lastRun ?? 'undated'})`,
+  stale: (c) =>
+    `stale (last run ${c.lastRun === undefined ? 'undated' : md(c.lastRun)})`,
   skipped: () => 'skipped (every result skipped)',
-  waived: (c) => `waived (${c.waiver?.issue ?? 'no issue'})`,
+  waived: (c) =>
+    `waived (${c.waiver === undefined ? 'no issue' : md(c.waiver.issue)})`,
   na: () => 'na',
   gap: () => 'gap',
-  unknown: (c) => `unknown (${c.source ?? 'no source named'})`,
+  unknown: (c) =>
+    `unknown (${c.source === undefined ? 'no source named' : md(c.source)})`,
   excluded: () => 'excluded',
 };
 
@@ -83,7 +92,7 @@ const listed = (items: readonly string[], sep: string): string =>
 function sourcesLine(r: Grading['results']): string {
   const bad = r.sources.filter((s) => s.error !== null);
   const list = listed(
-    bad.map((s) => `${s.path} (${s.error})`),
+    bad.map((s) => `${md(s.path)} (${md(s.error ?? '')})`),
     ': ',
   );
   const read = r.sources.length - bad.length;
@@ -94,7 +103,7 @@ function sourcesLine(r: Grading['results']): string {
 function undatedPart(r: Grading['results']): string {
   const undated = r.sources.filter((s) => s.undated > 0);
   if (undated.length === 0) return '';
-  const named = undated.map((s) => `${s.path} (${s.undated} row(s))`);
+  const named = undated.map((s) => `${md(s.path)} (${s.undated} row(s))`);
   return `; ${undated.length} with no timestamp, so never fresh: ${named.join(', ')}`;
 }
 
@@ -102,7 +111,7 @@ function ciLine(ci: Grading['ci']): string {
   const unread =
     ci.unreadable.length === 0
       ? ''
-      : ` (${ci.unreadable.map((u) => u.file).join(', ')})`;
+      : ` (${names(ci.unreadable.map((u) => u.file))})`;
   return `- CI (GitHub Actions): ${ci.workflows} workflow file(s); ${ci.jobs} job(s) on pull_request, push or schedule; ${ci.offTrigger} job(s) on other triggers, not counted; ${ci.unreadable.length} unreadable${unread}; wired test files: ${ci.wiredFiles}`;
 }
 
@@ -110,9 +119,9 @@ function journeyLabel(j: GradedRow): string {
   const notes = [
     j.undeclared ? 'undeclared' : '',
     j.ui ? '' : 'no UI',
-    j.template ?? '',
+    md(j.template ?? ''),
   ].filter((s) => s !== '');
-  return notes.length > 0 ? `${j.id} (${notes.join(', ')})` : j.id;
+  return notes.length > 0 ? `${md(j.id)} (${notes.join(', ')})` : md(j.id);
 }
 
 const row = (j: GradedRow): string =>
@@ -136,7 +145,7 @@ export function gridSection(m: GradedMap): string {
 function notes(m: GradedMap): string[] {
   const out: string[] = [];
   const overlaps = m.overlaps.map(
-    (o) => `${o.file} (${o.journeys.join(', ')})`,
+    (o) => `${md(o.file)} (${names(o.journeys)})`,
   );
   if (overlaps.length > 0)
     out.push(
@@ -144,7 +153,7 @@ function notes(m: GradedMap): string[] {
       `Overlapping paths (${overlaps.length}): ${overlaps.join('; ')}. The paths of more than one journey match these files, so each counts for every one of them.`,
     );
   const levels = m.unrecognisedLevels.map(
-    (u) => `${u.file} (${u.levels.join(', ')})`,
+    (u) => `${md(u.file)} (${names(u.levels)})`,
   );
   if (levels.length > 0)
     out.push(
@@ -152,7 +161,7 @@ function notes(m: GradedMap): string[] {
       `Unrecognised levels (${levels.length}): ${levels.join('; ')}. These files are placed at their recognised levels only; no alias maps the levels shown.`,
     );
   const unused = m.grading.unusedWaivers.map(
-    (w) => `${w.journey} ${w.depth} (${w.issue})`,
+    (w) => `${md(w.journey)} ${w.depth} (${md(w.issue)})`,
   );
   if (unused.length > 0)
     out.push(

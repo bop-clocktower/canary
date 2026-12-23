@@ -137,22 +137,22 @@ function deployablesSection(m: GradedMap): string {
     );
   }
   if (m.folded.length > 0) {
-    const folded = m.folded
+    const list = m.folded
       .map((f) => `${md(f.id)} (into ${md(f.into)})`)
       .join('; ');
     lines.push(
       '',
-      `Folded into an enclosing deployable (${m.folded.length}): ${folded}. A package.json with no bin, main or exports inside another deployable is part of it, so its files count there.`,
+      `Folded into an enclosing deployable (${m.folded.length}): ${list}. A package.json with no bin, main or exports inside another deployable is part of it, so its files count there.`,
     );
   }
   const unclassified = unclassifiedOf(m);
   if (unclassified.length > 0) {
-    const named = unclassified
+    const list = unclassified
       .map((u) => `${md(u.id)} (${names(u.markers)})`)
       .join('; ');
     lines.push(
       '',
-      `Unclassified (${unclassified.length}): ${named}. A marker was found that no kind rule recognises.`,
+      `Unclassified (${unclassified.length}): ${list}. A marker was found that no kind rule recognises.`,
     );
   }
   return lines.join('\n');
@@ -187,6 +187,9 @@ const REASONS: Readonly<Record<UnplacedReason, string>> = {
   'not-in-tree': 'result names a file not in the tree',
   'unknown-level': 'suite level not recognised',
 };
+
+const quoted = (v: string | undefined): string =>
+  v === undefined ? '' : ` ("${md(v)}")`;
 
 function unplacedSection(m: GradedMap): string {
   if (m.unplaced.length === 0) return '';

@@ -620,6 +620,31 @@ const ROWS: GateRow[] = [
     },
   },
   {
+    // #1937: roles and tenants are non-empty but `endpoints: {}`, so the grid
+    // has 0 cells. A zero-test suite would read as a complete matrix.
+    command: 'permission-matrix (model declares no endpoints)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['Wrote '],
+    run: (base) =>
+      invokeCanary([
+        'permission-matrix',
+        emptyMatrix(base),
+        '--out',
+        join(base, 'pm.spec.ts'),
+      ]),
+  },
+  {
+    command: 'permission-matrix --json (model declares no endpoints)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['Wrote '],
+    run: (base) =>
+      invokeCanary(['permission-matrix', emptyMatrix(base), '--json']),
+  },
+  {
     // #855: no source holds a record, so the pack lists six controls and no
     // evidence. It is still written, but an "evidence: N" line here would be a
     // count of nothing.

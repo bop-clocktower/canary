@@ -148,7 +148,7 @@ function runReport(opts: ReportOpts, deps: Deps): void {
     for (const e of built.errors) deps.err(`coverage-map: ${text(e)}`);
     throw new CliExitError(2);
   }
-  for (const w of built.warnings) deps.err(`coverage-map: warning: ${w}`);
+  for (const w of built.warnings) deps.err(`coverage-map: warning: ${text(w)}`);
   const d = denominatorOf(built.map, built.runs);
   const why = nothingToMap(root, built.map, d);
   const abstained = abstention(checkedOf(built.map), why, d, opts, deps);
