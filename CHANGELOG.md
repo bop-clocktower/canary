@@ -708,6 +708,17 @@ under the project's former name) are documented in the
   resolve inside a skill are now copied as they are, so they keep working in the
   copy.
 
+- **The sirens no longer import Python from the directory they run in
+  (CWE-427).** `canary-session-siren.sh` is a user-level SessionStart hook, so
+  it runs in the cwd of every repo you open, and its `python3 -c` / `python3 -`
+  calls put that cwd first on `sys.path`: a repo carrying a `json.py` ran its
+  own code at session start. Every `python3` in `canary-session-siren.sh` and
+  `canary-deep-siren.sh` now runs with `-I` (isolated mode), which drops the
+  cwd from `sys.path` and ignores `PYTHON*` env and the user site. Machines
+  with installed copies in `~/.claude/hooks/` pick this up with
+  `node scripts/install-siren.mjs --install-hooks` (the siren's check 0 names
+  the same remedy once the marketplace clone has it).
+
 ## [10.2.0] - 2026-12-21
 
 ### Added

@@ -179,7 +179,11 @@ emit_and_exit() {
   # exits 0 — which Claude Code reads as "healthy". A siren that cannot sound
   # is worse than no siren, so the emit is checked and there is a plain-text
   # fallback.
-  if ! python3 - "${FINDINGS[@]}" <<'EOF'
+  #
+  # Every python3 here runs with -I: this hook runs in the cwd of every repo
+  # the user opens, and -c / - put the cwd first on sys.path, so a repo with
+  # a json.py would run its code at session start (CWE-427). -I drops it.
+  if ! python3 -I - "${FINDINGS[@]}" <<'EOF'
 import json, sys
 findings = sys.argv[1:]
 lines = "\n".join(f"  - {f}" for f in findings)
@@ -293,7 +297,7 @@ fi
 #    bypassed the plugin system entirely, so nothing tracked versions).
 if ! grep -q '"canary@bop-clocktower"' "$CLAUDE_DIR/plugins/installed_plugins.json" 2>/dev/null; then
   FINDINGS+=("canary plugin NOT installed (claude plugin install canary@bop-clocktower)")
-elif ! python3 -c "
+elif ! python3 -I -c "
 import json,sys
 d=json.load(open(sys.argv[1]))
 sys.exit(0 if d.get('enabledPlugins',{}).get('canary@bop-clocktower') else 1)" "$CLAUDE_DIR/settings.json" 2>/dev/null; then
@@ -355,7 +359,7 @@ fi
 INSTALLED_JSON="$CLAUDE_DIR/plugins/installed_plugins.json"
 PLUGIN_INSTALLED=0
 grep -q '"canary@bop-clocktower"' "$INSTALLED_JSON" 2>/dev/null && PLUGIN_INSTALLED=1
-read -r INST_VER INST_SHA <<<"$(python3 -c "
+read -r INST_VER INST_SHA <<<"$(python3 -I -c "
 import json,sys
 e=(json.load(open(sys.argv[1])).get('plugins',{}).get('canary@bop-clocktower') or [{}])[0]
 print(e.get('version') or 'unknown', e.get('gitCommitSha') or 'unknown')" "$INSTALLED_JSON" 2>/dev/null || echo "unknown unknown")"
