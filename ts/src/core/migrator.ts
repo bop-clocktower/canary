@@ -462,6 +462,27 @@ function realPathIfPresent(path: string): string {
 }
 
 /**
+ * The `.canary/skills` directory an overlay tier root holds, or `null`.
+ *
+ * CWE-59: a linked `.canary` or `.canary/skills` would move the whole source
+ * tree -- and with it every containment base derived from it -- outside the
+ * tier root, so either is refused by name, as on the destination side. When
+ * *root* is itself a `.canary/skills` directory it is the caller's own path
+ * and is taken as given.
+ */
+function overlaySkillsDirOf(root: string): string | null {
+  const nested = join(root, ...SKILLS_REL);
+  if (isDir(nested)) {
+    refuseSymlinkBelow(root, join(...SKILLS_REL));
+    return nested;
+  }
+  // Maybe root IS the .canary/skills dir directly.
+  const direct =
+    basename(root) === 'skills' && basename(resolve(root, '..')) === '.canary';
+  return direct ? root : null;
+}
+
+/**
  * CWE-59: a skill directory that is itself a link would make its TARGET the
  * containment base every later check trusts (`refuseEscapingLinks`,
  * `resolveTemplatePath`), so a link to anywhere on the machine running
@@ -2133,18 +2154,8 @@ export class HarnessMigrator {
     const seenDirs = new Set<string>();
 
     for (const root of candidateRoots) {
-      let overlaySkillsDir = join(root, '.canary', 'skills');
-      if (!isDir(overlaySkillsDir)) {
-        // Maybe root IS the .canary/skills dir directly.
-        if (
-          basename(root) === 'skills' &&
-          basename(resolve(root, '..')) === '.canary'
-        ) {
-          overlaySkillsDir = root;
-        } else {
-          continue;
-        }
-      }
+      const overlaySkillsDir = overlaySkillsDirOf(root);
+      if (overlaySkillsDir === null) continue;
       let entries: string[];
       try {
         entries = readdirSync(overlaySkillsDir).sort();

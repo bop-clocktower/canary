@@ -19,6 +19,7 @@ import {
   readFileSync,
   readdirSync,
   readlinkSync,
+  renameSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -393,5 +394,38 @@ posixOnly('migrate --apply refuses an untrusted skill-dir base', () => {
     expect(results.map((r) => r.status)).toEqual(['skipped']);
     expect(readdirSync(s.root).sort()).toEqual(['.canary', 'keep.txt']);
     expect(readFileSync(join(s.root, 'keep.txt'), 'utf-8')).toBe('KEEP');
+  });
+});
+
+posixOnly('migrate --apply refuses a linked overlay `.canary` ancestor', () => {
+  /** Move the probe overlay's `.canary` (or `.canary/skills`) outside and link it back. */
+  function relocate(s: ReturnType<typeof probeSetup>, rel: string[]): string {
+    const real = join(s.overlay, ...rel);
+    const moved = join(s.outside, rel.join('-'));
+    renameSync(real, moved);
+    symlinkSync(moved, real);
+    return real;
+  }
+
+  it('refuses an overlay `.canary` that links outside the overlay', () => {
+    const s = probeSetup();
+    const link = relocate(s, ['.canary']);
+    expect(() => s.mig.deploySkills(['api'], s.overlay, s.root, false)).toThrow(
+      link,
+    );
+    expect(() =>
+      s.mig.installWorkflows(['api'], s.overlay, s.root, false),
+    ).toThrow(link);
+    expect(existsSync(join(s.root, '.canary'))).toBe(false);
+    expect(existsSync(join(s.root, '.github'))).toBe(false);
+  });
+
+  it('refuses an overlay `.canary/skills` that links outside the overlay', () => {
+    const s = probeSetup();
+    const link = relocate(s, ['.canary', 'skills']);
+    expect(() => s.mig.deploySkills(['api'], s.overlay, s.root, false)).toThrow(
+      link,
+    );
+    expect(existsSync(join(s.root, '.canary'))).toBe(false);
   });
 });
