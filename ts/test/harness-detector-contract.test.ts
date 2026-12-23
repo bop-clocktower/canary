@@ -94,29 +94,34 @@ function folderIds(plugin: string, dir: string): string[] {
     .map((e) => `${plugin}:${e.name}`);
 }
 
+/**
+ * The ids one manifest `skills` entry contributes: a folder holding SKILL.md
+ * is one skill, any other existing folder is a parent of skill folders.
+ */
+function entryIds(plugin: string, defaultDir: string, dir: string): string[] {
+  if (!hasSkillMd(dir)) return existsSync(dir) ? folderIds(plugin, dir) : [];
+  const underDefault = !relative(defaultDir, dir).startsWith('..');
+  const md = readFileSync(join(dir, 'SKILL.md'), 'utf-8');
+  // Observed: a `name:` already qualified with this plugin is not
+  // qualified twice (`canary:canary-x` stays `canary:canary-x`).
+  const name = underDefault
+    ? undefined
+    : frontmatterName(md)?.replace(new RegExp(`^${plugin}:`), '');
+  return [`${plugin}:${name ?? basename(dir)}`];
+}
+
 /** The skill ids Claude Code exposes for the plugin rooted at `root`. */
 function exposedSkillIds(root: string): string[] {
   const manifest = JSON.parse(readFileSync(join(root, MANIFEST), 'utf-8'));
   const plugin: string = manifest.name;
   const defaultDir = join(root, 'skills');
-  const ids = new Set<string>();
-  if (existsSync(defaultDir)) {
-    for (const id of folderIds(plugin, defaultDir)) ids.add(id);
-  }
+  const ids = new Set<string>(
+    existsSync(defaultDir) ? folderIds(plugin, defaultDir) : [],
+  );
   const entries: string[] = [manifest.skills ?? []].flat();
   for (const entry of entries) {
-    const dir = join(root, entry);
-    const underDefault = !relative(defaultDir, dir).startsWith('..');
-    if (hasSkillMd(dir)) {
-      const md = readFileSync(join(dir, 'SKILL.md'), 'utf-8');
-      // Observed: a `name:` already qualified with this plugin is not
-      // qualified twice (`canary:canary-x` stays `canary:canary-x`).
-      const name = underDefault
-        ? undefined
-        : frontmatterName(md)?.replace(new RegExp(`^${plugin}:`), '');
-      ids.add(`${plugin}:${name ?? basename(dir)}`);
-    } else if (existsSync(dir)) {
-      for (const id of folderIds(plugin, dir)) ids.add(id);
+    for (const id of entryIds(plugin, defaultDir, join(root, entry))) {
+      ids.add(id);
     }
   }
   return [...ids];
