@@ -462,27 +462,32 @@ function realPathIfPresent(path: string): string {
 }
 
 /**
- * The `.canary/skills` directory an overlay tier root holds, or `null`.
+ * The ONE way a tier root becomes the `.canary/skills` directory skills are
+ * read from, or `null` when it holds none.
  *
- * CWE-59: a linked `.canary` or `.canary/skills` would move the whole source
- * tree -- and with it every containment base derived from it -- outside the
- * tier root, so either is refused by name, as on the destination side --
- * whether *root* is the overlay root or the `.canary/skills` dir itself.
+ * *root* is either an overlay root or a `.canary/skills` directory itself
+ * (decided by name, before anything is read). The overlay root it implies is
+ * realpath'd once -- that path is the caller's own choice -- and every
+ * component below it, `.canary` then `skills`, is lstat'd and refused by name
+ * if it is a link (CWE-59): a linked ancestor would move the whole source
+ * tree, and every containment base derived from it, out of the overlay. The
+ * returned path is the checked one, so no caller can reach a skills dir that
+ * skipped the check.
  */
-function overlaySkillsDirOf(root: string): string | null {
-  const nested = join(root, ...SKILLS_REL);
-  if (isDir(nested)) {
-    refuseSymlinkBelow(root, join(...SKILLS_REL));
-    return nested;
+function resolveOverlaySkillsRoot(root: string): string | null {
+  const lexical = resolve(root);
+  const isSkillsDir =
+    basename(lexical) === 'skills' && basename(dirname(lexical)) === '.canary';
+  const overlayRoot = isSkillsDir ? dirname(dirname(lexical)) : lexical;
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(overlayRoot);
+  } catch {
+    return null;
   }
-  // Maybe root IS the .canary/skills dir directly. Same ancestor check,
-  // anchored at the overlay root two levels up (lexically, so a linked
-  // `.canary` above it is still seen as a link, never followed).
-  const direct =
-    basename(root) === 'skills' && basename(resolve(root, '..')) === '.canary';
-  if (!direct) return null;
-  refuseSymlinkBelow(resolve(root, '..', '..'), join(...SKILLS_REL));
-  return root;
+  refuseSymlinkBelow(realRoot, join(...SKILLS_REL));
+  const skillsDir = join(realRoot, ...SKILLS_REL);
+  return isDir(skillsDir) ? skillsDir : null;
 }
 
 /**
@@ -2157,7 +2162,7 @@ export class HarnessMigrator {
     const seenDirs = new Set<string>();
 
     for (const root of candidateRoots) {
-      const overlaySkillsDir = overlaySkillsDirOf(root);
+      const overlaySkillsDir = resolveOverlaySkillsRoot(root);
       if (overlaySkillsDir === null) continue;
       let entries: string[];
       try {

@@ -458,3 +458,90 @@ posixOnly('migrate --apply refuses a linked overlay `.canary` ancestor', () => {
     expect(existsSync(join(s.root, '.canary'))).toBe(false);
   });
 });
+
+posixOnly('every overlay entry shape gets the same ancestor check', () => {
+  type Shape = {
+    shape: string;
+    /** Arrange the overlay; return the overlayPath argument and, if refused, the link. */
+    arrange: (s: ReturnType<typeof probeSetup>) => {
+      arg: string;
+      link?: string;
+    };
+  };
+  /** Move `<overlay>/<rel>` outside the overlay and link it back. */
+  const relocate = (s: ReturnType<typeof probeSetup>, rel: string[]) => {
+    const real = join(s.overlay, ...rel);
+    const moved = join(s.outside, rel.join('-'));
+    renameSync(real, moved);
+    symlinkSync(moved, real);
+    return real;
+  };
+  const skills = (s: ReturnType<typeof probeSetup>) =>
+    join(s.overlay, '.canary', 'skills');
+  const shapes: Shape[] = [
+    { shape: 'overlay root', arrange: (s) => ({ arg: s.overlay }) },
+    { shape: 'direct skills dir', arrange: (s) => ({ arg: skills(s) }) },
+    {
+      shape: 'overlay root, linked .canary',
+      arrange: (s) => ({ arg: s.overlay, link: relocate(s, ['.canary']) }),
+    },
+    {
+      shape: 'overlay root, linked skills',
+      arrange: (s) => ({
+        arg: s.overlay,
+        link: relocate(s, ['.canary', 'skills']),
+      }),
+    },
+    {
+      shape: 'direct skills dir, linked .canary',
+      arrange: (s) => ({ arg: skills(s), link: relocate(s, ['.canary']) }),
+    },
+    {
+      shape: 'direct skills dir, linked skills',
+      arrange: (s) => ({
+        arg: skills(s),
+        link: relocate(s, ['.canary', 'skills']),
+      }),
+    },
+    {
+      // The link target itself holds `.canary/skills/<skill>/SKILL.md`, so a
+      // nested-first lookup would find a skills dir INSIDE the link target
+      // and never look at the link.
+      shape: 'direct skills dir, link-in-target',
+      arrange: (s) => {
+        const target = join(s.outside, 'decoy');
+        const inner = join(target, '.canary', 'skills', 'canary-decoy');
+        mkdirSync(inner, { recursive: true });
+        writeFileSync(
+          join(inner, 'SKILL.md'),
+          '---\nname: canary-decoy\ndeploy_to: [all]\n' +
+            'install_workflows: [templates/decoy.yml]\n---\n\n# d\n',
+          'utf-8',
+        );
+        mkdirSync(join(inner, 'templates'));
+        writeFileSync(join(inner, 'templates', 'decoy.yml'), PROBE_YML);
+        rmSync(join(s.overlay, '.canary'), { recursive: true });
+        mkdirSync(join(s.overlay, '.canary'));
+        const link = join(s.overlay, '.canary', 'skills');
+        symlinkSync(target, link);
+        return { arg: link, link };
+      },
+    },
+  ];
+
+  it.each(shapes)('$shape', ({ arrange }) => {
+    const s = probeSetup();
+    const { arg, link } = arrange(s);
+    if (link === undefined) {
+      const results = s.mig.deploySkills(['api'], arg, s.root, false);
+      expect(results.map((r) => r.status)).toEqual(['copied']);
+      return;
+    }
+    expect(() => s.mig.deploySkills(['api'], arg, s.root, false)).toThrow(link);
+    expect(() => s.mig.installWorkflows(['api'], arg, s.root, false)).toThrow(
+      link,
+    );
+    expect(existsSync(join(s.root, '.canary'))).toBe(false);
+    expect(existsSync(join(s.root, '.github'))).toBe(false);
+  });
+});
