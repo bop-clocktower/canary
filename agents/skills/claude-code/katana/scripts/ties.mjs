@@ -69,16 +69,41 @@ const belongs = (deletion, ctx, scope) =>
   importKind(scope.importsOf(deletion.file), ctx) !== null;
 
 /**
- * Is the deleted test tied to the area for certain? Named for the symbol and
- * belonging to it, or importing its module directly -- a behaviour title
- * ("creates a link ...") over a direct import is still the area's test (#1253).
- * A test that mocked the area never covered it.
+ * Did the deleted test's file mock the area before the diff (#1333)? null when
+ * it may have: a mock is in sight, but the old file cannot be rebuilt.
  */
-export const tiedDeletion = (deletion, ctx, scope) =>
+function wasMocked(deletion, ctx, scope) {
+  const { sure, entries } = scope.before(deletion.file);
+  if (!entries.some((e) => mocksArea(e, ctx))) return false;
+  return sure ? true : null;
+}
+
+/** Named for the symbol and belonging to the area, or importing it directly. */
+const linked = (deletion, ctx, scope) =>
   ctx.syms.size > 0 &&
   ((nameCovers(deletion.name, ctx.syms) && belongs(deletion, ctx, scope)) ||
-    importKind(scope.importsOf(deletion.file), ctx) === 'direct') &&
-  !mocksArea(scope.entryOf(deletion.file), ctx);
+    importKind(scope.importsOf(deletion.file), ctx) === 'direct');
+
+/**
+ * Is the deleted test tied to the area for certain? A behaviour title
+ * ("creates a link ...") over a direct import is still the area's test (#1253),
+ * but a test that mocked the area never covered it.
+ */
+export const tiedDeletion = (deletion, ctx, scope) =>
+  linked(deletion, ctx, scope) && wasMocked(deletion, ctx, scope) === false;
+
+/** Tied to the area, unless its file mocked it, which cannot be told. */
+export const undecided = (deletion, ctx, scope) =>
+  linked(deletion, ctx, scope) && wasMocked(deletion, ctx, scope) === null;
+
+/** Why a related deletion is not tied to the area, for the evidence line. */
+export function whyUntied(d, ctx, scope) {
+  const mocked = wasMocked(d, ctx, scope);
+  if (mocked === null) {
+    return 'may have mocked it (the diff does not match the file on disk)';
+  }
+  return mocked ? 'mocked it' : 'neither imports it nor is named for it';
+}
 
 /**
  * Shares a significant directory with the area, or is near it -- or, for a

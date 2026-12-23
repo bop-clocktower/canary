@@ -117,18 +117,24 @@ area's module, or its directory's barrel without also importing the module
 directly. These still run the real code, so they do not count as mocks: a
 factory that calls `importActual`, `requireActual` or vitest's `importOriginal`
 parameter for that module, `{ spy: true }`, a file that calls `unmock` on it,
-and a mock of any other module. A deleted test that mocked the area is not its
-last coverage either.
+and a mock of any other module.
+
+A **deleted** test that mocked the area was never its coverage either. It is
+judged by its file as it was before the diff, rebuilt by undoing the diff's
+hunks on the file on disk, so a mock the same diff adds does not excuse the
+deletion. When the two do not match and a mock of the area is in sight, katana
+cannot tell, and the area is reported as `unlinked`, at stake. Remaining
+coverage is always read from the file as it is now.
 
 With those terms:
 
 1. **The deleted test must have belonged to the area.** Its file is near the
-   area, is named for it, or imported it. Imports of a deleted file are read
-   from the diff, since the file is gone from disk. Deleting an unrelated
-   `engine signal` UI test is not a coverage loss for `src/engine.ts`, even
-   though the names match. A deleted test that imports the area directly is tied
-   to it even when its title only describes behaviour ("creates a link whose
-   page is the run report"), as integration tests usually do (#1253).
+   area, is named for it, or imported it. Its imports are those its file had
+   before the diff; for a deleted file they are read from the diff. Deleting an
+   unrelated `engine signal` UI test is not a coverage loss for `src/engine.ts`,
+   even though the names match. A deleted test that imports the area directly is
+   tied to it even when its title only describes behaviour ("creates a link
+   whose page is the run report"), as integration tests usually do (#1253).
 2. **A remaining test file still covers the area** when it has at least one test
    and either imports the area, or is near it and named for it, whatever its
    titles say. Failing that, it still covers the area if it is near (or imports

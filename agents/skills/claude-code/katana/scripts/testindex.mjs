@@ -111,9 +111,32 @@ function testIndex(repo) {
 const stripAb = (p) =>
   p.startsWith('a/') || p.startsWith('b/') ? p.slice(2) : p;
 
-/** The text of every file a diff touches, from its hunk lines on both sides. */
-function diffFileTexts(diff) {
-  const texts = new Map();
+/** The line a hunk starts at on its new side, as an index to splice at. */
+function hunkStart(header) {
+  const m = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(header);
+  if (!m) return -1;
+  // With no new-side lines, the hunk sits after the line it names.
+  return m[2] === '0' ? Number(m[1]) : Number(m[1]) - 1;
+}
+
+/** One line under a file's header: a hunk header, or a line of a hunk. */
+function addDiffLine(file, raw) {
+  if (raw.startsWith('@@'))
+    file.hunks.push({ at: hunkStart(raw), before: [], after: [] });
+  if (!/^[-+ ]/.test(raw)) return;
+  const line = raw.slice(1);
+  file.text += `${line}\n`;
+  const hunk = file.hunks.at(-1);
+  if (raw[0] !== '+') hunk?.before.push(line);
+  if (raw[0] !== '-') hunk?.after.push(line);
+}
+
+/**
+ * Every file a diff touches: its `text` from the hunk lines of both sides, its
+ * `hunks` with each side apart, and whether the diff deletes it.
+ */
+function diffFiles(diff) {
+  const files = new Map();
   let minus = null;
   let file = null;
   for (const raw of String(diff).split('\n')) {
@@ -121,43 +144,63 @@ function diffFileTexts(diff) {
     else if (raw.startsWith('--- ')) minus = stripAb(raw.slice(4).trim());
     else if (raw.startsWith('+++ ')) {
       const plus = stripAb(raw.slice(4).trim());
-      file = plus === '/dev/null' ? minus : plus;
-    } else if (file && /^[-+ ]/.test(raw)) {
-      texts.set(file, `${texts.get(file) ?? ''}${raw.slice(1)}\n`);
-    }
+      const deleted = plus === '/dev/null';
+      file = { text: '', hunks: [], deleted };
+      files.set(deleted ? minus : plus, file);
+    } else if (file) addDiffLine(file, raw);
   }
-  return texts;
+  return files;
 }
 
 /**
- * Imports and mocks per file as the diff shows them, so a deleted test file -- gone from
- * disk -- can still be tied to the area it imported.
+ * A file as it was before the diff: the text on disk with every hunk undone,
+ * or null when the two do not match (a tree the diff was not taken from).
  */
-function diffImports(diff) {
-  const out = new Map();
-  for (const [file, text] of diffFileTexts(diff)) {
-    out.set(file, {
-      imports: importsOf(file, text),
-      mocks: mocksOf(file, text),
-    });
+function undo(text, hunks) {
+  const lines = text.split('\n');
+  for (const { at, before, after } of [...hunks].reverse()) {
+    const found = lines.slice(at, at + after.length);
+    if (at < 0 || found.join('\n') !== after.join('\n')) return null;
+    lines.splice(at, after.length, ...before);
   }
-  return out;
+  return lines.join('\n');
 }
 
+const entryFor = (rel, text) => ({
+  imports: importsOf(rel, text),
+  mocks: mocksOf(rel, text),
+});
+
 /**
- * What the run can see: the repo's test files (lazily), and each touched
- * file's imports -- from the diff when it carries the file (a deleted file is
- * gone from disk), else from disk. `entryOf` prefers the disk: a hunk need not
- * show the mock at the top of a file that is still there.
+ * What the run can see: the repo's test files as they are now (lazily), and
+ * each file `before` the diff, which is what a deleted test is judged by: the
+ * diff may itself add or remove an import or a mock (#1333). `sure` is false
+ * when the old file cannot be rebuilt; `entries` are then the two partial views
+ * there are, the file on disk and the lines the diff shows.
  */
 export function scopeOf(repo, diff) {
   const index = testIndex(repo);
-  const fromDiff = diffImports(diff);
-  const onDisk = (file) => index().find((e) => e.rel === file);
-  const none = { imports: [], mocks: [] };
+  const files = diffFiles(diff);
+  const seen = new Map();
+  const rebuild = (file) => {
+    const touched = files.get(file);
+    const disk = index().find((e) => e.rel === file);
+    if (!touched) return { sure: true, entries: disk ? [disk] : [] };
+    const text = touched.deleted
+      ? touched.hunks.flatMap((h) => h.before).join('\n')
+      : disk && undo(readTextSafe(`${repo}/${file}`) ?? '', touched.hunks);
+    if (typeof text === 'string')
+      return { sure: true, entries: [entryFor(file, text)] };
+    const shown = entryFor(file, touched.text);
+    return { sure: false, entries: disk ? [disk, shown] : [shown] };
+  };
+  const before = (file) => {
+    if (!seen.has(file)) seen.set(file, rebuild(file));
+    return seen.get(file);
+  };
   return {
     index,
-    importsOf: (file) => (fromDiff.get(file) ?? onDisk(file) ?? none).imports,
-    entryOf: (file) => onDisk(file) ?? fromDiff.get(file) ?? none,
+    before,
+    importsOf: (file) => before(file).entries.flatMap((e) => e.imports),
   };
 }

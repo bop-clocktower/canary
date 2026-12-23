@@ -32,10 +32,11 @@ import {
 import { repoTestFiles, scopeOf } from './testindex.mjs';
 import {
   covers,
-  mocksArea,
   related,
   saturation,
   tiedDeletion,
+  undecided,
+  whyUntied,
 } from './ties.mjs';
 
 // Imported then re-exported (not `export ... from`): the entropy scanner's
@@ -225,16 +226,16 @@ const whereRelated = (d, ctx) =>
  */
 function unlinked(deletions, ctx, scope) {
   if (deletions.some((d) => tiedDeletion(d, ctx, scope))) return null;
-  const untied = deletions.find((d) => related(d, ctx));
+  const untied = deletions.find(
+    (d) => related(d, ctx) || undecided(d, ctx, scope),
+  );
   if (untied === undefined) return null;
   if (scope.index().some((e) => covers(e, ctx))) return null;
-  const how = mocksArea(scope.entryOf(untied.file), ctx)
-    ? 'mocks it'
-    : 'neither imports it nor is named for it';
   return {
     reason: NotAssessed.UNLINKED,
     evidence:
-      `${untied.file} was deleted ${whereRelated(untied, ctx)} but ${how}, and ` +
+      `${untied.file} was deleted ${whereRelated(untied, ctx)} ` +
+      `but ${whyUntied(untied, ctx, scope)}, and ` +
       'no remaining test imports it or is its own ' +
       'test file, so katana cannot tell whether its coverage went too; add a ' +
       'test that imports it',

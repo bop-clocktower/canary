@@ -997,14 +997,98 @@ describe('a test that mocks the area is not coverage (#1333)', () => {
     });
   });
 
-  it('one test deleted from a file that mocks the area does not alarm', () => {
-    // The hunk does not show the mock; the file on disk does.
-    const v = verdict(
-      { [UI]: `vi.mock('../gatekeeper');\n${SHOWS}\n` },
-      AREA(GATE),
-      delLine(UI, "it('gatekeeper hides', () => {});"),
-    );
-    expect(v.findings).toEqual([]);
+  // A diff that edits a file still on disk. `edit` lists its lines with a diff
+  // prefix (' ', '-' or '+'); `above` are lines no hunk shows.
+  const edited = (file: string, above: string[], edit: string[]) => {
+    const side = (skip: string) =>
+      edit.filter((l) => l[0] !== skip).map((l) => l.slice(1));
+    const at = above.length + 1;
+    return {
+      files: { [file]: [...above, ...side('-'), ''].join('\n') },
+      diff: [
+        `diff --git a/${file} b/${file}`,
+        `--- a/${file}`,
+        `+++ b/${file}`,
+        `@@ -${at},${side('+').length} +${at},${side('-').length} @@`,
+        ...edit,
+        '',
+      ].join('\n'),
+    };
+  };
+  const GONE = "-it('gatekeeper opens', () => {});";
+  const KEEP = " it('other', () => {});";
+
+  describe.each([
+    ['beside the area', 'src/earnings/__tests__/flow.test.ts', '../gatekeeper'],
+    ['far from it', 'e2e/flow.test.ts', '../src/earnings/gatekeeper'],
+  ])('a deletion is judged by its file before the diff, %s', (_, f, spec) => {
+    const importLine = `import { isOpen } from '${spec}';`;
+    const full = `vi.mock('${spec}', () => ({}));`;
+    const partial = `vi.mock('${spec}', async (orig) => ({ ...(await orig()) }));`;
+    const strict = (above: string[], edit: string[]) => {
+      const { files, diff } = edited(f, above, edit);
+      return cli(files, AREA(GATE), diff, ['--strict']).code;
+    };
+    const near = f.startsWith('src');
+
+    it('a mock the diff adds does not excuse the deletion', () => {
+      expect(strict([], [`+${full}`, ` ${importLine}`, GONE, KEEP])).toBe(1);
+    });
+
+    it('nor does one added below an import no hunk shows', () => {
+      const above = [importLine, '', '', ''];
+      expect(strict(above, [`+${full}`, GONE, KEEP])).toBe(1);
+    });
+
+    it('a mock edited from partial to full does not either', () => {
+      expect(
+        strict([], [`-${partial}`, `+${full}`, ` ${importLine}`, GONE, KEEP]),
+      ).toBe(1);
+    });
+
+    // The deleted test never ran the area, so nothing was lost. Beside the
+    // area katana still says that no test covers it.
+    const untouched = near ? 3 : 0;
+    it('a mock that was already there still does, shown or not', () => {
+      expect(strict([], [` ${full}`, ` ${importLine}`, GONE, KEEP])).toBe(
+        untouched,
+      );
+      expect(strict([full, importLine, '', '', ''], [GONE, KEEP])).toBe(
+        untouched,
+      );
+    });
+
+    it('a mock moved or reformatted by the diff still does', () => {
+      expect(
+        strict([], [`-${full}`, ` ${importLine}`, `+${full}`, GONE, KEEP]),
+      ).toBe(untouched);
+      const wide = [`+vi.mock(`, `+  '${spec}',`, '+  () => ({}),', '+);'];
+      expect(
+        strict([], [`-${full}`, ...wide, ` ${importLine}`, GONE, KEEP]),
+      ).toBe(untouched);
+    });
+
+    it('a mock removed with its test leaves the area covered by the rest', () => {
+      expect(strict([], [`-${full}`, ` ${importLine}`, GONE, KEEP])).toBe(0);
+    });
+
+    it('a mock removed with its test and import is no lost coverage', () => {
+      expect(strict([], [`-${full}`, `-${importLine}`, GONE, KEEP])).toBe(
+        untouched,
+      );
+    });
+
+    it('a diff that does not match the file on disk is not assessed', () => {
+      const { files, diff } = edited(
+        f,
+        [],
+        [`+${full}`, ` ${importLine}`, GONE, KEEP],
+      );
+      const moved = { [f]: `// edited since\n${files[f]}` };
+      const r = cli(moved, AREA(GATE), diff, ['--strict']);
+      expect(r.code).toBe(3);
+      expect(r.text).toContain('does not match the file on disk');
+    });
   });
 
   it.each([
