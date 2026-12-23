@@ -80,6 +80,18 @@ under the project's former name) are documented in the
   also covers unclassified directories; a template's `match.paths` globs are
   checked at load; an OpenAPI `$ref` path item is reported as a finder failure,
   not read as zero methods.
+- **`canary coverage-map report` grades each cell from test results (#1857,
+  wildcat phase 2, ADR 0056).** Results come from `--runs`, `--results` (Vitest
+  and Playwright JSON, JUnit XML) and the local history store. A cell reads
+  `covered`, `stale`, `skipped`, `waived`, `na`, `gap`, `unknown` or `excluded`;
+  a failure is a marker on a covered cell. The static level reads `wired` when a
+  GitHub Actions job runs the tests. The report leads with "N of M journeys
+  covered at every depth", abstains instead of printing 0 of 0, and exits 3 when
+  the named result files held no results and no other source held any. A report
+  with no timestamp is never fresh, and no source is named by an absolute
+  path. Manifest `waivers` and `window` are
+  read and checked. `--json` now prints `canary.coverage/1`, which replaces
+  `canary.coverage-preview/0`.
 - **One shared hardening module for skill output (#1906, ADR 0051).**
   `agents/skills/lib/hardening/` now owns how a skill makes untrusted text safe:
   `plain`, `md`, `visible`, the `within` containment predicate with

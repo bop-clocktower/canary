@@ -34,23 +34,6 @@ function asDirGlob(glob: string): string {
 }
 
 /**
- * `globError` for globs matched against file paths (journey `paths`). A last
- * segment with no wildcard and no `.` (`apps/web/e2e`) names a directory,
- * which no file path equals, so it would silently match nothing (N6). It is
- * rejected, not widened to `dir/**`, like every other glob outside the
- * dialect (I6). Ignore rules and template `match.paths` match directory ids,
- * where a literal directory is right, so they use `globError`.
- */
-export function pathGlobError(glob: string): string | null {
-  const why = globError(glob);
-  if (why !== null) return why;
-  const last = glob.slice(glob.lastIndexOf('/') + 1);
-  if (!/[*?.]/.test(last))
-    return `"${last}" looks like a directory, which matches no file; use "${asDirGlob(glob)}" for every file under it`;
-  return null;
-}
-
-/**
  * Compiled globs by source. Attribution tests every journey's paths against
  * every test file, so the same few globs are matched thousands of times.
  * The RegExps carry no `g` flag, so sharing one is stateless.

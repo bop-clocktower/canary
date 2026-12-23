@@ -516,14 +516,17 @@ host Claude Code session via `/canary-write-test` — no API key required.
   than a copy in `core`. `critical-areas-cli.ts`'s `import type` of
   `../main-deps.js` (`composition`) stays a `cli`-binding edge, and the domain
   layer does not get `composition`. `coverage-map` (`ts/src/coverage-map/**`,
-  wildcat) allows only `core` and `util`; its `cli.ts` binds to `cli`, which
-  allows `coverage-map`. No two layers may allow each other
-  (`harness-config-denominator.test.ts`): `adoption` no longer allows `cli`.
-  `briefing <-> cli` is the one named exception, because `briefing/comment.ts`
-  and `briefing/deliver.ts` really do import helpers from `guardian/cli.ts` and
-  `cli-common.ts` (#1760). Every pattern is required to match at least one
-  git-tracked file and every tracked source file under each source root
-  (`ts/src`, `agents/skills/lib`, `npm/src`) to belong to a layer
+  wildcat) allows `core`, `util` and `history`: its result readers reuse
+  history's report readers, path keys and the local NDJSON store rather than
+  copies. It never imports `history/store.ts`, which reaches the remote store;
+  the Tier-0 closure test (`ts/test/coverage-map-tier0.test.ts`) fails if it
+  does. Its `cli.ts` binds to `cli`, which allows `coverage-map`. No two layers
+  may allow each other (`harness-config-denominator.test.ts`): `adoption` no
+  longer allows `cli`. `briefing <-> cli` is the one named exception, because
+  `briefing/comment.ts` and `briefing/deliver.ts` really do import helpers from
+  `guardian/cli.ts` and `cli-common.ts` (#1760). Every pattern is required to
+  match at least one git-tracked file and every tracked source file under each
+  source root (`ts/src`, `agents/skills/lib`, `npm/src`) to belong to a layer
   (`ts/test/harness-config-denominator.test.ts`, which prints the per-root
   module count), because a rule that matches nothing still reports as configured
   (#543), and a root no layer matches is never parsed by `harness check-deps` at
@@ -1970,6 +1973,16 @@ roadmap row, an issue title, or a skill directory.
 registry. Three name collisions happened while the only safeguard was a prose
 warning; when two claims collide, the better thematic fit keeps the name and the
 later claimant renames.
+
+#### `coverage-map`: coverage, not health
+
+`canary coverage-map` asks whether every journey is covered at every depth. A
+cell measures coverage, not health: `covered` means a test at that depth ran
+inside the window, and a failing test adds a marker instead of changing the
+state (ADR 0056). Health (pass rate, flakiness) belongs to `canary history` and
+`canary-flake-hunter`. Its deployable discovery is the full inventory of the
+tree; `canary-critical-areas` is the backlog view that ranks where to test next.
+Do not describe either as the other.
 
 ### Trusted MCP hierarchy
 

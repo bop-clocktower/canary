@@ -86,7 +86,7 @@
     {
       "name": "coverage-map",
       "pattern": "ts/src/coverage-map/**",
-      "allowedDependencies": ["core", "util"]
+      "allowedDependencies": ["core", "util", "history"]
     },
     {
       "name": "guardian",

@@ -41,6 +41,9 @@ run-history store that `canary history record` writes. The verdict is `ready`
 
 - When asked "is this suite ready for CI?"
 
+- To see which test files a CI job actually runs, per journey and depth: the
+  `wired` level of `canary coverage-map report` (`docs/guides/coverage-map.md`).
+
 ## The Five Checks
 
 Run all five checks and score each pass / warn / fail.

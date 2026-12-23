@@ -1,0 +1,17 @@
+{
+  "schema": "canary.coverage-config/1",
+  "journeys": [
+    {
+      "id": "admin-member-lookup",
+      "name": "Staff look up a member",
+      "ui": true,
+      "deployables": ["console/admin"]
+    },
+    {
+      "id": "member-points",
+      "name": "Member sees points",
+      "ui": true,
+      "paths": ["apps/web/lib/**"]
+    }
+  ]
+}

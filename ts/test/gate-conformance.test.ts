@@ -585,6 +585,41 @@ const ROWS: GateRow[] = [
     },
   },
   {
+    // wildcat P2: a DIFFERENT zero. There is a deployable to map, so the
+    // map is not empty, but the one named results file holds no results,
+    // and no --runs file or default history store holds any either (rows
+    // from those would grade cells, so they would not abstain). A printed
+    // map would read as "results considered".
+    command: 'coverage-map report (named results file holds 0 results)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['# Coverage map'],
+    run: (base) => {
+      mkdirSync(join(base, 'apps', 'web'), { recursive: true });
+      writeFileSync(
+        join(base, 'apps', 'web', 'next.config.mjs'),
+        'export default {};\n',
+        'utf-8',
+      );
+      writeFileSync(
+        join(base, 'apps', 'web', 'package.json'),
+        '{"name": "acme-web"}',
+        'utf-8',
+      );
+      const empty = join(base, 'vitest.json');
+      writeFileSync(empty, '{"numTotalTests": 0, "testResults": []}', 'utf-8');
+      return invokeCanary([
+        'coverage-map',
+        'report',
+        '--root',
+        base,
+        '--results',
+        empty,
+      ]);
+    },
+  },
+  {
     // #1937: roles and tenants are non-empty but `endpoints: {}`, so the grid
     // has 0 cells. A zero-test suite would read as a complete matrix.
     command: 'permission-matrix (model declares no endpoints)',

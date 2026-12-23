@@ -1,0 +1,8 @@
+{
+  "reason": "canary coverage-map report, P2 grading (#1857): module-size 68986->70999 (+2013), measured with `harness check-arch --json` (CLI 14.1.1) in clean detached worktrees of main b95e934f and of this branch rebased onto it at d6707e78. The verdict line prints 65918 as the left operand because that is the baselines.json floor; main itself measures 68986 at b95e934f, inside the regression tolerance. newViolations is [] and coupling is unchanged at 70, so the only regression is this aggregate. The growth is the feature: ts/src/coverage-map/results/ (Vitest, Playwright and JUnit report readers, the local history store, source collection), ci/ (GitHub Actions workflows, package-script expansion, runner scope, the wired level), grading/ (cell states, freshness window, the headline) and report/export.ts (canary.coverage/1), plus waivers. Files stay under 300 lines and functions at complexity 10 or below; build.ts was cut back to 15 imports in code rather than allowed. Perf: 201 against 201 at the base (+0, 0 new findings). Entropy: 98 against 98 at the base (+0). Splitting the PR would not reduce the aggregate. Human-approved 2026-12-22 (plan Decision 8, option A): +2004, then +2015 once the merge of main's #2015 (phase 3) added md() to the repository text grid.ts prints. Now +2013, within that approval: the same merge left a Cell re-export in map.ts that only main's render.ts read, and dropping it took two lines off. Unchanged at +2013 after the rebase onto b95e934f; the module-size floor moved with main.",
+  "categories": {
+    "module-size": 70999
+  },
+  "violationIds": [],
+  "createdFrom": "d6707e78"
+}

@@ -174,3 +174,31 @@ export function unknownDeployables(
       ),
   );
 }
+
+/**
+ * Journey paths that name a listed directory (#1988). Such a path matches
+ * no file, so it would read as "matched 0 files". Checked against the
+ * tree, not by spelling, so a file with no extension (`apps/web/Dockerfile`,
+ * `scripts/smoke`) is accepted.
+ */
+export function directoryPaths(
+  journeys: readonly Journey[],
+  files: readonly string[],
+  manifestPath: string,
+): string[] {
+  const dirs = new Set(files.flatMap(parentsOf));
+  return journeys.flatMap((j) =>
+    j.paths
+      .filter((p) => dirs.has(p))
+      .map(
+        (p) =>
+          `${manifestPath}: journey "${j.id}" path "${p}" is a directory, which matches no file; use "${p}/**" for every file under it`,
+      ),
+  );
+}
+
+/** Every directory above `file`: `a/b/c.ts` gives `a` and `a/b`. */
+function parentsOf(file: string): string[] {
+  const segs = file.split('/');
+  return segs.slice(1).map((_, i) => segs.slice(0, i + 1).join('/'));
+}

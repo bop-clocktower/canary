@@ -1,15 +1,22 @@
 /**
  * `.canary/coverage.json` (`canary.coverage-config/1`), the optional
- * manifest. P1 reads `extends`, `notApplicable`, `journeys`, `noUi` and
+ * manifest. It reads `extends`, `notApplicable`, `journeys`, `noUi` and
  * `ignore`.
- * Keys later phases own (`waivers`, `window`, `links`) are tolerated, not
- * read. Every problem is returned, so the CLI can name them all at once.
+ * P2 adds `waivers` and `window` (inputs/waivers.ts). `links` (P4) is
+ * tolerated, not read. Every problem is returned, so the CLI can name
+ * them all at once.
  */
 import { resolve } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
-import { globError, pathGlobError } from '../glob.js';
+import { globError } from '../glob.js';
 import { isObj, type Obj } from '../json.js';
+import {
+  readWaivers,
+  readWindow,
+  type Waiver,
+  type WindowDays,
+} from './waivers.js';
 
 const MANIFEST_SCHEMA = 'canary.coverage-config/1';
 const DEFAULT_MANIFEST = '.canary/coverage.json';
@@ -46,6 +53,9 @@ export interface Manifest {
   journeys: JourneyDecl[];
   noUi: string[];
   ignore: IgnoreRule[];
+  waivers: Waiver[];
+  /** Window overrides in days; see `windows()`. */
+  window: WindowDays;
 }
 
 export interface ManifestResult {
@@ -88,6 +98,8 @@ export function loadManifest(root: string, config?: string): ManifestResult {
     journeys: readJourneys(root, raw.journeys, rel, errors),
     noUi: stringList(raw, 'noUi', rel, errors),
     ignore: readIgnore(raw.ignore, rel, errors),
+    waivers: readWaivers(raw.waivers, rel, errors),
+    window: readWindow(raw.window, rel, errors),
   };
   return errors.length > 0 ? { manifest: null, errors } : { manifest, errors };
 }
@@ -197,9 +209,7 @@ function decls(list: unknown[], rel: string, errors: string[]): JourneyDecl[] {
       errors.push(
         `${rel}: journeys[${i}] needs a string "id"; "ui" must be a boolean and "deployables"/"paths" arrays of strings`,
       );
-    } else if (
-      globsValid(d.paths, `${rel}: journeys[${i}].paths`, errors, pathGlobError)
-    )
+    } else if (globsValid(d.paths, `${rel}: journeys[${i}].paths`, errors))
       out.push(d);
   });
   return out;
