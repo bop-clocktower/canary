@@ -21,6 +21,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -39,9 +41,13 @@ let nested: string;
 function plantPrettier(dir: string, marker: string): void {
   const bin = join(dir, 'node_modules', '.bin');
   mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, 'prettier'), `#!/bin/sh\ntouch "${marker}"\n`, {
-    mode: 0o755,
-  });
+  writeFileSync(
+    join(bin, 'prettier'),
+    `#!/bin/sh\nprintf '%s\\n' "$@" > "${marker}"\n`,
+    {
+      mode: 0o755,
+    },
+  );
 }
 
 beforeEach(() => {
@@ -82,6 +88,17 @@ function runHook(filePath: string, cwd: string) {
 
 const ran = (name: string) => existsSync(join(outer, name));
 
+/**
+ * Prettier searches config upward from the path it is handed, so the guard is
+ * only sound if that path is the canonical one it checked: never a route
+ * through a nested or foreign repo's directory link.
+ */
+function expectOnlyCanonicalPath(file: string): void {
+  const args = readFileSync(join(outer, 'OUTER-BIN-RAN'), 'utf-8').split('\n');
+  expect(args).toContain(realpathSync(file));
+  expect(args.filter((a) => a.startsWith('/'))).toEqual([realpathSync(file)]);
+}
+
 describe('quality-warner never runs a nested repo formatter', () => {
   it('cwd inside the nested repo: neither its config nor its prettier runs', () => {
     const r = runHook(join(nested, 'a.js'), nested);
@@ -113,7 +130,29 @@ describe('quality-warner never runs a nested repo formatter', () => {
     symlinkSync(join(outer, 'src'), join(nested, 'inproj'));
     const r = runHook(join(nested, 'inproj', 'c.js'), outer);
     expect(r.status).toBe(0);
-    expect(ran('OUTER-BIN-RAN')).toBe(false);
+    expect(ran('NESTED-BIN-RAN')).toBe(false);
+    expectOnlyCanonicalPath(join(outer, 'src', 'c.js'));
+  });
+
+  // Second review: a lexical path OUTSIDE the project (a sibling foreign repo)
+  // whose directory symlink points into the project. Neither chain walk starts,
+  // so the guard used to pass it, and format-check's canonical containment
+  // check then accepted it while Prettier searched the foreign repo.
+  it('skips a path outside the project that symlinks into it', () => {
+    writeFileSync(join(outer, '.prettierrc.json'), '{}\n');
+    plantPrettier(outer, join(outer, 'OUTER-BIN-RAN'));
+    mkdirSync(join(outer, 'src'));
+    writeFileSync(join(outer, 'src', 'c.js'), 'x\n');
+    const sibling = mkdtempSync(join(tmpdir(), 'qw-sibling-'));
+    try {
+      mkdirSync(join(sibling, '.git'));
+      symlinkSync(join(outer, 'src'), join(sibling, 'link'));
+      const r = runHook(join(sibling, 'link', 'c.js'), outer);
+      expect(r.status).toBe(0);
+      expectOnlyCanonicalPath(join(outer, 'src', 'c.js'));
+    } finally {
+      rmSync(sibling, { recursive: true, force: true });
+    }
   });
 
   it("still runs the project's own formatter for a project file", () => {

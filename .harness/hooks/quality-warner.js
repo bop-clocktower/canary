@@ -22,8 +22,7 @@ import { runFormatCheck, readHookInput } from './format-check.js';
 // The project root, never the session's cwd. With the cwd inside a nested
 // foreign repo, detecting and running the formatter from cwd executed that
 // repo's `.prettierrc.js` / `node_modules/.bin/prettier` (CWE-427/829).
-const lexicalRoot = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
-const root = canonical(lexicalRoot);
+const root = canonical(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 
 /** Follow symlinks (macOS `/var` -> `/private/var`) so paths compare. */
 function canonical(p) {
@@ -35,29 +34,20 @@ function canonical(p) {
 }
 
 /**
- * Does `filePath` sit inside a git repo nested under `root`? Prettier resolves
- * its config upward from the file, so formatting such a file would load the
- * nested repo's config even from a project-rooted run. Those are skipped.
+ * Does the canonical `file` sit inside a git repo nested under `root`?
+ * Prettier resolves its config upward from the file, so formatting such a
+ * file would load the nested repo's config even from a project-rooted run.
+ * Those are skipped.
  *
- * Both parent chains are checked. Prettier searches upward from the path it
- * is handed (the lexical chain), so a directory symlink inside a nested repo
- * that points back into the project canonicalises clean yet still walks
- * Prettier through the nested repo. Each chain stops at its own root, so a
- * project reached through a link (macOS `/var`) does not end the walk early.
+ * Sound only because `main` hands the formatter this same canonical path:
+ * Prettier searches upward from the path it is given, so checking one path
+ * and formatting another (a directory link from a nested or foreign repo
+ * into the project) let it walk the foreign tree.
  */
-function inNestedRepo(filePath) {
-  const lexical = dirname(resolve(lexicalRoot, filePath));
-  return (
-    nestedGitBelow(lexical, [lexicalRoot, root]) ||
-    nestedGitBelow(canonical(lexical), [root])
-  );
-}
-
-/** Is there a `.git` in `dir` or a parent strictly below one of `roots`? */
-function nestedGitBelow(dir, roots) {
-  const below = (d) => roots.some((r) => d !== r && d.startsWith(r + sep));
-  for (let d = dir; below(d); d = dirname(d)) {
+function inNestedRepo(file) {
+  for (let d = dirname(file); d !== root && d.startsWith(root + sep);) {
     if (existsSync(join(d, '.git'))) return true;
+    d = dirname(d);
   }
   return false;
 }
@@ -70,10 +60,17 @@ function main() {
 
   try {
     const filePath = input?.tool_input?.file_path;
-    if (typeof filePath === 'string' && filePath && inNestedRepo(filePath)) {
-      process.exit(0);
+    let checked = input;
+    if (typeof filePath === 'string' && filePath) {
+      const file = canonical(resolve(root, filePath));
+      if (inNestedRepo(file)) process.exit(0);
+      // The formatter gets the path the guard checked, never the given one.
+      checked = {
+        ...input,
+        tool_input: { ...input.tool_input, file_path: file },
+      };
     }
-    const result = runFormatCheck(input, root);
+    const result = runFormatCheck(checked, root);
     if (result.status === 'violations') {
       process.stderr.write(`[quality-warner] BLOCKED: ${result.message}\n`);
       process.exit(2);
