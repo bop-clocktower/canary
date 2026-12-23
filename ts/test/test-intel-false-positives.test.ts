@@ -308,6 +308,7 @@ describe('VAC-002 script handles are path expressions only (#1231 shape B)', () 
           `  const found = findCalls('x.sh', 'sync --apply');`,
           `  expect(found).toHaveLength(2);`,
           `});`,
+          `const wrapper = tracked().find((p) => p === 'scripts/sync.mjs');`,
           `it('finds none', () => {`,
           `  expect(findCalls('x.yml', 'reconcile')).toHaveLength(0);`,
           `});`,
@@ -327,6 +328,14 @@ describe('VAC-002 script handles are path expressions only (#1231 shape B)', () 
     [`fileURLToPath(new URL('../cli.mjs', import.meta.url))`, 'cli'],
     [`pathToFileURL(join(ROOT, 'cli.mjs')).href`, 'cli'],
     [`(tool: string) => path.join(ROOT, tool, 'cli.mjs')`, `cli('a')`],
+    [`path.posix.join(ROOT, 'cli.mjs')`, 'cli'],
+    [`realpathSync(path.join(ROOT, 'cli.mjs'))`, 'cli'],
+    [`path.join(ROOT, 'cli.mjs') as unknown as string`, 'cli'],
+    [`String(new URL('./cli.mjs', import.meta.url))`, 'cli'],
+    [`import.meta.resolve('./cli.mjs')`, 'cli'],
+    [`WIN ? 'a.mjs' : 'b.mjs'`, 'cli'],
+    [`process.env['CLI'] ?? 'cli.mjs'`, 'cli'],
+    [`[ROOT, 'cli.mjs'].join('/')`, 'cli'],
   ])('still binds %s, and still flags a test that skips it', (rhs, use) => {
     const r = vacuity(
       {
@@ -343,46 +352,48 @@ describe('VAC-002 script handles are path expressions only (#1231 shape B)', () 
   });
 });
 
-describe('VAC-002 credits a script handed to a same-file launcher (#1231)', () => {
-  const suite = (launch: string) =>
+describe('VAC-002 credits a script handed to a same-file helper (#1231)', () => {
+  const suite = (helper: string, blocks: string[]) =>
     vacuity(
       {
         'hooks.test.ts': [
           `import { spawnSync } from 'node:child_process';`,
           `import { readAll } from './read-all.js';`,
-          `const launch = (args) => ${launch};`,
+          helper,
           `it('reads', () => { expect(readAll()).toBe('x'); });`,
           `it('blocks', () => {`,
-          `  const res = launch([join(HOOKS, 'guard.js')]);`,
-          `  expect(res.status).toBe(2);`,
+          ...blocks,
           `});`,
+          `it('adds', () => { expect(1 + 1).toBe(2); });`,
         ].join('\n'),
       },
       'hooks.test.ts',
     );
 
-  it.each([`spawnSync(process.execPath, args)`, `spawnSync('node', args)`])(
-    'credits the result of %s',
-    (launch) => {
-      expect(vac002(suite(launch))).toEqual([]);
-    },
-  );
-
-  it('does not arm a file that has no other target', () => {
-    const src = [
-      `import { spawnSync } from 'node:child_process';`,
-      `const step = (out) => spawnSync('bash', ['-c', out]);`,
-      `it('warns', () => {`,
-      `  const res = step('unverified: hooks/a.sh');`,
-      `  expect(res.status).toBe(0);`,
-      `});`,
-      `it('reads yaml', () => { expect(load(Y)).toBeTruthy(); });`,
-    ].join('\n');
-    expect(vac002(vacuity({ 'wf.test.ts': src }, 'wf.test.ts'))).toEqual([]);
-  });
-
-  it('does not credit a launcher of a bare command', () => {
-    expect(vac002(suite(`spawnSync('git', args)`))).toEqual(['blocks']);
+  it.each([
+    [
+      'launches it',
+      `const run = (args) => spawnSync(process.execPath, args);`,
+      `const res = run([join(HOOKS, 'guard.js')]);`,
+    ],
+    [
+      'launches it one helper down',
+      `const go = (args) => spawnSync('node', args);\nconst run = (args) => go(args);`,
+      `const res = run([join(HOOKS, 'guard.js')]);`,
+    ],
+    [
+      'builds the path a launch is then given',
+      `const at = (name) => join(HOOKS, name);\nconst cli = at('guard.js');`,
+      `const argv = [cli];\nconst res = spawnSync(process.execPath, argv);`,
+    ],
+    [
+      'finds the directory',
+      `const dir = (name) => join(HOOKS, name);\nconst cli = dir('a') + '/guard.js';`,
+      `const res = spawnSync(process.execPath, [cli]);`,
+    ],
+  ])('when the helper %s', (_name, helper, body) => {
+    const r = suite(helper, [body, `expect(res.status).toBe(2);`]);
+    expect(vac002(r)).toEqual(['adds']);
   });
 });
 
@@ -415,6 +426,33 @@ describe('VAC-002 follows a named describe.each table (#1231 shape C)', () => {
     ],
   ])('binds only the target column: %s', (_shape, table) => {
     expect(vac002(scanRows(table))).toEqual(['has a label']);
+  });
+
+  it.each([
+    ['named', `const ROWS = [['a', scan('a')]];\nit.each(ROWS)`],
+    ['inline', `it.each([['a', scan('a')]])`],
+  ])('binds a %s table only inside its own callback', (_shape, head) => {
+    const src = [
+      `import { scan } from './a.js';`,
+      `${head}('uses %s', (label, value) => { // :)`,
+      `  expect(value).toBeDefined();`,
+      `});`,
+      `it('vacuous', () => { const value = 2; expect(value).toBe(2); });`,
+    ].join('\n');
+    const r = vacuity({ 'own.test.ts': src }, 'own.test.ts');
+    expect(vac002(r)).toEqual(['vacuous']);
+  });
+
+  it('reads the nearest table when two share a name', () => {
+    const block = (rows: string, title: string) =>
+      `describe('${title}', () => {\n  const ROWS = ${rows};\n  describe.each(ROWS)('x', (a, b) => {\n    it('${title} test', () => { expect(a).toBe(b); });\n  });\n});`;
+    const src = [
+      `import { scan } from './a.js';`,
+      block('[[scan, 1]]', 'one'),
+      block('[[1, 1]]', 'two'),
+    ].join('\n');
+    const r = vacuity({ 'two.test.ts': src }, 'two.test.ts');
+    expect(vac002(r)).toEqual(['two test']);
   });
 
   it('binds nothing when the named table holds no target', () => {

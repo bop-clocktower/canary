@@ -128,15 +128,15 @@ import (`const { save } = await import('./store.js')`), and a handle bound to a
 first-party **script path** that a `spawnSync`/`execFileSync`-family call then
 runs. The last is what a subprocess test has instead of a symbol; the
 discriminator is the path, so spawning a bare command (`spawnSync('git', …)`)
-still counts as reaching nothing. The declaration must itself be a path — a
-literal or a `join`/`resolve`/`URL` builder — so `found = parse('x.sh', text)`
-is not a handle (#1231). When the file has another target, the result of a
-same-file launcher is one: `run = await launch([join(HOOKS, 'guard.js')])`,
-where `launch` spawns its arguments. A test that launches a script path written
-inline, or that carries a bare `await import('./x.js')`, is likewise read as
-reaching its target — but `VAC-003` stays dark for it and says so in the skip
-list, because "did an assertion observe the target" needs a symbol that a
-subprocess boundary does not provide (#705).
+still counts as reaching nothing. Any one-line declaration holding a script
+literal is a handle, however the path is built, except when the literal is only
+compared (`p === 'x.mjs'`) or is handed to a same-file helper that launches
+nothing and whose result no launch is given: `found = parse('x.sh', text)`
+(#1231). A test that launches a script path written inline, or that carries a
+bare `await import('./x.js')`, is likewise read as reaching its target — but
+`VAC-003` stays dark for it and says so in the skip list, because "did an
+assertion observe the target" needs a symbol that a subprocess boundary does not
+provide (#705).
 
 The same evidence makes a **same-file declaration** a handle when its own body
 carries it (#1365): a subprocess helper — arrow or `function`, wrapped across
@@ -162,7 +162,7 @@ where `SCRIPT_URL` is `pathToFileURL(join(..., 'install-siren.mjs')).href`, and
 target binds the callback parameter that receives it — by column for a table of
 rows, so `(_name, mod)` binds `mod` and leaves the label `_name` a bystander. A
 table passed by name, `describe.each(ROWS)`, is read where `ROWS` is declared in
-the same file (#1231).
+the same file (#1231). The parameter counts only inside its own callback.
 
 **A testkit is not the target** (#1751). When every inferred target is a name
 imported from a `*testkit*` module — shared test plumbing — the inference says
