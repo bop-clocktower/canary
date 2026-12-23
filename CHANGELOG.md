@@ -667,11 +667,16 @@ under the project's former name) are documented in the
   or `.canary`, as a link could make them create or overwrite any file the user
   can write. Both now refuse when any segment of the path is a symlink: the hook
   prints a note and still exits 0, and katana exits 1 (3 under `--check`) and
-  writes nothing. The write itself goes through a new `writeFileNoFollow` in
-  `agents/skills/lib/hardening/paths.mjs`, which opens with `O_NOFOLLOW` where
-  the platform has it. A `--ledger` outside the repository is the operator's
-  choice and is still allowed, but katana never writes through a link at the
-  ledger file itself.
+  writes nothing. canary-unquarantine's `quarantine` and `migrate --yes`, which
+  write the same ledger, refuse in the same way, because the check now sits in
+  the ledger write itself (`appendEntries(…, { root })`, `resolveLedger`). The
+  path is walked the way the OS walks it, so `link/../quarantine.json` cannot
+  pass a lexical check and then be written somewhere else, and the path that was
+  checked is the path that is written. The write goes through a new
+  `writeFileNoFollow` in `agents/skills/lib/hardening/paths.mjs`, which opens
+  with `O_NOFOLLOW` where the platform has it. A `--ledger` outside the
+  repository is the operator's choice and is still allowed, but a link at the
+  ledger file itself is never written through.
 
 ## [10.2.0] - 2026-12-21
 

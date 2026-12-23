@@ -11,6 +11,7 @@ import {
   systemErrorReason,
 } from '../lib/hardening/errors.mjs';
 import {
+  physicalWithin,
   realWithin,
   symlinkOnPath,
   within,
@@ -67,6 +68,55 @@ describe.skipIf(process.platform === 'win32')(
       fs.symlinkSync(target, link);
       expect(() => writeFileNoFollow(link, 'x')).toThrow(/symlink/);
       expect(fs.readFileSync(target, 'utf8')).toBe('keep');
+    });
+  },
+);
+
+describe.skipIf(process.platform === 'win32')(
+  'physicalWithin: the path the OS will walk',
+  () => {
+    let root: string;
+    let outside: string;
+    beforeEach(() => {
+      root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'phys-r-')));
+      outside = fs.realpathSync(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'phys-o-')),
+      );
+    });
+    afterEach(() => {
+      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+    });
+
+    it('a plain path is itself, with no link', () => {
+      expect(physicalWithin(root, path.join(root, 'a', 'b.json'))).toEqual({
+        path: path.join(root, 'a', 'b.json'),
+        link: null,
+      });
+    });
+
+    it('folds link/.. physically, not lexically, and names the link', () => {
+      fs.mkdirSync(path.join(outside, 'deep'));
+      fs.symlinkSync(path.join(outside, 'deep'), path.join(root, 'link'));
+      const r = physicalWithin(root, `${root}/link/../q.json`);
+      expect(r.path).toBe(path.join(outside, 'q.json'));
+      expect(r.link).toBe(path.join(root, 'link'));
+    });
+
+    it('names a dangling link inside the root', () => {
+      fs.symlinkSync(path.join(outside, 'gone'), path.join(root, 'q.json'));
+      expect(physicalWithin(root, path.join(root, 'q.json')).link).toBe(
+        path.join(root, 'q.json'),
+      );
+    });
+
+    it('follows a link outside the root without naming it', () => {
+      const alias = path.join(outside, 'alias');
+      fs.symlinkSync(root, alias);
+      expect(physicalWithin(root, path.join(alias, 'q.json'))).toEqual({
+        path: path.join(root, 'q.json'),
+        link: null,
+      });
     });
   },
 );

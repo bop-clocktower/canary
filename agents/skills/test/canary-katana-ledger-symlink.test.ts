@@ -156,6 +156,53 @@ describe.skipIf(process.platform === 'win32')(
       expect(fs.existsSync(target)).toBe(false);
     });
 
+    // The check and the write must see the same path. `path.resolve` folds
+    // `link/..` lexically, but the OS walks the link first, so a lexical check
+    // passes a path the write then sends outside the repo.
+    it('a --ledger of the form link/../quarantine.json is refused', () => {
+      const { repo, outside, diff } = scene();
+      fs.mkdirSync(path.join(outside, 'deep'));
+      fs.symlinkSync(path.join(outside, 'deep'), path.join(repo, 'link'));
+
+      const r = run([
+        ...recordArgs(repo, diff),
+        '--ledger',
+        `${repo}${path.sep}link${path.sep}..${path.sep}quarantine.json`,
+      ]);
+
+      expect(r.code).not.toBe(0);
+      expect(r.err).toMatch(/symlink/);
+      expect(fs.existsSync(path.join(outside, 'quarantine.json'))).toBe(false);
+      expect(fs.existsSync(path.join(repo, 'quarantine.json'))).toBe(false);
+    });
+
+    it('a repo reached through a symlinked parent is still guarded', () => {
+      const { repo, outside, diff } = scene();
+      const alias = path.join(mkTmp('katana-link-alias-'), 'via');
+      fs.symlinkSync(path.dirname(repo), alias);
+      const viaRepo = path.join(alias, path.basename(repo));
+      fs.symlinkSync(outside, path.join(repo, '.canary'));
+
+      const r = run(recordArgs(viaRepo, diff));
+
+      expect(r.code).not.toBe(0);
+      expect(r.err).toMatch(/symlink/);
+      expect(fs.readdirSync(outside)).toEqual([]);
+    });
+
+    it('control: a repo reached through a symlinked parent is still written', () => {
+      const { repo, diff } = scene();
+      const alias = path.join(mkTmp('katana-link-alias-'), 'via');
+      fs.symlinkSync(path.dirname(repo), alias);
+
+      const r = run(recordArgs(path.join(alias, path.basename(repo)), diff));
+
+      expect(r.code).toBe(0);
+      expect(fs.existsSync(path.join(repo, '.canary', 'quarantine.json'))).toBe(
+        true,
+      );
+    });
+
     it('control: a plain .canary directory is still written', () => {
       const { repo, diff } = scene();
 

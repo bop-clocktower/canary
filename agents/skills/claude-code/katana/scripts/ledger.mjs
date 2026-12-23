@@ -19,7 +19,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { writeFileNoFollow } from '../../../lib/hardening/paths.mjs';
+import {
+  physicalWithin,
+  writeFileNoFollow,
+} from '../../../lib/hardening/paths.mjs';
 
 export const SCHEMA_VERSION = 2;
 
@@ -215,7 +218,28 @@ export function load(filePath) {
 }
 
 /**
- * Append `entries` to the ledger at `filePath` and persist it. New entries are
+ * The physical path of the ledger at `filePath`, for a ledger that belongs to
+ * the repository at `root`. Throws when the path reaches a symlink that sits
+ * inside `root` (CWE-59): the checked-out branch decides what is a link there,
+ * so a committed `.canary` link, a dangling ledger link, or a `link/..` in the
+ * path would point the write at a file the operator never named. A link outside
+ * `root` is the operator's own and is followed. Read and write the returned
+ * path, so the path that was checked is the path that is used.
+ */
+export function resolveLedger(root, filePath) {
+  const { path: physical, link } = physicalWithin(root, filePath);
+  if (link)
+    throw new Error(
+      `ledger path is or passes through a symlink inside the repository (${link}); refusing to read or write it: ${filePath}`,
+    );
+  return physical;
+}
+
+/**
+ * Append `entries` to the ledger at `filePath` and persist it. With `root`,
+ * the path is first held to `resolveLedger`; every writer of an in-repo
+ * ledger (katana run and --check, unquarantine quarantine and migrate) passes
+ * it. New entries are
  * sorted by (file, test) and de-duplicated against the batch and disk.
  *
  * ONE ROW PER (test, file) MAY STATE A CAUSE, and a caused row wins:
@@ -233,7 +257,8 @@ export function load(filePath) {
  * only ones that collapse. Two caused rows, or two causeless rows, keep the
  * full-field identity and both remain.
  */
-export function appendEntries(filePath, entries) {
+export function appendEntries(givenPath, entries, { root } = {}) {
+  const filePath = root ? resolveLedger(root, givenPath) : givenPath;
   const indent = detectIndent(filePath);
   const doc = load(filePath);
   const existing = doc.entries;

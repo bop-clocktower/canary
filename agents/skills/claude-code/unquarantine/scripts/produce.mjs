@@ -64,7 +64,7 @@ export function migrateCommand(args, { runAudit, print }) {
     );
     return args.strict && !result.scannedFiles ? 3 : 0;
   }
-  if (args.yes) ledgerIo.appendEntries(ledgerPath, rows);
+  if (args.yes) ledgerIo.appendEntries(ledgerPath, rows, { root: args.repo });
   const lines = [
     `${args.yes ? 'Migrated' : 'Would migrate'} ${rows.length} unledgered marker(s) into ${ledgerPath}: ${linked} with a ticket link, ${rows.length - linked} unlinked.`,
     ...rows.map(
@@ -115,7 +115,9 @@ function quarantineTest({
   const where = insideRepo(repo, given);
   if ('why' in where) return where;
   const file = where.rel;
-  ledgerIo.load(ledgerPath); // a corrupt ledger throws here, before any file is touched
+  // A planted link (CWE-59) or a corrupt ledger throws here, before any file
+  // is touched.
+  ledgerIo.load(ledgerIo.resolveLedger(repo, ledgerPath));
   const src = readSource(repo, file);
   const loc = locate(src, { test, file, marker: '' }, tags);
   if (!loc.found) return { why: loc.why };
@@ -146,7 +148,7 @@ function quarantineTest({
   // taken back out, so a failure never leaves a skip the ledger cannot see.
   writeAt(repo, file, applyEdits(src.lines, plan.edits).join('\n'));
   try {
-    ledgerIo.appendEntries(ledgerPath, [row]);
+    ledgerIo.appendEntries(ledgerPath, [row], { root: repo });
   } catch (err) {
     writeAt(repo, file, src.lines.join('\n'));
     throw err;

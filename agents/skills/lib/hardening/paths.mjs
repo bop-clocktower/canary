@@ -15,6 +15,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import process from 'node:process';
 
 /**
  * Whether `p` is `base` or inside it. Both should already be absolute and
@@ -61,6 +62,50 @@ export function symlinkOnPath(root, rel) {
  */
 export function realWithin(root, p) {
   return within(fs.realpathSync(root), fs.realpathSync(p));
+}
+
+/** `lstat`, or null when the path is missing or a parent is not a directory. */
+function lstatOrNull(p) {
+  try {
+    return fs.lstatSync(p, { throwIfNoEntry: false }) ?? null;
+  } catch (exc) {
+    if (exc.code === 'ENOTDIR') return null;
+    throw exc;
+  }
+}
+
+/**
+ * Walk `file` the way the OS will, one segment at a time and never folding a
+ * `..` lexically, and return its physical path with the first symlink found
+ * physically inside `root`. `path.resolve` folds `link/..` before looking, but
+ * the OS follows `link` first, so a lexical check and the real write can land
+ * in different places. Callers write to the returned `path`, so the path that
+ * was checked is the path that is written. Links outside `root` (a symlinked
+ * `/tmp`, a repo reached through an alias) are followed and do not count.
+ *
+ * @param {string} root
+ * @param {string} file
+ * @returns {{path: string, link: string | null}}
+ */
+export function physicalWithin(root, file) {
+  const realRoot = fs.realpathSync(root);
+  const top = path.isAbsolute(file) ? path.parse(file).root : '';
+  let cur = fs.realpathSync(top || process.cwd());
+  let link = null;
+  const segs = file.slice(top.length).split(/[\\/]+/);
+  for (const seg of segs.filter((s) => s && s !== '.')) {
+    if (seg === '..') {
+      cur = path.dirname(cur);
+      continue;
+    }
+    const next = path.join(cur, seg);
+    const st = lstatOrNull(next);
+    if (st?.isSymbolicLink()) {
+      if (!link && within(realRoot, next)) link = next;
+      cur = fs.existsSync(next) ? fs.realpathSync(next) : next;
+    } else cur = next;
+  }
+  return { path: cur, link };
 }
 
 /**
