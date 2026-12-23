@@ -69,6 +69,12 @@ and a HEAD whose commit time cannot be read. `signal_sources.churn` records
 which. `log.showRoot` and `log.showSignature` in your git config do not change
 the result.
 
+A partial clone is never fetched from, because the transport is named by the
+scanned checkout's own config. If its history needs objects it does not have (a
+`--filter=tree:0` clone), churn is `null` with that reason, and if HEAD's own
+file list is missing the command abstains. A `--filter=blob:none` clone has all
+the history churn needs.
+
 `--root` decides the repository, even when a git hook has exported `GIT_DIR` and
 its relatives.
 
@@ -151,7 +157,7 @@ The command also prints the reason for `partial` and `absent`.
 | 0    | The file was written                                                                                         |
 | 1    | The file could not be written (one line names the path and the errno code), or the default output is refused |
 | 2    | `--coverage` names a report that is missing or cannot be parsed                                              |
-| 3    | Abstained: git not found, no git repo, no commit, no source file, or every score is 0                        |
+| 3    | Abstained: git not found, no working tree at `--root`, no commit, no source file, or every score is 0        |
 
 On 1, 2 and 3 an existing file is left as it was: the write goes to a temporary
 file in a new private directory beside the target, then is renamed into place.
@@ -177,7 +183,13 @@ reject (empty, not strings, or holding a name under 3 letters or digits once
 normalized) is dropped whole, and the command says which paths lost it, because
 katana would refuse to assess that area. A malformed existing file is
 overwritten, and so is one read the same way as an unreadable source: a symlink,
-not a regular file, or larger than 8 MiB. Its symbols are not kept.
+not a regular file, or larger than 8 MiB. Its symbols are not kept, and the
+command says so.
+
+The rename replaces whatever is at the output path. A symlink there becomes a
+regular file, and the file it pointed to is left alone. The mode is not carried
+over either: a `0444` map comes back as `0644` under the usual umask, so a
+read-only file is not protected from being overwritten.
 
 ## `rank_score` and `risk_score`
 

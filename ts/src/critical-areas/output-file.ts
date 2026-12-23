@@ -29,7 +29,8 @@ const removeQuietly = (path: string): void => {
  * never leave it half-written. A tree can plant a symlink at any name it can
  * predict, and mkdtemp picks a random name and never follows a link.
  *
- * @returns null once the file is in place, else the errno code that stopped it.
+ * @returns null once the file is in place, else the errno code (or the
+ *   message, when there is none) that stopped it.
  */
 export function writeAtomically(out: string, text: string): string | null {
   let tempDir: string | null = null;
@@ -41,7 +42,8 @@ export function writeAtomically(out: string, text: string): string | null {
     renameSync(temp, out);
     return null;
   } catch (err) {
-    return String((err as NodeJS.ErrnoException).code);
+    const { code, message } = err as Partial<NodeJS.ErrnoException>;
+    return code ?? message ?? String(err);
   } finally {
     if (tempDir !== null) removeQuietly(tempDir);
   }

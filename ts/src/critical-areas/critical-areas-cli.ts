@@ -233,7 +233,7 @@ function runCriticalAreas(opts: CriticalAreasOpts, deps: MainDeps): void {
     abstain(deps, `0 source files in HEAD of ${facts.top}`);
   }
   const out = resolveOut(opts, facts.top, deps);
-  const { kept, dropped, rejected } = keepSymbols(out, facts.tracked);
+  const { kept, lost } = keepSymbols(out, facts.tracked);
   const candidates = new Set(facts.candidates);
   const extraPaths = [...kept.keys()].filter((p) => !candidates.has(p));
   const { counts, source } = countImporters(
@@ -267,12 +267,7 @@ function runCriticalAreas(opts: CriticalAreasOpts, deps: MainDeps): void {
   );
   if (source.reason !== undefined)
     deps.out(`Importers: ${text(source.reason)}.`);
-  reportDropped(deps, 'paths that are not a tracked file in HEAD', dropped);
-  reportDropped(
-    deps,
-    'paths whose list katana rejects (empty, not strings, or a name under 3 letters or digits)',
-    rejected,
-  );
+  for (const { why, paths } of lost) reportDropped(deps, why, paths);
 }
 
 export function buildCriticalAreasCommand(deps: MainDeps): Command {

@@ -1,5 +1,6 @@
 /** Everything `canary critical-areas` asks git (#1529). All of it names HEAD. */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
 
 import { CHURN_WINDOW_DAYS } from './scoring.js';
 
@@ -53,10 +54,16 @@ const REPOSITORY_LOCAL_ENV = new Set([
   'GIT_PREFIX',
 ]);
 
-const gitEnv = (): NodeJS.ProcessEnv =>
-  Object.fromEntries(
+// A partial clone fetches a missing object over a transport its own config
+// names, so a scan would run that tree's command. Older gits ignore
+// GIT_NO_LAZY_FETCH and need the protocol block (see core/ignored-paths.ts).
+const gitEnv = (): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !REPOSITORY_LOCAL_ENV.has(k)),
-  );
+  ),
+  GIT_NO_LAZY_FETCH: '1',
+  GIT_ALLOW_PROTOCOL: 'none',
+});
 
 function git(cwd: string, args: string[]): string | null {
   try {
@@ -87,8 +94,8 @@ const gitIsMissing = (): boolean => {
 const isCandidate = (path: string): boolean =>
   SOURCE.test(path) && !EXCLUDED_DIR.test(path) && !EXCLUDED_FILE.test(path);
 
-const nulList = (text: string | null): string[] =>
-  (text ?? '').split('\0').filter((p) => p !== '');
+const nulList = (text: string): string[] =>
+  text.split('\0').filter((p) => p !== '');
 
 /**
  * One commit must read the same on any machine, so the two settings that change
@@ -120,10 +127,20 @@ function readLog(top: string, windowStart: string): string | null {
   ]);
 }
 
-const LOG_FAILED: ChurnRead = {
+/** `git <command> failed`, and the likely cause when objects may be missing. */
+function failure(top: string, command: string): string {
+  const promisor = ['config', '--get-regexp', '^remote\\..*\\.promisor$'];
+  const why =
+    git(top, promisor) === null
+      ? ''
+      : ': partial clone, and missing objects are not fetched';
+  return `git ${command} failed${why}`;
+}
+
+const logFailed = (top: string): ChurnRead => ({
   churn: null,
-  churnAbsentReason: 'git log failed',
-};
+  churnAbsentReason: failure(top, 'log'),
+});
 
 /** Commits per path in the window ending at HEAD's commit time (D8). */
 function readChurn(top: string): ChurnRead {
@@ -134,7 +151,7 @@ function readChurn(top: string): ChurnRead {
     '--format=%ct',
     'HEAD',
   ]);
-  if (headTime === null) return LOG_FAILED;
+  if (headTime === null) return logFailed(top);
   const windowStart = windowStartFrom(headTime);
   if (windowStart === null) {
     return {
@@ -143,7 +160,7 @@ function readChurn(top: string): ChurnRead {
     };
   }
   const log = readLog(top, windowStart);
-  if (log === null) return LOG_FAILED;
+  if (log === null) return logFailed(top);
   const churn = new Map<string, number>();
   for (const path of nulList(log)) {
     const name = path.trim();
@@ -157,14 +174,21 @@ const SHALLOW: ChurnRead = {
   churnAbsentReason: 'shallow clone: every file reads as one commit',
 };
 
+/** Why `start` has no top level: each cause needs a different correction. */
+function noTopReason(start: string): string {
+  if (gitIsMissing()) return 'git was not found on PATH';
+  if (!existsSync(start)) return `${start} does not exist or cannot be read`;
+  if (!statSync(start).isDirectory()) return `${start} is not a directory`;
+  const bare = git(start, ['rev-parse', '--is-bare-repository'])?.trim();
+  if (bare === undefined) return `${start} is not in a git repository`;
+  return bare === 'true'
+    ? `${start} is in a bare repository, which has no working tree`
+    : `${start} is inside a .git directory, not a working tree`;
+}
+
 export function readGitFacts(start: string): GitRead {
   const top = git(start, ['rev-parse', '--show-toplevel'])?.trim();
-  if (top === undefined) {
-    const reason = gitIsMissing()
-      ? 'git was not found on PATH'
-      : `${start} is not in a git repository`;
-    return { ok: false, reason };
-  }
+  if (top === undefined) return { ok: false, reason: noTopReason(start) };
   const head = git(top, [
     'rev-parse',
     '--verify',
@@ -175,9 +199,9 @@ export function readGitFacts(start: string): GitRead {
     return { ok: false, reason: `${top} has no commit` };
   }
   const shallow = git(top, ['rev-parse', '--is-shallow-repository'])?.trim();
-  const tracked = nulList(
-    git(top, ['ls-tree', '-r', '-z', '--name-only', 'HEAD']),
-  );
+  const tree = git(top, ['ls-tree', '-r', '-z', '--name-only', 'HEAD']);
+  if (tree === null) return { ok: false, reason: failure(top, 'ls-tree') };
+  const tracked = nulList(tree);
   return {
     ok: true,
     top,
