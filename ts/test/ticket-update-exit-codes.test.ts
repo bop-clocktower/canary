@@ -14,10 +14,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCanaryCommand } from '../src/cli.js';
-import { TicketUpdater } from '../src/core/ticket-updater.js';
+import { RunSummary, TicketUpdater } from '../src/core/ticket-updater.js';
 import type {
   HttpClient,
   SubprocessRun,
@@ -544,5 +544,77 @@ describe('#1413: outcomes that are legitimately exit 0', () => {
     const res = await run(['--comment-only']);
     expect(res.code).toBe(0);
     expect(res.stdout).toContain('Comment posted to PROJ-1');
+  });
+});
+
+describe('#1552: a dry run and the reason text say what the live run would', () => {
+  it.each([
+    ['a FAIL result', []],
+    ['--comment-only', ['--comment-only', '--result', 'PASS_REPORT']],
+  ])('an unrecognised key fails a dry run too (%s)', async (_name, extra) => {
+    const args = extra.map((a) => (a === 'PASS_REPORT' ? passReport : a));
+    const live = await run([...args, '--ticket', 'weird_key']);
+    const dry = await run([...args, '--ticket', 'weird_key', '--dry-run']);
+    expect(live.code).toBe(1);
+    expect(dry.code).toBe(1);
+    expect(dry.stdout).toContain('Unrecognised ticket key format');
+    expect(dry.stdout).not.toContain('Would post comment');
+  });
+
+  const listFails = (respond: () => unknown): HttpClient => {
+    const { http } = fakeJira();
+    return (async (req: { url: string; method?: string }) =>
+      req.method === 'GET' && req.url.endsWith('/transitions')
+        ? respond()
+        : http(req as Parameters<HttpClient>[0])) as unknown as HttpClient;
+  };
+
+  it.each([
+    ['an HTTP 500', () => ({ ok: false, status: 500, text: '' })],
+    ['a body that is not JSON', () => ({ ok: true, status: 200, text: '<p>' })],
+    [
+      'a network error',
+      () => {
+        throw new Error('ECONNRESET');
+      },
+    ],
+  ])('does not call the target unreachable after %s', async (_n, respond) => {
+    for (const flags of [[], ['--dry-run']]) {
+      const res = await run([...flags, '--result', passReport], {
+        http: listFails(respond),
+      });
+      expect(res.code).toBe(1);
+      expect(res.stdout).toContain(
+        'Could not fetch the available transitions for PROJ-1',
+      );
+      expect(res.stdout).not.toContain('not reachable');
+    }
+  });
+
+  it('with no test file, advises the flags that work and not a branch name', async () => {
+    const updater = new TicketUpdater(canaryDir, { http: fakeJira().http });
+    const advice = async (testFile: string) => {
+      vi.spyOn(updater, 'branchTicket').mockReturnValue([null, null, 'none']);
+      const summary = new RunSummary({
+        suite_name: 's',
+        env: 'e',
+        result: 'PASS',
+        passed: 1,
+        total: 1,
+        flaky_count: 0,
+        duration_s: 0,
+        test_file: testFile,
+        report_url: null,
+        passed_names: [],
+        failed_names: [],
+      });
+      return (await updater.update(summary)).messages.join('\n');
+    };
+    const without = await advice('');
+    expect(without).toContain('--ticket PROJ-123');
+    expect(without).toContain('--test-file');
+    expect(without).not.toContain('feature/PROJ-123');
+    // With a test file the branch IS consulted, so that advice stays true.
+    expect(await advice(join(tmp, 'a.spec.ts'))).toContain('feature/PROJ-123');
   });
 });

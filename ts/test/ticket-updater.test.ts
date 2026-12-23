@@ -970,13 +970,14 @@ describe('jira network helpers', () => {
     ).toBeNull();
   });
 
-  it('jiraFindTransition returns null on non-2xx', async () => {
+  // Not null, which means "Jira does not offer it" (#1552).
+  it('jiraFindTransition returns undefined on non-2xx', async () => {
     const updater = new TicketUpdater(null, {
       http: httpReturning({ ok: false, status: 500, text: '' }),
     });
     expect(
       await updater.jiraFindTransition('b', 'a', 'K-1', 'QA Passed'),
-    ).toBeNull();
+    ).toBeUndefined();
   });
 
   it('jiraDoTransition returns true on ok, false otherwise', async () => {

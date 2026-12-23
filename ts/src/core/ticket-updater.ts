@@ -331,9 +331,7 @@ export class TicketUpdater {
     if (!isTruthy(ticketKey)) {
       messages.push(
         'No ticket linkage found \u2014 skipping comment and transition.\n' +
-          "Add '# canary:ticket: PROJ-123' to the test file frontmatter, " +
-          "a '@ticket:PROJ-123' tag, or run from a branch named " +
-          'feature/PROJ-123.',
+          linkageAdvice(summary.test_file),
       );
       return new UpdateResult({
         ticket_key: null,
@@ -445,6 +443,7 @@ export class TicketUpdater {
         `Unrecognised ticket key format: ${quoteValue(plain(ticketKey))}. ` +
           'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).',
       );
+      return [false, false]; // a dry run too: the live run posts nothing
     }
     if (!dryRun) return [posted, false];
     messages.push(wouldPostComment(ticketKey, body));
@@ -711,6 +710,16 @@ export class TicketUpdater {
       ticketKey,
       targetStatus,
     );
+    if (transitionId === undefined) {
+      return new TransitionResult(
+        false,
+        false,
+        currentStatus,
+        targetStatus,
+        // The glyph marks a failure for the CLI, as for the status fetch above.
+        `\u26A0  Could not fetch the available transitions for ${ticketKey}.`,
+      );
+    }
     if (transitionId === null) {
       return new TransitionResult(
         true,
@@ -790,13 +799,16 @@ export class TicketUpdater {
     }
   }
 
-  /** Python: module `_jira_find_transition`. */
+  /**
+   * The id of the transition to `targetStatus`; null when Jira does not offer
+   * one, undefined when the list could not be read (#1552).
+   */
   async jiraFindTransition(
     baseUrl: string,
     authHeader: string,
     ticketKey: string,
     targetStatus: string,
-  ): Promise<string | null> {
+  ): Promise<string | null | undefined> {
     const url = `${baseUrl}/rest/api/3/issue/${encodeURIComponent(ticketKey)}/transitions`;
     let data: Record<string, unknown>;
     try {
@@ -807,11 +819,11 @@ export class TicketUpdater {
         timeout: 10,
       });
       if (!resp.ok) {
-        return null;
+        return undefined;
       }
       data = JSON.parse(resp.text) as Record<string, unknown>;
     } catch {
-      return null;
+      return undefined;
     }
 
     for (const t of getOrDefault(data, 'transitions', []) as Record<
@@ -918,6 +930,20 @@ export function jiraAuth(
 }
 
 /** The dry-run line for a comment that would be posted (#2000: inert key). */
+/** Only a run with a test file looks at the branch name (#1552). */
+function linkageAdvice(testFile: string): string {
+  if (!isTruthy(testFile)) {
+    return (
+      'Pass --ticket PROJ-123, or --test-file to read the ticket from ' +
+      'that file or the branch name.'
+    );
+  }
+  return (
+    "Add '# canary:ticket: PROJ-123' to the test file frontmatter, " +
+    "a '@ticket:PROJ-123' tag, or run from a branch named feature/PROJ-123."
+  );
+}
+
 function wouldPostComment(ticketKey: string, body: string): string {
   return (
     `Would post comment to ${plain(ticketKey)} ` +
