@@ -11,9 +11,13 @@
 // quoted flag, a short-flag cluster, a long-option abbreviation, and a commit
 // on a heredoc opener line, and flagged `-n` in a later unrelated command.
 //
-// This is a guardrail against an agent, not a sandbox: variables, `eval`,
-// aliases and `-c core.hooksPath=` still get past any static reading of the
-// command. CI re-runs every gate the hooks run, and that is the real control.
+// Where the parser's reading could differ from bash's (substitutions,
+// heredocs, ANSI-C quoting, `eval`, `sh -c`), a loose de-quoted scan also
+// blocks, so an unmodelled construct fails closed rather than open.
+//
+// This is a guardrail against an agent, not a sandbox: variables, aliases and
+// `-c core.hooksPath=` still get past any static reading of the command. CI
+// re-runs every gate the hooks run, and that is the real control.
 
 /**
  * Split `cmd` into simple commands, each a list of words with quotes removed.
@@ -52,6 +56,7 @@ function endWord(lx) {
 
 function endCommand(lx) {
   endWord(lx);
+  lx.dropNext = false;
   if (lx.words.length) lx.commands.push(lx.words);
   lx.words = [];
 }
@@ -364,15 +369,86 @@ function commitBypasses(args) {
 }
 
 /**
- * A scanner error must not be a way past the hook, so a command it cannot
- * read fails closed when it mentions `commit` at all.
+ * Block on the precise reading, or, for a command a static reader cannot
+ * follow exactly, on a loose one. A scanner error blocks too: it must never
+ * be a way past the hook.
  */
+// A commit command is a few KiB at most. Past this the scanners' worst cases
+// (deep substitution nesting) could outrun the hook timeout, and a timed-out
+// hook does not block, so an oversized command that mentions commit fails
+// closed instead.
+const MAX_COMMAND = 16 * 1024;
+
 function bypassOrUnreadable(command) {
+  if (command.length > MAX_COMMAND) return /commit/.test(command);
   try {
-    return containsHookBypass(command);
+    return (
+      containsHookBypass(command) ||
+      (UNMODELLED.test(command) && looseBypass(command))
+    );
   } catch {
-    return /commit/.test(command);
+    return true;
   }
+}
+
+// Constructs where the word parser's reading could differ from bash's:
+// substitutions, process substitution, heredocs, ANSI-C quoting, and anything
+// that runs a string as a command. For these the loose scan also applies.
+const UNMODELLED =
+  /\$\(|`|[<>]\(|<<|\$['"]|\b(?:eval|case|source|xargs|(?:ba|z|da|k)?sh)\b/;
+
+// A heredoc body is inert text (a commit message, a file) unless bash expands
+// a substitution in it: a quoted delimiter never expands, and an unquoted
+// body runs nothing without `$(` or a backtick. Inert bodies are the one
+// thing the loose scan ignores. Each opener is resolved with one forward
+// search, and past MAX_HEREDOCS the command fails closed, so this stays linear.
+const HEREDOC_OPENER = /<<-?[ \t]*(['"]?)(\w+)\1[^\n]*\n/g;
+const MAX_HEREDOCS = 32;
+
+function stripInertHeredocs(text) {
+  let out = '';
+  let from = 0;
+  let seen = 0;
+  HEREDOC_OPENER.lastIndex = 0;
+  for (let m; (m = HEREDOC_OPENER.exec(text));) {
+    if (++seen > MAX_HEREDOCS) throw new Error('too many heredocs');
+    const [opener, quote, tag] = m;
+    const bodyStart = m.index + opener.length;
+    const end = new RegExp(String.raw`(?:^|\n)\t*${tag}(?=\n|$)`, 'g');
+    end.lastIndex = bodyStart - 1;
+    const close = end.exec(text);
+    if (!close) break; // unterminated: keep the rest, fail closed
+    const body = text.slice(bodyStart, close.index);
+    const inert = quote || !/\$\(|`/.test(body);
+    out += text.slice(from, inert ? bodyStart : close.index);
+    from = close.index;
+    HEREDOC_OPENER.lastIndex = close.index + close[0].length;
+  }
+  return out + text.slice(from);
+}
+
+const FLAG_TOKEN =
+  /(?:^|[\s;&|()`<>=])(?:-[a-zA-Z]*n[a-zA-Z]*|--no-veri(?:fy?)?)(?=$|[\s;&|()`<>])/;
+
+/**
+ * `git ... commit ... <any -n cluster or --no-veri...>` on de-quoted text.
+ * Linear: the first `git`, the first `commit` after it, then one token search
+ * (a lazy `git.*?commit.*?flag` pattern was cubic on repeated `git commit`).
+ */
+function looseBypass(command) {
+  const text = stripInertHeredocs(command)
+    .replace(/\\x([0-9a-fA-F]{1,2})/g, (_, h) =>
+      String.fromCharCode(parseInt(h, 16)),
+    )
+    .replace(/\\([0-7]{1,3})/g, (_, o) =>
+      String.fromCharCode(parseInt(o, 8) & 0xff),
+    )
+    .replace(/[\\'"]/g, '');
+  const git = text.search(/\bgit\b/);
+  if (git === -1) return false;
+  const rest = text.slice(git);
+  const commit = rest.search(/\bcommit\b/);
+  return commit !== -1 && FLAG_TOKEN.test(rest.slice(commit + 6));
 }
 
 function containsHookBypass(command) {
@@ -415,7 +491,8 @@ async function main() {
     if (bypassOrUnreadable(command)) {
       process.stderr.write(
         // harness-ignore SEC-AGT-006: definitional — the block message text.
-        'BLOCKED: --no-verify flag detected. Hooks must not be bypassed.\n',
+        'BLOCKED: --no-verify flag detected, or a command too complex to rule it ' +
+          'out (run a commit on its own). Hooks must not be bypassed.\n',
       );
       process.exit(2);
     }

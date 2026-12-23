@@ -78,6 +78,27 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
     ],
     ['a commit after an unterminated heredoc', 'cat <<EOF\ngit commit -n'],
     ['git --attr-source before commit', `git --attr-source x commit ${FLAG}`],
+    // Third review: constructs a static reader cannot follow exactly now
+    // fail closed on a loose scan instead of trusting the word parser.
+    [
+      'the flag after a quoted heredoc message with an apostrophe',
+      `git commit -m "$(cat <<'EOF'\nit's done\nEOF\n)" ${FLAG}`,
+    ],
+    ['a commit inside process substitution', 'cat <(git commit -n -m x)'],
+    ['a commit inside bash -c', "bash -c 'git commit -n -m x'"],
+    ['a commit inside eval', 'eval "git commit -n -m x"'],
+    ['an ANSI-C hex-spelled long flag', "git commit $'\\x2d\\x2dno-verify'"],
+    ['an escaped backtick inside backticks', 'echo `echo \\`git commit -n\\``'],
+    [
+      'a commit in an unquoted heredoc substitution',
+      'cat <<EOF\n$(git commit -n)\nEOF',
+    ],
+    // Deliberate false positive: beside a heredoc or substitution only the
+    // loose scan runs too, and it cannot tell a later command's -n apart.
+    [
+      '-n later in a command with a heredoc',
+      'git commit -F - <<EOF\nmsg\nEOF\nls -n',
+    ],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -103,10 +124,30 @@ describe('block-no-verify allows what is not the bypass', () => {
     ['-n in a pipeline after a redirect', 'git commit -m x 2>&1 | head -n 5'],
     ['a message from $(...)', 'git commit -m "$(cat msg)"'],
     [
-      'a heredoc message then -n elsewhere',
-      'git commit -F - <<EOF\nmsg\nEOF\nls -n',
+      'a quoted-heredoc message that mentions the flag',
+      `git commit -m "$(cat <<'EOF'\nWhy ${FLAG} and -n are blocked\nEOF\n)"`,
     ],
   ])('allows %s', (_label, command) => {
     expect(exitFor(command)).toBe(0);
+  });
+});
+
+// A timed-out hook does not block, so the scanners must stay fast. Past the
+// size cap a command that mentions commit fails closed without being parsed;
+// repeated `git commit` (cubic under the first loose pattern) stays quick.
+describe('block-no-verify stays bounded on oversized input', () => {
+  it('blocks an oversized command that mentions commit', () => {
+    expect(exitFor(`git commit -m x ${'a'.repeat(17_000)}`)).toBe(2);
+  });
+
+  it('allows an oversized command that never mentions commit', () => {
+    expect(exitFor(`echo ${'a'.repeat(17_000)}`)).toBe(0);
+  });
+
+  it('decides repeated git commit words at the cap quickly', () => {
+    const started = Date.now();
+    expect(exitFor(`$( ${'git commit '.repeat(1_480)}`)).toBe(0);
+    // A pathological guard only: the cubic pattern took 40 s at 4,000 repeats.
+    expect(Date.now() - started).toBeLessThan(10_000);
   });
 });
