@@ -1287,9 +1287,12 @@ export function healTestCmd(
   }
 
   if (!result.changed) {
-    deps.out(
-      pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
-    );
+    // #1743: a wait the healer left in place is not a clean file.
+    if (!result.unhealed) {
+      deps.out(
+        pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
+      );
+    }
     for (const s of result.skipped) {
       deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${text(s)}`);
     }
