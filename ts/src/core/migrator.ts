@@ -466,9 +466,8 @@ function realPathIfPresent(path: string): string {
  *
  * CWE-59: a linked `.canary` or `.canary/skills` would move the whole source
  * tree -- and with it every containment base derived from it -- outside the
- * tier root, so either is refused by name, as on the destination side. When
- * *root* is itself a `.canary/skills` directory it is the caller's own path
- * and is taken as given.
+ * tier root, so either is refused by name, as on the destination side --
+ * whether *root* is the overlay root or the `.canary/skills` dir itself.
  */
 function overlaySkillsDirOf(root: string): string | null {
   const nested = join(root, ...SKILLS_REL);
@@ -476,10 +475,14 @@ function overlaySkillsDirOf(root: string): string | null {
     refuseSymlinkBelow(root, join(...SKILLS_REL));
     return nested;
   }
-  // Maybe root IS the .canary/skills dir directly.
+  // Maybe root IS the .canary/skills dir directly. Same ancestor check,
+  // anchored at the overlay root two levels up (lexically, so a linked
+  // `.canary` above it is still seen as a link, never followed).
   const direct =
     basename(root) === 'skills' && basename(resolve(root, '..')) === '.canary';
-  return direct ? root : null;
+  if (!direct) return null;
+  refuseSymlinkBelow(resolve(root, '..', '..'), join(...SKILLS_REL));
+  return root;
 }
 
 /**

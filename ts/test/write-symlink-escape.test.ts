@@ -420,6 +420,35 @@ posixOnly('migrate --apply refuses a linked overlay `.canary` ancestor', () => {
     expect(existsSync(join(s.root, '.github'))).toBe(false);
   });
 
+  it('refuses a linked `.canary` when the skills dir is passed directly', () => {
+    const s = probeSetup();
+    const link = relocate(s, ['.canary']);
+    const direct = join(s.overlay, '.canary', 'skills');
+    expect(() => s.mig.deploySkills(['api'], direct, s.root, false)).toThrow(
+      link,
+    );
+    expect(() =>
+      s.mig.installWorkflows(['api'], direct, s.root, false),
+    ).toThrow(link);
+    expect(existsSync(join(s.root, '.canary'))).toBe(false);
+  });
+
+  it('refuses a linked `.canary/skills` when it is passed directly', () => {
+    const s = probeSetup();
+    const link = relocate(s, ['.canary', 'skills']);
+    expect(() => s.mig.deploySkills(['api'], link, s.root, false)).toThrow(
+      link,
+    );
+    expect(existsSync(join(s.root, '.canary'))).toBe(false);
+  });
+
+  it('still deploys when a real skills dir is passed directly (control)', () => {
+    const s = probeSetup();
+    const direct = join(s.overlay, '.canary', 'skills');
+    const results = s.mig.deploySkills(['api'], direct, s.root, false);
+    expect(results.map((r) => r.status)).toEqual(['copied']);
+  });
+
   it('refuses an overlay `.canary/skills` that links outside the overlay', () => {
     const s = probeSetup();
     const link = relocate(s, ['.canary', 'skills']);
