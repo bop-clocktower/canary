@@ -74,4 +74,12 @@ describe('canary inventory', () => {
       }
     },
   );
+
+  it('does not report another write failure as a refused symlink', async () => {
+    writeFileSync(join(root, 'a.test.ts'), "it('a', () => {});\n", 'utf-8');
+    writeFileSync(join(root, '.canary'), '', 'utf-8');
+    await expect(invokeCanary(['inventory', '--root', root])).rejects.toThrow(
+      /EEXIST|ENOTDIR/,
+    );
+  });
 });

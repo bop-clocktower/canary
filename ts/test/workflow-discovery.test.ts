@@ -40,6 +40,8 @@ import {
   type SubprocessRun,
 } from '../src/core/workflow-discovery.js';
 
+import { invokeCanary } from './canary-cli-testkit.js';
+
 // -- helpers -----------------------------------------------------------------
 
 function makeTmp(): string {
@@ -1125,6 +1127,58 @@ describe('WorkflowDiscovery.write refuses symlinks', () => {
         expect(() => wd.write(makeMapping('PROJ'))).toThrow(
           /refusing to write through a symlink/,
         );
+        expect(readdirSync(elsewhere)).toEqual([]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+        rmSync(elsewhere, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('passes any other write failure through unchanged', () => {
+    const root = makeTmp();
+    try {
+      // A plain file where the directory should go: mkdir fails, no link.
+      const canaryDir = join(root, '.canary');
+      writeFileSync(canaryDir, '', 'utf-8');
+      const write = () =>
+        new WorkflowDiscovery(canaryDir).write(makeMapping('PROJ'));
+      expect(write).toThrow(/EEXIST|ENOTDIR/);
+      expect(write).not.toThrow(WorkflowDiscoveryError);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['a link', 1, /refusing to write through a symlink/],
+    ['a plain file', null, /EEXIST|ENOTDIR/],
+  ])(
+    '`workflow init` with %s at .canary never says Created',
+    async (kind, code, message) => {
+      const root = makeTmp();
+      const elsewhere = makeTmp();
+      try {
+        const canaryDir = join(root, '.canary');
+        if (kind === 'a link') symlinkSync(elsewhere, canaryDir);
+        else writeFileSync(canaryDir, '', 'utf-8');
+        const run = invokeCanary(
+          ['workflow', 'init', '--project', 'PROJ', '--qa-passed', 'Done'],
+          {
+            deps: {
+              cwd: () => root,
+              makeWorkflowDiscovery: () => new WorkflowDiscovery(canaryDir),
+            },
+          },
+        );
+        if (code === null) {
+          await expect(run).rejects.toThrow(message);
+        } else {
+          const res = await run;
+          expect(res.code).toBe(code);
+          expect(res.stdout).toMatch(message);
+          expect(res.stdout).not.toMatch(/Created/);
+        }
         expect(readdirSync(elsewhere)).toEqual([]);
       } finally {
         rmSync(root, { recursive: true, force: true });

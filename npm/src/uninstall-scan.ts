@@ -287,14 +287,3 @@ export function enumerate(
   }
   return out;
 }
-
-export interface RemovalOutcome {
-  removed: Artifact[];
-  failed: Array<{ artifact: Artifact; error: string }>;
-}
-
-/**
- * Remove `.canary/` while preserving the quarantine ledger when it was not
- * opted into. Deleting the directory wholesale would take the ledger with it,
- * silently undoing the protection the `blocked` disposition just promised.
- */
