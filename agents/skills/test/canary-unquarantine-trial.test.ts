@@ -2641,6 +2641,17 @@ describe('verdict --apply refuses a manifest that reaches outside the worktree',
     );
   });
 
+  // #1549: with no `--`, a name git cannot find but can read as a pathspec
+  // exits 0 with no output, and an empty file was written and pushed.
+  it('a file name that only matches as a glob is refused, not written empty', () => {
+    expectRefused(
+      tampered((m) => {
+        m.lifts[0].file = 'tests/*.ts';
+      }),
+      /git show [0-9a-f]+:tests\/\*\.ts/,
+    );
+  });
+
   it('a Jira blocker whose key is malformed, or not its own id, is refused (it picks the ticket to write to)', () => {
     const jiraOf = (m: any) =>
       m.lifts.find((l: any) => l.test === EVENT).blockers.at(-1);
