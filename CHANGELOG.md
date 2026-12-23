@@ -14,6 +14,18 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+## [11.0.0] - 2026-12-23
+
+A major release, mostly security. Canary reads repos it doesn't control, and
+several commands trusted what they found there: a committed file could choose
+where Jira credentials went, a symlink could aim a write or a delete outside the
+repo, and repository text could forge lines in reports. It also closes more
+gates that passed after checking nothing, and adds `canary coverage-map report`.
+
+Four changes are breaking: Jira credentials and `ATLASSIAN_URL`, undeclared
+skill overrides, undeclared persona overrides, and skill folder paths. Each
+entry below says how to migrate.
+
 ### Breaking changes
 
 - **Jira credentials go only to the `ATLASSIAN_URL` origin, over https.**
@@ -64,8 +76,8 @@ under the project's former name) are documented in the
 ### Deprecated
 
 - **`/canary:canary-<x>` slash commands (#1773).** They keep working through
-  10.x. The CLI learns bare names in the next minor, and the old slash form is
-  removed in v11.0.0. The schedule is in
+  11.x. The CLI learns bare names in the next minor, and the old slash form is
+  removed in v12.0.0. The schedule is in
   `docs/changes/1773-drop-canary-prefix/proposal.md`.
 
 ### Added
@@ -695,6 +707,9 @@ under the project's former name) are documented in the
 
 ### Security
 
+- **Every escape-sequence stripper removes a sequence with intermediate bytes
+  whole (#2005).** A sequence such as `ESC ( B` used to lose only part of
+  itself, which left stray characters in the output.
 - **`canary uninstall` and three more `.canary/` writers no longer follow a
   planted symlink (#2106, CWE-59).** A repo can track a symlink, so with
   `.canary` linked elsewhere, `uninstall --project --apply` deleted the files at
@@ -7188,7 +7203,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.2.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v11.0.0...HEAD
+[11.0.0]: https://github.com/bop-clocktower/canary/compare/v10.2.0...v11.0.0
 [10.2.0]: https://github.com/bop-clocktower/canary/compare/v10.1.0...v10.2.0
 [10.1.0]: https://github.com/bop-clocktower/canary/compare/v10.0.0...v10.1.0
 [10.0.0]: https://github.com/bop-clocktower/canary/compare/v9.8.0...v10.0.0
