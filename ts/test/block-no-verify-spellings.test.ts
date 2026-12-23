@@ -140,6 +140,9 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
     ['a group command with a comma', '{ echo a,b; git commit -n; }'],
     ['a function body with a comma', 'f() { echo a,b; git commit -n; }; f'],
     ['a command over 64 KiB', `git commit -m x ${'a'.repeat(70_000)}`],
+    // Seventh review: quoted space or ';' inside a brace group.
+    ['a brace group with a quoted space', "git commit -{n,m'fix it'}"],
+    ['a brace group with a quoted semicolon', "git commit -{n,m'a;b'}"],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -211,6 +214,12 @@ describe('block-no-verify stays fast on large input', () => {
   it('decides a long unclosed brace list quickly', () => {
     const started = Date.now();
     exitFor(`git commit {${'a,'.repeat(20_000)}`);
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
+  it('decides thousands of single-alternative brace groups quickly', () => {
+    const started = Date.now();
+    exitFor(`git commit ${'{a..a}'.repeat(10_000)}`);
     expect(Date.now() - started).toBeLessThan(10_000);
   });
 

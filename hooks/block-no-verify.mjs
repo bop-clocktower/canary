@@ -52,16 +52,18 @@ function readings(command) {
 }
 
 // Brace expansion (`-{n,}`, `com{m,}it`, `-{m..n}`) can build any word, so
-// each reading is also checked expanded. Only a brace group with no space or
-// `;` inside expands, as in bash; a `{ ...; }` group command does not. Past
-// the budget, or for a command over MAX_COMMAND, the check fails closed.
-const BRACE_GROUP = /\{([^{}\s;]*)\}/g;
-const MAX_EXPANSIONS = 256;
+// each reading is also checked expanded. Every `{...}` group is expanded,
+// even one bash would not (a `{ ...; }` group command, or one whose space was
+// quoted): an expansion only adds readings, since the plain one is checked
+// too. One budget of steps is shared by all readings; when it runs out the
+// check fails closed, as it does for a command over MAX_COMMAND.
+const BRACE_GROUP = /\{([^{}]*)\}/g;
+const MAX_EXPANSION_STEPS = 1024;
 const MAX_COMMAND = 64 * 1024;
 
-/** The first expandable group: `{a,b}` or `{a..c}`. Linear: no backtracking. */
-function firstExpandable(text) {
-  BRACE_GROUP.lastIndex = 0;
+/** The first `{a,b}` or `{a..c}` group at or after `from`. */
+function firstExpandable(text, from) {
+  BRACE_GROUP.lastIndex = from;
   for (let m; (m = BRACE_GROUP.exec(text));) {
     if (m[1].includes(',') || m[1].includes('..')) return m;
   }
@@ -79,23 +81,22 @@ function braceAlternatives(inner) {
   );
 }
 
-function expandBraces(text, out, budget) {
-  const m = firstExpandable(text);
+function expandBraces(text, from, out, budget) {
+  if (--budget.left < 0) throw new RangeError('too many expansions');
+  const m = firstExpandable(text, from);
   if (!m) {
-    if (--budget.left < 0) throw new RangeError('too many expansions');
     out.push(text);
     return out;
   }
   const head = text.slice(0, m.index);
   const tail = text.slice(m.index + m[0].length);
+  // An alternative holds no brace, so a group that the substitution creates
+  // can start no earlier than the last `{` before it.
+  const open = head.lastIndexOf('{');
+  const next = open === -1 ? m.index : open;
   for (const alt of braceAlternatives(m[1]))
-    expandBraces(head + alt + tail, out, budget);
+    expandBraces(head + alt + tail, next, out, budget);
   return out;
-}
-
-/** A throw here reaches bypassOrUnreadable, which blocks. */
-function expansions(text) {
-  return expandBraces(text, [], { left: MAX_EXPANSIONS });
 }
 
 // A short-option cluster holding `n` (`-n`, `-anm`, `-n1`) or any prefix of
@@ -111,8 +112,10 @@ function containsHookBypass(command) {
   if (command.length > MAX_COMMAND) throw new RangeError('command too long');
   // The plain reading always counts: an expansion adds readings, never
   // replaces one.
+  const budget = { left: MAX_EXPANSION_STEPS };
+  // A throw (budget spent) reaches bypassOrUnreadable, which blocks.
   return readings(command).some(
-    (r) => bypassIn(r) || expansions(r).some(bypassIn),
+    (r) => bypassIn(r) || expandBraces(r, 0, [], budget).some(bypassIn),
   );
 }
 
