@@ -810,16 +810,15 @@ under the project's former name) are documented in the
   (CWE-693/184).** It matched patterns over the command with quoted text
   deleted, so a quoted flag, a combined short-flag cluster such as `-anm`, an
   abbreviated long flag, and a commit on the same line as a heredoc opener all
-  got through. It now splits the command into shell words the way bash does and
-  reads `git commit`'s options the way git does. Where a command uses something
-  a static reader cannot follow exactly (a `$(...)` substitution, backticks, a
-  heredoc, `$'...'` quoting, `eval` or `sh -c`), it also blocks on a looser
-  scan, so those fail closed. The text of a heredoc that runs nothing, such as a
-  commit message, is ignored. A command over 16 KiB that mentions `commit` is
-  blocked unread. As a side effect, `-n` in a separate, simple command such as
-  `git log -n 3` or `head -n 5` no longer blocks a commit. One case now blocks
-  that did not before: `-n` in a later command of a command that also contains a
-  heredoc or substitution. Run that command on its own.
+  got through. It is now strict: it removes quoting the way bash would
+  (including `$'...'` escapes) and blocks whenever `git`, then `commit`, are
+  followed anywhere by a short-option cluster containing `n` or a prefix of the
+  long flag. **Behaviour change:** some commands that are not a bypass now
+  block, for example `-n` in a later command of the same call
+  (`git commit -m x && git log -n 3`), a quoted mention of the flag, or a commit
+  message with a word that starts with `-` and contains `n`, such as "use
+  -only". Run the commit on its own, or take the message from a file with
+  `git commit -F <file>`.
 
 ## [10.2.0] - 2026-12-21
 
