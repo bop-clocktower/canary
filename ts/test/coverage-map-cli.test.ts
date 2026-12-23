@@ -456,6 +456,18 @@ describe('canary coverage-map report', () => {
     );
   });
 
+  it('prints a named source path with a newline in it on one line (#2015)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = join(tmp, 'evil\n# owned.json');
+    writeFileSync(empty, JSON.stringify({ numTotalTests: 0, testResults: [] }));
+    const r = await report(['--root', FIXTURE, '--results', empty]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    const lines = r.out.split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines.some((l) => l.startsWith('# owned'))).toBe(false);
+    expect(lines[1]).toContain('owned.json) and no --runs file');
+  });
+
   it('does not abstain on an empty named source when --runs results graded cells', async () => {
     tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
     const empty = join(tmp, 'vitest.json');

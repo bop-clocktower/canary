@@ -246,7 +246,7 @@ function noResults(map: NonNullable<BuildResult['map']>): Why | null {
   if (named.length === 0 || named.some((s) => s.error !== null) || total > 0)
     return null;
   return {
-    reason: `The named result sources read 0 result rows (${named.map((s) => s.path).join(', ')}) and no --runs file or default history store held any, so no cell was graded`,
+    reason: `The named result sources read 0 result rows (${named.map((s) => text(s.path)).join(', ')}) and no --runs file or default history store held any, so no cell was graded`,
     firstStep:
       'point --results at the report your test run wrote, or run the suite first',
   };
