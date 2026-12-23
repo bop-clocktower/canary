@@ -13,8 +13,9 @@
  * a file: it is spawned as `node <this package's bin> <subcmd> ...`.
  */
 
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Command } from 'commander';
@@ -34,7 +35,6 @@ import { block, text } from './core/hardening/human.js';
 import {
   checkExamples,
   countDeclaredIllustrative,
-  inNeutralDir,
   spawnRunner,
   unsafeExample,
   type ExampleFinding,
@@ -680,4 +680,22 @@ export function buildSkillsCommand(deps: MainDeps): Command {
   }
 
   return program;
+}
+
+/**
+ * Run `fn` with a fresh empty directory to use as the examples' cwd.
+ *
+ * The child's local skill tier walks cwd up to the nearest `.git`, so a cwd
+ * inside the inspected tree would let that tree's `.canary/skills/` shadow a
+ * bundled skill. A `.git` directory inside the scratch dir stops the walk
+ * there, so it never reaches a shared ancestor such as the system tmp dir.
+ */
+function inNeutralDir<T>(fn: (cwd: string) => T): T {
+  const dir = mkdtempSync(join(tmpdir(), 'canary-examples-'));
+  try {
+    mkdirSync(join(dir, '.git'));
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }

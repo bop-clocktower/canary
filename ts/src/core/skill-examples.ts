@@ -48,9 +48,6 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 import type { GateResult, SkipEntry } from './gate-result.js';
 import { SurfaceKind, type SurfaceDeclaration } from './skill-surfaces.js';
@@ -557,22 +554,4 @@ export function spawnRunner(canaryBin: string): ExampleRunner {
       output: `${res.stdout ?? ''}${res.stderr ?? ''}`,
     };
   };
-}
-
-/**
- * Run `fn` with a fresh empty directory to use as the examples' cwd.
- *
- * The child's local skill tier walks cwd up to the nearest `.git`, so a cwd
- * inside the inspected tree would let that tree's `.canary/skills/` shadow a
- * bundled skill. A `.git` directory inside the scratch dir stops the walk
- * there, so it never reaches a shared ancestor such as the system tmp dir.
- */
-export function inNeutralDir<T>(fn: (cwd: string) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'canary-examples-'));
-  try {
-    mkdirSync(join(dir, '.git'));
-    return fn(dir);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 }
