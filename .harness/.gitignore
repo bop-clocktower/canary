@@ -40,3 +40,4 @@ state.events.jsonl
 state.snapshot.json
 tokens.json*
 spill/
+cache/
