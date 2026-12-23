@@ -698,12 +698,12 @@ under the project's former name) are documented in the
 - **`canary uninstall` and three more `.canary/` writers no longer follow a
   planted symlink (#2106, CWE-59).** A repo can track a symlink, so with
   `.canary` linked elsewhere, `uninstall --project --apply` deleted the files at
-  the other end while keeping the quarantine ledger. Reports, generated tests and
-  `.mcp.json` had the same gap through a linked `test-results`, `tests` or
+  the other end while keeping the quarantine ledger. Reports, generated tests
+  and `.mcp.json` had the same gap through a linked `test-results`, `tests` or
   `.mcp.json`. Those paths are now skipped, and the report names the link.
   `canary inventory`, `company-knowledge init` and `workflow init`/`discover`
-  refuse a linked `.canary` or output file with exit 1, and `company-knowledge
-  init` leaves a linked `.gitignore` alone and says so.
+  refuse a linked `.canary` or output file with exit 1, and
+  `company-knowledge init` leaves a linked `.gitignore` alone and says so.
 - **The PreCompact hook and canary-katana no longer write through a symlink the
   repository planted (CWE-59).** The plugin's `hooks/pre-compact-state.mjs` runs
   in every project and wrote `.harness/state/pre-compact-summary.json`, and
