@@ -22,6 +22,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -96,6 +97,23 @@ describe('quality-warner never runs a nested repo formatter', () => {
     expect(r.status).toBe(0);
     expect(ran('OUTER-BIN-RAN')).toBe(false);
     expect(ran('NESTED-BIN-RAN')).toBe(false);
+  });
+
+  // Review of the first fix: the guard walked only the CANONICAL parents, but
+  // Prettier searches upward from the path it is handed. A directory symlink
+  // inside the nested repo that points into the project canonicalises clean,
+  // while Prettier still walks through the nested repo and loads its config.
+  // (On macOS the scratch dir also sits under the `/var` -> `/private/var`
+  // link, so this covers a symlinked project root too.)
+  it('skips a nested-repo path that symlinks back into the project', () => {
+    writeFileSync(join(outer, '.prettierrc.json'), '{}\n');
+    plantPrettier(outer, join(outer, 'OUTER-BIN-RAN'));
+    mkdirSync(join(outer, 'src'));
+    writeFileSync(join(outer, 'src', 'c.js'), 'x\n');
+    symlinkSync(join(outer, 'src'), join(nested, 'inproj'));
+    const r = runHook(join(nested, 'inproj', 'c.js'), outer);
+    expect(r.status).toBe(0);
+    expect(ran('OUTER-BIN-RAN')).toBe(false);
   });
 
   it("still runs the project's own formatter for a project file", () => {

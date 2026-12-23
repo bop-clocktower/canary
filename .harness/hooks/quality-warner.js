@@ -22,7 +22,8 @@ import { runFormatCheck, readHookInput } from './format-check.js';
 // The project root, never the session's cwd. With the cwd inside a nested
 // foreign repo, detecting and running the formatter from cwd executed that
 // repo's `.prettierrc.js` / `node_modules/.bin/prettier` (CWE-427/829).
-const root = canonical(process.env.CLAUDE_PROJECT_DIR || process.cwd());
+const lexicalRoot = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd());
+const root = canonical(lexicalRoot);
 
 /** Follow symlinks (macOS `/var` -> `/private/var`) so paths compare. */
 function canonical(p) {
@@ -37,12 +38,26 @@ function canonical(p) {
  * Does `filePath` sit inside a git repo nested under `root`? Prettier resolves
  * its config upward from the file, so formatting such a file would load the
  * nested repo's config even from a project-rooted run. Those are skipped.
+ *
+ * Both parent chains are checked. Prettier searches upward from the path it
+ * is handed (the lexical chain), so a directory symlink inside a nested repo
+ * that points back into the project canonicalises clean yet still walks
+ * Prettier through the nested repo. Each chain stops at its own root, so a
+ * project reached through a link (macOS `/var`) does not end the walk early.
  */
 function inNestedRepo(filePath) {
-  let dir = canonical(dirname(resolve(root, filePath)));
-  while (dir !== root && dir.startsWith(root + sep)) {
-    if (existsSync(join(dir, '.git'))) return true;
-    dir = dirname(dir);
+  const lexical = dirname(resolve(lexicalRoot, filePath));
+  return (
+    nestedGitBelow(lexical, [lexicalRoot, root]) ||
+    nestedGitBelow(canonical(lexical), [root])
+  );
+}
+
+/** Is there a `.git` in `dir` or a parent strictly below one of `roots`? */
+function nestedGitBelow(dir, roots) {
+  const below = (d) => roots.some((r) => d !== r && d.startsWith(r + sep));
+  for (let d = dir; below(d); d = dirname(d)) {
+    if (existsSync(join(d, '.git'))) return true;
   }
   return false;
 }
