@@ -126,38 +126,43 @@ function expansionHasBypass(start, budget) {
     }
     const head = text.slice(0, m.index);
     const tail = text.slice(m.index + m[0].length);
-    const wordStart = wordEdge(head, -1);
-    const wordEnd = wordEdge(tail, 1);
-    const prefix = head.slice(wordStart);
-    const suffix = tail.slice(0, wordEnd);
+    const start = wordStart(head);
+    const end = wordEnd(tail);
+    const prefix = head.slice(start);
+    const suffix = tail.slice(0, end);
     text =
-      head.slice(0, wordStart) +
+      head.slice(0, start) +
       braceAlternatives(m[1], budget)
         .map((alt) => prefix + alt + suffix)
         .join(' ') +
-      tail.slice(wordEnd);
-    from = wordStart;
+      tail.slice(end);
+    from = start;
   }
 }
 
-/**
- * Where the word around a brace group ends: the first whitespace outside any
- * other brace group, scanning `text` backward (dir -1) or forward (dir 1).
- */
-function wordEdge(text, dir) {
-  const [into, outOf] = dir === 1 ? ['{', '}'] : ['}', '{'];
+// The word around a brace group ends at the first whitespace outside any
+// other brace group: wordStart scans the text before the group backward,
+// wordEnd the text after it forward.
+function wordStart(head) {
   let depth = 0;
-  for (
-    let k = dir === 1 ? 0 : text.length - 1;
-    k >= 0 && k < text.length;
-    k += dir
-  ) {
-    const c = text[k];
-    if (c === into) depth++;
-    else if (c === outOf) depth = Math.max(0, depth - 1);
-    else if (depth === 0 && /\s/.test(c)) return dir === 1 ? k : k + 1;
+  for (let k = head.length - 1; k >= 0; k--) {
+    const c = head[k];
+    if (c === '}') depth++;
+    else if (c === '{') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && /\s/.test(c)) return k + 1;
   }
-  return dir === 1 ? text.length : 0;
+  return 0;
+}
+
+function wordEnd(tail) {
+  let depth = 0;
+  for (let k = 0; k < tail.length; k++) {
+    const c = tail[k];
+    if (c === '{') depth++;
+    else if (c === '}') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && /\s/.test(c)) return k;
+  }
+  return tail.length;
 }
 
 /** A `{` with a later `,` or `..` left over, in text naming git and commit. */
