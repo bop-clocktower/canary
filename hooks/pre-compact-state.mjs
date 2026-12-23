@@ -85,42 +85,50 @@ async function main() {
   }
 
   try {
-    const cwd = process.cwd();
-    if (symlinkOnPath(cwd, SUMMARY_REL)) {
-      process.stderr.write(
-        `[pre-compact-state] ${SUMMARY_REL} is or passes through a symlink — not writing (fail-open)\n`,
-      );
-      process.exit(0);
-    }
-    const harnessDir = join(cwd, '.harness');
-    const stateDir = join(harnessDir, 'state');
-    mkdirSync(stateDir, { recursive: true });
-
-    const state = readJsonSafe(join(harnessDir, 'state.json')) ?? {};
-    const session = findActiveSession(join(harnessDir, 'sessions'));
-
-    const summary = {
-      timestamp: new Date().toISOString(),
-      sessionId: session ? session.dir : null,
-      activeStream: session
-        ? ((session.state || {}).currentState ?? null)
-        : null,
-      recentDecisions: (state.decisions ?? []).slice(-5),
-      openQuestions: state.blockers ?? [],
-      currentPhase: (state.position || {}).phase ?? null,
-    };
-
-    writeFileNoFollow(
-      join(cwd, SUMMARY_REL),
-      JSON.stringify(summary, null, 2) + '\n',
-    );
-
-    process.stderr.write('[pre-compact-state] Saved pre-compact summary\n');
+    process.stderr.write(`[pre-compact-state] ${saveSummary(process.cwd())}\n`);
     process.exit(0);
   } catch (e) {
     process.stderr.write(`[pre-compact-state] Failed: ${e.message}\n`);
     process.exit(0);
   }
+}
+
+/** The active session's id and stream, both null when there is none. */
+function sessionFields(session) {
+  if (!session) return { sessionId: null, activeStream: null };
+  return {
+    sessionId: session.dir,
+    activeStream: (session.state || {}).currentState ?? null,
+  };
+}
+
+/** The summary of the project's harness state, from what is on disk. */
+function buildSummary(harnessDir) {
+  const state = readJsonSafe(join(harnessDir, 'state.json')) ?? {};
+  return {
+    timestamp: new Date().toISOString(),
+    ...sessionFields(findActiveSession(join(harnessDir, 'sessions'))),
+    recentDecisions: (state.decisions ?? []).slice(-5),
+    openQuestions: state.blockers ?? [],
+    currentPhase: (state.position || {}).phase ?? null,
+  };
+}
+
+/**
+ * Write the summary under `cwd`, refusing a path with a symlink on it
+ * (CWE-59). Returns the line to report; throws on any other failure.
+ */
+function saveSummary(cwd) {
+  if (symlinkOnPath(cwd, SUMMARY_REL))
+    return `${SUMMARY_REL} is or passes through a symlink — not writing (fail-open)`;
+  const harnessDir = join(cwd, '.harness');
+  mkdirSync(join(harnessDir, 'state'), { recursive: true });
+  const summary = buildSummary(harnessDir);
+  writeFileNoFollow(
+    join(cwd, SUMMARY_REL),
+    JSON.stringify(summary, null, 2) + '\n',
+  );
+  return 'Saved pre-compact summary';
 }
 
 main();

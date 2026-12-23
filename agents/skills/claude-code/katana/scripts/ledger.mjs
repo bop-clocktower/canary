@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
-  physicalWithin,
+  noLinkWithin,
   writeFileNoFollow,
 } from '../../../lib/hardening/paths.mjs';
 
@@ -218,29 +218,26 @@ export function load(filePath) {
 }
 
 /**
- * The physical path of the ledger at `filePath`, for a ledger that belongs to
- * the repository at `root`. Throws when the path reaches a symlink that sits
- * inside `root` (CWE-59): the checked-out branch decides what is a link there,
- * so a committed `.canary` link, a dangling ledger link, or a `link/..` in the
- * path would point the write at a file the operator never named. A link outside
- * `root` is the operator's own and is followed. Read and write the returned
- * path, so the path that was checked is the path that is used.
+ * The ledger katana reads and writes: `explicit` (`--ledger`) or the default
+ * `<repo>/.canary/quarantine.json`, as `shown` (the path as given, for output)
+ * and `path` (its physical path, the one checked AND used, CWE-59), or
+ * `{error}` when it reaches a symlink inside the repo. `!= null`, not
+ * truthiness: only "--ledger was not given" falls back to the default.
  */
-export function resolveLedger(root, filePath) {
-  const { path: physical, link } = physicalWithin(root, filePath);
-  if (link)
-    throw new Error(
-      `ledger path is or passes through a symlink inside the repository (${link}); refusing to read or write it: ${filePath}`,
-    );
-  return physical;
+export function locate(repo, explicit) {
+  const shown =
+    explicit != null ? explicit : path.join(repo, '.canary', 'quarantine.json');
+  try {
+    return { shown, path: noLinkWithin(repo, shown) };
+  } catch (exc) {
+    return { shown, error: exc.message };
+  }
 }
 
 /**
- * Append `entries` to the ledger at `filePath` and persist it. With `root`,
- * the path is first held to `resolveLedger`; every writer of an in-repo
- * ledger (katana run and --check, unquarantine quarantine and migrate) passes
- * it. New entries are
- * sorted by (file, test) and de-duplicated against the batch and disk.
+ * Append `entries` to the ledger at `filePath` and persist it. With `root`, the
+ * path is held to `noLinkWithin` first; every in-repo writer passes it. New
+ * entries are sorted by (file, test) and de-duplicated against batch and disk.
  *
  * ONE ROW PER (test, file) MAY STATE A CAUSE, and a caused row wins:
  *
@@ -258,7 +255,7 @@ export function resolveLedger(root, filePath) {
  * full-field identity and both remain.
  */
 export function appendEntries(givenPath, entries, { root } = {}) {
-  const filePath = root ? resolveLedger(root, givenPath) : givenPath;
+  const filePath = root ? noLinkWithin(root, givenPath) : givenPath;
   const indent = detectIndent(filePath);
   const doc = load(filePath);
   const existing = doc.entries;
@@ -296,8 +293,7 @@ export function appendEntries(givenPath, entries, { root } = {}) {
 
   doc.schema_version = SCHEMA_VERSION;
   fs.mkdirSync(path.dirname(path.resolve(filePath)), { recursive: true });
-  // Never through a link at the file itself (CWE-59): a dangling one would
-  // create the file it names, a live one rewrite it.
+  // Never through a link at the file itself (CWE-59).
   writeFileNoFollow(filePath, `${JSON.stringify(doc, null, indent)}\n`);
   return doc;
 }

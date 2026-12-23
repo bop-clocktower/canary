@@ -669,7 +669,7 @@ under the project's former name) are documented in the
   prints a note and still exits 0, and katana exits 1 (3 under `--check`) and
   writes nothing. canary-unquarantine's `quarantine` and `migrate --yes`, which
   write the same ledger, refuse in the same way, because the check now sits in
-  the ledger write itself (`appendEntries(…, { root })`, `resolveLedger`). The
+  the ledger write itself (`appendEntries(…, { root })`, `noLinkWithin`). The
   path is walked the way the OS walks it, so `link/../quarantine.json` cannot
   pass a lexical check and then be written somewhere else, and the path that was
   checked is the path that is written. The write goes through a new

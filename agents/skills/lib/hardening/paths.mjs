@@ -117,21 +117,50 @@ export function physicalWithin(root, file) {
       continue;
     }
     const next = path.join(cur, seg);
-    if (!lstatOrNull(next)?.isSymbolicLink()) {
-      cur = next;
-      continue;
-    }
-    if (within(realRoot, next)) return { path: next, link: next };
-    if (++hops > MAX_HOPS)
-      throw Object.assign(
-        new Error(`ELOOP: more than ${MAX_HOPS} symlinks resolving ${file}`),
-        { code: 'ELOOP' },
-      );
-    const target = splitPath(fs.readlinkSync(next));
-    if (target.top) cur = target.top;
-    queue.unshift(...target.segs);
+    if (!lstatOrNull(next)?.isSymbolicLink()) cur = next;
+    else if (within(realRoot, next)) return { path: next, link: next };
+    else cur = followOneHop(next, cur, queue, ++hops, file);
   }
   return { path: cur, link: null };
+}
+
+/**
+ * Expand the link at `link` (whose parent is `cur`) by one hop: its target's
+ * segments go back on the front of `queue`. Returns where the walk resumes:
+ * the filesystem root for an absolute target, else `cur`.
+ */
+function followOneHop(link, cur, queue, hops, file) {
+  if (hops > MAX_HOPS)
+    throw Object.assign(
+      new Error(`ELOOP: more than ${MAX_HOPS} symlinks resolving ${file}`),
+      { code: 'ELOOP' },
+    );
+  const target = splitPath(fs.readlinkSync(link));
+  queue.unshift(...target.segs);
+  return target.top || cur;
+}
+
+/**
+ * The physical path of `file`, for a file that belongs to the tree at `root`.
+ * Throws when the path reaches a symlink that sits inside `root` (CWE-59): the
+ * checked-out branch decides what is a link there, so a committed directory
+ * link, a dangling file link, or a `link/..` in the path would point a write at
+ * a file nobody named. Read and write the returned path, so the path that was
+ * checked is the path that is used. A `root` that does not exist holds no
+ * link, and `file` comes back as given for its own read or write to fail.
+ *
+ * @param {string} root
+ * @param {string} file
+ * @returns {string}
+ */
+export function noLinkWithin(root, file) {
+  if (!fs.existsSync(root)) return file;
+  const { path: physical, link } = physicalWithin(root, file);
+  if (link)
+    throw new Error(
+      `${file} is or passes through a symlink inside the repository (${link}); refusing to read or write it`,
+    );
+  return physical;
 }
 
 /**

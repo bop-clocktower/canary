@@ -117,7 +117,9 @@ function quarantineTest({
   const file = where.rel;
   // A planted link (CWE-59) or a corrupt ledger throws here, before any file
   // is touched.
-  ledgerIo.load(ledgerIo.resolveLedger(repo, ledgerPath));
+  const at = ledgerIo.locate(repo, ledgerPath);
+  if (at.error) throw new Error(at.error);
+  ledgerIo.load(at.path);
   const src = readSource(repo, file);
   const loc = locate(src, { test, file, marker: '' }, tags);
   if (!loc.found) return { why: loc.why };

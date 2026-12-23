@@ -11,6 +11,7 @@ import {
   systemErrorReason,
 } from '../lib/hardening/errors.mjs';
 import {
+  noLinkWithin,
   physicalWithin,
   realWithin,
   symlinkOnPath,
@@ -153,6 +154,20 @@ describe.skipIf(process.platform === 'win32')(
       expect(
         physicalWithin(root, path.join(outside, 'start', 'q.json')).link,
       ).toBe(path.join(root, 'mid'));
+    });
+
+    it('noLinkWithin returns the physical path, or refuses a link inside', () => {
+      fs.symlinkSync(outside, path.join(root, 'out'));
+      expect(noLinkWithin(root, path.join(root, 'a.json'))).toBe(
+        path.join(root, 'a.json'),
+      );
+      expect(() =>
+        noLinkWithin(root, path.join(root, 'out', 'a.json')),
+      ).toThrow(/symlink inside the repository/);
+      const gone = path.join(root, 'no-such-repo');
+      expect(noLinkWithin(gone, path.join(gone, 'a.json'))).toBe(
+        path.join(gone, 'a.json'),
+      );
     });
 
     it('stops a link loop at the hop limit', () => {

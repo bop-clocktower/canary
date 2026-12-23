@@ -28,6 +28,7 @@ import * as alarm from './alarm.mjs';
 import { assess, notAssessedToDict } from './alarm.mjs';
 import { DEFAULT_MAX_AGE_DAYS, loadMapFor, mapFreshness } from './areas.mjs';
 import * as ledger from './ledger.mjs';
+import { locate } from './ledger.mjs';
 import { checkUsageError, runCheck } from './check.mjs';
 import { abstains, renderText, visible } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
@@ -211,18 +212,13 @@ export function main(argv = [], deps = {}) {
   }
 
   const repo = args.repo;
-  // Resolved ONCE to its physical path, and that path is what is checked,
-  // read and written (CWE-59): see `ledger.resolveLedger`.
-  const shownLedger = ledgerPathFor(args);
-  let ledgerPath;
-  try {
-    ledgerPath = physicalLedger(repo, shownLedger);
-  } catch (exc) {
-    warn(exc.message);
-    // --check: a ledger that cannot be read abstains (3), as a corrupt one does.
+  const led = locate(repo, args.ledger);
+  if (led.error) {
+    warn(led.error); // --check: a ledger that cannot be read abstains (3)
     return args.check ? 3 : 1;
   }
-  if (args.check) return runCheck(args, positionals, ledgerPath, shownLedger);
+  const ledgerPath = led.path;
+  if (args.check) return runCheck(args, positionals, ledgerPath, led.shown);
 
   const loaded = readDiff(repo, args.diffFile);
   if (!loaded) return 1;
@@ -259,33 +255,12 @@ export function main(argv = [], deps = {}) {
   };
 
   if (args.json) {
-    console.log(JSON.stringify(jsonPayload(run, shownLedger), null, 2));
+    console.log(JSON.stringify(jsonPayload(run, led.shown), null, 2));
   } else {
     console.log(renderText(run));
   }
 
   return exitCodeFor(run, args.strict);
-}
-
-/**
- * `!= null`, not truthiness: only "--ledger was not given" may fall back to
- * the default, never "--ledger was given ''" (rejected at parse time; the
- * null check keeps it that way if the parser ever loosens).
- */
-function ledgerPathFor(args) {
-  return args.ledger != null
-    ? args.ledger
-    : path.join(args.repo, '.canary', 'quarantine.json');
-}
-
-/**
- * The ledger's physical path, refusing one that reaches a symlink inside the
- * repository. A repo that does not exist cannot hold a planted link; its own
- * read or write reports the failure, as before.
- */
-function physicalLedger(repo, given) {
-  if (!fs.existsSync(repo)) return given;
-  return ledger.resolveLedger(repo, given);
 }
 
 /** The diff to scan, or null after printing why it could not be read. */
