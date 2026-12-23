@@ -380,16 +380,38 @@ function commitBypasses(args) {
 const MAX_COMMAND = 16 * 1024;
 
 function bypassOrUnreadable(command) {
-  if (command.length > MAX_COMMAND) return /commit/.test(command);
+  if (command.length > MAX_COMMAND) return /commit/.test(deQuote(command));
   try {
     return (
       containsHookBypass(command) ||
-      (UNMODELLED.test(command) && looseBypass(command))
+      ((UNMODELLED.test(command) || carriesCommit(command)) &&
+        looseBypass(command))
     );
   } catch {
     return true;
   }
 }
+
+/**
+ * Does any lexed word itself contain `git ... commit`? Such a word is a
+ * command string something may run (`python3 -c`, `ssh host '...'`), so the
+ * loose scan applies whatever the command name is.
+ */
+function carriesCommit(command) {
+  return simpleCommands(command).some((words) => {
+    if (TEXT_ONLY_COMMANDS.has(words[0])) return false;
+    return words.some(
+      (w, i) =>
+        /\bgit\b[\s\S]*\bcommit\b/.test(w) &&
+        !MESSAGE_OPTIONS.has(words[i - 1]) &&
+        !/^-m./.test(w),
+    );
+  });
+}
+
+// Words that are only ever text, never run: what echo prints, a commit message.
+const TEXT_ONLY_COMMANDS = new Set(['echo', 'printf']);
+const MESSAGE_OPTIONS = new Set(['-m', '--message', '-F', '--file']);
 
 // Constructs where the word parser's reading could differ from bash's:
 // substitutions, process substitution, heredocs, ANSI-C quoting, and anything
@@ -402,10 +424,16 @@ const UNMODELLED =
 // body runs nothing without `$(` or a backtick. Inert bodies are the one
 // thing the loose scan ignores. Each opener is resolved with one forward
 // search, and past MAX_HEREDOCS the command fails closed, so this stays linear.
-const HEREDOC_OPENER = /<<-?[ \t]*(['"]?)(\w+)\1[^\n]*\n/g;
+const HEREDOC_OPENER = /(?<!<)<<(?!<)-?[ \t]*(['"]?)(\w+)\1[^\n]*\n/g;
 const MAX_HEREDOCS = 32;
 
+// Anything that runs text it is fed: with one of these in the command, no
+// heredoc body is inert (`bash <<'EOF'`, `cat <<'EOF' | sh`).
+const CONSUMER =
+  /\b(?:(?:ba|z|da|k|fi)?sh|eval|source|xargs|exec|env|ssh|python\d*(?:\.\d+)?|node|perl|ruby|php|deno|bun)\b/;
+
 function stripInertHeredocs(text) {
+  if (CONSUMER.test(text)) return text;
   let out = '';
   let from = 0;
   let seen = 0;
@@ -427,8 +455,8 @@ function stripInertHeredocs(text) {
   return out + text.slice(from);
 }
 
-const FLAG_TOKEN =
-  /(?:^|[\s;&|()`<>=])(?:-[a-zA-Z]*n[a-zA-Z]*|--no-veri(?:fy?)?)(?=$|[\s;&|()`<>])/;
+// No constraint on what follows: `-n1`, `-nm"x"` and `--no-veri=` all count.
+const FLAG_TOKEN = /(?:^|[\s;&|()`<>=])(?:-[a-zA-Z]*n|--no-veri)/;
 
 /**
  * `git ... commit ... <any -n cluster or --no-veri...>` on de-quoted text.
@@ -436,7 +464,18 @@ const FLAG_TOKEN =
  * (a lazy `git.*?commit.*?flag` pattern was cubic on repeated `git commit`).
  */
 function looseBypass(command) {
-  const text = stripInertHeredocs(command)
+  const text = deQuote(stripInertHeredocs(command));
+  const git = text.search(/\bgit\b/);
+  if (git === -1) return false;
+  const rest = text.slice(git);
+  const commit = rest.search(/\bcommit\b/);
+  return commit !== -1 && FLAG_TOKEN.test(rest.slice(commit + 6));
+}
+
+/** Drop line continuations, decode `\x`/octal escapes, then remove quoting. */
+function deQuote(text) {
+  return text
+    .replace(/\\\n/g, '')
     .replace(/\\x([0-9a-fA-F]{1,2})/g, (_, h) =>
       String.fromCharCode(parseInt(h, 16)),
     )
@@ -444,11 +483,6 @@ function looseBypass(command) {
       String.fromCharCode(parseInt(o, 8) & 0xff),
     )
     .replace(/[\\'"]/g, '');
-  const git = text.search(/\bgit\b/);
-  if (git === -1) return false;
-  const rest = text.slice(git);
-  const commit = rest.search(/\bcommit\b/);
-  return commit !== -1 && FLAG_TOKEN.test(rest.slice(commit + 6));
 }
 
 function containsHookBypass(command) {

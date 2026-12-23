@@ -99,6 +99,19 @@ describe('block-no-verify blocks every spelling of the bypass', () => {
       '-n later in a command with a heredoc',
       'git commit -F - <<EOF\nmsg\nEOF\nls -n',
     ],
+    // Fourth review: bodies and strings a shell or interpreter runs.
+    ['a quoted heredoc fed to bash', "bash <<'EOF'\ngit commit -n\nEOF"],
+    ['a quoted heredoc piped to sh', "cat <<'EOF' | sh\ngit commit -n\nEOF"],
+    [
+      'a quoted heredoc fed to python',
+      "python3 <<'EOF'\nimport os; os.system('git commit -n')\nEOF",
+    ],
+    [
+      'a commit in python -c',
+      `python3 -c "import os; os.system('git commit -n')"`,
+    ],
+    ['a commit sent over ssh', "ssh host 'git commit -n -m x'"],
+    ['-n with an attached digit in sh -c', "sh -c 'git commit -n1 -m x'"],
     // Crashed the scanner, and the hook failed open on the exception.
     ['-n before a trailing ANSI-C backslash', "git commit -n $'\\"],
   ])('blocks %s', (_label, command) => {
@@ -124,6 +137,10 @@ describe('block-no-verify allows what is not the bypass', () => {
     ['-n in a pipeline after a redirect', 'git commit -m x 2>&1 | head -n 5'],
     ['a message from $(...)', 'git commit -m "$(cat msg)"'],
     [
+      'a -m message that quotes the bypass',
+      'git commit -m "never git commit -n"',
+    ],
+    [
       'a quoted-heredoc message that mentions the flag',
       `git commit -m "$(cat <<'EOF'\nWhy ${FLAG} and -n are blocked\nEOF\n)"`,
     ],
@@ -138,6 +155,10 @@ describe('block-no-verify allows what is not the bypass', () => {
 describe('block-no-verify stays bounded on oversized input', () => {
   it('blocks an oversized command that mentions commit', () => {
     expect(exitFor(`git commit -m x ${'a'.repeat(17_000)}`)).toBe(2);
+  });
+
+  it('blocks an oversized command that spells commit with quotes', () => {
+    expect(exitFor(`git com''mit -n ${'a'.repeat(17_000)}`)).toBe(2);
   });
 
   it('allows an oversized command that never mentions commit', () => {
