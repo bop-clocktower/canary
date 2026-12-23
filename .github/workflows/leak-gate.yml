@@ -37,11 +37,19 @@ name: Leak Gate
 # end in `startup_failure`, the required context never reports on the queue
 # commit, and every queue entry times out.
 #
-# MERGE QUEUE. A `merge_group` run is a base-repo event, like `push`: the
-# secret resolves and the checkout is the queue commit, which a maintainer has
-# already put in the queue. The scan reads that commit's blobs, and the
-# authorship range is the queue's own `base_sha..head_sha`, since there is no
-# PR base ref and no `before` on this event.
+# MERGE QUEUE. A `merge_group` run is a base-repo event, so the secret
+# resolves, and the queue commit is a PR's code: possibly a fork's, once a
+# maintainer queues it. So it gets the pull_request_target treatment. The
+# checkout is main's tip, a fixed ref (not `merge_group.base_sha`, which can be
+# another unmerged queue entry, and not the queue ref the event defaults to).
+# The queue commit is fetched as data, shape-checked, and read as blobs, and
+# the authorship range is the queue's own `base_sha..head_sha`, since there is
+# no PR base ref and no `before` on this event.
+#
+# LIMIT no file can close: a merge_group run uses the workflow file FROM THE
+# QUEUE COMMIT, so a queued PR can edit this file itself, unlike under
+# pull_request_target. The remedy is a settings step: move the secret into an
+# environment whose deployment branches allow only trusted refs.
 on:
   # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
   # report on the queue commit, or the entry waits out
@@ -150,22 +158,40 @@ jobs:
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Base ref only (see invariant 1). Full history so that the
-          # authorship scan can resolve `origin/<base>`. A shallow clone makes
-          # it abstain and fail rather than pass on zero commits.
+          # Base ref only (see invariant 1). On merge_group the event default
+          # would be the queue commit, so it is pinned to main's tip; on every
+          # other event this is '' and the default applies. Full history so
+          # that the authorship scan can resolve `origin/<base>`. A shallow
+          # clone makes it abstain and fail rather than pass on zero commits.
+          ref:
+            ${{ github.event_name == 'merge_group' && 'refs/heads/main' || '' }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      # On merge_group the same step fetches the queue commit, and checks the
+      # queue base's shape too, since it bounds the authorship range.
       - name: Fetch the PR head commit as data (never checked out)
         if: >-
-          github.event_name == 'pull_request_target' &&
-          steps.decide.outputs.skip != 'true'
+          (github.event_name == 'pull_request_target' || github.event_name ==
+          'merge_group') && steps.decide.outputs.skip != 'true'
         env:
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_SHA:
+            ${{ github.event.pull_request.head.sha ||
+            github.event.merge_group.head_sha }}
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
           set -euo pipefail
+          if [ -n "$QUEUE_BASE_SHA" ]; then
+            case "$QUEUE_BASE_SHA" in
+              *[!0-9a-f]*) echo "::error::Queue base SHA is not hex"; exit 1 ;;
+            esac
+            if [ "${#QUEUE_BASE_SHA}" -ne 40 ]; then
+              echo "::error::Queue base SHA is not a full 40-hex SHA"
+              exit 1
+            fi
+          fi
           case "$PR_HEAD_SHA" in
             *[!0-9a-f]* | '') echo "::error::PR head SHA is not hex"; exit 1 ;;
           esac

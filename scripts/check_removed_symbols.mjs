@@ -221,9 +221,24 @@ function relPosix(absPath) {
 // store: `git ls-tree` + `git cat-file --batch`. Head files are never written
 // to disk, never followed through a symlink, and never executed.
 const SCAN_TREE_ENV = 'CANARY_LEAK_SCAN_TREE';
-/** A pull_request_target log is public to the (possibly fork) PR author. */
-const FORK_VISIBLE_LOG =
-  (process.env.GITHUB_EVENT_NAME ?? '').trim() === 'pull_request_target';
+const EVENT_NAME = (process.env.GITHUB_EVENT_NAME ?? '').trim();
+/**
+ * Events whose checkout is trusted code, not the commit under test, so the
+ * tree MUST come from CANARY_LEAK_SCAN_TREE: pull_request_target checks out the
+ * base branch, and merge_group checks out main's tip while the queue commit is
+ * fetched as data (ADR 0023 addendum, 2026-12-22).
+ */
+const TREE_REQUIRED =
+  EVENT_NAME === 'pull_request_target' || EVENT_NAME === 'merge_group';
+/**
+ * Whether match details are withheld. Every Actions log of this public repo
+ * is public: a pull_request_target log to the fork author, a merge_group log
+ * to whoever queued a (possibly fork) PR, and a push log to everyone. Naming
+ * a match there turns the secret denylist into an oracle, one guess per file.
+ * So details print only on a local run; a maintainer reruns locally for them.
+ */
+const PUBLIC_LOG =
+  TREE_REQUIRED || (process.env.GITHUB_ACTIONS ?? '').trim() === 'true';
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const REGULAR_BLOB_MODES = new Set(['100644', '100755']);
 
@@ -541,12 +556,12 @@ function checkProprietary() {
   for (const rel of listed.sort().filter(isProprietaryTarget)) {
     violations.push(...matchLines(readRel(rel), patterns, rel));
   }
-  // The Actions log of a pull_request_target run is readable by the fork
+  // Any Actions log here is public (see PUBLIC_LOG), including to a fork
   // author, and the denylist is a secret. Naming the matched line, or even
   // the file, lets a fork plant one guessed name per file and read back which
-  // ones hit. So the fork-visible log says only that this half failed; a
+  // ones hit. So a public log says only that this half failed; a
   // maintainer reruns locally for detail.
-  if (FORK_VISIBLE_LOG && violations.length) {
+  if (PUBLIC_LOG && violations.length) {
     return [indent('proprietary match(es) found (details withheld)')];
   }
   return violations;
@@ -571,17 +586,17 @@ function matchLines(text, patterns, rel) {
 
 /**
  * Pick the file source for this run. Returns an abstention reason, or null.
- * Under pull_request_target a missing tree is an abstention, never a fallback
- * to the working tree: that tree is BASE, and its green would be about the
- * wrong code.
+ * Under pull_request_target or merge_group a missing tree is an abstention,
+ * never a fallback to the working tree: that tree is trusted base code, and its
+ * green would be about the wrong code.
  */
 function resolveSource() {
   const treeSha = (process.env[SCAN_TREE_ENV] ?? '').trim();
   if (!treeSha) {
-    return FORK_VISIBLE_LOG
-      ? `pull_request_target checks out the BASE branch, and ${SCAN_TREE_ENV} ` +
-          'does not name the PR head commit, so a scan here would describe ' +
-          'the wrong tree'
+    return TREE_REQUIRED
+      ? `${EVENT_NAME} checks out trusted code, not the commit under test, ` +
+          `and ${SCAN_TREE_ENV} does not name that commit, so a scan here ` +
+          'would describe the wrong tree'
       : null;
   }
   source = treeSource(treeSha);
@@ -677,7 +692,7 @@ function main() {
     );
   }
 
-  if (FORK_VISIBLE_LOG && authorship.violations?.length) {
+  if (PUBLIC_LOG && authorship.violations?.length) {
     // Same denylist oracle as file contents: the identity text is withheld.
     authorship.violations = [
       indent('commit identity match(es) found (details withheld)'),

@@ -1,21 +1,19 @@
 name: PR Guardian
+# pull_request only. The required `guardian` context is reported on a merge
+# queue commit by guardian-queue.yml instead (ADR 0011 addendum, 2026-12-22):
+# this workflow holds `pull-requests: write`, and permissions cannot vary by
+# event within one job, so a merge_group run here would hand that token to
+# queued, possibly fork, code. Moving the comment posters out of the jobs that
+# run PR code is #1708.
 on:
-  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
-  # report on the queue commit, or the entry waits out
-  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
-  merge_group:
-    types: [checks_requested]
   pull_request:
 permissions:
   contents: read
   actions: read # #930: download main's lcov artifact for the merge base
   pull-requests: write # commenting; fork PRs get read-only → poster degrades
-# A merge_group run has no PR number, so it keys on its own queue commit and is
-# never cancelled: a bare `guardian-<number>` group would be one shared group
-# for every queue entry, and each new entry would cancel the one before it.
 concurrency:
-  group: guardian-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: guardian-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   guardian:
     runs-on: ubuntu-latest
@@ -24,6 +22,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # This workflow's token can write PR comments. A persisted copy in
+          # .git/config would be readable by the PR's own test run below.
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Node 22+ required by the bundled engine deps (see harness-quality.yml).
@@ -63,13 +64,10 @@ jobs:
       # Fetch the base branch so pr-check's own base-ref resolution can find it.
       # `fetch-depth: 0` above already gives full history; this makes sure the
       # `origin/<base>` ref exists, which is the first candidate pr-check tries.
-      # On merge_group `github.base_ref` is empty; the queue names its base as
-      # `refs/heads/<branch>`, so the prefix is stripped to get the same short
-      # name a pull_request run sees.
       - name: Fetch the base branch
         env:
-          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
-        run: git fetch --no-tags origin "${BASE#refs/heads/}"
+          BASE: ${{ github.base_ref }}
+        run: git fetch --no-tags origin "$BASE"
       # Base coverage for the coverage-delta tier (#881, #930). Without it
       # every comment read `head-only` (24 of 24): a coverage REGRESSION was
       # undetectable. The report is main's own lcov, uploaded by `TS engine
@@ -88,17 +86,10 @@ jobs:
         id: base
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
-          # merge_group only: the commit the queue built this entry on.
-          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          BASE: ${{ github.base_ref }}
           REPO: ${{ github.repository }}
         run: |
-          BASE="${BASE#refs/heads/}"
-          if [ -n "$QUEUE_BASE_SHA" ]; then
-            BASE_SHA="$QUEUE_BASE_SHA"
-          else
-            BASE_SHA=$(git merge-base "origin/$BASE" HEAD)
-          fi
+          BASE_SHA=$(git merge-base "origin/$BASE" HEAD)
           head_only() {
             echo "::notice title=Coverage delta head-only::no base lcov for merge base ${BASE_SHA}: $1"
             exit 0
@@ -124,8 +115,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BASE_COVERAGE: ${{ steps.base.outputs.path }}
-          EVENT_NAME: ${{ github.event_name }}
-          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           # Optional (#1352): guardian finds its own sticky comment by author.
           # Posting with a token other than github.token (an App installation
           # token or a PAT)? Name its author, or every run stacks a new comment.
@@ -169,34 +158,14 @@ jobs:
         # naming the files, and gets its own title here so the rate is
         # countable. Both still exit 0: ADR 0049 decided the required check
         # stays green, and loud, here; its revisit trigger counts that line.
-        #
-        # merge_group (ADR 0011 addendum, 2026-12-22). There is no PR here:
-        # pr-check reads its base from GITHUB_BASE_REF, which is empty on a
-        # queue commit, so without help it would diff the clean worktree, scope
-        # zero paths, abstain and leave the required check green over nothing.
-        # So the queue run passes an explicit `--diff` from the queue's base to
-        # the queue commit, and drops `--post-comment` / `--emit-analysis`:
-        # there is no PR to comment on, and the PR run already wrote the
-        # analysis record. The findings print to the log and the hard gate
-        # still decides the exit code. The diff covers every entry ahead of
-        # this one too, since the queue commit contains them.
         run: |
           base_args=()
           if [ -n "$BASE_COVERAGE" ]; then
             base_args=(--base-coverage "$BASE_COVERAGE")
           fi
-          mode_args=(--emit-analysis --post-comment)
-          if [ "$EVENT_NAME" = merge_group ]; then
-            if [ -z "$QUEUE_BASE_SHA" ]; then
-              echo "::error title=No queue base::merge_group event without merge_group.base_sha; refusing to judge an empty diff."
-              exit 1
-            fi
-            git diff "${QUEUE_BASE_SHA}...HEAD" > "$RUNNER_TEMP/queue.diff"
-            mode_args=(--diff "$RUNNER_TEMP/queue.diff")
-          fi
           log="$RUNNER_TEMP/pr-check.log"
           set +e
-          node ts/bin/canary.js guardian pr-check --coverage ts/coverage/lcov.info "${base_args[@]}" "${mode_args[@]}" | tee "$log"
+          node ts/bin/canary.js guardian pr-check --coverage ts/coverage/lcov.info "${base_args[@]}" --emit-analysis --post-comment | tee "$log"
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" -eq 3 ]; then
@@ -231,18 +200,16 @@ jobs:
   # report, and the result is upserted as its own sticky comment, separate from
   # pr-check's. Exit contract: 0 all-killed, 1 survivors (still advisory), 3
   # abstained.
-  #
-  # Skipped on merge_group: it is advisory, reports nothing the queue waits
-  # on, and costs up to 10 minutes per queue entry for a comment that has no
-  # PR to land on.
   mutation:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest # A4: mutation results do not vary by OS.
     timeout-minutes: 10 # D7: the wall-clock half of the budget.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # This workflow's token can write PR comments. A persisted copy in
+          # .git/config would be readable by the PR's own test run below.
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc

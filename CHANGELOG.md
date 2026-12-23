@@ -110,8 +110,11 @@ under the project's former name) are documented in the
   several PRs can be queued at once instead of being updated and merged one at a
   time. On the queue commit, the docs, entropy and perf ratchets compare against
   `merge_group.base_sha`, so they measure `main` plus every queued PR together.
-  `guardian` judges an explicit queue diff, and the leak gate scans the queue
-  commit. Merge groups no longer share or cancel concurrency groups.
+  `guardian` reports from a new read-only `guardian-queue.yml`, and the leak
+  gate checks out `main` and reads the queue commit as data, as it does for a
+  fork PR. The leak gate now withholds match details on every GitHub Actions
+  run, not only on `pull_request_target`; run it locally for details. Merge
+  groups never share or cancel concurrency groups.
   `ts/test/workflow-false-green.test.ts` fails on a required check that does not
   run on `merge_group`, or that reads a pull-request-only value with no
   fallback. The queue rule itself is a ruleset setting, applied separately.

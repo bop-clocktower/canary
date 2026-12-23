@@ -70,6 +70,9 @@ function run(root: string, extra: Record<string, string | undefined>) {
     CANARY_PROPRIETARY_DENYLIST: FIXTURE_TERM,
     CANARY_LEAK_SCAN_TREE: undefined,
     GITHUB_EVENT_NAME: undefined,
+    // Cleared so a CI run of this suite reads like a local one: on any
+    // Actions run the gate withholds match details (see below).
+    GITHUB_ACTIONS: undefined,
     GITHUB_BASE_REF: undefined,
     GITHUB_EVENT_BEFORE: undefined,
     CANARY_AUTHOR_RANGE: undefined,
@@ -170,6 +173,55 @@ describe('leak gate tree mode reads the named commit, not the working tree', () 
     expect(status).toBe(1);
   });
 
+  // A merge_group log is as public as a pull_request_target one, and the
+  // queued commit can come from a fork: the same one-guess-per-file oracle.
+  it('withholds the matched line text in a merge_group log', () => {
+    const [root, sha] = committed({
+      'docs/probe-a.md': `guess list: ${FIXTURE_TERM}\n`,
+      'docs/probe-b.md': 'guess list: Nonmatchia\n',
+    });
+
+    const { status, out } = run(root, {
+      CANARY_LEAK_SCAN_TREE: sha,
+      GITHUB_EVENT_NAME: 'merge_group',
+    });
+
+    expect(out).toContain('withheld');
+    expect(out).not.toContain('probe-a');
+    expect(out).not.toContain('guess list');
+    expect(status).toBe(1);
+  });
+
+  // Every Actions log of this public repo is public, whatever the event, so
+  // details print only on a local run.
+  it('withholds the matched line text on any GitHub Actions run', () => {
+    const [root, sha] = committed({
+      'docs/probe-a.md': `guess list: ${FIXTURE_TERM}\n`,
+    });
+
+    const { status, out } = run(root, {
+      CANARY_LEAK_SCAN_TREE: sha,
+      GITHUB_ACTIONS: 'true',
+      GITHUB_EVENT_NAME: 'push',
+    });
+
+    expect(out).toContain('withheld');
+    expect(out).not.toContain('probe-a');
+    expect(out).not.toContain('guess list');
+    expect(status).toBe(1);
+  });
+
+  it('prints the match detail on a local run', () => {
+    const [root, sha] = committed({
+      'docs/probe-a.md': `guess list: ${FIXTURE_TERM}\n`,
+    });
+
+    const { status, out } = run(root, { CANARY_LEAK_SCAN_TREE: sha });
+
+    expect(out).toContain('probe-a');
+    expect(status).toBe(1);
+  });
+
   it('never prints matched head content at column zero (workflow commands)', () => {
     const [root, sha] = committed({
       'docs/guides/cmd.md': '::error::agent.cli spoof\n',
@@ -203,6 +255,18 @@ describe('leak gate tree mode reads the named commit, not the working tree', () 
       ).toBe(false);
     },
   );
+
+  // On merge_group the checkout is main's tip, not the queue commit, so a
+  // missing tree is the same wrong-tree case.
+  it('refuses to scan the trusted checkout under merge_group', () => {
+    const [root] = committed({ 'docs/a.md': 'ok\n' });
+
+    const { status, out } = run(root, { GITHUB_EVENT_NAME: 'merge_group' });
+
+    expect(out).toMatch(/ABSTAIN/);
+    expect(out).toContain('CANARY_LEAK_SCAN_TREE');
+    expect(status).toBe(1);
+  });
 
   it('refuses to scan the base checkout under pull_request_target', () => {
     const [root] = committed({ 'docs/a.md': 'ok\n' });

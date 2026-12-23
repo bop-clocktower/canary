@@ -35,6 +35,12 @@ const CHECK = 'No removed-symbol or proprietary leaks';
 const WORKFLOW = 'leak-gate.yml';
 /** leak-gate.yml's step-1 job name, retired by step 2a (#843). */
 const TRANSITIONAL_CHECK = 'Leak gate (pull_request_target, transitional)';
+/**
+ * The only `ref:` the checkout may carry: main's tip on merge_group, the
+ * event default ('') everywhere else. A fixed string, never a payload field.
+ */
+const TRUSTED_QUEUE_REF =
+  "${{ github.event_name == 'merge_group' && 'refs/heads/main' || '' }}";
 
 interface Step {
   name?: string;
@@ -183,7 +189,10 @@ describe('leak gate never executes head code under secrets (ADR 0023)', () => {
     );
     expect(checkouts.length).toBe(1);
     for (const s of checkouts) {
-      expect(s.with?.['ref']).toBeUndefined();
+      // The one allowed `ref:`: main's tip on merge_group, and the event
+      // default (empty) on every other trigger. See TRUSTED_QUEUE_REF.
+      if (s.with?.['ref'] !== undefined)
+        expect(s.with['ref']).toBe(TRUSTED_QUEUE_REF);
       expect(s.with?.['repository']).toBeUndefined();
       expect(s.with?.['persist-credentials']).toBe(false);
     }
@@ -235,6 +244,73 @@ describe('leak gate never executes head code under secrets (ADR 0023)', () => {
     );
     expect(withSecrets.length).toBe(1);
     expect(withSecrets[0]?.run).toContain('check_removed_symbols.mjs');
+  });
+});
+
+/**
+ * merge_group (ADR 0011 and ADR 0023 addenda, 2026-12-22). The queue commit is
+ * a PR's code, possibly a fork's once a maintainer queues it, and the run has
+ * the secret. So it gets the pull_request_target treatment: the checkout is
+ * TRUSTED code, main's tip (never `merge_group.base_sha`, which can be another
+ * unmerged queue entry, and never the queue ref the event defaults to), and
+ * the queue commit is fetched as data and read as blobs.
+ *
+ * What no file can fix: a merge_group run uses the workflow file FROM THE
+ * QUEUE COMMIT, so a queued PR could edit this file itself. That needs the
+ * secret behind an environment restricted to trusted refs (a settings step).
+ */
+describe('leak gate scans the merge_group commit as data (ADR 0023)', () => {
+  const checkout = steps.find((s) => s.uses?.startsWith('actions/checkout'));
+  const fetch = steps.find((s) => s.name?.startsWith('Fetch the PR head'));
+  const scan = steps.find((s) =>
+    s.run?.includes('scripts/check_removed_symbols.mjs'),
+  );
+
+  it('runs on merge_group', () => {
+    expect(Object.keys(triggers)).toContain('merge_group');
+  });
+
+  it('checks out main, not the queue commit, on merge_group', () => {
+    expect(checkout?.with?.['ref']).toBe(TRUSTED_QUEUE_REF);
+    const ref = String(checkout?.with?.['ref']);
+    expect(ref).not.toMatch(
+      /merge_group\.(head|base)_(sha|ref)|github\.(sha|ref)\b/,
+    );
+  });
+
+  it('fetches the queue commit as data on merge_group', () => {
+    expect(fetch).toBeDefined();
+    expect(fetch!.if).toMatch(/github\.event_name == 'merge_group'/);
+    expect(String(fetch!.env?.['PR_HEAD_SHA'])).toContain(
+      'github.event.merge_group.head_sha',
+    );
+    // Shape-checked before use: hex only, full 40 characters.
+    expect(fetch!.run).toMatch(/\*\[!0-9a-f\]\*/);
+    expect(fetch!.run).toMatch(/-ne 40/);
+  });
+
+  it('shape-checks the queue base too, since it bounds the authorship range', () => {
+    expect(String(fetch!.env?.['QUEUE_BASE_SHA'])).toContain(
+      'github.event.merge_group.base_sha',
+    );
+    expect(fetch!.run).toContain('QUEUE_BASE_SHA');
+  });
+
+  it('scans the queue commit through the blob reader and its own range', () => {
+    expect(String(scan?.env?.['CANARY_LEAK_SCAN_TREE'])).toContain(
+      'github.event.merge_group.head_sha',
+    );
+    const range = String(scan?.env?.['CANARY_AUTHOR_SCAN_RANGE']);
+    expect(range).toContain('github.event.merge_group.base_sha');
+    expect(range).toContain('github.event.merge_group.head_sha');
+  });
+
+  it("says in its header that merge_group runs the queue commit's workflow file", () => {
+    const header = readFileSync(join(WORKFLOW_DIR, WORKFLOW), 'utf-8').split(
+      '\non:',
+    )[0];
+    expect(header).toMatch(/workflow file FROM THE\s+(#\s+)?QUEUE COMMIT/);
+    expect(header).toMatch(/environment/);
   });
 });
 

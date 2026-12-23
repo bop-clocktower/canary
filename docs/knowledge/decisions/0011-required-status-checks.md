@@ -242,12 +242,22 @@ What the repository does for it:
 - `harness-quality.yml` runs its docs, entropy and perf merge-base deltas on
   `merge_group` too, against `merge_group.base_sha`. This is the reason for the
   queue: the ceilings and the deltas are measured on the combined tree.
-- `guardian` cannot find a base on `merge_group`: `pr-check` reads
-  `GITHUB_BASE_REF`, which is empty there. The queue run passes an explicit
-  `--diff merge_group.base_sha...HEAD` and skips the PR comment and analysis
-  record. The advisory `mutation` job is skipped on `merge_group`.
-- The leak gate scans the queue commit's blobs. Its authorship range is
-  `merge_group.base_sha..head_sha`, through `CANARY_AUTHOR_SCAN_RANGE`.
+- `guardian` has two producers, split by event. `guardian.yml` reports it on
+  `pull_request` and holds `pull-requests: write` for its comments. The new
+  `guardian-queue.yml` reports it on `merge_group` with `contents: read` and
+  `actions: read` only, and posts nothing. Permissions cannot vary by event
+  within one job, and queued code must not get a write token. `pr-check` reads
+  `GITHUB_BASE_REF`, which is empty on `merge_group`, so the queue run passes an
+  explicit `--diff merge_group.base_sha...HEAD`. The manifest names the second
+  producer as `mergeGroupWorkflow`.
+- The leak gate treats a queue commit like a fork PR head. It checks out
+  `main`'s tip (a fixed ref, never `merge_group.base_sha`, which can be another
+  unmerged entry), fetches the queue commit as data after a shape check, and
+  scans its blobs. Its authorship range is `merge_group.base_sha..head_sha`,
+  through `CANARY_AUTHOR_SCAN_RANGE`. The scanner withholds match details on
+  every GitHub Actions run, since every log of this repo is public.
+- No job that can run on `merge_group` holds a write scope, and only the leak
+  gate reads a secret there.
 - No `merge_group` run shares a concurrency group with another run, or can be
   cancelled by one. Groups fall back to `github.sha`, and `cancel-in-progress`
   is true only on `pull_request`.
@@ -283,6 +293,10 @@ get one, so nothing jumps the queue.
 2. Actions event policy 25882 (ADR 0023 addendum) allows `pull_request_target`
    and `push` for `leak-gate.yml`. It must allow `merge_group` too, or the leak
    gate's queue runs end in `startup_failure` and every entry times out.
+3. Recommended: move `CANARY_PROPRIETARY_DENYLIST` into an environment whose
+   deployment branches allow only trusted refs. A `merge_group` run uses the
+   workflow file from the queue commit, so a queued PR can edit `leak-gate.yml`
+   itself and read the secret. No file here can close that.
 
 **Open question.** Ruleset 30195401 (`codeowners`) requires one code-owner
 approval, with an admin bypass in `pull_request` mode. The maintainer cannot
@@ -296,9 +310,10 @@ for `codeowners`. Adding a bypass to `main` is not an option.
 entry ahead of this one, so `guardian` may name files from an earlier entry. The
 base-coverage artifact exists only for a `main` commit, so a queue entry built
 on another entry falls back to the loud head-only notice. A `merge_group` run is
-a base-repo event with secrets, and runs the workflow files of the queue commit.
-Only a user with write access can queue a PR, so this is the same trust as a
-push to `main`, not the `pull_request_target` model.
+a base-repo event that runs the workflow files of the queue commit. Only a user
+with write access can queue a PR, but the PR can come from a fork, so its code
+is treated as untrusted: no write token, and the one secret only behind the leak
+gate's data-only scan (see setting 3 for what that cannot cover).
 
 ```bash
 # verify, after applying the rule

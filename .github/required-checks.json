@@ -93,8 +93,9 @@
         "`main` can land red together (#660, #678). The queue builds each entry",
         "on top of `main` plus every entry ahead of it, runs the required",
         "checks on that combined commit (`merge_group` event), and merges only",
-        "a commit that passed. Every required workflow therefore triggers on",
-        "`merge_group`, and harness-quality.yml runs its three merge-base",
+        "a commit that passed. Every required check therefore reports on",
+        "`merge_group` (guardian through guardian-queue.yml, read-only), and",
+        "harness-quality.yml runs its three merge-base",
         "deltas there against `merge_group.base_sha`;",
         "ts/test/workflow-false-green.test.ts holds both.",
         "",
@@ -137,7 +138,20 @@
     { "check": "npm package", "workflow": "harness-quality.yml" },
     { "check": "Skills (JS)", "workflow": "harness-quality.yml" },
     { "check": "harness", "workflow": "harness.yml" },
-    { "check": "guardian", "workflow": "guardian.yml" },
+    {
+      "check": "guardian",
+      "workflow": "guardian.yml",
+      "mergeGroupWorkflow": "guardian-queue.yml",
+      "$comment": [
+        "Two producers, split by event (ADR 0011 addendum, 2026-12-22).",
+        "guardian.yml reports it on pull_request and holds",
+        "`pull-requests: write` for its sticky comments; guardian-queue.yml",
+        "reports it on merge_group, read-only, so queued (possibly fork) code",
+        "never runs with a write token. Neither runs on the other's event, so",
+        "a commit never gets two `guardian` runs. The context string is the",
+        "same, so the ruleset needs no edit."
+      ]
+    },
     { "check": "markdownlint", "workflow": "docs-lint.yml" },
     {
       "check": "Code fences open and close correctly",

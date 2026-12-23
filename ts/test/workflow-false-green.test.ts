@@ -758,7 +758,14 @@ describe('workflow false-green invariants', () => {
         };
       };
     }>();
-    const required = requiredEntries(raw);
+    // The producer on the queue commit. Usually the PR producer itself;
+    // `mergeGroupWorkflow` names a separate one where the PR producer holds a
+    // write scope that queued (possibly fork) code must not get (guardian).
+    const required = requiredEntries(raw).map((r) => ({
+      check: r.check,
+      workflow: r.mergeGroupWorkflow ?? r.workflow,
+      prWorkflow: r.workflow,
+    }));
     const requiredWorkflows = [...new Set(required.map((r) => r.workflow))];
     const wfByName = (name: string): Workflow =>
       allWorkflows().find(([n]) => n === name)![1];
@@ -912,13 +919,109 @@ describe('workflow false-green invariants', () => {
     // diff it falls back to the clean worktree, scopes zero paths, abstains
     // (exit 3) and the required `guardian` check goes green over nothing.
     it('guardian hands pr-check an explicit queue diff on merge_group', () => {
-      const [, job] = jobFor('guardian.yml', 'guardian');
+      const [, job] = jobFor('guardian-queue.yml', 'guardian');
       const step = (job.steps ?? []).find(
         (s) => s.name === 'Guardian pr-check',
       );
       expect(step).toBeDefined();
-      expect(step!.run).toMatch(/merge_group/);
       expect(step!.run).toMatch(/--diff\b/);
+      expect(step!.run).not.toMatch(/--post-comment|--emit-analysis/);
+      const env = (step as { env?: Record<string, string> }).env ?? {};
+      expect(env['QUEUE_BASE_SHA']).toMatch(
+        /github\.event\.merge_group\.base_sha/,
+      );
+    });
+
+    // Two producers of one context must never report on the same commit:
+    // the PR producer stays off merge_group, the queue producer off PRs.
+    it.each(
+      required
+        .filter((r) => r.workflow !== r.prWorkflow)
+        .map((r) => [r.check, r.prWorkflow, r.workflow]),
+    )('%s: %s and %s split the events cleanly', (_c, prWf, mgWf) => {
+      expect(Object.keys(triggers(wfByName(prWf)))).not.toContain(
+        'merge_group',
+      );
+      expect(Object.keys(triggers(wfByName(mgWf)))).toEqual(['merge_group']);
+    });
+
+    /**
+     * Security review of this change (2026-12-22): on merge_group the queued
+     * commit is a PR's code, possibly a fork's, and the run is a base-repo
+     * event. So no job that can run there may hold a write scope, every
+     * checkout drops its credentials where the token is not read-only, and
+     * a secret may reach only the leak gate, whose own suite pins that its
+     * checkout is main's tip and the queue commit is read as data.
+     */
+    describe('nothing on merge_group hands queued code a write token or a secret', () => {
+      const mgWorkflows = allWorkflows().filter(([, wf]) =>
+        Object.keys(triggers(wf)).includes('merge_group'),
+      );
+      type PermJob = Job & { if?: string; permissions?: unknown };
+      const runsOnMergeGroup = (job: PermJob): boolean => {
+        const cond = job.if ?? '';
+        return (
+          !/github\.event_name\s*==/.test(cond) || /merge_group/.test(cond)
+        );
+      };
+      const writes = (perms: unknown): boolean =>
+        perms === 'write-all' ||
+        (typeof perms === 'object' &&
+          perms !== null &&
+          Object.values(perms).includes('write'));
+
+      it('finds merge_group workflows (zero denominator is an abstention)', () => {
+        expect(mgWorkflows.length).toBeGreaterThanOrEqual(
+          requiredWorkflows.length,
+        );
+      });
+
+      it.each(mgWorkflows.map(([n, wf]) => [n, wf] as const))(
+        '%s: no job reachable on merge_group holds a write scope',
+        (_n, wf) => {
+          const wfPerms = (wf as { permissions?: unknown }).permissions;
+          for (const [id, job] of jobsOf(wf)) {
+            const j = job as PermJob;
+            if (!runsOnMergeGroup(j)) continue;
+            const perms = j.permissions ?? wfPerms;
+            // Unset means the repo default token, which can be write.
+            expect(perms, `${id} has no explicit permissions`).toBeDefined();
+            expect(writes(perms), `${id} holds a write scope`).toBe(false);
+          }
+        },
+      );
+
+      // guardian.yml's token can write PR comments, so a persisted copy in
+      // .git/config would be readable by the PR's own test run.
+      it.each(['guardian.yml', 'guardian-queue.yml'])(
+        '%s drops checkout credentials',
+        (name) => {
+          const checkouts = jobsOf(wfByName(name))
+            .flatMap(([, j]) => j.steps ?? [])
+            .filter((st) => st.uses?.startsWith('actions/checkout'));
+          expect(checkouts.length).toBeGreaterThan(0);
+          for (const c of checkouts)
+            expect(c.with?.['persist-credentials']).toBe(false);
+        },
+      );
+
+      it('guardian-queue.yml is read-only: contents and actions, nothing else', () => {
+        const wf = wfByName('guardian-queue.yml') as { permissions?: unknown };
+        expect(wf.permissions).toEqual({ contents: 'read', actions: 'read' });
+      });
+
+      it('only the leak gate reads a secret on merge_group', () => {
+        const withSecrets = mgWorkflows
+          .filter(([, wf]) =>
+            jobsOf(wf).some(
+              ([, j]) =>
+                runsOnMergeGroup(j as PermJob) &&
+                JSON.stringify(j).includes('secrets.'),
+            ),
+          )
+          .map(([n]) => n);
+        expect(withSecrets).toEqual(['leak-gate.yml']);
+      });
     });
 
     it('arms all three ratchet deltas on merge_group (the combined tree)', () => {

@@ -68,6 +68,9 @@ function scan(files: Record<string, string>) {
   const [root, sha] = committed(files);
   const env: Record<string, string | undefined> = {
     ...process.env,
+    // Blanked: details are withheld on any Actions run, and CI runs this
+    // suite as one. GITHUB_EVENT_NAME is cleared below for the same reason.
+    GITHUB_ACTIONS: undefined,
     CANARY_LEAK_SCAN_ROOT: root,
     CANARY_LEAK_SCAN_TREE: sha,
     CANARY_PROPRIETARY_DENYLIST: 'Quuxlander',

@@ -172,9 +172,18 @@ out. Add `merge_group` to the policy's allowed events when the queue rule is
 applied. Whether the default blocks `merge_group` at all is not verified here;
 allowing it explicitly costs nothing.
 
-A `merge_group` run is a base-repo event: the secret resolves and the checkout
-is the queue commit. That is the trust of a push to `main`, since only a user
-with write access can queue a PR. It is not the `pull_request_target` model, and
-the SAFETY INVARIANT in the workflow header still governs that trigger. The scan
-reads the queue commit's blobs, and the authorship range is
-`merge_group.base_sha..head_sha`.
+A `merge_group` run is a base-repo event, so the secret resolves, and the queue
+commit is a PR's code, possibly a fork's once a maintainer queues it. So it gets
+the same treatment as a fork PR head. The checkout is `main`'s tip, a fixed ref:
+not the queue ref the event defaults to, and not `merge_group.base_sha`, which
+can be another unmerged queue entry. The queue commit and its base are
+shape-checked, the commit is fetched as data, and the scan reads its blobs, with
+the authorship range `merge_group.base_sha..head_sha`. The scanner also
+withholds match details on every GitHub Actions run now, not only on
+`pull_request_target`, because every log of this public repo is public.
+
+One gap remains that no file can close. A `merge_group` run uses the workflow
+file from the queue commit, unlike `pull_request_target`, so a queued PR can
+edit `leak-gate.yml` itself. The remedy is a settings step: move
+`CANARY_PROPRIETARY_DENYLIST` into an environment whose deployment branches
+allow only trusted refs. `ts/test/leak-gate-workflow.test.ts` pins the rest.
