@@ -101,8 +101,8 @@
         "",
         "`strict` stays true: the queue only merges commits it tested, so it",
         "costs nothing on the queue path and still guards any other path.",
-        "Until the rule is applied to the ruleset, these parameters are the",
-        "INTENDED values, not observed ones."
+        "Applied to the ruleset 2026-12-23 with exactly these parameters;",
+        "`rulesetRules` below records it with its verdict."
       ],
       "observational": true,
       "parameters": {
@@ -529,6 +529,29 @@
           "",
           "`contexts` is a COUNT, not a list, so that the 13 strings live in",
           "exactly one place in this file and cannot disagree with themselves."
+        ]
+      },
+      {
+        "rule": "merge_queue",
+        "blocking": true,
+        "parameters": {
+          "merge_method": "SQUASH",
+          "grouping_strategy": "ALLGREEN",
+          "max_entries_to_build": 5,
+          "max_entries_to_merge": 5,
+          "min_entries_to_merge": 1,
+          "min_entries_to_merge_wait_minutes": 1,
+          "check_response_timeout_minutes": 30
+        },
+        "reason": [
+          "Applied 2026-12-23, after #2090 made every required check report",
+          "on `merge_group`. A PR merges only through the queue, as a commit",
+          "built on `main` plus every entry ahead of it, and only once all 13",
+          "required checks pass on that combined commit, so the absolute",
+          "ratchets measure what actually lands (#660, #678). The parameters",
+          "mirror `mergePolicy.mergeQueue`; the ruleset is authoritative.",
+          "Queuing a PR is privilege-equivalent to merging it (ADR 0011,",
+          "ADR 0023 addenda): review before queuing is the control."
         ]
       }
     ]
