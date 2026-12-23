@@ -100,7 +100,10 @@ the code, not just the paths.
   2026-12-02. Repo Actions policy 25882 (Settings > Actions > Policies) allows
   it for that one file (#1840, ADR 0023 addendum). If its PR runs end in
   `startup_failure` with zero jobs, every PR blocks on the missing required
-  context. Check that policy first. Never `--admin` past the gap.
+  context. Check that policy first. Never `--admin` past the gap. The merge
+  queue (ADR 0011 addendum) adds `merge_group` to that file, so the policy has
+  to allow `merge_group` too, or every queue entry times out on the missing
+  context.
 
 #### Branch Naming
 
@@ -1241,10 +1244,33 @@ and read as its cause. The state and the reasoning are recorded in
 required check also runs on `push: main` (`guardian.yml` excepted, being a
 PR-diff reviewer), which stays as defence in depth.
 
-The practical consequence of `strict` is that **every open PR goes stale
-whenever `main` moves**. Repo-level auto-merge is enabled, but it waits rather
-than updating a branch, so `gh pr update-branch` is how you satisfy the gate —
-run it, let the checks re-run, and auto-merge takes it from there.
+The practical consequence of `strict` alone is that **every open PR goes stale
+whenever `main` moves**, so PRs land one at a time, one CI cycle each. The fix
+is a **merge queue** (ADR 0011 addendum, 2026-12-22), not turning `strict` off:
+the arch, entropy and perf ratchets are absolute ceilings, so two PRs that are
+each green can land red together. The queue runs every required check on the
+`merge_group` event, on `main` plus every entry ahead of it, and merges only
+what passed; `harness-quality.yml` runs its merge-base deltas there against
+`merge_group.base_sha`. Its intended rule parameters are recorded under
+`mergePolicy.mergeQueue` in `.github/required-checks.json`.
+
+Check which state you are in before landing anything:
+`gh api repos/bop-clocktower/canary/rulesets/16189198 --jq '.rules[].type'`.
+
+- **`merge_queue` listed:** `gh pr merge <N> --auto` enters the queue once the
+  PR's own checks are green. Queue several PRs at once. Do not
+  `gh pr update-branch` first, and do not `--admin`: `main` has no bypass list
+  and the queue is the ratchet guarantee. A PR that drops out of the queue
+  failed on the combined tree; read its `merge_group` run.
+- **Not listed:** repo-level auto-merge waits rather than updating a branch, so
+  `gh pr update-branch` is how you satisfy the gate — run it, let the checks
+  re-run, and auto-merge takes it from there.
+
+Any new required check must trigger on `merge_group` with no `paths:` filter,
+and must not read a pull-request-only value (`github.event.pull_request.*`,
+`github.base_ref`) without a `merge_group` fallback, or the queue entry times
+out or the check goes green over nothing. `ts/test/workflow-false-green.test.ts`
+fails on either.
 
 Related: `harness-architecture.yml` does not run the architecture ratchet. Its
 job runs `harness check-deps` and `harness validate`; neither reads

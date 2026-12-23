@@ -43,6 +43,9 @@ function scan(rel: string, body: string): { status: number; out: string } {
   execFileSync('git', ['-C', root, 'add', '-A']);
   const env: Record<string, string | undefined> = {
     ...process.env,
+    // Blanked: details are withheld on any Actions run, and CI runs this
+    // suite as one. GITHUB_EVENT_NAME is cleared below for the same reason.
+    GITHUB_ACTIONS: undefined,
     CANARY_LEAK_SCAN_ROOT: root,
     // A synthetic term keeps the proprietary half out of its DEGRADED branch.
     CANARY_PROPRIETARY_DENYLIST: 'Quuxlander',

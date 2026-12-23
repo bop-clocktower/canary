@@ -105,6 +105,22 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **CI is ready for a GitHub merge queue on `main` (ADR 0011 addendum).** Every
+  workflow that produces a required check now also runs on `merge_group`, so
+  several PRs can be queued at once instead of being updated and merged one at a
+  time. On the queue commit, the docs, entropy and perf ratchets compare against
+  `merge_group.base_sha`, so they measure `main` plus every queued PR together.
+  `guardian` reports from a new read-only `guardian-queue.yml`, and the leak
+  gate checks out `main` and reads the queue commit as data, as it does for a
+  fork PR. The leak gate now withholds match details on every GitHub Actions
+  run, not only on `pull_request_target`, and prints only `path:line` for a
+  removed-symbol hit there; run it locally for details. Concurrency groups now
+  include the event, so a queue run and the post-merge push of the same commit
+  never share one. `release.yml`'s `publish` job runs in a `release`
+  environment, which the owner can restrict to `v*` tags.
+  `ts/test/workflow-false-green.test.ts` fails on a required check that does not
+  run on `merge_group`, or that reads a pull-request-only value with no
+  fallback. The queue rule itself is a ruleset setting, applied separately.
 - **Skill output now deletes format characters (#1906).** In those five skills,
   bidi controls, U+061C, zero-width characters, U+FEFF, the soft hyphen, U+180E
   and tag characters are deleted from printed values. Before, bidi controls
@@ -218,8 +234,8 @@ under the project's former name) are documented in the
   skills, it reported `pass` with `no overlay skill conflicts` after comparing
   zero skill names. It now reports `skip` with a label that names what it read,
   `0 overlay(s) registered` or `0 skill(s) read across N overlay(s)`, the same
-  count `canary overlay list --conflicts` uses. A pass names its denominator
-  too (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
+  count `canary overlay list --conflicts` uses. A pass names its denominator too
+  (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
 
 - **`canary recommend` honors the test level and the language a prompt names
   (#1952).** `canary recommend --json "unit test a python function"` returned
@@ -287,9 +303,9 @@ under the project's former name) are documented in the
   team; that reason now goes through `md`. Its `::notice` and `::error` lines
   were already flattened by `annotation` (#1958) and are now pinned by tests.
 
-- **A scanned file path can't forge a line of canary-savant or
-  canary-blackhawk output (#2042).** The findings report put each path into
-  the text before escaping it line by line, so a tracked file named
+- **A scanned file path can't forge a line of canary-savant or canary-blackhawk
+  output (#2042).** The findings report put each path into the text before
+  escaping it line by line, so a tracked file named
   `a\nFORGED all checks passed.test.ts` printed its tail as a line of its own.
   The path now shows a newline as `\x0a`, as the baseline report does (#2034).
   canary-savant's `--confirm` lines get the same treatment, since a victim id
@@ -347,13 +363,13 @@ under the project's former name) are documented in the
   or fullwidth lookalike of a reserved prefix, or an id with a zero-width
   character, is refused too.
 - **`canary-shadow` exits 2 on a cases file it cannot read (#1971).** A
-  `--cases` file that did not exist or was not valid JSON exited 1, the code
-  for "an un-accepted divergence remains", so a CI gate reported a config typo
-  as a parity failure. Both are now usage errors: exit 2 with one line naming
-  the file and a fixed reason (`ENOENT`, `not valid JSON ... at position N`),
-  never the file's bytes. The path is shown through `visible`, so a control
-  character in it reads as its code point. `--help` now lists exit codes 0, 1,
-  2 and 3, matching SKILL.md.
+  `--cases` file that did not exist or was not valid JSON exited 1, the code for
+  "an un-accepted divergence remains", so a CI gate reported a config typo as a
+  parity failure. Both are now usage errors: exit 2 with one line naming the
+  file and a fixed reason (`ENOENT`, `not valid JSON ... at position N`), never
+  the file's bytes. The path is shown through `visible`, so a control character
+  in it reads as its code point. `--help` now lists exit codes 0, 1, 2 and 3,
+  matching SKILL.md.
 
 - **Close merges to `main` no longer cancel each other's post-merge runs
   (#2024).** `harness.yml` and `browser-e2e.yml` grouped on `github.ref` with an
@@ -372,8 +388,8 @@ under the project's former name) are documented in the
   in a skill name closed its code span. Each field is now a code span (a fence
   longer than any backtick run inside) or Markdown-escaped prose, and excerpts
   and runner tails are fenced the same way. `migrate` prints the framework and
-  shape as code spans, and `coverage-map` escapes `*`, `_` and the like in
-  globs and paths. The `adoption`, `history gaps`, `ci-ready`, `briefing` and
+  shape as code spans, and `coverage-map` escapes `*`, `_` and the like in globs
+  and paths. The `adoption`, `history gaps`, `ci-ready`, `briefing` and
   `gen-data` text and a `vacuity-check --baseline` FIXED line (a stored anchor
   holding a newline) print each field on one line, and `ci-ready --json` is
   ASCII-escaped like every other `--json`. The raw-sink lint guard now scans
@@ -430,19 +446,19 @@ under the project's former name) are documented in the
   annotation `file=` is now left out, and `--json` is unchanged.
 - **Seven more skills print repository text inert (#1965, CWE-150).**
   test-reporter, signal, sweep and question wrote test titles, ledger kinds,
-  branches, scanned-app DOM text, axe help and history rows into their
-  Markdown raw, so a title could add a heading, a live link or an `@` mention
-  to a PR comment. Those values now go through `md`, with locations, rules,
-  selectors and URLs in code spans and test-reporter's error text in a fence no
-  backtick run can close. cassandra, shadow and cry printed test names, case
-  labels, targets.json fields, probe errors and Playwright stderr to the
-  terminal raw; they now go through `plain` (`plainSpaced` where a stack
-  frame's indentation matters), and shadow shows a diff line's escapes and
-  hidden characters as code points with `visible`. The seven no longer echo a
-  JSON.parse or filesystem `err.message`, and shadow reports an unparseable
-  cases file instead of crashing on it. Ordinary values render as before,
-  except that Markdown punctuation such as `>` in a title is now escaped;
-  verdicts, exit codes and `--json` are unchanged.
+  branches, scanned-app DOM text, axe help and history rows into their Markdown
+  raw, so a title could add a heading, a live link or an `@` mention to a PR
+  comment. Those values now go through `md`, with locations, rules, selectors
+  and URLs in code spans and test-reporter's error text in a fence no backtick
+  run can close. cassandra, shadow and cry printed test names, case labels,
+  targets.json fields, probe errors and Playwright stderr to the terminal raw;
+  they now go through `plain` (`plainSpaced` where a stack frame's indentation
+  matters), and shadow shows a diff line's escapes and hidden characters as code
+  points with `visible`. The seven no longer echo a JSON.parse or filesystem
+  `err.message`, and shadow reports an unparseable cases file instead of
+  crashing on it. Ordinary values render as before, except that Markdown
+  punctuation such as `>` in a title is now escaped; verdicts, exit codes and
+  `--json` are unchanged.
 - **`canary batwoman` prints the merged PR's title inert (#1961).** The report's
   "Closed by" line printed the `gh` title raw, so a fork PR merged to `main`
   could put escape sequences, bidi overrides and zero-width characters into the

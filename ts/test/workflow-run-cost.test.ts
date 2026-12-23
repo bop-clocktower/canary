@@ -78,6 +78,25 @@ const PER_PR_GROUP =
   '${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}';
 const CANCEL_ON_PR_ONLY = "${{ github.event_name == 'pull_request' }}";
 
+/**
+ * The per-PR form plus the event (#2090). These workflows also run on
+ * `merge_group`, and a queue commit becomes `main`'s commit: keyed on the SHA
+ * alone, the queue run and the post-merge push run of that SHA would share a
+ * group, so one would wait on or replace the other.
+ */
+const PER_EVENT_GROUP =
+  '${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}';
+
+/** The #1979 workflows that also report a required check on merge_group. */
+const MERGE_GROUP_KEYED = [
+  'docs-lint.yml',
+  'harness-architecture.yml',
+  'harness-quality.yml',
+  'harness-security.yml',
+  'harness.yml',
+  'validate-plugin.yml',
+];
+
 const GROUPED_BY_1979 = [
   'changelog-entry.yml',
   'docs-lint.yml',
@@ -132,7 +151,7 @@ describe('#1979 a superseded PR push is cancelled', () => {
   it.each(GROUPED_BY_1979)('%s uses the per-PR, PR-only-cancel form', (f) => {
     const wf = workflows.find(([name]) => name === f)![1];
     expect(concurrencyOf(wf)).toEqual({
-      group: PER_PR_GROUP,
+      group: MERGE_GROUP_KEYED.includes(f) ? PER_EVENT_GROUP : PER_PR_GROUP,
       'cancel-in-progress': CANCEL_ON_PR_ONLY,
     });
   });
@@ -173,7 +192,7 @@ describe('#1979 a superseded PR push is cancelled', () => {
     (f) => {
       const wf = workflows.find(([name]) => name === f)![1];
       expect(concurrencyOf(wf)).toEqual({
-        group: PER_PR_GROUP,
+        group: MERGE_GROUP_KEYED.includes(f) ? PER_EVENT_GROUP : PER_PR_GROUP,
         'cancel-in-progress': CANCEL_ON_PR_ONLY,
       });
     },
@@ -194,6 +213,7 @@ const CACHED = [
   'dogfood.yml skill-surfaces',
   'dogfood.yml test-quality',
   'guardian-precision.yml precision',
+  'guardian-queue.yml guardian',
   'harness-quality.yml npm-validate',
   'harness-quality.yml skills-validate',
   'harness-quality.yml ts-validate',
@@ -248,7 +268,7 @@ function holdsWrite(wf: Workflow, job: Job): boolean {
 
 describe('#1979 npm installs restore a cache unless the job is sensitive', () => {
   it('finds every job that runs npm ci (zero would pass vacuously)', () => {
-    expect(npmCiJobs.length).toBe(15);
+    expect(npmCiJobs.length).toBe(16);
   });
 
   it('classifies every npm ci job exactly once', () => {

@@ -748,6 +748,9 @@ describe('#1427 a workflow that force-pushes declares a concurrency group', () =
     const { group, 'cancel-in-progress': cancel } = c as Concurrency;
     expect(group).toMatch(/github\.event\.pull_request\.number/);
     expect(group).toMatch(/\|\|\s*github\.sha\b/);
+    // A merge_group run and the post-merge push of the same SHA must not
+    // share a group (#2090).
+    expect(group).toMatch(/github\.event_name\b/);
     expect(cancel).toBe("${{ github.event_name == 'pull_request' }}");
   });
 

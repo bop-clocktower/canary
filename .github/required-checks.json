@@ -14,7 +14,8 @@
     "one. `ts/test/workflow-false-green.test.ts` keeps the two",
     "honest against the workflows: every `required` check must be produced by a",
     "workflow that runs unconditionally on `pull_request` (a required check behind",
-    "a `paths:` filter never reports, and the PR can never merge), and every",
+    "a `paths:` filter never reports, and the PR can never merge) and on",
+    "`merge_group` (or the merge queue entry times out), and every",
     "check-producing job must appear here as either required or advisory with a",
     "stated reason. A new job that is neither fails the suite rather than joining",
     "the advisory pile by default.",
@@ -74,11 +75,46 @@
       "concurrent PRs has to be updated and re-run one at a time. Repo-level",
       "auto-merge is enabled to absorb that, but it does NOT update a branch",
       "for you — it waits, so a stale PR sits until something calls",
-      "`gh pr update-branch`. A merge queue is the feature that removes the",
-      "manual step; this ruleset carries no `merge_queue` rule, so that is an",
-      "option not taken rather than one not considered."
+      "`gh pr update-branch`. That cost one CI cycle (~5–9 min) per merge, one",
+      "PR at a time. Decided 2026-12-22 (ADR 0011 addendum): use a merge queue",
+      "rather than turn `strict` off — see `mergeQueue` below."
     ],
     "strict": true,
+    "mergeQueue": {
+      "$comment": [
+        "OBSERVATIONAL, like `strict`: the rule lives on ruleset 16189198 and",
+        "is not applied from this file, so on a disagreement the ruleset wins",
+        "and this record is the wrong one. Read it back with:",
+        "  gh api repos/bop-clocktower/canary/rulesets/16189198 --jq",
+        "  '.rules[] | select(.type==\"merge_queue\") | .parameters'",
+        "",
+        "Why a queue and not `strict: false`: the arch, entropy and perf",
+        "ratchets are ABSOLUTE ceilings, so two PRs that are each green against",
+        "`main` can land red together (#660, #678). The queue builds each entry",
+        "on top of `main` plus every entry ahead of it, runs the required",
+        "checks on that combined commit (`merge_group` event), and merges only",
+        "a commit that passed. Every required check therefore reports on",
+        "`merge_group` (guardian through guardian-queue.yml, read-only), and",
+        "harness-quality.yml runs its three merge-base",
+        "deltas there against `merge_group.base_sha`;",
+        "ts/test/workflow-false-green.test.ts holds both.",
+        "",
+        "`strict` stays true: the queue only merges commits it tested, so it",
+        "costs nothing on the queue path and still guards any other path.",
+        "Until the rule is applied to the ruleset, these parameters are the",
+        "INTENDED values, not observed ones."
+      ],
+      "observational": true,
+      "parameters": {
+        "merge_method": "SQUASH",
+        "grouping_strategy": "ALLGREEN",
+        "max_entries_to_build": 5,
+        "max_entries_to_merge": 5,
+        "min_entries_to_merge": 1,
+        "min_entries_to_merge_wait_minutes": 1,
+        "check_response_timeout_minutes": 30
+      }
+    },
     "postMergeDetection": {
       "$comment": [
         "Defence in depth, and still wanted now that `strict` is true: every",
@@ -102,7 +138,20 @@
     { "check": "npm package", "workflow": "harness-quality.yml" },
     { "check": "Skills (JS)", "workflow": "harness-quality.yml" },
     { "check": "harness", "workflow": "harness.yml" },
-    { "check": "guardian", "workflow": "guardian.yml" },
+    {
+      "check": "guardian",
+      "workflow": "guardian.yml",
+      "mergeGroupWorkflow": "guardian-queue.yml",
+      "$comment": [
+        "Two producers, split by event (ADR 0011 addendum, 2026-12-22).",
+        "guardian.yml reports it on pull_request and holds",
+        "`pull-requests: write` for its sticky comments; guardian-queue.yml",
+        "reports it on merge_group, read-only, so queued (possibly fork) code",
+        "never runs with a write token. Neither runs on the other's event, so",
+        "a commit never gets two `guardian` runs. The context string is the",
+        "same, so the ruleset needs no edit."
+      ]
+    },
     { "check": "markdownlint", "workflow": "docs-lint.yml" },
     {
       "check": "Code fences open and close correctly",

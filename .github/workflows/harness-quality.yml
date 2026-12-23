@@ -1,6 +1,11 @@
 name: Quality & Integrity
 
 on:
+  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
+  # report on the queue commit, or the entry waits out
+  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches:
@@ -19,9 +24,12 @@ env:
 # any other event falls back to its own SHA and never cancels, so a push to
 # `main` is never cancelled and never waits on another commit. Pinned by
 # ts/test/workflow-run-cost.test.ts.
+# #2090: the event is in the key because a merge-queue commit becomes main's
+# commit, so its queue run and its post-merge push run share a SHA.
 concurrency:
   group:
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -180,12 +188,22 @@ jobs:
           npx --yes -p "$HARNESS_CLI_EXACT" harness check-docs --json
           --min-coverage 0 > docs-report.json || true
 
+      # Every merge-base half below (docs, entropy, perf) runs on
+      # `merge_group` as well as `pull_request` (ADR 0011 addendum,
+      # 2026-12-22). On a queue commit the base is `merge_group.base_sha` and
+      # the head is the queue commit itself: this PR's change on top of `main`
+      # and of every entry ahead of it. That combined tree is what the
+      # absolute ceilings have to hold for (#660, #678), and it is the reason
+      # the repo uses a queue instead of turning `strict` off.
       - name: Harness Docs Coverage (merge base)
         if:
           ${{ !cancelled() && steps.harness-cli.outcome == 'success' &&
-          github.event_name == 'pull_request' }}
+          (github.event_name == 'pull_request' || github.event_name ==
+          'merge_group') }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA:
+            ${{ github.event.pull_request.base.sha ||
+            github.event.merge_group.base_sha }}
         run: |
           git worktree add --detach "$RUNNER_TEMP/docs-base" "$BASE_SHA"
           (cd "$RUNNER_TEMP/docs-base" &&
@@ -202,10 +220,10 @@ jobs:
           # and the base's baseline, which is how a LOWERED floor is caught
           # (#1241): the merge base is the one copy the PR cannot rewrite.
           DOCS_BASE_FLAG:
-            ${{ github.event_name == 'pull_request' && format('--base-report
-            docs-base-report.json --base-baseline
-            {0}/docs-base/.harness/docs-coverage-baseline.json', runner.temp) ||
-            '' }}
+            ${{ (github.event_name == 'pull_request' || github.event_name ==
+            'merge_group') && format('--base-report docs-base-report.json
+            --base-baseline {0}/docs-base/.harness/docs-coverage-baseline.json',
+            runner.temp) || '' }}
         run: |
           # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or four arguments (#1238)
           node scripts/docs-ratchet.mjs --report docs-report.json --cli-version "${{ steps.harness-cli.outputs.version }}" $DOCS_BASE_FLAG
@@ -271,9 +289,12 @@ jobs:
       - name: Harness Cleanup (Entropy Scan, merge base)
         if:
           ${{ !cancelled() && steps.harness-cli.outcome == 'success' &&
-          github.event_name == 'pull_request' }}
+          (github.event_name == 'pull_request' || github.event_name ==
+          'merge_group') }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA:
+            ${{ github.event.pull_request.base.sha ||
+            github.event.merge_group.base_sha }}
         run: |
           git worktree add --detach "$RUNNER_TEMP/entropy-base" "$BASE_SHA"
           cd "$RUNNER_TEMP/entropy-base"
@@ -288,10 +309,10 @@ jobs:
           # a PR, the base worktree's baseline is how a RAISED ceiling is
           # caught (#1247): the merge base is the one copy the PR cannot rewrite.
           BASE_FLAG:
-            ${{ github.event_name == 'pull_request' && format('--base-report
-            entropy-base-report.txt --base-baseline
-            {0}/entropy-base/.harness/entropy-baseline.json', runner.temp) || ''
-            }}
+            ${{ (github.event_name == 'pull_request' || github.event_name ==
+            'merge_group') && format('--base-report entropy-base-report.txt
+            --base-baseline {0}/entropy-base/.harness/entropy-baseline.json',
+            runner.temp) || '' }}
         run: |
           # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or four arguments (#1238)
           node scripts/entropy-ratchet.mjs --report entropy-report.txt --cli-version "${{ steps.harness-cli.outputs.version }}" $BASE_FLAG
@@ -343,9 +364,12 @@ jobs:
       - name: Harness Performance Check (merge base)
         if:
           ${{ !cancelled() && steps.harness-cli.outcome == 'success' &&
-          github.event_name == 'pull_request' }}
+          (github.event_name == 'pull_request' || github.event_name ==
+          'merge_group') }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA:
+            ${{ github.event.pull_request.base.sha ||
+            github.event.merge_group.base_sha }}
         # The rename listing lets the ratchet re-key base findings to their new
         # paths (#1773): without it a branch that only moves a file reads as
         # adding every finding in it. renameLimit=0 so a large move is not
@@ -366,8 +390,9 @@ jobs:
           # a PR, the base worktree's baseline is how a RAISED ceiling is
           # caught (#1257): the merge base is the one copy the PR cannot rewrite.
           PERF_BASE_FLAG:
-            ${{ github.event_name == 'pull_request' && format('--base-report
-            perf-base-report.txt --renames perf-renames.txt --base-baseline
+            ${{ (github.event_name == 'pull_request' || github.event_name ==
+            'merge_group') && format('--base-report perf-base-report.txt
+            --renames perf-renames.txt --base-baseline
             {0}/perf-base/.harness/perf-baseline.json', runner.temp) || '' }}
         run: |
           # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or six arguments (#1238)

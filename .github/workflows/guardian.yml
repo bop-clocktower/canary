@@ -1,4 +1,10 @@
 name: PR Guardian
+# pull_request only. The required `guardian` context is reported on a merge
+# queue commit by guardian-queue.yml instead (ADR 0011 addendum, 2026-12-22):
+# this workflow holds `pull-requests: write`, and permissions cannot vary by
+# event within one job, so a merge_group run here would hand that token to
+# queued, possibly fork, code. Moving the comment posters out of the jobs that
+# run PR code is #1708.
 on:
   pull_request:
 permissions:
@@ -16,6 +22,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # This workflow's token can write PR comments. A persisted copy in
+          # .git/config would be readable by the PR's own test run below.
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # Node 22+ required by the bundled engine deps (see harness-quality.yml).
@@ -198,6 +207,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # This workflow's token can write PR comments. A persisted copy in
+          # .git/config would be readable by the PR's own test run below.
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc

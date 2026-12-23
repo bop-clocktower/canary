@@ -1,0 +1,150 @@
+name: PR Guardian (merge queue)
+
+# Reports the required `guardian` context on a merge queue commit (ADR 0011
+# addendum, 2026-12-22). guardian.yml reports it on pull requests; the two
+# never run on the same event, so one commit never gets two `guardian` runs.
+#
+# Why a separate workflow. guardian.yml holds `pull-requests: write` for its
+# sticky comments, and permissions cannot vary by event within one job. A
+# merge_group run is a base-repo event over queued code, possibly a fork's
+# once a maintainer queues it, so it must not get a write token. This file is
+# read-only, posts nothing, and drops checkout credentials.
+#
+# Same verdict as the PR run, on the combined tree. pr-check reads its base
+# from GITHUB_BASE_REF, which is empty on merge_group, and with no base it
+# would diff the clean worktree, scope zero paths, abstain and leave the
+# required check green over nothing. So this run passes an explicit `--diff`
+# from the queue's base to the queue commit. `merge_group.base_sha` is the
+# parent of this entry's commit: `main`, or the commit of the entry ahead of
+# it. So the diff is this entry's own change, judged on top of everything
+# ahead of it. Findings print to the log; the hard gate still decides the
+# exit code.
+#
+# No `paths:` filter (#542): a required check behind one never reports.
+on:
+  merge_group:
+    types: [checks_requested]
+
+# contents: read for the checkout; actions: read for main's lcov artifact.
+permissions:
+  contents: read
+  actions: read
+
+# One group per queue commit, never cancelled: a cancelled queue run fails the
+# entry.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  guardian:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # Read-only job, so it caches like the other read-only installs
+          # (#1979). A merge_group run saves under its own queue ref, which
+          # cannot seed main's cache.
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+      - name: Build the TypeScript engine
+        run: |
+          npm --prefix ts ci
+          npm --prefix ts run build
+      # Same as guardian.yml: a test failure fails this job, and the lcov is
+      # what keeps pr-check off the no-coverage abstention (#655, #761).
+      - name: Produce a coverage report for the guardian
+        run: npm --prefix ts test
+      - name: Verify the coverage report exists
+        run: |
+          if [ ! -s ts/coverage/lcov.info ]; then
+            echo "::error title=Coverage report missing::ts/coverage/lcov.info is absent or empty. The guardian would silently fall back to the heuristic tier and still report success."
+            exit 1
+          fi
+      # Base coverage for the coverage-delta tier (#881, #930), looked up by
+      # the queue's base SHA and accepted only from a `main` run of THIS repo
+      # at that SHA: a fork's run can upload an artifact under the same name,
+      # and its head repository is not this one. (The artifacts API exposes no
+      # event field, so the branch and repository ids are the filter.) A queue
+      # entry built on another entry has no such artifact, and gets the loud
+      # head-only notice: an abstention, not a pass.
+      #
+      # This step also validates the base SHA once and hands it on as
+      # `base_sha`, so the pr-check step reads a value already checked for
+      # shape and length rather than the raw payload.
+      - name: Resolve base coverage for the queue base
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Shape-checked before it reaches an annotation or a URL.
+          case "$QUEUE_BASE_SHA" in
+            *[!0-9a-f]* | '') echo "::error title=No queue base::merge_group.base_sha is missing or not hex."; exit 1 ;;
+          esac
+          if [ "${#QUEUE_BASE_SHA}" -ne 40 ]; then
+            echo "::error title=No queue base::merge_group.base_sha is not a full 40-hex SHA."
+            exit 1
+          fi
+          echo "base_sha=$QUEUE_BASE_SHA" >> "$GITHUB_OUTPUT"
+          BASE="${BASE_REF#refs/heads/}"
+          head_only() {
+            echo "::notice title=Coverage delta head-only::no base lcov for queue base ${QUEUE_BASE_SHA}: $1"
+            exit 0
+          }
+          if ! listing=$(gh api "repos/$REPO/actions/artifacts?name=ts-coverage-lcov-${QUEUE_BASE_SHA}&per_page=100"); then
+            head_only "artifact lookup failed"
+          fi
+          id=$(printf '%s' "$listing" | jq -r --arg sha "$QUEUE_BASE_SHA" --arg br "$BASE" \
+            '[.artifacts[] | select(.expired == false and .workflow_run.head_sha == $sha and .workflow_run.head_branch == $br and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].id // empty')
+          if [ -z "$id" ]; then
+            head_only "no unexpired artifact from a $BASE run at that SHA"
+          fi
+          if ! gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/base-lcov.zip"; then
+            head_only "artifact $id download failed"
+          fi
+          unzip -o -q "$RUNNER_TEMP/base-lcov.zip" -d "$RUNNER_TEMP/base-lcov"
+          if [ ! -s "$RUNNER_TEMP/base-lcov/lcov.info" ]; then
+            head_only "artifact $id holds no lcov.info"
+          fi
+          echo "Base coverage: artifact $id at ${QUEUE_BASE_SHA}"
+          echo "path=$RUNNER_TEMP/base-lcov/lcov.info" >> "$GITHUB_OUTPUT"
+      # Exit codes as in guardian.yml (#508, ADR 0009, ADR 0049): 3 is an
+      # abstention, annotated loudly and kept green; anything else propagates.
+      - name: Guardian pr-check
+        env:
+          BASE_COVERAGE: ${{ steps.base.outputs.path }}
+          # Validated (hex, 40 characters) by the step above.
+          QUEUE_BASE_SHA: ${{ steps.base.outputs.base_sha }}
+        run: |
+          if [ -z "$QUEUE_BASE_SHA" ]; then
+            echo "::error title=No queue base::the base-coverage step produced no validated base SHA; refusing to judge an empty diff."
+            exit 1
+          fi
+          git diff "${QUEUE_BASE_SHA}...HEAD" > "$RUNNER_TEMP/queue.diff"
+          base_args=()
+          if [ -n "$BASE_COVERAGE" ]; then
+            base_args=(--base-coverage "$BASE_COVERAGE")
+          fi
+          log="$RUNNER_TEMP/pr-check.log"
+          set +e
+          node ts/bin/canary.js guardian pr-check --coverage ts/coverage/lcov.info "${base_args[@]}" --diff "$RUNNER_TEMP/queue.diff" | tee "$log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            if grep -q '^guardian: abstained on unverified code' "$log"; then
+              echo "::warning title=Guardian abstained on unverified code::pr-check verified nothing (exit 3), and this queue entry changed code no coverage rung can check. The files are named in the notice above. Not a pass."
+            else
+              echo "::warning title=Guardian abstained::pr-check verified nothing (exit 3) — zero findings-eligible units, or no coverage data at all. Not a failure, and not a pass."
+            fi
+            exit 0
+          fi
+          exit "$rc"
