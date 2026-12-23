@@ -106,13 +106,12 @@ under the project's former name) are documented in the
 
 - **Harness telemetry is off in this repo.** `harness.config.json` now commits
   `telemetry.enabled: false`. The vendored `telemetry-reporter.js` Stop hook
-  sent skill events to PostHog with `git config user.name` as the
-  `distinct_id` whenever `.harness/telemetry.json` set no alias, so every
-  contributor who opened this public repo in Claude Code sent their name by
-  default. Nothing in canary reads that data.
-  `ts/test/harness-telemetry-off.test.ts` runs the real hook against the
-  committed config, with a positive control, so the off switch cannot rot
-  silently. (Audit pass 2, 2026-12-22.)
+  sent skill events to PostHog with `git config user.name` as the `distinct_id`
+  whenever `.harness/telemetry.json` set no alias, so every contributor who
+  opened this public repo in Claude Code sent their name by default. Nothing in
+  canary reads that data. `ts/test/harness-telemetry-off.test.ts` runs the real
+  hook against the committed config, with a positive control, so the off switch
+  cannot rot silently. (Audit pass 2, 2026-12-22.)
 - **`main` now merges through GitHub's merge queue.** Ruleset 16189198 carries a
   `merge_queue` rule (squash, all-green batches of up to 5, 30-minute check
   timeout), and `.github/required-checks.json` records it under `rulesetRules`.
@@ -686,6 +685,28 @@ under the project's former name) are documented in the
   with `O_NOFOLLOW` where the platform has it. A `--ledger` outside the
   repository is the operator's choice and is still allowed, but a link at the
   ledger file itself is never written through.
+
+- **The MCP write tools, `init_suite` and `migrate --apply` no longer write
+  through a symlink (CWE-59).** A dangling symlink inside the project, such as
+  `x.test.ts -> ../outside/escaped.test.ts`, passed the `write_test_file`
+  containment check because only its parent directory was resolved. The write
+  then followed the link out of the project while `written_path` still named the
+  link. The scaffolder and the workflow install had the same gap for their fixed
+  template files. Now a dangling link anywhere on the path, a symlink at the
+  file being written, or a symlinked template or `.github/workflows` directory
+  is refused with an error that names the link, and nothing is written. The
+  final file is opened with `O_NOFOLLOW`. A live symlinked directory that
+  resolves inside the project is still followed by `write_test_file`.
+  `migrate --apply` also refuses a `.canary` or `.canary/skills` link before it
+  copies a skill or writes the deploy manifest; before, it copied and deleted
+  through the link. A skill whose files include an absolute symlink, or one that
+  leads outside the skill, is refused, because the copy used to recreate it as
+  an absolute link into the machine that ran `migrate`. A dangling link in a
+  skill is refused too, because where it would land cannot be proven. So is a
+  skill directory that is itself a symlink, or sits under a symlinked `.canary`
+  or `.canary/skills`, in an overlay or in `~/.canary`. Relative links that
+  resolve inside a skill are now copied as they are, so they keep working in the
+  copy.
 
 ## [10.2.0] - 2026-12-21
 
