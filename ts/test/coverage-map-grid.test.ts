@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GradedCell, Grading } from '../src/coverage-map/grading/types.js';
+import type {
+  GradedCell,
+  GradedMap,
+  GradedRow,
+  Grading,
+} from '../src/coverage-map/grading/types.js';
 import { windows } from '../src/coverage-map/inputs/waivers.js';
 import { md } from '../src/core/md-code.js';
 import {
   cellText,
   gradingLines,
+  gridSection,
   headlineLines,
 } from '../src/coverage-map/report/grid.js';
+import { DEPTHS } from '../src/coverage-map/types.js';
 
 const cell = (over: Partial<GradedCell>): GradedCell => ({
   state: 'gap',
@@ -173,5 +180,59 @@ describe('gradingLines (T2: every count says what it counted)', () => {
     expect(gradingLines(undated, 1)[2]).toBe(
       '- Result sources: 1 read, 1 unreadable: /ci/junit.xml (not found); 1 with no timestamp, so never fresh: /ci/vitest.json (2 row(s)); default history store (test-results/reports/history-v2.jsonl): absent (optional)',
     );
+  });
+});
+
+describe('gridSection on hostile repository text (#2015)', () => {
+  // A pipe would split the cell, a newline would end the row and start a
+  // heading, and a backtick would open a code span over the rest of the row.
+  const HOSTILE = 'evil|id\n# owned `x`';
+  const graded = Object.fromEntries(
+    DEPTHS.map((d) => [d, cell({ state: 'unknown', source: HOSTILE })]),
+  ) as GradedRow['graded'];
+  graded.unit = cell({
+    state: 'waived',
+    waiver: { reason: 'r', issue: HOSTILE },
+  });
+  const map = {
+    journeys: [
+      {
+        id: HOSTILE,
+        undeclared: false,
+        ui: true,
+        template: HOSTILE,
+        excluded: null,
+        graded,
+      },
+    ],
+    overlaps: [{ file: HOSTILE, journeys: [HOSTILE] }],
+    unrecognisedLevels: [],
+    grading: { unusedWaivers: [] },
+  } as unknown as GradedMap;
+  const lines = gridSection(map).split('\n');
+  const journeyRows = lines.filter((l) => l.startsWith('| evil'));
+
+  it('prints the journey as one row with one cell per depth', () => {
+    expect(journeyRows).toHaveLength(1);
+    // Unescaped pipes: one before each cell and one closing the row.
+    const pipes = journeyRows[0]!.match(/(?<!\\)\|/g) ?? [];
+    expect(pipes).toHaveLength(DEPTHS.length + 2);
+  });
+
+  it('keeps every interpolation inert: the label, issue and source cells', () => {
+    const shown = md(HOSTILE);
+    expect(shown).not.toMatch(/(?<!\\)[|`\n]/);
+    expect(journeyRows[0]).toBe(
+      `| ${shown} (${shown}) | waived (${shown}) | ${DEPTHS.slice(1)
+        .map(() => `unknown (${shown})`)
+        .join(' | ')} |`,
+    );
+  });
+
+  it('starts no line with the planted heading', () => {
+    expect(lines.some((l) => l.startsWith('# owned'))).toBe(false);
+    expect(lines.filter((l) => l.startsWith('Overlapping paths'))).toEqual([
+      `Overlapping paths (1): ${md(HOSTILE)} (${md(HOSTILE)}). The paths of more than one journey match these files, so each counts for every one of them.`,
+    ]);
   });
 });
