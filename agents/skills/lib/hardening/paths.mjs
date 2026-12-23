@@ -74,6 +74,15 @@ function lstatOrNull(p) {
   }
 }
 
+/** Symlink hops one walk may take before it is a loop (Linux MAXSYMLINKS). */
+const MAX_HOPS = 40;
+
+/** `p` split into its root (empty when relative) and its segments. */
+function splitPath(p) {
+  const top = path.isAbsolute(p) ? path.parse(p).root : '';
+  return { top, segs: p.slice(top.length).split(/[\\/]+/) };
+}
+
 /**
  * Walk `file` the way the OS will, one segment at a time and never folding a
  * `..` lexically, and return its physical path with the first symlink found
@@ -83,29 +92,46 @@ function lstatOrNull(p) {
  * was checked is the path that is written. Links outside `root` (a symlinked
  * `/tmp`, a repo reached through an alias) are followed and do not count.
  *
+ * A link is expanded ONE HOP at a time (`readlink`, its target's segments put
+ * back at the front of the queue, from the filesystem root when the target is
+ * absolute), never by `realpath`, which would skip a link in the middle of a
+ * chain: outside-alias -> repo/.canary -> outside has to be caught at
+ * repo/.canary. More than 40 hops throws ELOOP, as the kernel does. The walk
+ * stops at the first link inside `root`; `path` is then that link.
+ *
  * @param {string} root
  * @param {string} file
  * @returns {{path: string, link: string | null}}
  */
 export function physicalWithin(root, file) {
   const realRoot = fs.realpathSync(root);
-  const top = path.isAbsolute(file) ? path.parse(file).root : '';
-  let cur = fs.realpathSync(top || process.cwd());
-  let link = null;
-  const segs = file.slice(top.length).split(/[\\/]+/);
-  for (const seg of segs.filter((s) => s && s !== '.')) {
+  const start = splitPath(file);
+  let cur = fs.realpathSync(start.top || process.cwd());
+  const queue = [...start.segs];
+  let hops = 0;
+  while (queue.length) {
+    const seg = queue.shift();
+    if (!seg || seg === '.') continue;
     if (seg === '..') {
       cur = path.dirname(cur);
       continue;
     }
     const next = path.join(cur, seg);
-    const st = lstatOrNull(next);
-    if (st?.isSymbolicLink()) {
-      if (!link && within(realRoot, next)) link = next;
-      cur = fs.existsSync(next) ? fs.realpathSync(next) : next;
-    } else cur = next;
+    if (!lstatOrNull(next)?.isSymbolicLink()) {
+      cur = next;
+      continue;
+    }
+    if (within(realRoot, next)) return { path: next, link: next };
+    if (++hops > MAX_HOPS)
+      throw Object.assign(
+        new Error(`ELOOP: more than ${MAX_HOPS} symlinks resolving ${file}`),
+        { code: 'ELOOP' },
+      );
+    const target = splitPath(fs.readlinkSync(next));
+    if (target.top) cur = target.top;
+    queue.unshift(...target.segs);
   }
-  return { path: cur, link };
+  return { path: cur, link: null };
 }
 
 /**
