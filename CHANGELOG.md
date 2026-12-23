@@ -33,6 +33,23 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`review-test` and `flake-check` no longer go blind after a quoted backtick or
+  triple quote (#1313).** A delimiter inside a string or comment, such as
+  `'```'`, was read as opening a multi-line string, so real sleeps and magic
+  timings below it were reported as "No issues found". An unterminated `'` or
+  `"` now ends at its own line instead of hiding the code after it.
+- **`history record` stores a vitest run where every file fails to load
+  (#1551).** It abstained with "verified zero items", so the worst run was the
+  one the history never held.
+- **`ticket-update` says what the live run would do (#1552).** A dry run with an
+  unrecognised ticket key now exits 1 instead of promising a comment. A failed
+  request for Jira's transitions is reported as that, not as "not reachable".
+  With no test file, the advice no longer suggests a branch name that is never
+  read.
+- **`canary-unquarantine` refuses a manifest file name that only matches as a
+  glob (#1549).** `git show` accepted it with no output, and an empty file was
+  committed.
+- **The security ledger's supply-chain line says it covers npm only (#1555).**
 - **`vacuity-check` no longer crashes on a tree of more than about 100,000 files
   (#1362).**
 - **Fewer false alarms from `vacuity-check` and `canary-cassandra`.** `VAC-003`

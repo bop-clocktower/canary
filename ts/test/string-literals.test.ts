@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { blankStringContent } from '../src/core/string-literals.js';
+import {
+  blankMultilineInteriors,
+  blankStringContent,
+} from '../src/core/string-literals.js';
+import { expectScaling, SCALING_TIMEOUT_MS } from './scaling-ratio-testkit.js';
 
 /** The invariant every caller depends on: offsets and line numbers survive. */
 function expectShapePreserved(code: string, out: string): void {
@@ -32,8 +36,8 @@ describe('blankStringContent', () => {
   });
 
   it('blanks a template literal that opens and closes on one line', () => {
-    // The exact #590 seam: blankMultilineStrings only toggles on an ODD
-    // delimiter count, so this line was skipped entirely.
+    // The exact #590 seam: blankMultilineInteriors blanks only the
+    // lines strictly inside a literal, so it leaves this one alone.
     const body = "test('a', () => {});";
     expect(blankStringContent(`const f = \`${body}\`;`)).toBe(
       `const f = \`${blanked(body)}\`;`,
@@ -79,7 +83,7 @@ describe('blankStringContent', () => {
   it('does NOT blank to end of file on an unterminated quote', () => {
     // Blanking an unclosed run to EOF would silently disable every downstream
     // rule from that point on -- the abstention shape, inside the linter. An
-    // unclosed frame is discarded instead, matching blankMultilineStrings.
+    // unclosed frame is discarded instead, matching blankMultilineInteriors.
     // A bare backtick in CODE (not a comment) is the case that reaches the
     // discard path; the declaration below it must stay fully readable.
     const code = ['const x = 1; `', "it('y', () => { expect(1); });"].join(
@@ -89,6 +93,24 @@ describe('blankStringContent', () => {
     expectShapePreserved(code, out);
     expect(out).toContain('it(');
     expect(out).toContain('expect(1)');
+  });
+
+  it('ends an unterminated quote at the newline it cannot cross (#1313)', () => {
+    expect(blankStringContent("const a = 'oops;\nconst b = 'x';")).toBe(
+      "const a = 'oops;\nconst b = ' ';",
+    );
+  });
+
+  it('lets an escaped newline continue a quoted string', () => {
+    expect(blankStringContent("a = 'x\\\ny'; b = 'z';")).toBe(
+      "a = '  \n '; b = ' ';",
+    );
+  });
+
+  it('reads a CRLF line continuation as one escape', () => {
+    expect(blankStringContent("a = 'x\\\r\ny'; b = 'z';")).toBe(
+      "a = '   \n '; b = ' ';",
+    );
   });
 
   it('does not let a stray backtick in a comment open a literal at all', () => {
@@ -203,6 +225,57 @@ describe('blankStringContent', () => {
     const code = "// every 👎 counts\nconst s = 'abc';\n";
     expect(blankStringContent(code)).toBe(
       "// every 👎 counts\nconst s = '   ';\n",
+    );
+  });
+});
+
+describe('blankMultilineInteriors', () => {
+  it('blanks inner lines once, with nested and neighbouring literals', () => {
+    const code = 'a(`x\n${b(`y\nin1\nz`)}\nin2\n`);\nkeep();\nc(`p\nin3\nq`);';
+    expect(
+      blankMultilineInteriors(code)
+        .split('\n')
+        .map((l) => l.trim()),
+    ).toEqual(['a(`x', '', '', '', '', '`);', 'keep();', 'c(`p', '', 'q`);']);
+  });
+
+  it('still blanks a closed literal nested in one that never closes', () => {
+    const code = 'a(`x ${b(`y\nin1\nz`)}\nkeep();';
+    expect(blankMultilineInteriors(code)).toBe(code.replace('in1', '   '));
+  });
+
+  it(
+    'reads deeply nested templates in linear time',
+    () => {
+      expectScaling((m) => {
+        const code = '`\n${'.repeat(1000 * m) + '}\n`'.repeat(1000 * m);
+        return () => blankMultilineInteriors(code);
+      });
+    },
+    SCALING_TIMEOUT_MS,
+  );
+});
+
+describe('literal boundaries, pinned to the exact output', () => {
+  it.each([
+    [
+      'an unterminated double quote',
+      "a = \"oops;\nb = 'x';",
+      "a = \"oops;\nb = ' ';",
+    ],
+    ['a quote straight after a comment', "/* c */'ab'", "/* c */'  '"],
+    [
+      'text around an interpolation',
+      '`ab${ {k: {}} }cd`',
+      '`  ${ {k: {}} }  `',
+    ],
+  ])('%s', (_name, code, expected) => {
+    expect(blankStringContent(code)).toBe(expected);
+  });
+
+  it('nested brackets inside an f-string field stay code', () => {
+    expect(blankStringContent('f"{g({1: 2})}ab"', { python: true })).toBe(
+      'f"{g({1: 2})}  "',
     );
   });
 });

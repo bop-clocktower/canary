@@ -313,8 +313,7 @@ describe('record: names of failures outside any test', () => {
   const stored = (cwd: string): StoredRun =>
     JSON.parse(readFileSync(join(cwd, STORE), 'utf-8').trim()) as StoredRun;
 
-  // A passing file beside the broken one: a vitest report where every file
-  // fails to load still abstains, which this suite does not change.
+  // A passing file beside the broken one.
   const vitestLoadFailure = (root: string) => ({
     testResults: [
       {
@@ -340,6 +339,37 @@ describe('record: names of failures outside any test', () => {
     expect(res.code).toBe(0);
     return stored(repo);
   }
+
+  // #1551: the count behind the abstention skipped the file-failure rows, so
+  // the reddest run there is was the one run the history never held.
+  it('stores a vitest report where every file fails to load', async () => {
+    const repo = makeRepo();
+    const { testResults } = vitestLoadFailure(repo);
+    const report = write(join(repo, 'v.json'), {
+      testResults: testResults.slice(0, 1),
+    });
+    const res = await invokeCanary(
+      ['history', 'record', report, '--suite', 's'],
+      { cwd: repo, env: ENV },
+    );
+    expect(res.code).toBe(0);
+    const run = stored(repo);
+    expect(run.failed).toBe(1);
+    expect(run.tests).toHaveLength(1);
+    expect(run.tests[0]!.test_name).toContain('bad.spec.ts');
+  });
+
+  it('still abstains on a vitest report with no tests and no failures', async () => {
+    const repo = makeRepo();
+    const report = write(join(repo, 'v.json'), {
+      testResults: [{ name: 'a.spec.ts', status: 'passed' }],
+    });
+    const res = await invokeCanary(
+      ['history', 'record', report, '--suite', 's'],
+      { cwd: repo, env: ENV },
+    );
+    expect(res.code).toBe(3);
+  });
 
   it('stores a Playwright load failure instead of abstaining', async () => {
     const repo = makeRepo();

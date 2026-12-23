@@ -335,6 +335,52 @@ describe('StaticLinter', () => {
       ].join('\n');
       expect(rules(lint('c.spec.ts', code))).toContain('LINT-005');
     });
+
+    // #1313: the delimiter was counted per line without asking whether it was
+    // quoted, so real code went dark until the next odd count.
+    const SLOW =
+      "it('x', async () => {\n  await page.waitForTimeout(5000);\n});";
+    const at = (findings: LintFinding[]): string[] =>
+      findings.map((f) => `${f.rule}@${f.line}`);
+
+    it.each([
+      ['a quoted backtick run', "const fence = '```';"],
+      ['a backtick in a regex', 'const tick = /`/;'],
+      ['a backtick in a comment', '// a stray ` here'],
+      ['a Python triple quote in JS', `const q = "'''";`],
+    ])('%s does not hide the code after it (#1313)', (_label, opener) => {
+      const code = `${opener}\n${SLOW}\n${opener}\n`;
+      expect(at(lint('fence.spec.ts', code))).toEqual(
+        expect.arrayContaining(['FLAKE-001@3', 'LINT-005@3']),
+      );
+      const flake = new StaticLinter().flakeCheck(
+        `${project!.root}/fence.spec.ts`,
+      );
+      expect(at(flake)).toEqual(['FLAKE-001@3']);
+    });
+
+    it('a quoted triple quote or backtick in Python hides nothing (#1313)', () => {
+      const code = `Q = "'''"\nT = '\`'\ndef test_a():\n    time.sleep(5)\n    assert f()\nQ2 = "'''"\nT2 = '\`'\n`;
+      expect(at(lint('test_q.py', code))).toContain('FLAKE-001@4');
+    });
+
+    it('still blanks a real Python block, in lint and flakeCheck', () => {
+      const code =
+        'SRC = """\ntime.sleep(5)\n"""\ndef test_a():\n    time.sleep(5)\n    assert f()\n';
+      const found = at(lint('test_b.py', code));
+      expect(found).toContain('FLAKE-001@5');
+      expect(found).not.toContain('FLAKE-001@2');
+      const flake = new StaticLinter().flakeCheck(`${project!.root}/test_b.py`);
+      expect(at(flake)).toEqual(['FLAKE-001@5']);
+    });
+
+    it('an unterminated quote ends at its line, not at the next quote (#1313)', () => {
+      // Run on to the next quote and every literal after it is inverted: the
+      // code between becomes "string content" and LINT-006 goes quiet.
+      const code =
+        "const bad = 'oops;\nit('no assertion', () => {\n  f();\n});\n";
+      expect(at(lint('u.spec.ts', code))).toContain('LINT-006@2');
+    });
   });
 
   // Found by dogfooding canary on canary (#508 follow-up): `review-test` over
@@ -423,9 +469,9 @@ describe('StaticLinter', () => {
 
   // #590. A downstream overlay adopting 6.7.0 got 4 LINT-006 findings on one
   // suite and all 4 were false. The cases below fall through the seam between
-  // the two blanking mechanisms: `blankMultilineStrings` only toggles on an ODD
-  // count of a delimiter per line, so a template literal that opens AND closes
-  // on the same physical line is skipped; and the single-line stripper
+  // the two blanking mechanisms: `blankMultilineInteriors` blanks only the
+  // lines strictly inside a literal, so a template literal that opens AND closes
+  // on the same physical line is untouched; and the single-line stripper
   // (STRING_LITERAL) has no backtick in its character class and was never
   // applied to the assertion scanners at all. A `\n`-escaped fixture is
   // therefore invisible to both, which is why the multi-line test above passes

@@ -65,7 +65,9 @@ function checkUtf8(text, base, file) {
 function rebuildFiles(run, work, base, judged) {
   const files = [...new Set(judged.map((j) => j.file))];
   for (const f of files) {
-    const shown = run('git', ['-C', work, 'show', `${base}:${f}`]);
+    // `--`: without it a missing name that globs is a pathspec, and exits 0
+    // with no output, which would be written out as an empty file (#1549).
+    const shown = run('git', ['-C', work, 'show', `${base}:${f}`, '--']);
     must(shown, `git show ${base}:${f}`);
     checkUtf8(shown.stdout, base, f);
     writeAt(work, f, shown.stdout); // untrimmed: byte for byte
