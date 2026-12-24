@@ -25,6 +25,7 @@ import {
 import { parseRun } from './parse.mjs';
 import { buildDigest } from './digest.mjs';
 import { checkConfig } from './fastfail_check.mjs';
+import { logNote, logText } from '../../../lib/ci-log.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { systemErrorReason } from '../../../lib/hardening/errors.mjs';
 
@@ -65,7 +66,9 @@ export function main(argv = []) {
 
   if (!args.results && !args.config) {
     console.error(
-      `${PREFIX} nothing to do ${DASH} pass --results and/or --config.`,
+      logNote(
+        `${PREFIX} nothing to do ${DASH} pass --results and/or --config.`,
+      ),
     );
     return 1;
   }
@@ -80,13 +83,15 @@ function auditConfig(configPath) {
   try {
     text = fs.readFileSync(configPath, 'utf8');
   } catch (exc) {
-    console.error(`${PREFIX} cannot read config: ${systemErrorReason(exc)}`);
+    console.error(
+      logNote(`${PREFIX} cannot read config: ${systemErrorReason(exc)}`),
+    );
     return 1;
   }
   const recs = checkConfig(text);
   if (recs.length) {
     console.log('Fail-fast config recommendations:');
-    for (const r of recs) console.log(`  - ${r}`);
+    for (const r of recs) console.log(logText(`  - ${r}`));
   } else {
     console.log('Fail-fast config OK.');
   }
@@ -99,19 +104,20 @@ function auditConfig(configPath) {
  */
 function digestFailures(resultsPath) {
   if (!fs.existsSync(resultsPath)) {
-    console.error(`${PREFIX} results file not found: ${resultsPath}`);
+    console.error(logNote(`${PREFIX} results file not found: ${resultsPath}`));
     return 1;
   }
   let run;
   try {
     run = parseRun(resultsPath);
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(logNote(`${PREFIX} ${exc.message}`));
     return 1;
   }
   const d = buildDigest(run.failures, run);
-  console.log(d.text);
-  for (const ann of d.annotations) console.log(ann);
+  console.log(logText(d.text));
+  // Commands on purpose, built by `annotation()`: never wrapped.
+  for (const annotation of d.annotations) console.log(annotation);
   return d.exitCode;
 }
 

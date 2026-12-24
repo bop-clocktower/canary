@@ -26,6 +26,7 @@ import { abstentionReason, parseResults } from './parse.mjs';
 import { renderMarkdown } from './render.mjs';
 import { renderJson } from './json_report.mjs';
 import { DEFAULT_LINES_PATH, voiceFooter } from './voice.mjs';
+import { logJson, logNote, logText } from '../../../lib/ci-log.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { ABSTAINED_LINE } from '../../../lib/playwright-status.mjs';
 
@@ -71,7 +72,7 @@ export function main(argv = []) {
   }
 
   if (!fs.existsSync(args.results)) {
-    console.error(`${PREFIX} results file not found: ${args.results}`);
+    console.error(logNote(`${PREFIX} results file not found: ${args.results}`));
     return 1;
   }
 
@@ -79,12 +80,13 @@ export function main(argv = []) {
   try {
     data = parseResults(args.results);
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(logNote(`${PREFIX} ${exc.message}`));
     return 1;
   }
 
   // Voice is appended to the Markdown only, after every machine output input
   // is fixed: the JSON and the exit code below never see it (#340 invariant).
+  // The files are made inert like the log: a later step may print them.
   const markdown =
     renderMarkdown(data) +
     voiceFooter(data, {
@@ -94,14 +96,14 @@ export function main(argv = []) {
     });
 
   if (args.markdownOut) {
-    fs.writeFileSync(args.markdownOut, markdown, 'utf8');
+    fs.writeFileSync(args.markdownOut, logText(markdown), 'utf8');
   } else if (!args.jsonOut) {
     // Python `print(markdown, end="")` -- no trailing newline is added.
-    process.stdout.write(markdown);
+    process.stdout.write(logText(markdown));
   }
 
   if (args.jsonOut) {
-    fs.writeFileSync(args.jsonOut, renderJson(data), 'utf8');
+    fs.writeFileSync(args.jsonOut, logJson(renderJson(data)), 'utf8');
   }
 
   return exitCodeFor(data);
@@ -116,7 +118,7 @@ function exitCodeFor(data) {
   if (data.failed > 0) return 1;
   const reason = abstentionReason(data);
   if (reason === null) return 0;
-  console.error(`${PREFIX} ABSTAINED: ${reason}.\n${ABSTAINED_LINE}`);
+  console.error(logText(`${PREFIX} ABSTAINED: ${reason}.\n${ABSTAINED_LINE}`));
   return EXIT_ABSTAINED;
 }
 

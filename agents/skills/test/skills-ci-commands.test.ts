@@ -21,16 +21,17 @@ const LIB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../lib');
 const SKILLS = path.join(LIB, '../claude-code');
 
 /**
- * Not switched to lib/ci-log.mjs yet: other work owns these files. Usage
- * errors are covered for them too, through the shared formatUsageError.
+ * Not switched to lib/ci-log.mjs yet: other work owns its files. Usage
+ * errors are covered for it too, through the shared formatUsageError.
  */
-const PENDING = ['fail-fast', 'katana', 'test-reporter'];
+const PENDING = ['katana'];
 
 const HASH = '##[error]PWN ##vso[task.complete result=Failed]PWN';
 const LEAD = `::error::PWN ${HASH}`;
 
-/** misfit's and screech's own annotations, commands on purpose. */
-const OWN = /^::(?:error title=Broken branch|warning(?: file=[^:]*)?)::/;
+/** misfit's, screech's and fail-fast's own annotations, on purpose. */
+const OWN =
+  /^::(?:error (?:file=[^:]*,)?title=(?:Broken branch|Test failure)|warning(?: file=[^:]*)?)::/;
 
 /** What a runner would act on, whoever's words they are. */
 const commands = (out: string) =>
@@ -177,6 +178,13 @@ const history = (over: object) =>
       }),
     )
     .join('\n');
+/** A Playwright results file with one test, `status`, all of it hostile. */
+const playwright = (status: string) => {
+  const error = { message: `${LEAD}\n${LEAD}` };
+  const test = { status: 'unexpected', results: [{ status, error }] };
+  const spec = { title: LEAD, file: FILE, line: 1, tests: [test] };
+  return { suites: [{ title: FILE, file: FILE, specs: [spec] }] };
+};
 const scan = (skill: string, body: string): Case => ({
   skill,
   name: 'a test file name and title',
@@ -389,6 +397,22 @@ const CASES: Case[] = [
     },
   },
   {
+    skill: 'fail-fast',
+    name: 'a failing test, which it also annotates',
+    make: () => ({
+      args: ['--results', 'r.json'],
+      cwd: tree({ 'r.json': playwright('failed') }),
+    }),
+  },
+  {
+    skill: 'test-reporter',
+    name: 'a failing test',
+    make: () => ({
+      args: ['--results', 'r.json'],
+      cwd: tree({ 'r.json': playwright('failed') }),
+    }),
+  },
+  {
     skill: 'barda',
     name: 'a feed that does not validate',
     make: () => ({
@@ -424,6 +448,19 @@ describe('planted repository text, through the real CLI', () => {
     const held = strings(JSON.parse(r.stdout)).join('\n');
     expect(held).toContain('##[error]PWN');
     expect(held).toContain('##vso[task.complete');
+  });
+
+  it('test-reporter: the report files, which a job may print later', () => {
+    const cwd = tree({ 'r.json': playwright('failed') });
+    const out = ['--markdown-out', 'o.md', '--json-out', 'o.json'];
+    run(cliOf('test-reporter'), ['--results', 'r.json', ...out], cwd);
+    const read = (f: string) => fs.readFileSync(path.join(cwd, f), 'utf8');
+    expect(read('o.md')).toContain('PWN');
+    expect(commands(read('o.md'))).toEqual([]);
+    expect(commands(read('o.json'))).toEqual([]);
+    const [result] = JSON.parse(read('o.json')).results;
+    expect(result.file).toBe(FILE);
+    expect(result.title).toContain(LEAD);
   });
 
   it('contracts/validate.mjs, as text and as JSON', () => {
