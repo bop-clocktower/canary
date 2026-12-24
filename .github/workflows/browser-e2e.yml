@@ -44,6 +44,7 @@ on:
       # ts/test/workflow-path-coverage.test.ts: what canary-barda's CLI imports,
       # the fixture the case-review test feeds it, the npm ci manifest and
       # lockfile, setup-node's .nvmrc, and the retry wrapper and its import.
+      - 'agents/skills/lib/ci-log.mjs'
       - 'agents/skills/lib/contracts/**'
       - 'agents/skills/lib/hardening/**'
       - 'agents/skills/lib/is-main.mjs'
@@ -68,6 +69,7 @@ on:
       - 'agents/skills/lib/site-kit/**'
       - 'agents/skills/claude-code/barda/**'
       - 'agents/skills/vitest.config.ts'
+      - 'agents/skills/lib/ci-log.mjs'
       - 'agents/skills/lib/contracts/**'
       - 'agents/skills/lib/hardening/**'
       - 'agents/skills/lib/is-main.mjs'

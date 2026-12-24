@@ -11,6 +11,9 @@ import { logLine, plainSpaced } from '../../../lib/hardening/output.mjs';
 import { ABSTAINED_LINE } from './render.mjs';
 import { abstained, summarize } from './verdict.mjs';
 
+// For execute.mjs, which prints these findings: one module edge, not two.
+export { logNote, logText } from '../../../lib/ci-log.mjs';
+
 const PROG = 'canary-cry';
 const RANK = { corrupted: 0, symptom: 1, abstain: 2, clean: 3 };
 

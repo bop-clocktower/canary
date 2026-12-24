@@ -26,6 +26,7 @@
 import {
   plain as sharedPlain,
   splitCommands,
+  splitLineCommands,
 } from '../../agents/skills/lib/hardening/text.mjs';
 import { isMain } from './is-main.mjs';
 
@@ -67,6 +68,9 @@ export function logLine(text, max = MAX) {
   return splitCommands(sharedPlain(text, max));
 }
 
+// GitHub reads the `::` first, but Azure Pipelines reads a `##vso[` anywhere,
+// inside an annotation too (#2129).
+const flat = (text) => splitLineCommands(plain(text));
 const escapeData = (s) =>
   s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const escapeProperty = (s) =>
@@ -90,10 +94,10 @@ export function annotation(cmd, props = {}, message = '') {
   const bad = pairs.find(([k]) => !PROPERTY_KEY.test(k));
   if (bad) throw new TypeError(`bad property name ${bad[0]}`);
   const list = pairs
-    .map(([k, v]) => `${k}=${escapeProperty(plain(v))}`)
+    .map(([k, v]) => `${k}=${escapeProperty(flat(v))}`)
     .join(',');
   const lines = Array.isArray(message) ? message : [message];
-  const data = escapeData(lines.map((l) => plain(l)).join('\n'));
+  const data = escapeData(lines.map(flat).join('\n'));
   return `::${cmd}${list ? ` ${list}` : ''}::${data}`;
 }
 

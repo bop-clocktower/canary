@@ -21,6 +21,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 
 import { validateProfile } from './profiles.mjs';
@@ -97,7 +100,7 @@ function loadProfile(profilePath, seedOverride) {
 /** `--profile` with no `--results`: show what would be injected, and stop. */
 function describeProfile(profile) {
   console.log(
-    `${PREFIX} profile "${plain(profile.name)}", seed ${profile.seed}`,
+    logNote(`${PREFIX} profile "${plain(profile.name)}", seed ${profile.seed}`),
   );
   for (const fault of profile.faults) {
     const detail =
@@ -106,12 +109,16 @@ function describeProfile(profile) {
           `${fault.envelope.bandwidth_kbps}kbps, loss ${fault.envelope.loss_rate})`
         : `${fault.delay_ms ?? fault.status ?? fault.reason}`;
     console.log(
-      `  ${plain(fault.id)}: ${fault.kind} ${plain(detail)} on ` +
-        `${plain(fault.match)} at rate ${fault.rate}`,
+      logNote(
+        `  ${plain(fault.id)}: ${fault.kind} ${plain(detail)} on ` +
+          `${plain(fault.match)} at rate ${fault.rate}`,
+      ),
     );
   }
   console.log(
-    `${PREFIX} no --results given, so nothing was assessed (profile resolved only).`,
+    logNote(
+      `${PREFIX} no --results given, so nothing was assessed (profile resolved only).`,
+    ),
   );
   return 0;
 }
@@ -134,7 +141,9 @@ function strictExitFor(assessment) {
 
 function emit(artifact, args) {
   const markdown = renderMarkdown(artifact);
-  console.log(args.json ? JSON.stringify(artifact, null, 2) : markdown);
+  console.log(
+    args.json ? logJson(JSON.stringify(artifact, null, 2)) : logText(markdown),
+  );
   if (!args.json) {
     for (const annotation of annotations(artifact)) console.log(annotation);
   } else if (artifact.abstained) {
@@ -187,14 +196,14 @@ export function main(argv = []) {
   if (loaded.errors) {
     // A message can quote a profile value (an id, a kind); flatten it.
     for (const message of loaded.errors)
-      console.error(`${PREFIX} ${plain(message, 4000)}`);
+      console.error(logNote(`${PREFIX} ${plain(message, 4000)}`));
     return 1;
   }
   if (!args.results) return describeProfile(loaded.profile);
 
   const assessed = assess(args, loaded.profile);
   if (assessed.error) {
-    console.error(`${PREFIX} ${assessed.error}`);
+    console.error(logNote(`${PREFIX} ${assessed.error}`));
     return 1;
   }
 
@@ -202,7 +211,7 @@ export function main(argv = []) {
   if (args.out) {
     const failure = writeReport(args.out, markdown);
     if (failure) {
-      console.error(`${PREFIX} ${failure}`);
+      console.error(logNote(`${PREFIX} ${failure}`));
       return 1;
     }
   }

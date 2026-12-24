@@ -21,6 +21,7 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logNote,
 } from '../../../lib/parse-args.mjs';
 
 import { RunArtifact } from './run_types.mjs';
@@ -101,7 +102,9 @@ export function main(argv = []) {
 
   const spansDir = args.spans;
   if (existsButNotDir(spansDir)) {
-    console.error(`canary-instrument: --spans is not a directory: ${spansDir}`);
+    console.error(
+      logNote(`canary-instrument: --spans is not a directory: ${spansDir}`),
+    );
     return 1;
   }
 
@@ -130,16 +133,20 @@ function writeArtifact(outputDir, artifact, { requests, withUrl }) {
   fs.writeFileSync(outPath, dumpsIndent2Ascii(artifact), 'utf8');
 
   console.log(
-    `canary-instrument: wrote ${outPath} ` +
-      `(${trace.spans_total} spans, ${trace.by_test.length} test buckets, ` +
-      `${withUrl.length}/${requests.length} request(s) with a URL)`,
+    logNote(
+      `canary-instrument: wrote ${outPath} ` +
+        `(${trace.spans_total} spans, ${trace.by_test.length} test buckets, ` +
+        `${withUrl.length}/${requests.length} request(s) with a URL)`,
+    ),
   );
   // Partial loss is advisory: a mixed run is still usable, but silence would let
   // a growing blind spot pass for a shrinking one.
   if (withUrl.length < requests.length) {
     console.warn(
-      `canary-instrument: ${requests.length - withUrl.length} request(s) had no ` +
-        'resolvable URL and will not match any endpoint.',
+      logNote(
+        `canary-instrument: ${requests.length - withUrl.length} request(s) had no ` +
+          'resolvable URL and will not match any endpoint.',
+      ),
     );
   }
 }
@@ -165,9 +172,11 @@ function urlCoverage(trace) {
  */
 function reportAllUrlsLost(requestCount, spansTotal) {
   console.error(
-    `canary-instrument: correlated ${requestCount} request(s) across ` +
-      `${spansTotal} span(s) and NONE carried a URL. Refusing to write ` +
-      `an artifact that would read as "no endpoints exercised".`,
+    logNote(
+      `canary-instrument: correlated ${requestCount} request(s) across ` +
+        `${spansTotal} span(s) and NONE carried a URL. Refusing to write ` +
+        `an artifact that would read as "no endpoints exercised".`,
+    ),
   );
   console.error(
     'This is what an OTel semantic-convention mismatch looks like: the spans ' +

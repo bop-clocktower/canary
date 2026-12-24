@@ -1,18 +1,15 @@
 #!/usr/bin/env node
 // canary-savant -- order-dependence and isolation detector (Tier-1 static scan).
 //
-// Phase 1 ships the always-on static "suspect" tier: an AST-lite scan that
-// flags the shared-state smells that predict order-dependent tests -- module-
-// level mutables written by tests, setup without teardown, mutated process
-// singletons, order-coupled names -- with no test execution.
+// The always-on static tier flags, with no test execution, the shared-state
+// smells that predict order-dependent tests: module-level mutables, setup
+// without teardown, mutated process singletons, order-coupled names.
 //
 //   <paths>    files or directories to scan (default: the current directory).
 //   --json     emit machine-readable findings instead of human text.
 //   --strict   exit 1 when there are findings (default is advisory: exit 0).
 //
-// Tier-0 in the real sense -- no LLM, no network, no secrets, no dependency on
-// any other skill.
-//
+// Tier-0: no LLM, no network, no secrets, no dependency on any other skill.
 // Invoked via `canary skills run canary-savant -- [paths] [--json] [--strict]`.
 
 import fs from 'node:fs';
@@ -23,6 +20,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import * as baseline from '../../../lib/scan-baseline-run.mjs';
@@ -220,7 +220,7 @@ function runConfirm(paths, opts) {
 function emit(opts, result, dyn, bl) {
   if (!opts.json) {
     const text = renderText(result) + (dyn ? renderConfirm(dyn) : '');
-    console.log(baseline.withBaselineText(text, bl));
+    console.log(logText(baseline.withBaselineText(text, bl)));
     return;
   }
   const payload = {
@@ -239,7 +239,7 @@ function emit(opts, result, dyn, bl) {
     };
   }
   if (bl) payload.baseline = baseline.baselineJson(bl);
-  console.log(JSON.stringify(payload, null, 2));
+  console.log(logJson(JSON.stringify(payload, null, 2)));
 }
 
 // Baseline owns the static exit (#1322); --confirm victims stay --strict's.
@@ -272,7 +272,7 @@ export function main(argv = []) {
 
   for (const entry of paths) {
     if (!fs.existsSync(entry)) {
-      console.error(`${PREFIX} path not found: ${entry}`);
+      console.error(logNote(`${PREFIX} path not found: ${entry}`));
       // A missing path is a usage error, not a finding (#955).
       return EXIT_USAGE;
     }
@@ -281,7 +281,7 @@ export function main(argv = []) {
   const result = scanPaths(paths);
   const bl = baseline.skillBaseline(CLI_SPEC.prog, opts, result);
   if (bl?.error) {
-    console.error(`${PREFIX} ${baseline.oneLine(bl.error)}`);
+    console.error(logNote(`${PREFIX} ${baseline.oneLine(bl.error)}`));
     return EXIT_USAGE;
   }
   const dyn = opts.confirm ? runConfirm(paths, opts) : undefined;

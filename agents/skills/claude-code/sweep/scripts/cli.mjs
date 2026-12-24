@@ -26,6 +26,8 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { ingest } from './ingest.mjs';
 import { DEFAULT_ATTRS } from './component.mjs';
@@ -94,7 +96,8 @@ function emit(report, args) {
 
   if (args.markdownOut) failures.push(writeOut(args.markdownOut, markdown));
   if (args.jsonOut) failures.push(writeOut(args.jsonOut, renderJson(report)));
-  if (!args.markdownOut && !args.jsonOut) process.stdout.write(markdown);
+  if (!args.markdownOut && !args.jsonOut)
+    process.stdout.write(logText(markdown));
 
   return failures.find(Boolean) ?? null;
 }
@@ -124,7 +127,7 @@ export function main(argv = []) {
       routesPath: args.routes,
     });
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(logNote(`${PREFIX} ${exc.message}`));
     return 1;
   }
 
@@ -132,12 +135,12 @@ export function main(argv = []) {
   // Markdown was redirected to a file would otherwise print nothing at all,
   // and silence is the one thing an abstention must never look like.
   if (report.summary.abstained) {
-    console.error(`${PREFIX} ${abstentionLine(report)}`);
+    console.error(logNote(`${PREFIX} ${abstentionLine(report)}`));
   }
 
   const failure = emit(report, args);
   if (failure) {
-    console.error(`${PREFIX} ${failure}`);
+    console.error(logNote(`${PREFIX} ${failure}`));
     return 1;
   }
 

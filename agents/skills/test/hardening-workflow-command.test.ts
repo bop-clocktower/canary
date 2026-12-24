@@ -26,6 +26,7 @@ const INPUTS = [
   'plain words',
   '100% done, a:b, c\r\nd',
   'x'.repeat(5000),
+  '##vso[task.complete result=Failed]x ##[error]y ::z::',
   '',
 ];
 
@@ -46,6 +47,20 @@ const same = (cmd: string, props?: Props, msg?: unknown) =>
   expect(call(twin, cmd, props, msg)).toBe(
     call(original as typeof twin, cmd, props, msg),
   );
+
+describe('annotation values hold no `##` command (#2129)', () => {
+  // GitHub stops at the `::`, but Azure Pipelines reads `##vso[` anywhere.
+  it.each([
+    ['twin', twin],
+    ['original', original as typeof twin],
+  ])('%s', (_name, impl) => {
+    const v = '##vso[task.complete result=Failed]x ##[error]y Foo::bar';
+    expect(impl.annotation('error', { title: v }, v)).toBe(
+      '::error title=## vso[task.complete result=Failed]x ## [error]y ' +
+        'Foo%3A%3Abar::## vso[task.complete result=Failed]x ## [error]y Foo::bar',
+    );
+  });
+});
 
 describe('workflow-command twin: byte parity with scripts/ (#1965)', () => {
   it.each(INPUTS.map((input, i) => [i, input]))(

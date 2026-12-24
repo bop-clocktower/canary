@@ -7,9 +7,8 @@
 // inherited whichever version its author happened to copy.
 //
 // This module is the one implementation of the four invariants that loop has to
-// honour. It stays dependency-free ESM under `agents/skills/lib/`, which keeps
-// the self-contained property intact -- a skill importing a sibling file in the
-// same shipped tree is still a skill that needs nothing installed.
+// honour. It stays under `agents/skills/lib/` and imports only its siblings,
+// so a skill that uses it still needs nothing installed.
 //
 //   1. null-prototype flag lookup   -- an inherited key must never resolve
 //   2. empty-value rejection        -- `--flag=` and `--flag ''` alike
@@ -17,13 +16,12 @@
 //   4. `--flag=value`               -- accepted everywhere, not per-skill
 //
 // `test/skill-cli-conformance.test.ts` discovers every SKILL.md declaring
-// `cli:` and asserts the module exports the `CLI_SPEC` it passed here, so a
-// sixth hand-rolled copy fails CI instead of quietly starting the cycle again.
+// `cli:` and asserts its module exports the `CLI_SPEC` it passed here.
 //
-// The parse is split into one small helper per decision (#906): the single
-// 155-line closure it replaced measured cyclomatic complexity 42, and every
-// branch of it is pinned end to end in `test/parse-args.test.ts`.
+// One small helper per decision (#906); every branch is pinned end to end in
+// `test/parse-args.test.ts`.
 
+import { logJson, logNote, logText } from './ci-log.mjs';
 import { visible } from './hardening/visible.mjs';
 
 /** @import { Config, Failed, Opts, Outcome, Parsed, ParserSpec, State, ValueFlag } from './parse-args.types.d.mts' */
@@ -37,6 +35,9 @@ import { visible } from './hardening/visible.mjs';
  */
 const shown = (raw) => visible(raw, { quote: false });
 
+// Re-exported so a CLI takes them with its parser: one module edge, not two.
+export { logJson, logNote, logText };
+
 /** Exit code argparse reserves for usage errors; the whole family follows it. */
 export const EXIT_USAGE = 2;
 
@@ -47,12 +48,11 @@ const INT_RE = /^[+-]?\d+$/;
  * argparse prints `prog: error: message` for usage errors. The family's
  * comments have claimed argparse parity throughout while shipping two formats
  * under that banner; this is the one that makes the claim true. Runtime
- * failures (exit 1) keep the plainer `prog: message` -- argparse never owned
- * those, so there is nothing to be faithful to.
+ * failures (exit 1) keep `prog: message`. `logNote`: it can echo argv (#2129).
  * @param {string} prog @param {string} message
  */
 export function formatUsageError(prog, message) {
-  return `${prog}: error: ${message}`;
+  return `${prog}: error: ${logNote(message)}`;
 }
 
 /** Inherited keys must not resolve, so every lookup map is null-prototype.

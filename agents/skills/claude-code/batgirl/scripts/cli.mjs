@@ -19,6 +19,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { plain } from '../../../lib/hardening/text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
@@ -80,7 +83,7 @@ export const CLI_SPEC = {
 const parseArgs = createParser(CLI_SPEC);
 
 function fail(message) {
-  console.error(`${PREFIX} ${plain(message, 400)}`);
+  console.error(logNote(`${PREFIX} ${plain(message, 400)}`));
   return 1;
 }
 
@@ -97,7 +100,7 @@ export function main(argv = []) {
   const { inputs, error: readError } = gather(args);
   if (readError) return fail(readError);
   const { abstained, text } = produce(inputs, args);
-  console.log(text);
+  console.log(args.json ? logJson(text) : logText(text));
   const failure = args.out ? writeArtifact(args.out, text) : null;
   if (failure) return fail(failure);
   return abstained ? EXIT_ABSTAINED : 0;

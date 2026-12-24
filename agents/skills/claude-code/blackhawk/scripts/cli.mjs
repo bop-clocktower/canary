@@ -23,6 +23,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import * as baseline from '../../../lib/scan-baseline-run.mjs';
@@ -150,7 +153,7 @@ const parseArgs = createParser(CLI_SPEC);
 
 function emit(opts, result, bl) {
   if (!opts.json) {
-    console.log(baseline.withBaselineText(renderText(result), bl));
+    console.log(logText(baseline.withBaselineText(renderText(result), bl)));
     return;
   }
   const payload = {
@@ -159,7 +162,7 @@ function emit(opts, result, bl) {
     summary: summary(result),
     ...(bl && { baseline: baseline.baselineJson(bl) }),
   };
-  console.log(JSON.stringify(payload, null, 2));
+  console.log(logJson(JSON.stringify(payload, null, 2)));
 }
 
 function exitCodeFor(opts, result, bl) {
@@ -190,7 +193,7 @@ export function main(argv = []) {
 
   for (const entry of paths) {
     if (!fs.existsSync(entry)) {
-      console.error(`${PREFIX} path not found: ${entry}`);
+      console.error(logNote(`${PREFIX} path not found: ${entry}`));
       // A missing path is a usage error, not a finding (#955).
       return EXIT_USAGE;
     }
@@ -199,7 +202,7 @@ export function main(argv = []) {
   const result = scanPaths(paths);
   const bl = baseline.skillBaseline(CLI_SPEC.prog, opts, result);
   if (bl?.error) {
-    console.error(`${PREFIX} ${baseline.oneLine(bl.error)}`);
+    console.error(logNote(`${PREFIX} ${baseline.oneLine(bl.error)}`));
     return EXIT_USAGE;
   }
   emit(opts, result, bl);

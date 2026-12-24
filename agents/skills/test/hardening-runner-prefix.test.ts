@@ -17,14 +17,19 @@ import {
   logLine as outputLogLine,
   plainSpaced,
 } from '../lib/hardening/output.mjs';
-import { logLine, plain, splitCommands } from '../lib/hardening/text.mjs';
+import {
+  logLine,
+  plain,
+  splitCommands,
+  splitLineCommands,
+} from '../lib/hardening/text.mjs';
 import { visible } from '../lib/hardening/visible.mjs';
 
 type Row = {
   id: string;
   kind: 'hostile' | 'control';
   input: string;
-  expect: { logLine: string };
+  expect: { logLine: string; lineCommands: string };
 };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -35,9 +40,9 @@ const corpus = JSON.parse(
   ),
 ) as { rows: Row[] };
 
-/** Lines the runner would read as a workflow command. */
+/** Lines GitHub Actions or Azure Pipelines would read as a command. */
 const commandLines = (out: string) =>
-  out.split(/\r\n|\r|\n/).filter((l) => /^(?:::|##\[)/.test(l.trimStart()));
+  out.split(/\r\n|\r|\n/).filter((l) => /^\s*::|##\[|##vso/.test(l));
 
 describe('logLine corpus (#2053)', () => {
   it('has hostile and control rows, so neither half abstains', () => {
@@ -48,6 +53,7 @@ describe('logLine corpus (#2053)', () => {
 
   it.each(corpus.rows)('$id: exact bytes', (row) => {
     expect(logLine(row.input)).toBe(row.expect.logLine);
+    expect(splitLineCommands(plain(row.input))).toBe(row.expect.lineCommands);
   });
 
   it.each(corpus.rows.filter((r) => r.kind === 'hostile'))(
@@ -56,6 +62,9 @@ describe('logLine corpus (#2053)', () => {
       const out = logLine(row.input);
       expect(commandLines(out)).toEqual([]);
       expect(commandLines(`  ${out}`)).toEqual([]);
+      const lines = splitLineCommands(plain(row.input));
+      expect(commandLines(lines)).toEqual([]);
+      expect(commandLines(`  ${lines}`)).toEqual([]);
     },
   );
 
@@ -84,6 +93,20 @@ describe('splitCommands', () => {
   it('is idempotent', () => {
     const once = splitCommands(':::error::x ##[y]');
     expect(splitCommands(once)).toBe(once);
+  });
+});
+
+describe('splitLineCommands (#2079)', () => {
+  it.each(['\n', '\r', '\r\n'])('splits after a %j, indented or not', (br) => {
+    const out = splitLineCommands(`a::b${br} \t\u0085::error::x${br}:::y`);
+    expect(out).toBe(`a::b${br} \t\u0085: :error::x${br}: : :y`);
+    expect(splitLineCommands(out)).toBe(out);
+  });
+
+  it('is linear on long runs of line breaks and spaces', () => {
+    const start = Date.now();
+    for (const c of ['\n', '\u2028', ' ']) splitLineCommands(c.repeat(200_000));
+    expect(Date.now() - start).toBeLessThan(2000);
   });
 });
 

@@ -76,15 +76,32 @@ export function plain(value: unknown, max = MAX_TEXT): string {
   return clamp(text, max);
 }
 
+// GitHub's legacy `##[name]` and Azure Pipelines' `##vso[area.event]`, both
+// read anywhere on a line; Azure warns on a bare `##vso` too (#2129).
+const HASH_COMMAND = /##(?=\[|vso)/g;
+
 /**
- * Split every GitHub Actions runner command prefix in already-inert text
- * (#2053): each adjacent `::` pair (so an odd `:::` run leaves none) and each
- * legacy `##[`. Every pair, since a wrap or chop can move any word to a line
- * start. Run it after `plain` or `visible`, so a deleted character cannot
- * rejoin a pair. Twin of text.mjs's; runner-prefix-corpus.json pins both.
+ * Split every CI runner command prefix in already-inert text (#2053): each
+ * adjacent `::` pair (so an odd `:::` run leaves none) and each `##` command.
+ * Every pair, since a wrap or chop can move any word to a line start. Run it
+ * after `plain` or `visible`, so a deleted character cannot rejoin a pair.
+ * Twin of text.mjs's; runner-prefix-corpus.json pins both.
  */
 export function splitCommands(text: string): string {
-  return text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
+  return text.replace(/:(?=:)/g, ': ').replace(HASH_COMMAND, '## ');
+}
+
+/**
+ * `splitCommands` for text whose lines are final (#2079): a `::` run is split
+ * only where it opens a line, the one place GitHub reads it, so
+ * `a.py::test_x` stays as typed. Twin of text.mjs's, pinned by the corpus.
+ */
+export function splitLineCommands(text: string): string {
+  return text
+    .replace(/^(?:(?![\r\n\u2028\u2029])[\s\u0085])*::+/gm, (lead) =>
+      lead.replace(/:(?=:)/g, ': '),
+    )
+    .replace(HASH_COMMAND, '## ');
 }
 
 /**

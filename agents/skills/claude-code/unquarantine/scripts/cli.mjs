@@ -1,30 +1,28 @@
 #!/usr/bin/env node
 // canary-unquarantine -- the release half of quarantine.
 //
-// canary-katana writes the quarantine ledger; this reads it back and asks, for
-// every row, whether the thing it waits on has been resolved. It never
-// releases on ticket state alone:
+// Reads canary-katana's quarantine ledger and asks, for every row, whether what
+// it waits on has been resolved. It never releases on ticket state alone:
 //
 //   audit    classify every row (read-only)
-//   trial    after one explicit confirm (--yes), open ONE draft PR in the
-//            suite that lifts every candidate's marker, so the suite's own CI
-//            runs them live
+//   trial    after one explicit confirm (--yes), open ONE draft PR that lifts
+//            every candidate's marker, so the suite's own CI runs them live
 //   verdict  read that PR's CI result per test; with --apply, rewrite the PR:
 //            passes are released (ledger row dropped), failures re-quarantined
 //            and a ticket their row names told (a hand-off is listed for a
 //            person), flakes handed to canary-flake-hunter
 //
-// Advisory by default (exit 0). `--strict` exits 1 when something needs action
-// and 3 when the command abstained (zero rows read, an unreadable tracker, a
-// trial run with no per-test result) -- a real finding outranks an abstention,
-// as in the rest of the family.
-//
+// Advisory by default (exit 0). `--strict` exits 1 when something needs action,
+// else 3 when it abstained (no rows, an unreadable tracker, no trial result).
 // Invoked via `canary skills run canary-unquarantine -- [command] [options]`.
 
 import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import * as ledger from '../../katana/scripts/ledger.mjs';
@@ -97,7 +95,9 @@ function runAudit(args, run, env, { offline = false } = {}) {
 }
 
 const print = (args, doc, text) =>
-  console.log(args.json ? JSON.stringify(doc, null, 2) : text());
+  console.log(
+    args.json ? logJson(JSON.stringify(doc, null, 2)) : logText(text()),
+  );
 
 function auditCommand(args, run, env) {
   const { result, ledgerPath, githubRepo } = runAudit(args, run, env);
@@ -287,7 +287,7 @@ export function main(argv = [], deps = {}) {
     );
   } catch (exc) {
     // A refusal can quote the PR-body manifest: flatten its controls (#1549).
-    console.error(`canary-unquarantine: ${plainLine(exc.message)}`);
+    console.error(logNote(`canary-unquarantine: ${plainLine(exc.message)}`));
     return 1;
   }
 }

@@ -291,7 +291,7 @@ describe('canary-harley hardening: error lines stay inert', () => {
   it('prints stderr through one helper only', () => {
     const source = fs.readFileSync(CLI, 'utf8');
     expect(source.match(/console\.error\(/g)).toHaveLength(1);
-    expect(source).toMatch(/console\.error\(`\$\{PROG\}: \$\{safe\(/);
+    expect(source).toMatch(/console\.error\(logNote\(`\$\{PROG\}: \$\{safe\(/);
   });
 });
 

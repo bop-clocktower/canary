@@ -15,7 +15,13 @@ import { readFileSync, readSync } from 'node:fs';
 import process from 'node:process';
 
 import { isMain } from '../is-main.mjs';
-import { createParser, EXIT_USAGE, formatUsageError } from '../parse-args.mjs';
+import {
+  createParser,
+  EXIT_USAGE,
+  formatUsageError,
+  logJson,
+  logNote,
+} from '../parse-args.mjs';
 import {
   LAYERS,
   problemLine,
@@ -87,20 +93,23 @@ function readInput(file, readStdin) {
  */
 function printVerdict(res, json) {
   if (json) {
-    globalThis.console.log(JSON.stringify(res));
+    globalThis.console.log(logJson(JSON.stringify(res)));
   } else if (res.valid) {
     const noun = res.checked === 1 ? 'record' : 'records';
     for (const w of res.warnings)
-      globalThis.console.error(`warning: ${problemLine(w)}`);
+      globalThis.console.error(logNote(`warning: ${problemLine(w)}`));
     const warned = res.warnings.length
       ? `, ${res.warnings.length} warning(s)`
       : '';
     globalThis.console.log(
-      `valid ${res.contract}: ${res.checked} ${noun} checked, 0 errors${warned}`,
+      logNote(
+        `valid ${res.contract}: ${res.checked} ${noun} checked, 0 errors${warned}`,
+      ),
     );
   } else {
-    for (const e of res.errors) globalThis.console.error(problemLine(e));
-    globalThis.console.error(`refused: ${res.errors.length} error(s)`);
+    for (const e of res.errors)
+      globalThis.console.error(logNote(problemLine(e)));
+    globalThis.console.error(logNote(`refused: ${res.errors.length} error(s)`));
   }
 }
 
