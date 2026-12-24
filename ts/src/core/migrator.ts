@@ -60,6 +60,11 @@ import {
 } from 'node:path';
 
 import { readJsonWithWarning } from './config-validation.js';
+import {
+  readManifestDoc,
+  type Manifest,
+  type ManifestDoc,
+} from './deploy-manifest.js';
 import { uncertainDetectionMessage } from './detection.js';
 import {
   CONFIG_PROBES,
@@ -126,32 +131,6 @@ const EMDASH = '\u{2014}'; // em dash
 // Lives beside the deployed skills; never a deployable skill itself (leading dot
 // -> skipped by the skill scanner).
 export const DEPLOY_MANIFEST_NAME = '.deploy-manifest.json';
-
-type ManifestEntry = { name: string; hash: string };
-type Manifest = Record<string, ManifestEntry>;
-
-/**
- * Provenance for one installed workflow (#459), keyed by the file name under
- * `.github/workflows/`.
- *
- * `version` is the load-bearing field. Workflow install NEVER overwrites a
- * differing file, so without a recorded version a corrected template could
- * never be pushed to a repo that already adopted a broken one: the report
- * could only say "these differ". With it, the report can distinguish "you have
- * v1, the overlay ships v2, and you have not touched it" (safe to take with
- * `--force`) from "you edited this yourself". #369 is the concrete case -- a
- * shipped guardian template whose gate silently no-ops.
- */
-type WorkflowManifestEntry = {
-  skill: string;
-  template: string;
-  version: string;
-  hash: string;
-};
-type WorkflowManifest = Record<string, WorkflowManifestEntry>;
-
-/** The whole manifest document: skill provenance plus workflow provenance. */
-type ManifestDoc = { skills: Manifest; workflows: WorkflowManifest };
 
 /**
  * A stable sha256 of every file under *skillDir* (component-sorted rel-path +
@@ -221,41 +200,6 @@ function collectRelFiles(dir: string): string[] {
   };
   walk(dir, '');
   return out;
-}
-
-/** An object-valued manifest section, or `{}` when absent/malformed. */
-function manifestSection<T>(data: unknown, key: string): T {
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    return {} as T;
-  }
-  const section = (data as Record<string, unknown>)[key];
-  if (
-    section === null ||
-    typeof section !== 'object' ||
-    Array.isArray(section)
-  ) {
-    return {} as T;
-  }
-  return section as T;
-}
-
-/**
- * Read the whole manifest document (skills + workflows). Both sections default
- * to `{}` when the file is absent, unreadable, or malformed -- provenance is
- * best-effort and never blocks a deploy.
- */
-function readManifestDoc(targetSkillsDir: string): ManifestDoc {
-  const manifestPath = join(targetSkillsDir, DEPLOY_MANIFEST_NAME);
-  let data: unknown;
-  try {
-    data = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-  } catch {
-    return { skills: {}, workflows: {} };
-  }
-  return {
-    skills: manifestSection<Manifest>(data, 'skills'),
-    workflows: manifestSection<WorkflowManifest>(data, 'workflows'),
-  };
 }
 
 /** Where deployed skills live, relative to the target root. */
@@ -2217,7 +2161,7 @@ export class HarnessMigrator {
     ).coreOverrideRefuser();
 
     const targetSkillsDir = join(targetRoot, '.canary', 'skills');
-    const doc = readManifestDoc(targetSkillsDir);
+    const doc = readManifestDoc(join(targetSkillsDir, DEPLOY_MANIFEST_NAME));
     const manifest = doc.skills;
     let manifestDirty = false;
 
@@ -2352,7 +2296,7 @@ export class HarnessMigrator {
     const results: WorkflowInstallResult[] = [];
     const skills = this.collectOverlaySkills(shapes, overlayPath);
     const targetSkillsDir = join(targetRoot, '.canary', 'skills');
-    const doc = readManifestDoc(targetSkillsDir);
+    const doc = readManifestDoc(join(targetSkillsDir, DEPLOY_MANIFEST_NAME));
     const workflowsDir = join(targetRoot, '.github', 'workflows');
     let manifestDirty = false;
     // #1008: refuse a colliding overlay before anything is written, so a dry
@@ -2587,7 +2531,9 @@ export class HarnessMigrator {
     const shapes = unionShapes(shape, ctx.workspace);
     const skills = this.collectOverlaySkills(shapes, overlayPath);
     const targetSkillsDir = join(projectRoot, '.canary', 'skills');
-    const manifest = readManifestDoc(targetSkillsDir).skills;
+    const manifest = readManifestDoc(
+      join(targetSkillsDir, DEPLOY_MANIFEST_NAME),
+    ).skills;
 
     const refuse = new SkillRegistry(
       this.home,

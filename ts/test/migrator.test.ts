@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MARKDOWN_VIEW } from '../src/core/md-code.js';
 
+import { DeployManifestError } from '../src/core/deploy-manifest.js';
 import { FrameworkRegistry } from '../src/core/framework-registry.js';
 import { EXIT_ABSTAINED } from '../src/core/gate-result.js';
 import {
@@ -2377,17 +2378,19 @@ describe('deploy edge coverage', () => {
       expect(mig().deploySkills(['api'], overlay, target, false)).toEqual([]);
     }));
 
-  it('malformed deploy manifest is treated as empty provenance', () =>
+  it('a malformed deploy manifest is refused before anything is copied (#2084)', () =>
     run(({ target, overlay }) => {
       makeOverlaySkill(overlay, 'demo', ['api']);
       const skillsDir = join(target, '.canary', 'skills');
       mkdirSync(skillsDir, { recursive: true });
       write(join(skillsDir, '.deploy-manifest.json'), 'not json at all');
-      const results = mig().deploySkills(['api'], overlay, target, false);
-      expect(results[0]!.status).toBe('copied');
+      expect(() => mig().deploySkills(['api'], overlay, target, false)).toThrow(
+        DeployManifestError,
+      );
+      expect(existsSync(join(skillsDir, 'demo'))).toBe(false);
     }));
 
-  it('manifest with non-object skills degrades to empty', () =>
+  it('a manifest whose skills are not an object is refused (#2084)', () =>
     run(({ target, overlay }) => {
       makeOverlaySkill(overlay, 'demo', ['api']);
       const skillsDir = join(target, '.canary', 'skills');
@@ -2396,8 +2399,10 @@ describe('deploy edge coverage', () => {
         join(skillsDir, '.deploy-manifest.json'),
         JSON.stringify({ schemaVersion: 1, skills: [] }),
       );
-      const results = mig().deploySkills(['api'], overlay, target, false);
-      expect(results[0]!.status).toBe('copied');
+      expect(() => mig().deploySkills(['api'], overlay, target, false)).toThrow(
+        DeployManifestError,
+      );
+      expect(existsSync(join(skillsDir, 'demo'))).toBe(false);
     }));
 });
 

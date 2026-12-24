@@ -310,7 +310,8 @@ remote deletion is a human act. Worktree pruning waits for #889.
   no-write **freshness gate** (exit 0 in sync / 1 drift / 2 a deployed skill has
   local edits; `--json` for CI). Deployment is one-way: a per-skill content hash
   in `.canary/skills/.deploy-manifest.json` lets `--apply` refresh only
-  unmodified deployed copies, never clobbering local edits.
+  unmodified deployed copies, never clobbering local edits. A manifest that
+  exists but cannot be used is refused with exit 2 and nothing written.
 - **Skill Registry:**
   [ts/src/core/skill-registry.ts](ts/src/core/skill-registry.ts) — Discovers
   bundled default skills and local project overlay skills (from
