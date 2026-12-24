@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../claude-code/katana/scripts/cli.mjs';
 import { findDeletions } from '../claude-code/katana/scripts/diffscan.mjs';
 import { expandMovedOut } from '../claude-code/katana/scripts/movedout.mjs';
+import { numberPatches } from '../claude-code/katana/scripts/patchorder.mjs';
 
 const OLD = 'src/flow.test.ts';
 const NEW = 'src/flow.ts';
@@ -489,4 +490,60 @@ it('a deleted file whose name ends in a space keeps it', () => {
   const t = series([{ [inner]: file(OPENS) }, {}]);
   expect(t.joined).toContain(`${inner}\t\n`);
   expect(findDeletions(t.joined)).toMatchObject([{ file: inner }]);
+});
+
+describe('the order of joined diffs, from their paths', () => {
+  type Section = Record<string, unknown>;
+  const edit = (file: string, more: Section = {}) => ({
+    ...{ was: file, file, patch: 0, ...more },
+  });
+  const move = (was: string, file: string, more: Section = {}) =>
+    edit(file, { was, ...more });
+  const order = (...sections: Section[]) =>
+    numberPatches(sections as never).map((s: Section) => Number(s.patch) + 0);
+
+  it.each([
+    ['an edit of the new path', [edit('b'), move('a', 'b')], [0, -1]],
+    ['an edit of the old path', [move('a', 'b'), edit('a')], [0, -1]],
+    ['the same, oldest first', [move('a', 'b'), edit('b')], [0, 1]],
+    ['and for the old path', [edit('a'), move('a', 'b')], [0, 1]],
+  ])('%s says which way they run', (_l, sections, want) => {
+    expect(order(...sections)).toEqual(want);
+  });
+
+  it.each([
+    ['makes a new file there', edit('a', { created: true })],
+    ['moves another file there', move('c', 'a')],
+    ['rewrites it, by its blob', edit('a', { oids: ['1', '9'] })],
+  ])('one diff that moves a file away and %s stays one', (_l, next) => {
+    expect(order(move('a', 'b', { oids: ['1', '2'] }), next)).toEqual([0, 0]);
+    if (!('oids' in next)) expect(order(move('a', 'b'), next)).toEqual([0, 0]);
+  });
+
+  it.each([
+    ['a new file at the old path', edit('a', { created: true })],
+    ['another file moved there', move('c', 'a')],
+  ])('%s in a later diff does not turn the order round', (_l, next) => {
+    // `x` is edited in both, so there are two diffs.
+    const sections = [edit('x'), move('a', 'b'), edit('x'), next];
+    expect(order(...sections)).toEqual([0, 0, 1, 1]);
+  });
+
+  it('a mail series keeps its order whatever the paths say', () => {
+    const [first, second] = [{ source: 'From' }, { source: 'From', patch: 1 }];
+    const sections = [move('a', 'b', first), edit('a', second)];
+    expect(order(...sections)).toEqual([0, 1]);
+  });
+
+  it('a rename in one commit does not split the next', () => {
+    const at = (patch: number, date: number) => ({
+      ...{ source: 'commit', patch, date },
+    });
+    const sections = [
+      move('a', 'b', at(0, 1)),
+      edit('x', at(1, 2)),
+      edit('a', at(1, 2)),
+    ];
+    expect(order(...sections)).toEqual([0, 1, 1]);
+  });
 });

@@ -109,7 +109,7 @@ function splitJoined(sections) {
     if (joined) joins += 1;
     last = s.patch;
     seen.set(s.file, s);
-    if (s.was !== s.file) left.set(s.was, s);
+    left.set(s.was, s);
     s.patch += joins;
   }
 }
