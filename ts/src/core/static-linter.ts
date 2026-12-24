@@ -13,6 +13,7 @@ import { isJsxPath } from './jsx-text.js';
 import { localDecls } from './local-decls.js';
 import {
   blankMultilineInteriors,
+  blankNonCode,
   blankStringContent,
 } from './string-literals.js';
 
@@ -503,7 +504,7 @@ const PY_BINDING = /^[ \t]*(\w+)\s*=\s*([^=;\n][^;\n]*)/g;
 
 const LEADING_FRACTION = /^\s*-?\d+\.\d+(?![\d.])/;
 const LEADING_INTEGER = /^\s*-?\d+(?![\d.])/;
-/** A division between two operands, e.g. `total / count`. */
+/** `total / count`, in non-code-blanked text: a regex ends in one too (#2096). */
 const DIVISION = /[\w)\]]\s*\/\s*[\w(]/;
 
 /**
@@ -550,6 +551,7 @@ function actualOf(line: string, python: boolean): string | null {
 
 function scanSoundness(
   lines: string[],
+  code: string[],
   file: string,
   python: boolean,
 ): LintFinding[] {
@@ -566,10 +568,7 @@ function scanSoundness(
   lines.forEach((raw, idx) => {
     if (isComment(raw)) return;
     // Data must never read as code: a fixture string carrying `Date.now()` is
-    // the linter's own test suite, not a defect in it. Comments are stripped for
-    // the same reason and it is not cosmetic -- `isComment` only skips a WHOLE
-    // comment line, so a trailing `// seeded from process.pid earlier` was read
-    // as an expectation and blocked the promotion of a correct test.
+    // the linter's own test suite, not a defect in it. Trailing comments go too.
     const line = stripComments(blankStrings(raw));
     const lineNo = idx + 1;
 
@@ -651,7 +650,7 @@ function scanSoundness(
     // operation truncates. This is the realworld S4 integer/fractional
     // precondition, one layer down: the test exercises the input shape the
     // author had in mind and leaves the other one unspecified.
-    const actual = actualOf(line, python);
+    const actual = actualOf(code[idx]!, python);
     if (actual && DIVISION.test(actual) && LEADING_INTEGER.test(expected)) {
       out.push(
         mk(
@@ -892,6 +891,7 @@ export class StaticLinter {
     const options = { python: fw === 'pytest', path };
     const lines = blankMultilineInteriors(code, options).split('\n');
     const scanned = blankStringContent(code, options);
+    const only = blankNonCode(code, options).split('\n');
     const findings: LintFinding[] = [
       ...scanFlakiness(lines, path),
       ...scanSelectors(
@@ -902,7 +902,7 @@ export class StaticLinter {
       ),
       ...scanMissingAwait(lines, path),
       ...scanMagicNumbers(scanned.split('\n'), path),
-      ...scanSoundness(lines, path, fw === 'pytest'),
+      ...scanSoundness(lines, only, path, fw === 'pytest'),
       ...(fw === 'pytest'
         ? scanAssertionFreePy(scanned, path)
         : scanAssertionFreeJs(scanned, path, code)),
