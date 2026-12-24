@@ -412,6 +412,18 @@ const ROWS: GateRow[] = [
     forbid: ['Comment posted', 'Transitioned'],
     run: (base) => invokeCanary(['ticket-update'], { cwd: base }),
   },
+  {
+    // A GitHub ticket has no Jira step, so nothing was asked for (#1552).
+    command: 'ticket-update (--transition-only on a GitHub ticket)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['Comment posted', 'Transitioned'],
+    run: (base) =>
+      invokeCanary(['ticket-update', '--ticket', '#12', '--transition-only'], {
+        cwd: base,
+      }),
+  },
   // --- test-signal quality: the #605/#612/#477 chain ------------------------
   //
   // Three rows, not one, because these commands have three DIFFERENT zeros and

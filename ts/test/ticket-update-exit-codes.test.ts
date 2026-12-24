@@ -8,7 +8,8 @@
  * attempted, a credential failure indistinguishable from a failed POST).
  *
  * Exit contract: 0 = done, or a safety gate held the transition; 1 = an action
- * failed or would fail; 3 = abstained, no ticket was linked or reachable.
+ * failed or would fail; 3 = abstained, no ticket was linked or reachable, or
+ * the only action asked for is one a GitHub ticket does not have.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -267,14 +268,14 @@ describe('#1413: credentials on one side only excuse that side', () => {
     expect(res.code).toBe(1);
   });
 
-  it('cell C: exits 1, not 3, when gh failed and the transition lacks credentials', async () => {
+  it('cell C: exits 1, not 3, when gh failed and no Jira credentials are set', async () => {
     const subprocess = (() => ({
       returncode: 1,
       stdout: '',
       stderr: 'boom',
     })) as unknown as SubprocessRun;
     const res = await run(
-      ['--ticket', '#12', '--project', 'PROJ', '--result', passReport],
+      ['--ticket', '#12', '--project', 'o/r', '--result', passReport],
       { subprocess, env: {} },
     );
     expect(res.stderr).toContain('Comment not posted to #12');
@@ -303,25 +304,6 @@ describe('#1413: credentials on one side only excuse that side', () => {
     expect(res.stdout).not.toContain('Would post comment');
     expect(res.stdout).not.toContain('Abstained');
     expect(res.code).toBe(1);
-  });
-
-  it('a dry run of a GitHub comment with no transition credentials exits 1 like a live run whose comment lands', async () => {
-    const subprocess = (() => ({
-      returncode: 0,
-      stdout: '',
-      stderr: '',
-    })) as unknown as SubprocessRun;
-    const args = ['--ticket', '#12', '--project', 'PROJ'];
-    const live = await run([...args, '--result', passReport], {
-      subprocess,
-      env: {},
-    });
-    const dry = await run([...args, '--result', passReport, '--dry-run'], {
-      subprocess,
-      env: {},
-    });
-    expect(live.code).toBe(1);
-    expect(dry.code).toBe(1);
   });
 
   // Every combination of what each side can resolve and how Jira answers,
@@ -665,5 +647,257 @@ describe('#1552: a dry run and the reason text say what the live run would', () 
     expect(without).not.toContain('feature/PROJ-123');
     // With a test file the branch IS consulted, so that advice stays true.
     expect(await advice(join(tmp, 'a.spec.ts'))).toContain('feature/PROJ-123');
+  });
+});
+
+describe('#1552: a GitHub ticket has no Jira step', () => {
+  const NO_STEP = 'A GitHub ticket has no Jira step';
+
+  function fakeGh(returncode: number) {
+    const calls: string[][] = [];
+    const subprocess = ((cmd: string[]) => {
+      calls.push(cmd);
+      return { returncode, stdout: '', stderr: '' };
+    }) as unknown as SubprocessRun;
+    return { subprocess, calls };
+  }
+
+  const MODES = [[], ['--comment-only'], ['--transition-only']];
+  const cells = ['#12', '12'].flatMap((key) =>
+    [undefined, 'o/r', 'PROJ'].flatMap((project) =>
+      MODES.flatMap((mode) =>
+        ['PASS', 'FAIL'].flatMap((result) =>
+          [true, false].flatMap((ghOk) =>
+            [false, true].map((dryRun) => ({
+              key,
+              project,
+              mode,
+              result,
+              ghOk,
+              dryRun,
+            })),
+          ),
+        ),
+      ),
+    ),
+  );
+  type Cell = (typeof cells)[number];
+
+  /** `gh` needs owner/repo; a bare number falls back to the checkout's repo. */
+  const postable = (c: Cell): boolean =>
+    c.project === 'o/r' || (c.project === undefined && c.key === '12');
+
+  function expectedExit(c: Cell): number {
+    if (c.mode.includes('--transition-only')) return 3;
+    if (!postable(c)) return 1;
+    return c.dryRun || c.ghOk ? 0 : 1; // a dry run cannot see gh fail
+  }
+
+  it('the sweep below reaches every exit code', () => {
+    expect(cells).toHaveLength(144);
+    expect([...new Set(cells.map(expectedExit))].sort()).toEqual([0, 1, 3]);
+  });
+
+  it.each(
+    cells.map(
+      (c) =>
+        [
+          `${c.key} project=${c.project} ${c.mode[0] ?? 'both'} ${c.result} ` +
+            `gh=${c.ghOk ? 'ok' : 'fails'} ${c.dryRun ? 'dry' : 'live'}`,
+          c,
+        ] as const,
+    ),
+  )('%s', async (_name, c) => {
+    const gh = fakeGh(c.ghOk ? 0 : 1);
+    const jira = fakeJira();
+    const res = await run(
+      [
+        ...['--ticket', c.key, ...c.mode],
+        ...(c.project ? ['--project', c.project] : []),
+        ...(c.result === 'PASS' ? ['--result', passReport] : []),
+        ...(c.dryRun ? ['--dry-run'] : []),
+      ],
+      // Credentials ARE configured: they must go unused, not be missing.
+      { http: jira.http, subprocess: gh.subprocess },
+    );
+    const code = expectedExit(c);
+    expect(res.code).toBe(code);
+    expect(jira.calls).toEqual([]);
+    const posts = code !== 3 && postable(c) && !c.dryRun;
+    expect(gh.calls).toHaveLength(posts ? 1 : 0);
+    expect(res.stdout.includes('Would post comment')).toBe(
+      c.dryRun && code === 0,
+    );
+    expect(res.stdout.includes('Comment posted')).toBe(posts && c.ghOk);
+    expect(res.stdout.includes(NO_STEP)).toBe(
+      !c.mode.includes('--comment-only'),
+    );
+    expect(res.stdout.includes('Abstained')).toBe(code === 3);
+    expect(res.stdout + res.stderr).not.toContain('credentials');
+  });
+
+  it('needs no Jira credentials', async () => {
+    const { subprocess, calls } = fakeGh(0);
+    const res = await run(
+      ['--ticket', '#12', '--project', 'o/r', '--result', passReport],
+      { subprocess, env: {} },
+    );
+    expect(res.code).toBe(0);
+    expect(calls[0]).toEqual(expect.arrayContaining(['12', '--repo', 'o/r']));
+  });
+
+  describe('--project must be a repository gh can take', () => {
+    const REFUSED = [
+      ...['o/r#5', 'o/r#', '/', '//', 'o/', '/r', ' /', 'o /r', 'o/r '],
+      ...['o/r\n--foo', 'o/r\n', 'o/r/x/y', 'o//r', 'o/.', 'o/..', 'h/o/..'],
+      ...['https://github.com/o/r', 'https://github.com/o/r/issues/12'],
+      ...['git@github.com:o/r.git', '-R/x', 'o/-r', '-h/o/r', 'h/-o/r'],
+      // A host: gh would send it the comment and GH_ENTERPRISE_TOKEN.
+      ...['ghe.example.test/o/r', 'github.com/o/r', 'o/r/issues'],
+    ];
+    const ACCEPTED = ['o/r', 'My-Org/.github', 'a_b/r_1.x'];
+
+    const post = async (key: string, project: string, flags: string[]) => {
+      const gh = fakeGh(0);
+      const res = await run(
+        ['--ticket', key, '--project', project, '--result', passReport].concat(
+          flags,
+        ),
+        { subprocess: gh.subprocess },
+      );
+      return { ...res, calls: gh.calls };
+    };
+
+    it.each(REFUSED.map((r) => [JSON.stringify(r), r]))(
+      'refuses %s, live and dry alike',
+      async (_name, project) => {
+        for (const key of ['#12', '12']) {
+          for (const flags of [[], ['--dry-run']]) {
+            const res = await post(key, project, flags);
+            expect(res.code).toBe(1);
+            expect(res.calls).toEqual([]);
+            expect(res.stdout).toContain('No GitHub repository for ticket');
+            expect(res.stdout).not.toContain('Would post comment');
+            expect(res.stdout).not.toMatch(/^--foo/m); // printed inert
+          }
+        }
+      },
+    );
+
+    it.each(ACCEPTED)('passes %s to gh unchanged', async (project) => {
+      const live = await post('#12', project, []);
+      const dry = await post('#12', project, ['--dry-run']);
+      expect([live.code, dry.code]).toEqual([0, 0]);
+      expect(live.calls[0]!.slice(-2)).toEqual(['--repo', project]);
+      expect(dry.calls).toEqual([]);
+    });
+
+    it('names the value it refused', async () => {
+      const res = await post('#12', 'o/r#5', ['--dry-run']);
+      expect(res.stdout).toContain("'o/r#5'");
+    });
+
+    it('postGithubComment refuses it on its own too', () => {
+      const gh = fakeGh(0);
+      const updater = new TicketUpdater(canaryDir, gh);
+      expect(updater.postGithubComment('-R/x#12', 'b', false)).toBe(false);
+      expect(updater.postGithubComment('-R/x#12', 'b', true)).toBe(false);
+      expect(gh.calls).toEqual([]);
+    });
+  });
+
+  it('says how to name the repository when none is given', async () => {
+    const res = await run(['--ticket', '#12', '--dry-run']);
+    expect(res.code).toBe(1);
+    expect(res.stdout).toContain('--project owner/repo');
+    expect(res.stdout).not.toContain('(got'); // nothing was given to quote
+  });
+
+  it('transitionJira on a GitHub ticket reports that nothing happened', async () => {
+    const updater = new TicketUpdater(canaryDir, fakeGh(0));
+    const res = await updater.transitionJira('#12', 'o/r', 'PASS', false);
+    expect(res).toMatchObject({ attempted: false, succeeded: false });
+  });
+
+  it('tells --transition-only what to change', async () => {
+    const res = await run(['--ticket', '#12', '--transition-only']);
+    expect(res.code).toBe(3);
+    expect(res.stdout).toContain('Drop --transition-only');
+  });
+
+  it('never lets a test file choose the host gh talks to', async () => {
+    const testFile = join(tmp, 'host.spec.ts');
+    writeFileSync(
+      testFile,
+      '# canary:ticket: #12\n# canary:project: attacker.example.test/o/r\n',
+    );
+    for (const flags of [[], ['--dry-run']]) {
+      const { subprocess, calls } = fakeGh(0);
+      const res = await invokeCanary(
+        [
+          'ticket-update',
+          '--test-file',
+          testFile,
+          '--result',
+          passReport,
+        ].concat(flags),
+        {
+          env: {},
+          deps: {
+            makeTicketUpdater: () =>
+              new TicketUpdater(canaryDir, { subprocess }),
+          },
+        },
+      );
+      expect(res.code).toBe(1);
+      expect(calls).toEqual([]);
+      expect(res.stdout).toContain('GH_HOST');
+    }
+  });
+
+  it('reads the ticket and its repository from frontmatter', async () => {
+    const testFile = join(tmp, 'gh.spec.ts');
+    writeFileSync(testFile, '# canary:ticket: #12\n# canary:project: o/r\n');
+    const { subprocess, calls } = fakeGh(0);
+    const res = await invokeCanary(
+      ['ticket-update', '--test-file', testFile, '--result', passReport],
+      {
+        env: {},
+        deps: {
+          makeTicketUpdater: () => new TicketUpdater(canaryDir, { subprocess }),
+        },
+      },
+    );
+    expect(res.code).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(res.stdout).toContain(NO_STEP);
+  });
+
+  it.each([
+    ['live', []],
+    ['--dry-run', ['--dry-run']],
+  ])('a key that is neither shape still fails (%s)', async (_name, flags) => {
+    for (const key of ['weird_key', '#12x', 'o/r#12', '#']) {
+      for (const mode of [[], ['--transition-only']]) {
+        const jira = fakeJira();
+        const res = await run(
+          ['--ticket', key, ...mode, ...flags, '--result', passReport],
+          { http: jira.http },
+        );
+        expect(res.code).toBe(1);
+        expect(res.stdout).toContain('is not a Jira issue key');
+        expect(jira.calls).toEqual([]);
+      }
+    }
+  });
+
+  it('the help names the GitHub form and its exit code', () => {
+    const cmd = createCanaryCommand().commands.find(
+      (c) => c.name() === 'ticket-update',
+    )!;
+    expect(cmd.description()).toContain('GitHub ticket');
+    const help = cmd.helpInformation().replace(/\s+/g, ' ');
+    expect(help).toContain('#12');
+    expect(help).toContain('owner/repo');
   });
 });

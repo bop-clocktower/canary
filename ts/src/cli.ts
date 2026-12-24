@@ -360,7 +360,7 @@ export function createCanaryCommand(depsInit: Partial<MainDeps> = {}): Command {
   program
     .command('ticket-update')
     .description(
-      'Post a run comment and/or transition the linked ticket after a test run. A run with no linked ticket abstains (exit 3).',
+      'Post a run comment and/or transition the linked ticket after a test run. A run with no linked ticket abstains (exit 3). A GitHub ticket (#12) gets the comment only, so --transition-only on one abstains too.',
     )
     .option(
       '--test-file <path>',
@@ -373,10 +373,13 @@ export function createCanaryCommand(depsInit: Partial<MainDeps> = {}): Command {
     .option('--dry-run', "Show what would be posted/transitioned; don't write.")
     .option('--comment-only', 'Post comment but skip transition.')
     .option('--transition-only', 'Transition only, skip comment.')
-    .option('--project <project>', 'Override auto-detected project key.')
+    .option(
+      '--project <project>',
+      'Override auto-detected project key (owner/repo for a GitHub ticket).',
+    )
     .option(
       '--ticket <ticket>',
-      'Override auto-detected ticket key (e.g. PROJ-1234).',
+      'Override auto-detected ticket key (e.g. PROJ-1234, or #12 on GitHub).',
     )
     .action(async (opts) => {
       await ticketUpdateCmd(opts, deps);

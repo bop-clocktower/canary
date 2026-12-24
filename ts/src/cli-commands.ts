@@ -43,7 +43,11 @@ import {
 import { frameworkForPath } from './core/static-linter.js';
 import { SCANNABLE_DESC, collectTestFiles, isDir } from './core/test-files.js';
 import type { LintFinding } from './core/static-linter.js';
-import { DRY_RUN_REASON, RunSummary } from './core/ticket-updater.js';
+import {
+  DRY_RUN_REASON,
+  NO_JIRA_STEP_REASON,
+  RunSummary,
+} from './core/ticket-updater.js';
 import type { UpdateResult } from './core/ticket-updater.js'; // canary:allow-untested type-only import, erased at compile time so no test can execute it
 import { renderBanner } from './ui/banner.js';
 import {
@@ -1532,13 +1536,26 @@ export async function ticketUpdateCmd(
 
   const exitCode = ticketUpdateExitCode(updateResult, opts);
   if (exitCode === EXIT_ABSTAINED) {
-    const remedy =
-      updateResult.ticket_key === null
-        ? 'Link the run to a ticket and re-run.'
-        : 'Configure the Jira credentials and re-run.';
-    abstain(remedy, deps, false);
+    abstain(abstainRemedy(updateResult), deps, false);
   }
   if (exitCode !== 0) throw new CliExitError(exitCode);
+}
+
+/** The first fix step for a run that did nothing. */
+function abstainRemedy(res: UpdateResult): string {
+  if (res.ticket_key === null) return 'Link the run to a ticket and re-run.';
+  return res.transition.reason === NO_JIRA_STEP_REASON
+    ? 'Drop --transition-only to post the comment.'
+    : 'Configure the Jira credentials and re-run.';
+}
+
+/** Whether nothing was asked for that this ticket could take (#1552). */
+function nothingToDo(res: UpdateResult, opts: TicketUpdateOptions): boolean {
+  if (res.ticket_key === null) return true;
+  return (
+    opts.transitionOnly === true &&
+    res.transition.reason === NO_JIRA_STEP_REASON
+  );
 }
 
 /** Whether this run owed a comment that has not been posted. */
@@ -1578,7 +1595,8 @@ function renderTicketUpdate(
  * is why it is told apart by reason, not by the dry-run flag: an unreachable
  * target is the same shape and the real run would reject it.
  *
- * No linked ticket abstains (3), and so do missing credentials: nothing was
+ * No linked ticket abstains (3), and so does `--transition-only` on a GitHub
+ * ticket, which has no Jira step. So do missing credentials: nothing was
  * reached, so this is not a verdict on the ticket. Each action's credentials excuse only that action,
  * since `--project` can give the two different ones. Failures outrank the
  * abstention, and so does the other action having run (or, in a dry run, being
@@ -1596,8 +1614,7 @@ function ticketUpdateExitCode(
   const commentBlocked = res.comment_credentials_missing;
   const commentFailed = commentMissing(res, opts) && !commentBlocked;
   if (transitionFailed || commentFailed) return 1;
-  // #1552: with no linked ticket the run had nothing to post to or move.
-  if (res.ticket_key === null) return EXIT_ABSTAINED;
+  if (nothingToDo(res, opts)) return EXIT_ABSTAINED;
   if (!commentBlocked && !tr.credentials_missing) return 0;
   // A dry run marks a comment it would post as posted, whatever the credentials.
   const commentRan = res.comment_posted && !commentBlocked;

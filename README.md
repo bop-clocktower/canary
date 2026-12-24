@@ -356,11 +356,11 @@ PHPUnit and Pest are detected from `phpunit.xml(.dist)`, `tests/Pest.php` and
 
 ### Ticket, workflow, and company-knowledge integration
 
-| Tool                                     | What it does                                                                                        |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `canary ticket-update`                   | CLI — post a run comment and/or transition the linked ticket after a run; no linked ticket exits 3. |
-| `canary workflow {discover\|show\|init}` | CLI — discover/inspect the Jira or GitHub workflow mapping for a project.                           |
-| `canary company-knowledge {show\|init}`  | CLI — manage pointers in `.canary/company.json`.                                                    |
+| Tool                                     | What it does                                                                                                                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `canary ticket-update`                   | CLI — post a run comment and/or transition the linked ticket after a run; no linked ticket exits 3. A GitHub ticket (`#12` with `--project owner/repo`) gets the comment only; `--transition-only` on one exits 3. |
+| `canary workflow {discover\|show\|init}` | CLI — discover/inspect the Jira or GitHub workflow mapping for a project.                                                                                                                                          |
+| `canary company-knowledge {show\|init}`  | CLI — manage pointers in `.canary/company.json`.                                                                                                                                                                   |
 
 ### Other
 

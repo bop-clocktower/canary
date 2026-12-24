@@ -1028,23 +1028,25 @@ holds the invariant for every workflow, not just this one.
 **absolute** violation count and exits 1; the ratchet inside `harness ci check`
 reports the **delta** and passes when it is zero. On a clean `main` that is
 `28 issues, exit 1` sitting next to `{"name":"arch","status":"pass"}` — both
-correct, neither wrong. The cost is that the two ways `arch` can go red want
+correct, neither wrong. The cost is that the ways `arch` can go red want
 opposite responses and look identical:
 
-| What happened                      | What the CI report shows | What to do                   |
-| ---------------------------------- | ------------------------ | ---------------------------- |
-| The diff introduced a violation    | `arch fail`, 0 issues    | Fix the code                 |
-| The ratchet fired on existing debt | `arch fail`, 0 issues    | Write a per-PR **allowance** |
-| A metric grew for a good reason    | `arch fail`, 0 issues    | Write a per-PR **allowance** |
+| What happened                   | What the CI report shows | What to do                   |
+| ------------------------------- | ------------------------ | ---------------------------- |
+| The diff introduced a violation | `arch fail`, 0 issues    | Fix the code                 |
+| check-arch counts existing debt | `arch pass`, 0 issues    | Nothing: accepted (#1208)    |
+| A metric grew for a good reason | `arch fail`, 0 issues    | Write a per-PR **allowance** |
 
 The `arch` entry is `{name, status, issues: [], durationMs}` with **zero**
 error-severity issues either way, so the CI report alone cannot tell them apart
 — which is how #584, #598 and #621 were each read as a defect in the author's
 diff on the same day. Only `check-arch --json` carries the split
 (`newViolations`, `regressions`, `preExisting`), so `harness.yml` captures it to
-`arch-report.json` and passes it to the summariser, which prints one of three
-sentences: `REGRESSION`, `BASELINE TRIP`, or `CANNOT DISAMBIGUATE` when the
-detail report is missing.
+`arch-report.json` and passes it to the summariser, which prints one of these:
+`REGRESSION`; `accepted debt` with the count, as a plain line and no warning,
+when every violation is one the baseline records (#1208); `UNEXPLAINED FAILURE`
+with a warning, when check-arch failed and that debt does not account for it; or
+`CANNOT DISAMBIGUATE` when the detail report is missing.
 
 **The summariser is what gates a new violation (#968).** `harness ci check`
 fails on a metric regression but prints a new threshold violation as a warning
@@ -1064,7 +1066,7 @@ harness check-arch --json > arch-report.json
 node scripts/arch-verdict.mjs arch-report.json
 ```
 
-It exits **0** for a clean tree _and_ for a baseline trip, **1** only when the
+It exits **0** for a clean tree _and_ for accepted debt, **1** only when the
 change introduced something, and **3** when it cannot classify. That is the
 difference that makes it worth running: `check-arch` exits 1 on a clean tree, so
 nobody runs it and the ratchet's reasoning goes unread. Both paths share one

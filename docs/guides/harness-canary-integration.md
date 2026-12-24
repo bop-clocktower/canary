@@ -51,9 +51,13 @@ they are two doors into one room.
 >
 > The Gemini CLI copies under `agents/commands/gemini-cli/harness/` inline each
 > skill's whole `SKILL.md`, so they go stale on any skill edit, not only a
-> metadata change. CI fails when they differ from a fresh generation (#1249). To
-> bring them back in line, run `node scripts/gemini-commands-drift.mjs --write`
-> and commit the result. Run the script without `--write` to check them.
+> metadata change. CI fails when they, or the Claude Code commands under
+> `agents/commands/claude-code/harness/`, differ from a fresh generation (#1249,
+> #1269). To bring both back in line, run
+> `node scripts/gemini-commands-drift.mjs --write` and commit the result. Run
+> the script without `--write` to check them. A command that needs more than
+> `Read` declares its `tools` in `skill.yaml`; `canary-ship` is internal, so its
+> Claude Code command is deliberately not committed.
 
 ### Canonical capability names
 

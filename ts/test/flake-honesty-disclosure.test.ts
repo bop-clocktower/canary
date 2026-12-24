@@ -193,7 +193,7 @@ describe('#604 SC1 — a thin window is not a passing ci-ready flakiness check',
   it('still fails on a real finding, whatever the window size', async () => {
     const root = mkTmp();
     try {
-      seed(root, 5, 'playwright', [2]); // 1 of 5 = 20%, over the 10% threshold
+      seed(root, 5, 'playwright', [1, 3]); // 2 of 5 = 40%, two events
       const check = await flakinessCheck(root);
       expect(check.verdict).toBe('fail');
     } finally {

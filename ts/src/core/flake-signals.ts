@@ -32,6 +32,8 @@ export interface FlakeSignal {
    * in them.
    */
   denominator: number;
+  /** Separate things that went wrong, on both axes; see {@link flakeEvents}. */
+  events: number;
 }
 
 /**
@@ -106,10 +108,43 @@ function worstAxis(tally: TestTally): FlakeSignal | null {
   const alt = detectAlternation(tally.statuses);
   const flipRate = alternationRate(alt);
   if (flakeRate <= 0 && flipRate <= 0) return null;
+  const events = flakeEvents(tally, flipRate > 0);
   // `flip_rate_pct` is flips over `observed - 1` transitions (util/alternation).
   return flipRate > flakeRate
-    ? { rate: flipRate, axis: 'cross-run flips', denominator: alt.observed - 1 }
-    : { rate: flakeRate, axis: 'retry-flake', denominator: tally.present };
+    ? {
+        rate: flipRate,
+        axis: 'cross-run flips',
+        denominator: alt.observed - 1,
+        events,
+      }
+    : {
+        rate: flakeRate,
+        axis: 'retry-flake',
+        denominator: tally.present,
+        events,
+      };
+}
+
+/**
+ * How many separate times the test misbehaved (#1523): each retried run, plus
+ * each failure episode. Not flips, because one failure makes two of those.
+ *
+ * Failures with no pass between them are ONE episode: a regression that stayed
+ * broken for three runs went wrong once, not three times. The axes add up,
+ * because a retry and a separate failure are two pieces of evidence about one
+ * test. Episodes count only for a test that alternates: a failure it has not
+ * recovered from is a step change, which {@link alternationRate} leaves out too.
+ */
+function flakeEvents(tally: TestTally, alternates: boolean): number {
+  if (!alternates) return tally.flaky;
+  let episodes = 0;
+  let failing = false;
+  for (const status of tally.statuses) {
+    if (status === 'failed' && !failing) episodes += 1;
+    if (status === 'failed' || status === 'passed')
+      failing = status === 'failed';
+  }
+  return tally.flaky + episodes;
 }
 
 /**

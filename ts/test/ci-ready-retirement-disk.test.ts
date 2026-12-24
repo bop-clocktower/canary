@@ -129,7 +129,7 @@ describe('#1561 the working-tree guard', () => {
     expect(flakiness.verdict).toBe('fail');
     expect(flakiness.reason).toBe(
       '1 flaky or alternating test(s) across 27 run(s) (window 30); ' +
-        'worst is new flake at 15% on retry-flake',
+        'failing on new flake at 15% on retry-flake, 4 separate events',
     );
     expect(retirement.retired).toEqual([]);
     expect(retirement.kept).toEqual([
@@ -365,7 +365,9 @@ describe('#1561 test gaps in #1500', () => {
     expect(retirement.retired.map((r) => r.title)).toEqual(['gone']);
     expect(retirement.unmatched_rows).toBe(27);
     expect(flakiness.verdict).toBe('fail');
-    expect(flakiness.reason).toContain('worst is orphan at 11% on retry-flake');
+    expect(flakiness.reason).toContain(
+      'failing on orphan at 11% on retry-flake',
+    );
   });
 
   it('does not join a listed path that merely ends with the stored one', () => {

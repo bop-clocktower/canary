@@ -9,7 +9,10 @@ triggers:
 platforms:
   - claude-code
 type: rigid
-tools: []
+tools:
+  - Read
+  - Write
+  - Bash
 tier: 2
 depends_on:
   - canary-edge-case-discovery

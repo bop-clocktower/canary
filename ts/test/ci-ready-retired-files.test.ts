@@ -144,7 +144,7 @@ describe('#1500 flakiness retires deleted test files', () => {
       expect(flakiness.verdict).toBe('fail');
       expect(flakiness.reason).toBe(
         '1 flaky or alternating test(s) across 27 run(s) (window 30); ' +
-          'worst is pays at 15% on retry-flake',
+          'failing on pays at 15% on retry-flake, 4 separate events',
       );
       expect(retirement.retired_count).toBe(0);
     });
@@ -166,7 +166,7 @@ describe('#1500 flakiness retires deleted test files', () => {
       );
       expect(flakiness.verdict).toBe('fail');
       expect(flakiness.reason).toContain(
-        'worst is stays at 15% on retry-flake',
+        'failing on stays at 15% on retry-flake, 4 separate events',
       );
       expect(flakiness.reason).toContain('1 retired test(s) excluded');
     });
@@ -188,7 +188,7 @@ describe('#1500 flakiness retires deleted test files', () => {
       ];
       const { flakiness, retirement } = score(history, inventoryOf([LIVE]));
       expect(flakiness.verdict).toBe('fail');
-      expect(flakiness.reason).toContain('worst is pays in web at 15%');
+      expect(flakiness.reason).toContain('failing on pays in web at 15%');
       expect(retirement.retired.map((r) => r.suite)).toEqual(['api']);
       expect(retirement.kept).toEqual([
         { suite: 'web', file: DELETED, why: 'no-live-sibling' },
@@ -420,7 +420,7 @@ describe('#1500 flakiness retires deleted test files', () => {
         verdict: 'fail',
         reason:
           '1 flaky or alternating test(s) across 27 run(s) (window 30); ' +
-          'worst is pays at 15% on retry-flake',
+          'failing on pays at 15% on retry-flake, 4 separate events',
         measure: { value: 4 / 27, unit: 'ratio', denominator: 27 },
       });
       expect(retirement.applied).toBe(false);

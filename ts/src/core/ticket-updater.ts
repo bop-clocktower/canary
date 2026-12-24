@@ -124,6 +124,10 @@ function quoteValue(value: string): string {
  */
 export const DRY_RUN_REASON = 'dry-run';
 
+/** The `reason` when the ticket is a GitHub issue: nothing failed (#1552). */
+export const NO_JIRA_STEP_REASON =
+  'A GitHub ticket has no Jira step, so the transition was skipped.';
+
 /** Python: `TransitionResult` dataclass. */
 export class TransitionResult {
   attempted: boolean;
@@ -257,6 +261,15 @@ const FRONTMATTER_PROJECT = /(?:^|(?<=\n))#\s*canary:project:\s*(\S+)/;
 const TAG_TICKET = /@(?:ticket|jira):([A-Z][A-Z0-9]*-\d+)/;
 const BRANCH_TICKET = /(?:feature|fix|chore)\/([A-Z][A-Z0-9]*-\d+)/;
 const TICKET_PROJECT = /^([A-Z][A-Z0-9_]*)-\d+$/;
+/** The two ways to name a GitHub issue: `#12` and `12`. */
+const GITHUB_KEY = /^#?\d+$/;
+/**
+ * `OWNER/REPO` only. `gh --repo` also takes a host, but a test file can set this
+ * value, and gh would send that host the comment and GH_ENTERPRISE_TOKEN. The
+ * host comes from the operator's GH_HOST. No part may start with `-` (a flag to
+ * `gh`), and a repo is never `.` or `..`.
+ */
+const GITHUB_REPO = /^[A-Za-z0-9][\w-]*\/(?!-|\.{1,2}$)[\w.-]+$/;
 
 const COMMENT_NO_CREDENTIALS =
   'Jira credentials not configured (ATLASSIAN_URL, ATLASSIAN_USER, ' +
@@ -430,24 +443,19 @@ export class TicketUpdater {
       const body = this.buildComment(summary, 'jira');
       return this.postRunCommentToJira(ticketKey, body, dryRun, messages);
     }
-    const body = this.buildComment(summary, 'github');
-    let posted = false;
-    if (/^#\d+$/.test(ticketKey) || /^\d+$/.test(ticketKey)) {
-      // GitHub issue -- needs project_key as "owner/repo".
-      const issueRef = isTruthy(projectKey)
-        ? `${projectKey}#${lstripChar(ticketKey, '#')}`
-        : ticketKey;
-      posted = this.postGithubComment(issueRef, body, dryRun);
-    } else {
-      messages.push(
-        `Unrecognised ticket key format: ${quoteValue(plain(ticketKey))}. ` +
-          'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).',
-      );
-      return [false, false]; // a dry run too: the live run posts nothing
+    // Refused before the dry-run answer: the live run would post nothing.
+    const refusal = githubRefusal(ticketKey, projectKey);
+    if (refusal !== null) {
+      messages.push(refusal);
+      return [false, false];
     }
-    if (!dryRun) return [posted, false];
-    messages.push(wouldPostComment(ticketKey, body));
-    return [true, false]; // flagged as would-post
+    const body = this.buildComment(summary, 'github');
+    const issueRef = isTruthy(projectKey)
+      ? `${projectKey}#${lstripChar(ticketKey, '#')}`
+      : ticketKey;
+    const posted = this.postGithubComment(issueRef, body, dryRun);
+    if (dryRun && posted) messages.push(wouldPostComment(ticketKey, body));
+    return [posted, false]; // a dry run counts would-post as posted
   }
 
   /** The Jira half of {@link postRunComment}. */
@@ -581,15 +589,11 @@ export class TicketUpdater {
 
   /** Python: `TicketUpdater._post_github_comment`. */
   postGithubComment(issueRef: string, body: string, dryRun: boolean): boolean {
-    if (dryRun) {
-      return true;
-    }
-
     // Parse owner/repo#NNN or bare NNN.
     const m = /^([^#]+)#(\d+)$/.exec(issueRef);
     let repo: string;
     let number: string;
-    if (m) {
+    if (m && GITHUB_REPO.test(m[1]!)) {
       repo = m[1]!;
       number = m[2]!;
     } else if (/^\d+$/.test(issueRef)) {
@@ -598,6 +602,8 @@ export class TicketUpdater {
     } else {
       return false;
     }
+    // After the parse, so a dry run refuses what the live run would.
+    if (dryRun) return true;
 
     const cmd = ['gh', 'issue', 'comment', number, '--body', body];
     if (isTruthy(repo)) {
@@ -625,6 +631,17 @@ export class TicketUpdater {
     result: string,
     dryRun: boolean,
   ): Promise<TransitionResult> {
+    // Before anything Jira: no credentials are read for a GitHub ticket.
+    if (GITHUB_KEY.test(ticketKey)) {
+      return new TransitionResult(
+        false,
+        false,
+        null,
+        null,
+        NO_JIRA_STEP_REASON,
+      );
+    }
+
     // Block transition on non-PASS results.
     if (result !== 'PASS') {
       return new TransitionResult(
@@ -932,6 +949,29 @@ function linkageAdvice(testFile: string): string {
         "a '@ticket:PROJ-123' tag, or run from a branch named feature/PROJ-123."
     : 'Pass --ticket PROJ-123, or --test-file to read the ticket from ' +
         'that file or the branch name.';
+}
+
+/** Why a non-Jira key cannot be commented on through `gh`, or null if it can. */
+function githubRefusal(
+  ticketKey: string,
+  projectKey: string | null,
+): string | null {
+  if (!GITHUB_KEY.test(ticketKey)) {
+    return (
+      `Unrecognised ticket key format: ${quoteValue(plain(ticketKey))}. ` +
+      'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).'
+    );
+  }
+  // `gh` takes a bare number alone, from the checkout's own repository.
+  const repo = projectKey ?? '';
+  if (repo === '' ? !ticketKey.startsWith('#') : GITHUB_REPO.test(repo))
+    return null;
+  const got = repo === '' ? '' : ` (got ${quoteValue(plain(repo))})`;
+  return (
+    `No GitHub repository for ticket ${plain(ticketKey)}${got}: pass --ticket with ` +
+    "--project owner/repo, or add '# canary:project: owner/repo' to the test " +
+    'file next to its ticket. For GitHub Enterprise, name the server in GH_HOST.'
+  );
 }
 
 /** The dry-run line for a comment that would be posted (#2000: inert key). */
