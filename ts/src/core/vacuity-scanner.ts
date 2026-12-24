@@ -78,10 +78,9 @@ import {
   TRIVIAL_PRESENCE_PY,
 } from './assertion-vocabulary.js';
 import {
-  EACH_CALL,
+  chainedHeads,
   enumerateTests,
   frameworkForPath,
-  tableEnd,
   type TestBlock,
 } from './static-linter.js';
 import { regexLiteralEnd, scanStructure } from './js-literals.js';
@@ -1436,18 +1435,18 @@ function eachParameterHandles(
   const names = new Set<string>();
   const spans: Span[] = [];
   const { parens } = scanStructure(code);
-  for (const m of code.matchAll(EACH_CALL)) {
-    const open = m.index + m[0].length;
-    const close = tableEnd(code, open, parens) - 1;
-    const arg = close < 0 ? '' : code.slice(open + 1, close).trim();
+  for (const { table: call, end } of chainedHeads(code, parens)) {
+    if (call === undefined) continue;
+    const { method, open } = call;
+    const arg = code.slice(open + 1, call.end - 1).trim();
     // `describe.each(ROWS)`: read the nearest `ROWS` above the call (#1231).
     const rows = decls.filter((d) => d.start < open && d.names.includes(arg));
     const table = rows.at(-1)?.body ?? arg;
     if (!mentionsAny(table, direct)) continue;
-    const params = eachCallbackParameters(code, close);
-    for (const p of targetParameters(m[1]!, params, table, direct))
+    const params = eachCallbackParameters(code, end);
+    for (const p of targetParameters(method, params, table, direct))
       for (const n of parameterNames(p)) names.add(n);
-    const callback = code.indexOf('(', close);
+    const callback = code.indexOf('(', end);
     spans.push([callback, parens.get(callback) ?? code.length]);
   }
   for (const n of names) direct.add(n);
@@ -1473,9 +1472,9 @@ function targetParameters(
   return bound.filter((_, i) => columns === null || columns.has(i));
 }
 
-/** The parameter list of the callback after the table closing at `close`. */
-function eachCallbackParameters(code: string, close: number): string[] {
-  const cb = code.slice(close + 1, close + 400).match(EACH_CALLBACK);
+/** The parameter list of the callback after the head ending at `end`. */
+function eachCallbackParameters(code: string, end: number): string[] {
+  const cb = code.slice(end, end + 400).match(EACH_CALLBACK);
   return splitTopLevel(cb?.[1] ?? cb?.[2] ?? cb?.[3] ?? '');
 }
 

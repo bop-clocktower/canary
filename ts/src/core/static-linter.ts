@@ -678,7 +678,7 @@ function lineOf(code: string, offset: number): number {
 }
 
 // The vacuity scanner reads tables through the module it gets its tests from.
-export { EACH_CALL, tableEnd } from './js-declarations.js';
+export { chainedHeads } from './js-declarations.js';
 
 /** One test declaration and the source span that belongs to it. */
 export interface TestBlock {
@@ -693,8 +693,8 @@ export interface TestBlock {
   /** Offset of the declaration; an `.each` title can sit far below (#1703). */
   declStart: number;
   /**
-   * Never runs, so it cannot pass vacuously: its own `.skip` (or `.skip.each`),
-   * `xit`/`xtest`, or inside a `describe.skip`/`xdescribe` block (#1686).
+   * Never runs, so it cannot pass vacuously: its own `.skip` in any form,
+   * `xit`/`xtest`, or inside a `describe.skip`/`xdescribe` (#1686).
    */
   skipped?: boolean;
 }
@@ -747,7 +747,7 @@ export function enumerateTests(
     // The NAME's line, not the match's: a match starts at the whitespace before
     // `it`/`test`, usually the previous line's newline (#633).
     line: lineOf(code, d.title[0]),
-    body: code.slice(d.bodyStart, decls[i + 1]?.start ?? code.length),
+    body: code.slice(d.bodyStart, decls[i + 1]?.keyword ?? code.length),
     bodyStart: d.bodyStart,
     declStart: d.keyword,
     ...(d.skipped ? { skipped: true } : {}),

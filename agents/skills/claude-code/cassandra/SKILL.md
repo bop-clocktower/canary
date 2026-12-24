@@ -259,16 +259,18 @@ itself, so:
 
 - **A skipped test** → not scanned and not counted in `checked`, but listed as a
   skip (`declared skipped (...): it never runs, so it cannot pass vacuously`)
-  (#1669, #1686). The exempt forms are a test's own `.skip` (and `.skip.each`),
-  `xit`/`xtest`, and every test inside a `describe.skip`/`xdescribe` block. It
-  never runs, so it cannot pass vacuously, and `LINT-006` exempts it too.
-  Un-skipping it puts it back in the scan. A file whose only tests are skipped
-  checks zero tests and abstains. `.only` tests run, so they are scanned.
+  (#1669, #1686). The exempt forms are a test's own `.skip`, `xit`/`xtest`, and
+  every test inside a `describe.skip`/`xdescribe` block, each with or without a
+  table (`xit.each`, `describe.skip.each`, #1703). It never runs, so it cannot
+  pass vacuously, and `LINT-006` exempts it too. Un-skipping it puts it back in
+  the scan. A file whose only tests are skipped checks zero tests and abstains.
+  `.only` tests run, so they are scanned.
 
 `checked` in the JSON payload is the number of **tests** read, not files. Always
 read it before believing a zero. A parameterised test (`it.each(table)(...)`, a
 tagged-template table, or vitest's `it.for`) counts once, however many rows its
-table has (#1703).
+table has (#1703). A test that may be skipped at run time
+(`it.skipIf(cond)(...)`, `it.runIf(cond)(...)`) counts as one that runs.
 
 ## Reading the output
 
