@@ -153,12 +153,17 @@ describe('redirects on an authenticated call (#2110)', () => {
 describe('workflow discover --project (#2110)', () => {
   const JIRA = 'https://jira.example.test';
 
-  /** Runs discover against a recording stub; returns the URLs it asked for. */
+  /** Runs discover against recording stubs; returns what it asked for. */
   async function discover(project: string) {
     const urls: string[] = [];
     const http: HttpClient = async (req) => {
       urls.push(req.url);
       return { ok: true, status: 200, text: '[]' };
+    };
+    const gh: string[] = [];
+    const subprocess = (cmd: string[]) => {
+      gh.push(cmd.slice(0, 3).join(' '));
+      return { returncode: 1, stdout: '', stderr: '' };
     };
     const dir = mkTmp();
     const env = {
@@ -168,13 +173,13 @@ describe('workflow discover --project (#2110)', () => {
     };
     try {
       const argv = ['workflow', 'discover', '--dry-run', '--project', project];
-      const wd = new WorkflowDiscovery(dir, { http });
+      const wd = new WorkflowDiscovery(dir, { http, subprocess });
       const res = await invokeCanary(argv, {
         cwd: dir,
         env,
         deps: { makeWorkflowDiscovery: () => wd },
       });
-      return { urls, code: res.code, out: res.stdout + res.stderr };
+      return { urls, gh, code: res.code, out: res.stdout + res.stderr };
     } finally {
       rmTmp(dir);
     }
@@ -201,6 +206,41 @@ describe('workflow discover --project (#2110)', () => {
   it.each(['PROJ', 'A_1', 'proj', '10001'])('still asks for %s', async (p) => {
     const { urls, code } = await discover(p);
     expect(urls).toEqual([`${JIRA}/rest/api/3/project/${p}/issuetypes`]);
+    expect(code).toBe(0);
+  });
+
+  it.each([
+    '../user',
+    'owner/..',
+    'owner/.',
+    'owner/../../user',
+    'owner/repo/issues',
+    'owner/repo?x=1',
+    'owner/repo#x',
+    'owner/%2e%2e',
+    'owner/re po',
+    'owner/repo\n',
+    'own.er/repo',
+    '/repo',
+    'owner/',
+    'https://github.com/owner/repo',
+  ])('runs no gh for %j', async (project) => {
+    const { urls, gh, code, out } = await discover(project);
+    expect([...gh, ...urls]).toEqual([]);
+    expect(code).toBe(1);
+    expect(out).toContain('is not a GitHub repository');
+  });
+
+  it.each([
+    'owner/repo',
+    'o-w/r.e_p-o',
+    'o_w/a..b',
+    'o/.github',
+    'o/-r',
+    '1/2',
+  ])('still asks gh for %s', async (slug) => {
+    const { gh, code } = await discover(slug);
+    expect(gh).toEqual([`gh api repos/${slug}/projects`]);
     expect(code).toBe(0);
   });
 });

@@ -466,6 +466,20 @@ function jiraIssueTypeList(
   return [];
 }
 
+/**
+ * `owner/repo` in GitHub's characters, for a `gh api` path (#2110). Looser than
+ * ticket-updater's GITHUB_REPO: inside a path a leading `-` is not a flag.
+ */
+const GITHUB_SLUG = /^[\w-]+\/(?!\.{1,2}$)[\w.-]+$/;
+
+function requireGithubSlug(slug: string): void {
+  if (GITHUB_SLUG.test(slug)) return;
+  throw new WorkflowDiscoveryError(
+    `${JSON.stringify(slug)} is not a GitHub repository (owner/repo), ` +
+      'so nothing was sent to GitHub.',
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Main class
 // ---------------------------------------------------------------------------
@@ -804,6 +818,7 @@ export class WorkflowDiscovery {
 
   /** Python: `WorkflowDiscovery._fetch_github`. */
   async fetchGithub(repoSlug: string): Promise<WorkflowMapping> {
+    requireGithubSlug(repoSlug);
     let result: SubprocessResult;
     try {
       result = this.subprocess(
