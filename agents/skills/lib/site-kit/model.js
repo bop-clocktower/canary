@@ -9,6 +9,9 @@
 // node-side skill scripts. The shard rule below mirrors canary-starling's
 // runs.mjs logicalId (#1148) on purpose.
 
+/** @import { Assessment, RegisterEntry, RunRecord, RunStatus, Scope, SiteFeed, Totals } from '../contracts/records.d.mts' */
+/** @import { LogicalRun, TimeProblem } from '../site-kit.types.d.mts' */
+
 /** D15: a suite with no run inside this many days is dark. Defined once. */
 export const DARK_AFTER_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -16,13 +19,20 @@ const DAY_MS = 86_400_000;
 /** What a panel renders for a value it could not measure (D4). */
 export const ABSENT = '—';
 
+/** @param {Scope} scope */
 export const scopeLabel = (scope) => `${scope.id}/${scope.env}`;
+/**
+ * @param {Scope} scope
+ * @param {string} suite
+ */
 export const suiteKey = (scope, suite) =>
   `${scope.id}\u0000${scope.env}\u0000${suite}`;
 
+/** @param {RunRecord} r */
 const logicalId = (r) =>
   r.run.shard ? r.run.id.replace(/-s\d+of\d+$/, '') : r.run.id;
 
+/** @type {Array<keyof Totals>} */
 const COUNTS = [
   'passed',
   'failed',
@@ -33,6 +43,10 @@ const COUNTS = [
   'total',
 ];
 
+/**
+ * @param {RunStatus[]} statuses
+ * @returns {RunStatus}
+ */
 function worst(statuses) {
   if (statuses.includes('failed')) return 'failed';
   if (statuses.includes('cancelled')) return 'cancelled';
@@ -43,6 +57,7 @@ function worst(statuses) {
  * {reported, total} for a sharded run, else null. A re-run of only the failed
  * shard, or a shard that never uploaded, leaves fewer distinct indices than
  * `shard.total`: such a run measured part of the suite (#1200).
+ * @param {RunRecord[]} records
  */
 function shardsOf(records) {
   const shard = records[0].run.shard;
@@ -51,17 +66,24 @@ function shardsOf(records) {
   return { reported, total: shard.total };
 }
 
-/** The CI page worth opening: a failed shard's, else a cancelled one's, else any. */
+/**
+ * The CI page worth opening: a failed shard's, else a cancelled one's, else any.
+ * @param {RunRecord[]} records
+ */
 function ciUrlOf(records) {
   const linked = records.filter((r) => r.run.ci_url);
   const worstOf = worst(linked.map((r) => r.run.status));
   return linked.find((r) => r.run.status === worstOf)?.run.ci_url ?? null;
 }
 
+/**
+ * @param {RunRecord[]} records
+ * @returns {LogicalRun}
+ */
 function merge(records) {
   const lists = records.map((r) => r.results);
   const shards = shardsOf(records);
-  return {
+  return /** @type {LogicalRun} */ ({
     // The feed's own run records this logical run was merged from.
     records,
     scope: records[0].scope,
@@ -84,28 +106,34 @@ function merge(records) {
     // True when every shard in the feed sent its test list. A run that is
     // `incomplete` lacks whole shards, so check that too.
     collected: records.every((r) => Array.isArray(r.collected)),
-  };
+  });
 }
 
 /**
  * Feed runs as logical runs (the shards of one run are one), keyed by
  * suiteKey, each suite newest first.
+ * @param {RunRecord[]} runs
+ * @returns {Map<string, LogicalRun[]>}
  */
 export function logicalRuns(runs) {
+  /** @type {Map<string, Map<string, RunRecord[]>>} */
   const bySuite = new Map();
   for (const r of runs) {
     const key = suiteKey(r.scope, r.run.suite);
+    /** @type {Map<string, RunRecord[]>} */
     const ofSuite = bySuite.get(key) ?? new Map();
     const id = logicalId(r);
     ofSuite.set(id, [...(ofSuite.get(id) ?? []), r]);
     bySuite.set(key, ofSuite);
   }
+  /** @type {Map<string, LogicalRun[]>} */
   const out = new Map();
   for (const [key, ofSuite] of bySuite) {
     const merged = [...ofSuite.values()].map(merge);
     // An undated run sorts last: NaN would otherwise sort first and pose as
     // the suite's latest run.
-    const when = (r) => (Number.isFinite(r.finished) ? r.finished : -Infinity);
+    const when = (/** @type {LogicalRun} */ r) =>
+      Number.isFinite(r.finished) ? r.finished : -Infinity;
     out.set(
       key,
       merged.sort((a, b) => when(b) - when(a)),
@@ -118,6 +146,7 @@ export function logicalRuns(runs) {
  * A recovered flake is a pass (its run is `passed`). Skipped and interrupted
  * tests did not run (failures-by-area files both as "not run"), so neither is
  * counted for or against the rate.
+ * @param {Totals} t
  */
 export const passCounts = (t) => ({
   numerator: t.passed + t.flaky,
@@ -128,6 +157,7 @@ export const passCounts = (t) => ({
  * Why a logical run has no pass rate, or null. Every panel that prints a
  * run's count or rate asks this first, so none prints "0/0" or "40/40" over a
  * run that measured nothing or measured part of the suite (#1200).
+ * @param {LogicalRun} run
  */
 export function rateProblem(run) {
   if (run.incomplete)
@@ -139,13 +169,19 @@ export function rateProblem(run) {
 /**
  * Rounded DOWN to one decimal from integers: 996/1000 is 99.6% and 999/1000
  * is never 100%. An empty denominator is ABSENT, never 0%.
+ * @param {number} numerator
+ * @param {number} denominator
  */
 export function percent(numerator, denominator) {
   if (!(denominator > 0)) return ABSENT;
   return `${(Math.floor((numerator * 1000) / denominator) / 10).toFixed(1)}%`;
 }
 
-/** An assessment value in its unit; a ratio rounds down like percent(). */
+/**
+ * An assessment value in its unit; a ratio rounds down like percent().
+ * @param {Assessment['value']} value
+ * @param {string | null} [unit]
+ */
 export function formatMeasure(value, unit) {
   // The schema allows a boolean measurement; it is a value, not an absence.
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
@@ -164,6 +200,9 @@ const FUTURE_SKEW_MS = DAY_MS;
 /**
  * Why a finish time cannot be read as "recent", or null: `undated` (not a real
  * date) or `future` (more than a day ahead: clock skew).
+ * @param {number} finishedMs
+ * @param {number} now
+ * @returns {TimeProblem | null}
  */
 export function timeProblem(finishedMs, now) {
   if (!Number.isFinite(finishedMs)) return 'undated';
@@ -171,11 +210,19 @@ export function timeProblem(finishedMs, now) {
   return null;
 }
 
-/** An undated run is dark: it is no evidence of a recent run. */
+/**
+ * An undated run is dark: it is no evidence of a recent run.
+ * @param {number} finishedMs
+ * @param {number} now
+ */
 export const isDark = (finishedMs, now) =>
   !Number.isFinite(finishedMs) || now - finishedMs > DARK_AFTER_DAYS * DAY_MS;
 
-/** "14h ago" / "3d ago"; a time this page cannot age is ABSENT. */
+/**
+ * "14h ago" / "3d ago"; a time this page cannot age is ABSENT.
+ * @param {number} finishedMs
+ * @param {number} now
+ */
 export function ago(finishedMs, now) {
   if (timeProblem(finishedMs, now)) return ABSENT;
   // Inside the skew allowance, but still ahead: say so, not "just now".
@@ -190,6 +237,7 @@ export function ago(finishedMs, now) {
  * ambiguous on its own; canary-starling marks a dark ledger with a
  * not-assessed `canary.katana` / `register` assessment, so an empty register
  * WITHOUT that marker was read and is genuinely empty.
+ * @param {Pick<SiteFeed, 'assessments'>} doc
  */
 export function registerUnread(doc) {
   const marker = doc.assessments.find(
@@ -201,9 +249,18 @@ export function registerUnread(doc) {
   return marker ? marker.reason : null;
 }
 
-/** A quarantine is past its day once that day has ended in UTC. */
+/**
+ * A quarantine is past its day once that day has ended in UTC.
+ * @param {Pick<RegisterEntry, 'expires_on'>} row
+ * @param {number} now
+ */
 export const isExpired = (row, now) =>
-  Boolean(row.expires_on) && now >= Date.parse(row.expires_on) + DAY_MS;
+  Boolean(row.expires_on) &&
+  now >= Date.parse(/** @type {string} */ (row.expires_on)) + DAY_MS;
 
+/**
+ * @param {string} isoTime
+ * @param {number} now
+ */
 export const ageDays = (isoTime, now) =>
   Math.floor((now - Date.parse(isoTime)) / DAY_MS);

@@ -10,11 +10,15 @@ import { CanaryPanel, el } from '../panel.js';
 import { ABSENT, ago, passCounts, rateProblem, scopeLabel } from '../model.js';
 import { provenState, suitesOf, suitesPassing } from '../suites.js';
 
+/** @import { SiteFeed } from '../../contracts/records.d.mts' */
+/** @import { LogicalRun, SuiteRow } from '../../site-kit.types.d.mts' */
+
 export class PipelineHealth extends CanaryPanel {
   get heading() {
     return 'Pipeline health';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     const abstentions =
       doc.suites === null
@@ -36,14 +40,19 @@ export class PipelineHealth extends CanaryPanel {
         ? null
         : el(
             'p',
-            { class: 'summary', 'data-state': counted.state },
+            {
+              class: 'summary',
+              'data-state': /** @type {string} */ (counted.state),
+            },
             `${counted.value} suite(s) passing`,
           );
     return {
-      nodes: [
-        summary,
-        el('ul', { class: 'cards' }, ...suites.map((s) => card(s, now))),
-      ].filter(Boolean),
+      nodes: /** @type {Node[]} */ (
+        [
+          summary,
+          el('ul', { class: 'cards' }, ...suites.map((s) => card(s, now))),
+        ].filter(Boolean)
+      ),
       abstentions,
     };
   }
@@ -56,6 +65,10 @@ export class PipelineHealth extends CanaryPanel {
 /** Oldest to newest, so the strip reads left to right like a timeline. */
 const STRIP = 10;
 
+/**
+ * @param {SuiteRow} s
+ * @param {number} now
+ */
 function card(s, now) {
   const { runs, latest } = s;
   const { state, text } = provenState(latest, now);
@@ -94,7 +107,10 @@ function card(s, now) {
   );
 }
 
-/** "40/40 passed", or "— (why)" when the run has no rate to give. */
+/**
+ * "40/40 passed", or "— (why)" when the run has no rate to give.
+ * @param {LogicalRun} run
+ */
 function counts(run) {
   const problem = rateProblem(run);
   if (problem) return `${ABSENT} (${problem})`;
@@ -102,8 +118,12 @@ function counts(run) {
   return `${numerator}/${denominator} passed`;
 }
 
-/** The strip in words: colour and a tooltip reach only some readers. */
+/**
+ * The strip in words: colour and a tooltip reach only some readers.
+ * @param {LogicalRun[]} runs
+ */
 function stripLabel(runs) {
+  /** @type {Map<string, number>} */
   const tally = new Map();
   for (const r of runs) {
     const s = r.incomplete ? 'incomplete' : r.status;

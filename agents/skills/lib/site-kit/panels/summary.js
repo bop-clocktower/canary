@@ -10,7 +10,14 @@ import { CanaryPanel, el } from '../panel.js';
 import { ABSENT, rateProblem, registerUnread } from '../model.js';
 import { notCounted, stateOf, suitesOf, suitesPassing } from '../suites.js';
 
-/** Why a suite's latest run is left out of failed tests, in a few words. */
+/** @import { SiteFeed } from '../../contracts/records.d.mts' */
+/** @import { LogicalRun, SuiteRow, Tile } from '../../site-kit.types.d.mts' */
+
+/**
+ * Why a suite's latest run is left out of failed tests, in a few words.
+ * @param {LogicalRun | undefined} run
+ * @param {number} now
+ */
 function leftOut(run, now) {
   if (!run) return 'never reported';
   if (run.incomplete) return 'missing shards';
@@ -21,11 +28,17 @@ function leftOut(run, now) {
 /**
  * Only a run that says something about its suite today is summed: counting
  * the rest would turn "not measured" into a 0.
+ * @param {SiteFeed} doc
+ * @param {number} now
+ * @returns {Tile}
  */
 function failed(doc, now) {
   const suites = suitesOf(doc);
-  const counts = (s) => notCounted(s, now) === null;
-  const runs = suites.filter(counts).map((s) => s.latest);
+  const counts = (/** @type {SuiteRow} */ s) => notCounted(s, now) === null;
+  const runs = /** @type {LogicalRun[]} */ (
+    suites.filter(counts).map((s) => s.latest)
+  );
+  /** @type {Map<string, number>} */
   const reasons = new Map();
   for (const s of suites.filter((s) => !counts(s))) {
     const why = leftOut(s.latest, now);
@@ -43,6 +56,10 @@ function failed(doc, now) {
   return { value: String(n), state, why };
 }
 
+/**
+ * @param {SiteFeed} doc
+ * @returns {Tile}
+ */
 function flaky(doc) {
   if (doc.flaky.length === 0 && doc.runs.every((r) => r.results === null))
     return {
@@ -53,6 +70,10 @@ function flaky(doc) {
   return { value: String(n), state: n ? 'degraded' : 'passing' };
 }
 
+/**
+ * @param {SiteFeed} doc
+ * @returns {Tile}
+ */
 function register(doc) {
   const n = doc.register.length;
   // An empty register beside starling's not-assessed marker was never read
@@ -63,6 +84,7 @@ function register(doc) {
   return { value: String(n), state: n ? 'degraded' : 'passing' };
 }
 
+/** @type {Array<['suites' | 'failed' | 'flaky' | 'register', string]>} */
 const TILES = [
   ['suites', 'Suites passing'],
   ['failed', 'Failed tests'],
@@ -79,6 +101,7 @@ export class Summary extends CanaryPanel {
     return '';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     if (doc.runs.length === 0)
       return {

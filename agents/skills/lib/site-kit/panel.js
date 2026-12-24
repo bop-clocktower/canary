@@ -9,7 +9,17 @@
 
 import { styles } from './styles.js';
 
-/** el('li', {'data-state': 'dark'}, 'text', child): null children are skipped. */
+/** @import { SiteFeed } from '../contracts/records.d.mts' */
+/** @import { Built } from '../site-kit.types.d.mts' */
+
+/**
+ * el('li', {'data-state': 'dark'}, 'text', child): null children are skipped.
+ * @template {keyof HTMLElementTagNameMap} T
+ * @param {T} tag
+ * @param {Record<string, string>} [attrs]
+ * @param {...(Node | string | null | undefined)} children
+ * @returns {HTMLElementTagNameMap[T]}
+ */
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -23,7 +33,7 @@ export function el(tag, attrs = {}, ...children) {
  * script -- adopts it instead of waiting forever on "No feed loaded yet."
  */
 export const pageFeed = {
-  doc: null,
+  doc: /** @type {SiteFeed | null} */ (null),
   problem: /** @type {string | null} */ (null),
 };
 
@@ -33,7 +43,7 @@ export const pageFeed = {
  * show something. Abstentions are never optional copy.
  */
 export class CanaryPanel extends HTMLElement {
-  #doc = null;
+  #doc = /** @type {unknown} */ (null);
   #problem = /** @type {string | null} */ (null);
   #heading;
   #body;
@@ -51,7 +61,7 @@ export class CanaryPanel extends HTMLElement {
    * contained-error path in #content() with a message naming the element,
    * rather than "this.build is not a function".
    * @param {unknown} _doc
-   * @returns {{nodes: Node[], abstentions: string[]}}
+   * @returns {Built}
    */
   build(_doc) {
     throw new Error(`<${this.localName}> does not implement build()`);
@@ -75,6 +85,7 @@ export class CanaryPanel extends HTMLElement {
     root.append(this.#heading, this.#body, this.#live);
   }
 
+  /** @param {unknown} doc a feed the page has checked is the panel's own */
   set feed(doc) {
     this.#doc = doc;
     this.#problem = null;
@@ -85,7 +96,10 @@ export class CanaryPanel extends HTMLElement {
     return this.#doc;
   }
 
-  /** The feed could not be used at all (load failed, wrong contract). */
+  /**
+   * The feed could not be used at all (load failed, wrong contract).
+   * @param {string | null} problem
+   */
   refuse(problem) {
     this.#doc = null;
     this.#problem = problem;
@@ -100,7 +114,10 @@ export class CanaryPanel extends HTMLElement {
     this.render();
   }
 
-  /** build(), contained: a panel that throws refuses only itself. */
+  /**
+   * build(), contained: a panel that throws refuses only itself.
+   * @returns {Built}
+   */
   #content() {
     if (!this.#doc)
       return {
@@ -109,10 +126,12 @@ export class CanaryPanel extends HTMLElement {
       };
     try {
       return this.build(this.#doc);
-    } catch (/** @type {any} */ exc) {
+    } catch (exc) {
       return {
         nodes: [],
-        abstentions: [`This panel could not render the feed: ${exc.message}`],
+        abstentions: [
+          `This panel could not render the feed: ${/** @type {Error} */ (exc).message}`,
+        ],
       };
     }
   }

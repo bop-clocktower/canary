@@ -8,15 +8,18 @@
 import { writeCases } from './case-review/cases.js';
 import { el } from './panel.js';
 
+/** @import { Case } from './case-review/review.d.mts' */
+
 /**
  * A link that saves `cases()` as CSV. The address is made on each click, so a
  * second click saves what is written then, and the one before is released.
  * `refresh()` sets its label; the page keeps one link and refreshes it.
  *
- * @param {() => import('./case-review/review.d.mts').Case[]} cases
+ * @param {() => Case[]} cases
  * @param {() => void} onSaved
  */
 export function downloadLink(cases, onSaved) {
+  /** @type {string | null} */
   let href = null;
   const link = /** @type {HTMLAnchorElement} */ (
     el('a', { href: '#', download: 'cases.csv', class: 'download' })

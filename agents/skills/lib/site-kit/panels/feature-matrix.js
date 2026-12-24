@@ -11,20 +11,40 @@ import { limited, table } from '../lists.js';
 import { countable } from '../suites.js';
 import { addTo, cellText, isFailing } from '../tally.js';
 
+/** @import { SiteFeed, TestResult } from '../../contracts/records.d.mts' */
+/** @import { Cell, CountableSuite } from '../../site-kit.types.d.mts' */
+/** @typedef {{ name: string, declared: boolean, cells: Map<string | null, Cell> }} FeatureRow */
+
 const LEVELS = ['unit', 'integration', 'contract', 'e2e', 'performance'];
 const UNSPECIFIED = 'Unspecified';
 
-/** Known levels in their usual order, then the rest alphabetically. */
+/**
+ * Known levels in their usual order, then the rest alphabetically.
+ * @param {string | null} a
+ * @param {string | null} b
+ */
 function byLevel(a, b) {
-  const at = (l) => (LEVELS.includes(l) ? LEVELS.indexOf(l) : LEVELS.length);
+  const at = (/** @type {string} */ l) =>
+    LEVELS.includes(l) ? LEVELS.indexOf(l) : LEVELS.length;
   // null, a suite that gives no level, is last of all.
   if (a === null || b === null) return Number(a === null) - Number(b === null);
   return at(a) - at(b) || a.localeCompare(b);
 }
 
+/**
+ * @param {string} name
+ * @param {boolean} declared
+ * @returns {FeatureRow}
+ */
 const newRow = (name, declared) => ({ name, declared, cells: new Map() });
 
-/** Files one test under each of its features; a repeated slug counts once. */
+/**
+ * Files one test under each of its features; a repeated slug counts once.
+ * @param {Map<string, FeatureRow>} rows
+ * @param {TestResult} test
+ * @param {string | null} level
+ * @param {boolean} declared
+ */
 function fileUnder(rows, test, level, declared) {
   for (const slug of new Set(test.features)) {
     const row = rows.get(slug) ?? newRow(slug, declared);
@@ -33,11 +53,18 @@ function fileUnder(rows, test, level, declared) {
   }
 }
 
-/** How a test's `features` key counts: absent, empty, or naming some. */
+/**
+ * How a test's `features` key counts: absent, empty, or naming some.
+ * @param {TestResult} test
+ */
 const kindOf = ({ features }) =>
   features === undefined ? 'unmapped' : features.length ? 'mapped' : 'none';
 
-/** Every counted test filed under its features, or as unmapped. */
+/**
+ * Every counted test filed under its features, or as unmapped.
+ * @param {SiteFeed} doc
+ * @param {CountableSuite[]} suites
+ */
 function collect(doc, suites) {
   const rows = new Map(
     (doc.features ?? []).map((f) => [f.slug, newRow(f.name, true)]),
@@ -57,20 +84,32 @@ function collect(doc, suites) {
   return { rows: [...rows.values()], unmapped, count };
 }
 
+/** @param {FeatureRow} row */
 const failing = (row) => [...row.cells.values()].some(isFailing);
+/** @param {FeatureRow} row */
 const covered = (row) => [...row.cells.values()].filter((c) => c.ran).length;
 
-/** Failing first, then fewest levels covered, then name. */
+/**
+ * Failing first, then fewest levels covered, then name.
+ * @param {FeatureRow} a
+ * @param {FeatureRow} b
+ */
 const worstFirst = (a, b) =>
   Number(failing(b)) - Number(failing(a)) ||
   covered(a) - covered(b) ||
   a.name.localeCompare(b.name, undefined, { numeric: true });
 
+/** @param {Cell | undefined} cell */
 function cellNode(cell) {
   const { text, state } = cellText(cell);
   return el('td', {}, el('span', state ? { 'data-state': state } : {}, text));
 }
 
+/**
+ * @param {FeatureRow} row
+ * @param {Array<string | null>} levels
+ * @param {string} last
+ */
 const rowNode = (row, levels, last) =>
   el(
     'tr',
@@ -85,7 +124,10 @@ const rowNode = (row, levels, last) =>
     el('td', {}, last),
   );
 
-/** How many distinct tests the rows stand for: one can be in two rows. */
+/**
+ * How many distinct tests the rows stand for: one can be in two rows.
+ * @param {{ tests: number, mapped: number, none: number }} count
+ */
 function caption({ tests, mapped, none }) {
   const parts = [`${mapped} of ${tests} tests mapped to a feature`];
   if (none) parts.push(`${none} marked as covering no feature`);
@@ -101,6 +143,7 @@ export class FeatureMatrix extends CanaryPanel {
     return 'Features tested, by level';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     const { suites, left } = countable(doc, this.now());
     const notes = left ? [left] : [];
@@ -122,7 +165,10 @@ export class FeatureMatrix extends CanaryPanel {
     if (rows.length === 0 && count.unmapped === 0)
       return { nodes: [caption(count)], abstentions: notes };
     const levels = [...new Set(suites.map((s) => s.level))].sort(byLevel);
-    const draw = (some, extra = []) =>
+    const draw = (
+      /** @type {FeatureRow[]} */ some,
+      /** @type {Node[]} */ extra = [],
+    ) =>
       table(
         this.heading,
         ['Feature', ...levels.map((l) => l ?? UNSPECIFIED), 'Levels'],

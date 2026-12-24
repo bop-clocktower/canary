@@ -5,14 +5,22 @@
 import { CanaryPanel, el } from '../panel.js';
 import { ABSENT, formatMeasure, scopeLabel } from '../model.js';
 
+/** @import { Assessment, SiteFeed } from '../../contracts/records.d.mts' */
+
+/** @param {Assessment['evidence']} e */
 const evidence = (e) =>
   `evidence: ${e.tier ?? ABSENT}${e.denominator === null ? '' : ` over ${e.denominator}`}`;
 
+/**
+ * @param {Assessment} a
+ * @param {Assessment} b
+ */
 const order = (a, b) =>
   scopeLabel(a.scope).localeCompare(scopeLabel(b.scope)) ||
   a.source.localeCompare(b.source) ||
   a.metric.localeCompare(b.metric);
 
+/** @param {Assessment} a */
 function card(a) {
   const detail =
     a.status === 'not-assessed'
@@ -45,6 +53,7 @@ export class Pillars extends CanaryPanel {
     return 'Pillars';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     if (doc.assessments.length === 0)
       return { nodes: [], abstentions: ['No assessments in the feed.'] };

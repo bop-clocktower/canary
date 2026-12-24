@@ -10,6 +10,11 @@ const ROWS_SHOWN = 10;
 /**
  * `render(items)` for the first ten, and again inside <details> for the rest.
  * Returns nodes. `noun` is plural: "Show 5 more of 15 features".
+ * @template T
+ * @param {T[]} items
+ * @param {string} noun
+ * @param {(some: T[]) => Node} render
+ * @returns {Node[]}
  */
 export function limited(items, noun, render) {
   const rest = items.slice(ROWS_SHOWN);
@@ -19,11 +24,15 @@ export function limited(items, noun, render) {
   return [first, el('details', {}, el('summary', {}, more), render(rest))];
 }
 
+/** @param {Array<Node | string>} items */
 export const rowsList = (items) => el('ul', { class: 'rows' }, ...items);
 
 /**
  * A table in a region that scrolls sideways on its own, so a wide one never
  * scrolls the page. `head` is column names; `rows` are <tr> elements.
+ * @param {string} label
+ * @param {string[]} head
+ * @param {Node[]} rows
  */
 export const table = (label, head, rows) =>
   el(

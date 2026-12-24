@@ -7,13 +7,33 @@ import { CanaryPanel, el } from '../panel.js';
 import { limited, rowsList, table } from '../lists.js';
 import { ago, logicalRuns, scopeLabel } from '../model.js';
 
+/** @import { Scope, SiteFeed, TestResult, TestStatus } from '../../contracts/records.d.mts' */
+/** @import { LogicalRun } from '../../site-kit.types.d.mts' */
+/**
+ * @typedef {{ failed: number, quarantined: number, notRun: number }} AreaRow
+ * @typedef {LogicalRun & { results: TestResult[] }} ListedRun
+ */
+
+/** @type {TestStatus[]} */
 const FAILED = ['failed', 'timed_out'];
+/** @type {TestStatus[]} */
 const NOT_RUN = ['skipped', 'interrupted'];
 const UNASSIGNED = '(unassigned)';
 
+/**
+ * @param {Scope} scope
+ * @param {string} file
+ * @param {string} title
+ */
 const testKey = (scope, file, title) =>
   [scope.id, scope.env, file, title].join('\u0000');
 
+/**
+ * @param {TestResult} test
+ * @param {Scope} scope
+ * @param {Set<string>} quarantined
+ * @returns {keyof AreaRow | null}
+ */
 function bucketOf(test, scope, quarantined) {
   const failed = FAILED.includes(test.status);
   if (!failed && !NOT_RUN.includes(test.status)) return null;
@@ -22,7 +42,12 @@ function bucketOf(test, scope, quarantined) {
   return failed ? 'failed' : 'notRun';
 }
 
+/**
+ * @param {ListedRun[]} latest
+ * @param {Set<string>} quarantined
+ */
 function tally(latest, quarantined) {
+  /** @type {Map<string, AreaRow>} */
   const areas = new Map();
   for (const run of latest)
     for (const test of run.results) {
@@ -40,6 +65,7 @@ function tally(latest, quarantined) {
   return areas;
 }
 
+/** @param {Map<string, AreaRow>} areas */
 function tableOf(areas) {
   const rows = [...areas]
     .sort(([a, x], [b, y]) => y.failed - x.failed || a.localeCompare(b))
@@ -62,7 +88,12 @@ function tableOf(areas) {
   );
 }
 
-/** The failed tests themselves, with what each one checks when it says. */
+/**
+ * The failed tests themselves, with what each one checks when it says.
+ * @param {ListedRun[]} latest
+ * @param {Set<string>} quarantined
+ * @param {number} now
+ */
 function failedTests(latest, quarantined, now) {
   const items = latest.flatMap((run) =>
     run.results
@@ -91,6 +122,7 @@ export class FailuresByArea extends CanaryPanel {
     return 'Failures by area';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     const latest = [...logicalRuns(doc.runs).values()].map((runs) => runs[0]);
     if (latest.length === 0)
@@ -99,7 +131,9 @@ export class FailuresByArea extends CanaryPanel {
     // are a part of the suite's, not the suite's (#1200).
     const partial = latest.filter((r) => r.incomplete).length;
     const unlisted = latest.filter((r) => !r.incomplete && r.results === null);
-    const carried = latest.filter((r) => !r.incomplete && r.results !== null);
+    const carried = /** @type {ListedRun[]} */ (
+      latest.filter((r) => !r.incomplete && r.results !== null)
+    );
     const abstentions = /** @type {Array<[number, string]>} */ ([
       [unlisted.length, 'carry no per-test results in their latest run'],
       [partial, 'have a latest run missing shards'],
