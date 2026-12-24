@@ -16,7 +16,9 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 
+import { declChanges } from './declchanges.mjs';
 import { parseDiff } from './diffparse.mjs';
+import { JS_DECL, JS_SKIP } from './jsdecls.mjs';
 import { testLog } from './patchorder.mjs';
 
 export const Kind = { REMOVED: 'removed', SKIPPED: 'skipped' };
@@ -68,10 +70,6 @@ export function isTestFile(p) {
 const PY_DEF_TEST = /^(?:async\s+)?def\s+(test\w*)\s*\(/;
 export const PY_DEF_ANY = /^(?:async\s+)?def\s+(\w+)\s*\(/;
 export const PY_SKIP_DEC = /^@(pytest\.mark\.(?:skip|skipif|xfail)\b.*)$/;
-export const JS_DECL =
-  /\b(?:describe|context|it|test)(?:\.\w+)?\s*\(\s*(['"`])(.*?)\1/;
-export const JS_SKIP =
-  /\b(xit|xdescribe|fit|fdescribe|(?:it|test|describe|context)\.(?:skip|only|fixme))\s*\(\s*(['"`])(.*?)\2/g;
 const mapKey = (file, name) => `${file}\u0000${name}`;
 
 /** A Deletion in one file section of the diff. */
@@ -141,26 +139,27 @@ function scanHunk(hunk, section, out) {
   }
 }
 
-/** Test files whose hunks do not add up: a deletion in one may be missing. */
-export const malformedFiles = (diff) => [
-  ...new Set(
-    parseDiff(diff)
-      .filter((s) => s.malformed && (isTestFile(s.file) || isTestFile(s.was)))
-      .map((s) => s.file),
-  ),
-];
+/** Record what the whole texts show and a line does not (#2126). */
+function scanDeclarations(section, out) {
+  const { file, was } = section;
+  for (const { state, by, ...fields } of declChanges(section)) {
+    if (!isTestFile(state === Kind.REMOVED ? was : file)) continue;
+    const key = mapKey(file, fields.name);
+    out.log.note(key, section, state !== Kind.REMOVED, by);
+    out[state]?.set(key, deletionIn(section, { ...fields, kind: state }));
+  }
+}
 
 /** Parse a unified diff and return the deletions/skips it introduces. */
 export function findDeletions(diff) {
-  // A test whose declaration line merely changed leaves on the `-` side and
-  // arrives on the `+` side, so a `-` line alone is not a deletion (#783): a
-  // prettier reflow of a long signature is enough, and so is lifting a `.skip`
-  // in place. The ledger is append-only, so such a row cannot be corrected
-  // without the hand-edit the ledger exists to prevent.
+  // A test whose declaration line merely changed (a reflow, a lifted `.skip`)
+  // leaves on the `-` side and arrives on the `+` side, so a `-` line alone is
+  // no deletion (#783). The ledger is append-only: a false row stays in it.
   const sections = parseDiff(diff);
   const log = testLog(sections);
   const out = { removed: new Map(), skipped: new Map(), log };
   for (const section of sections) {
+    scanDeclarations(section, out);
     for (const hunk of section.hunks) scanHunk(hunk, section, out);
   }
 

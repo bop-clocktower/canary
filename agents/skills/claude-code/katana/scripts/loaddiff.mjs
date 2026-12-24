@@ -2,9 +2,9 @@
 
 import fs from 'node:fs';
 
-import { parseDiff } from './diffparse.mjs';
-import { diffText, malformedFiles, resolveBase } from './diffscan.mjs';
-import { expandMovedOut } from './movedout.mjs';
+import { diffText, resolveBase } from './diffscan.mjs';
+import { expandMovedOut, parseDiff } from './movedout.mjs';
+import { malformedFiles, withTexts } from './wholetexts.mjs';
 
 /** The base ref, or null outside git, where provenance stays unknown. */
 function baseOrNull(repo) {
@@ -39,11 +39,12 @@ function readText(repo, diffFile) {
  */
 export function loadDiff(repo, diffFile) {
   const { text, base } = readText(repo, diffFile);
-  const files = parseDiff(text);
+  const source = { repo, base, ownDiff: !diffFile };
+  const files = withTexts(parseDiff(text), source);
   return {
     base,
     scanned: text.trim().length > 0,
     malformed: malformedFiles(files),
-    ...expandMovedOut(files, { repo, base, ownDiff: !diffFile }),
+    ...expandMovedOut(files, source),
   };
 }
