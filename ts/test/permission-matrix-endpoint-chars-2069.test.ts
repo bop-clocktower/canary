@@ -13,16 +13,18 @@ import { describe, expect, it } from 'vitest';
 import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
 
 /** `key` is written as YAML double-quoted text, so `\\u202E` is an escape. */
-async function run(key: string, extra: string[] = []) {
+const run = (key: string, extra: string[] = []) =>
+  runModel(
+    `roles: [admin]\ntenants: [a]\nendpoints:\n  "${key}": {admin: allow}\n`,
+    extra,
+  );
+
+async function runModel(body: string, extra: string[] = []) {
   const home = mkTmp();
   try {
     const model = join(home, 'model.yaml');
     const out = join(home, 'authz.spec.ts');
-    writeFileSync(
-      model,
-      `roles: [admin]\ntenants: [a]\nendpoints:\n  "${key}": {admin: allow}\n`,
-      'utf-8',
-    );
+    writeFileSync(model, body, 'utf-8');
     const argv = ['permission-matrix', model, '--out', out, ...extra];
     return { ...(await invokeCanary(argv)), wrote: existsSync(out) };
   } finally {
@@ -78,5 +80,46 @@ describe('permission-matrix: invisible characters in an endpoint (#2069)', () =>
     expect(res.stderr).toBe('');
     expect(res.code).toBe(0);
     expect(res.wrote).toBe(true);
+  });
+});
+
+describe('permission-matrix: invisible characters in a name (#2069)', () => {
+  /** A model whose second role or tenant is `name`, fully declared. */
+  const model = (list: string, name: string) =>
+    `roles: [admin${list === 'role' ? `, "${name}"` : ''}]\n` +
+    `tenants: [a${list === 'tenant' ? `, "${name}"` : ''}]\n` +
+    'endpoints:\n  GET /x: {admin: allow' +
+    `${list === 'role' ? `, "${name}": deny` : ''}}\n`;
+
+  const NAMES: [string, string, string][] = [
+    ['ESC', 'x\\e[31m', 'U+001B'],
+    ['a C1 control', 'x\\x9B31m', 'U+009B'],
+    ['a bidi override', '\\u202Enimda', 'U+202E'],
+    ['a zero-width space', 'ad\\u200Bmin', 'U+200B'],
+    ['a line separator', 'x\\u2028y', 'U+2028'],
+  ];
+
+  describe.each(['role', 'tenant'])('a %s', (list) => {
+    it.each(NAMES)('exits 2 on %s, and names it', async (_n, name, point) => {
+      const res = await runModel(model(list, name));
+      expect(res.code).toBe(2);
+      expect(res.wrote).toBe(false);
+      expect(res.stderr).toContain(`: ${list} "`);
+      expect(res.stderr).toContain(
+        `has an invisible character (${point}); remove it`,
+      );
+      expect(res.stderr).not.toContain('percent-encode');
+      expect(res.stderr.trimEnd()).not.toMatch(/[\p{Cc}\p{Cf}\u2028]/u);
+    });
+
+    it.each(['QA lead', 'caf\u00e9', '\u6771\u4eac', 'a-b_c.d'])(
+      'control: %s still writes the suite',
+      async (name) => {
+        const res = await runModel(model(list, name));
+        expect(res.stderr).toBe('');
+        expect(res.code).toBe(0);
+        expect(res.wrote).toBe(true);
+      },
+    );
   });
 });

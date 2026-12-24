@@ -11,7 +11,11 @@
 
 import { load } from 'js-yaml';
 
-import { ENDPOINT, endpointProblem } from './permission-endpoint.js';
+import {
+  ENDPOINT,
+  endpointProblem,
+  invisibleProblem,
+} from './permission-endpoint.js';
 
 export type CellValue = 'allow' | 'deny' | 'own-tenant';
 const VALUES: readonly string[] = ['allow', 'deny', 'own-tenant'];
@@ -50,6 +54,10 @@ function stringList(v: unknown, key: string): string[] {
     !v.every((x) => typeof x === 'string')
   ) {
     throw new ModelError(`model needs a non-empty "${key}" list of names`);
+  }
+  for (const name of v as string[]) {
+    const problem = invisibleProblem(key.replace(/s$/, ''), name);
+    if (problem !== null) throw new ModelError(problem);
   }
   return v as string[];
 }
