@@ -24,7 +24,7 @@
 import * as ledger from './ledger.mjs';
 import { provenance } from './provenance.mjs';
 import { DEFAULT_QUARANTINE_DIRS, scanSkips } from './skipscan.mjs';
-import { visible } from './verdict-text.mjs';
+import { logJson, logNote, logText, visible } from './verdict-text.mjs';
 
 const PREFIX = 'canary-katana:';
 const EXIT_FINDING = 1;
@@ -263,7 +263,7 @@ function quarantineDirsError(args) {
 
 /**
  * Run check mode; returns the exit code. Both stderr echoes go through
- * `visible()` (#1848, CWE-150): a JSON parse error quotes the ledger's own
+ * `logNote()` (#1848, CWE-150): a JSON parse error quotes the ledger's own
  * bytes and an OS error names the path, so either can carry an ESC sequence.
  * `ledgerPath` is the physical path read and written; `shownAs` is the path as
  * the operator gave it, which is what the JSON reports.
@@ -273,14 +273,14 @@ export function runCheck(args, positionals, ledgerPath, shownAs = ledgerPath) {
   try {
     r = evaluate(args, positionals, ledgerPath);
   } catch (exc) {
-    console.error(visible(`${PREFIX} ${exc.message}`));
+    console.error(logNote(`${PREFIX} ${exc.message}`));
     return 1;
   }
-  if (r.error) console.error(visible(`${PREFIX} ${r.error}`));
+  if (r.error) console.error(logNote(`${PREFIX} ${r.error}`));
   console.log(
     args.json
-      ? JSON.stringify(jsonDoc(args, r, shownAs), null, 2)
-      : renderText(args, r),
+      ? logJson(JSON.stringify(jsonDoc(args, r, shownAs), null, 2))
+      : logText(renderText(args, r)),
   );
   return exitCode(r);
 }

@@ -19,6 +19,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import * as diffscan from './diffscan.mjs';
 import * as alarm from './alarm.mjs';
@@ -29,15 +32,15 @@ import { checkUsageError, runCheck } from './check.mjs';
 import { loadDiff } from './loaddiff.mjs';
 import { lossesOf } from './movedout.mjs';
 import { renameHints } from './renamehint.mjs';
-import { abstains, renderText, visible } from './verdict-text.mjs';
+import { abstains, renderText } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 
 const PREFIX = 'canary-katana:';
 
-// Every diagnostic goes through `visible()` (#1848, #1910, CWE-150): a ledger
+// Every diagnostic goes through `logNote()` (#1848, #1910, CWE-150): a ledger
 // parse error quotes the file's own bytes and a path comes from the repo or
 // argv, so either can carry an ESC sequence into a terminal or CI log.
-const warn = (msg) => console.error(visible(`${PREFIX} ${msg}`));
+const warn = (msg) => console.error(logNote(`${PREFIX} ${msg}`));
 
 const USAGE =
   'usage: canary-katana [-h] [--repo PATH] [--diff-file PATH] [--ledger PATH]\n' +
@@ -235,9 +238,9 @@ export function main(argv = [], deps = {}) {
   };
 
   if (args.json) {
-    console.log(JSON.stringify(jsonPayload(run, led.shown), null, 2));
+    console.log(logJson(JSON.stringify(jsonPayload(run, led.shown), null, 2)));
   } else {
-    console.log(renderText(run));
+    console.log(logText(renderText(run)));
   }
 
   return exitCodeFor(run, args.strict);

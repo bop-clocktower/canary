@@ -9,8 +9,12 @@
 // how many tests each held (#2120). `hints` holds likely new titles (#1528): text
 // only, so nothing that decides a verdict may read it.
 
+import { logJson, logNote, logText } from '../../../lib/ci-log.mjs';
 import { logLine } from '../../../lib/hardening/output.mjs';
 import { DEGRADED_NOTICE } from './alarm.mjs';
+
+// So check.mjs takes them with `visible`: one module edge, not two.
+export { logJson, logNote, logText };
 
 // --- no-silent-abstention (#508 D2, skill-CLI convention half) ---------------
 //
@@ -82,14 +86,14 @@ const escapeCodePoint = (c) => {
  * (skills stay self-contained), without its quoting: this escapes whole lines.
  * Exported for the `--check` text path (#1808), so katana keeps one escaper.
  *
- * The second `#` of `##[` too: a CI runner takes `##[error]` as a command
- * anywhere on a line (#2053). `::` needs no escape here, since it is one only at
+ * The second `#` of `##[` and `##vso` too: a CI runner takes `##[error]` as a
+ * command anywhere on a line (#2053, #2129). `::` needs no escape here, since it is one only at
  * the start of a line, and every line starts with katana's own words.
  */
 export const visible = (line) =>
   line
     .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, escapeCodePoint)
-    .replace(/##(?=\[)/g, '#\\x23');
+    .replace(/##(?=\[|vso)/g, '#\\x23');
 
 const atStakeCount = (verdict) =>
   verdict.notAssessed.filter((n) => n.atStake).length;

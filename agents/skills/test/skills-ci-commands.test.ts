@@ -15,16 +15,11 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { visible } from '../claude-code/katana/scripts/verdict-text.mjs';
 import { logJson, logNote, logText } from '../lib/ci-log.mjs';
 
 const LIB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../lib');
 const SKILLS = path.join(LIB, '../claude-code');
-
-/**
- * Not switched to lib/ci-log.mjs yet: other work owns its files. Usage
- * errors are covered for it too, through the shared formatUsageError.
- */
-const PENDING = ['katana'];
 
 const HASH = '##[error]PWN ##vso[task.complete result=Failed]PWN';
 const LEAD = `::error::PWN ${HASH}`;
@@ -87,12 +82,10 @@ const allSkills = fs
   .readdirSync(SKILLS)
   .filter((s) => fs.existsSync(cliOf(s)))
   .sort();
-const skills = allSkills.filter((s) => !PENDING.includes(s));
 
 describe('usage errors echo argv inert, in every CLI', () => {
   it('discovers the CLIs, so it cannot pass over none', () => {
     expect(allSkills.length).toBeGreaterThan(20);
-    for (const s of PENDING) expect(allSkills).toContain(s);
   });
 
   it.each(allSkills)('%s', (skill) => {
@@ -111,7 +104,7 @@ describe('usage errors echo argv inert, in every CLI', () => {
 });
 
 describe('a hostile value in each flag that takes one', () => {
-  it.each(skills)('%s', async (skill) => {
+  it.each(allSkills)('%s', async (skill) => {
     const { CLI_SPEC } = await import(cliOf(skill));
     const values = Object.entries(CLI_SPEC.values ?? {}) as [
       string,
@@ -376,6 +369,38 @@ const CASES: Case[] = [
     },
   },
   {
+    skill: 'katana',
+    name: 'a deleted test',
+    make: () => {
+      const diff = [
+        `diff --git a/${FILE} b/${FILE}`,
+        `--- a/${FILE}`,
+        '+++ /dev/null',
+        '@@ -1,2 +0,0 @@',
+        "-import { g } from './gatekeeper';",
+        `-it('${LEAD}', f);`,
+        '',
+      ].join('\n');
+      const areas = [
+        {
+          path: path.join(path.dirname(FILE), 'gatekeeper.ts'),
+          risk_score: 0.9,
+        },
+      ];
+      const cwd = tree({ 'd.patch': diff, 'a.json': { areas } });
+      const args = ['--no-write', '--diff-file', 'd.patch'];
+      return { args: [...args, '--critical-areas', 'a.json'], cwd };
+    },
+  },
+  {
+    skill: 'katana',
+    name: 'a skip with no row',
+    make: () => ({
+      args: ['--check'],
+      cwd: tree({ [FILE]: `it.skip('${LEAD}', f);\n` }),
+    }),
+  },
+  {
     skill: 'unquarantine',
     name: 'a ledger row',
     make: () => {
@@ -461,6 +486,10 @@ describe('planted repository text, through the real CLI', () => {
     const [result] = JSON.parse(read('o.json')).results;
     expect(result.file).toBe(FILE);
     expect(result.title).toContain(LEAD);
+  });
+
+  it('katana escapes both forms itself, for lines it joins', () => {
+    expect(visible(HASH)).toBe(HASH.replaceAll('##', '#\\x23'));
   });
 
   it('contracts/validate.mjs, as text and as JSON', () => {
@@ -560,7 +589,6 @@ describe('every print call in a skill goes through lib/ci-log.mjs', () => {
   it('finds no raw one, over a real denominator', () => {
     const scanned = [...files(SKILLS), ...files(LIB)]
       .map((p) => path.relative(path.join(LIB, '..'), p))
-      .filter((p) => !PENDING.some((s) => p.startsWith(`claude-code/${s}/`)))
       .map((p) =>
         rawPrints(p, fs.readFileSync(path.join(LIB, '..', p), 'utf8')),
       );
