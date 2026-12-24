@@ -5,12 +5,11 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    // checkJs is new for the kit; it was typechecked zero times before #1201.
-    // noImplicitAny stays off until the kit's JSDoc annotations land
-    // (~317 TS7006 parameter annotations, tracked in #1593): what this
-    // catches today is real type errors, not missing annotations.
-    "checkJs": true,
-    "noImplicitAny": false
+    // The kit and what it imports are JavaScript typed in JSDoc, so `strict`
+    // (noImplicitAny included) holds for them too: a wrong field name on a feed
+    // record is a type error (#1593). The records' types are in
+    // lib/contracts/records.d.mts.
+    "checkJs": true
   },
   "include": [
     "lib/site-kit/**/*.js",
