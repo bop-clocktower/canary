@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 // The feature matrix, tag groups and the ten-row rule (#1151, criteria 12-15).
 import { describe, expect, it } from 'vitest';
+import type {
+  RunRecord,
+  Scope,
+  TestStatus,
+} from '../lib/contracts/records.d.mts';
 import { FailuresByArea } from '../lib/site-kit/panels/failures-by-area.js';
 import { FeatureMatrix } from '../lib/site-kit/panels/feature-matrix.js';
 import { Flaky } from '../lib/site-kit/panels/flaky.js';
@@ -30,8 +35,11 @@ const run = (
   const r = runRecord({ suite, id: suite, results, ...over });
   return { ...r, run: { ...r.run, level } };
 };
-const of = (features: string[] | undefined, status = 'passed', over = {}) =>
-  result({ ...(features ? { features } : {}), status, ...over });
+const of = (
+  features: string[] | undefined,
+  status: TestStatus = 'passed',
+  over = {},
+) => result({ ...(features ? { features } : {}), status, ...over });
 /** The first table as rows of cell text. */
 const grid = (root: ParentNode) =>
   [...(root.querySelector('table')?.querySelectorAll('tr') ?? [])].map((tr) =>
@@ -232,7 +240,7 @@ describe('<canary-tag-groups>', () => {
 
 /** Suites whose latest run must not count, and why each is named (S5). */
 const test = of(['cart'], 'passed', { tags: ['promo:A'] });
-const LEFT_OUT: [string, object[], RegExp][] = [
+const LEFT_OUT: [string, RunRecord[], RegExp][] = [
   [
     'dark',
     [run('gone', 'unit', [test], { finished: iso(NOW - 12 * DAY) })],
@@ -266,7 +274,7 @@ describe.each(LEFT_OUT)('a %s run (criterion 14)', (_what, gone, named) => {
     ['matrix', FeatureMatrix],
     ['tag groups', TagGroups],
   ])('changes no count in the %s, and is named', (_panel, cls) => {
-    const feed = (runs: object[]) => siteFeed({ runs, tag_groups: groups });
+    const feed = (runs: RunRecord[]) => siteFeed({ runs, tag_groups: groups });
     const root = mount(cls, feed([good, ...gone]));
     expect(grid(root)).toEqual(grid(mount(cls, feed([good]))));
     expect(live(root)).toMatch(named);
@@ -400,7 +408,7 @@ describe('what the existing panels now say', () => {
 
   it('a description belongs to one test of one suite in one scope', () => {
     const described = [result({ title: 'y', description: 'Adds an item.' })];
-    const row = (scope: object, suite: string) => ({
+    const row = (scope: Scope, suite: string) => ({
       scope,
       suite,
       title: 'y',

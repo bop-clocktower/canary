@@ -4,6 +4,19 @@
 // kit/canary-site.js and kit/*.css from its own origin, so it runs under a
 // `script-src 'self'` CSP. The kit finds the feed through the meta tag.
 
+/** @import { SiteFeed } from '../../../lib/contracts/records.d.mts' */
+
+/**
+ * @typedef {object} Shell
+ * @property {string} title
+ * @property {string} meta
+ * @property {string} script
+ * @property {string} lead
+ * @property {string} body
+ * @property {string} [kit]
+ * @property {string} [nav]
+ */
+
 /**
  * Every panel, in the order of a reader's questions: what needs attention,
  * what is tested, are the suites healthy, what is unreliable or switched off,
@@ -24,12 +37,18 @@ export const PANEL_TAGS = [
   'canary-reporting',
 ];
 
-/** A panel only a configured project can use is left off everyone else's page. */
+/**
+ * A panel only a configured project can use is left off everyone else's page.
+ * @param {Pick<SiteFeed, 'tag_groups'>} doc
+ */
 export const panelsFor = (doc) =>
   PANEL_TAGS.filter(
-    (tag) => tag !== 'canary-tag-groups' || doc.tag_groups?.length > 0,
+    (tag) =>
+      tag !== 'canary-tag-groups' ||
+      /** @type {number} */ (doc.tag_groups?.length) > 0,
   );
 
+/** @param {string} s */
 const escape = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // Light-DOM text, shown only if the kit never runs (opened from file://, or
@@ -42,6 +61,7 @@ const FALLBACK =
 /**
  * The document around a page's body; `meta` names the data it loads. `kit` is
  * where the kit is from this page, and `nav` the links after the wordmark.
+ * @param {Shell} parts
  */
 function shell({ title, meta, script, lead, body, kit = 'kit/', nav = '' }) {
   const t = escape(title);
@@ -75,7 +95,10 @@ ${body}
 `;
 }
 
-/** Each element's id is its tag, so the attention list can link to a panel. */
+/**
+ * Each element's id is its tag, so the attention list can link to a panel.
+ * @param {string[]} tags
+ */
 const elements = (tags) =>
   tags
     .map((tag) => `      <${tag} id="${tag}">${FALLBACK}</${tag}>`)
@@ -87,6 +110,7 @@ const BANNER =
 /**
  * One site's page. The banner follows from the feed's own `sample` flag, so a
  * page built from a copied demo feed still carries it (S10).
+ * @param {{ title: string, doc: Pick<SiteFeed, 'sample' | 'tag_groups'>, inPicker?: boolean, review?: string }} options
  */
 export const page = ({ title, doc, inPicker = false, review = '' }) =>
   shell({
@@ -100,7 +124,10 @@ export const page = ({ title, doc, inPicker = false, review = '' }) =>
       review,
   });
 
-/** The front page of a build with several sites. */
+/**
+ * The front page of a build with several sites.
+ * @param {{ title: string, review?: string }} options
+ */
 export const pickerPage = ({ title, review = '' }) =>
   shell({
     title,
