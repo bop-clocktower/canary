@@ -11,6 +11,8 @@
 
 import { load } from 'js-yaml';
 
+import { ENDPOINT, endpointProblem } from './permission-endpoint.js';
+
 export type CellValue = 'allow' | 'deny' | 'own-tenant';
 const VALUES: readonly string[] = ['allow', 'deny', 'own-tenant'];
 
@@ -31,10 +33,6 @@ export interface Cell {
   targetTenant: string;
   expect: 'allow' | 'deny' | 'undeclared';
 }
-
-// Backtick, `$` and backslash are excluded from paths because the path is
-// spliced into a generated template literal.
-const ENDPOINT = /^([A-Z]+)\s+(\/[^\s`$\\]*)$/;
 
 /**
  * A model the author must fix, as opposed to a bug in canary (#2054). The CLI
@@ -71,11 +69,8 @@ export function parseMatrix(text: string): MatrixModel {
     );
   }
   for (const key of Object.keys(endpoints)) {
-    if (!ENDPOINT.test(key)) {
-      throw new ModelError(
-        `endpoint "${key}" must be written as "METHOD /path"`,
-      );
-    }
+    const problem = endpointProblem(key);
+    if (problem !== null) throw new ModelError(problem);
   }
   return {
     roles,
