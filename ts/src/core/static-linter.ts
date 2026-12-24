@@ -901,7 +901,7 @@ export class StaticLinter {
         isDomEmulationUnitTest(code),
       ),
       ...scanMissingAwait(lines, path),
-      ...scanMagicNumbers(lines, path),
+      ...scanMagicNumbers(scanned.split('\n'), path),
       ...scanSoundness(lines, path, fw === 'pytest'),
       ...(fw === 'pytest'
         ? scanAssertionFreePy(scanned, path)

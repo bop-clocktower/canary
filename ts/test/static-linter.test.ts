@@ -175,6 +175,23 @@ describe('StaticLinter', () => {
       });
     }
 
+    // #2128: a title in backticks is as much text as one in quotes.
+    it.each([
+      ['a title', 'test(`reader (#6535): a throttle on page ${at + 1}`, f);'],
+      ['a title over lines', 'test(`reader:\n  timeout #6535 on ${at}`, f);'],
+      ['its first line', 'test(`timeout #6535\n  on ${at}`, f);'],
+    ])('ignores a number in %s in backticks', (_name, code) => {
+      expect(rules(lint('title.spec.ts', code))).not.toContain('LINT-005');
+    });
+
+    it.each([
+      ['an interpolation', 'f(`${sleep(750)}`);'],
+      ['code between two templates', 'f(`a\nb`, { timeout: 750 }, `c\nd`);'],
+      ['a trailing comment', 'f(); // timeout 750'],
+    ])('still flags a timing value in %s', (_name, code) => {
+      expect(rules(lint('value.spec.ts', code))).toContain('LINT-005');
+    });
+
     it('still honours the small-number and HTTP-status allowlists', () => {
       expect(
         rules(lint('i.spec.ts', 'const t = { timeout: 200 };')),
