@@ -17,7 +17,8 @@
  *   - Slow-reader cases are the end-to-end repro: a 500 KB stub payload
  *     always, and a real `flake-check --json` (~300 KB) when `ts/dist` is
  *     built. Both are past the Linux buffer, so they are red before the fix on
- *     CI as well as on macOS.
+ *     CI as well as on macOS. The Skills (JS) CI job builds `ts/dist`, so it
+ *     runs this file too, with `CANARY_REQUIRE_DIST=1` (#2095).
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -41,13 +42,18 @@ const TS_ROOT = join(HERE, '..');
 const BIN = join(TS_ROOT, 'bin', 'canary.js');
 const PROBE = join(HERE, 'fixtures', 'async-pipe-exit-probe.cjs');
 const DIST_BUILT = existsSync(join(TS_ROOT, 'dist', 'cli.js'));
-if (!DIST_BUILT) {
-  reportAbstention(
-    'bin exit drain',
+
+/** What a missing build leaves unproven; throws where one is required (#2095). */
+function missingBuild(built: boolean, required?: string): string | null {
+  if (built) return null;
+  const message =
     'ts/dist is not built — the real CLI was not run against a slow reader ' +
-      'here, only the stub. Run `npm run build` in ts/ first.',
-  );
+    'here, only the stub. Run `npm run build` in ts/ first.';
+  if (required === '1') throw new Error(message);
+  return message;
 }
+const notBuilt = missingBuild(DIST_BUILT, process.env['CANARY_REQUIRE_DIST']);
+if (notBuilt !== null) reportAbstention('bin exit drain', notBuilt);
 /** Larger than any platform's pipe/socket buffer seen so far (Linux 146176). */
 const PAST_PIPE_BUFFER = 256 * 1024;
 
@@ -250,6 +256,14 @@ describe('canary bin drains stdout/stderr before process.exit (#1284)', () => {
     expect(res.code).toBe(3);
     expect(() => JSON.parse(res.stdout)).not.toThrow();
     expect(res.stdout.length).toBeGreaterThan(PAST_PIPE_BUFFER);
+  });
+});
+
+describe('a missing ts/dist (#2095)', () => {
+  it('fails only where a build is required', () => {
+    expect(() => missingBuild(false, '1')).toThrow(/ts\/dist is not built/);
+    expect(missingBuild(false)).toMatch(/ts\/dist is not built/);
+    expect(missingBuild(true, '1')).toBeNull();
   });
 });
 

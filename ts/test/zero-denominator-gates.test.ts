@@ -31,6 +31,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 interface Step {
   name?: string;
   run?: string;
+  env?: Record<string, string>;
 }
 interface Job {
   name?: string;
@@ -168,6 +169,27 @@ describe('#1057, #2095 — a skip behind a condition must announce itself', () =
       expect(job).not.toHaveProperty('container');
     },
   );
+});
+
+describe('#2095 — the exit drain of the built CLI is tested in a required job', () => {
+  const steps =
+    loadWorkflow('harness-quality.yml').jobs?.['skills-validate']?.steps ?? [];
+  const drain = steps.findIndex((s) =>
+    s.run?.includes('test/bin-exit-flushes-stdout.test.ts'),
+  );
+
+  it('runs once the engine is built', () => {
+    const build = steps.findIndex((s) => s.run?.includes('run build --prefix'));
+    expect(build).toBeGreaterThanOrEqual(0);
+    expect(drain).toBeGreaterThan(build);
+  });
+
+  it('fails when the build is missing, and hides no failure', () => {
+    expect(steps[drain]?.env).toEqual({ CANARY_REQUIRE_DIST: '1' });
+    expect(steps[drain]?.run).not.toContain('||');
+    expect(steps[drain]).not.toHaveProperty('continue-on-error');
+    expect(steps[drain]).not.toHaveProperty('if');
+  });
 });
 
 describe('finding the gates (#2095)', () => {
