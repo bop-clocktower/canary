@@ -93,6 +93,19 @@ export function isTestSupportPath(path: string): boolean {
   return components.some((part) => FIXTURE_COMPONENTS.has(part));
 }
 
+/** What a TypeScript declaration file ends in: it has no runtime code. */
+const DECLARATION_SUFFIXES = ['.d.ts', '.d.mts', '.d.cts'];
+
+/** The same rule for the config that takes globs. */
+export const DECLARATION_GLOBS: readonly string[] = DECLARATION_SUFFIXES.map(
+  (suffix) => `**/*${suffix}`,
+);
+
+/** True if `path` is a TypeScript declaration file. */
+export function isDeclarationPath(path: string): boolean {
+  return DECLARATION_SUFFIXES.some((suffix) => path.endsWith(suffix));
+}
+
 /**
  * Extensions that denote hand-authored, executable program source (#413).
  *

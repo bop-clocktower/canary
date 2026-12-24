@@ -11,6 +11,7 @@ import {
   stripComments,
   type Literals,
 } from './lexical/comments.js';
+import { isDeclarationPath } from './paths.js';
 import { splitLines } from './types.js';
 
 /**
@@ -23,7 +24,7 @@ import { splitLines } from './types.js';
  */
 function isTypeModuleCandidate(path: string): boolean {
   const base = path.slice(path.lastIndexOf('/') + 1);
-  if (base.endsWith('.d.ts')) return true;
+  if (isDeclarationPath(base)) return true;
   if (!/\.(ts|tsx|mts|cts)$/.test(base)) return false;
   if (base === 'types.ts' || base.endsWith('.types.ts')) return true;
   return path.split('/').slice(0, -1).includes('types');

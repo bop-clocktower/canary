@@ -102,9 +102,9 @@ PR lists `- N files: skipped as coverage-exempt (<globs>)` under its verdict.
 Each entry is a recorded gap: instrument the tree, then delete the entry.
 
 Reach for `heuristicExclude` when a path _can_ carry real coverage evidence but
-the naming heuristic would only guess (generated clients, ambient `.d.ts`
-declarations). Reach for `skipGlobs` when the path should never be judged at
-all.
+the naming heuristic would only guess (generated clients, ambient `.d.ts`,
+`.d.mts` and `.d.cts` declarations). Reach for `skipGlobs` when the path should
+never be judged at all.
 
 Both follow the same present-vs-absent contract: omit the key to keep the
 built-in default, or supply an explicit list — including `[]`, which means
@@ -249,12 +249,12 @@ producer. `canary guardian validate-coverage` warns when a document leans on
 into the format produces.
 
 Detection is two-stage and content-confirmed, never name-only. A filename gate
-(`types.ts`, `*.types.ts`, a `types/` directory, `*.d.ts`) decides which files
-are worth reading; the file is then suppressed **only** if it contains no
-runtime code. A `types.ts` that also exports an `enum`, a `const` map, or runs a
-statement is ordinary TypeScript and keeps its findings. Every uncertainty — an
-unreadable file, an unrecognised construct — resolves to "not type-only", so the
-finding survives.
+(`types.ts`, `*.types.ts`, a `types/` directory, `*.d.ts`, `*.d.mts`, `*.d.cts`)
+decides which files are worth reading; the file is then suppressed **only** if
+it contains no runtime code. A `types.ts` that also exports an `enum`, a `const`
+map, or runs a statement is ordinary TypeScript and keeps its findings. Every
+uncertainty — an unreadable file, an unrecognised construct — resolves to "not
+type-only", so the finding survives.
 
 Suppressed paths are always named in the skip list with their cause, grouped by
 reason so a shared cause is stated once

@@ -37,6 +37,7 @@ import {
   CoverageRatio,
   CoverageResult,
   Fidelity,
+  DECLARATION_GLOBS,
   LineRange,
   UnitCoverageDelta,
   coverageDegradedNotice,
@@ -587,12 +588,11 @@ export function filterTypeOnlyUnits(
  *
  * These paths carry a *source* extension but still have nothing a naming
  * heuristic could judge: ambient type declarations have no runtime behavior,
- * and generated clients/stubs are regenerated from a schema rather than
- * hand-authored. An explicit `heuristicExclude` in config (even `[]`) replaces
- * this list; the extension floor is NOT config-defeatable.
+ * and generated clients/stubs come from a schema. An explicit
+ * `heuristicExclude` in config (even `[]`) replaces this list, not the floor.
  */
 export const DEFAULT_HEURISTIC_EXCLUDE_GLOBS: readonly string[] = [
-  '**/*.d.ts',
+  ...DECLARATION_GLOBS,
   '**/__generated__/**',
   '**/generated/**',
   '**/*.generated.*',

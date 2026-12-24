@@ -11,6 +11,7 @@
  * will mutate, and the report still says "sampled N of M" (D7).
  */
 
+import { isDeclarationPath } from './diff-coverage/paths.js';
 import type { ChangedUnit, LineRange } from './diff-coverage/types.js';
 
 /** The D7 per-PR mutant budget. */
@@ -68,7 +69,7 @@ function isMutableSource(path: string): boolean {
   return (
     path.startsWith(SOURCE_PREFIX) &&
     path.endsWith('.ts') &&
-    !path.endsWith('.d.ts') &&
+    !isDeclarationPath(path) &&
     !path.endsWith('.test.ts')
   );
 }
