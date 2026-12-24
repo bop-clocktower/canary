@@ -28,7 +28,12 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
-import { findWaits, removableWaits, type Removal } from './wait-statements.js';
+import {
+  findWaits,
+  isPython,
+  removableWaits,
+  type Removal,
+} from './wait-statements.js';
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -210,13 +215,14 @@ function fixMissingAwait(code: string, changes: HealChange[]): string {
 function noteUnhealedWaits(code: string, result: HealResult): void {
   const waits = findWaits(code, result.file);
   result.unhealed = waits.length;
-  for (const { name, line, spansLines } of waits) {
-    const why = spansLines
-      ? 'spans lines'
-      : 'shares its line or takes a nested call, or the code around it needs it';
+  for (const { name, line, spansLines, hidden } of waits) {
+    let why =
+      'shares its line or takes a nested call, or the code around it needs it';
+    if (spansLines) why = 'spans lines';
+    if (hidden) why = 'looks like it is inside a comment or string; check it';
     result.skipped.push(
-      `${result.file}:${line}: ${name}(...) ${why}, so it was not auto-fixed. ` +
-        'Replace it with an event-based wait by hand.',
+      `${result.file}:${line}: ${name}(...) ${why}${hidden ? '. It' : ', so it'} was not auto-fixed. ` +
+        `${hidden ? 'If it runs, replace' : 'Replace'} it with an event-based wait by hand.`,
     );
   }
 }
@@ -238,7 +244,7 @@ export class PatternHealer {
     // keyword is a SyntaxError written to disk. Whether a Python call sits in
     // an `async def` needs scope this regex pass does not have, so the fix is
     // not unambiguous there and is not applied.
-    if (!path.endsWith('.py')) code = fixMissingAwait(code, result.changes);
+    if (!isPython(path)) code = fixMissingAwait(code, result.changes);
 
     result.patched_content = code;
 

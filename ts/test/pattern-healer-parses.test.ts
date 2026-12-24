@@ -244,3 +244,153 @@ describe.runIf(hasPython)('Python: the healed file parses (#2121)', () => {
     expect(pyErrors(result.patched_content)).toEqual([]);
   });
 });
+
+// The lexer can take code for text. A wait it hides must not read as a clean
+// file: it is healed where that is sure, and named everywhere else.
+describe('a wait the lexer cannot see is never silent (#2121)', () => {
+  const wait = '  await page.waitForTimeout(5);';
+
+  it.each([
+    ['a regex after if (...)', 'x.ts', '  if (f) /\\/*$/.test(f);\n'],
+    ['a backtick in a regex', 'x.ts', '  if (a) /`/.test(b);\n', '\n  f(`x`);'],
+    [
+      'a // in a string',
+      'x.ts',
+      "  if (a) /`/.x;\n  u = 'http://y';",
+      '\n  f(`x`);',
+    ],
+    ['an open block comment', 'x.ts', '  /* never closed\n'],
+    ['a block comment', 'x.ts', '  /*\n', '\n  */'],
+    ['// inside a template', 'x.ts', '  if (a) /`/.x;\n  t = `\n// `;'],
+    [
+      'a // comment that ends one above',
+      'x.ts',
+      '  if (a) /`/.x;\n/*\n// */',
+      '\n  f(`x`);',
+    ],
+  ])('names a wait below %s', (_name, file, above, below = '') => {
+    const source = inTest(above + wait + below);
+    const line = source.split('\n').findIndex((l) => l.includes('page.w')) + 1;
+    const result = heal(file, source);
+    expect(result.patched_content).toBe(source);
+    expect(result.skipped).toEqual([
+      expect.stringMatching(
+        `${file}:${line}: .*looks like it is inside a comment or string; check it`,
+      ),
+    ]);
+    expect(result.unhealed).toBe(1);
+  });
+
+  it.each([
+    ['a /* in JSX text', '  render(<p>src/*</p>);\n', ''],
+    [
+      'backticks in JSX text',
+      '  render(<p>a ` b</p>);\n',
+      '\n  render(<p>`</p>);',
+    ],
+  ])('heals a .js wait below %s', (_name, above, below) => {
+    const result = heal('jsx.spec.js', inTest(above + wait + below));
+    expect(result.changes.map((c) => c.line)).toEqual([3]);
+    expect(result.skipped).toEqual([]);
+  });
+
+  it('names a wait far along a line without reading back each time', () => {
+    const source = '// ' + 'page.waitForTimeout(5);'.repeat(20000);
+    expect(heal('min.ts', source).unhealed).toBeGreaterThan(19000);
+  }, 2000);
+
+  it('keeps line order when seen and hidden waits mix', () => {
+    const source = `/*\npage.waitForTimeout(1)\n*/\nf(page.waitForTimeout(2));\n`;
+    expect(
+      heal('mix.spec.ts', source).skipped.map((n) => /ts:(\d+)/.exec(n)?.[1]),
+    ).toEqual(['2', '4']);
+  });
+
+  it.each([
+    ['x.ts', '// page.waitForTimeout(5);\n'],
+    ['x.ts', '  f(); // was page.waitForTimeout(5)\n'],
+    ['x.ts', '/**\n * page.waitForTimeout(5);\n */\n'],
+    ['x.ts', "it('page.waitForTimeout(5) is slow', f);\n"],
+    ['x.py', "# don't time.sleep(5)\n"],
+  ])('says nothing about certain text in %s: %s', (file, source) => {
+    expect(heal(file, source).skipped).toEqual([]);
+  });
+
+  it.each([
+    ['a quote before #', "x = '#'; f(time.sleep(5))\n"],
+    ['a triple quote after #', '# """; time.sleep(5)\n'],
+  ])('is not certain in Python with %s', (_name, source) => {
+    expect(heal('x.py', source).skipped).toHaveLength(1);
+  });
+});
+
+it.each([
+  ['a.ts', 'if (a) /`/.x;\npage.waitForTimeout( // x)\n5);\n'],
+  ['a.ts', 'if (a) /`/.x;\npage.waitForTimeout( /* x)\n*/ 5);\n'],
+  ['a.ts', 'if (a) /`/.x;\nif /* c */ (x)\npage.waitForTimeout(5);\ng();\n'],
+  ['a.py', 'x = """\n# (\ntime.sleep(5)\n'],
+])('heals nothing below text the lexer gave up on: %s', (f, s) => {
+  const result = heal(f, s);
+  expect(result.patched_content).toBe(s);
+  expect(result.unhealed).toBe(1);
+});
+
+describe('a wait the code around it needs is named (#2121)', () => {
+  const W = 'page.waitForTimeout(5)';
+  const long = `/* ${'why '.repeat(50)}*/`;
+
+  it.each([
+    ['if, far from its (', 'a.ts', `if ${long} (x)\n${W};\ng();\n`],
+    ['for await', 'a.ts', `for   await ${long} (const a of b)\n${W};\ng();\n`],
+    ['export default', 'a.ts', `export default\n${W};\ng();\n`],
+    ['a for update', 'a.ts', `for (let i = 0; i < 3;\n${W}\n) g();\n`],
+    ['a for test', 'a.ts', `for (let i = 0;\n${W};\ni++) g();\n`],
+    ['a ?: in a case', 'a.ts', `switch (a) {\ncase 1: x = c ? b :\n${W};\n}\n`],
+    ['a label in a case', 'a.ts', `switch (a) {\ncase 1: b:\n${W};\ng();\n}\n`],
+    ['a default: key', 'a.ts', `const o = {\n default:\n${W}\n};\n`],
+    ['a JSX attribute', 'a.tsx', `const a = <A b={\n${W}\n} />;\n`],
+    ['a second JSX child', 'a.jsx', `const a = <A>{x}{\n${W}\n}</A>;\n`],
+    ['a JSX child', 'a.jsx', `const a = <A>{\n${W}\n}</A>;\n`],
+    ['a Svelte attribute', 'a.svelte', `<A b={\n${W}\n} />\n`],
+    [
+      'a ) whose ( the lexer hid',
+      'a.ts',
+      `if (a) /\`/.x;\nif (y /*\`*/)\n${W};\ng();\n`,
+    ],
+    ['if in .vue', 'a.vue', `<script>\nif (x)\n${W};\ng();\n</script>\n`],
+    ['if in .svelte', 'a.svelte', `<script>\nif (x)\n${W};\ng();\n</script>\n`],
+    ['a lambda', 'a.py', 'x = (lambda:\ntime.sleep(5)\nif c else d)\n'],
+    ['a generator', 'a.py', 'x = [lambda:\ntime.sleep(5)\nfor a in b]\n'],
+  ])('%s', (_name, file, source) => {
+    const result = heal(file, source);
+    expect(result.changes).toEqual([]);
+    expect(result.skipped).toEqual([
+      expect.stringContaining('the code around it needs it'),
+    ]);
+  });
+
+  it.each([
+    ['a script', 'a.vue', `<script>\nf();\n${W};\n</script>\n`],
+    [
+      'a typed function',
+      'a.tsx',
+      `f(async (): Promise<void> => {\n${W}\n});\n`,
+    ],
+    ['a .ts function', 'a.ts', `function f(): A<B> {\n${W}\n}\n`],
+    ['a .tsx function', 'a.tsx', `function f(): A<B> {\n${W};\n}\n`],
+    ['a longer one', 'a.tsx', `function f(): A<B> {\n${W}\ng()\n}\n`],
+    ['code below an f-string', 'a.py', 'x = (f"{a:>3}")\ntime.sleep(5)\n'],
+    ['a try block', 'a.tsx', `try {\n${W}\n} finally {\n${W}\n}\n`],
+    ['a call before a bracket', 'a.ts', `f([1], { a: (2) });\n${W};\n`],
+    ['default: of a switch', 'a.ts', `switch (a) {\ndefault:\n${W};\n}\n`],
+  ])('still heals in %s', (_name, file, source) => {
+    expect(heal(file, source).skipped).toEqual([]);
+  });
+
+  it.each(['a.PY', 'a.pyw'])('%s is Python', (file) => {
+    const source = 'if x:\n    time.sleep(5)\npage.click("a")\n';
+    expect(heal(file, source).patched_content).toMatch(
+      /^if x:\n {4}pass {2}# TODO.*\npage\.click\("a"\)\n$/,
+    );
+  });
+});

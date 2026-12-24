@@ -6,23 +6,38 @@
  * and `if (slow)` above it would adopt the next statement. Everything here reads
  * the source with strings, comments and regex literals blanked, so a bracket
  * that is left is code. When in doubt the wait stays, and the healer names it.
+ * The blanking is a lexer's guess, so a wait it hides is named as well.
  */
 
-import { blankNonCode } from './string-literals.js';
+import { blankNonCode, type BlankOptions } from './string-literals.js';
 
 interface Wait {
   name: string;
   line: number;
   spansLines: boolean;
+  /** The lexer read it as text, which it can get wrong. */
+  hidden?: boolean;
 }
 
-const PYTHON = /\.py$/;
-const JAVASCRIPT = /\.[cm]?[jt]sx?$/i;
+const PYTHON = /\.pyw?$/i;
+/** A `.vue`/`.svelte` test helper is judged by the rules of its script. */
+const JAVASCRIPT = /\.(?:[cm]?[jt]sx?|vue|svelte)$/i;
+/** Plain `.js` may hold JSX too, whose text is not code. */
+const MAY_HOLD_JSX = /\.(?:[cm]?js|[jt]sx)$/i;
 
-/** The sleep/wait calls in `code`, outside strings and comments. */
+export const isPython = (path: string): boolean => PYTHON.test(path);
+
+function blankOptions(path: string): BlankOptions {
+  return { python: isPython(path), jsx: MAY_HOLD_JSX.test(path) };
+}
+
+const WAIT = String.raw`(?<![\w$.])(time\.sleep|page\.waitForTimeout)\s*\(`;
+
+/** Every sleep/wait call in `code`, by line, but those surely in a comment. */
 export function findWaits(code: string, path: string): Wait[] {
-  const only = blankNonCode(code, { python: PYTHON.test(path), path });
-  const token = /(?<![\w$.])(time\.sleep|page\.waitForTimeout)\s*\(|[\n()]/g;
+  const only = blankNonCode(code, blankOptions(path));
+  const token = new RegExp(`${WAIT}|[\\n()]`, 'g');
+  const seen = new Set<number>();
   const waits: Wait[] = [];
   const open: (Wait | null)[] = [];
   let line = 1;
@@ -32,6 +47,7 @@ export function findWaits(code: string, path: string): Wait[] {
       // Until its `)` turns up on the same line, a call spans lines.
       const wait = { name: m[1], line, spansLines: true };
       waits.push(wait);
+      seen.add(m.index);
       open.push(wait);
     } else if (m[0] === '(') open.push(null);
     else if (m[0] === ')') {
@@ -40,7 +56,40 @@ export function findWaits(code: string, path: string): Wait[] {
     }
     line += m[0].split('\n').length - 1;
   }
+  const hidden = hiddenWaits(code, path, seen);
+  return [...waits, ...hidden].sort((a, b) => a.line - b.line);
+}
+
+/** The waits in the raw source that blanking hid, unless provably text. */
+function hiddenWaits(code: string, path: string, seen: Set<number>): Wait[] {
+  const waits: Wait[] = [];
+  let line = 1;
+  let from = 0;
+  let start = 0; // of the line
+  for (const m of code.matchAll(new RegExp(WAIT, 'g'))) {
+    const gap = code.slice(from, m.index);
+    line += gap.split('\n').length - 1;
+    if (gap.includes('\n')) start = from + gap.lastIndexOf('\n') + 1;
+    from = m.index;
+    // Far along a (minified) line nothing is sure, which keeps this linear.
+    const sure =
+      from - start < 999 && surelyText(code.slice(start, from), isPython(path));
+    if (!seen.has(from) && !sure)
+      waits.push({ name: m[1]!, line, spansLines: false, hidden: true });
+  }
   return waits;
+}
+
+/**
+ * Is a wait after `before`, the start of its line, certainly not code? It is
+ * straight after a quote, which no call can be, or after a comment marker with
+ * nothing on the line that could have put the marker itself in a string, or
+ * have ended a comment or string opened above.
+ */
+function surelyText(before: string, python: boolean): boolean {
+  if (/['"`]$/.test(before)) return true;
+  if (python) return /^[^'"#]*#(?!.*(?:'''|"""))/.test(before);
+  return /^(?:[^'"`/<]*\/\/|\s*\*(?!\/))(?!.*(?:\*\/|`))/.test(before);
 }
 
 /** How to replace one wait. */
@@ -64,18 +113,22 @@ export function removableWaits(
   code: string,
   path: string,
 ): (at: number, length: number) => Removal | null {
-  const python = PYTHON.test(path);
-  const only = blankNonCode(code, { python, path });
+  const only = blankNonCode(code, blankOptions(path));
+  const nest: Nesting = { at: 0, open: [], opens: new Map(), tails: new Map() };
   /** Where the last replaced wait ends, and the last code before that wait. */
   let from = 0;
   let last = -1;
+  // Blanking leaves no comment marker, unless the lexer met something it could
+  // not end and gave up: from there on a bracket may be text.
+  const lost = only.search(isPython(path) ? /#/ : /\/[/*]/);
   return (at, length) => {
     const end = at + length;
     const call = only.slice(at, end);
-    if (!WHOLE_CALL.test(call)) return null;
+    if (!WHOLE_CALL.test(call) || (lost >= 0 && lost < end)) return null;
     const before = lastCode(only, from, at) ?? last;
-    const site = { only, before, at, end, closed: call.includes(';') };
-    const removal = judge(site, python, path);
+    readBrackets(nest, only, at);
+    const closed = call.includes(';');
+    const removal = judge({ only, before, at, end, closed, nest }, path);
     if (removal !== null) [from, last] = [end, before];
     return removal;
   };
@@ -89,13 +142,41 @@ interface Site {
   end: number;
   /** The call ends in its own `;`. */
   closed: boolean;
+  nest: Nesting;
 }
 
-function judge(site: Site, python: boolean, path: string): Removal | null {
-  if (python) return pythonRemoval(site);
+/** The brackets read so far, up to `at`. */
+interface Nesting {
+  at: number;
+  /** The offsets of those still open. */
+  open: number[];
+  /** The opener of each closed one. */
+  opens: Map<number, number>;
+  /** The last code before an offset asked about. */
+  tails: Map<number, number>;
+}
+
+/**
+ * Read on to `to`. One that closes nothing is ignored, so doubt stays open: a
+ * blanked Python f-string can keep the `{` of a field and lose its `}`.
+ */
+function readBrackets(n: Nesting, only: string, to: number): void {
+  for (; n.at < to; n.at += 1) {
+    const c = only[n.at]!;
+    if ('([{'.includes(c)) n.open.push(n.at);
+    const pair = ')]}'.indexOf(c);
+    if (pair < 0 || only[n.open.at(-1) ?? -1] !== '([{'[pair]) continue;
+    n.opens.set(n.at, n.open.pop()!);
+  }
+}
+
+function judge(site: Site, path: string): Removal | null {
   // Another extension (a `.txt` sample) names no language to judge by.
-  if (!JAVASCRIPT.test(path)) return {};
-  return isJsStatement(site) ? { marker: '//' } : null;
+  if (!isPython(path) && !JAVASCRIPT.test(path)) return {};
+  // Inside parentheses or an array it is a value, not a statement.
+  if ('(['.includes(site.only[site.nest.open.at(-1) ?? -1] ?? '{')) return null;
+  if (isPython(path)) return pythonRemoval(site);
+  return isJsStatement(site, MAY_HOLD_JSX.test(path)) ? { marker: '//' } : null;
 }
 
 function lastCode(only: string, from: number, to: number): number | null {
@@ -134,7 +215,7 @@ function indentAfter(only: string, end: number): string | null {
 }
 
 const JS_KEYWORD_BEFORE =
-  /(?<![\w$.])(?:else|do|await|typeof|void|delete|new|in|instanceof)$/;
+  /(?<![\w$.])(?:else|do|default|await|typeof|void|delete|new|in|instanceof)$/;
 /** What, on the line below, would join the statement above it. */
 const JS_JOINS = /^(?:\+(?!\+)|-(?!-)|[([{`.,?:*/%&|<>=^])/;
 
@@ -142,30 +223,57 @@ const JS_JOINS = /^(?:\+(?!\+)|-(?!-)|[([{`.,?:*/%&|<>=^])/;
  * Is the call a statement of its own that can go? Something must end the
  * statement above, and removing the call must not join that one to the next.
  */
-function isJsStatement({ only, before, end, closed }: Site): boolean {
+function isJsStatement(site: Site, jsx: boolean): boolean {
+  const { only, before, end, closed, nest } = site;
   const above = before < 0 ? ';' : only[before]!;
   const line = only.slice(only.lastIndexOf('\n', before) + 1, before + 1);
   const joins = JS_JOINS.test(nextCode(only, end, 2));
   if (!closed && joins) return false;
   if (above === ';') return true;
-  if (above === '{') return only[before - 1] !== '$'; // not a `${`
-  if (above === ':') return /^\s*(?:case\b.*|default\s*):$/.test(line);
+  if (above === '{') return !opensExpression(site, jsx);
+  if (above === ':') return endsCaseClause(site, line);
   if (joins) return false;
-  if (above === ')') return !closesControlHeader(only, before);
-  // No semicolon above: the line break ends that statement after an operand,
-  // not after an operator or a keyword. A regex literal's `/` reads as an
-  // operator, so a wait below one is named rather than guessed at.
+  if (above === ')') return !closesControlHeader(site, nest.opens.get(before));
+  return endsOperand(line);
+}
+
+/**
+ * No semicolon above: the line break ends that statement after an operand, not
+ * after an operator or a keyword. A regex literal's `/` reads as an operator,
+ * so a wait below one is named rather than guessed at.
+ */
+function endsOperand(line: string): boolean {
   return /(?:[\w$\]}'"`]|\+\+|--)$/.test(line) && !JS_KEYWORD_BEFORE.test(line);
 }
 
-/** Does the `)` at `close` end an `if (...)`, whose body would be the call? */
-function closesControlHeader(only: string, close: number): boolean {
-  let depth = 0;
-  let i = close;
-  for (; i >= 0; i -= 1) {
-    if (only[i] === ')') depth += 1;
-    else if (only[i] === '(' && (depth -= 1) === 0) break;
-  }
-  const head = only.slice(Math.max(0, i - 20), Math.max(0, i));
-  return /(?<![\w$.])(?:if|while|with|for(?:\s+await)?)\s*$/.test(head);
+/** Does the `{` above open a value: `${`, or JSX's `b={` and `<A>{`? */
+function opensExpression(site: Site, jsx: boolean): boolean {
+  const { only, before, end, closed } = site;
+  if (only[before - 1] === '$') return true;
+  const head = tail(site, before);
+  if (head.endsWith('=')) return true;
+  // A lone call in braces: in JSX a child, unless something opened a block.
+  if (!jsx || closed || nextCode(only, end, 1) !== '}') return false;
+  return !/(?:[){;]|=>|(?<![\w$.])(?:else|try|finally|do))$/.test(head);
+}
+
+/** Is `line` a `case x:` or `default:` of a switch, not a key or a `?:`? */
+function endsCaseClause(site: Site, line: string): boolean {
+  if (!/^\s*(?:case\b[^:]*|default\s*):$/.test(line)) return false;
+  return tail(site, site.nest.open.at(-1) ?? 0).endsWith(')'); // `switch (x) {`
+}
+
+/** The last code before `at`, however much blanked text lies between. */
+function tail({ only, nest }: Site, at: number): string {
+  // Kept, since a run of waits can ask about the same long gap each time.
+  const last = nest.tails.get(at) ?? lastCode(only, 0, at) ?? -1;
+  nest.tails.set(at, last);
+  return only.slice(Math.max(0, last - 9), last + 1);
+}
+
+/** Does the `(` at `open` follow an `if`, whose body would be the call? */
+function closesControlHeader(site: Site, open: number | undefined): boolean {
+  if (open === undefined) return true; // unmatched: in doubt, it does
+  // `await (` starts no statement but a `for await`'s, or stands on its own.
+  return /(?<![\w$.])(?:if|while|with|for|await)$/.test(tail(site, open));
 }
