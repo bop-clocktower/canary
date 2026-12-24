@@ -6,22 +6,19 @@
  * cannot be judged fails CLOSED: a wrong "executable" is one noisy finding.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import {
   afterCode,
   endLine,
   skipRegex,
   startsRegex,
   stepLiteral,
-  stripComments,
   type Literals,
 } from './comments.js';
+import { readByLanguage } from './language.js';
 import {
   expandRanges,
   matchFile,
-  splitLines,
+  readSource,
   type ChangedUnit,
   type FileCoverage,
   type LineHits,
@@ -192,25 +189,21 @@ function nearestRecordAbove(
 
 /**
  * Changed line -> the line whose hits decide it; `null`: cannot judge at all.
- *
- * Where the two readings of the source differ, one has misread a literal and
- * may have dropped code as a comment. Then a line counts if either reading
- * keeps it. The line by line reading goes first: it is the one that recovers.
+ * `path` names the language the source is read as (see `readByLanguage`).
  */
 export function attributeLines(
   added: number[],
   measured: ReadonlySet<number>,
   source: string | null,
+  path: string,
 ): Map<number, number> | null {
   if (source === null || source.length > MAX_SOURCE_CHARS) return null;
-  const code = ['', ...splitLines(stripComments(source, false))];
-  if (added.some((ln) => ln >= code.length)) return null;
-  const maps = [groupStatements(code, measured, false)];
-  const other = ['', ...splitLines(stripComments(source))];
-  if (other.some((line, ln) => line !== code[ln])) {
-    maps.push(groupStatements(other, measured, true));
-    maps.push(nearestRecordAbove(other, measured));
-  }
+  const { code, loose, unsupported } = readByLanguage(source, path);
+  if (added.some((ln) => ln >= code[0]!.lines.length)) return null;
+  const maps = code.map((c) => groupStatements(c.lines, measured, c.whole));
+  const nearest = nearestRecordAbove(loose, measured);
+  if (unsupported) maps.unshift(nearest);
+  else maps.push(nearest);
   const out = new Map<number, number>();
   for (const ln of added) {
     // A recorded line always scores itself, whatever the grouping says.
@@ -219,15 +212,6 @@ export function attributeLines(
     else if (map) out.set(ln, map.get(ln)!);
   }
   return out;
-}
-
-/** Repo-relative source at head; `null` when unreadable. */
-function readSource(repoRoot: string, path: string): string | null {
-  try {
-    return readFileSync(join(repoRoot, path), 'utf-8');
-  } catch {
-    return null;
-  }
 }
 
 /** `index` (copied) with continuation lines folded in; unjudgeable: unmeasured. */
@@ -243,7 +227,10 @@ export function withContinuations(
     if (!file?.coverable || key === undefined) continue;
     const source = readSource(repoRoot, unit.path);
     const added = expandRanges(unit.added_ranges);
-    out[key] = fold(file, attributeLines(added, file.coverable, source));
+    out[key] = fold(
+      file,
+      attributeLines(added, file.coverable, source, unit.path),
+    );
   }
   return out;
 }

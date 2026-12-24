@@ -1,10 +1,12 @@
 /**
  * The coverage resolver's shared shapes, plus the small primitives every tier
  * needs to speak about them (line arithmetic, Python-parity parsing, path
- * matching). Leaf module: it imports nothing from the rest of the resolver.
+ * matching, reading a changed file). Leaf module: it imports nothing from the
+ * rest of the resolver.
  */
 
-import { basename, extname } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
 
 /** Confidence tier of a coverage signal (lower rank == higher fidelity). */
 export enum Fidelity {
@@ -194,6 +196,15 @@ export function matchFile(
     }
   }
   return matches.length === 1 ? matches[0]! : null;
+}
+
+/** Repo-relative source at head; `null` when unreadable. */
+export function readSource(repoRoot: string, path: string): string | null {
+  try {
+    return readFileSync(join(repoRoot, path), 'utf-8');
+  } catch {
+    return null;
+  }
 }
 
 /** Render ranges compactly, e.g. `[[12, 28], [30, 30]]` → `"12-28, 30"`. */

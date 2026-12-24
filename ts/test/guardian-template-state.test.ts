@@ -110,7 +110,12 @@ describe('attributeLines: a misread backtick hides nothing (#1565)', () => {
   it.each(heads)('%s, then a glob in a template', (_name, head) => {
     const source = `${head}\nconst g = \`packages/*/src\`;\n${statement}`;
     const at = source.split('\n').length;
-    const got = attributeLines([at - 1, at], new Set([1, at - 2]), source);
+    const got = attributeLines(
+      [at - 1, at],
+      new Set([1, at - 2]),
+      source,
+      'a.ts',
+    );
     expect([...got!.values()]).toEqual([at - 2, at - 2]);
   });
 
@@ -121,6 +126,7 @@ describe('attributeLines: a misread backtick hides nothing (#1565)', () => {
       [at - 1, at],
       new Set([1, at - 2]),
       `${source}\n/* later */\nz();`,
+      'a.ts',
     );
     expect([...got!.values()]).toEqual([at - 2, at - 2]);
   });
@@ -129,7 +135,9 @@ describe('attributeLines: a misread backtick hides nothing (#1565)', () => {
     const source =
       'const a = <p>Press ` to open</p>;\nconst g = `packages/*/src`;\n' +
       'const r =\n  compute();';
-    expect(attributeLines([3], new Set([1, 4]), source)?.get(3)).toBe(4);
+    expect(attributeLines([3], new Set([1, 4]), source, 'a.ts')?.get(3)).toBe(
+      4,
+    );
   });
 });
 
@@ -147,7 +155,7 @@ describe('attributeLines: a comment inside a statement never splits it (#1565)',
     '%s, after an apostrophe and backticks in JSX text',
     (_name, statement) => {
       const source = `const a = <p>don't use \`x\`</p>;\n${statement}`;
-      const got = attributeLines([3, 4, 5], new Set([1, 2]), source);
+      const got = attributeLines([3, 4, 5], new Set([1, 2]), source, 'a.ts');
       expect([...got!]).toEqual([[5, 2]]);
     },
   );
@@ -158,7 +166,9 @@ describe('a quoted `*/` before a `/*` in a template (#1553)', () => {
     const source =
       'const t = `\n"*/" /* x\n`;\nrun(\n  a);\n// */\nconst g = 1;';
     expect(stripComments(source)).toBe(source.replace('// */', ''));
-    expect(attributeLines([5], new Set([1, 4, 7]), source)?.get(5)).toBe(4);
+    expect(
+      attributeLines([5], new Set([1, 4, 7]), source, 'a.ts')?.get(5),
+    ).toBe(4);
   });
 });
 

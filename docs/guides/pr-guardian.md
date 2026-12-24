@@ -172,6 +172,24 @@ is unreadable, larger than 2 MB, or shorter than the diff (not the source the
 diff describes), the file is scored as if the report never said what it
 measured: every changed line counts, and absence means uncovered.
 
+That judgement reads the source by the rules of its language, picked from the
+file extension ([#2119]). A line is only ever dropped as a comment where those
+rules are known:
+
+| Files                                                                                                                                                                                             | How comments and strings are read                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JavaScript and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`)                                                                                                          | JavaScript rules.                                                                                                                                                                                                         |
+| Python (`.py`, `.pyi`)                                                                                                                                                                            | Python rules: `#` comments, triple-quoted strings, f-strings, `//` as division. Docstrings are not coverable. A file with a quote that never closes is read as unsupported.                                               |
+| C-style (`.vue`, `.svelte`, `.astro`, `.php`, `.java`, `.kt`, `.kts`, `.scala`, `.groovy`, `.cs`, `.go`, `.rs`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.m`, `.mm`, `.swift`, `.dart`) | JavaScript rules, but a dropped line must itself look like a comment (`//`, `/*`, or a leading `*`). A file with a heredoc (`<<<`), or a single- or double-quoted string that runs past its line, is read as unsupported. |
+| Everything else, such as Ruby, shell, Perl, Lua, R, Julia, Elixir, Erlang, Clojure, F# and Visual Basic                                                                                           | **Unsupported**: nothing is dropped.                                                                                                                                                                                      |
+
+In an unsupported file the guardian cannot tell a comment from code, so every
+changed line that is not blank counts as code and is scored by the nearest
+recorded line above it. A changed comment inside an untested function is then
+reported. That is noise, and it is the safe direction: the alternative is to
+hide untested code. Lines above the first recorded line stay "not coverable", as
+above, unless their statement has a record.
+
 The rule is per-**report**, because absence only means "not coverable" where the
 report says what it measured. lcov and Cobertura say so by construction. The
 `coverage.json` contract does not: a line absent from both of its fields is
@@ -584,6 +602,7 @@ a reviewer facing 68 findings had no way to tell which one mattered ([#553]).
 [#655]: https://github.com/bop-clocktower/canary/issues/655
 [#657]: https://github.com/bop-clocktower/canary/issues/657
 [#1314]: https://github.com/bop-clocktower/canary/issues/1314
+[#2119]: https://github.com/bop-clocktower/canary/issues/2119
 [#1291]: https://github.com/bop-clocktower/canary/issues/1291
 [#1414]: https://github.com/bop-clocktower/canary/issues/1414
 [#1415]: https://github.com/bop-clocktower/canary/issues/1415
