@@ -1,0 +1,8 @@
+{
+  "reason": "Stale-issue sweep batch 5 (#1593, #2119, #2120, #2121, #1444, #1703 item 1): module-size 72453->73030 (+577), measured with `harness check-arch --json` (CLI 14.1.1) by summing the 64 module-size scopes, once on main a4bc49ad and once on this branch. The printed delta uses the floor 72056 and overstates the change. newViolations is [] and the only regression is this aggregate. The growth is the fixes: a statement check so heal-test never leaves a file that does not parse, one recogniser for parameterised test declarations, and per-language comment rules for the guardian's changed lines. Each replaces a wrong or silent answer, and dropping one would bring it back. Written by the change author under the AGENTS.md rule; not an owner approval.",
+  "categories": {
+    "module-size": 73030
+  },
+  "violationIds": [],
+  "createdFrom": "a4bc49ad"
+}
