@@ -82,9 +82,9 @@ and the provenance is the commit that renamed it. The text output says why:
   may not be the commit the diff was taken from, so the file on disk, with the
   diff's edits undone, is read too. If both fit the diff and differ, the tests
   of both are recorded. An unedited rename has nothing to check the disk
-  against, so without git the renamed file is taken as it is now. Unless the
-  two agree, a mock seen in the old file is reported as `may have mocked it`,
-  and it never cancels an alarm.
+  against, so without git the renamed file is taken as it is now. Unless the two
+  agree, a mock seen in the old file is reported as `may have mocked it`, and it
+  never cancels an alarm.
 - **A file over 50 MB**, or one that a partial clone lacks, is not read: katana
   never makes git fetch. Only that file counts as unread.
 - **If neither can be read**, katana records the tests the diff shows, alarms on
@@ -99,8 +99,11 @@ and the provenance is the commit that renamed it. The text output says why:
 **A `--diff-file` can hold a series of patches** (`git format-patch`,
 `git log -p`), oldest or newest first. A test edited in one patch and removed in
 a later one is recorded; one removed and added back later is not, nor is one the
-series itself added. Katana tells the order from the blob ids and the dates.
-When a log shows neither, a test that is gone in either order is recorded.
+series itself added. A second test of a title the file already had is not a new
+test: when both go, the title is recorded. If katana cannot read the file as it
+was before the series, it records the title as well. Katana tells the order from
+the blob ids and the dates. When a log shows neither, a test that is gone in
+either order is recorded.
 
 ## The one thing it alarms on
 
@@ -873,6 +876,11 @@ don't let it read as green:
   and a parametrized `it.each(…)('title', …)`, are not seen, so a file that
   holds only such tests can be deleted, or renamed out of the tests, without a
   row or an alarm.
+- **The order of a log can be told wrongly.** Where the blob ids of a `git log`
+  do not show which patch came first, katana goes by the dates. Commits whose
+  dates are out of order, after a rebase or with a wrong clock, can make it read
+  the log backwards, and a test that is gone then looks as if it came back. Use
+  `git format-patch --stdout`, or let katana read the diff from git itself.
 - **Name/dir coverage is heuristic.** "Last coverage" is inferred from test
   names, directory layout and imports, not a real coverage run. Treat
   `heuristic` findings as prompts to look, not verdicts.

@@ -91,6 +91,29 @@ const says = (section, sign, name) =>
     h.lines.some((l) => l[0] === sign && l.includes(name)),
   );
 
+/** Does a text declare the test? A title is all between two of one quote. */
+const declares = (text, name) =>
+  text.includes(`def ${name}`) ||
+  ["'", '"', '`'].some((q) => text.includes(q + name + q));
+
+/** The texts the file may have had before this section, or none. */
+const textsBefore = ({ created, before }) =>
+  created ? [''] : (before?.() ?? []);
+
+/**
+ * Did the diff only add the test, or a second one of its title, and take no
+ * more than that away again? A file can declare one title twice, so a `+` line
+ * alone does not say that it is new. In doubt, it was there and it is gone.
+ */
+function onlyAdded(first, events, name) {
+  if (!first.every((e) => e.added && !says(e.section, '-', name))) return false;
+  const known = first.map((e) => textsBefore(e.section));
+  if (known.some((texts) => !texts.length)) return false;
+  if (!known.flat().some((text) => declares(text, name))) return true;
+  const partial = ({ section }) => section.moved || section.malformed;
+  return !events.some(partial) && events.reduce((n, e) => n + e.by, 0) >= 0;
+}
+
 /** What one patch does to a test: the `events` of it that name the test. */
 function step(state, events) {
   if (events.some((e) => e.added)) return { ...state, here: true };
@@ -111,8 +134,7 @@ function byPatch(events, sign) {
 function goneAfter(events, name, sign) {
   const patches = byPatch(events, sign);
   // One that the diff itself added first took nothing with it when it went.
-  if (patches[0].every((e) => e.added && !says(e.section, '-', name)))
-    return false;
+  if (patches.length > 1 && onlyAdded(patches[0], events, name)) return false;
   return !patches.reduce(step, { here: true, left: false }).here;
 }
 
@@ -136,15 +158,17 @@ export function testLog(sections) {
   const signs = sections.some((s) => s.inOrder === false) ? [1, -1] : [1];
   const events = new Map();
   return {
-    note(key, section, added) {
+    /** `by`: how many declarations of it the line adds, -1 for one it takes. */
+    note(key, section, added, by = 0) {
       if (!events.has(key)) events.set(key, []);
-      events.get(key).push({ section, added });
+      events.get(key).push({ section, added, by });
     },
     /** Is the test gone once the whole diff is applied? In doubt, it is. */
     gone(key, name) {
       const own = events.get(key);
       const back = returnsOf(sections, own, name).map((section) => ({
         section,
+        by: 0,
         back: true,
       }));
       return signs.some((sign) => goneAfter([...own, ...back], name, sign));

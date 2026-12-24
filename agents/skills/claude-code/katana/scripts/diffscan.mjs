@@ -82,9 +82,9 @@ const deletionIn = ({ file, was }, fields) =>
 function scanAdded(content, line, section, out) {
   const { file } = section;
   const py = PY_DEF_TEST.exec(content);
-  if (py) out.log.note(mapKey(file, py[1]), section, true);
+  if (py) out.log.note(mapKey(file, py[1]), section, true, 1);
   const js = JS_DECL.exec(content);
-  if (js) out.log.note(mapKey(file, js[2]), section, true);
+  if (js) out.log.note(mapKey(file, js[2]), section, true, 1);
   for (const [, marker, , name] of content.matchAll(JS_SKIP)) {
     const d = deletionIn(section, { name, kind: Kind.SKIPPED, line, marker });
     out.log.note(mapKey(file, name), section, true);
@@ -97,7 +97,7 @@ function scanRemoved(content, line, section, out) {
   const name = PY_DEF_TEST.exec(content)?.[1] ?? JS_DECL.exec(content)?.[2];
   if (name === undefined) return;
   const d = deletionIn(section, { name, kind: Kind.REMOVED, line });
-  out.log.note(mapKey(section.file, name), section, false);
+  out.log.note(mapKey(section.file, name), section, false, -1);
   out.removed.set(mapKey(section.file, name), d);
 }
 

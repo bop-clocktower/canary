@@ -41,14 +41,16 @@ function headerPath(raw) {
  *            newLeft: number, lines: string[]}} Hunk
  * @typedef {{file: string, was: string, deleted: boolean, malformed: boolean,
  *            hunks: Hunk[], exact?: boolean, oids?: string[],
+ *            created?: boolean, before?: () => string[],
  *            patch?: number, date?: number,
  *            source?: string, inOrder?: boolean, unsure?: boolean,
  *            moved?: DiffFile}} DiffFile
  *   `exact` is set on a rename: whether git called the two files identical.
  *   `oids` are the old and new blob of its `index` line; `patch`, `date`,
  *   `source` and `inOrder` say which patch of a series it is in (patchorder.mjs).
- *   `moved` (the rename) and `unsure` are set by movedout.mjs, on the deletion
- *   that a rename stands for.
+ *   `created` is set when there was no old file. movedout.mjs sets `before` on a
+ *   section of a series (what its file may have been before it), and `moved`
+ *   (the rename) and `unsure` on the deletion that a rename stands for.
  */
 
 /** @returns {Hunk|null} */
@@ -154,6 +156,7 @@ function enterFile(st, raw) {
   st.file = addFile(st, {
     file,
     was: st.was ?? file,
+    created: st.was === null,
     deleted: now === null,
     malformed: false,
     hunks: [],

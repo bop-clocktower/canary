@@ -52,18 +52,26 @@ function firstFit(texts, hunks) {
   return [null, null];
 }
 
-/** The file on disk with the rename's edits undone, or null when it cannot be. */
+/**
+ * The text of a path at one end of the series when nothing is there: '' if a
+ * patch on the way creates it (from the base) or deletes it (up to the disk).
+ */
+const absent = (all, path, how) =>
+  all.some((s) => s.file === path && s[how]) ? '' : null;
+
+/** The file on disk with the section's edits undone, or null when it cannot be. */
 function fromDisk(section, { repo, all, maxBytes = MAX_BYTES }) {
   const { file, hunks, malformed, exact } = section;
   if ((exact || !hunks.length) && holdsNoTest(repo, file)) return '';
-  const now = touchedText(repo, file, maxBytes);
+  const now = touchedText(repo, file, maxBytes) ?? absent(all, file, 'deleted');
   // An edited file whose edits the diff does not show is not the old file.
   if (now === null || malformed || (!hunks.length && !exact)) return null;
   return firstFit([replay(now, file, { section, all }, -1), now], hunks)[1];
 }
 
 /** The old file as git has it at the base, or null when the diff is not of it. */
-function fromBase(section, atBase, { all }) {
+function fromBase(section, blob, { all }) {
+  const atBase = blob ?? absent(all, section.was, 'created');
   if (atBase === null) return null;
   if (section.malformed) return atBase;
   const then = replay(atBase, section.was, { section, all }, 1);
@@ -108,6 +116,21 @@ function deletionsOf(section, { texts, sure }) {
   return shown ? [...read, shownDeletion(section)] : read;
 }
 
+const isSeries = (all) => all.some((s) => s.patch !== all[0].patch);
+
+/**
+ * Let a section of a series say what its file was before it, for patchorder.mjs
+ * to tell a new test from a second one of the same title.
+ */
+function withBefore(section, blob, source) {
+  let texts = null;
+  const read = () =>
+    [fromBase(section, blob, source), fromDisk(section, source)].filter(
+      (t) => t !== null,
+    );
+  return { ...section, before: () => (texts ??= read()) };
+}
+
 /**
  * The sections of a diff with every rename out of the tests made a deletion,
  * and those renames as `{from, to, read}`.
@@ -118,15 +141,21 @@ function deletionsOf(section, { texts, sure }) {
 export function expandMovedOut(diff, source) {
   const movedOut = [];
   const all = parseDiff(diff);
-  const old = all.filter(leftTheTests).map((s) => s.was);
+  const series = isSeries(all);
+  const read = series
+    ? (s) => isTestFile(s.file) || isTestFile(s.was)
+    : leftTheTests;
+  const old = [...new Set(all.filter(read).map((s) => s.was))];
   const { repo, base, maxBytes = MAX_BYTES } = source;
   const atBase = blobsAt(repo, base, old, maxBytes);
   const sections = all.flatMap((section) => {
-    if (!leftTheTests(section)) return [section];
     const text = atBase.get(section.was) ?? null;
-    const known = oldTexts(section, text, { ...source, all });
-    const { was: from, file: to } = section;
-    movedOut.push({ from, to, read: known.texts.length > 0 });
+    const from = { ...source, all };
+    if (!leftTheTests(section))
+      return [series ? withBefore(section, text, from) : section];
+    const known = oldTexts(section, text, from);
+    const { was, file: to } = section;
+    movedOut.push({ from: was, to, read: known.texts.length > 0 });
     return deletionsOf(section, known);
   });
   return { sections, movedOut };

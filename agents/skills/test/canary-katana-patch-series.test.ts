@@ -152,6 +152,142 @@ describe('edited in one patch, gone in a later one', () => {
   });
 });
 
+describe('a title the file already had when the series adds it again', () => {
+  const again = ["describe('g', () => {", `  ${OPENS}`, '});'];
+  const start = { [OLD]: file(OPENS) };
+  const twice = { [OLD]: file(OPENS, ...FILL, ...again) };
+  const names = ['g removed', 'opens removed'];
+  /** `git log` with no text between its patches, and with no blob ids. */
+  const bare = (s: Series) => {
+    const args = ['log', '-p', '--reverse', '--format=', 'main..HEAD'];
+    const git = { cwd: s.tmp, encoding: 'utf8' } as const;
+    const joined = spawnSync('git', args, git).stdout;
+    return [joined, s.mail, s.oldFirst, s.newFirst].flatMap((d) => [
+      d,
+      d.replace(/^index .*\n/gm, ''),
+    ]);
+  };
+
+  it('is gone when the later patch takes both', () => {
+    for (const last of [{ [NEW]: file() }, { [OLD]: file() }, {}] as Files[]) {
+      const s = series([start, twice, last]);
+      for (const diff of bare(s)) {
+        const got = strict(s, diff);
+        // A suite the series itself added is no loss.
+        expect(got).toEqual({ code: 1, names: ['opens removed'] });
+      }
+      each(s, { code: 1, names: ['opens removed'] });
+    }
+  });
+
+  it('or when the old file cannot be read', () => {
+    const s = series([start, twice, { [NEW]: file(...FILL) }]);
+    expect(s.mail).toContain('rename to');
+    fs.rmSync(path.join(s.tmp, NEW));
+    fs.rmSync(path.join(s.tmp, '.git'), { recursive: true });
+    fs.mkdirSync(path.join(s.tmp, '.git'));
+    // Recorded, and no pass: what the file covered cannot be read either.
+    each(s, { code: 3, names });
+  });
+
+  it('but not when the later patch takes only what the series added', () => {
+    each(series([start, twice, start]), { code: 0, names: [] });
+    const skipped = { [OLD]: file(OPENS, ...FILL, "it.skip('opens', f);") };
+    each(series([start, twice, start, skipped, {}]), {
+      code: 1,
+      names: ['opens removed'],
+    });
+    // A skip is one declaration, not two.
+    each(series([start, skipped, { [OLD]: file() }]), {
+      code: 1,
+      names: ['opens removed'],
+    });
+  });
+
+  it('but a longer title that starts the same is another test', () => {
+    const more = { [OLD]: file("it('opens twice', f);") };
+    const both = { [OLD]: file("it('opens twice', f);", OPENS) };
+    each(series([more, both, more]), { code: 0, names: [] });
+  });
+
+  it('nor is one that a file of the series gained later', () => {
+    const made = { 'src/n.test.ts': file(KEEP) };
+    const more = { 'src/n.test.ts': file(KEEP, OPENS) };
+    const s = series([{}, made, more, made]);
+    each(s, { code: 0, names: [] });
+    fs.rmSync(path.join(s.tmp, 'src/n.test.ts'));
+    each(s, { code: 0, names: [] });
+  });
+
+  it('and it is not gone from a file that left the tests', () => {
+    const more = { [OLD]: file(...FILL, "it('opens twice', f);") };
+    const both = { [OLD]: file(...FILL, "it('opens twice', f);", OPENS) };
+    each(series([more, both, { [NEW]: file(...FILL) }]), {
+      code: 1,
+      names: ['opens twice removed'],
+    });
+  });
+
+  it('a Python test counts like any other', () => {
+    const py = 'tests/test_flow.py';
+    const def = ['    def test_opens(self):', '        pass'];
+    const one = ['import gatekeeper', 'class TestA:', ...def];
+    const two = [...one, 'class TestB:', ...def];
+    const names = ['test_opens removed'];
+    const both = series([{ [py]: one }, { [py]: two }, {}]);
+    for (const diff of bare(both))
+      expect(strict(both, diff).names).toEqual(names);
+    const again = series([{ [py]: one }, { [py]: two }, { [py]: one }]);
+    each(again, { code: 0, names: [] });
+  });
+
+  it('a later patch that cannot be read in full may take them all', () => {
+    const edit = { [OLD]: [...file(OPENS, ...FILL, ...again), '// end'] };
+    const out = { [NEW]: [...edit[OLD], '// out'] };
+    const s = series([start, twice, edit, out]);
+    fs.rmSync(path.join(s.tmp, NEW));
+    // Without the patch between them, the rename fits nothing.
+    const patches = s.mail.split(/^(?=From \w{40} )/m);
+    expect(patches).toHaveLength(3);
+    const gap = (patches[0] + patches[2]).replace(/^index .*\n/gm, '');
+    expect(strict(s, gap).names).toContain('opens removed');
+
+    const cut = series([start, twice, {}]);
+    const first = cut.mail.indexOf("\n-it('opens'");
+    const short = cut.mail.slice(0, cut.mail.indexOf('\n', first + 1) + 1);
+    expect(strict(cut, short).names).toContain('opens removed');
+  });
+
+  it('a file the series made and dropped was never there', () => {
+    // Neither the blob ids nor the dates say which patch came first.
+    const s = series([{}, { [OLD]: file(OPENS) }, {}], true);
+    const log = s.oldFirst.replace(/^index .*\n/gm, '');
+    expect(strict(s, log)).toEqual({ code: 0, names: [] });
+    // Nor does it need the repo: a new file is a new file.
+    expect(findDeletions(log)).toEqual([]);
+  });
+});
+
+it('a renamed file that a later patch deletes shows what it was', () => {
+  const s = series([
+    { [OLD]: file(...FILL, OPENS) },
+    { [NEW]: file(...FILL) },
+    {},
+  ]);
+  const [, rename] = s.mail.split('rename to');
+  expect(rename.split('From ')[0]).not.toMatch(/^.import/m);
+  const git = (...args: string[]) => spawnSync('git', args, { cwd: s.tmp });
+  // The base has no such file: the series starts from another branch.
+  git('checkout', '-q', '--orphan', 'bare');
+  git('rm', '-rqf', '.');
+  const id = ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com'];
+  git(...id, 'commit', '-qm', 'none', '--allow-empty');
+  git('branch', '-f', 'main', 'bare');
+  fs.mkdirSync(path.join(s.tmp, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(s.tmp, 'src/clock.test.ts'), "it('x', f);");
+  each(s, { code: 1, names: ['opens removed'] });
+});
+
 describe('not gone', () => {
   const HERE = { code: 0, names: [] };
 
