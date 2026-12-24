@@ -751,7 +751,11 @@ describe('the real CLI and its ledger', () => {
   const cli = (tmp: string, map: string) =>
     spawnSync(
       process.execPath,
-      [CLI, '--repo', tmp, '--strict', '--critical-areas', map],
+      // The map's date is fixed, so its age must not matter here.
+      [CLI, '--repo', tmp, '--strict', '--max-age-days', '36500'].concat(
+        '--critical-areas',
+        map,
+      ),
       { encoding: 'utf8', env: { ...process.env, BASE_REF: 'main' } },
     );
 
@@ -761,7 +765,7 @@ describe('the real CLI and its ledger', () => {
     c.commit({ [NEW]: [...BODY, '// later'] }, 'docs: later');
     const map = path.join(c.tmp, '.git', 'areas.json');
     const areas = [{ path: AREA, risk_score: 0.9 }];
-    const generated = new Date().toISOString();
+    const generated = '2026-07-20T00:00:00Z';
     fs.writeFileSync(map, JSON.stringify({ generated, areas }));
     const first = cli(c.tmp, map);
     expect(first.status).toBe(1);
