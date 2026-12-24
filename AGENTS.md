@@ -2111,6 +2111,12 @@ npm run format:check  # prettier: ts sources + .github/workflows/*.yml
 npm test              # vitest run --coverage
 ```
 
+`npm/` has its own suite: `npm test`, or `npm run test:coverage` for the same
+tests under c8 with the floors in `npm/.c8rc.json`, which is what CI runs. Every
+file in `npm/src` counts, loaded by a test or not; only files that compile to no
+code are left out, and the run names them. The PR guardian reads this report
+together with the one from `ts/` (#1444, ADR 0024).
+
 The typecheck gate reads `ts/tsconfig.check.json`, not `ts/tsconfig.json`. The
 build config is emit-shaped (`rootDir: src`, `outDir: dist`) and so cannot also
 cover `test/`; the check config extends it, adds the test tree, and emits
