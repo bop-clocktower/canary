@@ -24,6 +24,7 @@ import {
   splitLineCommands,
 } from '../lib/hardening/text.mjs';
 import { visible } from '../lib/hardening/visible.mjs';
+import { expectScaling } from './site-kit-scaling.js';
 
 type Row = {
   id: string;
@@ -103,10 +104,12 @@ describe('splitLineCommands (#2079)', () => {
     expect(splitLineCommands(out)).toBe(out);
   });
 
-  it('is linear on long runs of line breaks and spaces', () => {
-    const start = Date.now();
-    for (const c of ['\n', '\u2028', ' ']) splitLineCommands(c.repeat(200_000));
-    expect(Date.now() - start).toBeLessThan(2000);
+  // Growth, not a time budget: a budget measures the machine (#2063).
+  it.each(['\n', '\u2028', ' '])('is linear on a long run of %j', (c) => {
+    expectScaling((m) => {
+      const run = c.repeat(4_000 * m);
+      return () => splitLineCommands(run);
+    });
   });
 });
 
