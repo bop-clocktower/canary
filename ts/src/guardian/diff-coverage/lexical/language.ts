@@ -38,9 +38,9 @@ const C_STYLE = new Set(
 export function readByLanguage(source: string, path: string): SourceReading {
   const ext = extname(path).toLowerCase();
   if (JAVASCRIPT.has(ext)) return readJavaScript(source);
-  if (C_STYLE.has(ext)) return readCStyle(source);
+  if (C_STYLE.has(ext)) return readCStyle(source, ext);
   const python = PYTHON.has(ext) ? rewritePython(source) : null;
-  if (python === null) return readRaw(source);
+  if (python === null) return readRaw(source, numbered(source));
   return { code: [{ lines: numbered(python), whole: false }], loose: [] };
 }
 
@@ -61,36 +61,86 @@ function readJavaScript(source: string): SourceReading {
 }
 
 /**
- * No comment is stripped, so comment lines count as code too. The grouping only
- * serves lines above the first record: a misread one lends a covered line's hits.
+ * The grouping of `lines` is not trusted and only serves lines above the first
+ * record: a misread one lends a covered line's hits.
  */
-function readRaw(source: string): SourceReading {
-  const lines = numbered(source);
+function readRaw(source: string, lines: Lines): SourceReading {
   // Lines above the first record have no record to fall back on, so the
   // JavaScript reading gets a say too: it may group one the raw text cannot.
   const code = [{ lines, whole: false }, ...readJavaScript(source).code];
   return { code, loose: lines, unsupported: true };
 }
 
-/** A line that reads as a comment on its own: `//`, `/*`, ` * text`, ` *\/`. */
-const LOOKS_LIKE_COMMENT = /^\s*(?:\/\/|\/\*|\*(?:\s|\/|$))/;
+/**
+ * The JavaScript reading, except that a line it dropped still counts unless it
+ * is a comment on its own terms: a PHP `# src/*.php` or a raw string may have
+ * opened the block. A string it cannot follow leaves only those comments out.
+ */
+function readCStyle(source: string, ext: string): SourceReading {
+  const js = readJavaScript(source);
+  const raw = numbered(source);
+  const dropped = raw.map((_, ln) =>
+    js.code.every(({ lines }) => lines[ln]!.trim() === ''),
+  );
+  const comment = commentLines(raw, dropped, hasNoOpenText(source, ext));
+  const kept = raw.map((line, ln) => (comment[ln] ? '' : line));
+  if (/<<</.test(source) || js.code.some(leavesQuoteOpen)) {
+    return readRaw(source, kept);
+  }
+  const loose = kept.map((line, ln) =>
+    dropped[ln] ? line : (js.loose[ln] ?? ''),
+  );
+  return { ...js, loose };
+}
 
 /**
- * The JavaScript reading, except that a line it dropped still counts when the
- * line does not look like a comment: a PHP `# src/*.php` or a raw string may
- * have opened the block. A string it cannot follow leaves nothing to trust.
+ * Which of the `dropped` lines are comments: one starting with `//` or `/*`,
+ * and one starting with `*` in a block that the start of a line opened. With
+ * `bodies`, every line of such a block.
  */
-function readCStyle(source: string): SourceReading {
-  const js = readJavaScript(source);
-  if (/<<</.test(source) || js.code.some(leavesQuoteOpen)) {
-    return readRaw(source);
-  }
-  const loose = numbered(source).map((line, ln) => {
-    const dropped = js.code.every(({ lines }) => lines[ln]!.trim() === '');
-    if (!dropped) return js.loose[ln] ?? '';
-    return LOOKS_LIKE_COMMENT.test(line) ? '' : line;
+function commentLines(
+  raw: Lines,
+  dropped: boolean[],
+  bodies: boolean,
+): boolean[] {
+  let inBlock = false;
+  return raw.map((line, ln) => {
+    const text = line.trim();
+    const opens = text.startsWith('/*');
+    const inside = inBlock;
+    inBlock = (opens || inside) && !text.includes('*/', opens ? 2 : 0);
+    if (!dropped[ln]) return false;
+    if (opens || text.startsWith('//')) return true;
+    return inside && (bodies || /^\*(?:\s|\/|$)/.test(text));
   });
-  return { ...js, loose };
+}
+
+/** A raw string, or a string continued on a line that starts with `/*`. */
+const C_OPEN_TEXT = /R"[^\s"()\\]*\(|\\\r?\n\s*\/\*/;
+/**
+ * What a file must hold for text, not code, to start one of its lines. Without
+ * it, a line that starts with `/*` opens a real comment. The languages missing
+ * here have plain strings or markup that run over lines.
+ */
+const OPEN_TEXT: Readonly<Record<string, RegExp>> = {
+  '.java': /"""/,
+  '.kt': /"""/,
+  '.kts': /"""/,
+  '.dart': /"""|'''/,
+  '.swift': /"""|#["/]/,
+  '.cs': /"""|@\$?"/,
+  // A raw string is read as a template, but `\` and `${` mean nothing in it.
+  '.go': /\\`|\$\{/,
+  ...Object.fromEntries(
+    '.c .h .cc .cpp .cxx .hpp .hh .m .mm'
+      .split(' ')
+      .map((ext) => [ext, C_OPEN_TEXT]),
+  ),
+};
+
+/** True if no string of the file can hold a line that starts with `/*`. */
+function hasNoOpenText(source: string, ext: string): boolean {
+  return OPEN_TEXT[ext]?.test(source) === false;
 }
 
 /** True if a `'` or `"` is still open at a line's end: no JavaScript string. */

@@ -119,6 +119,16 @@ function continues(ctx: Ctx, p: Pass, prev: string, line: string): boolean {
   return TRAILING_OP.test(prev) || LEADING_OP.test(line);
 }
 
+/**
+ * True if `line` ended a statement and opened another that may go on below:
+ * `a = 1; b = f(`. Its lines were hidden, because the `;` still counted as the
+ * end. A `case 1:` after a `;` opens nothing.
+ */
+function runsOn(ctx: Ctx, p: Pass, line: string): boolean {
+  if (!ctx.ended) return false;
+  return p.open.length > 0 || ctx.exprDepth > 0 || !/[;}:]$/.test(line);
+}
+
 /** Score line `ln` within `ctx`'s statement, recording it in `out` if wanted. */
 function place(ln: number, ctx: Ctx, rec: boolean, out: LineMap): void {
   if (rec && ctx.owner === null) {
@@ -162,6 +172,10 @@ function groupStatements(
     let ctx = start;
     while (!ctx.live) ctx = ctx.parent!;
     place(ln, ctx, measured.has(ln), map);
+    if (runsOn(ctx, p, line)) {
+      ctx.ended = false;
+      if (measured.has(ln)) ctx.owner = ln;
+    }
     prev = line;
   }
   const lost = p.lost || p.frames.length + p.open.length > 0;

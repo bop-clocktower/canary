@@ -190,6 +190,51 @@ describe('Python source is read by Python rules', () => {
   );
 });
 
+describe('a statement opened after another one on the same line', () => {
+  const both = ['a.py', 'a.ts'];
+
+  it.each(both)('%s: its lines are not hidden', (path) => {
+    const call = ['a = 1; b = m.f(a,', '  x,', '  c)', 'd = 2'];
+    const lines = { 1: 1, 2: 1, 3: 1, 4: 4 };
+    expect(owners(path, call, [1, 4])).toEqual(lines);
+  });
+
+  it('a.py: nor below a bracket in a comment, or a `//`', () => {
+    const comment = ['a = 1; b = m.f(a,', '  # c )', '  x,', '  c)'];
+    expect(owners('a.py', comment, [1])).toEqual({ 1: 1, 3: 1, 4: 1 });
+    const floor = ["a = 1; b = 'x' // 2 + f(", '  c)'];
+    expect(owners('a.py', floor, [1])).toEqual({ 1: 1, 2: 1 });
+  });
+
+  it.each([
+    ['a trailing operator', ['a(); b = x +', '  y;']],
+    ['a leading operator', ['a(); b = x', '  .y();']],
+    ['a template', ['a(); b = `;', '  y`;']],
+    ['a call after a block', ['if (a) { b(); } else c(', '  y);']],
+  ])('a.ts: %s', (_, source) => {
+    expect(owners('a.ts', source, [1])).toEqual({ 1: 1, 2: 1 });
+  });
+
+  it('is scored by its own record, not by the first statement', () => {
+    const source = ['a(', '  1); b(', '  2);'];
+    expect(owners('a.ts', source, [1, 2])).toEqual({ 1: 1, 2: 2, 3: 2 });
+  });
+
+  it('ends where it ends', () => {
+    const source = ['a(); b(', '  2);', 'type T = 1;'];
+    expect(owners('a.ts', source, [1])).toEqual({ 1: 1, 2: 1 });
+  });
+
+  it.each(['a(); b();', 'if (a) {}'])('nothing goes on after %s', (line) => {
+    expect(owners('a.ts', [line, '+c;'], [1])).toEqual({ 1: 1 });
+  });
+
+  it('a label after it opens nothing', () => {
+    const source = ['a(); case 2:', 'b(', '  3);'];
+    expect(owners('a.ts', source, [1, 2])).toEqual({ 1: 1, 2: 2, 3: 2 });
+  });
+});
+
 describe('C-style languages: a dropped line must look like a comment', () => {
   it('a PHP `#` comment with a glob hides nothing', () => {
     const php = ['<?php', '# see src/*.php', '$a = 1;', '$b = $a', '  + 1;'];
@@ -207,12 +252,57 @@ describe('C-style languages: a dropped line must look like a comment', () => {
   });
 
   it.each([
-    ['a.php', ['$s = "', '// b', '";']],
-    ['a.php', ['$s = <<<EOT', '// b', 'EOT;']],
-    ['a.cs', ['var s = @"', '// b', '";']],
-    ['A.JAVA', ['String s = """', '// b', '""";']],
-  ])('%s: a string it cannot follow strips nothing', (path, source) => {
+    ['a.php', ['$s = "', 'b', '";']],
+    ['a.php', ['$s = <<<EOT', '# b', 'EOT;']],
+    ['a.cs', ['var s = @"', 'b', '";']],
+    ['A.JAVA', ['String s = """', '* b', '""";']],
+  ])('%s: a string it cannot follow hides no code', (path, source) => {
     expect(owners(path, source, [1])).toEqual({ 1: 1, 2: 1, 3: 1 });
+  });
+
+  // A lifetime, or an apostrophe in text, leaves a quote open.
+  it.each([
+    ['a.rs', "fn f<'a>() {"],
+    ['a.php', '$s = <<<EOT'],
+  ])('%s: a comment is still one where a quote stays open', (path, first) => {
+    const source = [first, '// it', '/** a', ' * b', ' */', '* c = 1;', 'd();'];
+    expect(owners(path, source, [1])).toEqual({ 1: 1, 6: 1, 7: 1 });
+  });
+
+  it('code after a comment on its line counts where a quote stays open', () => {
+    const source = ["fn f<'a>() {", '/* b */ c();'];
+    expect(owners('a.rs', source, [1])).toEqual({ 1: 1, 2: 1 });
+  });
+
+  it('a `*` line counts unless the start of a line opened the block', () => {
+    const php = ['a();', '# src/*', '$x = $a', '  * $b;', 'c();'];
+    expect(owners('a.php', php, [1])).toMatchObject({ 3: 1, 4: 1, 5: 1 });
+  });
+
+  it.each(['a.java', 'a.kt', 'a.go', 'a.cs', 'a.swift', 'a.dart', 'a.c'])(
+    '%s: the body of a block comment needs no `*`',
+    (path) => {
+      const text = ['a("R");', '/*/', 'text', '', 'more */', '/* c */', 'b();'];
+      expect(owners(path, text, [1, 7])).toEqual({ 1: 1, 7: 7 });
+    },
+  );
+
+  it.each([
+    ['a.java', 's = """ "a""" + b;'],
+    ['a.kt', 'val s = """ "a""" + b'],
+    ['a.dart', "s = ''' 'a''' + b;"],
+    ['a.swift', 'let s = #""#'],
+    ['a.cs', 'var s = @"";'],
+    ['a.go', 's := `\\`; t := `'],
+    ['a.go', 's := `${'],
+    ['a.cpp', 's = R"()";'],
+    ['a.c', 's = "a \\\n/* b";'],
+    ['a.rs', 'let s = "";'],
+    ['a.php', '$s = "";'],
+  ])('%s: it does where a string may hold such a line: %s', (path, text) => {
+    const source = ['a();', ...text.split('\n'), '/*', 'x();', '*/'];
+    const at = source.indexOf('x();') + 1;
+    expect(owners(path, source, [1])[at]).toBe(1);
   });
 });
 

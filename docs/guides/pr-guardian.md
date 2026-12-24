@@ -176,19 +176,29 @@ That judgement reads the source by the rules of its language, picked from the
 file extension ([#2119]). A line is only ever dropped as a comment where those
 rules are known:
 
-| Files                                                                                                                                                                                             | How comments and strings are read                                                                                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JavaScript and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`)                                                                                                          | JavaScript rules.                                                                                                                                                                                                         |
-| Python (`.py`, `.pyi`)                                                                                                                                                                            | Python rules: `#` comments, triple-quoted strings, f-strings, `//` as division. Docstrings are not coverable. A file with a quote that never closes is read as unsupported.                                               |
-| C-style (`.vue`, `.svelte`, `.astro`, `.php`, `.java`, `.kt`, `.kts`, `.scala`, `.groovy`, `.cs`, `.go`, `.rs`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.m`, `.mm`, `.swift`, `.dart`) | JavaScript rules, but a dropped line must itself look like a comment (`//`, `/*`, or a leading `*`). A file with a heredoc (`<<<`), or a single- or double-quoted string that runs past its line, is read as unsupported. |
-| Everything else, such as Ruby, shell, Perl, Lua, R, Julia, Elixir, Erlang, Clojure, F# and Visual Basic                                                                                           | **Unsupported**: nothing is dropped.                                                                                                                                                                                      |
+| Files                                                                                                                                                                                             | How comments and strings are read                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JavaScript and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`)                                                                                                          | JavaScript rules.                                                                                                                                                                            |
+| Python (`.py`, `.pyi`)                                                                                                                                                                            | Python rules: `#` comments, triple-quoted strings, f-strings, `//` as division. Docstrings are not coverable. A file with a quote that never closes is read as unsupported.                  |
+| C-style (`.vue`, `.svelte`, `.astro`, `.php`, `.java`, `.kt`, `.kts`, `.scala`, `.groovy`, `.cs`, `.go`, `.rs`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.m`, `.mm`, `.swift`, `.dart`) | JavaScript rules, but a dropped line must itself be a comment, see below. A file with a heredoc (`<<<`), or a quote still open at a line's end, is read as unsupported, less those comments. |
+| Everything else, such as Ruby, shell, Perl, Lua, R, Julia, Elixir, Erlang, Clojure, F# and Visual Basic                                                                                           | **Unsupported**: nothing is dropped.                                                                                                                                                         |
+
+In a C-style file a dropped line is a comment if it starts with `//` or `/*`, or
+starts with `*` in a block whose `/*` started a line. The other lines of such a
+block are dropped only in Java, Kotlin, Go, C#, Swift, Dart, C, C++ and
+Objective-C, and only if the file has no string that could hold a line starting
+with `/*` (a text block or a raw string, for example). Elsewhere they count as
+code. A line of a multi-line string that starts like one of those comments can
+be dropped too.
 
 In an unsupported file the guardian cannot tell a comment from code, so every
 changed line that is not blank counts as code and is scored by the nearest
 recorded line above it. A changed comment inside an untested function is then
 reported. That is noise, and it is the safe direction: the alternative is to
-hide untested code. Lines above the first recorded line stay "not coverable", as
-above, unless their statement has a record.
+hide untested code. That includes a line that is only a `#` comment in Ruby or
+shell: the same line may be text in a heredoc or a multi-line string. Lines
+above the first recorded line stay "not coverable", as above, unless their
+statement has a record.
 
 The rule is per-**report**, because absence only means "not coverable" where the
 report says what it measured. lcov and Cobertura say so by construction. The
