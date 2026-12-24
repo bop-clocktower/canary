@@ -113,7 +113,7 @@ function testIndex(repo) {
  * A file as it was before the diff: the text on disk with every hunk undone,
  * or null when the two do not match (a tree the diff was not taken from).
  */
-function undo(text, hunks) {
+export function undo(text, hunks) {
   const lines = text.split('\n');
   for (const { newStart, lines: body } of [...hunks].reverse()) {
     const side = (skip) =>
@@ -140,7 +140,7 @@ export const oldPath = (deletion) => deletion.was ?? deletion.file;
  * The text of a file the diff names, or null. Not looked up in the index: the
  * diff may have renamed a test to a name that is no longer a test's.
  */
-function touchedText(repo, file) {
+export function touchedText(repo, file) {
   if (file.split('/').includes('..')) return null;
   const abs = `${repo}/${file}`;
   const isFile = fs.lstatSync(abs, { throwIfNoEntry: false })?.isFile();

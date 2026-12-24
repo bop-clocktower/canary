@@ -10,6 +10,23 @@ const HUNK_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const stripAb = (p) =>
   p.startsWith('a/') || p.startsWith('b/') ? p.slice(2) : p;
 
+const ESCAPES = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+
+/** One piece of a quoted path, as bytes: an escape, or the text between two. */
+function pathBytes(piece) {
+  if (piece[0] !== '\\') return [...Buffer.from(piece)];
+  if (piece.length === 4) return [parseInt(piece.slice(1), 8)];
+  return [ESCAPES[piece[1]] ?? piece.charCodeAt(1)];
+}
+
+/** A path git quoted (`"t\303\266.ts"`: a control or non-ASCII byte), or as is. */
+function unquote(p) {
+  const quoted = /^"(.*)"$/.exec(p);
+  if (!quoted) return p;
+  const pieces = quoted[1].split(/(\\[0-7]{3}|\\.)/).filter(Boolean);
+  return Buffer.from(pieces.flatMap(pathBytes)).toString('utf8');
+}
+
 /** The path a `---` or `+++` line names; null for /dev/null. */
 function headerPath(raw) {
   const target = stripAb(raw.slice(4).trim());
@@ -20,7 +37,8 @@ function headerPath(raw) {
  * @typedef {{oldStart: number, newStart: number, oldLeft: number,
  *            newLeft: number, lines: string[]}} Hunk
  * @typedef {{file: string, was: string, deleted: boolean, malformed: boolean,
- *            hunks: Hunk[]}} DiffFile
+ *            hunks: Hunk[], exact?: boolean}} DiffFile
+ *   `exact` is set on a rename: whether git called the two files identical.
  */
 
 /** @returns {Hunk|null} */
@@ -57,7 +75,35 @@ function leaveFile(st, was) {
   st.was = was;
 }
 
+const HEAD_RE = /^(rename from|rename to|similarity index) (.*?)\r?$/;
+
+/**
+ * A line of git's own header. A rename is a file section from here on: an
+ * unedited one has no `---`, `+++` or hunk to say that it happened.
+ */
+function headLine(st, raw) {
+  const [, key, value] = HEAD_RE.exec(raw) ?? [];
+  if (key === 'similarity index') st.head.exact = value === '100%';
+  if (key === 'rename from') st.head.was = unquote(value);
+  if (key !== 'rename to' || st.head.was === undefined) return;
+  const { was, exact = true } = st.head;
+  const rest = { deleted: false, malformed: false, hunks: [], exact };
+  st.renamed = { file: unquote(value), was, ...rest };
+  st.files.push(st.renamed);
+  st.head = null; // nothing after this line names a path but the hunks
+}
+
+/** The rename whose hunks follow this `+++` line, or null. */
+function takeRenamed(st, raw) {
+  const { renamed } = st;
+  st.renamed = null;
+  const path = unquote(raw.slice(4).trim());
+  return renamed && path.endsWith(renamed.file.trim()) ? renamed : null;
+}
+
 function enterFile(st, raw) {
+  st.file = takeRenamed(st, raw);
+  if (st.file) return;
   const now = headerPath(raw);
   const file = now ?? st.was;
   if (file === null) return;
@@ -84,6 +130,15 @@ function hunkLine(st, raw) {
   st.hunk?.lines.push(raw);
 }
 
+/** The next `diff --git`, its header, or the text between a mail's patches. */
+function betweenFiles(st, raw) {
+  leaveFile(st, null);
+  if (raw.startsWith('diff --git ')) {
+    st.head = {};
+    st.renamed = null;
+  } else if (st.head) headLine(st, raw);
+}
+
 /** A line no open hunk expects: a header, a stray hunk line, or prose. */
 function outsideHunk(st, raw, next) {
   if (raw.startsWith('--- ') && next.startsWith('+++ '))
@@ -91,8 +146,7 @@ function outsideHunk(st, raw, next) {
   if (raw.startsWith('+++ ') && !st.hunk) return enterFile(st, raw);
   if (st.file && raw !== '-- ' && /^(?:@@|[-+ ])/.test(raw))
     return hunkLine(st, raw);
-  // The next `diff --git`, or the text between the patches of a mail.
-  if (raw !== '') leaveFile(st, null);
+  if (raw !== '') betweenFiles(st, raw);
 }
 
 /** A hunk that ends before its counts are met was cut short. */
@@ -105,10 +159,12 @@ function endHunk(st) {
 /**
  * Every file section of a diff, in order. `file` is the path after the diff
  * (before it, for a deleted file) and `was` the path before it.
- * @param {string} diff
+ * Sections already read are returned as they are.
+ * @param {string|DiffFile[]} diff
  * @returns {DiffFile[]}
  */
 export function parseDiff(diff) {
+  if (Array.isArray(diff)) return diff;
   const st = { files: [], file: null, hunk: null, was: null };
   const lines = String(diff).split('\n');
   lines.forEach((raw, i) => {

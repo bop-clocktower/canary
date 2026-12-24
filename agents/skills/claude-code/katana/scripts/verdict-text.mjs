@@ -1,10 +1,12 @@
 // verdict-text -- when a katana run abstains, and how it says so in text.
 //
-// A run is `{scanned, degraded, deletions, verdict, freshness, malformed, hints}`:
+// A run is `{scanned, degraded, deletions, verdict, freshness, malformed,
+// movedOut, hints}`:
 // whether the diff had any text, whether critical-area data was missing, what
 // was captured, what alarm.assess returned, and how old the map is (null when
 // there is no map, #1325). `malformed` lists the test files whose hunks do not
-// match their own line counts. `hints` holds likely new titles (#1528): text
+// match their own line counts; `movedOut` those renamed out of the tests, and
+// how many tests each held (#2120). `hints` holds likely new titles (#1528): text
 // only, so nothing that decides a verdict may read it.
 
 import { logLine } from '../../../lib/hardening/output.mjs';
@@ -55,6 +57,15 @@ const malformedLine = (files) =>
   'do not match their line counts, so a deleted test may be missing and 0 ' +
   'alarms is not a pass.';
 
+/** #2120: a rename that stopped a file's tests, or may have. */
+const movedOutLine = ({ from, to, read, tests }) =>
+  read
+    ? `  ${from} was renamed to ${to}, which is not a test path, so its ` +
+      `${tests} test(s) no longer run.`
+    : `\u{26A0} Cannot read ${from} as it was before the diff renamed it to ` +
+      `${to}, which is not a test path: its tests no longer run, some may be ` +
+      'missing here, and 0 alarms is not a pass.';
+
 /** `\xHH` up to U+00FF, `\u{H...}` above: the code point, not its UTF-16 units. */
 const escapeCodePoint = (c) => {
   const cp = c.codePointAt(0) ?? 0;
@@ -81,11 +92,16 @@ const atStakeCount = (verdict) =>
 const zeroAreas = (run) =>
   !run.degraded && run.verdict.total === 0 && run.deletions.length > 0;
 
+/** Is there a test file whose deletions may not all have been seen? */
+const unread = (run) =>
+  run.malformed.length > 0 || run.movedOut.some((m) => !m.read);
+
 /**
  * Abstain on an empty diff; on deletions with an empty areas list (a zero
  * denominator, #1246 review); or on no findings when the diff touched an area
  * katana cannot alarm on, where silence means "could not tell", or when a test
- * file's hunks are malformed, so that a deletion may have gone unread. Findings
+ * file's hunks are malformed, or it was renamed out of the tests and its old
+ * text cannot be read, so that a deletion may have gone unread. Findings
  * outrank the area abstention (ADR 0009): an alarm proves a real check ran.
  */
 export const abstains = (run) =>
@@ -94,7 +110,7 @@ export const abstains = (run) =>
   (run.verdict.findings.length === 0 &&
     (atStakeCount(run.verdict) > 0 ||
       untrustedMap(run) ||
-      (!run.degraded && run.malformed.length > 0)));
+      (!run.degraded && unread(run))));
 
 /** `N deletion(s) captured`, plus the area denominator and map age (#1325). */
 function summaryLine(run) {
@@ -173,6 +189,7 @@ export function renderText(run) {
   const lines = [summaryLine(run), ...freshnessLines(run)];
   if (run.degraded) lines.push(DEGRADED_NOTICE);
   if (zeroAreas(run)) lines.push(zeroAreasLine(run.deletions.length));
+  lines.push(...run.movedOut.map(movedOutLine));
   lines.push(...alarmLines(run));
   if (run.malformed.length) lines.push(malformedLine(run.malformed));
   lines.push(...renderAreas(run.verdict));

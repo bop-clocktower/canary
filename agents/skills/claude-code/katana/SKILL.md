@@ -59,6 +59,34 @@ on the new title, or a changed fixture or mock, does not stop the hint. Two
 possible matches give no hint, and neither does a file on disk that does not
 match the diff.
 
+**A test file renamed out of the tests is a deletion (#2120).** When a diff
+renames a test file to a path that is not a test path (`flow.test.ts` to
+`flow.ts`), none of its tests run any more. An unedited rename has no `-` line,
+so katana reads the old file and records every test in it as `removed`, exactly
+as if the file had been deleted. The rows and the alarm carry the **old** path,
+and the provenance is the commit that renamed it. The text output says why:
+
+```text
+  src/flow.test.ts was renamed to src/flow.ts, which is not a test path, so its 12 test(s) no longer run.
+```
+
+- **What a test path is** has one rule here: a file under a `test`, `tests`,
+  `__tests__`, `e2e` or `spec` directory, or named `*.test.*`, `*.spec.*`,
+  `test_*.py` or `*_test.py`. A rename between two such paths records nothing,
+  even when your runner would not collect the new one (`tests/flow.test.ts` to
+  `tests/flow.ts`, or a move into `dist/`). A copy records nothing either: the
+  original still runs.
+- **Edits in the same diff** change nothing: each test of the old file counts
+  once, and a test the diff adds to the new file is not counted.
+- **The old file is read from git** at the base. With `--diff-file`, the base
+  may not be the commit the diff was taken from, so the file on disk, with the
+  diff's edits undone, is read too. If both fit the diff and differ, the tests
+  of both are recorded. An unedited rename has nothing to check the disk
+  against, so without git the renamed file is taken as it is now.
+- **If neither can be read**, katana records the tests the diff shows, warns
+  `Cannot read <old path> …`, and `--strict` exits `3` unless it alarmed. A
+  degraded run warns and stays `0`.
+
 ## The one thing it alarms on
 
 Most test deletions are legitimate — dead feature removal, genuine dedup — so
@@ -136,12 +164,12 @@ and a mock of any other module.
 A **deleted** test that mocked the area was never its coverage either. It is
 judged by its file as it was before the diff, rebuilt by undoing the diff's
 hunks on the file on disk, so a mock the same diff adds does not excuse the
-deletion. A file the diff renamed is judged by its old path: that is where its
-imports resolved and what it sat near. The finding names the new path, the one
-you can open, and its evidence gives the old one. When the two do not match and
-a mock of the area is in sight, katana cannot tell, and the area is reported as
-`unlinked`, at stake. Remaining coverage is always read from the file as it is
-now.
+deletion. A file the diff renamed to another test path is judged by its old
+path: that is where its imports resolved and what it sat near. The finding names
+the new path, the one you can open, and its evidence gives the old one. When the
+two do not match and a mock of the area is in sight, katana cannot tell, and the
+area is reported as `unlinked`, at stake. Remaining coverage is always read from
+the file as it is now.
 
 With those terms:
 
@@ -760,10 +788,14 @@ A removal with a [likely new title](#what-it-captures) has that title in an
 optional `possible_rename` on its `captured` entry. It is absent when there is
 no hint, and it is never written to the ledger.
 
+A diff that renames a test file out of the tests adds a `renamed_out` list of
+`{from, to, read, tests}`: `tests` is how many entries of `captured` it accounts
+for, and `read` is `false` when the old file could not be read.
+
 A degraded run adds a top-level `"degraded_notice"` and an empty `findings`, and
 has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 `age_days` is `null` (and `generated` is `null` when the field is missing).
-`abstained` is `true` in five cases, and `--strict` exits `3` exactly then:
+`abstained` is `true` in six cases, and `--strict` exits `3` exactly then:
 
 - the diff was empty;
 - deletions were captured but the critical-areas file lists **0 areas** (a zero
@@ -773,7 +805,9 @@ has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 - `findings` is empty and `malformed_files` is present: the hunks of those test
   files do not match their own line counts (a diff cut off by a size limit, or
   edited by hand), so a deletion may be missing. A degraded run lists them but
-  stays `0`.
+  stays `0`;
+- `findings` is empty and a `renamed_out` entry has `read: false` (#2120). A
+  degraded run lists it but stays `0`.
 
 A critical-areas file with no `areas` list at all is degraded (recording only,
 exit 0), like a missing file.
@@ -804,7 +838,7 @@ don't let it read as green:
     case "$rc" in
       0) echo "katana: no critical area lost its last coverage." ;;
       1) echo "::error title=Last coverage removed::see the step log"; exit 1 ;;
-      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), or a stale or undated critical-areas map (see map)" ;;
+      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), a renamed test file it cannot read (see renamed_out), or a stale or undated critical-areas map (see map)" ;;
       *) echo "::error title=Katana failed::unexpected exit $rc"; exit "$rc" ;;
     esac
 ```
