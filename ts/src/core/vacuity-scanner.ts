@@ -78,8 +78,10 @@ import {
   TRIVIAL_PRESENCE_PY,
 } from './assertion-vocabulary.js';
 import {
+  EACH_CALL,
   enumerateTests,
   frameworkForPath,
+  tableEnd,
   type TestBlock,
 } from './static-linter.js';
 import { regexLiteralEnd, scanStructure } from './js-literals.js';
@@ -1434,25 +1436,41 @@ function eachParameterHandles(
   const names = new Set<string>();
   const spans: Span[] = [];
   const { parens } = scanStructure(code);
-  EACH_CALL.lastIndex = 0;
   for (const m of code.matchAll(EACH_CALL)) {
-    const open = m.index + m[0].length - 1;
-    const close = closingParen(code, open);
+    const open = m.index + m[0].length;
+    const close = tableEnd(code, open, parens) - 1;
     const arg = close < 0 ? '' : code.slice(open + 1, close).trim();
     // `describe.each(ROWS)`: read the nearest `ROWS` above the call (#1231).
     const rows = decls.filter((d) => d.start < open && d.names.includes(arg));
     const table = rows.at(-1)?.body ?? arg;
     if (!mentionsAny(table, direct)) continue;
-    const columns = targetColumns(table, direct);
-    eachCallbackParameters(code, close).forEach((p, i) => {
-      if (columns === null || columns.has(i))
-        for (const n of parameterNames(p)) names.add(n);
-    });
+    const params = eachCallbackParameters(code, close);
+    for (const p of targetParameters(m[1]!, params, table, direct))
+      for (const n of parameterNames(p)) names.add(n);
     const callback = code.indexOf('(', close);
     spans.push([callback, parens.get(callback) ?? code.length]);
   }
   for (const n of names) direct.add(n);
   return spans;
+}
+
+/** The callback parameters, or parts of one, that receive a target. */
+function targetParameters(
+  method: string,
+  params: string[],
+  table: string,
+  direct: Set<string>,
+): string[] {
+  let bound = params;
+  if (method === 'for') {
+    // `.for` passes the row unspread, then the test context (#1703).
+    const row = params[0] ?? '';
+    const cells = /^\[([^\]]*)\]/.exec(row);
+    if (cells === null) return [row];
+    bound = splitTopLevel(cells[1]!);
+  }
+  const columns = targetColumns(table, direct);
+  return bound.filter((_, i) => columns === null || columns.has(i));
 }
 
 /** The parameter list of the callback after the table closing at `close`. */
@@ -1461,8 +1479,6 @@ function eachCallbackParameters(code: string, close: number): string[] {
   return splitTopLevel(cb?.[1] ?? cb?.[2] ?? cb?.[3] ?? '');
 }
 
-const EACH_CALL =
-  /(?<![\w$.])(?:describe|it|test)(?:\.(?:only|skip|concurrent|sequential))*\.each\s*\(/g;
 /** The `(title, callback)` that follows the table: the callback's parameters. */
 const EACH_CALLBACK =
   /^\s*\([^,]*,\s*(?:async\s+)?(?:function\s*[\w$]*\s*\(([^)]*)\)|\(([^)]*)\)\s*=>|([A-Za-z_$][\w$]*)\s*=>)/;
@@ -1600,8 +1616,9 @@ function annotationFor(
   block: TestBlock,
   python: boolean,
 ): string | null {
-  const decl = python ? block.bodyStart : jsDeclarationStart(code, block);
-  let from = code.lastIndexOf('\n', decl - 1) + 1;
+  // Not `bodyStart`: a wrapped title or an `.each` table puts that lines below
+  // the keyword, and the walk would stop there as code (#1703).
+  let from = code.lastIndexOf('\n', block.declStart - 1) + 1;
   while (from > 0) {
     // Search a slice, not `lastIndexOf('\n', from - 2)`: at `from === 1` that
     // index is -1, which `lastIndexOf` clamps to 0 -- so a file opening with a
@@ -1614,33 +1631,6 @@ function annotationFor(
   const window = code.slice(from, block.bodyStart);
   const matches = [...window.matchAll(COVERS_PRAGMA)];
   return matches.at(-1)?.[1] ?? null;
-}
-
-const TITLE_QUOTES = ["'", '"', '`'];
-/** The keyword opening a wrapped declaration: `.only`/`.skip` (#1666), `xit`/`xtest` (#1686). */
-const DECLARATION_KEYWORD =
-  /\b(?:x?(?:it|test)|(?:it|test)\.(?:only|skip))\s*\(\s*$/;
-
-/**
- * Offset of the `it`/`test` keyword opening a JS declaration, or of the body
- * start when it cannot be found. Python needs none of this: `def test_x(` is
- * matched on one line, so its body always starts on the declaration's line.
- *
- * A title wrapped onto its own line (`it(\n  'name',`) puts `bodyStart` a line
- * below the keyword, and the walk in {@link annotationFor} must begin at the
- * keyword's line or it stops at `it(` as code. The name holds no quote, so the
- * character before `bodyStart` is the closing quote (`'`, `"` or a backtick)
- * and the previous one of the same kind opens it; the search before that is
- * bounded so a file of many tests stays linear.
- */
-function jsDeclarationStart(code: string, block: TestBlock): number {
-  const quote = code[block.bodyStart - 1]!;
-  if (!TITLE_QUOTES.includes(quote)) return block.bodyStart;
-  const open = code.lastIndexOf(quote, block.bodyStart - 2);
-  if (open < 0) return block.bodyStart;
-  const from = Math.max(0, open - 80);
-  const kw = code.slice(from, open).search(DECLARATION_KEYWORD);
-  return kw < 0 ? block.bodyStart : from + kw;
 }
 
 /** Can `line` sit between a test's annotation and its declaration? */
