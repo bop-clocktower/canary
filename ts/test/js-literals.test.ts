@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 import * as engine from '../src/core/js-literals.js';
 import { maskJsxText } from '../src/core/jsx-text.js';
 import { blankNonCode } from '../src/core/string-literals.js';
@@ -83,10 +84,45 @@ describe.each([
     },
   );
 
-  it('reads many regexes and divisions in linear time', () => {
-    const code = 'if (a) /`/.test(b); c = (d) / 2;\n'.repeat(20_000);
-    expect(tokens(lexer, code)).toHaveLength(20_000);
-  }, 5000);
+  it.each([
+    ['many regexes and divisions', 'if (a) /`/.test(b); c = (d) / 2;\n'],
+    ['a line of unclosed regex classes (#2117)', "'[/"],
+    ['a line of unclosed regexes', '=/a['],
+  ])(
+    'reads %s in linear time',
+    (_name, unit) => {
+      expectScaling((m) => {
+        const code = unit.repeat(1_500 * m);
+        // Equal text in another string, as when a file is read twice.
+        const again = Buffer.from(code).toString();
+        return () => [tokens(lexer, code), tokens(lexer, again)];
+      });
+    },
+    SCALING_TIMEOUT_MS,
+  );
+
+  it.each([
+    ['/[ /a/', '/a/'],
+    ['/a[/]b/ /c/', '/a[/]b/'],
+    ['/a[[/]/', '/a[[/]/'],
+    ['/a]/', '/a]/'],
+    ['/\\//', '/\\//'],
+    ['/[\\]/]/', '/[\\]/]/'],
+    ['/a\\', undefined],
+    ['/a\n/', undefined],
+    ['/[a\n]/', undefined],
+  ])('finds the end of the regex in %j', (code, expected) => {
+    expect(tokens(lexer, code)[0]).toBe(expected);
+  });
+
+  // The rest of the line looks up what its first regex worked out.
+  it('finds each regex on a line that starts with an unclosed one', () => {
+    expect(tokens(lexer, 'a = /[ /a/, /b/;\nc = /d/;')).toEqual([
+      '/a/',
+      '/b/',
+      '/d/',
+    ]);
+  });
 });
 
 it('blanks a regex on the line below a comment', () => {

@@ -9,6 +9,8 @@
  * character, and for a `/` after a `)` from what that paren closes.
  */
 
+import { regexEnd } from './regex-end.js';
+
 const KEYWORD_BEFORE =
   /(?:^|[^\w$])(?:return|yield|default|await|case|throw|typeof|void|delete|in|of|new)$/;
 
@@ -113,19 +115,6 @@ function closesInterpolation(c: string, braces: { depth: number }): boolean {
   return false;
 }
 
-/** A regex literal: to the next unescaped `/` outside a class, on one line. */
-function regexEnd(code: string, i: number): number | null {
-  let inClass = false;
-  for (let j = i + 1; j < code.length; j += 1) {
-    const c = code[j];
-    if (c === '\\') j += 1;
-    else if (c === '\n') return null;
-    else if (c === '[' || c === ']') inClass = c === '[';
-    else if (c === '/' && !inClass) return j + 1;
-  }
-  return null;
-}
-
 /**
  * If a regex literal starts at `i`, the index just past it. For a caller with
  * no token tracking: the previous significant character is found by walking
@@ -209,6 +198,7 @@ function followsHead(code: string, i: number): boolean {
 /** Undefined for a division, else as `HeadWalk.starts`. */
 function startsRegex(code: string, i: number): boolean | undefined {
   if (memo.code !== code) memo = { code, starts: regexStarts(code) };
+  memo.code = code; // as in regex-end.ts
   return memo.starts.get(i);
 }
 

@@ -9,6 +9,7 @@ import {
   type LintFinding,
 } from '../src/core/static-linter.js';
 import { blankStringContent } from '../src/core/string-literals.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 import { makeProject, type TempProject } from './scanner-testkit.js';
 
 let project: TempProject | null = null;
@@ -970,3 +971,20 @@ describe('test declarations the enumerator must not skip', () => {
     expect(rules(lint('parked.spec.ts', code))).not.toContain('LINT-006');
   });
 });
+
+it.each(['lint', 'flakeCheck'] as const)(
+  '%s is linear in a line of unclosed regex classes (#2117)',
+  (check) => {
+    const files: TempProject[] = [];
+    try {
+      expectScaling((m) => {
+        const made = makeProject({ 'a.test.ts': "'[/".repeat(1_500 * m) });
+        files.push(made);
+        return () => new StaticLinter()[check](`${made.root}/a.test.ts`);
+      });
+    } finally {
+      for (const made of files) made.cleanup();
+    }
+  },
+  SCALING_TIMEOUT_MS,
+);
