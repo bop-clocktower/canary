@@ -14,11 +14,13 @@
 // How: copy `agents/skills/claude-code` into a temp dir shaped like the repo,
 // run the generator there with exactly the in-repo invocation, and compare each
 // platform's `agents/commands/<platform>/harness/` with the committed one, file
-// by file and in both directions (changed, missing, stale). Generating into a scratch
-// tree rather than with `--output` is deliberate: with `--output` every
-// platform shares one directory and each platform's pass deletes the previous
-// one's files, so the result depends on platform order. `--skills-dir-only`
-// keeps globally-installed skills out of a repo-owned artifact (#704).
+// by file and in both directions. Every file below it counts, as bytes,
+// whatever its name or depth; symlinks are reported, never followed. Generating
+// into a scratch tree rather than with `--output` is deliberate: with
+// `--output` every platform shares one directory and each platform's pass
+// deletes the previous one's files, so the result depends on platform order.
+// `--skills-dir-only` keeps globally-installed skills out of a repo-owned
+// artifact (#704).
 //
 // The claude-code half drifted the same way and was checked by nothing until
 // #1269: five commands missing, one hand-edited. It has one exception:
@@ -43,6 +45,10 @@
 //       tree. "0 of 0 match" is not a pass, and neither is a check that could
 //       not run. `--write` then writes neither platform.
 //
+// `--write` removes a stale command and names it. Any other file the generator
+// did not write (a subfolder, another extension, a symlink) may be someone's
+// work, so it stays, is listed as drift, and is for a person to delete.
+//
 //   node scripts/gemini-commands-drift.mjs [--root <dir>] [--write]
 import { spawnSync } from 'node:child_process';
 import {
@@ -56,8 +62,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
+import { symlinkOnPath } from '../agents/skills/lib/hardening/paths.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { annotation, logLine } from './lib/workflow-command.mjs';
 
@@ -80,15 +87,29 @@ const GENERATE_ARGS = [
 
 class Abstain extends Error {}
 
-/** `{ name: contents }` for every command directly under the platform's dir. */
-function readCommands(root, platform) {
-  const dir = join(root, outDir(platform));
-  if (!existsSync(dir)) return {};
-  const files = readdirSync(dir).filter((f) => f.endsWith(platform.ext));
-  return Object.fromEntries(
-    files.map((f) => [f, readFileSync(join(dir, f), 'utf-8')]),
-  );
+/** Every entry below `dir`, as `[relative/name, bytes]`; null if not a file. */
+function listFiles(dir, prefix = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const name = prefix + entry.name;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return listFiles(full, `${name}/`);
+    return [[name, entry.isFile() ? readFileSync(full) : null]];
+  });
 }
+
+/** A platform's files. Refuses a directory that a symlink leads to. */
+function readFiles(root, platform) {
+  const rel = outDir(platform);
+  if (symlinkOnPath(root, rel)) {
+    throw new Abstain(`${rel} is behind a symlink, which is not followed`);
+  }
+  const dir = join(root, rel);
+  return new Map(existsSync(dir) ? listFiles(dir) : []);
+}
+
+/** The one place and extension the host loads a command from. */
+const isCommand = (platform, name) =>
+  name.endsWith(platform.ext) && !name.includes('/');
 
 function generatorVersion(bin) {
   const r = spawnSync(bin, ['--version'], { encoding: 'utf-8' });
@@ -117,48 +138,62 @@ function generate(root, bin) {
         `generator exited ${r.status}:\n${r.stdout}${r.stderr}`.trimEnd(),
       );
     }
-    return PLATFORMS.map((platform) => readCommands(scratch, platform));
+    return PLATFORMS.map((platform) => readFiles(scratch, platform));
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 }
 
-/** Every difference between the generated and committed sets, sorted. */
-export function diffCommands(generated, committed) {
-  const names = [
-    ...new Set([...Object.keys(generated), ...Object.keys(committed)]),
-  ].sort();
-  const out = [];
-  for (const name of names) {
-    if (!(name in committed)) out.push(`missing: ${name}`);
-    else if (!(name in generated)) out.push(`stale: ${name}`);
-    else if (generated[name] !== committed[name]) out.push(`changed: ${name}`);
+/** What is wrong with one name, or undefined when both sides agree. */
+function describeDrift(platform, name, wanted, committed) {
+  if (!committed.has(name)) return `missing: ${name}`;
+  const body = committed.get(name);
+  if (wanted.has(name)) {
+    if (!body) return `not a regular file: ${name}`;
+    return wanted.get(name)?.equals(body) ? undefined : `changed: ${name}`;
   }
-  return out;
+  if (platform.uncommitted.includes(name)) {
+    return `internal: ${name} must not be committed`;
+  }
+  return body && isCommand(platform, name)
+    ? `stale: ${name}`
+    : `unexpected: ${name} (--write leaves it; delete it by hand)`;
+}
+
+/** Every difference between the wanted and committed sets, sorted. */
+function diffFiles(platform, wanted, committed) {
+  return [...new Set([...wanted.keys(), ...committed.keys()])]
+    .sort()
+    .map((name) => describeDrift(platform, name, wanted, committed))
+    .filter(Boolean);
 }
 
 /** Splits the commands a platform must not commit off its generated set. */
 function splitUncommitted(platform, generated) {
-  const wanted = { ...generated };
-  for (const name of platform.uncommitted) delete wanted[name];
+  const wanted = new Map(generated);
+  for (const name of platform.uncommitted) wanted.delete(name);
   const unused = platform.uncommitted
-    .filter((name) => !(name in generated))
+    .filter((name) => !generated.has(name))
     .map(
       (name) =>
         `unused exception: ${name} is no longer generated; drop it from PLATFORMS`,
     );
-  return { platform, wanted, unused, total: Object.keys(wanted).length };
+  const commands = [...wanted.keys()].filter((n) => isCommand(platform, n));
+  return { platform, wanted, unused, total: commands.length };
 }
 
-/** Replaces the committed set with the wanted one. */
+/** Writes the wanted set and removes stale commands, never through a link. */
 function writeCommands(root, { platform, wanted, total }, version) {
-  const dir = join(root, outDir(platform));
-  mkdirSync(dir, { recursive: true });
-  for (const name of Object.keys(readCommands(root, platform))) {
-    if (!(name in wanted)) rmSync(join(dir, name));
+  const rel = outDir(platform);
+  for (const [name, body] of readFiles(root, platform)) {
+    if (wanted.has(name) || !body || !isCommand(platform, name)) continue;
+    rmSync(join(root, rel, name));
+    console.log(`  removed: ${logLine(name)}`);
   }
-  for (const [name, body] of Object.entries(wanted)) {
-    writeFileSync(join(dir, name), body, 'utf-8');
+  for (const [name, body] of wanted) {
+    if (!body || symlinkOnPath(root, join(rel, name))) continue;
+    mkdirSync(dirname(join(root, rel, name)), { recursive: true });
+    writeFileSync(join(root, rel, name), body);
   }
   console.log(`Wrote ${total} ${platform.name} commands (harness ${version}).`);
 }
@@ -173,14 +208,6 @@ function parseArgs(argv) {
   return opts;
 }
 
-/** `stale` is the wrong word for a command that must never be committed. */
-function labelUncommitted(platform, line) {
-  const name = line.replace(/^stale: /, '');
-  return platform.uncommitted.includes(name)
-    ? `internal: ${name} must not be committed`
-    : line;
-}
-
 /** Reports one platform and returns its exit code. */
 function checkPlatform(root, { platform, wanted, unused, total }, version) {
   if (total === 0) {
@@ -190,9 +217,7 @@ function checkPlatform(root, { platform, wanted, unused, total }, version) {
     return 3;
   }
   const drift = [
-    ...diffCommands(wanted, readCommands(root, platform)).map((line) =>
-      labelUncommitted(platform, line),
-    ),
+    ...diffFiles(platform, wanted, readFiles(root, platform)),
     ...unused,
   ];
   if (drift.length > 0) {
@@ -224,7 +249,9 @@ function run(opts, bin) {
   const sets = generate(opts.root, bin).map((generated, i) =>
     splitUncommitted(PLATFORMS[i], generated),
   );
-  // All or nothing: a half-dark generation must not rewrite the other half.
+  // All or nothing: a half-dark generation, or a directory that cannot be
+  // read, must not leave the other half rewritten.
+  for (const platform of PLATFORMS) readFiles(opts.root, platform);
   if (opts.write && sets.every((set) => set.total > 0)) {
     for (const set of sets) writeCommands(opts.root, set, version);
   }

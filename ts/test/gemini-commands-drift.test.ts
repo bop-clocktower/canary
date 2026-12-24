@@ -30,6 +30,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,9 +65,16 @@ for (const [host, ext] of [['gemini-cli', '.toml'], ['claude-code', '.md']]) {
   fs.mkdirSync(out, { recursive: true });
   if (mode === 'empty' || mode === 'no-' + host) continue;
   for (const name of fs.readdirSync(skills)) {
-    const body = fs.readFileSync(path.join(skills, name, 'SKILL.md'), 'utf-8');
-    fs.writeFileSync(path.join(out, name + ext), '# generated\\n' + body);
+    const body = fs.readFileSync(path.join(skills, name, 'SKILL.md'));
+    fs.writeFileSync(
+      path.join(out, name + ext),
+      Buffer.concat([Buffer.from('# generated\\n'), body]),
+    );
   }
+  if (mode !== 'extra') continue;
+  fs.mkdirSync(path.join(out, 'sub'));
+  fs.writeFileSync(path.join(out, 'sub', 'nested' + ext), 'nested\\n');
+  fs.writeFileSync(path.join(out, 'index.json'), '{}\\n');
 }
 `;
 
@@ -83,7 +91,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function writeAt(rel: string, body: string): void {
+function writeAt(rel: string, body: string | Buffer): void {
   const full = join(root, rel);
   mkdirSync(dirname(full), { recursive: true });
   writeFileSync(full, body, 'utf-8');
@@ -195,6 +203,127 @@ describe('gemini-commands-drift — drift is a failure', () => {
     );
     expect(check().status).toBe(0);
   });
+});
+
+// Every file counts, not only top-level ones with the platform's extension: a
+// host may load the rest, and nothing else would ever mention them.
+describe('gemini-commands-drift — files the generator did not write', () => {
+  const strays: [string, string][] = [
+    ['a subfolder', join(CLAUDE_DIR, 'sub', 'canary-x.md')],
+    ['the other platform extension', join(CLAUDE_DIR, 'canary-x.toml')],
+    ['the other platform extension', join(OUT_DIR, 'canary-x.md')],
+    ['no extension', join(OUT_DIR, 'constructor')],
+    ['the exception in a subfolder', join(CLAUDE_DIR, 'sub', 'canary-ship.md')],
+  ];
+
+  it.each(strays)('%s is drift, and --write leaves it (%s)', (_why, rel) => {
+    inSyncRepo();
+    writeAt(rel, 'mine\n');
+    const name = rel.split(/harness[\\/]/)[1]!.replace(/\\/g, '/');
+    for (const args of [[], ['--write']]) {
+      const r = check(args);
+      expect(r.status, r.output).toBe(1);
+      expect(r.output).toContain(`unexpected: ${name} (--write leaves it`);
+    }
+    expect(readFileSync(join(root, rel), 'utf-8')).toBe('mine\n');
+  });
+
+  it('--write names each stale command it removes', () => {
+    inSyncRepo();
+    writeAt(join(CLAUDE_DIR, 'canary-retired.md'), 'old\n');
+    const r = check(['--write']);
+    expect(r.status, r.output).toBe(0);
+    expect(r.output).toMatch(/removed: canary-retired\.md/);
+  });
+
+  it('generated files in a new place are drift until --write adds them', () => {
+    inSyncRepo();
+    const env = { FAKE_GEN: 'extra' };
+    const r = check([], env);
+    expect(r.status, r.output).toBe(1);
+    expect(r.output).toMatch(/missing: sub\/nested\.toml/);
+    expect(r.output).toMatch(/missing: index\.json/);
+    expect(check(['--write'], env).status).toBe(0);
+    const after = check([], env);
+    expect(after.status, after.output).toBe(0);
+    expect(after.output).toMatch(/3 of 3 gemini-cli commands match/);
+  });
+
+  it('invalid UTF-8 that decodes alike is still a change', () => {
+    inSyncRepo();
+    const bad = (byte: number) => Buffer.from([0x61, byte, 0x0a]);
+    writeAt(
+      join('agents', 'skills', 'claude-code', 'canary-beta', 'SKILL.md'),
+      bad(0xff),
+    );
+    for (const f of [
+      join(OUT_DIR, 'canary-beta.toml'),
+      join(CLAUDE_DIR, 'canary-beta.md'),
+    ]) {
+      writeAt(f, Buffer.concat([Buffer.from('# generated\n'), bad(0xfe)]));
+    }
+    const r = check();
+    expect(r.status, r.output).toBe(1);
+    expect(r.output).toMatch(/changed: canary-beta\.md/);
+    expect(check(['--write']).status).toBe(0);
+    expect(
+      readFileSync(join(root, CLAUDE_DIR, 'canary-beta.md')).includes(0xff),
+    ).toBe(true);
+  });
+});
+
+describe('gemini-commands-drift — symlinks are never followed', () => {
+  const outside = () => {
+    writeAt(
+      join('elsewhere', 'canary-beta.md'),
+      '# generated\n# canary-beta\n',
+    );
+    return join(root, 'elsewhere');
+  };
+
+  it('a linked command is drift even when its target matches', () => {
+    inSyncRepo();
+    const link = join(root, CLAUDE_DIR, 'canary-beta.md');
+    rmSync(link);
+    symlinkSync(join(outside(), 'canary-beta.md'), link);
+    writeAt(join('elsewhere', 'canary-beta.md'), 'theirs\n');
+    for (const args of [[], ['--write']]) {
+      const r = check(args);
+      expect(r.status, r.output).toBe(1);
+      expect(r.output).toMatch(/not a regular file: canary-beta\.md/);
+    }
+    expect(
+      readFileSync(join(root, 'elsewhere', 'canary-beta.md'), 'utf-8'),
+    ).toBe('theirs\n');
+  });
+
+  it('a linked subfolder is reported, not walked or written through', () => {
+    inSyncRepo();
+    symlinkSync(outside(), join(root, CLAUDE_DIR, 'sub'));
+    const r = check(['--write'], { FAKE_GEN: 'extra' });
+    expect(r.status, r.output).toBe(1);
+    expect(r.output).toMatch(/unexpected: sub \(/);
+    expect(r.output).not.toContain('sub/canary-beta.md');
+    expect(readdirSync(join(root, 'elsewhere'))).toEqual(['canary-beta.md']);
+  });
+
+  it.each([[[]], [['--write']]])(
+    'a linked platform folder abstains before anything is written %j',
+    (args) => {
+      inSyncRepo();
+      writeAt(join(OUT_DIR, 'canary-beta.toml'), 'hand edited\n');
+      const dir = join(root, CLAUDE_DIR);
+      rmSync(dir, { recursive: true });
+      symlinkSync(outside(), dir);
+      const r = check(args);
+      expect(r.status, r.output).toBe(3);
+      expect(r.output).toMatch(/ABSTAINED: .*claude-code.*symlink/);
+      expect(readdirSync(join(root, 'elsewhere'))).toEqual(['canary-beta.md']);
+      expect(
+        readFileSync(join(root, OUT_DIR, 'canary-beta.toml'), 'utf-8'),
+      ).toBe('hand edited\n');
+    },
+  );
 });
 
 // #1269: canary-ship encodes this repo's own maintenance, so its claude-code
