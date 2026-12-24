@@ -23,18 +23,23 @@ import {
 import { createRequire } from 'node:module';
 import { basename } from 'node:path';
 
+import ts from 'typescript';
+
 const LCOV = 'coverage/lcov.info';
 const TESTS = 'scripts/__tests__/*.test.js';
+
+/** What tsc writes in a file of interfaces only: `"use strict"`, `__esModule`. */
+const PREAMBLE =
+  /^(?:(['"])use strict\1|Object\.defineProperty\(exports, "__esModule", .*\));$/;
 
 /** True if tsc emitted no code for `file`: interfaces only, nothing to run. */
 function isTypeOnly(file) {
   const js = file.replace(/^src\//, 'dist/').replace(/\.ts$/, '.js');
   if (!existsSync(js)) throw new Error(`${js} is missing; compile first`);
-  const code = readFileSync(js, 'utf8')
-    .replace(/^\s*\/\/.*$|^\s*\/\*[^]*?\*\/\s*$/gm, '')
-    .replace(/^['"]use strict['"];$/m, '')
-    .replace(/^Object\.defineProperty\(exports, "__esModule",.*$/m, '');
-  return code.trim() === '';
+  // Parsed, not matched: a pattern for comments can run over code between two.
+  const code = readFileSync(js, 'utf8');
+  const parsed = ts.createSourceFile(js, code, ts.ScriptTarget.Latest);
+  return parsed.statements.every((s) => PREAMBLE.test(s.getText(parsed)));
 }
 
 /** Problems with the report itself; the floors are c8's to enforce. */

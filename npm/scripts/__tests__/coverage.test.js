@@ -150,3 +150,12 @@ test('a source file with no compiled output stops the run', (t) => {
   assert.notEqual(status, 0);
   assert.match(out, /dist\/used\.js is missing; compile first/);
 });
+
+test('code between two comments is not type-only', (t) => {
+  const between = '/* 1 */ isNaN(1);\nexport {};\n/* 2 */\n';
+  const { out, lcov } = measure(t, {
+    files: { ...SOURCES, 'src/between.ts': between },
+  });
+  assert.match(out, /4 source file\(s\) measured, 1 type-only skipped/);
+  assert.equal(hits(lcov, 'SF:pkg/src/between.ts\n')?.[0], 'DA:1,0');
+});
