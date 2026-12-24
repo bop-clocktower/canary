@@ -155,12 +155,15 @@ function checkLine(check) {
   const status = logLine(check.status).padEnd(5);
   const name = logLine(check.name).padEnd(14);
   const count = `${issuesBySeverity(check).total} issue(s)`.padEnd(12);
-  return `  ${status} ${name} ${count} ${check.durationMs ?? '?'}ms`;
+  return `  ${status} ${name} ${count} ${orUnknown(check.durationMs)}ms`;
 }
 
-/** A count the report did not carry prints as `?`, never as a fabricated 0. */
+/**
+ * A count the report did not carry prints as `?`, never as a fabricated 0. One
+ * it did carry is still report text, so it is flattened like the rest.
+ */
 function orUnknown(value) {
-  return value ?? '?';
+  return logLine(value ?? '?');
 }
 
 function headline(report) {
@@ -236,7 +239,7 @@ function archSection(report, archPath) {
     ? classifyArchReport(loaded.report, check.status)
     : { verdict: 'unknown', reason: loaded.reason };
   if (verdict.verdict === 'unknown') {
-    const message = `arch — CANNOT DISAMBIGUATE: ${verdict.reason}. Run \`harness check-arch --json\` and read \`newViolations\`.`;
+    const message = `arch — CANNOT DISAMBIGUATE: ${logLine(verdict.reason)}. Run \`harness check-arch --json\` and read \`newViolations\`.`;
     return {
       lines: [message],
       annotations: [annotation('error', { title: 'harness arch' }, message)],

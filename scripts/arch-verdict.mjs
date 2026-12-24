@@ -45,7 +45,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 import { isMain } from './lib/is-main.mjs';
-import { annotation, logLine, plain } from './lib/workflow-command.mjs';
+import { annotation, logLine } from './lib/workflow-command.mjs';
 
 /** New violations listed before the remainder is summarised. */
 const NEW_DETAIL_CAP = 25;
@@ -239,11 +239,11 @@ function describeViolation(v) {
 // out loud what the number is not.
 function describeRegression(r) {
   if (r?.metric === undefined)
-    return `  metric regression: ${plain(JSON.stringify(r))}`;
-  const from = plain(r.from ?? '?');
-  const to = plain(r.to ?? '?');
+    return `  metric regression: ${logLine(JSON.stringify(r))}`;
+  const from = logLine(r.from ?? '?');
+  const to = logLine(r.to ?? '?');
   return (
-    `  metric regression: ${plain(r.metric)} is ${to} now, against ${from} recorded in ${BASELINE_PATH}.` +
+    `  metric regression: ${logLine(r.metric)} is ${to} now, against ${from} recorded in ${BASELINE_PATH}.` +
     ` That pair is NOT this change's delta — the left operand is the baseline, which every allowance` +
     ` merged since it was last refreshed already sits above. Measure your own contribution against the` +
     ` merge base before believing the gap.`
@@ -282,13 +282,13 @@ function allowanceSupportLines(version) {
   const major = Number.parseInt(String(version ?? '').replace(/^v/, ''), 10);
   if (Number.isNaN(major)) {
     return [
-      `  NOTE: could not determine the running harness CLI version (unknown: ${version ?? 'not found on PATH'}).` +
+      `  NOTE: could not determine the running harness CLI version (unknown: ${logLine(version ?? 'not found on PATH')}).` +
         ` Allowances need >= ${ALLOWANCE_MIN_MAJOR}; below that the file is ignored and a correct allowance looks like a no-op.`,
     ];
   }
   if (major >= ALLOWANCE_MIN_MAJOR) return [];
   return [
-    `  WARNING: the running harness CLI is ${version}, which ignores ${ALLOWANCE_DIR} entirely.` +
+    `  WARNING: the running harness CLI is ${logLine(version)}, which ignores ${ALLOWANCE_DIR} entirely.` +
       ` Write the allowance against >= ${ALLOWANCE_MIN_MAJOR} or it will read as having no effect. CI pins @${ALLOWANCE_MIN_MAJOR}.`,
   ];
 }
@@ -347,7 +347,7 @@ const LINES_BY_VERDICT = {
   accepted: acceptedLines,
   unexplained: unexplainedLines,
   clean: (v) => [
-    `arch — clean: ${v.totalViolations} threshold violation(s), none new (mode: ${v.mode}).`,
+    `arch — clean: ${v.totalViolations} threshold violation(s), none new (mode: ${logLine(v.mode)}).`,
   ],
 };
 
@@ -399,7 +399,7 @@ function abstain(reason) {
   console.log(
     annotation('error', { title: 'Arch verdict unavailable' }, reason),
   );
-  console.error(`ABSTAINED: ${plain(reason)}`);
+  console.error(`ABSTAINED: ${logLine(reason)}`);
   process.exit(3);
 }
 
