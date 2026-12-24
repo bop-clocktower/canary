@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { main } from '../claude-code/katana/scripts/cli.mjs';
+import { expandMovedOut } from '../claude-code/katana/scripts/movedout.mjs';
 
 const CLI = fileURLToPath(
   new URL('../claude-code/katana/scripts/cli.mjs', import.meta.url),
@@ -332,6 +333,78 @@ describe('edited, and the old file cannot be read', () => {
   });
 });
 
+describe('a base that nothing confirms', () => {
+  // main mocks the area; the topic dropped the mock before the diff starts, and
+  // edited the renamed file again after it ends.
+  const mock = "vi.mock('./gatekeeper');";
+  const old = [IMPORT, '// no mock', '', ...REST, "it('opens', () => {});"];
+  const drifted = () => {
+    const r = repo();
+    const at0 = old.map((l) => (l === '// no mock' ? mock : l));
+    r.commit({ [OLD]: at0, ...CLOCK }, 'chore: start');
+    r.git('checkout', '-qb', 'topic');
+    r.commit({ [OLD]: old, ...CLOCK }, 'test: real');
+    const kept = old.slice(0, -1);
+    r.commit({ [NEW]: kept, ...CLOCK }, 'refactor: tidy');
+    const diff = r.git('diff', 'HEAD~1', 'HEAD');
+    const last = kept.map((l) => l.replace("'t11'", "'later'"));
+    r.commit({ [NEW]: last, ...CLOCK }, 'test: title');
+    return { tmp: r.tmp, diff };
+  };
+
+  it('a mock seen only there excuses nothing', () => {
+    // t11 is a line of the hunk, so the disk does not fit the diff either.
+    const got = json(drifted());
+    expect(got.code).toBe(1);
+    const alarmed = got.findings.map((f: { test: string }) => f.test);
+    expect(alarmed).toContain('opens');
+  });
+
+  it('and an unedited rename says "may have", not "mocked it"', () => {
+    const c = change(
+      { [OLD]: [mock, ...BODY], ...CLOCK },
+      { [NEW]: [mock, ...BODY], ...CLOCK },
+    );
+    const [sure] = json(c).areas.not_assessed;
+    expect(sure.evidence).toContain('but mocked it');
+    fs.rmSync(path.join(c.tmp, NEW));
+    // katana's own diff does start at the base, whatever the disk says.
+    const [its] = json(own(c)).areas.not_assessed;
+    expect(its.evidence).toContain('but mocked it');
+    const got = json(c);
+    expect(got.code).toBe(3);
+    expect(got.areas.not_assessed[0].evidence).toContain('may have mocked it');
+  });
+
+  it('an import seen only there still ties the tests to the area', () => {
+    const cut = old.slice(0, -1);
+    const c = change({ [OLD]: old, ...CLOCK }, { [NEW]: cut, ...CLOCK });
+    fs.rmSync(path.join(c.tmp, NEW));
+    expect(c.diff).not.toMatch(/^.import/m);
+    expect(json(c).code).toBe(1);
+  });
+});
+
+it('a partial clone is not made to fetch, and says what it lacks', () => {
+  const c = change({ [OLD]: BODY }, { [NEW]: BODY });
+  c.git('config', 'uploadpack.allowFilter', 'true');
+  const tmp = path.join(repo().tmp, 'clone');
+  const from = `file://${c.tmp}`;
+  c.git('checkout', '-q', 'main');
+  c.git('clone', '-q', '--filter=blob:none', '--no-checkout', from, tmp);
+  c.git('-C', tmp, 'symbolic-ref', 'HEAD', 'refs/remotes/origin/topic');
+  const count = () =>
+    c.git('-C', tmp, 'count-objects', '-v').match(/^(?:in-pack|count).*/gm);
+  const before = count();
+  // Its base resolves to a commit with the file; only the blob is missing.
+  const got = json({ tmp, diff: c.diff });
+  expect(got.code).toBe(3);
+  expect(got.renamed_out).toMatchObject([{ from: OLD, read: false }]);
+  expect(count()).toEqual(before);
+  c.git('-C', tmp, 'cat-file', '-e', `origin/main:${OLD}`);
+  expect(count()).not.toEqual(before); // git alone would have fetched it
+});
+
 describe('what holds no test is not reported', () => {
   const sub = (own: boolean) => {
     const r = repo();
@@ -363,6 +436,25 @@ describe('what holds no test is not reported', () => {
     quiet({ tmp: path.join(c.tmp, 'pkg') });
     quiet(sub(false));
     quiet(noGit(sub(false)));
+  });
+
+  it('a file too big to read is unread, and stops nothing else', () => {
+    const big = [...BODY, `// ${'x'.repeat(5000)}`];
+    const [other, moved] = [`${DIR}/b.test.ts`, `${DIR}/b.ts`];
+    const bin = [`\0${'y'.repeat(5000)}`];
+    const c = change(
+      { [OLD]: big, [other]: BODY, 'tests/v.bin': bin },
+      { [NEW]: big, [moved]: BODY, 'v.bin': bin },
+    );
+    const source = { repo: c.tmp, base: 'main', ownDiff: true };
+    const { movedOut } = expandMovedOut(c.diff, { ...source, maxBytes: 1000 });
+    expect(movedOut).toEqual([
+      { from: other, to: moved, read: true },
+      { from: OLD, to: NEW, read: false },
+      { from: 'tests/v.bin', to: 'v.bin', read: true },
+    ]);
+    const all = expandMovedOut(c.diff, source).movedOut;
+    expect(all.every((m) => m.read)).toBe(true);
   });
 
   it('a symlink, where git cannot be asked', () => {
@@ -399,7 +491,22 @@ describe('what holds no test is not reported', () => {
   });
 });
 
-it('a whole directory moved out costs one git process, not one per file', () => {
+it('old files are read a limited number of bytes at a time', () => {
+  const files = (dir: string) =>
+    Object.fromEntries([1, 2, 3].map((i) => [`${dir}/${i}.txt`, BODY]));
+  const c = change(files('tests'), files('data'));
+  const log = path.join(c.tmp, '.git', 'trace');
+  vi.stubEnv('GIT_TRACE', log);
+  const maxBytes = BODY.join('\n').length * 2 + 2; // room for two of three
+  const source = { repo: c.tmp, base: 'main', ownDiff: true, maxBytes };
+  const { movedOut } = expandMovedOut(c.diff, source);
+  vi.unstubAllEnvs();
+  expect(movedOut.map((m) => m.read)).toEqual([true, true, true]);
+  const calls = fs.readFileSync(log, 'utf8').match(/built-in: git cat-file/g);
+  expect(calls).toHaveLength(3); // their sizes, two files, one file
+});
+
+it('a whole directory moved out costs two git processes, not one per file', () => {
   const files = (dir: string) =>
     Object.fromEntries(
       Array.from({ length: 300 }, (_, i) => [`${dir}/f${i}.txt`, [`v${i}`]]),
@@ -411,7 +518,7 @@ it('a whole directory moved out costs one git process, not one per file', () => 
   vi.unstubAllEnvs();
   expect([got.code, got.captured]).toEqual([0, []]);
   const calls = fs.readFileSync(log, 'utf8').match(/built-in: git cat-file/g);
-  expect(calls).toHaveLength(1);
+  expect(calls).toHaveLength(2); // their sizes, then their text
 });
 
 it('a path cannot print a workflow command', () => {

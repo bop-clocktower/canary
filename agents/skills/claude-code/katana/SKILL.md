@@ -82,7 +82,11 @@ and the provenance is the commit that renamed it. The text output says why:
   may not be the commit the diff was taken from, so the file on disk, with the
   diff's edits undone, is read too. If both fit the diff and differ, the tests
   of both are recorded. An unedited rename has nothing to check the disk
-  against, so without git the renamed file is taken as it is now.
+  against, so without git the renamed file is taken as it is now. Unless the
+  two agree, a mock seen in the old file is reported as `may have mocked it`,
+  and it never cancels an alarm.
+- **A file over 50 MB**, or one that a partial clone lacks, is not read: katana
+  never makes git fetch. Only that file counts as unread.
 - **If neither can be read**, katana records the tests the diff shows, alarms on
   them as it does for any deletion, and warns `Cannot read <old path> …`.
   `--strict` then exits `1` on an alarm and `3` without one. A degraded run
@@ -91,6 +95,12 @@ and the provenance is the commit that renamed it. The text output says why:
   text file in which katana finds no test is silent too, which is not proof that
   it held none: see
   [Fidelity limits](#fidelity-limits-regexdiff-lite-on-purpose).
+
+**A `--diff-file` can hold a series of patches** (`git format-patch`,
+`git log -p`), oldest or newest first. A test edited in one patch and removed in
+a later one is recorded; one removed and added back later is not, nor is one the
+series itself added. Katana tells the order from the blob ids and the dates.
+When a log shows neither, a test that is gone in either order is recorded.
 
 ## The one thing it alarms on
 
@@ -362,7 +372,9 @@ ledger is a hard error, never silently overwritten.
 Older versions wrote a path with a non-ASCII letter as git quotes it, for
 example `"a/src/\303\266.test.ts"`. Such a row is kept as it is. A re-run on the
 same change adds one row beside it under the real path; remove the old one by
-hand.
+hand. The same goes for a test dropped by an edited rename out of the tests:
+older versions recorded it under the new path (`src/flow.ts`), and a re-run adds
+one row under the old path (`src/flow.test.ts`).
 
 ### `unit`: suites that are not test files (#1323)
 

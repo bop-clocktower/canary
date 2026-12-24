@@ -1,0 +1,153 @@
+// patchorder -- which of two changes to one test came last (#2120 review).
+//
+// `git format-patch` and `git log -p` put several patches in one diff. A test
+// edited in one and deleted in a later one is gone, though a `+` line declares
+// it; one deleted and added back later is not. Within a patch nothing comes
+// first: there a `+` line always means the test is still there.
+
+const same = (a, b) => Boolean(a && b) && (a.startsWith(b) || b.startsWith(a));
+
+/** Does `next` start from the file that `prev` left? */
+const follows = (prev, next) =>
+  prev.file === next.was && same(prev.oids?.[1], next.oids?.[0]);
+
+/** Above 0 when the files run oldest first, below 0 newest first. */
+function fileVotes(sections) {
+  const byPath = new Map();
+  let votes = 0;
+  for (const s of sections) {
+    for (const prev of new Set([byPath.get(s.was), byPath.get(s.file)])) {
+      if (!prev || prev.patch === s.patch) continue;
+      votes += Number(follows(prev, s)) - Number(follows(s, prev));
+    }
+    byPath.set(s.was, s).set(s.file, s);
+  }
+  return votes;
+}
+
+function dateVotes(sections) {
+  let votes = 0;
+  sections.forEach(({ date }, i) => {
+    const before = sections[i - 1]?.date;
+    if (date && before) votes += Math.sign(date - before);
+  });
+  return votes;
+}
+
+/**
+ * 1 for oldest first, -1 for newest first, 0 when a `git log` does not show
+ * which. A mail series, and diffs simply joined, are read in their order.
+ */
+function directionOf(sections) {
+  const files = Math.sign(fileVotes(sections));
+  if (files) return files;
+  if (sections.some((s) => s.source !== 'commit')) return 1;
+  return Math.sign(dateVotes(sections));
+}
+
+/**
+ * Does `s` start another diff than the one whose files are `seen`, by path?
+ * One diff names a path once, or twice when a rename hands it on.
+ */
+function startsOver(s, seen) {
+  const prev = seen.get(s.was);
+  const handedOn = prev?.oids && s.oids && !follows(prev, s);
+  return seen.has(s.file) || Boolean(prev && !handedOn);
+}
+
+/** Tell apart the diffs that were joined with no text between them. */
+function splitJoined(sections) {
+  let seen = new Map();
+  let joins = 0;
+  let last;
+  for (const s of sections) {
+    const next = s.patch !== last;
+    const joined = !next && startsOver(s, seen);
+    if (next || joined) seen = new Map();
+    if (joined) joins += 1;
+    last = s.patch;
+    seen.set(s.file, s);
+    s.patch += joins;
+  }
+}
+
+/**
+ * Number the patch each section is in, as `patch`: the later one is higher.
+ * `inOrder` is false when a log does not show which way it runs.
+ */
+export function numberPatches(sections) {
+  splitJoined(sections);
+  const direction = directionOf(sections);
+  for (const s of sections) {
+    s.patch *= direction || 1;
+    s.inOrder = direction !== 0;
+  }
+  return sections;
+}
+
+/** Does a line of the section that starts with `sign` name the test? */
+const says = (section, sign, name) =>
+  section.hunks.some((h) =>
+    h.lines.some((l) => l[0] === sign && l.includes(name)),
+  );
+
+/** What one patch does to a test: the `events` of it that name the test. */
+function step(state, events) {
+  if (events.some((e) => e.added)) return { ...state, here: true };
+  if (events.some((e) => e.back)) return { ...state, here: state.left };
+  // Its file was renamed out of the tests, and may be renamed back.
+  const left = events.some((e) => e.section.moved) && state.here;
+  return { here: false, left };
+}
+
+/** The events of each patch, first patch first, reading in `sign`. */
+function byPatch(events, sign) {
+  const at = (e) => (e.section.patch ?? 0) * sign;
+  const patches = [...new Set(events.map(at))].sort((a, b) => a - b);
+  return patches.map((p) => events.filter((e) => at(e) === p));
+}
+
+/** Is a test that was there before the diff gone after it, read in `sign`? */
+function goneAfter(events, name, sign) {
+  const patches = byPatch(events, sign);
+  // One that the diff itself added first took nothing with it when it went.
+  if (patches[0].every((e) => e.added && !says(e.section, '-', name)))
+    return false;
+  return !patches.reduce(step, { here: true, left: false }).here;
+}
+
+/**
+ * The sections that rename the file of these events back to its test path,
+ * with the test: no patch dropped it while the file was away.
+ */
+function returnsOf(sections, events, name) {
+  const dropped = (s) => says(s, '-', name) && !says(s, '+', name);
+  const moves = events.flatMap((e) => e.section.moved ?? []);
+  return moves.flatMap((moved) => {
+    const away = sections.filter((s) => !s.moved && s.was === moved.file);
+    return [moved, ...away].some(dropped)
+      ? []
+      : away.filter((s) => s.file === moved.was);
+  });
+}
+
+/** What the diff does to each test, by key, in the order it was done. */
+export function testLog(sections) {
+  const signs = sections.some((s) => s.inOrder === false) ? [1, -1] : [1];
+  const events = new Map();
+  return {
+    note(key, section, added) {
+      if (!events.has(key)) events.set(key, []);
+      events.get(key).push({ section, added });
+    },
+    /** Is the test gone once the whole diff is applied? In doubt, it is. */
+    gone(key, name) {
+      const own = events.get(key);
+      const back = returnsOf(sections, own, name).map((section) => ({
+        section,
+        back: true,
+      }));
+      return signs.some((sign) => goneAfter([...own, ...back], name, sign));
+    },
+  };
+}

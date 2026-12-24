@@ -10,12 +10,12 @@
 import { parseDiff } from './diffparse.mjs';
 import { isTestFile } from './diffscan.mjs';
 import { blobsAt } from './gitblobs.mjs';
-import { isNoFile, touchedText, undo } from './testindex.mjs';
+import { holdsNoTest, isBinary, touchedText, undo } from './testindex.mjs';
 
 const leftTheTests = (s) => isTestFile(s.was) && !isTestFile(s.file);
 
-/** git's own rule for a binary file, of which a diff shows no line. */
-const isBinary = (text) => text.slice(0, 8000).includes('\0');
+// Past this a file is reported as unread: no test file is so big.
+const MAX_BYTES = 50 * 1024 * 1024;
 
 /** The hunks of the diff that would undo this one. */
 const reversed = (hunks) => {
@@ -26,83 +26,108 @@ const reversed = (hunks) => {
   }));
 };
 
+/**
+ * `text` with what other patches of the series did to `path` done (`by` 1, the
+ * patches before the rename) or undone (`by` -1, those after it), or null when
+ * they do not fit it.
+ */
+function replay(text, path, { section, all }, by) {
+  const at = (s) => (s.patch ?? 0) * by;
+  const named = all.filter((s) => s.file === path || s.was === path);
+  const others = named.filter((s) => at(s) < at(section));
+  others.sort((a, b) => at(a) - at(b));
+  return others.reduce(
+    (t, s) =>
+      t === null ? null : undo(t, by > 0 ? reversed(s.hunks) : s.hunks),
+    text,
+  );
+}
+
+/** The first of `texts` that takes the hunks, as `[it, it with them undone]`. */
+function firstFit(texts, hunks) {
+  for (const text of texts) {
+    const result = text === null ? null : undo(text, hunks);
+    if (result !== null) return [text, result];
+  }
+  return [null, null];
+}
+
 /** The file on disk with the rename's edits undone, or null when it cannot be. */
-function fromDisk(section, repo) {
+function fromDisk(section, { repo, all, maxBytes = MAX_BYTES }) {
   const { file, hunks, malformed, exact } = section;
-  const now = touchedText(repo, file);
-  if (now === null) return exact && isNoFile(repo, file) ? '' : null;
-  if (isBinary(now)) return now;
+  if ((exact || !hunks.length) && holdsNoTest(repo, file)) return '';
+  const now = touchedText(repo, file, maxBytes);
   // An edited file whose edits the diff does not show is not the old file.
-  if (malformed || (!hunks.length && !exact)) return null;
-  return undo(now, hunks);
+  if (now === null || malformed || (!hunks.length && !exact)) return null;
+  return firstFit([replay(now, file, { section, all }, -1), now], hunks)[1];
+}
+
+/** The old file as git has it at the base, or null when the diff is not of it. */
+function fromBase(section, atBase, { all }) {
+  if (atBase === null) return null;
+  if (section.malformed) return atBase;
+  const then = replay(atBase, section.was, { section, all }, 1);
+  return firstFit([then, atBase], reversed(section.hunks))[0];
 }
 
 /**
- * What the old file may have said. One text when that is certain. With a diff
- * from elsewhere, the base may not be the commit it was taken from: when git
- * and the disk both fit it and differ, both are returned, and none when
- * neither fits.
+ * What the old file may have said, and whether that is certain: it is in
+ * katana's own diff, or when git and the disk agree. A diff from elsewhere may
+ * not start at the base, and the disk may have moved on. Then every text that
+ * fits the diff is returned, and none when neither does.
  */
-function oldTexts(section, atBase, { repo, ownDiff }) {
-  if (atBase !== null && ownDiff) return [atBase];
-  const fits =
-    atBase !== null &&
-    (section.malformed || undo(atBase, reversed(section.hunks)) !== null);
-  const texts = [fits ? atBase : null, fromDisk(section, repo)];
-  return [...new Set(texts)].filter((t) => t !== null);
+function oldTexts(section, atBase, source) {
+  if (atBase !== null && source.ownDiff) return { texts: [atBase], sure: true };
+  const base = fromBase(section, atBase, source);
+  const disk = fromDisk(section, source);
+  const texts = [base, disk].filter((t) => t !== null);
+  return { texts: [...new Set(texts)], sure: base !== null && base === disk };
 }
 
-/**
- * The section that deletes `lines` from the old path. With `renamed` (the
- * section it replaces) the alarm reads imports and mocks from that instead.
- */
-const deletionOf = ({ was }, lines, rest = {}) => {
+/** The section that deletes `lines` from the old path. */
+const deletionOf = (section, lines, sure) => {
   const hunk = { oldStart: 1, newStart: 0, oldLeft: 0, newLeft: 0 };
   const hunks = [{ ...hunk, lines: lines.map((l) => `-${l}`) }];
-  return { file: was, was, deleted: true, malformed: false, hunks, ...rest };
+  const gone = { file: section.was, deleted: true, malformed: false, hunks };
+  return { ...section, ...gone, moved: section, unsure: !sure };
 };
 
-/** Of a file that cannot be read, the old lines the diff itself shows. */
+/** The deletion of the old lines the diff itself shows. */
 function shownDeletion(section) {
   const lines = section.hunks.flatMap((h) => h.lines);
   const old = lines.filter((l) => l[0] !== '+').map((l) => l.slice(1));
-  return deletionOf(section, old, { renamed: section });
+  return deletionOf(section, old, false);
 }
 
-/** Of a file read, its deletion: one for each text it may have had. */
-function deletionsOf(section, texts) {
-  const { hunks, malformed } = section;
-  // Edits that fit the file on disk are better evidence than a base that may
-  // not be the diff's: with both, that file decides whether to alarm. A diff
-  // cut short fits nothing for certain, so what it shows counts as well.
-  const doubt = malformed || (texts.length > 1 && hunks.length > 0);
-  const rest = doubt ? { renamed: section } : {};
+/** A rename's deletion: one for each text the old file may have had. */
+function deletionsOf(section, { texts, sure }) {
   const lines = (text) => (isBinary(text) ? [] : text.split('\n'));
-  const read = texts.map((t) => deletionOf(section, lines(t), rest));
-  return malformed ? [...read, shownDeletion(section)] : read;
+  const read = texts.map((t) => deletionOf(section, lines(t), sure));
+  // A diff cut short fits nothing for certain, so what it shows counts too.
+  const shown = !texts.length || section.malformed;
+  return shown ? [...read, shownDeletion(section)] : read;
 }
 
 /**
  * The sections of a diff with every rename out of the tests made a deletion,
- * and those renames as `{from, to, read}`. Two possible old texts are two
- * deletions of one path, which the rest of katana already reads as in doubt.
- * @param {{repo: string, base: string|null, ownDiff: boolean}} source
+ * and those renames as `{from, to, read}`.
+ * @param {{repo: string, base: string|null, ownDiff: boolean,
+ *          maxBytes?: number}} source
  *   `ownDiff` when katana took the diff itself, from `base`.
  */
 export function expandMovedOut(diff, source) {
   const movedOut = [];
   const all = parseDiff(diff);
   const old = all.filter(leftTheTests).map((s) => s.was);
-  const atBase = blobsAt(source.repo, source.base, old);
+  const { repo, base, maxBytes = MAX_BYTES } = source;
+  const atBase = blobsAt(repo, base, old, maxBytes);
   const sections = all.flatMap((section) => {
     if (!leftTheTests(section)) return [section];
     const text = atBase.get(section.was) ?? null;
-    const texts = oldTexts(section, text, source);
+    const known = oldTexts(section, text, { ...source, all });
     const { was: from, file: to } = section;
-    movedOut.push({ from, to, read: texts.length > 0 });
-    return texts.length
-      ? deletionsOf(section, texts)
-      : [shownDeletion(section)];
+    movedOut.push({ from, to, read: known.texts.length > 0 });
+    return deletionsOf(section, known);
   });
   return { sections, movedOut };
 }

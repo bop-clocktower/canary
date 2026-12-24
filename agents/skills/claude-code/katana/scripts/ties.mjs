@@ -101,7 +101,7 @@ export const undecided = (deletion, ctx, scope) =>
 export function whyUntied(d, ctx, scope) {
   const mocked = wasMocked(d, ctx, scope);
   if (mocked === null) {
-    return 'may have mocked it (the diff does not match the file on disk)';
+    return 'may have mocked it (the diff does not match the file on disk, or may not start at this base)';
   }
   return mocked ? 'mocked it' : 'neither imports it nor is named for it';
 }

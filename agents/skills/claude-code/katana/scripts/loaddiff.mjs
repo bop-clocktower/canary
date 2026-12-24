@@ -2,6 +2,7 @@
 
 import fs from 'node:fs';
 
+import { parseDiff } from './diffparse.mjs';
 import { diffText, malformedFiles, resolveBase } from './diffscan.mjs';
 import { expandMovedOut } from './movedout.mjs';
 
@@ -38,10 +39,11 @@ function readText(repo, diffFile) {
  */
 export function loadDiff(repo, diffFile) {
   const { text, base } = readText(repo, diffFile);
+  const files = parseDiff(text);
   return {
     base,
     scanned: text.trim().length > 0,
-    malformed: malformedFiles(text),
-    ...expandMovedOut(text, { repo, base, ownDiff: !diffFile }),
+    malformed: malformedFiles(files),
+    ...expandMovedOut(files, { repo, base, ownDiff: !diffFile }),
   };
 }

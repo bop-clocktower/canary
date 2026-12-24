@@ -5,6 +5,8 @@
 // line `++ b/x` (`+++ b/x` in the diff) is content, never a file header. Counts
 // that do not add up mark the file `malformed`; its lines are still read.
 
+import { numberPatches } from './patchorder.mjs';
+
 const HUNK_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
 const stripAb = (p) =>
@@ -29,7 +31,8 @@ function unquote(p) {
 
 /** The path a `---` or `+++` line names; null for /dev/null. */
 function headerPath(raw) {
-  const target = stripAb(unquote(raw.slice(4).trim()));
+  // git ends a name that has a space with a tab.
+  const target = stripAb(unquote(raw.slice(4).replace(/[\t\r]+$/, '')));
   return target === '/dev/null' ? null : target;
 }
 
@@ -37,9 +40,15 @@ function headerPath(raw) {
  * @typedef {{oldStart: number, newStart: number, oldLeft: number,
  *            newLeft: number, lines: string[]}} Hunk
  * @typedef {{file: string, was: string, deleted: boolean, malformed: boolean,
- *            hunks: Hunk[], exact?: boolean, renamed?: DiffFile}} DiffFile
+ *            hunks: Hunk[], exact?: boolean, oids?: string[],
+ *            patch?: number, date?: number,
+ *            source?: string, inOrder?: boolean, unsure?: boolean,
+ *            moved?: DiffFile}} DiffFile
  *   `exact` is set on a rename: whether git called the two files identical.
- *   `renamed` is set by movedout.mjs: the rename that a deletion stands for.
+ *   `oids` are the old and new blob of its `index` line; `patch`, `date`,
+ *   `source` and `inOrder` say which patch of a series it is in (patchorder.mjs).
+ *   `moved` (the rename) and `unsure` are set by movedout.mjs, on the deletion
+ *   that a rename stands for.
  */
 
 /** @returns {Hunk|null} */
@@ -79,6 +88,38 @@ function leaveFile(st, was) {
 const HEAD_RE =
   /^(rename from|rename to|(?:dis)?similarity index|index|copy (?:from|to)|(?:old|new|new file|deleted file) mode) (.*?)\r?$/;
 
+/** Start a file section, in the patch it belongs to. */
+function addFile(st, section) {
+  if (st.gap) st.patch += 1;
+  st.gap = false;
+  const { patch, date, source } = st;
+  const file = { ...section, oids: st.oids, patch, date, source };
+  st.files.push(file);
+  return file;
+}
+
+const BINARY_RE = /^(?:Binary files |GIT binary patch)/;
+const PATCH_RE = /^(commit|From) [0-9a-f]{7,}/;
+const DATE_RE = /^(?:Author)?Date: +(.*)/;
+
+/** Read the first line of a patch, or its date. */
+function patchLine(st, raw) {
+  const source = PATCH_RE.exec(raw)?.[1];
+  if (source) Object.assign(st, { source, binary: false, date: undefined });
+  const date = DATE_RE.exec(raw)?.[1];
+  if (date) st.date ??= Date.parse(date) || undefined;
+}
+
+/**
+ * A line between two files that is not git's header: the next patch starts
+ * after it, unless it is the data of a binary file.
+ */
+function prose(st, raw) {
+  patchLine(st, raw);
+  if (BINARY_RE.test(raw)) st.binary = true;
+  if (!st.binary) st.gap = true;
+}
+
 /**
  * A line of git's own header. A rename is a file section from here on: an
  * unedited one has no `---`, `+++` or hunk to say that it happened.
@@ -86,11 +127,14 @@ const HEAD_RE =
 function headLine(st, [, key, value]) {
   if (key === 'similarity index') st.head.exact = value === '100%';
   if (key === 'rename from') st.head.was = unquote(value);
+  if (key === 'index') {
+    st.oids = value.split(' ')[0].split('..');
+    if (st.renamed) st.renamed.oids = st.oids;
+  }
   if (key !== 'rename to' || st.head.was === undefined) return;
   const { was, exact = true } = st.head;
   const rest = { deleted: false, malformed: false, hunks: [], exact };
-  st.renamed = { file: unquote(value), was, ...rest };
-  st.files.push(st.renamed);
+  st.renamed = addFile(st, { file: unquote(value), was, ...rest });
 }
 
 /** The rename whose hunks follow this `+++` line, or null. */
@@ -107,14 +151,13 @@ function enterFile(st, raw) {
   const now = headerPath(raw);
   const file = now ?? st.was;
   if (file === null) return;
-  st.file = {
+  st.file = addFile(st, {
     file,
     was: st.was ?? file,
     deleted: now === null,
     malformed: false,
     hunks: [],
-  };
-  st.files.push(st.file);
+  });
 }
 
 /** A hunk header, or a line past the end of the last hunk. */
@@ -139,9 +182,13 @@ function betweenFiles(st, raw) {
   const { head } = st;
   const field = head && HEAD_RE.exec(raw);
   if (raw !== '') leaveFile(st, null);
-  st.head = raw.startsWith('diff --git ') ? {} : field && head;
-  if (field) headLine(st, field);
-  else st.renamed = null;
+  st.head = field && head;
+  if (field) return headLine(st, field);
+  st.renamed = null;
+  st.oids = undefined;
+  if (raw.startsWith('diff --git '))
+    Object.assign(st, { head: {}, binary: false });
+  else if (raw !== '') prose(st, raw);
 }
 
 /** A line no open hunk expects: a header, a stray hunk line, or prose. */
@@ -170,7 +217,7 @@ function endHunk(st) {
  */
 export function parseDiff(diff) {
   if (Array.isArray(diff)) return diff;
-  const st = { files: [], file: null, hunk: null, was: null };
+  const st = { files: [], file: null, hunk: null, was: null, patch: 0 };
   const lines = String(diff).split('\n');
   lines.forEach((raw, i) => {
     if (raw.startsWith('\\')) return; // "\ No newline at end of file"
@@ -179,5 +226,5 @@ export function parseDiff(diff) {
     outsideHunk(st, raw, lines[i + 1] ?? '');
   });
   endHunk(st);
-  return st.files;
+  return numberPatches(st.files);
 }
