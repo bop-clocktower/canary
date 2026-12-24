@@ -18,16 +18,15 @@
  * so both are reproduced byte-for-byte.
  */
 
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-
 import { Command, Option } from 'commander';
 import pc from 'picocolors';
 
 import { CliExitError, jsonIndent2, text } from '../../cli-common.js';
 import { gateOutcome } from '../../core/gate-result.js';
-import { makeRunId, type RunInput, type TestResultInput } from '../schema.js';
+import type { RunInput, TestResultInput } from '../schema.js';
 import type { HistoryDeps } from '../cli-deps.js';
+import { ReportReadError } from '../formats/report-file.js';
+import { readEntries, v1RunId, type EntryFile } from './input.js';
 
 const DEFAULT_HISTORY_FILE = 'test-results/reports/history-v2.jsonl';
 
@@ -74,6 +73,17 @@ function pick<T>(src: Record<string, unknown>, fields: readonly string[]): T {
   return Object.fromEntries(kept.map((f) => [f, src[f]])) as T;
 }
 
+/** An unreadable file is bad input, not a finding: exit 2 (ADR 0009). */
+function openEntries(file: string, deps: HistoryDeps): EntryFile {
+  try {
+    return readEntries(file);
+  } catch (err) {
+    if (!(err instanceof ReportReadError)) throw err;
+    deps.out(`${pc.red(text(err.label))} ${text(err.detail)}`);
+    throw new CliExitError(2);
+  }
+}
+
 // --- push --------------------------------------------------------------------
 
 interface PushOptions {
@@ -86,15 +96,16 @@ async function pushCmd(
   opts: PushOptions,
   deps: HistoryDeps,
 ): Promise<void> {
-  if (!existsSync(historyFile)) {
-    deps.out(`${pc.red('Not found:')} ${text(historyFile)}`);
-    throw new CliExitError(1);
-  }
+  const { entries: records, corrupt } = openEntries(historyFile, deps);
 
-  const records: Record<string, unknown>[] = [];
-  for (const raw of readFileSync(historyFile, 'utf-8').split('\n')) {
-    const line = raw.trim();
-    if (line) records.push(JSON.parse(line) as Record<string, unknown>);
+  // Any corrupt line refuses the push, as it fails the store's own read
+  // (#1156): the last line that parses may not be the most recent run.
+  if (corrupt.length > 0) {
+    deps.out(
+      `${pc.red('Could not be read:')} ${text(historyFile)} has ${corrupt.length} ` +
+        `corrupt line(s), first at line ${corrupt[0]}. Nothing was pushed.`,
+    );
+    throw new CliExitError(2);
   }
 
   // #1940: zero runs pushes nothing on every path, so abstain (exit 3).
@@ -151,11 +162,7 @@ async function migrateCmd(
   opts: MigrateOptions,
   deps: HistoryDeps,
 ): Promise<void> {
-  if (!existsSync(file)) {
-    deps.out(`${pc.red('Not found:')} ${text(file)}`);
-    throw new CliExitError(1);
-  }
-
+  const { entries, corrupt } = openEntries(file, deps);
   const store = deps.makeStore(opts.dbUrl);
   // #1298: an id the store already holds is not written again (pushRun is
   // idempotent), so it counts as skipped. A backend that cannot list its runs
@@ -163,18 +170,9 @@ async function migrateCmd(
   const held = (await store.readAll?.()) ?? [];
   const seen = new Set<string>(held.map((r) => r.run_id));
   let migrated = 0;
-  let skipped = 0;
+  let skipped = corrupt.length;
 
-  for (const raw of readFileSync(file, 'utf-8').split('\n')) {
-    const line = raw.trim();
-    if (!line) continue;
-    let entry: Record<string, unknown>;
-    try {
-      entry = JSON.parse(line) as Record<string, unknown>;
-    } catch {
-      continue; // JSONDecodeError -> skip (Python does NOT bump `skipped`)
-    }
-
+  for (const entry of entries) {
     const commit = (entry['commit_short'] as string) ?? 'unknown';
     const tsStr = (entry['timestamp'] as string) ?? '';
     const parsed = Date.parse(tsStr.replace('Z', '+00:00'));
@@ -213,47 +211,21 @@ async function migrateCmd(
     migrated += 1;
   }
 
+  const note = corrupt.length > 0 ? `, ${corrupt.length} of them corrupt` : '';
   // #508: `Migrated 0 runs` in green is a success line over an empty
   // denominator -- the #504 shape. A file that yielded nothing was not migrated.
   if (migrated === 0) {
     const outcome = gateOutcome({ checked: 0, findings: [] }, 'advisory');
     deps.out(
       `${text(outcome.summaryLine)} No run in ${text(file)} could be migrated ` +
-        `(skipped ${skipped}). Check that the file is v1 history NDJSON and ` +
+        `(skipped ${skipped}${text(note)}). Check that the file is v1 history NDJSON and ` +
         `that --suite/--repo match it.`,
     );
     return;
   }
-  deps.out(`${pc.green('Migrated')} ${migrated} runs, skipped ${skipped}`);
-}
-
-/**
- * The run_id for one v1 entry (#1298). A timestamped entry keeps the Python
- * `make_run_id` shape. An untimestamped one used to take the CURRENT second,
- * so two of them for one commit collided (the store kept one, the command
- * counted two) and every re-migration minted fresh ids. It now carries a hash
- * of the entry's canonical content: distinct entries get distinct ids, and the
- * same entry gets the same id wherever it sits in whichever file, so
- * re-migrating is a no-op, as `pushRun` intends.
- */
-function v1RunId(
-  suite: string,
-  commit: string,
-  epoch: number | null,
-  entry: unknown,
-): string {
-  if (epoch !== null) return makeRunId(suite, commit, epoch);
-  const digest = createHash('sha256').update(canonical(entry)).digest('hex');
-  return `${makeRunId(suite, commit, 0)}-${digest.slice(0, 12)}`;
-}
-
-/** JSON with object keys sorted at every depth, so key order cannot matter. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(',')}}`;
+  deps.out(
+    `${pc.green('Migrated')} ${migrated} runs, skipped ${skipped}${text(note)}`,
+  );
 }
 
 // --- registration ------------------------------------------------------------

@@ -619,7 +619,7 @@ describe('history migrate', () => {
     }
   });
 
-  it('exits 1 when the file is missing', async () => {
+  it('exits 2 when the file is missing', async () => {
     const tmp = mkTmp();
     try {
       const res = await runHistory([
@@ -630,7 +630,7 @@ describe('history migrate', () => {
         '--repo',
         'a/b',
       ]);
-      expect(res.code).toBe(1);
+      expect(res.code).toBe(2);
       expect(res.stdout).toContain('Not found:');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
