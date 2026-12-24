@@ -225,8 +225,64 @@ describe('a statement opened after another one on the same line', () => {
     expect(owners('a.ts', source, [1])).toEqual({ 1: 1, 2: 1 });
   });
 
+  // The callback never ran, so its record decides, not the opening line's.
+  it.each([
+    ['a.ts', 'const { a } = f('],
+    ['a.ts', 'if (x) { a(); } else f('],
+    ['a.ts', 'a(); f('],
+    ['a.py', 'a = 1; b = f('],
+    ['a.rs', 'let S { a } = f('],
+    ['a.php', 'if ($x) { a(); } f('],
+  ])('%s: `%s` leaves a callback in it its own record', (path, first) => {
+    const source = [first, '  k,', '  g([', '    h(),', '    i(),', '  ]))'];
+    const lines = { 1: 1, 2: 1, 3: 3, 4: 3, 5: 3, 6: 3 };
+    expect(owners(path, source, [1, 3])).toEqual(lines);
+    // Only the first record below takes over, as in any other statement.
+    expect(owners(path, source, [1, 3, 4])).toEqual({ ...lines, 4: 4 });
+  });
+
+  it('a record on the line that ends a block in it counts too', () => {
+    const source = [
+      'a(); f(() => {',
+      '  b();',
+      '}, () => g(',
+      '  c,',
+      '  d));',
+    ];
+    const lines = { 1: 1, 2: 2, 3: 3, 4: 3, 5: 3 };
+    expect(owners('a.ts', source, [1, 2, 3])).toEqual(lines);
+    const next = { ...lines, 5: 5 };
+    expect(owners('a.ts', source, [1, 2, 3, 5])).toEqual(next);
+  });
+
+  it('a second one on the way does not lose the wait for a record', () => {
+    const chain = [
+      'if (a) {', // 1
+      '} else if (', // 2
+      '  b', // 3
+      ') {', // 4
+      '} else if (c) {', // 5
+      '} else if (d) {', // 6
+      '} else if (e) {', // 7
+      '}', // 8
+    ];
+    const got = owners('a.ts', chain, [1, 6]);
+    expect(got).toMatchObject({ 3: 6, 5: 6, 6: 6, 7: 6, 8: 6 });
+  });
+
+  it('without a record of its own it takes the next one, else the last', () => {
+    const source = ['a(', '  b); f(', '  c,', '  d,', '  e);'];
+    const at = (...m: number[]) => owners('a.ts', source, m);
+    expect(at(1, 4)).toEqual({ 1: 1, 2: 1, 3: 4, 4: 4, 5: 4 });
+    expect(at(1)).toEqual({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 });
+  });
+
   it.each(['a(); b();', 'if (a) {}'])('nothing goes on after %s', (line) => {
     expect(owners('a.ts', [line, '+c;'], [1])).toEqual({ 1: 1 });
+  });
+
+  it('a statement without a `;` at its end lends its record to no other', () => {
+    expect(owners('a.ts', ['a(); b()', 'type T = 1;'], [1])).toEqual({ 1: 1 });
   });
 
   it('a label after it opens nothing', () => {

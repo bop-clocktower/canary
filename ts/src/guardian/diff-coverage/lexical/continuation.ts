@@ -48,6 +48,12 @@ interface Ctx {
   ended: boolean;
   owner: number | null;
   pending: number[];
+  /** `runsOn` found a statement, and no line has started in it yet. */
+  late: boolean;
+  /** Such a statement still waits for a record below its opening line. */
+  waits: boolean;
+  /** The record that statement was opened on, if any. */
+  opener: number | null;
 }
 
 type LineMap = Map<number, number>;
@@ -59,7 +65,15 @@ interface Pass extends Literals {
   lost: boolean; // unbalanced brackets: the grouping is not trusted
 }
 
-const FRESH = { live: true, exprDepth: 0, ended: false, owner: null };
+/** What a context forgets when a new statement starts in it. */
+const START = {
+  ended: false,
+  owner: null,
+  late: false,
+  waits: false,
+  opener: null,
+};
+const FRESH = { ...START, live: true, exprDepth: 0 };
 const newCtx = (parent: Ctx | null): Ctx => ({ ...FRESH, parent, pending: [] });
 
 /** Consume one line of comment-free code, updating nesting and statement end. */
@@ -131,14 +145,34 @@ function runsOn(ctx: Ctx, p: Pass, line: string): boolean {
 
 /** Score line `ln` within `ctx`'s statement, recording it in `out` if wanted. */
 function place(ln: number, ctx: Ctx, rec: boolean, out: LineMap): void {
-  if (rec && ctx.owner === null) {
-    ctx.owner = ln;
-    for (const q of ctx.pending) out.set(q, ln);
-    ctx.pending = [];
-  }
-  if (rec) out.set(ln, ln);
-  else if (ctx.owner !== null) out.set(ln, ctx.owner);
-  else ctx.pending.push(ln);
+  if (rec) return placeRecord(ln, ctx, out);
+  if (ctx.owner !== null) out.set(ln, ctx.owner);
+  // Without an opener the owner is an earlier statement: a last resort.
+  const guess = ctx.waits && ctx.opener === null;
+  if (ctx.owner === null || guess) ctx.pending.push(ln);
+}
+
+/**
+ * A recorded line scores itself, and its statement's lines if it is the first.
+ * A statement opened late hands over to its first record below: that may be a
+ * callback which never ran, while the opening line did.
+ */
+function placeRecord(ln: number, ctx: Ctx, out: LineMap): void {
+  out.set(ln, ln);
+  if (ctx.late) ctx.opener = ln;
+  if (ctx.owner !== null && !ctx.waits) return;
+  ctx.owner = ln;
+  for (const q of ctx.pending) out.set(q, ln);
+  ctx.pending = [];
+  ctx.waits = false;
+}
+
+/** A line starts in `ctx`: from here on a late statement scores by its own. */
+function enterLate(ctx: Ctx): void {
+  if (!ctx.late) return;
+  ctx.late = false;
+  ctx.waits = true;
+  ctx.owner = ctx.opener ?? ctx.owner;
 }
 
 /**
@@ -165,8 +199,9 @@ function groupStatements(
     if (line === '') continue;
     const start = p.ctx;
     if (!continues(start, p, prev, line)) {
-      Object.assign(start, { ended: false, owner: null, pending: [] });
+      Object.assign(start, START, { pending: [] });
     }
+    enterLate(start);
     scanLine(code[ln]!, p);
     // A line closing its own block (`})`, `} else {`) joins the enclosing one.
     let ctx = start;
@@ -174,7 +209,8 @@ function groupStatements(
     place(ln, ctx, measured.has(ln), map);
     if (runsOn(ctx, p, line)) {
       ctx.ended = false;
-      if (measured.has(ln)) ctx.owner = ln;
+      ctx.late = true;
+      ctx.opener = measured.has(ln) ? ln : null;
     }
     prev = line;
   }
