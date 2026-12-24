@@ -37,6 +37,14 @@ describe('text: one inert line', () => {
       'x'.repeat(MAX_LINE - 3) + '...',
     );
   });
+
+  it('counts a surrogate pair as one and never cuts it in half', () => {
+    const bird = '\u{1F426}'; // astral: two UTF-16 units, one code point
+    expect(text(bird.repeat(MAX_LINE))).toBe(bird.repeat(MAX_LINE));
+    expect(text(bird.repeat(MAX_LINE + 1))).toBe(
+      bird.repeat(MAX_LINE - 3) + '...',
+    );
+  });
 });
 
 describe('block: a multi-line body, shown as typed', () => {

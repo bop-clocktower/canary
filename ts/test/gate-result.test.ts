@@ -47,13 +47,58 @@ describe('gate-result helper', () => {
     expect(o.summaryLine).toContain(WARN);
   });
 
-  it('invalid denominators (negative, NaN) abstain, never pass', () => {
-    for (const bad of [-1, Number.NaN]) {
-      const o = gateOutcome(result(bad), 'gate');
-      expect(o.exitCode).toBe(EXIT_ABSTAINED);
+  // #2097: a denominator is a count. Infinity and 0.5 both beat a bare
+  // `checked > 0`, so each read as "All Infinity run check(s) passed".
+  const INVALID: [string, number][] = [
+    ['-1', -1],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['-Infinity', Number.NEGATIVE_INFINITY],
+    ['0.5', 0.5],
+    ['1.5', 1.5],
+    ['9007199254740992', Number.MAX_SAFE_INTEGER + 1],
+  ];
+
+  it.each(INVALID)('denominator %s abstains, never passes', (shown, bad) => {
+    for (const kind of ['gate', 'advisory'] as const) {
+      const o = gateOutcome(result(bad), kind);
+      expect(o.exitCode).toBe(kind === 'gate' ? EXIT_ABSTAINED : 0);
       expect(o.abstained).toBe(true);
-      expect(o.summaryLine.toLowerCase()).toContain('abstained');
+      expect(o.summaryLine).toBe(
+        `${WARN} Abstained \u{2014} verified zero items; this is not a pass.` +
+          ` (invalid check count: ${shown})`,
+      );
     }
+  });
+
+  it('-0 is a plain zero: it abstains without an invalid-count note', () => {
+    for (const kind of ['gate', 'advisory'] as const) {
+      const o = gateOutcome(result(-0), kind);
+      expect(o).toEqual(gateOutcome(result(0), kind));
+      expect(o.abstained).toBe(true);
+      expect(o.summaryLine).not.toContain('invalid');
+    }
+  });
+
+  it('a count that is not a number abstains and cannot forge a line', () => {
+    // Unvalidated JSON reaches the helper with whatever type it carried.
+    const forged = '5\n\u{1B}[32mAll checks passed' as unknown as number;
+    const o = gateOutcome(result(forged), 'gate');
+    expect(o.exitCode).toBe(EXIT_ABSTAINED);
+    expect(o.summaryLine).not.toMatch(/[\n\u{1B}]/u);
+    expect(o.summaryLine).toContain('(invalid check count: 5 All checks');
+  });
+
+  it('the largest safe integer is still a valid count', () => {
+    const o = gateOutcome(result(Number.MAX_SAFE_INTEGER), 'gate');
+    expect(o.exitCode).toBe(0);
+    expect(o.abstained).toBe(false);
+  });
+
+  it('a finding outranks an invalid denominator too', () => {
+    const o = gateOutcome(result(Number.POSITIVE_INFINITY, ['x']), 'gate');
+    expect(o.exitCode).toBe(1);
+    expect(o.abstained).toBe(false);
   });
 
   it('findings outrank abstention: a finding proves something was checked', () => {

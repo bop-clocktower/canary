@@ -21,13 +21,30 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { errnoCode, EXIT_ABSTAINED } = require('../../dist/gate-result.js');
+const {
+  errnoCode,
+  EXIT_ABSTAINED,
+  gateOutcome,
+} = require('../../dist/gate-result.js');
 
 const withCode = (code) => Object.assign(new Error('x'), { code });
 
 describe('mirrored gate-result helper (CommonJS)', () => {
   it('exports the abstention exit code', () => {
     assert.equal(EXIT_ABSTAINED, 3);
+  });
+
+  it('abstains on a denominator that is not a count (#2097)', () => {
+    for (const checked of [Infinity, NaN, 0.5, -1, -0, 0]) {
+      const result = { checked, findings: [] };
+      const gate = gateOutcome(result, 'gate');
+      assert.equal(gate.exitCode, EXIT_ABSTAINED);
+      assert.equal(gate.abstained, true);
+      const advisory = gateOutcome(result, 'advisory');
+      assert.equal(advisory.exitCode, 0);
+      assert.equal(advisory.abstained, true);
+    }
+    assert.equal(gateOutcome({ checked: 1, findings: [] }, 'gate').exitCode, 0);
   });
 
   it('recognises libuv/POSIX errno codes', () => {

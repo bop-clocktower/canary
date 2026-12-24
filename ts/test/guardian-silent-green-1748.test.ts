@@ -137,8 +137,8 @@ describe('a hostile path cannot inject workflow commands', () => {
     const [path] = unverifiedCodePaths([
       { name: hostile, reason: 'non-source' },
     ]);
-    expect(path).toBeDefined();
-    expect(path).not.toMatch(/[\r\n]/);
+    // The exact form, so an escape that dropped the path would fail too.
+    expect(path).toBe('hooks/x\\x0a::error::pwned\\x0d\\x0a::warning::also.sh');
   });
 
   it('emits no line beyond its own notice that starts a workflow command', () => {
