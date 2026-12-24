@@ -139,6 +139,24 @@ const hintLine = (d, hint) =>
   `"${logLine(hint.possible_rename)}": the body looks the same. Check that ` +
   'nothing else about the test changed.';
 
+/** Each alarm, with the hint for its test under it, then the other hints. */
+function alarmLines(run) {
+  const lines = [];
+  const hints = new Map(run.hints);
+  for (const f of run.verdict.findings) {
+    lines.push(
+      `  [${f.severity.value}] ${f.file}::${f.test} removed the last coverage of ${f.area}`,
+    );
+    for (const [d, hint] of hints) {
+      if (d.file !== f.file || d.name !== f.test) continue;
+      lines.push(`    ${hintLine(d, hint)}`);
+      hints.delete(d); // once, however many areas alarmed
+    }
+  }
+  for (const [d, hint] of hints) lines.push(`  ${hintLine(d, hint)}`);
+  return lines;
+}
+
 export function renderText(run) {
   // #508: katana's denominator is the DIFF it read, not the deletions it found.
   // Zero deletions in a 500-line diff is a real result; zero deletions in an
@@ -155,19 +173,7 @@ export function renderText(run) {
   const lines = [summaryLine(run), ...freshnessLines(run)];
   if (run.degraded) lines.push(DEGRADED_NOTICE);
   if (zeroAreas(run)) lines.push(zeroAreasLine(run.deletions.length));
-  const hints = new Map(run.hints);
-  for (const f of findings) {
-    lines.push(
-      `  [${f.severity.value}] ${f.file}::${f.test} removed the last coverage of ${f.area}`,
-    );
-    // Beside the first alarm for this test; the rest follow the alarms.
-    for (const [d, hint] of hints) {
-      if (d.file !== f.file || d.name !== f.test) continue;
-      lines.push(`    ${hintLine(d, hint)}`);
-      hints.delete(d);
-    }
-  }
-  for (const [d, hint] of hints) lines.push(`  ${hintLine(d, hint)}`);
+  lines.push(...alarmLines(run));
   if (run.malformed.length) lines.push(malformedLine(run.malformed));
   lines.push(...renderAreas(run.verdict));
   const atStake = atStakeCount(run.verdict);
