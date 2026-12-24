@@ -810,6 +810,13 @@ describe('#1552: a GitHub ticket has no Jira step', () => {
     const res = await run(['--ticket', '#12', '--dry-run']);
     expect(res.code).toBe(1);
     expect(res.stdout).toContain('--project owner/repo');
+    expect(res.stdout).not.toContain('(got'); // nothing was given to quote
+  });
+
+  it('transitionJira on a GitHub ticket reports that nothing happened', async () => {
+    const updater = new TicketUpdater(canaryDir, fakeGh(0));
+    const res = await updater.transitionJira('#12', 'o/r', 'PASS', false);
+    expect(res).toMatchObject({ attempted: false, succeeded: false });
   });
 
   it('tells --transition-only what to change', async () => {

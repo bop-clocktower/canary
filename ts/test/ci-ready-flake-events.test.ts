@@ -83,6 +83,7 @@ describe('#1523 what counts as one event', () => {
     ['a pass between failures does', `${p(5)}FPF${p(5)}`, 'fail', 2],
     ['each retried run is one', `${p(5)}RR${p(5)}`, 'fail', 2],
     ['a retry and a failure add up', `${p(4)}R${p(3)}F${p(4)}`, 'fail', 2],
+    ['a failure in the first run counts', `F${p(8)}F${p(4)}`, 'fail', 2],
     // One flip is a step change: regression-candidates' subject, not a flake.
     ['a break with no recovery is none', `${p(4)}R${p(3)}FF`, 'warn', 1],
   ])('%s', (_name, seq, verdict, events) => {
@@ -134,6 +135,25 @@ describe('#1523 one test must meet both conditions', () => {
         'worst is once at 18% on cross-run flips, 1 separate event; ' +
         'fails only when one test has 10% or more and 2 or more events',
     );
+  });
+
+  it('names the highest rate whatever the order, and the first on a tie', () => {
+    const rare = `${p(14)}R${p(15)}`; // 1 event, 3%
+    const named = (tests: Record<string, string>) =>
+      /worst is (\w+) at/.exec(flakiness(suite('api', tests)).reason)?.[1];
+    expect(named({ rare, once: ONCE })).toBe('once');
+    expect(named({ once: ONCE, rare })).toBe('once');
+    expect(named({ first: ONCE, second: ONCE })).toBe('first');
+  });
+
+  it('measures flips over the transitions between runs', () => {
+    // 12 runs have 11 transitions, and one failure makes 2 flips.
+    const f = flakiness(suite('api', { once: ONCE }));
+    expect(f.measure).toEqual({
+      value: 0.182,
+      unit: 'ratio',
+      denominator: 11,
+    });
   });
 
   it('never rounds a rate below the limit up to it', () => {
