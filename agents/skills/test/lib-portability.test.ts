@@ -94,6 +94,7 @@ const KNOWN_NODE = [
   'js-literals.mjs',
   'jsx-text.mjs',
   'parse-args.mjs',
+  'playwright-status.mjs',
   'source-walk.mjs',
 ].map((f) => f.split('/').join(path.sep));
 

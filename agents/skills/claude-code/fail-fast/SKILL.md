@@ -62,16 +62,22 @@ canary skills run canary-fail-fast -- --help
 At least one of `--results` / `--config` is required. The config audit alone
 never fails the build. Exit codes:
 
-| Code | Meaning                                                                       |
-| ---- | ----------------------------------------------------------------------------- |
-| `0`  | At least one test executed and none failed, or the config audit alone ran     |
-| `1`  | A test failed (so the CI step fails), a file is unreadable, or no flag given  |
-| `2`  | Usage error: an unknown flag or a flag missing its value                      |
-| `3`  | Abstained: no test executed — zero tests listed, or every one skipped (#1934) |
+| Code | Meaning                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------- |
+| `0`  | At least one test executed and none failed, or the config audit alone ran                            |
+| `1`  | A test failed (so the CI step fails), a file is unreadable, or no flag given                         |
+| `2`  | Usage error: an unknown flag or a flag missing its value                                             |
+| `3`  | Abstained: no test executed — none listed, or every one skipped (#1934) or of unknown status (#2074) |
 
 An abstention prints `ABSTAINED: 0 of N tests executed` and never the
 `0 failing tests` line. "0 failing" out of zero executed tests is not a pass:
 nothing was checked, so the denominator is tests executed, not tests listed.
+
+A test of unknown status (no `status`, or `unknown`) counts as not executed, in
+this skill and in `canary-test-reporter` alike: a run of only such tests
+abstains, and beside real results the real results decide, with the unknown ones
+counted on the pass line. If one of its attempts failed, the test did run, and
+it counts as a failure (or as flaky, if a retry passed).
 
 ## CI wiring (GitHub Actions)
 

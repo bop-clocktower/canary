@@ -8,6 +8,7 @@
 import { FAILURE_CATEGORIES, categorizeFailure } from './failures.mjs';
 import { plain } from '../../../lib/hardening/output.mjs';
 import { annotation } from '../../../lib/hardening/workflow-command.mjs';
+import { ABSTAINED_LINE, nothingRan } from '../../../lib/playwright-status.mjs';
 
 // Output glyphs kept as \u escapes so the source stays ASCII while the emitted
 // text is byte-identical to the Python original.
@@ -22,29 +23,17 @@ const TITLE_MAX = 4000;
 /** Exit code reserved family-wide for "abstained" (ADR 0009, #508 D4). */
 const EXIT_ABSTAINED = 3;
 
-// #508 convention line (the same wording as ts/src/core/gate-result.ts and
-// the other skill CLIs).
-const ABSTAINED_LINE =
-  '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
-
 /**
  * @typedef {{text: string, annotations: string[], exitCode: number}} Digest
- * @typedef {{total: number, executed: number}} Counts
+ * @typedef {{total: number, executed: number, unknown?: number}} Counts
  */
 
-/**
- * The abstention text: the collapsed denominator (tests executed out of tests
- * listed), why it collapsed, then the convention line (#1934).
- */
-function abstainedText({ total }) {
-  const why =
-    total === 0
-      ? 'the results file lists no test'
-      : 'every test in the results file was skipped';
-  return (
-    `ABSTAINED: 0 of ${total} test${total === 1 ? '' : 's'} executed ` +
-    `${DASH} ${why}.\n${ABSTAINED_LINE}`
-  );
+/** The pass line, naming any test left out of it for its unknown status. */
+function passText(unknown) {
+  const pass = `${CHECK} 0 failing tests.`;
+  if (unknown === 0) return pass;
+  const tests = `${unknown} test${unknown === 1 ? '' : 's'}`;
+  return `${pass} ${tests} of unknown status not counted.`;
 }
 
 function firstLine(error, limit = 160) {
@@ -67,16 +56,20 @@ function firstLine(error, limit = 160) {
  * @returns {Digest}
  */
 export function buildDigest(failures, counts) {
-  const { total = failures.length, executed = failures.length } = counts ?? {};
+  const {
+    total = failures.length,
+    executed = failures.length,
+    unknown = 0,
+  } = counts ?? {};
   if (!failures.length && executed === 0) {
     return {
-      text: abstainedText({ total }),
+      text: `ABSTAINED: ${nothingRan({ total, unknown })}.\n${ABSTAINED_LINE}`,
       annotations: [],
       exitCode: EXIT_ABSTAINED,
     };
   }
   if (!failures.length) {
-    return { text: `${CHECK} 0 failing tests.`, annotations: [], exitCode: 0 };
+    return { text: passText(unknown), annotations: [], exitCode: 0 };
   }
 
   return {

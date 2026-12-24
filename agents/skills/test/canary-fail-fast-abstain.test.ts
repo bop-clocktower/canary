@@ -36,6 +36,11 @@ function resultsWith(statuses: string[]): string {
         : { status: status === 'skipped' ? 'skipped' : 'passed' },
     ],
   }));
+  return writeResults(dir, tests);
+}
+
+/** A results file whose one spec holds exactly these raw tests. */
+function writeResults(dir: string, tests: object[]): string {
   const data = {
     suites: tests.length
       ? [{ title: 'root', specs: [{ title: 'spec', tests }] }]
@@ -71,7 +76,7 @@ describe('canary-fail-fast abstains when no test executed (#1934)', () => {
     const { code, out } = runCli(resultsWith(['skipped']));
     expect(code).toBe(EXIT_ABSTAINED);
     expect(out).toContain('0 of 1 test executed');
-    expect(out).toContain('every test in the results file was skipped');
+    expect(out).toContain('every test in the results file was skipped.');
     expect(out).not.toContain('0 failing tests');
   });
 
@@ -89,6 +94,80 @@ describe('canary-fail-fast abstains when no test executed (#1934)', () => {
 
   it('one executed test beside skipped ones is a pass, not an abstention', () => {
     expect(runCli(resultsWith(['skipped', 'expected'])).code).toBe(0);
+  });
+});
+
+describe('canary-fail-fast on a test of unknown status (#2074)', () => {
+  it('abstains when every test is unknown, and says why', () => {
+    const { code, out } = runCli(resultsWith(['unknown', 'unknown']));
+    expect(code).toBe(EXIT_ABSTAINED);
+    expect(out).toContain('0 of 2 tests executed');
+    expect(out).toContain('every test in the results file has unknown status');
+    expect(out).not.toContain('0 failing tests');
+  });
+
+  it('abstains on unknown beside skipped, naming both causes', () => {
+    const { code, out } = runCli(resultsWith(['unknown', 'skipped']));
+    expect(code).toBe(EXIT_ABSTAINED);
+    expect(out).toContain('was skipped or has unknown status');
+  });
+
+  it('unknown beside a pass is a pass that names what it left out', () => {
+    const { code, out } = runCli(resultsWith(['unknown', 'expected']));
+    expect(code).toBe(0);
+    expect(out).toContain('0 failing tests. 1 test of unknown status');
+  });
+
+  it('unknown beside a failure is that one failure', () => {
+    const { code, out } = runCli(resultsWith(['unknown', 'unexpected']));
+    expect(code).toBe(1);
+    expect(out).toContain('1 failing test ');
+    expect(out).toContain('t-unexpected');
+    expect(out).not.toContain('t-unknown');
+  });
+
+  it('a missing or null status is unknown', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'failfast-abstain-'));
+    tmps.push(dir);
+    const tests = [{ title: 'a' }, { title: 'b', status: null }];
+    expect(runCli(writeResults(dir, tests)).code).toBe(EXIT_ABSTAINED);
+  });
+
+  it('an unknown test whose attempt failed is a failure, not a blank', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'failfast-abstain-'));
+    tmps.push(dir);
+    for (const attempt of [
+      { status: 'timedOut', error: { message: 'boom' } },
+      { status: 'failed', error: { message: 'boom' } },
+      { error: { message: 'boom' } },
+      { errors: [{ message: 'boom' }] },
+    ]) {
+      const tests = [{ title: 'a', results: [attempt] }];
+      const { code, out } = runCli(writeResults(dir, tests));
+      expect(code).toBe(1);
+      expect(out).toContain('boom');
+    }
+  });
+
+  it('control: a pass with nothing left out says only that', () => {
+    expect(runCli(resultsWith(['expected'])).out).toBe(
+      '\u2705 0 failing tests.',
+    );
+  });
+
+  it('an unknown test with malformed attempts still abstains', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'failfast-abstain-'));
+    tmps.push(dir);
+    const file = writeResults(dir, [{ title: 'a', results: 'none' }]);
+    expect(runCli(file).code).toBe(EXIT_ABSTAINED);
+  });
+
+  it('an unknown test whose attempt was interrupted did not execute', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'failfast-abstain-'));
+    tmps.push(dir);
+    const results = [{ status: 'interrupted', error: { message: 'stopped' } }];
+    const file = writeResults(dir, [{ title: 'a', results }]);
+    expect(runCli(file).code).toBe(EXIT_ABSTAINED);
   });
 });
 
