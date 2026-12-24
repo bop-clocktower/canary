@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reportAbstention } from './abstention-testkit.js';
+
 import { PatternHealer, type HealResult } from '../src/core/pattern-healer.js';
 
 let tmp: string;
@@ -56,6 +58,12 @@ function pyErrors(source: string): string[] {
 }
 
 const hasPython = !spawnSync('python3', ['--version']).error;
+if (!hasPython) {
+  reportAbstention(
+    'healed python',
+    'python3 not found — no healed Python file was parsed on this run.',
+  );
+}
 
 /** `body` inside an async test, where `await` is legal. */
 const inTest = (body: string) =>
@@ -185,7 +193,6 @@ describe('JS/TS: a wait stays when its line is not the whole statement (#2121)',
   });
 });
 
-// `runIf` reports a skip when python3 is missing, rather than passing.
 describe.runIf(hasPython)('Python: the healed file parses (#2121)', () => {
   it.each([
     ['a ) in a comment', 'time.sleep( # x)\n    5)\n'],

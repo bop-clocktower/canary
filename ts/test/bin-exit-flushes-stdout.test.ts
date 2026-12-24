@@ -33,6 +33,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reportAbstention } from './abstention-testkit.js';
 import { mkTmp, rmTmp } from './canary-cli-testkit.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -40,6 +41,13 @@ const TS_ROOT = join(HERE, '..');
 const BIN = join(TS_ROOT, 'bin', 'canary.js');
 const PROBE = join(HERE, 'fixtures', 'async-pipe-exit-probe.cjs');
 const DIST_BUILT = existsSync(join(TS_ROOT, 'dist', 'cli.js'));
+if (!DIST_BUILT) {
+  reportAbstention(
+    'bin exit drain',
+    'ts/dist is not built — the real CLI was not run against a slow reader ' +
+      'here, only the stub. Run `npm run build` in ts/ first.',
+  );
+}
 /** Larger than any platform's pipe/socket buffer seen so far (Linux 146176). */
 const PAST_PIPE_BUFFER = 256 * 1024;
 
