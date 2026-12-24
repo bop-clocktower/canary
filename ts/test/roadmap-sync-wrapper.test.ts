@@ -58,7 +58,7 @@ describe('roadmap-sync wrapper', () => {
   function writeStub(exitCode = 0): void {
     writeFileSync(
       stub,
-      `#!/usr/bin/env node
+      `#!${process.execPath}
 require('node:fs').writeFileSync(
   ${JSON.stringify(argvLog)},
   JSON.stringify(process.argv.slice(2)),
@@ -78,9 +78,16 @@ process.exit(${exitCode});
     }
   };
 
+  /**
+   * PATH is the stub's own folder and nothing is inherited, so a wrapper that
+   * ignored HARNESS_BIN could not reach a real `harness`, `npx` or token: some
+   * of these tests pass `--apply`.
+   */
+  const stubEnv = (): NodeJS.ProcessEnv => ({ PATH: dir, HARNESS_BIN: stub });
+
   const run = (...args: string[]): Run => {
     const { status, output } = runCapture(process.execPath, [SCRIPT, ...args], {
-      env: { ...process.env, HARNESS_BIN: stub },
+      env: stubEnv(),
       failureStatus: 2,
     });
     return { status, output, argv: recordedArgv() };
@@ -148,7 +155,7 @@ process.exit(${exitCode});
     const { status, output } = runCapture(
       process.execPath,
       [orphan, '--apply'],
-      { env: { ...process.env, HARNESS_BIN: stub }, failureStatus: 2 },
+      { env: stubEnv(), failureStatus: 2 },
     );
 
     expect(status).toBe(2);

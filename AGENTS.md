@@ -1423,7 +1423,9 @@ the summariser abstains without it.
 absent from the table above — no workflow runs it, and none should. Run it only
 through `node scripts/roadmap-sync.mjs`, which appends the flag unconditionally;
 `ts/test/roadmap-sync-guard.test.ts` fails any executable surface that invokes
-the bare command.
+the bare command. It needs the harness CLI on `PATH`
+(`npm install -g @harness-engineering/cli`); a bare `npx harness` would fetch an
+unrelated npm package (#1948).
 
 The flag is upstream's CI-safe mode: planning fields and labels converge, but no
 issue's open/closed state is patched. Without it, `statusMap` maps a roadmap row
