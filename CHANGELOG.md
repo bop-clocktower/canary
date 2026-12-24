@@ -30,6 +30,11 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **`canary-katana` points out a removed test that may only have been renamed
+  (#1528).** When one new test in the same file has the same body, the output
+  names it and asks you to check it. The test is still recorded as removed, and
+  alarms and exit codes are unchanged. `--json` gains an optional
+  `possible_rename` on the `captured` entry.
 - **`canary ci-ready` no longer fails on a single flake (#1523).** The flakiness
   check fails only when one test is at or over 10% and went wrong at least twice
   in the window. Anything less warns. The output names the test and how many

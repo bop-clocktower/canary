@@ -1,11 +1,13 @@
 // verdict-text -- when a katana run abstains, and how it says so in text.
 //
-// A run is `{scanned, degraded, deletions, verdict, freshness, malformed}`: whether the
-// diff had any text, whether critical-area data was missing, what was
-// captured, what alarm.assess returned, and how old the map is (null when
+// A run is `{scanned, degraded, deletions, verdict, freshness, malformed, hints}`:
+// whether the diff had any text, whether critical-area data was missing, what
+// was captured, what alarm.assess returned, and how old the map is (null when
 // there is no map, #1325). `malformed` lists the test files whose hunks do not
-// match their own line counts.
+// match their own line counts. `hints` holds likely new titles (#1528): text
+// only, so nothing that decides a verdict may read it.
 
+import { logLine } from '../../../lib/hardening/output.mjs';
 import { DEGRADED_NOTICE } from './alarm.mjs';
 
 // --- no-silent-abstention (#508 D2, skill-CLI convention half) ---------------
@@ -131,6 +133,12 @@ function renderAreas({ total, notAssessed }) {
   ];
 }
 
+/** #1528: the likely new title of a removed test, for a person to check. */
+const hintLine = (d, hint) =>
+  `${logLine(d.file)}: "${logLine(d.name)}" may have been renamed to ` +
+  `"${logLine(hint.possible_rename)}": the body looks the same. Check that ` +
+  'nothing else about the test changed.';
+
 export function renderText(run) {
   // #508: katana's denominator is the DIFF it read, not the deletions it found.
   // Zero deletions in a 500-line diff is a real result; zero deletions in an
@@ -147,11 +155,19 @@ export function renderText(run) {
   const lines = [summaryLine(run), ...freshnessLines(run)];
   if (run.degraded) lines.push(DEGRADED_NOTICE);
   if (zeroAreas(run)) lines.push(zeroAreasLine(run.deletions.length));
+  const hints = new Map(run.hints);
   for (const f of findings) {
     lines.push(
       `  [${f.severity.value}] ${f.file}::${f.test} removed the last coverage of ${f.area}`,
     );
+    // Beside the first alarm for this test; the rest follow the alarms.
+    for (const [d, hint] of hints) {
+      if (d.file !== f.file || d.name !== f.test) continue;
+      lines.push(`    ${hintLine(d, hint)}`);
+      hints.delete(d);
+    }
   }
+  for (const [d, hint] of hints) lines.push(`  ${hintLine(d, hint)}`);
   if (run.malformed.length) lines.push(malformedLine(run.malformed));
   lines.push(...renderAreas(run.verdict));
   const atStake = atStakeCount(run.verdict);

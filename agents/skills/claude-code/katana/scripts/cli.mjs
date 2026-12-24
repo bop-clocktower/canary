@@ -30,6 +30,7 @@ import { DEFAULT_MAX_AGE_DAYS, loadMapFor, mapFreshness } from './areas.mjs';
 import * as ledger from './ledger.mjs';
 import { locate } from './ledger.mjs';
 import { checkUsageError, runCheck } from './check.mjs';
+import { renameHints } from './renamehint.mjs';
 import { abstains, renderText, visible } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 
@@ -160,7 +161,10 @@ function jsonPayload(run, ledgerPath) {
   const { deletions, verdict } = run;
   return {
     schema_version: ledger.SCHEMA_VERSION,
-    captured: deletions.map(diffscan.deletionToDict),
+    captured: deletions.map((d) => ({
+      ...diffscan.deletionToDict(d),
+      ...run.hints.get(d),
+    })),
     findings: verdict.findings.map(alarm.findingToDict),
     ledger: String(ledgerPath),
     ...(run.degraded ? { degraded_notice: alarm.DEGRADED_NOTICE } : {}),
@@ -254,6 +258,7 @@ export function main(argv = [], deps = {}) {
     verdict,
     freshness,
     malformed: diffscan.malformedFiles(diff),
+    hints: renameHints(deletions, repo, diff),
   };
 
   if (args.json) {
