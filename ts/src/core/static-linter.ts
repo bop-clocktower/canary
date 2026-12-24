@@ -30,7 +30,7 @@ export function formatFinding(f: LintFinding): string {
 }
 
 // Flakiness
-const SLEEP = /time\.sleep\s*\(|page\.waitForTimeout\s*\(/;
+const SLEEP = /time\.sleep\s*\(|page(?:\s*!)?\s*\??\.\s*waitForTimeout\s*\(/;
 const SETTIMEOUT = /(?<!\w)setTimeout\s*\(/;
 // Playwright's per-test time BUDGET. It is not a timer, so no waitFor could
 // ever "correspond" to it -- flagging it was a critical-severity false positive

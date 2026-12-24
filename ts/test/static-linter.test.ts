@@ -10,6 +10,7 @@ import {
 } from '../src/core/static-linter.js';
 import { blankStringContent } from '../src/core/string-literals.js';
 import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
+import { PatternHealer } from '../src/core/pattern-healer.js';
 import { makeProject, type TempProject } from './scanner-testkit.js';
 
 let project: TempProject | null = null;
@@ -988,3 +989,47 @@ it.each(['lint', 'flakeCheck'] as const)(
   },
   SCALING_TIMEOUT_MS,
 );
+
+// #1703 follow-up: the healer reads these spellings (#2127), so a wait it would
+// replace or name must not pass the linter.
+describe('FLAKE-001 reads a page wait however it is spelled', () => {
+  const report = (call: string) => {
+    project = makeProject({ 'a.test.ts': `${call}\n` });
+    const file = `${project.root}/a.test.ts`;
+    const linter = new StaticLinter();
+    const healed = new PatternHealer().heal(file);
+    return {
+      flake: rules(linter.flakeCheck(file)),
+      lint: rules(linter.lint(file)).includes('FLAKE-001'),
+      healer: healed.changes.length + healed.skipped.length,
+    };
+  };
+
+  it.each([
+    'await page.waitForTimeout(750);',
+    'await page?.waitForTimeout(750);',
+    'await page . waitForTimeout(750);',
+    'await page ?. waitForTimeout (750);',
+    'await page\t.\twaitForTimeout(750);',
+    'await page!.waitForTimeout(750);',
+    'await page ! . waitForTimeout(750);',
+    'await this.page?.waitForTimeout(750);',
+  ])('%s', (call) => {
+    expect(report(call)).toEqual({
+      flake: ['FLAKE-001'],
+      lint: true,
+      healer: 1,
+    });
+  });
+
+  it.each([
+    'await page.waitForTimeouts(750);',
+    'await page?.waitForSelector(sel);',
+    'const wait = page?.waitForTimeout;',
+    'page ? waitForTimeout(750) : 0;',
+    "const text = 'page?.waitForTimeout(750)';",
+    '// page?.waitForTimeout(750)',
+  ])('not %s', (call) => {
+    expect(report(call)).toMatchObject({ flake: [], lint: false, healer: 0 });
+  });
+});
