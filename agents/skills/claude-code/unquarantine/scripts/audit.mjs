@@ -124,6 +124,7 @@ function trackedRow(row, base, loc, ctx) {
     line: loc.line,
     markerLine: loc.markerLine,
     match: loc.match,
+    ...(loc.within && { within: loc.within }),
     runtime: Boolean(runtimeCallee(row.marker)),
   };
   const found = blockerRefs(row, loc, ctx.jiraProjects);

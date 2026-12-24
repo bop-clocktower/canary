@@ -10,16 +10,19 @@
 //   flaky   it failed and then passed on retry (Playwright `flaky`)
 //   skipped it did not run -- still switched off by something else
 //
-// A row is judged from the cases that belong to it: the test itself, or for a
-// lifted describe every case under it. A row with no case in the run is
-// `missing`, and missing is never a pass.
+// match.mjs decides which of these cases belong to a lifted row.
 
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { junitTestcases } from '../../../lib/junit-cases.mjs';
 import { dropScratch, scratchDir } from './git.mjs';
 
-/** @typedef {{file: string, titlePath: string[], outcome: string}} Case */
+/**
+ * @typedef {{file: string, titlePath: string[], outcome: string,
+ *            classname?: string, repeated?: boolean, doc?: number}} Case
+ *   `doc` numbers the document the case came from.
+ */
 
 // Null-prototype, so a status named like an Object.prototype key is not an outcome.
 const PW_OUTCOME = Object.assign(Object.create(null), {
@@ -67,18 +70,6 @@ export function playwrightCases(doc) {
   return (doc.suites ?? []).flatMap((s) => suiteCases(s, [], s.file));
 }
 
-const ENTITIES = {
-  '&quot;': '"',
-  '&apos;': "'",
-  '&lt;': '<',
-  '&gt;': '>',
-  '&amp;': '&',
-};
-const decode = (s) =>
-  s.replace(/&(?:quot|apos|lt|gt|amp);/g, (e) => ENTITIES[e]);
-const attr = (tag, name) =>
-  decode(new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? '');
-
 /**
  * A JUnit case's outcome. A case that failed and then passed on retry carries
  * surefire's <flakyFailure>/<flakyError> or pytest-rerunfailures' <rerun>
@@ -92,19 +83,23 @@ function junitOutcome(body) {
 }
 
 /**
- * Flatten a JUnit XML document into cases.
+ * Flatten a JUnit XML document into cases. `file` is '' when the report names
+ * none (pytest's default); match.mjs reads `classname` instead. `repeated`
+ * marks a test one <testsuite> reports more than once.
  * @returns {Case[]}
  */
 export function junitCases(xml) {
-  const re = /<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g;
-  return [...xml.matchAll(re)].map((m) => {
-    const classname = attr(m[1], 'classname');
-    return {
-      file: attr(m[1], 'file') || classname.replace(/\./g, '/'),
-      titlePath: [classname, attr(m[1], 'name')].filter(Boolean),
-      outcome: junitOutcome(m[3] ?? ''),
-    };
-  });
+  const found = junitTestcases(xml);
+  const keyOf = (t) => JSON.stringify([t.suite, t.file, t.classname, t.name]);
+  const count = new Map();
+  for (const t of found) count.set(keyOf(t), (count.get(keyOf(t)) ?? 0) + 1);
+  return found.map((t) => ({
+    file: t.file,
+    classname: t.classname,
+    titlePath: [t.classname, t.name].filter(Boolean),
+    repeated: count.get(keyOf(t)) > 1,
+    outcome: junitOutcome(t.body),
+  }));
 }
 
 /** The cases in one document, or null when it is not a results document. */
@@ -130,46 +125,10 @@ export function readCases(p) {
   for (const f of files.filter((x) => /\.(json|xml)$/.test(x))) {
     const found = documentCases(f);
     if (!found) continue;
-    cases.push(...found);
+    cases.push(...found.map((c) => ({ ...c, doc: read.length })));
     read.push(f);
   }
   return { cases, read };
-}
-
-const norm = (p) =>
-  String(p).replace(/\\/g, '/').replace(/^\.\//, '').replace(/\.py$/, '');
-const sameFile = (a, b) => {
-  const [x, y] = [norm(a), norm(b)];
-  return x === y || x.endsWith(`/${y}`) || y.endsWith(`/${x}`);
-};
-
-/** The worst outcome among a row's cases: a fail outranks a flake outranks a skip. */
-function worst(cases) {
-  for (const o of ['fail', 'flaky', 'skipped'])
-    if (cases.some((c) => c.outcome === o)) return o;
-  return 'pass';
-}
-
-/**
- * The outcome for one lifted row: the cases in its file whose title path
- * holds its title as a whole segment. When none does, cases whose title merely
- * CONTAINS it (the ledger's looser matching rule) may only demote: a failing,
- * flaky or skipped look-alike keeps the row quarantined, but a passing one is
- * a sibling (`adds item twice` for a lifted `adds item`), not proof the lifted
- * test ran, so the row is `missing`.
- *
- * @returns {{outcome: string, cases: number}} pass, fail, flaky, skipped or missing
- */
-export function judge(row, cases) {
-  const inFile = cases.filter((c) => sameFile(c.file, row.file));
-  const exact = inFile.filter((c) => c.titlePath.includes(row.test));
-  if (exact.length) return { outcome: worst(exact), cases: exact.length };
-  const near = inFile.filter((c) =>
-    c.titlePath.some((t) => t.includes(row.test)),
-  );
-  const outcome = near.length ? worst(near) : 'pass';
-  if (outcome === 'pass') return { outcome: 'missing', cases: 0 };
-  return { outcome, cases: near.length };
 }
 
 /**

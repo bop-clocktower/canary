@@ -16,8 +16,8 @@
 // needs nothing but the PR number. lift.mjs renders that body.
 
 import { must, notUtf8, readAt, withWorktree, writeLifts } from './git.mjs';
-import { planLift, trialBody } from './lift.mjs';
-import { jiraReach } from './refs.mjs';
+import { manifestLift, planLift, trialBody } from './lift.mjs';
+import { twinFinder } from './match.mjs';
 import { UNIT_LIFT, isUnitRow } from './untracked.mjs';
 
 /**
@@ -60,37 +60,17 @@ function liftPlan(root, r, tags) {
 export function planTrial(root, rows, tags) {
   const lifts = [];
   const refused = [];
+  const twinsOf = twinFinder(root);
   for (const r of rows) {
     const plan = isUnitRow(r)
       ? { why: `a parked ${r.unit} cannot be trialled: ${UNIT_LIFT}` }
       : liftPlan(root, r, tags);
     if ('why' in plan)
       refused.push({ test: r.test, file: r.file, why: plan.why });
-    else lifts.push({ ...r, edits: plan.edits });
+    else lifts.push({ ...r, edits: plan.edits, twins: twinsOf(r.file) });
   }
   return { lifts, refused };
 }
-
-/** What the verdict needs to know about each lift, and nothing else. */
-const manifestLift = (l) => ({
-  test: l.test,
-  file: l.file,
-  class: l.class,
-  markerLine: l.markerLine,
-  edits: l.edits,
-  // A Jira blocker keeps what the verdict's commenter needs to reach it.
-  blockers: (l.blockers ?? []).map((b) => ({
-    id: b.id,
-    tracker: b.tracker,
-    state: b.state,
-    url: b.url ?? '',
-    // The chain the audit followed: a blocker the row does not name is settled
-    // as a claimed hand-off only if this runs from a ticket the row does name.
-    via: b.via ?? [],
-    ...jiraReach(b),
-  })),
-  ledgerRows: l.ledgerRows,
-});
 
 /** Lift, commit and push in the worktree; returns the lifts and the refusals. */
 function liftAndPush(run, work, { rows, tags, branch }) {

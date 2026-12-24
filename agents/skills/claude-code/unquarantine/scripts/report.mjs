@@ -227,7 +227,7 @@ export function renderVerdict(doc) {
     `Trial verdict for PR ${doc.pr}: ${doc.tests.length} lifted test(s), ${doc.cases} case(s) read from ${doc.documents} result document(s).`,
     ...doc.tests.map(
       (t) =>
-        `  [${t.outcome}] ${t.file} \u{2014} ${t.test}\n      ${ACTION[t.outcome]}`,
+        `  [${t.outcome}] ${t.file} \u{2014} ${t.test}\n      ${t.why ? `${t.why}: marker restored, nothing else changed` : ACTION[t.outcome]}`,
     ),
   ];
   if (doc.flake_hunter.length) {
@@ -278,11 +278,12 @@ export function verdictDoc(args, plan, comments) {
     cases: plan.cases,
     // Plain text: unchecked lifts reach this report, and the operator reads it
     // before choosing --apply.
-    tests: judged.map(({ test, file, outcome, cases }) => ({
+    tests: judged.map(({ test, file, outcome, cases, why }) => ({
       test: noteField(test),
       file: noteField(file),
       outcome,
       cases,
+      ...(why && { why: noteField(`not certain: ${why}`) }),
     })),
     flake_hunter: judged
       .filter((j) => j.outcome === 'flaky')

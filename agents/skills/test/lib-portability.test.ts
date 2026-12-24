@@ -93,6 +93,7 @@ const KNOWN_NODE = [
   'is-main.mjs',
   'js-literals.mjs',
   'jsx-text.mjs',
+  'junit-cases.mjs',
   'parse-args.mjs',
   'playwright-status.mjs',
   'source-walk.mjs',
