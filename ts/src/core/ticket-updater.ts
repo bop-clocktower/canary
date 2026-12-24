@@ -263,6 +263,12 @@ const BRANCH_TICKET = /(?:feature|fix|chore)\/([A-Z][A-Z0-9]*-\d+)/;
 const TICKET_PROJECT = /^([A-Z][A-Z0-9_]*)-\d+$/;
 /** The two ways to name a GitHub issue: `#12` and `12`. */
 const GITHUB_KEY = /^#?\d+$/;
+/**
+ * `[HOST/]OWNER/REPO`, the form `gh --repo` documents. No part may start with
+ * `-` (a flag to `gh`), and a repo is never `.` or `..`. URLs are refused.
+ */
+const GITHUB_REPO =
+  /^(?:[A-Za-z0-9][A-Za-z0-9.-]*\/)?[A-Za-z0-9][\w-]*\/(?!-|\.{1,2}$)[\w.-]+$/;
 
 const COMMENT_NO_CREDENTIALS =
   'Jira credentials not configured (ATLASSIAN_URL, ATLASSIAN_USER, ' +
@@ -447,9 +453,8 @@ export class TicketUpdater {
       ? `${projectKey}#${lstripChar(ticketKey, '#')}`
       : ticketKey;
     const posted = this.postGithubComment(issueRef, body, dryRun);
-    if (!dryRun) return [posted, false];
-    messages.push(wouldPostComment(ticketKey, body));
-    return [true, false]; // flagged as would-post
+    if (dryRun && posted) messages.push(wouldPostComment(ticketKey, body));
+    return [posted, false]; // a dry run counts would-post as posted
   }
 
   /** The Jira half of {@link postRunComment}. */
@@ -583,15 +588,11 @@ export class TicketUpdater {
 
   /** Python: `TicketUpdater._post_github_comment`. */
   postGithubComment(issueRef: string, body: string, dryRun: boolean): boolean {
-    if (dryRun) {
-      return true;
-    }
-
     // Parse owner/repo#NNN or bare NNN.
     const m = /^([^#]+)#(\d+)$/.exec(issueRef);
     let repo: string;
     let number: string;
-    if (m) {
+    if (m && GITHUB_REPO.test(m[1]!)) {
       repo = m[1]!;
       number = m[2]!;
     } else if (/^\d+$/.test(issueRef)) {
@@ -600,6 +601,8 @@ export class TicketUpdater {
     } else {
       return false;
     }
+    // After the parse, so a dry run refuses what the live run would.
+    if (dryRun) return true;
 
     const cmd = ['gh', 'issue', 'comment', number, '--body', body];
     if (isTruthy(repo)) {
@@ -958,13 +961,13 @@ function githubRefusal(
       'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).'
     );
   }
-  // `gh` takes a bare number alone, from the checkout's own repository. A repo
-  // it is given must be owner/repo, so a Jira project key is refused here.
+  // `gh` takes a bare number alone, from the checkout's own repository.
   const repo = projectKey ?? '';
-  if (repo === '' ? !ticketKey.startsWith('#') : repo.includes('/'))
+  if (repo === '' ? !ticketKey.startsWith('#') : GITHUB_REPO.test(repo))
     return null;
+  const got = repo === '' ? '' : ` (got ${quoteValue(plain(repo))})`;
   return (
-    `No GitHub repository for ticket ${plain(ticketKey)}: pass --ticket with ` +
+    `No GitHub repository for ticket ${plain(ticketKey)}${got}: pass --ticket with ` +
     "--project owner/repo, or add '# canary:project: owner/repo' to the test " +
     'file next to its ticket.'
   );

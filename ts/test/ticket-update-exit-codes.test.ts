@@ -746,6 +746,69 @@ describe('#1552: a GitHub ticket has no Jira step', () => {
     expect(calls[0]).toEqual(expect.arrayContaining(['12', '--repo', 'o/r']));
   });
 
+  describe('--project must be a repository gh can take', () => {
+    const REFUSED = [
+      ...['o/r#5', 'o/r#', '/', '//', 'o/', '/r', ' /', 'o /r', 'o/r '],
+      ...['o/r\n--foo', 'o/r\n', 'o/r/x/y', 'o//r', 'o/.', 'o/..', 'h/o/..'],
+      ...['https://github.com/o/r', 'https://github.com/o/r/issues/12'],
+      ...['git@github.com:o/r.git', '-R/x', 'o/-r', '-h/o/r', 'h/-o/r'],
+    ];
+    const ACCEPTED = [
+      'o/r',
+      'My-Org/.github',
+      'a_b/r_1.x',
+      'ghe.example.test/o/r',
+    ];
+
+    const post = async (key: string, project: string, flags: string[]) => {
+      const gh = fakeGh(0);
+      const res = await run(
+        ['--ticket', key, '--project', project, '--result', passReport].concat(
+          flags,
+        ),
+        { subprocess: gh.subprocess },
+      );
+      return { ...res, calls: gh.calls };
+    };
+
+    it.each(REFUSED.map((r) => [JSON.stringify(r), r]))(
+      'refuses %s, live and dry alike',
+      async (_name, project) => {
+        for (const key of ['#12', '12']) {
+          for (const flags of [[], ['--dry-run']]) {
+            const res = await post(key, project, flags);
+            expect(res.code).toBe(1);
+            expect(res.calls).toEqual([]);
+            expect(res.stdout).toContain('No GitHub repository for ticket');
+            expect(res.stdout).not.toContain('Would post comment');
+            expect(res.stdout).not.toMatch(/^--foo/m); // printed inert
+          }
+        }
+      },
+    );
+
+    it.each(ACCEPTED)('passes %s to gh unchanged', async (project) => {
+      const live = await post('#12', project, []);
+      const dry = await post('#12', project, ['--dry-run']);
+      expect([live.code, dry.code]).toEqual([0, 0]);
+      expect(live.calls[0]!.slice(-2)).toEqual(['--repo', project]);
+      expect(dry.calls).toEqual([]);
+    });
+
+    it('names the value it refused', async () => {
+      const res = await post('#12', 'o/r#5', ['--dry-run']);
+      expect(res.stdout).toContain("'o/r#5'");
+    });
+
+    it('postGithubComment refuses it on its own too', () => {
+      const gh = fakeGh(0);
+      const updater = new TicketUpdater(canaryDir, gh);
+      expect(updater.postGithubComment('-R/x#12', 'b', false)).toBe(false);
+      expect(updater.postGithubComment('-R/x#12', 'b', true)).toBe(false);
+      expect(gh.calls).toEqual([]);
+    });
+  });
+
   it('says how to name the repository when none is given', async () => {
     const res = await run(['--ticket', '#12', '--dry-run']);
     expect(res.code).toBe(1);
