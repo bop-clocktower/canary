@@ -113,6 +113,8 @@ jobs:
             echo "::notice title=Coverage delta head-only::no base lcov for queue base ${QUEUE_BASE_SHA}: $1"
             exit 0
           }
+          base="$RUNNER_TEMP/base-lcov.info"
+          : > "$base"
           # Appends the lcov of main's artifact `$1` to the base report, or says
           # `why` it could not.
           fetch_base() {
@@ -135,7 +137,12 @@ jobs:
               why="artifact $id holds no lcov.info"
               return 1
             fi
-            cat "$dir/lcov.info" >> "$RUNNER_TEMP/base-lcov.info"
+            # `set -e` is off in here (the calls below are conditions), and half
+            # a report would pass for a whole one: join in a new file, then move.
+            if ! cat "$base" "$dir/lcov.info" > "$base.new" || ! mv "$base.new" "$base"; then
+              why="artifact $id could not be copied"
+              return 1
+            fi
             echo "Base coverage: $1, artifact $id"
           }
           fetch_base "ts-coverage-lcov-${QUEUE_BASE_SHA}" || head_only "$why"
@@ -144,7 +151,7 @@ jobs:
           if ! fetch_base "npm-coverage-lcov-${QUEUE_BASE_SHA}"; then
             echo "::notice title=Coverage delta head-only for npm::no npm base lcov for queue base ${QUEUE_BASE_SHA}: $why"
           fi
-          echo "path=$RUNNER_TEMP/base-lcov.info" >> "$GITHUB_OUTPUT"
+          echo "path=$base" >> "$GITHUB_OUTPUT"
       # Exit codes as in guardian.yml (#508, ADR 0009, ADR 0049): 3 is an
       # abstention, annotated loudly and kept green; anything else propagates.
       - name: Guardian pr-check

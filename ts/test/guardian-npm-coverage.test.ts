@@ -154,6 +154,22 @@ describe.each(['guardian.yml', 'guardian-queue.yml'])('%s', (workflow) => {
       expect(base()).toBe('SF:ts\n');
     });
 
+    // `set -e` is off inside a function called from a condition, so a copy
+    // that broke off used to pass for a complete base report.
+    it.each(['ts', 'npm'])('never uses a %s half that broke off', (bad) => {
+      const cat = [
+        '#!/bin/sh',
+        `case "$*" in *${bad}-coverage-lcov-*) echo SF:half; exit 1;; esac`,
+        'exec /bin/cat "$@"',
+      ];
+      chmodSync(write('bin/cat', cat.join('\n')), 0o755);
+      const { status, said, output } = resolveBase(['ts', 'npm']);
+      expect(status).toBe(0);
+      expect(said).toMatch(/::notice .*could not be copied/);
+      expect(base()).toBe(bad === 'ts' ? '' : 'SF:ts\n');
+      expect(output.includes('path=')).toBe(bad === 'npm');
+    });
+
     it('without the ts half, falls back to head-only', () => {
       const { status, said, output } = resolveBase(['npm']);
       expect(status).toBe(0);
