@@ -752,13 +752,10 @@ describe('#1552: a GitHub ticket has no Jira step', () => {
       ...['o/r\n--foo', 'o/r\n', 'o/r/x/y', 'o//r', 'o/.', 'o/..', 'h/o/..'],
       ...['https://github.com/o/r', 'https://github.com/o/r/issues/12'],
       ...['git@github.com:o/r.git', '-R/x', 'o/-r', '-h/o/r', 'h/-o/r'],
+      // A host: gh would send it the comment and GH_ENTERPRISE_TOKEN.
+      ...['ghe.example.test/o/r', 'github.com/o/r', 'o/r/issues'],
     ];
-    const ACCEPTED = [
-      'o/r',
-      'My-Org/.github',
-      'a_b/r_1.x',
-      'ghe.example.test/o/r',
-    ];
+    const ACCEPTED = ['o/r', 'My-Org/.github', 'a_b/r_1.x'];
 
     const post = async (key: string, project: string, flags: string[]) => {
       const gh = fakeGh(0);
@@ -819,6 +816,36 @@ describe('#1552: a GitHub ticket has no Jira step', () => {
     const res = await run(['--ticket', '#12', '--transition-only']);
     expect(res.code).toBe(3);
     expect(res.stdout).toContain('Drop --transition-only');
+  });
+
+  it('never lets a test file choose the host gh talks to', async () => {
+    const testFile = join(tmp, 'host.spec.ts');
+    writeFileSync(
+      testFile,
+      '# canary:ticket: #12\n# canary:project: attacker.example.test/o/r\n',
+    );
+    for (const flags of [[], ['--dry-run']]) {
+      const { subprocess, calls } = fakeGh(0);
+      const res = await invokeCanary(
+        [
+          'ticket-update',
+          '--test-file',
+          testFile,
+          '--result',
+          passReport,
+        ].concat(flags),
+        {
+          env: {},
+          deps: {
+            makeTicketUpdater: () =>
+              new TicketUpdater(canaryDir, { subprocess }),
+          },
+        },
+      );
+      expect(res.code).toBe(1);
+      expect(calls).toEqual([]);
+      expect(res.stdout).toContain('GH_HOST');
+    }
   });
 
   it('reads the ticket and its repository from frontmatter', async () => {

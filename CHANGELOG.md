@@ -121,6 +121,14 @@ under the project's former name) are documented in the
   (#1151).** This covers the contract validator's text output and
   `canary-starling`'s stderr.
 
+### Security
+
+- **A test file can no longer choose the GitHub server that `canary ticket-update`
+  posts to (#1552).** With `# canary:project: some.host/owner/repo` in the file,
+  `gh` sent the comment to that host, along with `GH_ENTERPRISE_TOKEN` if it was
+  set. Only `owner/repo` is accepted now, from `--project` too. For GitHub
+  Enterprise, set `GH_HOST`.
+
 ## [11.0.0] - 2026-12-23
 
 A major release, mostly security. Canary reads repos it doesn't control, and

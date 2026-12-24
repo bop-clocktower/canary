@@ -264,11 +264,12 @@ const TICKET_PROJECT = /^([A-Z][A-Z0-9_]*)-\d+$/;
 /** The two ways to name a GitHub issue: `#12` and `12`. */
 const GITHUB_KEY = /^#?\d+$/;
 /**
- * `[HOST/]OWNER/REPO`, the form `gh --repo` documents. No part may start with
- * `-` (a flag to `gh`), and a repo is never `.` or `..`. URLs are refused.
+ * `OWNER/REPO` only. `gh --repo` also takes a host, but a test file can set this
+ * value, and gh would send that host the comment and GH_ENTERPRISE_TOKEN. The
+ * host comes from the operator's GH_HOST. No part may start with `-` (a flag to
+ * `gh`), and a repo is never `.` or `..`.
  */
-const GITHUB_REPO =
-  /^(?:[A-Za-z0-9][A-Za-z0-9.-]*\/)?[A-Za-z0-9][\w-]*\/(?!-|\.{1,2}$)[\w.-]+$/;
+const GITHUB_REPO = /^[A-Za-z0-9][\w-]*\/(?!-|\.{1,2}$)[\w.-]+$/;
 
 const COMMENT_NO_CREDENTIALS =
   'Jira credentials not configured (ATLASSIAN_URL, ATLASSIAN_USER, ' +
@@ -969,7 +970,7 @@ function githubRefusal(
   return (
     `No GitHub repository for ticket ${plain(ticketKey)}${got}: pass --ticket with ` +
     "--project owner/repo, or add '# canary:project: owner/repo' to the test " +
-    'file next to its ticket.'
+    'file next to its ticket. For GitHub Enterprise, name the server in GH_HOST.'
   );
 }
 
