@@ -858,6 +858,11 @@ entry below says how to migrate.
   locally with `BASE_REF=develop`, instead of editing its vendored copy. A
   `BASE_REF` that does not resolve is an error, not a silent fall-back to
   `main`.
+- **MCP test counts (#1939).** `canary__run_tests` reports the number of
+  executed tests and flags skipped-only runs with `abstained` and a reason.
+  If the tool cannot read a summary, `passed` and `failed` can both be
+  `null`. Check `runner_error` for runner failures, which previously set
+  `failed` to 1. The response still includes the exit code and output.
 
 ### Security
 

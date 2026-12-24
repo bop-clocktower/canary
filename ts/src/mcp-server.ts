@@ -72,7 +72,6 @@ import {
   personaToDict,
   resolvePersona,
 } from './core/persona.js';
-import { CanaryTestExecutor } from './core/executor.js';
 import { FrameworkRegistry } from './core/framework-registry.js';
 import { mcpResult } from './core/hardening/mcp.js';
 import { HarnessMigrator } from './core/migrator.js';
@@ -83,6 +82,7 @@ import {
   SymlinkRefusedError,
   writeFileNoFollow,
 } from './core/scaffolder.js';
+import { executeRun, refusedRun } from './core/test-run-result.js';
 import { ensureAscii } from './util/ensure-ascii.js';
 
 // ---------------------------------------------------------------------------
@@ -734,21 +734,6 @@ export function writeTestFileImpl(
   return { written_path: contained.path };
 }
 
-/**
- * The runner's own passed count: the number in the LAST "<n> passed" of the
- * output, which is the summary line for pytest ("3 passed in 0.1s"),
- * Playwright ("  3 passed (1.2s)") and vitest ("Tests  3 passed (3)", after
- * its "Test Files" line). The Python port counted " passed" substrings and
- * added one on exit 0, so "3 passed" came back as 2. With no summary at all,
- * the old fallback stands: one on a clean exit, else zero.
- */
-function passedFromOutput(output: string, exitCode: number): number {
-  const counts = [...output.matchAll(/(\d+) passed/g)];
-  const last = counts[counts.length - 1];
-  if (last === undefined) return exitCode === 0 ? 1 : 0;
-  return Number(last[1]);
-}
-
 /** Python: `_run_tests_impl`. */
 export function runTestsImpl(
   requestedFile: string,
@@ -759,25 +744,9 @@ export function runTestsImpl(
   // merely an arbitrary read. Refused before the executor is constructed, and
   // the runner receives the resolved absolute path, never the raw argument.
   const contained = containPath(requestedFile, root);
-  if ('error' in contained) {
-    return { passed: 0, failed: 1, exit_code: 1, ...contained };
-  }
-  const testFile = contained.path;
-  const suffix = extname(testFile).toLowerCase();
-  const framework = suffix === '.py' ? 'pytest' : 'playwright';
-  const executor = new CanaryTestExecutor();
-  let exitCode: number;
-  let stdout: string;
-  let stderr: string;
-  try {
-    [exitCode, stdout, stderr] = executor.execute(testFile, framework);
-  } catch (exc) {
-    return { passed: 0, failed: 0, output: errStr(exc), exit_code: 1 };
-  }
-  const output = (stdout || '') + (stderr || '');
-  const passed = passedFromOutput(output, exitCode);
-  const failed = exitCode === 0 ? 0 : 1;
-  return { passed, failed, output, exit_code: exitCode };
+  if ('error' in contained) return refusedRun(contained.error);
+  const isPython = extname(contained.path).toLowerCase() === '.py';
+  return executeRun(contained.path, isPython ? 'pytest' : 'playwright');
 }
 
 /** Python: `_init_suite_impl`. `targetDir` is contained to `root`. */
@@ -972,7 +941,7 @@ export function createServer(): McpServer {
     'canary__run_tests',
     {
       description:
-        'Run a test file and return exit code and output without raising.',
+        'Run a test file and return raw exit_code, output, and parsed runner counts (passed, failed, skipped, executed and errors). Unknown counts are null. Reports abstained with abstention_reason when zero tests executed, and runner_error on runner or collection errors, without raising.',
       inputSchema: { test_file: z.string() },
     },
     runTestsTool,
