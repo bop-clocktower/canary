@@ -81,9 +81,15 @@ const escapeCodePoint = (c) => {
  * still sees the path was odd. Ported from ts/src/critical-areas/show-path.ts
  * (skills stay self-contained), without its quoting: this escapes whole lines.
  * Exported for the `--check` text path (#1808), so katana keeps one escaper.
+ *
+ * The second `#` of `##[` too: a CI runner takes `##[error]` as a command
+ * anywhere on a line (#2053). `::` needs no escape here, since it is one only at
+ * the start of a line, and every line starts with katana's own words.
  */
 export const visible = (line) =>
-  line.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, escapeCodePoint);
+  line
+    .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, escapeCodePoint)
+    .replace(/##(?=\[)/g, '#\\x23');
 
 const atStakeCount = (verdict) =>
   verdict.notAssessed.filter((n) => n.atStake).length;
