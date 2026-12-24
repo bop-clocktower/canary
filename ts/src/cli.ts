@@ -2,8 +2,7 @@
  * The main `canary` command -- the commander CLI, culmination of the CLI wave.
  * Mounts the sub-apps (`guardian`, `history`, `analyze`) plus the inline
  * `skills` / `workflow` / `company-knowledge` sub-apps, and the ~15 top-level
- * commands. This is the sole shipping entry point (the Python engine was
- * retired in the v6 cutover).
+ * commands. This is the sole shipping entry point.
  *
  * Conventions follow `guardian/cli.ts` (see `cli-common.ts`): a
  * {@link createCanaryCommand} factory wired to an injectable {@link MainDeps},
@@ -22,7 +21,11 @@
 
 import { Command, Option } from 'commander';
 
-import { CliExitError, normalizeUsageExit } from './cli-common.js';
+import {
+  CliExitError,
+  inertUsageErrors,
+  normalizeUsageExit,
+} from './cli-common.js';
 import {
   doctorCmd,
   feedbackCmd,
@@ -391,13 +394,10 @@ export function createCanaryCommand(depsInit: Partial<MainDeps> = {}): Command {
     program.addCommand(build(deps));
   }
 
-  // Propagate the usage-exit normalization to every top-level command (the
-  // sub-apps also set it on their own subcommands internally).
-  for (const sub of program.commands) {
-    sub.exitOverride(normalizeUsageExit);
-  }
+  // Every top-level command too (the sub-apps set it on their own subcommands).
+  for (const sub of program.commands) sub.exitOverride(normalizeUsageExit);
 
-  return program;
+  return inertUsageErrors(program);
 }
 
 /** The production `canary` command (process-backed defaults). */

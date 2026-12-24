@@ -21,7 +21,7 @@
  * into `deps.out` / `deps.err` that none of these wraps.
  */
 
-import { plain } from './text.js';
+import { plain, splitLineCommands } from './text.js';
 import { visible } from './visible.js';
 
 // One import site for the CLI: `visible` shows a single line as typed.
@@ -30,18 +30,27 @@ export { visible };
 /** A terminal line's worth of one value, in code points. */
 export const MAX_LINE = 1000;
 
-/** One inert line: the ADR 0051 `plain`, clamped at {@link MAX_LINE}. */
-export const text = (value: unknown): string => plain(value, MAX_LINE);
+/**
+ * One inert line: the ADR 0051 `plain`, clamped at {@link MAX_LINE}, that a CI
+ * runner cannot read as a command (#2079). `::` is split only where it opens
+ * the value: a one-line value can put nothing else at a line start, and
+ * `a.py::test_x` must stay copyable. A value later wrapped needs `logLine`.
+ */
+export const text = (value: unknown): string =>
+  splitLineCommands(plain(value, MAX_LINE));
 
 /**
  * A multi-line body as typed: CRLF, CR and LF end a line; within a line every
- * control, format character and U+2028/9 is made visible, never executed.
+ * control, format character and U+2028/9 is made visible, never executed, and
+ * no line opens a CI runner command (#2079).
  */
 export const block = (value: unknown): string =>
-  String(value ?? '')
-    .split(/\r\n|\r|\n/)
-    .map((line) => visible(line, { quote: false }))
-    .join('\n');
+  splitLineCommands(
+    String(value ?? '')
+      .split(/\r\n|\r|\n/)
+      .map((line) => visible(line, { quote: false }))
+      .join('\n'),
+  );
 
 // One pass over runner output: an escape sequence (CSI, OSC, any other ESC, in
 // ESC and C1 form) or one hidden character. As in text.ts's ANSI (#2011), an

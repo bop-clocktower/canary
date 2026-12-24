@@ -25,9 +25,9 @@
  * modules are all permitted to depend on, which `cli` is not.
  */
 
-import { CommanderError } from 'commander';
+import type { Command, CommanderError } from 'commander';
 
-import { text } from './core/hardening/human.js';
+import { block, text } from './core/hardening/human.js';
 import { SymlinkRefusedError } from './core/no-follow-write.js';
 import { ensureAscii } from './util/ensure-ascii.js';
 import { CliExitError } from './util/exit-error.js';
@@ -70,6 +70,16 @@ export function normalizeUsageExit(err: CommanderError): never {
     err.exitCode = 2;
   }
   throw err;
+}
+
+/**
+ * Commander quotes the refused argument in its own error, past every `text()`
+ * (#2079): print those lines as `block` does, on `cmd` and all below it.
+ */
+export function inertUsageErrors(cmd: Command): Command {
+  cmd.configureOutput({ outputError: (s, write) => write(block(s)) });
+  cmd.commands.forEach(inertUsageErrors);
+  return cmd;
 }
 
 /**

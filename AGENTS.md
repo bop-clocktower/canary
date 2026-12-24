@@ -425,8 +425,12 @@ via slash commands.
     together. `canary` human output wraps each repository value in `text`,
     `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
     whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw
-    `deps.out`/`deps.err` interpolation and on a stale allowlist count. MCP tool
-    results go through `mcpResult` (`mcp.ts`, the ADR 0051 addendum, #2044) at
+    `deps.out`/`deps.err` interpolation and on a stale allowlist count. None of
+    them can print a CI runner command (#2079). A skill CLI prints through
+    `agents/skills/lib/ci-log.mjs` (`logText`, `logNote`, `logJson`, #2129) for
+    the same reason; `agents/skills/test/skills-ci-commands.test.ts` fails on a
+    `console.*` or `process.std*.write` that does not. MCP tool results go
+    through `mcpResult` (`mcp.ts`, the ADR 0051 addendum, #2044) at
     `toToolResult`, once for every tool: hidden characters shown as code points,
     the tool's own prose through `plain`, and no Markdown escaping, since the
     agent writes the values back into code.

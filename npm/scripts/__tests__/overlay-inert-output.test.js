@@ -238,6 +238,68 @@ describe('doctor check lines', () => {
   });
 });
 
+describe('CI runner commands (#2079)', () => {
+  const LEADS = ['::error::x', '##[error]x', '##vso[task.complete]x'];
+  const assertNoCommand = (out) => {
+    for (const line of out.split('\n')) {
+      assert.doesNotMatch(line, /^\s*::|##\[|##vso/);
+    }
+  };
+
+  it('doctor prints none, as text or as --json', async () => {
+    const home = path.join(tmp, 'home-ci');
+    const dir = cloneWith({
+      checks: LEADS.map((v, i) => ({
+        id: `c${i}`,
+        type: 'file-exists',
+        path: v,
+        remedy: v,
+      })),
+    });
+    register(home, 'ov', dir);
+    const doctor = async (args) => {
+      const cap = capture();
+      await runDoctor(args, {
+        homeDir: home,
+        cwd: tmp,
+        out: cap.out,
+        getLatestVersion: async () => null,
+        git: () => ({ status: 0, stdout: 'git version test', stderr: '' }),
+      });
+      return cap.text();
+    };
+    const shown = await doctor([]);
+    assert.match(shown, /→ ## \[error\]x$/m);
+    assertNoCommand(shown);
+    const doc = await doctor(['--json']);
+    assertNoCommand(doc);
+    assert.match(JSON.stringify(JSON.parse(doc)), /## \[error\]x/);
+  });
+
+  it('the consent list escapes one instead of rewriting it', () => {
+    const cap = capture();
+    collectConsent(
+      cloneWith(lint(['echo', '##vso[a.b]x', '##[error]x'])),
+      'ov',
+      () => true,
+      cap.out,
+    );
+    assert.match(cap.text(), /"echo" "#\\x23vso\[a\.b\]x" "#\\x23\[error\]x"/);
+    assertNoCommand(cap.text());
+  });
+
+  it('overlay lint --json prints none and parses back', () => {
+    const dir = path.join(tmp, 'lint-ci');
+    fs.mkdirSync(path.join(dir, '.canary', 'skills', '##[error]x'), {
+      recursive: true,
+    });
+    const cap = capture();
+    overlay.lint(dir, { homeDir: tmp, ...cap }, { json: true });
+    assertNoCommand(cap.text());
+    assert.match(JSON.stringify(JSON.parse(cap.text())), /##\[error\]x/);
+  });
+});
+
 describe('overlay skill listing and lint', () => {
   it(
     'prints conflicting skill names inert',

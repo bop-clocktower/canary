@@ -931,7 +931,7 @@ function analyzeCmd(
     { noun: 'endpoint(s)' },
   );
   if (outcome.abstained) {
-    deps.out(outcome.summaryLine);
+    deps.out(block(outcome.summaryLine));
     deps.out(
       'guardian: the spec diff contains zero endpoints, so there was no ' +
         'impact to analyze. Pass --spec-before/--spec-after pointing at ' +
@@ -1072,7 +1072,7 @@ function validateCoverageCmd(
     }
     if (valid && warnings.length === 0) {
       if (outcome.abstained) {
-        deps.out(outcome.summaryLine);
+        deps.out(block(outcome.summaryLine));
         deps.out(
           `guardian: ${text(path)} carries zero file entries ${EM_DASH} nothing ` +
             'was validated. Check that the producer wrote a non-empty ' +
@@ -1175,7 +1175,7 @@ async function hardenGateCmd(
       const outcome = gateOutcome({ checked: 0, findings: [] }, 'gate', {
         noun: 'check context(s)',
       });
-      deps.out(outcome.summaryLine);
+      deps.out(block(outcome.summaryLine));
       deps.out(`${pc.red(pc.bold(`${CROSS} ${text(exc.reason)}`))}\n`);
       deps.out(exc.playbook);
       throw new CliExitError(outcome.exitCode); // 3, never 1
@@ -1402,7 +1402,7 @@ async function abstainPrCheck(
   // `machineStdout`), so the human banner goes to stderr or the document is
   // unparseable. The abstention itself is encoded in the JSON below.
   const say = opts.format === 'json' && !opts.postComment ? deps.err : deps.out;
-  say(outcome.summaryLine);
+  say(block(outcome.summaryLine));
   // #761: state the range, so "correctly abstained" and "wrong diff" differ.
   if (provenance) say(provenanceLine(provenance));
   for (const line of PR_CHECK_ABSTAIN_REMEDIATION) say(line);

@@ -124,7 +124,7 @@ function abstention(
   const outcome = gateOutcome({ checked, findings: [] }, 'gate');
   if (!outcome.abstained) return null;
   const say = opts.json === true ? deps.err : deps.out;
-  say(outcome.summaryLine);
+  say(text(outcome.summaryLine));
   say(`${why.reason}. First step: ${why.firstStep}.`);
   if (opts.json === true) {
     deps.out(

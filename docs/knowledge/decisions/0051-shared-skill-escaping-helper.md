@@ -310,6 +310,24 @@ policy, so a deleted ESC or ZWSP between the two colons cannot rejoin them.
 `::cmd`. The bytes are pinned for both twins by
 `agents/skills/test/fixtures/runner-prefix-corpus.json`.
 
+[#2129](https://github.com/bop-clocktower/canary/issues/2129),
+[#2079](https://github.com/bop-clocktower/canary/issues/2079): **the CLIs, and
+Azure Pipelines.** The runners' own parsers set the rule. GitHub's
+[`ActionCommand.cs`](https://github.com/actions/runner/blob/main/src/Runner.Common/ActionCommand.cs)
+takes `::cmd::` only where it opens a line, after white space, and `##[cmd]`
+anywhere in one; Azure's
+[`Command.cs`](https://github.com/microsoft/azure-pipelines-agent/blob/master/src/Microsoft.VisualStudio.Services.Agent/Command.cs)
+takes `##vso[area.event]` anywhere, and warns on a bare `##vso`. All helpers now
+split the `##vso` form too. `splitLineCommands` is the third one, for output
+whose lines are final: it splits `::` only at the start of a line, so
+`a.py::test_x` stays copyable. `text` and `block` use it in `ts/src`, and so
+does `text` in `npm/src/inert.ts`. A skill CLI prints through
+`agents/skills/lib/ci-log.mjs` instead: `logText`, `logNote` for a diagnostic,
+and `logJson`, which writes the second `#` as `\u0023` so the document parses to
+the same values (`ensureAscii` does this for the `canary` CLI). `annotation()`
+output does not pass through `ci-log.mjs`, but its values hold no `##` command,
+because Azure reads one inside an annotation as well.
+
 ## Addendum: MCP tool results (#2044, option C)
 
 **Decided:** 2026-12-22 by the maintainer, recorded on

@@ -5,6 +5,7 @@
  * 403); {@link RestGitHubClient} is the only code that touches the network.
  */
 
+import { splitLineCommands } from '../core/hardening/text.js';
 import { PageReader, readAllPages, restPageReader } from './github-paging.js';
 import {
   GitHubNetworkError,
@@ -203,9 +204,9 @@ export function workflowCommandData(text: string): string {
   return text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 }
 
-/** A `::warning::` line for `notice`; a CR/LF in it cannot start a command. */
+/** A `::warning::` line for `notice`; nothing in it starts another. */
 export function degradationAnnotation(notice: string): string {
-  return `::warning::${workflowCommandData(notice)}`;
+  return `::warning::${splitLineCommands(workflowCommandData(notice))}`;
 }
 
 /**

@@ -27,7 +27,7 @@ import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 
 import { readJsonWithWarning } from '../core/config-validation.js';
-import { plain, visible } from '../core/hardening/index.js';
+import { plain, splitLineCommands, visible } from '../core/hardening/index.js';
 import { SkipEntry } from '../core/gate-result.js';
 import { isAssertionFreeTest } from '../core/quality-scorer.js';
 import {
@@ -470,12 +470,12 @@ export const UNVERIFIED_CODE_MARKER = 'guardian: abstained on unverified code';
 
 /**
  * Every control, format or separator character shown visibly (`\n` -> `\x0a`):
- * the shared `visible`, unquoted (#1956). A diff path may hold CR/LF, which
- * could start an `::error::` command, or bidi, which reorders the line. The
- * one escaper for every guardian line that can carry a diff path (#1756).
+ * the shared `visible`, unquoted (#1956), and no runner command (#2079). A diff
+ * path may hold CR/LF, or bidi, which reorders the line. The one escaper for
+ * every guardian line that can carry a diff path (#1756).
  */
 export function escapeControls(text: string): string {
-  return visible(text, { quote: false });
+  return splitLineCommands(visible(text, { quote: false }));
 }
 
 /**

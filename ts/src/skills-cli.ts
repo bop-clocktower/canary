@@ -321,7 +321,7 @@ function abstainOnCoreCheck(skill: SkillInfo, deps: MainDeps): void {
   const outcome = gateOutcome({ checked: 0, findings: [] }, 'gate', {
     noun: 'bundled skill(s)',
   });
-  deps.err(outcome.summaryLine);
+  deps.err(text(outcome.summaryLine));
   throw new CliExitError(EXIT_ABSTAINED);
 }
 

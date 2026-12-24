@@ -1166,10 +1166,7 @@ export function vacuityCheckCmd(
   // (#1959) each line shows its hidden bytes (`\x1b`). Output only: the
   // baseline keys keep the raw anchor.
   if (bl) {
-    const lines = scanBaseline
-      .renderBaselineText(shownBaseline(bl))
-      .split('\n');
-    deps.out(lines.map((l) => visible(l, { quote: false })).join('\n'));
+    deps.out(block(scanBaseline.renderBaselineText(shownBaseline(bl))));
   }
   if (exitCode !== 0) throw new CliExitError(exitCode);
 }
@@ -1312,9 +1309,11 @@ export function healTestCmd(
     );
     // Raw source lines from the test file (#1966): spacing kept, and a
     // hidden character (a Trojan Source bidi override) shown, not run.
-    deps.out(`  ${pc.red(`- ${visible(c.before.trim(), { quote: false })}`)}`);
     deps.out(
-      `  ${pc.green(`+ ${visible(c.after.trim(), { quote: false })}`)}\n`,
+      `  ${pc.red(`- ${block(visible(c.before.trim(), { quote: false }))}`)}`,
+    );
+    deps.out(
+      `  ${pc.green(`+ ${block(visible(c.after.trim(), { quote: false }))}`)}\n`,
     );
   }
 

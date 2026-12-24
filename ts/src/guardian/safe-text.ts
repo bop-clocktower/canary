@@ -9,7 +9,7 @@
  * adds on top: the no-clamp bound and the content-free config warning.
  */
 
-import { plain } from '../core/hardening/index.js';
+import { plain, splitLineCommands } from '../core/hardening/index.js';
 
 /**
  * No clamp, for text another budget already bounds (the comment's row budget,
@@ -30,5 +30,5 @@ const WARNING_MAX = 2000;
  * `plain` neutralises.
  */
 export function configWarning(warning: string): string {
-  return plain(warning, WARNING_MAX);
+  return splitLineCommands(plain(warning, WARNING_MAX));
 }
