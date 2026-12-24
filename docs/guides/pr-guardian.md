@@ -158,19 +158,24 @@ initializer, the links of a method chain and the properties of a multi-line
 object literal carry no record of their own, yet they run. The report tier reads
 the changed file's source at head and scores such a continuation line by its
 statement's recorded line: covered when that line was hit, a finding when it was
-not. The judgement is lexical: one linear pass that tracks open brackets, object
-literals versus blocks, trailing and leading operators, regex literals and
-multi-line template literals. A statement with no recorded line anywhere is one
-the instrumenter itself judged non-executable (a type, a signature, an import),
-and only it, blank lines and comments stay "not coverable". Everything else
-fails **closed**, toward "code", since a wrong "code" costs one noisy finding
-and a wrong "not code" hides untested code. If the brackets do not balance,
-every non-blank line is scored by the nearest recorded line above it; a line
-with no recorded line above it (the imports and signature before the first
-record) has nothing to inherit and stays "not coverable" (#1408). If the source
-is unreadable, larger than 2 MB, or shorter than the diff (not the source the
-diff describes), the file is scored as if the report never said what it
-measured: every changed line counts, and absence means uncovered.
+not. The one exception is an arrow function without braces ([#2130]). Its body
+has a record of its own, on the line it starts on, and that record scores the
+lines of the body until it ends. So a callback that never ran is a finding even
+inside a call that did, and so is a `const f = (x) =>` that nothing calls. If
+the line the body starts on has no record, its lines take the statement's. The
+judgement is lexical: one linear pass that tracks open brackets, object literals
+versus blocks, trailing and leading operators, regex literals and multi-line
+template literals. A statement with no recorded line anywhere is one the
+instrumenter itself judged non-executable (a type, a signature, an import), and
+only it, blank lines and comments stay "not coverable". Everything else fails
+**closed**, toward "code", since a wrong "code" costs one noisy finding and a
+wrong "not code" hides untested code. If the brackets do not balance, every
+non-blank line is scored by the nearest recorded line above it; a line with no
+recorded line above it (the imports and signature before the first record) has
+nothing to inherit and stays "not coverable" (#1408). If the source is
+unreadable, larger than 2 MB, or shorter than the diff (not the source the diff
+describes), the file is scored as if the report never said what it measured:
+every changed line counts, and absence means uncovered.
 
 That judgement reads the source by the rules of its language, picked from the
 file extension ([#2119]). A line is only ever dropped as a comment where those
@@ -613,6 +618,7 @@ a reviewer facing 68 findings had no way to tell which one mattered ([#553]).
 [#657]: https://github.com/bop-clocktower/canary/issues/657
 [#1314]: https://github.com/bop-clocktower/canary/issues/1314
 [#2119]: https://github.com/bop-clocktower/canary/issues/2119
+[#2130]: https://github.com/bop-clocktower/canary/issues/2130
 [#1291]: https://github.com/bop-clocktower/canary/issues/1291
 [#1414]: https://github.com/bop-clocktower/canary/issues/1414
 [#1415]: https://github.com/bop-clocktower/canary/issues/1415
