@@ -25,6 +25,14 @@
       "count": 2,
       "reason": "renderFindings' sticky-comment body, Markdown neutralised field by field (mdCode / mdProse, #1956 and #2000); printed when there is no PR to post to."
     },
+    "src/guardian/cli.ts line": {
+      "count": 2,
+      "reason": "Seen through the `say` alias (#2089): PR_CHECK_ABSTAIN_REMEDIATION's constant lines, and unverifiedCodeAnnouncement's line, which escapeControls() has already shown inert."
+    },
+    "src/guardian/cli.ts notice": {
+      "count": 1,
+      "reason": "Seen through the `say` alias (#2089): unverifiedCodeAnnouncement's own ::notice, a command on purpose; its paths are escapeControls() and workflowCommandData()."
+    },
     "src/guardian/cli.ts playbook": {
       "count": 2,
       "reason": "hard-gate.ts#renderPlaybook plain()s the repo, branch and check names before composing (#2000)."

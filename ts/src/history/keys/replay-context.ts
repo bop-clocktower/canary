@@ -94,7 +94,7 @@ export function resolveCommit(
   if (!head) return { sha: 'local', source: null };
   note(
     `note: refused commit_sha 'local' inside a git repository; recorded ` +
-      `HEAD ${head} instead.`,
+      `HEAD ${text(head)} instead.`,
   );
   return { sha: head, source: 'HEAD' };
 }

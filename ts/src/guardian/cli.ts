@@ -1404,7 +1404,7 @@ async function abstainPrCheck(
   const say = opts.format === 'json' && !opts.postComment ? deps.err : deps.out;
   say(block(outcome.summaryLine));
   // #761: state the range, so "correctly abstained" and "wrong diff" differ.
-  if (provenance) say(provenanceLine(provenance));
+  if (provenance) say(block(provenanceLine(provenance)));
   for (const line of PR_CHECK_ABSTAIN_REMEDIATION) say(line);
   const unverified = unverifiedCodePaths(skipped);
   if (unverified.length > 0) announceUnverifiedCode(unverified, say, deps);
