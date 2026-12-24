@@ -107,12 +107,17 @@ under the project's former name) are documented in the
   Each one katana finds in the old file is recorded as removed and can raise the
   last-coverage alarm, as if the file had been deleted. If the old file cannot be
   read, katana says so and works from what the diff shows. With a critical-areas
-  map and no alarm, `--strict` then exits 3 instead of 0.
-- **`canary-katana` reads file names with non-ASCII letters (#2120).** Deleting
-  `test_ö.py` recorded nothing, and a test in `ö.test.ts` was recorded under a
-  garbled path that could not raise its alarm. A ledger row already saved that way
-  stays. Running katana again on the same change adds a row under the real path,
-  and you can delete the old one.
+  map and no alarm, `--strict` then exits 3 instead of 0. A test an older version
+  recorded under the new path gains one row under the old path on a rerun.
+- **`canary-katana --diff-file` reads a series of patches in order (#2120).** With
+  `git format-patch` or `git log -p` output, a test edited in one patch and
+  removed in a later one was missed. A test that is added back later is still not
+  reported.
+- **`canary-katana` reads file names with non-ASCII letters or a space at the end
+  (#2120).** Deleting `test_ö.py` recorded nothing, and a test in `ö.test.ts` was
+  recorded under a garbled path that could not raise its alarm. A ledger row
+  already saved that way stays. Running katana again on the same change adds a row
+  under the real path, and you can delete the old one.
 - **The PR guardian reads each language by its own comment rules (#2119).** A `/*`
   or `//` in a Python comment or string hid the changed lines below it. An
   untested first statement in a Python function no longer counts as covered
