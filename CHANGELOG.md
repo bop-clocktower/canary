@@ -102,6 +102,17 @@ under the project's former name) are documented in the
   renamed it. A line inside a hunk is no longer mistaken for a file header. When
   a test file's hunks do not match their line counts, `--strict` exits 3 and
   `--json` lists it in `malformed_files`.
+- **`canary-katana` notices a test file renamed to a name that is no longer a
+  test (#2120).** After `flow.test.ts` becomes `flow.ts`, its tests stop running.
+  Each one katana finds in the old file is recorded as removed and can raise the
+  last-coverage alarm, as if the file had been deleted. If the old file cannot be
+  read, katana says so and works from what the diff shows. With a critical-areas
+  map and no alarm, `--strict` then exits 3 instead of 0.
+- **`canary-katana` reads file names with non-ASCII letters (#2120).** Deleting
+  `test_ö.py` recorded nothing, and a test in `ö.test.ts` was recorded under a
+  garbled path that could not raise its alarm. A ledger row already saved that way
+  stays. Running katana again on the same change adds a row under the real path,
+  and you can delete the old one.
 - **The PR guardian reads each language by its own comment rules (#2119).** A `/*`
   or `//` in a Python comment or string hid the changed lines below it. An
   untested first statement in a Python function no longer counts as covered
