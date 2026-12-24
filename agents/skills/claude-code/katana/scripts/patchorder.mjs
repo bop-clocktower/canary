@@ -25,6 +25,29 @@ function fileVotes(sections) {
   return votes;
 }
 
+/** Is `s` an edit of the file that the rename `r` made, or was it before `r`? */
+const afterRename = (r, s) =>
+  s.was !== s.file || s.created || r.was === r.file
+    ? 0
+    : Number(r.file === s.file) - Number(r.was === s.file);
+
+/**
+ * The same from the paths, for a rename that has no blob ids: an edit of the
+ * new path comes after the rename, one of the old path before it.
+ */
+function pathVotes(sections) {
+  const byPath = new Map();
+  let votes = 0;
+  for (const s of sections) {
+    for (const prev of new Set([byPath.get(s.was), byPath.get(s.file)])) {
+      if (!prev || prev.patch === s.patch) continue;
+      votes += afterRename(prev, s) - afterRename(s, prev);
+    }
+    byPath.set(s.was, s).set(s.file, s);
+  }
+  return votes;
+}
+
 function dateVotes(sections) {
   let votes = 0;
   sections.forEach(({ date }, i) => {
@@ -36,37 +59,57 @@ function dateVotes(sections) {
 
 /**
  * 1 for oldest first, -1 for newest first, 0 when a `git log` does not show
- * which. A mail series, and diffs simply joined, are read in their order.
+ * which. A mail series is read in its order, and so are diffs simply joined
+ * when nothing in them shows another.
  */
 function directionOf(sections) {
   const files = Math.sign(fileVotes(sections));
   if (files) return files;
-  if (sections.some((s) => s.source !== 'commit')) return 1;
+  if (sections.some((s) => s.source === 'From')) return 1;
+  if (sections.some((s) => s.source !== 'commit')) {
+    return Math.sign(pathVotes(sections)) || 1;
+  }
   return Math.sign(dateVotes(sections));
 }
 
 /**
  * Does `s` start another diff than the one whose files are `seen`, by path?
- * One diff names a path once, or twice when a rename hands it on.
+ * One diff names a path once, or twice when a rename hands it on. `left` holds
+ * the renames by the path they emptied: a log that runs newest first shows the
+ * patch that made or edited that file after them, and no single diff does.
  */
-function startsOver(s, seen) {
+function startsOver(s, seen, left) {
   const prev = seen.get(s.was);
   const handedOn = prev?.oids && s.oids && !follows(prev, s);
-  return seen.has(s.file) || Boolean(prev && !handedOn);
+  return (
+    seen.has(s.file) ||
+    Boolean(prev && !handedOn) ||
+    madeFor(left.get(s.file), s)
+  );
+}
+
+/** Is `s` the change just before the rename `away`, by blob ids if it has them? */
+function madeFor(away, s) {
+  if (!away) return false;
+  return away.oids && s.oids
+    ? follows(s, away)
+    : s.was === s.file && !s.created;
 }
 
 /** Tell apart the diffs that were joined with no text between them. */
 function splitJoined(sections) {
   let seen = new Map();
+  let left = new Map();
   let joins = 0;
   let last;
   for (const s of sections) {
     const next = s.patch !== last;
-    const joined = !next && startsOver(s, seen);
-    if (next || joined) seen = new Map();
+    const joined = !next && startsOver(s, seen, left);
+    if (next || joined) [seen, left] = [new Map(), new Map()];
     if (joined) joins += 1;
     last = s.patch;
     seen.set(s.file, s);
+    if (s.was !== s.file) left.set(s.was, s);
     s.patch += joins;
   }
 }

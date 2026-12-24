@@ -75,6 +75,8 @@ function series(trees: Files[], sameTime = false) {
     mail: git('format-patch', '--stdout', range),
     oldFirst: git('log', '-p', '--reverse', range),
     newFirst: git('log', '-p', range),
+    // No text between the commits, so only the files tell them apart.
+    bare: git('log', '-p', '--format=', range),
     joined: trees
       .slice(1)
       .map((_, i) => {
@@ -85,7 +87,7 @@ function series(trees: Files[], sameTime = false) {
   };
 }
 type Series = ReturnType<typeof series>;
-const FORMS = ['mail', 'oldFirst', 'newFirst', 'joined'] as const;
+const FORMS = ['mail', 'oldFirst', 'newFirst', 'bare', 'joined'] as const;
 
 function strict(s: Series, diff: string) {
   const map = path.join(s.tmp, '.git', 'areas.json');
@@ -322,8 +324,13 @@ describe('not gone', () => {
         { [NEW]: file(OPENS, KEEP) },
         { [OLD]: file(...tests) },
       ]);
-    each(back(OPENS, KEEP), HERE);
-    each(back(EDITED, KEEP), HERE);
+    // Bare, nothing shows which rename came first: rows, but no alarm.
+    const told = ['mail', 'oldFirst', 'newFirst', 'joined'];
+    const both = { code: 0, names: ['keeps removed', 'opens removed'] };
+    for (const s of [back(OPENS, KEEP), back(EDITED, KEEP)]) {
+      each(s, HERE, told);
+      each(s, both, ['bare']);
+    }
     // One that did not come back with it is gone.
     const edited = { [NEW]: file(EDITED, KEEP) };
     const again = { [OLD]: file(EDITED, KEEP) };
@@ -331,14 +338,22 @@ describe('not gone', () => {
     const here = { [OLD]: file(OPENS, KEEP) };
     each(series([here, there, edited, again]), HERE);
     const without = { code: 0, names: ['opens removed'] };
-    each(back(KEEP), without);
+    // Bare, the order is unknown here too, and the wrong test gets the row.
+    each(back(KEEP), without, told);
+    // Bare, the other test may get a row as well.
+    const drops = (s: Series) => {
+      each(s, without, told);
+      const { code, names } = strict(s, s.bare);
+      expect(code).toBe(0);
+      expect(names).toContain('opens removed');
+    };
     // Nor one dropped as it left, while it was away, or before.
     const [all, kept] = [file(OPENS, KEEP), file(KEEP)];
     const start = { [OLD]: all };
     const end = { [OLD]: kept };
-    each(series([start, { [NEW]: kept }, end]), without);
-    each(series([start, { [NEW]: all }, { [NEW]: kept }, end]), without);
-    each(series([start, end, { [NEW]: kept }, end]), without);
+    drops(series([start, { [NEW]: kept }, end]));
+    drops(series([start, { [NEW]: all }, { [NEW]: kept }, end]));
+    drops(series([start, end, { [NEW]: kept }, end]));
   });
 });
 
