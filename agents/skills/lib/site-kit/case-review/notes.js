@@ -3,15 +3,18 @@
 
 import { reviewCases } from './review.js';
 
-/**
- * @typedef {import('./review.d.mts').Case} Case
- * @typedef {import('./review.d.mts').Advice} Advice
- */
+/** @import { Advice, Case } from './review.d.mts' */
+/** @typedef {{ at: number, name: string, notes: string[] }} Group */
 
 /** How many rules run; a test counts the `Rule` union in review.d.mts. */
 export const CHECKS = 6;
 const SETUP = new Set(['no-steps', 'blank-step', 'no-final-expected']);
-/** "1 case", "2 cases". */
+/**
+ * "1 case", "2 cases".
+ * @param {number} n
+ * @param {string} one
+ * @param {string} [many]
+ */
 export const plural = (n, one, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
 
@@ -26,7 +29,7 @@ export const plural = (n, one, many = `${one}s`) =>
 export function reviewAll(written, file) {
   const cases = [...written, ...(file?.cases ?? [])];
   const { reviewed, advice } = reviewCases(cases);
-  const fromFile = (a) => a.cases[0] >= written.length;
+  const fromFile = (/** @type {Advice} */ a) => a.cases[0] >= written.length;
   const kept = file?.withoutExpected
     ? advice.filter((a) => !(a.rule === 'no-final-expected' && fromFile(a)))
     : advice;
@@ -45,7 +48,11 @@ export const draftAdvice = (advice, draft) =>
     (a) => !(a.cases.length === 1 && a.cases[0] === draft && SETUP.has(a.rule)),
   );
 
-/** Counts before notes (C8): "42 cases reviewed, 3 rows couldn't be read." */
+/**
+ * Counts before notes (C8): "42 cases reviewed, 3 rows couldn't be read."
+ * @param {number} reviewed
+ * @param {number} [unread]
+ */
 export function countsLine(reviewed, unread = 0) {
   const counted = `${plural(reviewed, 'case')} reviewed`;
   if (unread === 0) return `${counted}.`;
@@ -55,6 +62,9 @@ export function countsLine(reviewed, unread = 0) {
 /**
  * The counts, and when there is nothing to list, why that is not a pass.
  * Zero cases is never "no problems".
+ * @param {number} reviewed
+ * @param {number} unread
+ * @param {number} notes
  */
 export function summaryLine(reviewed, unread, notes) {
   if (reviewed === 0)
@@ -87,16 +97,20 @@ export function caseName(c, i) {
  * @param {{ cases: number[], message: string }[]} advice
  */
 export function byCase(cases, advice) {
+  /** @type {Map<number, Group>} */
   const groups = new Map();
   for (const a of advice) {
     const at = a.cases[1] ?? a.cases[0];
     if (!groups.has(at))
       groups.set(at, { at, name: caseName(cases[at], at), notes: [] });
-    groups.get(at).notes.push(a.message);
+    /** @type {Group} */ (groups.get(at)).notes.push(a.message);
   }
   return [...groups.values()];
 }
 
-/** One line when the file has no expected-result column (C10). */
+/**
+ * One line when the file has no expected-result column (C10).
+ * @param {string} name
+ */
 export const withoutExpectedLine = (name) =>
   `${name} has no expected-result column, so missing results are not noted.`;

@@ -59,6 +59,52 @@ on the new title, or a changed fixture or mock, does not stop the hint. Two
 possible matches give no hint, and neither does a file on disk that does not
 match the diff.
 
+**A test file renamed out of the tests is a deletion (#2120).** When a diff
+renames a test file to a path that is not a test path (`flow.test.ts` to
+`flow.ts`), none of its tests run any more. An unedited rename has no `-` line,
+so katana reads the old file and records every test in it as `removed`, exactly
+as if the file had been deleted. The rows and the alarm carry the **old** path,
+and the provenance is the commit that renamed it. The text output says why:
+
+```text
+  src/flow.test.ts was renamed to src/flow.ts, which is not a test path, so the 12 test(s) katana found in it no longer run.
+```
+
+- **What a test path is** has one rule here: a file under a `test`, `tests`,
+  `__tests__`, `e2e` or `spec` directory, or named `*.test.*`, `*.spec.*`,
+  `test_*.py` or `*_test.py`. A rename between two such paths records nothing,
+  even when your runner would not collect the new one (`tests/flow.test.ts` to
+  `tests/flow.ts`, or a move into `dist/`). A copy records nothing either: the
+  original still runs.
+- **Edits in the same diff** change nothing: each test of the old file counts
+  once, and a test the diff adds to the new file is not counted.
+- **The old file is read from git** at the base. With `--diff-file`, the base
+  may not be the commit the diff was taken from, so the file on disk, with the
+  diff's edits undone, is read too. If both fit the diff and differ, the tests
+  of both are recorded. An unedited rename has nothing to check the disk
+  against, so without git the renamed file is taken as it is now. Unless the two
+  agree, a mock seen in the old file is reported as `may have mocked it`, and it
+  never cancels an alarm.
+- **A file over 50 MB**, or one that a partial clone lacks, is not read: katana
+  never makes git fetch. Only that file counts as unread.
+- **If neither can be read**, katana records the tests the diff shows, alarms on
+  them as it does for any deletion, and warns `Cannot read <old path> …`.
+  `--strict` then exits `1` on an alarm and `3` without one. A degraded run
+  warns and stays `0`.
+- **A submodule or a binary file** holds no test, so moving one is silent. A
+  text file in which katana finds no test is silent too, which is not proof that
+  it held none: see
+  [Fidelity limits](#fidelity-limits-regexdiff-lite-on-purpose).
+
+**A `--diff-file` can hold a series of patches** (`git format-patch`,
+`git log -p`), oldest or newest first. A test edited in one patch and removed in
+a later one is recorded; one removed and added back later is not, nor is one the
+series itself added. A second test of a title the file already had is not a new
+test: when both go, the title is recorded. If katana cannot read the file as it
+was before the series, it records the title as well. Katana tells the order from
+the blob ids and the dates. When a log shows neither, a test that is gone in
+either order is recorded.
+
 ## The one thing it alarms on
 
 Most test deletions are legitimate — dead feature removal, genuine dedup — so
@@ -136,12 +182,12 @@ and a mock of any other module.
 A **deleted** test that mocked the area was never its coverage either. It is
 judged by its file as it was before the diff, rebuilt by undoing the diff's
 hunks on the file on disk, so a mock the same diff adds does not excuse the
-deletion. A file the diff renamed is judged by its old path: that is where its
-imports resolved and what it sat near. The finding names the new path, the one
-you can open, and its evidence gives the old one. When the two do not match and
-a mock of the area is in sight, katana cannot tell, and the area is reported as
-`unlinked`, at stake. Remaining coverage is always read from the file as it is
-now.
+deletion. A file the diff renamed to another test path is judged by its old
+path: that is where its imports resolved and what it sat near. The finding names
+the new path, the one you can open, and its evidence gives the old one. When the
+two do not match and a mock of the area is in sight, katana cannot tell, and the
+area is reported as `unlinked`, at stake. Remaining coverage is always read from
+the file as it is now.
 
 With those terms:
 
@@ -325,6 +371,13 @@ written through.
 
 Re-running on the same change adds nothing (entries de-duplicate); a corrupt
 ledger is a hard error, never silently overwritten.
+
+Older versions wrote a path with a non-ASCII letter as git quotes it, for
+example `"a/src/\303\266.test.ts"`. Such a row is kept as it is. A re-run on the
+same change adds one row beside it under the real path; remove the old one by
+hand. The same goes for a test dropped by an edited rename out of the tests:
+older versions recorded it under the new path (`src/flow.ts`), and a re-run adds
+one row under the old path (`src/flow.test.ts`).
 
 ### `unit`: suites that are not test files (#1323)
 
@@ -760,10 +813,15 @@ A removal with a [likely new title](#what-it-captures) has that title in an
 optional `possible_rename` on its `captured` entry. It is absent when there is
 no hint, and it is never written to the ledger.
 
+A diff that renames a test file out of the tests adds a `renamed_out` list of
+`{from, to, read, tests}`: `tests` is how many entries of `captured` it accounts
+for, and `read` is `false` when the old file could not be read. A rename whose
+old file was read and in which katana found no test is not listed.
+
 A degraded run adds a top-level `"degraded_notice"` and an empty `findings`, and
 has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 `age_days` is `null` (and `generated` is `null` when the field is missing).
-`abstained` is `true` in five cases, and `--strict` exits `3` exactly then:
+`abstained` is `true` in six cases, and `--strict` exits `3` exactly then:
 
 - the diff was empty;
 - deletions were captured but the critical-areas file lists **0 areas** (a zero
@@ -773,7 +831,9 @@ has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 - `findings` is empty and `malformed_files` is present: the hunks of those test
   files do not match their own line counts (a diff cut off by a size limit, or
   edited by hand), so a deletion may be missing. A degraded run lists them but
-  stays `0`.
+  stays `0`;
+- `findings` is empty and a `renamed_out` entry has `read: false` (#2120). A
+  degraded run lists it but stays `0`.
 
 A critical-areas file with no `areas` list at all is degraded (recording only,
 exit 0), like a missing file.
@@ -804,7 +864,7 @@ don't let it read as green:
     case "$rc" in
       0) echo "katana: no critical area lost its last coverage." ;;
       1) echo "::error title=Last coverage removed::see the step log"; exit 1 ;;
-      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), or a stale or undated critical-areas map (see map)" ;;
+      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), a renamed test file it cannot read (see renamed_out), or a stale or undated critical-areas map (see map)" ;;
       *) echo "::error title=Katana failed::unexpected exit $rc"; exit "$rc" ;;
     esac
 ```
@@ -812,7 +872,15 @@ don't let it read as green:
 ## Fidelity limits (regex/diff-lite, on purpose)
 
 - **Line-scoped diff parsing.** A declaration split across lines can be missed;
-  katana errs toward recording the clear cases.
+  katana errs toward recording the clear cases. A title on the line after `it(`,
+  and a parametrized `it.each(…)('title', …)`, are not seen, so a file that
+  holds only such tests can be deleted, or renamed out of the tests, without a
+  row or an alarm.
+- **The order of a log can be told wrongly.** Where the blob ids of a `git log`
+  do not show which patch came first, katana goes by the dates. Commits whose
+  dates are out of order, after a rebase or with a wrong clock, can make it read
+  the log backwards, and a test that is gone then looks as if it came back. Use
+  `git format-patch --stdout`, or let katana read the diff from git itself.
 - **Name/dir coverage is heuristic.** "Last coverage" is inferred from test
   names, directory layout and imports, not a real coverage run. Treat
   `heuristic` findings as prompts to look, not verdicts.

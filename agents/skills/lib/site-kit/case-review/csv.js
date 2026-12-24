@@ -1,8 +1,17 @@
 // csv -- text to rows, and rows to text. Knows nothing about test cases.
 
+/**
+ * @typedef {{ rows?: string[][], openedOn?: number, brokenOn?: number }} Table
+ * @typedef {{ fault: 'openedOn' | 'brokenOn' } | { fault?: undefined, value: string, next: number, mark?: string }} ReadCell
+ */
+
 const SEPARATORS = [',', ';', '\t'];
 
-/** The quoted cell opening at `at`, or null when its quote never closes. */
+/**
+ * The quoted cell opening at `at`, or null when its quote never closes.
+ * @param {string} text
+ * @param {number} at
+ */
 function quoted(text, at) {
   let value = '';
   for (let from = at + 1; ;) {
@@ -15,7 +24,10 @@ function quoted(text, at) {
   }
 }
 
-/** The separator used most in the first row with text, outside quotes. */
+/**
+ * The separator used most in the first row with text, outside quotes.
+ * @param {string} text
+ */
 function separatorOf(text) {
   const uses = new Map(SEPARATORS.map((s) => [s, 0]));
   let quotes = false;
@@ -38,10 +50,19 @@ function separatorOf(text) {
 const GUARDED = /^'(?='*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20])/;
 const RISKY = /^'*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/;
 
-/** A cell as it was before `toCsv` guarded it. */
+/**
+ * A cell as it was before `toCsv` guarded it.
+ * @param {string} cell
+ */
 export const unguard = (cell) => cell.replace(GUARDED, '');
 
-/** One cell from `at`: its text, where the next starts, what ended it. */
+/**
+ * One cell from `at`: its text, where the next starts, what ended it.
+ * @param {string} text
+ * @param {number} at
+ * @param {RegExp} stop
+ * @returns {ReadCell}
+ */
 function readCell(text, at, stop) {
   const open = text[at] === '"';
   const cell = open ? quoted(text, at) : { value: '', next: at };
@@ -55,7 +76,10 @@ function readCell(text, at, stop) {
   return { value, next: end + (hit ? hit[0].length : 1), mark: hit?.[0] };
 }
 
-/** The text after any "sep=" line, and the separator. */
+/**
+ * The text after any "sep=" line, and the separator.
+ * @param {string} source
+ */
 function opening(source) {
   const [line, declared] = source.match(/^\uFEFF?sep=([,;\t])\r?\n/i) ?? [''];
   const text = source.slice(line.length).replace(/^\uFEFF/, '');
@@ -67,11 +91,15 @@ function opening(source) {
  * would silently join cells: {openedOn} when one never closes, {brokenOn} when
  * text follows a closing one. A cell with line breaks is still one row, as in a
  * spreadsheet. A first line such as "sep=;" names the separator.
+ * @param {string} source
+ * @returns {Table}
  */
 export function parseCsv(source) {
   const { text, separator } = opening(source);
   const stop = new RegExp(`${separator}|\\r\\n|\\n|\\r`, 'g');
+  /** @type {string[][]} */
   const rows = [];
+  /** @type {string[]} */
   let cells = [];
   for (let at = 0; at <= text.length;) {
     const cell = readCell(text, at, stop);
@@ -86,6 +114,7 @@ export function parseCsv(source) {
   return { rows };
 }
 
+/** @param {string} value */
 function cellText(value) {
   const safe = RISKY.test(value) ? `'${value}` : value;
   return /[",;\t\r\n]|^\s|\s$/.test(safe)
@@ -93,6 +122,9 @@ function cellText(value) {
     : safe;
 }
 
-/** Starts with a byte order mark, without which Excel misreads accents. */
+/**
+ * Starts with a byte order mark, without which Excel misreads accents.
+ * @param {string[][]} rows
+ */
 export const toCsv = (rows) =>
   `\uFEFF${rows.map((r) => `${r.map(cellText).join(',')}\r\n`).join('')}`;

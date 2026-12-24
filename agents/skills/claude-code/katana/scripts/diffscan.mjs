@@ -17,6 +17,7 @@ import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 
 import { parseDiff } from './diffparse.mjs';
+import { testLog } from './patchorder.mjs';
 
 export const Kind = { REMOVED: 'removed', SKIPPED: 'skipped' };
 
@@ -81,11 +82,12 @@ const deletionIn = ({ file, was }, fields) =>
 function scanAdded(content, line, section, out) {
   const { file } = section;
   const py = PY_DEF_TEST.exec(content);
-  if (py) out.redeclared.add(mapKey(file, py[1]));
+  if (py) out.log.note(mapKey(file, py[1]), section, true, 1);
   const js = JS_DECL.exec(content);
-  if (js) out.redeclared.add(mapKey(file, js[2]));
+  if (js) out.log.note(mapKey(file, js[2]), section, true, 1);
   for (const [, marker, , name] of content.matchAll(JS_SKIP)) {
     const d = deletionIn(section, { name, kind: Kind.SKIPPED, line, marker });
+    out.log.note(mapKey(file, name), section, true);
     out.skipped.set(mapKey(file, name), d);
   }
 }
@@ -95,6 +97,7 @@ function scanRemoved(content, line, section, out) {
   const name = PY_DEF_TEST.exec(content)?.[1] ?? JS_DECL.exec(content)?.[2];
   if (name === undefined) return;
   const d = deletionIn(section, { name, kind: Kind.REMOVED, line });
+  out.log.note(mapKey(section.file, name), section, false, -1);
   out.removed.set(mapKey(section.file, name), d);
 }
 
@@ -108,6 +111,7 @@ function scanPresent({ content, added, line, marker }, section, out) {
   const def = marker === null ? null : PY_DEF_ANY.exec(content);
   if (def) {
     const fields = { name: def[1], kind: Kind.SKIPPED, marker };
+    out.log.note(mapKey(section.file, def[1]), section, true);
     out.skipped.set(mapKey(section.file, def[1]), deletionIn(section, fields));
   }
   if (added) scanAdded(content, line, section, out);
@@ -148,33 +152,22 @@ export const malformedFiles = (diff) => [
 
 /** Parse a unified diff and return the deletions/skips it introduces. */
 export function findDeletions(diff) {
-  // `redeclared` is every (file, title) that a `+` line DECLARES. A test whose
-  // declaration line merely changed leaves on the `-` side and arrives on the
-  // `+` side, so without this the ledger records a deletion for a test that is
-  // still there (#783): a prettier reflow of a long signature is enough, and so
-  // is lifting a `.skip` in place. The ledger is append-only, so such a row
-  // cannot be corrected without the hand-edit the ledger exists to prevent.
-  const out = {
-    removed: new Map(),
-    skipped: new Map(),
-    redeclared: new Set(),
-  };
-  for (const section of parseDiff(diff)) {
+  // A test whose declaration line merely changed leaves on the `-` side and
+  // arrives on the `+` side, so a `-` line alone is not a deletion (#783): a
+  // prettier reflow of a long signature is enough, and so is lifting a `.skip`
+  // in place. The ledger is append-only, so such a row cannot be corrected
+  // without the hand-edit the ledger exists to prevent.
+  const sections = parseDiff(diff);
+  const log = testLog(sections);
+  const out = { removed: new Map(), skipped: new Map(), log };
+  for (const section of sections) {
     for (const hunk of section.hunks) scanHunk(hunk, section, out);
   }
-  const { removed, skipped, redeclared } = out;
 
-  // A re-declared test was MODIFIED, not removed -- drop the phantom deletion.
-  // This subsumes the skip-lifted-in-place case as well as the pure reformat,
-  // and it is deliberately applied before the supersede step below so that a
-  // skip ADDED in place (whose `+` line is both a declaration and a marker) is
-  // still reported, as a skip.
-  for (const k of redeclared) removed.delete(k);
-
-  // A skip supersedes a removal of the same test: report it once, as a skip.
-  const result = new Map();
-  for (const [k, d] of removed) result.set(k, d);
-  for (const [k, d] of skipped) result.set(k, d);
+  // A skip supersedes a removal of the same test: report it once, as a skip,
+  // unless a later patch of the diff removed the skipped test.
+  const result = new Map(out.skipped);
+  for (const [k, d] of out.removed) if (log.gone(k, d.name)) result.set(k, d);
 
   return [...result.values()].sort(
     (a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name),

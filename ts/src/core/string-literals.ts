@@ -78,6 +78,16 @@ export function blankStringContent(
 }
 
 /**
+ * As `blankStringContent`, with every comment and the inside of every regex
+ * literal blanked too, so any bracket or name left is code (#2121).
+ */
+export function blankNonCode(code: string, options: BlankOptions = {}): string {
+  const read = readable(code, options);
+  const found = scanLiterals(read, options.python === true);
+  return blankSpans(read, [...found.content, ...found.skipped]);
+}
+
+/**
  * Blank the lines strictly inside each multi-line literal. Its opening and
  * closing lines stay as written, because they carry code too. For the rules
  * that read one line at a time and match on quoted text.

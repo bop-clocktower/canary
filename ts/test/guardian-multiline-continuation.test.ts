@@ -130,7 +130,7 @@ describe('#1314: continuation lines of a multi-line statement are coverable', ()
 describe('attributeLines: the lexical continuation judgement', () => {
   const at = (src: string[], measured: number[], added: number[]) =>
     Object.fromEntries(
-      attributeLines(added, new Set(measured), src.join('\n')) ?? [],
+      attributeLines(added, new Set(measured), src.join('\n'), 'a.ts') ?? [],
     );
 
   it('a type alias inside a block is not a continuation of the block opener', () => {
@@ -197,16 +197,18 @@ describe('attributeLines: the lexical continuation judgement', () => {
   });
 
   it('cannot judge (null) with no source, so the caller fails closed', () => {
-    expect(attributeLines([1, 2], new Set([1]), null)).toBeNull();
+    expect(attributeLines([1, 2], new Set([1]), null, 'a.ts')).toBeNull();
   });
 
   it('cannot judge a source shorter than the diff (source/diff mismatch)', () => {
-    expect(attributeLines([1, 9], new Set([1]), 'a();\nb();')).toBeNull();
+    expect(
+      attributeLines([1, 9], new Set([1]), 'a();\nb();', 'a.ts'),
+    ).toBeNull();
   });
 
   it('cannot judge a source over the scan cap', () => {
     const huge = 'x();\n'.repeat(600_000);
-    expect(attributeLines([2], new Set([1]), huge)).toBeNull();
+    expect(attributeLines([2], new Set([1]), huge, 'a.ts')).toBeNull();
   });
 
   it('a statement longer than any fixed look-back window is still attributed', () => {
@@ -233,8 +235,8 @@ describe('attributeLines: the lexical continuation judgement', () => {
         const measured = new Set(src.map((_, i) => i + 1).filter((k) => k % 2));
         const added = src.map((_, i) => i + 1);
         const text = src.join('\n');
-        expect(attributeLines(added, measured, text)).not.toBeNull();
-        return () => attributeLines(added, measured, text);
+        expect(attributeLines(added, measured, text, 'a.ts')).not.toBeNull();
+        return () => attributeLines(added, measured, text, 'a.ts');
       });
     },
     SCALING_TIMEOUT_MS,
@@ -274,7 +276,12 @@ describe('#1408: no recorded line above means no attribution, not line 0', () =>
   const MEASURED_FROM_26 = [26, 27, 28, 31];
   const ALL = ORPHAN_SRC.map((_, i) => i + 1);
   const attribute = () =>
-    attributeLines(ALL, new Set(MEASURED_FROM_26), ORPHAN_SRC.join('\n'))!;
+    attributeLines(
+      ALL,
+      new Set(MEASURED_FROM_26),
+      ORPHAN_SRC.join('\n'),
+      'a.ts',
+    )!;
 
   it('lines above the first record are left unattributed (not coverable)', () => {
     const out = attribute();

@@ -131,3 +131,13 @@ and the `coverageExempt` key are follow-up implementation work.
   reads as a coverage pass.
 - PR #917 lands first. Its eligible-count anchoring is reused for multi-report
   matching.
+
+## Implementation note (2026-12-23, #1444)
+
+- Decision 1 uses the `c8` fallback. Through a source map, node 22's built-in
+  reporter gives module-level code that ran a hit count of 0, and it leaves out
+  files no test loads.
+- Decision 2 needed no second `--coverage`. The npm report is written with
+  repo-relative paths (`npm/src/...`) and appended to `ts/coverage/lcov.info`;
+  the reader already takes the highest hit count when a line appears twice. The
+  base report is joined the same way from two artifacts of the same commit.

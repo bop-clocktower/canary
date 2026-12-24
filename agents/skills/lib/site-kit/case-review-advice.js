@@ -14,13 +14,16 @@ import {
 import { limited } from './lists.js';
 import { el } from './panel.js';
 
+/** @import { Case } from './case-review/review.d.mts' */
+/** @import { Read, Unread } from '../case-review.types.d.mts' */
+
 /**
  * @typedef {{ at: number, name: string, notes: string[] }} Group
  * @typedef {{
  *   summary: string,
  *   extra: string[],
  *   groups: Group[],
- *   unread?: { row: number, reason: string }[],
+ *   unread?: Unread[],
  * }} View
  */
 
@@ -29,9 +32,9 @@ import { el } from './panel.js';
  * file's cases: the counts, the file's own `lines`, and the notes by case.
  * The draft's notes about what it lacks wait for "Add case" (C12).
  *
- * @param {import('./case-review/review.d.mts').Case[]} cases
+ * @param {Case[]} cases
  * @param {number | undefined} at
- * @param {import('./case-review/cases.js').Read | null} file
+ * @param {Read | null} file
  * @param {string[]} lines
  * @returns {View}
  */
@@ -47,7 +50,10 @@ export function viewOf(cases, at, file, lines) {
   };
 }
 
-/** One case's notes under its name. */
+/**
+ * One case's notes under its name.
+ * @param {Group} group
+ */
 const group = ({ name, notes }) =>
   el(
     'section',
@@ -56,8 +62,10 @@ const group = ({ name, notes }) =>
     el('ul', {}, ...notes.map((n) => el('li', {}, n))),
   );
 
+/** @param {Group[]} groups */
 const groupList = (groups) => el('div', {}, ...groups.map(group));
 
+/** @param {Unread[]} rows */
 const unreadList = (rows) =>
   el(
     'ul',
@@ -65,7 +73,14 @@ const unreadList = (rows) =>
     ...rows.map(({ row, reason }) => el('li', {}, `Row ${row}: ${reason}`)),
   );
 
-/** A long list, ten at a time, marked so its "Show more" can be found again. */
+/**
+ * A long list, ten at a time, marked so its "Show more" can be found again.
+ * @template T
+ * @param {string} name
+ * @param {T[]} items
+ * @param {string} noun
+ * @param {(some: T[]) => Node} render
+ */
 const part = (name, items, noun, render) =>
   el('div', { 'data-list': name }, ...limited(items, noun, render));
 
@@ -82,7 +97,10 @@ function details({ extra, groups, unread = [] }) {
   ].filter((n) => n !== null);
 }
 
-/** The lists whose "Show more" is open, by name. */
+/**
+ * The lists whose "Show more" is open, by name.
+ * @param {Element} root
+ */
 const openLists = (root) =>
   new Set(
     [...root.querySelectorAll('[data-list] > details[open]')].map((d) =>
@@ -90,7 +108,11 @@ const openLists = (root) =>
     ),
   );
 
-/** Opens again each "Show more" that was open before the lists were replaced. */
+/**
+ * Opens again each "Show more" that was open before the lists were replaced.
+ * @param {Element} root
+ * @param {Set<string | null | undefined>} open
+ */
 function keepOpen(root, open) {
   for (const name of open)
     root

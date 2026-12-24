@@ -164,7 +164,7 @@ describe('stripComments: a `/*` where a regex may be is not a comment (#1553)', 
 
   it('the changed line after one is attributed, not hidden', () => {
     const source = 'if (x) /a\\/*b/.test(y);\nrun(\n  a);\n// */\nz();';
-    const at = attributeLines([3], new Set([1, 2, 5]), source);
+    const at = attributeLines([3], new Set([1, 2, 5]), source, 'a.ts');
     expect(at?.get(3)).toBe(2);
   });
 
@@ -206,7 +206,7 @@ describe('a guessed regex may not cross a quote (PR #1548 review)', () => {
 
   /** What the changed, unrecorded line 4 maps to: its statement, or nothing. */
   const line4Owner = (head: string): number | undefined =>
-    attributeLines([4], MEASURED, followedByStatement(head))?.get(4);
+    attributeLines([4], MEASURED, followedByStatement(head), 'a.ts')?.get(4);
 
   it.each([
     ['a division after a string', "  const a = 'x' / b; const u = '/' + '/*';"],
@@ -285,7 +285,7 @@ describe('after a guessed regex, a `/*` must close on its line (#1583)', () => {
     ],
   ])('%s: no block opens, nothing is hidden', (_name, head) => {
     const source = followedByStatement(head);
-    expect(attributeLines([4], MEASURED, source)?.get(4)).toBe(3);
+    expect(attributeLines([4], MEASURED, source, 'a.ts')?.get(4)).toBe(3);
     const blanked = stripComments(source)
       .split('\n')
       .filter((line) => line.trim() === '');
@@ -333,19 +333,24 @@ describe('continuation lexer: a regex no longer costs the whole file', () => {
     ['slashes in a string', "  const c = 'http://('; // note ("],
     ['slashes in a template', '  const c = `http://(`; // note ('],
   ])('groups statements after %s', (_name, line2) => {
-    const at = attributeLines([3], MEASURED, withLine2(line2));
+    const at = attributeLines([3], MEASURED, withLine2(line2), 'a.ts');
     expect(at?.get(3)).toBe(4);
   });
 
   it('a regex misread as division still falls back, to the noisy answer', () => {
     // After `)` the rule says division, so the regex's own `(` stays open.
     const source = withLine2('  if (p) /\\(\\//.test(p);');
-    expect(attributeLines([3], MEASURED, source)?.get(3)).toBe(2);
+    expect(attributeLines([3], MEASURED, source, 'a.ts')?.get(3)).toBe(2);
   });
 
   it('a wrong guess that keeps comment text does not lose the file', () => {
     // Both passes read this line the same way, so the kept `(` stays skipped.
-    const at = attributeLines([3], MEASURED, withLine2('  i++ / 2 // note ('));
+    const at = attributeLines(
+      [3],
+      MEASURED,
+      withLine2('  i++ / 2 // note ('),
+      'a.ts',
+    );
     expect(at?.get(3)).toBe(4);
   });
 });

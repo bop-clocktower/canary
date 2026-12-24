@@ -52,15 +52,26 @@ jobs:
       # complete is not a verdict.
       - name: Produce a coverage report for the guardian
         run: npm --prefix ts test
+      - name: Produce the npm/ coverage report
+        run: |
+          npm --prefix npm ci
+          npm --prefix npm run test:coverage
       # An absent or empty lcov makes pr-check degrade to the heuristic tier and
       # still exit 0 — indistinguishable from the wiring above having worked.
       # Say so instead of inheriting a green (#508).
       - name: Verify the coverage report exists
         run: |
-          if [ ! -s ts/coverage/lcov.info ]; then
-            echo "::error title=Coverage report missing::ts/coverage/lcov.info is absent or empty. The guardian would silently fall back to the heuristic tier and still report success."
-            exit 1
-          fi
+          for report in ts/coverage/lcov.info npm/coverage/lcov.info; do
+            if [ ! -s "$report" ]; then
+              echo "::error title=Coverage report missing::$report is absent or empty. The guardian would silently fall back to the heuristic tier and still report success."
+              exit 1
+            fi
+          done
+      # pr-check takes one report (#1444, ADR 0024). lcov records concatenate:
+      # npm's paths are repo-relative (`npm/src/...`), and the `src/...` ones
+      # keep resolving to ts/, the directory the file is in.
+      - name: Add the npm report to the one pr-check reads
+        run: cat npm/coverage/lcov.info >> ts/coverage/lcov.info
       # Fetch the base branch so pr-check's own base-ref resolution can find it.
       # `fetch-depth: 0` above already gives full history; this makes sure the
       # `origin/<base>` ref exists, which is the first candidate pr-check tries.
@@ -94,23 +105,45 @@ jobs:
             echo "::notice title=Coverage delta head-only::no base lcov for merge base ${BASE_SHA}: $1"
             exit 0
           }
-          if ! listing=$(gh api "repos/$REPO/actions/artifacts?name=ts-coverage-lcov-${BASE_SHA}&per_page=100"); then
-            head_only "artifact lookup failed"
+          base="$RUNNER_TEMP/base-lcov.info"
+          : > "$base"
+          # Appends the lcov of main's artifact `$1` to the base report, or says
+          # `why` it could not.
+          fetch_base() {
+            local listing id dir="$RUNNER_TEMP/$1"
+            if ! listing=$(gh api "repos/$REPO/actions/artifacts?name=$1&per_page=100"); then
+              why="artifact lookup failed"
+              return 1
+            fi
+            id=$(printf '%s' "$listing" | jq -r --arg sha "$BASE_SHA" --arg br "$BASE" \
+              '[.artifacts[] | select(.expired == false and .workflow_run.head_sha == $sha and .workflow_run.head_branch == $br)][0].id // empty')
+            if [ -z "$id" ]; then
+              why="no unexpired artifact from a $BASE run at that SHA"
+              return 1
+            fi
+            if ! gh api "repos/$REPO/actions/artifacts/$id/zip" > "$dir.zip"; then
+              why="artifact $id download failed"
+              return 1
+            fi
+            if ! unzip -o -q "$dir.zip" -d "$dir" || [ ! -s "$dir/lcov.info" ]; then
+              why="artifact $id holds no lcov.info"
+              return 1
+            fi
+            # `set -e` is off in here (the calls below are conditions), and half
+            # a report would pass for a whole one: join in a new file, then move.
+            if ! cat "$base" "$dir/lcov.info" > "$base.new" || ! mv "$base.new" "$base"; then
+              why="artifact $id could not be copied"
+              return 1
+            fi
+            echo "Base coverage: $1, artifact $id"
+          }
+          fetch_base "ts-coverage-lcov-${BASE_SHA}" || head_only "$why"
+          # Without npm's half the delta still runs for ts/, and pr-check names
+          # the files it could not compare.
+          if ! fetch_base "npm-coverage-lcov-${BASE_SHA}"; then
+            echo "::notice title=Coverage delta head-only for npm::no npm base lcov for merge base ${BASE_SHA}: $why"
           fi
-          id=$(printf '%s' "$listing" | jq -r --arg sha "$BASE_SHA" --arg br "$BASE" \
-            '[.artifacts[] | select(.expired == false and .workflow_run.head_sha == $sha and .workflow_run.head_branch == $br)][0].id // empty')
-          if [ -z "$id" ]; then
-            head_only "no unexpired artifact from a $BASE run at that SHA"
-          fi
-          if ! gh api "repos/$REPO/actions/artifacts/$id/zip" > "$RUNNER_TEMP/base-lcov.zip"; then
-            head_only "artifact $id download failed"
-          fi
-          unzip -o -q "$RUNNER_TEMP/base-lcov.zip" -d "$RUNNER_TEMP/base-lcov"
-          if [ ! -s "$RUNNER_TEMP/base-lcov/lcov.info" ]; then
-            head_only "artifact $id holds no lcov.info"
-          fi
-          echo "Base coverage: artifact $id at ${BASE_SHA}"
-          echo "path=$RUNNER_TEMP/base-lcov/lcov.info" >> "$GITHUB_OUTPUT"
+          echo "path=$base" >> "$GITHUB_OUTPUT"
       - name: Guardian pr-check
         env:
           GITHUB_TOKEN: ${{ github.token }}

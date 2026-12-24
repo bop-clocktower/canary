@@ -17,18 +17,28 @@ import {
   timeProblem,
 } from './model.js';
 
+/** @import { DeclaredSuite, RunStatus, Scope, SiteFeed, TestRef } from '../contracts/records.d.mts' */
+/** @import { CountableSuite, LogicalRun, ReportedSuite, StateText, SuiteRow, SuiteState, Tile, TimeProblem } from '../site-kit.types.d.mts' */
+
+/** @type {Record<RunStatus, SuiteState>} */
 const BY_STATUS = {
   passed: 'passing',
   failed: 'failing',
   cancelled: 'cancelled',
 };
 
+/** @type {Record<TimeProblem, string>} */
 const TIME_STATES = {
   undated: 'no real finish time on its latest run',
   future: 'latest run is dated in the future (clock skew)',
 };
 
-/** {state, text} of a suite from its latest run; dark wins over any status. */
+/**
+ * {state, text} of a suite from its latest run; dark wins over any status.
+ * @param {LogicalRun | undefined} latest
+ * @param {number} now
+ * @returns {StateText}
+ */
 export function stateOf(latest, now) {
   if (!latest) return { state: 'never-reported', text: 'never reported' };
   const problem = timeProblem(latest.finished, now);
@@ -51,20 +61,39 @@ export function stateOf(latest, now) {
 /**
  * stateOf, except that a run which counted no tests (all skipped, or none) is
  * grey and says so: its `passed` status proves nothing (#2084).
+ * @param {LogicalRun | undefined} latest
+ * @param {number} now
+ * @returns {StateText}
  */
 export function provenState(latest, now) {
   const found = stateOf(latest, now);
-  const why = found.state === 'passing' ? rateProblem(latest) : null;
+  const why =
+    found.state === 'passing'
+      ? rateProblem(/** @type {LogicalRun} */ (latest))
+      : null;
   return why ? { state: 'dark', text: why } : found;
 }
 
+/** @param {LogicalRun} run */
 export const failedOf = (run) => run.totals.failed + run.totals.timed_out;
 
-/** The contract lets a run say `passed` over failed tests; that still counts. */
+/**
+ * The contract lets a run say `passed` over failed tests; that still counts.
+ * @param {Pick<SuiteRow, 'latest'>} suite
+ * @param {SuiteState} state
+ */
 export const hasFailed = ({ latest }, state) =>
-  state === 'failing' || (state === 'passing' && failedOf(latest) > 0);
+  state === 'failing' ||
+  (state === 'passing' && failedOf(/** @type {LogicalRun} */ (latest)) > 0);
 
-/** One suite's row: its name, level, and runs newest first. */
+/**
+ * One suite's row: its name, level, and runs newest first.
+ * @param {Scope} scope
+ * @param {string} suite
+ * @param {DeclaredSuite | null} declared
+ * @param {LogicalRun[]} [runs]
+ * @returns {SuiteRow}
+ */
 function rowOf(scope, suite, declared, runs = []) {
   const [latest] = runs;
   return {
@@ -81,9 +110,11 @@ function rowOf(scope, suite, declared, runs = []) {
  * Every suite: declared ones first, then any that reported undeclared, as
  * `{scope, suite, name, level, runs, latest}`. `level` is the run's, else the
  * declared one, else null (S2).
+ * @param {SiteFeed} doc
  */
 export function suitesOf(doc) {
   const bySuite = logicalRuns(doc.runs);
+  /** @type {Map<string, SuiteRow>} */
   const rows = new Map();
   for (const s of doc.suites ?? []) {
     const key = suiteKey(s.scope, s.suite);
@@ -95,10 +126,18 @@ export function suitesOf(doc) {
   return [...rows.values()];
 }
 
+/**
+ * @param {Scope} scope
+ * @param {string} suite
+ * @param {TestRef} test
+ */
 export const testKey = (scope, suite, { file, title }) =>
   [scope.id, scope.env, suite, file, title].join('\u0000');
 
-/** What each test checks, in plain words, from each suite's latest run. */
+/**
+ * What each test checks, in plain words, from each suite's latest run.
+ * @param {SiteFeed} doc
+ */
 export const descriptionsOf = (doc) =>
   new Map(
     suitesOf(doc).flatMap((s) =>
@@ -108,20 +147,31 @@ export const descriptionsOf = (doc) =>
     ),
   );
 
-/** Why a suite's latest run says nothing about the suite today, or null. */
+/**
+ * Why a suite's latest run says nothing about the suite today, or null. Null
+ * means it has a latest run.
+ * @param {SuiteRow} s
+ * @param {number} now
+ */
 export function notCounted(s, now) {
   const { state, text } = stateOf(s.latest, now);
-  if (state === 'dark') return `dark, last run ${ago(s.latest.finished, now)}`;
+  if (state === 'dark')
+    return `dark, last run ${ago(/** @type {LogicalRun} */ (s.latest).finished, now)}`;
   if (state !== 'passing' && state !== 'failing') return text;
-  return rateProblem(s.latest);
+  return rateProblem(/** @type {LogicalRun} */ (s.latest));
 }
 
 /**
  * The suites whose latest run can be counted test by test, and a sentence
  * naming every other one, or null.
+ * @param {SiteFeed} doc
+ * @param {number} now
+ * @returns {{ suites: CountableSuite[], left: string | null }}
  */
 export function countable(doc, now) {
-  const judged = suitesOf(doc).map((s) => ({
+  // A suite that never reported stops at notCounted, so past `??` there is a
+  // latest run.
+  const judged = /** @type {ReportedSuite[]} */ (suitesOf(doc)).map((s) => ({
     s,
     why:
       notCounted(s, now) ??
@@ -129,7 +179,9 @@ export function countable(doc, now) {
   }));
   const left = judged.filter((j) => j.why);
   return {
-    suites: judged.filter((j) => !j.why).map((j) => j.s),
+    suites: /** @type {CountableSuite[]} */ (
+      judged.filter((j) => !j.why).map((j) => j.s)
+    ),
     left: left.length
       ? `Not counted: ${left.map((j) => `${j.s.name} (${j.why})`).join(', ')}.`
       : null,
@@ -143,6 +195,9 @@ export function countable(doc, now) {
  * denominator to count against (D12). Red only when a suite is failing: a
  * dark or never-reported suite, or one whose run counted no tests, is unproven,
  * not failed, so it reads grey.
+ * @param {SiteFeed} doc
+ * @param {number} now
+ * @returns {Tile}
  */
 export function suitesPassing(doc, now) {
   if (!doc.suites?.length)

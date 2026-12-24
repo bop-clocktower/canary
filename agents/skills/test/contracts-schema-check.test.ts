@@ -12,7 +12,7 @@ import { schemaProblems } from '../lib/contracts/schema-problems.mjs';
 type Err = { path: string; message: string };
 
 function check(
-  schema: object,
+  schema: Record<string, unknown>,
   value: unknown,
   others: Record<string, object> = {},
 ): Err[] {

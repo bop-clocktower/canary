@@ -6,7 +6,14 @@ import { CanaryPanel, el } from '../panel.js';
 import { attentionOf } from '../attention.js';
 import { limited, rowsList } from '../lists.js';
 
-/** Where an item leads: its CI run, else its panel when that is on the page. */
+/** @import { SiteFeed } from '../../contracts/records.d.mts' */
+/** @import { AttentionItem } from '../../site-kit.types.d.mts' */
+
+/**
+ * Where an item leads: its CI run, else its panel when that is on the page.
+ * @param {AttentionItem} item
+ * @param {Document} page
+ */
 function href({ url, panel }, page) {
   // The feed is data from elsewhere: only a web address becomes a link.
   if (url && /^https?:\/\//i.test(url)) return url;
@@ -14,6 +21,10 @@ function href({ url, panel }, page) {
   return id ? `#${id}` : null;
 }
 
+/**
+ * @param {AttentionItem} item
+ * @param {Document} page
+ */
 function itemNode(item, page) {
   const to = href(item, page);
   return el(
@@ -28,6 +39,7 @@ export class Attention extends CanaryPanel {
     return 'Needs attention';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     const { items, measured, notes } = attentionOf(doc, this.now());
     const page = this.ownerDocument;

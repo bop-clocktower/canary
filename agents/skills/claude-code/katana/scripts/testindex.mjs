@@ -113,7 +113,7 @@ function testIndex(repo) {
  * A file as it was before the diff: the text on disk with every hunk undone,
  * or null when the two do not match (a tree the diff was not taken from).
  */
-function undo(text, hunks) {
+export function undo(text, hunks) {
   const lines = text.split('\n');
   for (const { newStart, lines: body } of [...hunks].reverse()) {
     const side = (skip) =>
@@ -140,11 +140,37 @@ export const oldPath = (deletion) => deletion.was ?? deletion.file;
  * The text of a file the diff names, or null. Not looked up in the index: the
  * diff may have renamed a test to a name that is no longer a test's.
  */
-function touchedText(repo, file) {
+export function touchedText(repo, file, maxBytes = Infinity) {
   if (file.split('/').includes('..')) return null;
   const abs = `${repo}/${file}`;
-  const isFile = fs.lstatSync(abs, { throwIfNoEntry: false })?.isFile();
-  return isFile ? readTextSafe(abs) : null;
+  const stat = fs.lstatSync(abs, { throwIfNoEntry: false });
+  return stat?.isFile() && stat.size <= maxBytes ? readTextSafe(abs) : null;
+}
+
+/** git's own rule for a binary file, of which a diff shows no line. */
+export const isBinary = (text) => text.slice(0, 8000).includes('\0');
+
+/** A file on disk that starts as a binary one does, however big it is. */
+function startsBinary(abs) {
+  const head = Buffer.alloc(8000);
+  const fd = fs.openSync(abs, 'r');
+  try {
+    return head.subarray(0, fs.readSync(fd, head)).includes(0);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** A submodule, a symlink or a binary file: nothing that holds a test. */
+export function holdsNoTest(repo, file) {
+  const abs = `${repo}/${file}`;
+  const stat = fs.lstatSync(abs, { throwIfNoEntry: false });
+  if (!stat?.isFile()) return stat !== undefined;
+  try {
+    return startsBinary(abs);
+  } catch {
+    return false; // unreadable: it may
+  }
 }
 
 /** The old text of a file, or null when the diff and the disk cannot give it. */
@@ -164,6 +190,22 @@ export function bothTexts(repo, diff, file) {
   return was === null ? null : [was, now];
 }
 
+/** The lines a section shows, old and new. */
+const shownText = (sections) =>
+  sections
+    .flatMap((s) => s.hunks.flatMap((h) => h.lines))
+    .map((l) => l.slice(1))
+    .join('\n');
+
+/** The old file at `rel` as the sections that touch it, and the disk, show it. */
+function viewOf(touched, disk, rel) {
+  const text = touched.length ? oldText(touched, disk) : disk;
+  if (text !== null) return { sure: true, entries: [entryFor(rel, text)] };
+  const shown = shownText(touched);
+  const views = disk === null ? [shown] : [shown, disk];
+  return { sure: false, entries: views.map((v) => entryFor(rel, v)) };
+}
+
 /**
  * What the run can see: the repo's test files as they are now (lazily), and
  * each deleted test's file `before` the diff, read at its old path: the diff
@@ -178,14 +220,24 @@ export function scopeOf(repo, diff) {
   const rebuild = (deletion) => {
     const { file } = deletion;
     const rel = oldPath(deletion);
-    const touched = sections.filter((s) => s.file === file);
-    const disk = touchedText(repo, file);
-    const text = touched.length ? oldText(touched, disk) : disk;
-    if (text !== null) return { sure: true, entries: [entryFor(rel, text)] };
-    const lines = touched.flatMap((s) => s.hunks.flatMap((h) => h.lines));
-    const shown = lines.map((l) => l.slice(1)).join('\n');
-    const views = disk === null ? [shown] : [shown, disk];
-    return { sure: false, entries: views.map((v) => entryFor(rel, v)) };
+    const named = sections.filter((s) => s.file === file);
+    // A rename out of the tests (movedout.mjs) is judged as the edit it was.
+    // Its old text may not be the diff's when it is `unsure`: then it can tie
+    // the test to the area, but a mock in it excuses nothing.
+    const guesses = named.filter((s) => s.unsure);
+    // An unedited one shows nothing to judge it by.
+    const moves = guesses.map((s) => s.moved);
+    const edits = new Set(moves.filter((m) => m.hunks.length));
+    const touched = edits.size ? [...edits] : named.filter((s) => !s.unsure);
+    const extra = guesses.map((s) => entryFor(rel, shownText([s])));
+    if (extra.length && !touched.length) return { sure: false, entries: extra };
+    const view = viewOf(
+      touched,
+      touchedText(repo, touched[0]?.file ?? file),
+      rel,
+    );
+    view.entries.push(...extra.filter((e) => !e.mocks.length));
+    return view;
   };
   const before = (deletion) => {
     const { file } = deletion;

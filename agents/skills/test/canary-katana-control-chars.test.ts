@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { main } from '../claude-code/katana/scripts/cli.mjs';
+import { visible } from '../claude-code/katana/scripts/verdict-text.mjs';
 
 const now = () => new Date('2026-11-25T00:00:00Z');
 
@@ -94,5 +95,25 @@ describe('critical-area paths reach the terminal escaped (#1740)', () => {
     const text = run();
     expect(text).toContain('src/\\x1b[2J\\x9b31m\\u{202e}loyalty/');
     expect(text).toContain('src/\\x1b[2J\\x9b31m\\u{202e}/q.ts');
+  });
+});
+
+// `##[error]` is a CI log command wherever it stands on a line. Older lines
+// (the alarm, the malformed-diff warning, --check) print paths as they are.
+describe('visible: a CI log command in a path', () => {
+  it.each(['##[error]x.test.ts', 'a/##[group]b/###[debug]c.ts'])(
+    'shows %s without the marker the runner reads',
+    (name) => {
+      const shown = visible(
+        `  [critical] ${name}::t removed the last coverage`,
+      );
+      expect(shown).not.toContain('##[');
+      expect(shown.replaceAll('\\x23', '#')).toContain(name);
+    },
+  );
+
+  it('leaves other hashes and brackets alone', () => {
+    const line = '  [critical] a#b/## c/[id].test.ts::#1 [x]';
+    expect(visible(line)).toBe(line);
   });
 });

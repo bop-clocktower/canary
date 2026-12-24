@@ -266,7 +266,9 @@ itself, so:
   checks zero tests and abstains. `.only` tests run, so they are scanned.
 
 `checked` in the JSON payload is the number of **tests** read, not files. Always
-read it before believing a zero.
+read it before believing a zero. A parameterised test (`it.each(table)(...)`, a
+tagged-template table, or vitest's `it.for`) counts once, however many rows its
+table has (#1703).
 
 ## Reading the output
 

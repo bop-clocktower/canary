@@ -67,6 +67,11 @@ const TRUSTED: Record<string, string> = {
   'dogfood.yml:node': '`$(node -v)`',
   'guardian.yml:BASE_SHA': 'git merge-base output, a hex SHA',
   'guardian.yml:1': 'head_only() is called with literal messages',
+  'guardian.yml:report': 'loop over a literal list of paths',
+  'guardian.yml:why': 'literal phrases, an artifact id and the base branch',
+  'guardian-queue.yml:report': 'loop over a literal list of paths',
+  'guardian-queue.yml:why':
+    'literal phrases, an artifact id and the base branch',
   'guardian-queue.yml:QUEUE_BASE_SHA':
     'merge_group.base_sha, checked 40-hex at the top of the step',
   'guardian-queue.yml:1': 'head_only() is called with literal messages',

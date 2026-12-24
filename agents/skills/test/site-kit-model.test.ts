@@ -72,10 +72,7 @@ describe('site-kit model (#1151 phase 3)', () => {
     expect(run.status).toBe('failed');
     expect(run.totals.total).toBe(2);
     expect(run.finished).toBe(NOW - DAY);
-    expect(run.results.map((r: { title: string }) => r.title)).toEqual([
-      'a',
-      'b',
-    ]);
+    expect(run.results!.map((r) => r.title)).toEqual(['a', 'b']);
   });
 
   it('a shard without results makes the logical run results null (not carried)', () => {

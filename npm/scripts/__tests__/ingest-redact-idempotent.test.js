@@ -140,11 +140,13 @@ for (const { label, value, text, fragments } of shapes) {
 }
 
 test('checking placeholders for straddlers stays near-linear (CWE-1333)', () => {
-  // A pairwise placeholder-by-value check took ~2.4 s at 40k repeats.
+  // Measured 2026-12-23 at this size: a pairwise placeholder-by-value check
+  // takes 4.1 s or more, this one 45 ms. Under coverage (#1444) that doubles,
+  // and a loaded machine has reached 866 ms.
   const env = { CANARY_INGEST_REDACT_ENV: 'TOK', TOK: 'secret' };
   const hostile = PH.repeat(65536);
   const start = process.hrtime.bigint();
   assert.equal(redactText(hostile, env), hostile);
   const ms = Number(process.hrtime.bigint() - start) / 1e6;
-  assert.ok(ms < 500, `took ${ms.toFixed(0)} ms`);
+  assert.ok(ms < 2500, `took ${ms.toFixed(0)} ms`);
 });

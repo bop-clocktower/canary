@@ -129,6 +129,7 @@ p.abstain:not([role]) { margin: var(--canary-space-1) 0 0; padding: 0; border: 0
 [data-state='dark'], [data-state='undated'], [data-state='future'], [data-state='never-reported'], [data-state='not-assessed'], [data-state='not-reported'] { --state: var(--canary-dark); --state-tint: var(--canary-dark-tint); }
 `;
 
+/** @type {CSSStyleSheet | null} */
 let sheet = null;
 export function styles() {
   if (!sheet) {

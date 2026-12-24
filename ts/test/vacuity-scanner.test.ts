@@ -1905,6 +1905,50 @@ describe('every skip form is exempt, and disclosed (#1686)', () => {
     ]);
   });
 
+  // #1703 items 3 and 4. A `)` that is not code must not end the block early,
+  // and a block that never ends, or is only a comment, must not hide a test.
+  it.each([
+    ['a regex', `const re = /\\)/;`],
+    ['a regex after a space', `const re =  /[)]/;`],
+    ['a regex as the last argument', `save(/[)]/);`],
+    ['two divisions', `save((4 / 2) + 8 / 2);`],
+    ['a line comment', `// a stray )`],
+    ['a block comment', `/* a stray ) */`],
+    ['nested calls', `beforeEach(() => save(save(1)));`],
+  ])('keeps a skipped block whole across %s', (_l, line) => {
+    const r = scan(
+      'a.test.ts',
+      IMPORTS +
+        `describe.skip('parked suite', () => {\n` +
+        `  ${line}\n` +
+        `  it('parked', () => { expect(1).toBe(1); });\n` +
+        `});\n` +
+        REAL,
+    );
+    expect(r.findings).toEqual([]);
+    expect(r.checked).toBe(1);
+    expect(skippedNames(r)).toHaveLength(1);
+  });
+
+  it.each([
+    ['never closed', `describe.skip('parked suite', () => {\n`, ''],
+    ['commented out', `// describe.skip('parked suite', () => {\n`, ''],
+    // The `)` of the live suite would close the one in the comment.
+    [
+      'in a comment beside a live suite',
+      `describe( // was describe.skip(\n  'live suite', () => {\n`,
+      `});\n`,
+    ],
+  ])('still scans a test under a describe.skip %s', (_l, head, tail) => {
+    const live = `it('live', () => { expect(1).toBe(1); });\n`;
+    const r = scan('a.test.ts', IMPORTS + head + live + tail);
+    expect(r.checked).toBe(1);
+    expect(r.findings.map((f) => [f.rule, f.test])).toContainEqual([
+      'VAC-001',
+      'live',
+    ]);
+  });
+
   it.each([
     ['xit', `xit('parked', () => { expect(1).toBe(1); });\n`],
     ['xtest', `xtest('parked', () => { expect(1).toBe(1); });\n`],

@@ -30,6 +30,10 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **Parameterised tests are counted (#1703).** `vacuity-check`, `review-test` and
+  `inventory` left out `it.each`, `test.each`, `it.for` and tagged-template
+  tables, and reported their findings on the test above. Expect higher test
+  counts, and possibly new findings.
 - **`canary-katana` points out a removed test that may only have been renamed
   (#1528).** When one new test in the same file has the same body, the output
   names it and asks you to check it. The test is still recorded as removed, and
@@ -98,15 +102,45 @@ under the project's former name) are documented in the
   renamed it. A line inside a hunk is no longer mistaken for a file header. When
   a test file's hunks do not match their line counts, `--strict` exits 3 and
   `--json` lists it in `malformed_files`.
+- **`canary-katana` notices a test file renamed to a name that is no longer a
+  test (#2120).** After `flow.test.ts` becomes `flow.ts`, its tests stop running.
+  Each one katana finds in the old file is recorded as removed and can raise the
+  last-coverage alarm, as if the file had been deleted. If the old file cannot be
+  read, katana says so and works from what the diff shows. With a critical-areas
+  map and no alarm, `--strict` then exits 3 instead of 0. A test an older version
+  recorded under the new path gains one row under the old path on a rerun.
+- **`canary-katana --diff-file` reads a series of patches in order (#2120).** With
+  `git format-patch` or `git log -p` output, a test edited in one patch and
+  removed in a later one was missed. A test that is added back later is still not
+  reported.
+- **`canary-katana` reads file names with non-ASCII letters or a space at the end
+  (#2120).** Deleting `test_ö.py` recorded nothing, and a test in `ö.test.ts` was
+  recorded under a garbled path that could not raise its alarm. A ledger row
+  already saved that way stays. Running katana again on the same change adds a row
+  under the real path, and you can delete the old one.
+- **The PR guardian reads each language by its own comment rules (#2119).** A `/*`
+  or `//` in a Python comment or string hid the changed lines below it. An
+  untested first statement in a Python function no longer counts as covered
+  because its `def` line ran. In every language, a statement that starts after a
+  `;` on the same line is followed to its end. In a language the guardian cannot
+  read, such as Ruby or shell, every changed line that is not blank now counts,
+  comments included.
 - **The PR guardian no longer hides changed lines behind a misread comment
   (#1553, #1565).** A `/*` inside a multi-line template, or inside a regex after
   `)`, blanked the lines below it. Where the source can be read two ways, a line
   now counts if either reading keeps it. A multi-line template could also get a
   module with runtime code treated as type-only. A long run of empty statements
   no longer makes that check quadratic.
-- **`heal-test` names every sleep or wait it leaves in place (#1743).** It
-  skipped a call that spans lines, or takes a nested call, and printed "No
-  auto-fixable patterns found". It now reports the file and line.
+- **`canary heal-test --pattern` no longer breaks the file it heals (#2121).** It
+  could cut a call in half, empty a Python block, or make the next line depend on
+  an `if`. It now replaces a sleep or wait only when that is a whole statement,
+  and keeps a `pass` in a Python block that held nothing else. `.vue` and
+  `.svelte` files are read as JavaScript, and `.pyw` files as Python.
+- **`heal-test` lists the sleeps and waits it leaves in place (#1743, #2121).**
+  It skipped a call that spans lines, or takes a nested call, and printed "No
+  auto-fixable patterns found". It now gives the file, line and reason for each
+  `time.sleep(...)` and `page.waitForTimeout(...)` it does not replace, including
+  one that looks like it is inside a comment or string.
 - **`vacuity-check` no longer reads a file name handed to a parser as a script
   handle (#1231).** `parse('x.sh', text)`, or a file name that is only compared,
   made every other test in the file look vacuous. It also follows a

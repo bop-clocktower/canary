@@ -19,10 +19,15 @@ import { commentEnd, regexLiteralEnd } from './js-literals.js';
 /** A resolved span, half-open: [start, end). */
 export type Span = [number, number];
 
-/** Closed literals: runs of content (maybe empty), and whole extents. */
+/**
+ * Closed literals: runs of content (maybe empty), and whole extents. `skipped`
+ * holds what the walk stepped over: comments whole, and the inside of each
+ * regex literal.
+ */
 interface Literals {
   content: Span[];
   whole: Span[];
+  skipped: Span[];
 }
 
 /**
@@ -33,7 +38,7 @@ interface Literals {
  * `${...}`, which is CODE and may itself contain strings.
  */
 export function scanLiterals(code: string, python: boolean): Literals {
-  const found: Literals = { content: [], whole: [] };
+  const found: Literals = { content: [], whole: [], skipped: [] };
   const stack: Frame[] = [];
 
   for (let i = 0; i < code.length; i += 1) {
@@ -49,6 +54,8 @@ export function scanLiterals(code: string, python: boolean): Literals {
     // a comment or a regex (RTL's getByText(/you don't/i)) opens nothing.
     const skipTo = commentOrRegexEnd(code, i, python);
     if (skipTo !== null) {
+      const regex = !python && !'/*'.includes(code[i + 1]!);
+      found.skipped.push(regex ? [i + 1, skipTo - 1] : [i, skipTo]);
       i = skipTo - 1;
       continue;
     }

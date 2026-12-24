@@ -6,22 +6,19 @@
  * cannot be judged fails CLOSED: a wrong "executable" is one noisy finding.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import {
   afterCode,
   endLine,
   skipRegex,
   startsRegex,
   stepLiteral,
-  stripComments,
   type Literals,
 } from './comments.js';
+import { readByLanguage } from './language.js';
 import {
   expandRanges,
   matchFile,
-  splitLines,
+  readSource,
   type ChangedUnit,
   type FileCoverage,
   type LineHits,
@@ -51,6 +48,12 @@ interface Ctx {
   ended: boolean;
   owner: number | null;
   pending: number[];
+  /** `runsOn` found a statement, and no line has started in it yet. */
+  late: boolean;
+  /** Such a statement still waits for a record below its opening line. */
+  waits: boolean;
+  /** The record that statement was opened on, if any. */
+  opener: number | null;
 }
 
 type LineMap = Map<number, number>;
@@ -62,7 +65,15 @@ interface Pass extends Literals {
   lost: boolean; // unbalanced brackets: the grouping is not trusted
 }
 
-const FRESH = { live: true, exprDepth: 0, ended: false, owner: null };
+/** What a context forgets when a new statement starts in it. */
+const START = {
+  ended: false,
+  owner: null,
+  late: false,
+  waits: false,
+  opener: null,
+};
+const FRESH = { ...START, live: true, exprDepth: 0 };
 const newCtx = (parent: Ctx | null): Ctx => ({ ...FRESH, parent, pending: [] });
 
 /** Consume one line of comment-free code, updating nesting and statement end. */
@@ -122,16 +133,46 @@ function continues(ctx: Ctx, p: Pass, prev: string, line: string): boolean {
   return TRAILING_OP.test(prev) || LEADING_OP.test(line);
 }
 
+/**
+ * True if `line` ended a statement and opened another that may go on below:
+ * `a = 1; b = f(`. Its lines were hidden, because the `;` still counted as the
+ * end. A `case 1:` after a `;` opens nothing.
+ */
+function runsOn(ctx: Ctx, p: Pass, line: string): boolean {
+  if (!ctx.ended) return false;
+  return p.open.length > 0 || ctx.exprDepth > 0 || !/[;}:]$/.test(line);
+}
+
 /** Score line `ln` within `ctx`'s statement, recording it in `out` if wanted. */
 function place(ln: number, ctx: Ctx, rec: boolean, out: LineMap): void {
-  if (rec && ctx.owner === null) {
-    ctx.owner = ln;
-    for (const q of ctx.pending) out.set(q, ln);
-    ctx.pending = [];
-  }
-  if (rec) out.set(ln, ln);
-  else if (ctx.owner !== null) out.set(ln, ctx.owner);
-  else ctx.pending.push(ln);
+  if (rec) return placeRecord(ln, ctx, out);
+  if (ctx.owner !== null) out.set(ln, ctx.owner);
+  // Without an opener the owner is an earlier statement: a last resort.
+  const guess = ctx.waits && ctx.opener === null;
+  if (ctx.owner === null || guess) ctx.pending.push(ln);
+}
+
+/**
+ * A recorded line scores itself, and its statement's lines if it is the first.
+ * A statement opened late hands over to its first record below: that may be a
+ * callback which never ran, while the opening line did.
+ */
+function placeRecord(ln: number, ctx: Ctx, out: LineMap): void {
+  out.set(ln, ln);
+  if (ctx.late) ctx.opener = ln;
+  if (ctx.owner !== null && !ctx.waits) return;
+  ctx.owner = ln;
+  for (const q of ctx.pending) out.set(q, ln);
+  ctx.pending = [];
+  ctx.waits = false;
+}
+
+/** A line starts in `ctx`: from here on a late statement scores by its own. */
+function enterLate(ctx: Ctx): void {
+  if (!ctx.late) return;
+  ctx.late = false;
+  ctx.waits = true;
+  ctx.owner = ctx.opener ?? ctx.owner;
 }
 
 /**
@@ -158,13 +199,19 @@ function groupStatements(
     if (line === '') continue;
     const start = p.ctx;
     if (!continues(start, p, prev, line)) {
-      Object.assign(start, { ended: false, owner: null, pending: [] });
+      Object.assign(start, START, { pending: [] });
     }
+    enterLate(start);
     scanLine(code[ln]!, p);
     // A line closing its own block (`})`, `} else {`) joins the enclosing one.
     let ctx = start;
     while (!ctx.live) ctx = ctx.parent!;
     place(ln, ctx, measured.has(ln), map);
+    if (runsOn(ctx, p, line)) {
+      ctx.ended = false;
+      ctx.late = true;
+      ctx.opener = measured.has(ln) ? ln : null;
+    }
     prev = line;
   }
   const lost = p.lost || p.frames.length + p.open.length > 0;
@@ -192,25 +239,21 @@ function nearestRecordAbove(
 
 /**
  * Changed line -> the line whose hits decide it; `null`: cannot judge at all.
- *
- * Where the two readings of the source differ, one has misread a literal and
- * may have dropped code as a comment. Then a line counts if either reading
- * keeps it. The line by line reading goes first: it is the one that recovers.
+ * `path` names the language the source is read as (see `readByLanguage`).
  */
 export function attributeLines(
   added: number[],
   measured: ReadonlySet<number>,
   source: string | null,
+  path: string,
 ): Map<number, number> | null {
   if (source === null || source.length > MAX_SOURCE_CHARS) return null;
-  const code = ['', ...splitLines(stripComments(source, false))];
-  if (added.some((ln) => ln >= code.length)) return null;
-  const maps = [groupStatements(code, measured, false)];
-  const other = ['', ...splitLines(stripComments(source))];
-  if (other.some((line, ln) => line !== code[ln])) {
-    maps.push(groupStatements(other, measured, true));
-    maps.push(nearestRecordAbove(other, measured));
-  }
+  const { code, loose, unsupported } = readByLanguage(source, path);
+  if (added.some((ln) => ln >= code[0]!.lines.length)) return null;
+  const maps = code.map((c) => groupStatements(c.lines, measured, c.whole));
+  const nearest = nearestRecordAbove(loose, measured);
+  if (unsupported) maps.unshift(nearest);
+  else maps.push(nearest);
   const out = new Map<number, number>();
   for (const ln of added) {
     // A recorded line always scores itself, whatever the grouping says.
@@ -219,15 +262,6 @@ export function attributeLines(
     else if (map) out.set(ln, map.get(ln)!);
   }
   return out;
-}
-
-/** Repo-relative source at head; `null` when unreadable. */
-function readSource(repoRoot: string, path: string): string | null {
-  try {
-    return readFileSync(join(repoRoot, path), 'utf-8');
-  } catch {
-    return null;
-  }
 }
 
 /** `index` (copied) with continuation lines folded in; unjudgeable: unmeasured. */
@@ -243,7 +277,10 @@ export function withContinuations(
     if (!file?.coverable || key === undefined) continue;
     const source = readSource(repoRoot, unit.path);
     const added = expandRanges(unit.added_ranges);
-    out[key] = fold(file, attributeLines(added, file.coverable, source));
+    out[key] = fold(
+      file,
+      attributeLines(added, file.coverable, source, unit.path),
+    );
   }
   return out;
 }

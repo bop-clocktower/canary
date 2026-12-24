@@ -31,6 +31,9 @@ export { validateDocument, validateText };
 // that adds a module edge (the perf coupling rule counts it) and bypasses a
 // test runner that swaps the global console.
 
+/** @import { Parsed } from '../parse-args.types.d.mts' */
+/** @import { Verdict } from './validator.d.mts' */
+
 const PROG = 'canary-contracts-validate';
 
 const HELP = `usage: ${PROG} [-h] [--layer {run,assessment,site}] [--json] [file]
@@ -47,29 +50,41 @@ const parse = createParser({
   positionals: { key: 'files' },
 });
 
+/** @param {Parsed} parsed */
 function argsProblem(parsed) {
   if (parsed.error) return parsed.error;
   if (parsed.positionals.length > 1) {
     return `unrecognized arguments: ${parsed.positionals.slice(1).join(' ')}`;
   }
   const { layer } = parsed.opts;
-  if (layer !== null && !LAYERS.includes(layer)) {
+  if (layer !== null && !LAYERS.includes(/** @type {string} */ (layer))) {
     return `argument --layer: invalid choice: '${layer}' (choose from ${LAYERS.join(', ')})`;
   }
   return null;
 }
 
-/** An unreadable input (a file, or stdin redirected from a directory) is exit 2. */
+/**
+ * An unreadable input (a file, or stdin redirected from a directory) is exit 2.
+ * @param {string | undefined} file
+ * @param {() => string} readStdin
+ * @returns {{ text: string, error?: undefined } | { text?: undefined, error: string }}
+ */
 function readInput(file, readStdin) {
   const fromStdin = file === undefined || file === '-';
   try {
     return { text: fromStdin ? readStdin() : readFileSync(file, 'utf8') };
-  } catch (/** @type {any} */ err) {
+  } catch (err) {
     const what = fromStdin ? 'stdin' : file;
-    return { error: `cannot read ${what}: ${err.code ?? err.message}` };
+    return {
+      error: `cannot read ${what}: ${/** @type {NodeJS.ErrnoException} */ (err).code ?? /** @type {Error} */ (err).message}`,
+    };
   }
 }
 
+/**
+ * @param {Verdict} res
+ * @param {unknown} json
+ */
 function printVerdict(res, json) {
   if (json) {
     globalThis.console.log(JSON.stringify(res));
@@ -100,9 +115,11 @@ function printVerdict(res, json) {
  * @returns {string}
  */
 function readStdinToEof() {
+  /** @type {Uint8Array[]} */
   const chunks = [];
   const buf = new Uint8Array(64 * 1024);
   for (;;) {
+    /** @type {number} */
     let bytes;
     try {
       bytes = readSync(0, buf, 0, buf.length, null);
@@ -143,10 +160,12 @@ export function main(argv = process.argv.slice(2), io = {}) {
   const input = problem ? null : readInput(parsed.positionals[0], readStdin);
   const usage = problem ?? input?.error;
   if (usage || !input) {
-    globalThis.console.error(formatUsageError(PROG, usage));
+    globalThis.console.error(
+      formatUsageError(PROG, /** @type {string} */ (usage)),
+    );
     return EXIT_USAGE;
   }
-  const res = validateText(input.text, {
+  const res = validateText(/** @type {string} */ (input.text), {
     layer: /** @type {string | null} */ (parsed.opts.layer),
   });
   printVerdict(res, parsed.opts.json);

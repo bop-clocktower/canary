@@ -19,6 +19,9 @@ import { crossFieldErrors } from './rules.mjs';
 import { siteWarnings } from './site-rules.mjs';
 import { jsonErrorReason, logLine } from '../hardening/output.mjs';
 
+/** @import { SiteFeed } from './records.d.mts' */
+/** @import { Claim, Problem, Rec, Schema, Verdict } from './validator.d.mts' */
+
 export const LAYERS = ['run', 'assessment', 'site'];
 const SUPPORTED_MAJOR = 1;
 const CONTRACT_RE = /^canary\.([a-z]+)\/(\d+)$/;
@@ -27,17 +30,24 @@ const CONTRACT_RE = /^canary\.([a-z]+)\/(\d+)$/;
  * Standalone contracts this module does not validate, and where they are
  * validated instead (ADR 0045). A pointer, not a route: CONTRACT_RE and LAYERS
  * stay as they are.
+ * @type {Record<string, string>}
  */
 const STANDALONE = {
   'canary.tool-review/1': 'validateToolReview from tool-review.mjs',
 };
 
+/** @param {string} layer */
 const schemaId = (layer) => `${layer}.v1.schema.json`;
 
-/** One leading U+FEFF is an encoding marker, not JSON (#1154 S7). */
+/**
+ * One leading U+FEFF is an encoding marker, not JSON (#1154 S7).
+ * @param {string} text
+ */
 const stripBom = (text) => (text.startsWith('\uFEFF') ? text.slice(1) : text);
 
+/** @returns {Record<string, Schema>} */
 function loadRegistry() {
+  /** @type {Record<string, Schema>} */
   const registry = Object.create(null);
   for (const layer of LAYERS) {
     const url = new URL(`./${schemaId(layer)}`, import.meta.url);
@@ -54,22 +64,33 @@ const checkSchema = auditedValidator(loadRegistry());
  * An error or warning as one printable line. Its text can quote the document,
  * so it is made inert: no line break, escape sequence or CI workflow command.
  * Here, not in validate.mjs, which has no import to spare (perf coupling).
+ * @param {Problem} problem
  */
 export const problemLine = ({ path, message }) =>
   logLine(`${path}: ${message}`, 4000);
 
-/** null for a JSON object; otherwise what the document is instead. */
+/**
+ * null for a JSON object; otherwise what the document is instead.
+ * @param {unknown} doc
+ */
 function notAnObject(doc) {
   if (doc === null) return 'null';
   if (Array.isArray(doc)) return 'array';
   return typeof doc === 'object' ? null : typeof doc;
 }
 
+/**
+ * @param {string} message
+ * @returns {Claim}
+ */
 const contractError = (message) => ({
   error: { path: 'contract', message },
 });
 
-/** The pointer refusal for a standalone contract string, otherwise null. */
+/**
+ * The pointer refusal for a standalone contract string, otherwise null.
+ * @param {unknown} contract
+ */
 function standaloneError(contract) {
   // The string check comes first: Object.hasOwn coerces its key, so an array
   // holding a standalone contract string would otherwise match.
@@ -81,7 +102,12 @@ function standaloneError(contract) {
   );
 }
 
-/** Which layer a document claims, or the error that refuses the claim. */
+/**
+ * Which layer a document claims, or the error that refuses the claim.
+ * @param {Rec} doc
+ * @param {string | null} expected
+ * @returns {Claim}
+ */
 function readContract(doc, expected) {
   if (!Object.hasOwn(doc, 'contract')) {
     return contractError('missing required field');
@@ -114,13 +140,25 @@ function readContract(doc, expected) {
  */
 const SITE_RECORD_KEYS = ['runs', 'assessments', 'flaky', 'register'];
 
-/** The denominator: documents plus the records nested in a site feed. */
+/**
+ * The denominator: documents plus the records nested in a site feed.
+ * @param {string} layer
+ * @param {Rec} doc
+ */
 function countRecords(layer, doc) {
   if (layer !== 'site') return 1;
-  const len = (key) => (Array.isArray(doc[key]) ? doc[key].length : 0);
+  const len = (/** @type {string} */ key) =>
+    Array.isArray(doc[key]) ? doc[key].length : 0;
   return SITE_RECORD_KEYS.reduce((n, key) => n + len(key), 1);
 }
 
+/**
+ * @param {string | null} layer
+ * @param {Problem[]} errors
+ * @param {number} checked
+ * @param {Problem[]} [warnings]
+ * @returns {Verdict}
+ */
 function verdict(layer, errors, checked, warnings = []) {
   return {
     valid: errors.length === 0,
@@ -135,7 +173,7 @@ function verdict(layer, errors, checked, warnings = []) {
  * Validate one parsed document.
  * @param {unknown} doc
  * @param {{layer?: string|null}} [opts] refuse a document of any other layer
- * @returns {{valid: boolean, contract: string|null, checked: number, errors: {path: string, message: string}[], warnings: {path: string, message: string}[]}}
+ * @returns {Verdict}
  */
 export function validateDocument(doc, opts = {}) {
   const got = notAnObject(doc);
@@ -146,16 +184,23 @@ export function validateDocument(doc, opts = {}) {
       1,
     );
   }
-  const claim = readContract(doc, opts.layer ?? null);
+  const claim = readContract(/** @type {Rec} */ (doc), opts.layer ?? null);
   if (claim.error) return verdict(null, [claim.error], 1);
   const errors = [
     ...checkSchema(schemaId(claim.layer), doc),
-    ...crossFieldErrors(claim.layer, doc),
+    ...crossFieldErrors(claim.layer, /** @type {Rec} */ (doc)),
   ];
   // Only on a feed with no errors: these rules trust the shape.
   const warnings =
-    claim.layer === 'site' && !errors.length ? siteWarnings(doc) : [];
-  return verdict(claim.layer, errors, countRecords(claim.layer, doc), warnings);
+    claim.layer === 'site' && !errors.length
+      ? siteWarnings(/** @type {SiteFeed} */ (doc))
+      : [];
+  return verdict(
+    claim.layer,
+    errors,
+    countRecords(claim.layer, /** @type {Rec} */ (doc)),
+    warnings,
+  );
 }
 
 /**
@@ -164,10 +209,11 @@ export function validateDocument(doc, opts = {}) {
  * @param {{layer?: string|null}} [opts]
  */
 export function validateText(text, opts = {}) {
+  /** @type {unknown} */
   let doc;
   try {
     doc = JSON.parse(stripBom(text));
-  } catch (/** @type {any} */ err) {
+  } catch (err) {
     return verdict(
       null,
       [{ path: '$', message: `not parseable JSON: ${jsonErrorReason(err)}` }],

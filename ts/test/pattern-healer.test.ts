@@ -320,7 +320,7 @@ describe('multi-line sleeps and waits are reported as skipped (#1743)', () => {
 
   it.each([
     ['a string', 'const s = "page.waitForTimeout(";\n'],
-    ['a block comment', '/*\n page.waitForTimeout(\n*/\n'],
+    ['a doc comment', '/**\n * page.waitForTimeout(5)\n */\n'],
     ['a line comment', 'f(); // page.waitForTimeout(5)\n'],
   ])('does not read a wait inside %s', (_name, source) => {
     expect(healer.heal(tsFile(source)).skipped).toEqual([]);

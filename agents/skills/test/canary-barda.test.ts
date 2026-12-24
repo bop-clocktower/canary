@@ -46,7 +46,8 @@ describe('canary-barda page', () => {
     const without = PANEL_TAGS.filter((t) => t !== 'canary-tag-groups');
     expect(panelsFor({})).toEqual(without);
     expect(panelsFor({ tag_groups: [] })).toEqual(without);
-    expect(panelsFor({ tag_groups: [{ prefix: 'case' }] })).toEqual(PANEL_TAGS);
+    const tag_groups = [{ prefix: 'case', label: 'Manual cases' }];
+    expect(panelsFor({ tag_groups })).toEqual(PANEL_TAGS);
   });
 
   it('names the same tags the kit registers', () => {
