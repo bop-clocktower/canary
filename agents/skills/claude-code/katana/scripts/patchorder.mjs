@@ -80,20 +80,25 @@ function directionOf(sections) {
  */
 function startsOver(s, seen, left) {
   const prev = seen.get(s.was);
-  const handedOn = prev?.oids && s.oids && !follows(prev, s);
+  const unknown = prev && !(prev.oids && s.oids);
   return (
     seen.has(s.file) ||
-    Boolean(prev && !handedOn) ||
+    Boolean(unknown) ||
+    madeFor(s, prev) ||
     madeFor(left.get(s.file), s)
   );
 }
 
-/** Is `s` the change just before the rename `away`, by blob ids if it has them? */
+/**
+ * Is `s` a change of the file before the rename `away`, and not one with it?
+ * Two changes of one diff start from the same blob. A log does not show merges,
+ * so the blob that `s` made need not be the one that was renamed.
+ */
 function madeFor(away, s) {
-  if (!away) return false;
-  return away.oids && s.oids
-    ? follows(s, away)
-    : s.was === s.file && !s.created;
+  if (!away || !s) return false;
+  if (follows(s, away)) return true;
+  const together = same(away.oids?.[0], s.oids?.[0]);
+  return s.was === s.file && !s.created && !together;
 }
 
 /** Tell apart the diffs that were joined with no text between them. */

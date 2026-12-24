@@ -492,6 +492,40 @@ it('a deleted file whose name ends in a space keeps it', () => {
   expect(findDeletions(t.joined)).toMatchObject([{ file: inner }]);
 });
 
+it('edits that a merge joined, then a rename out, are a removal', () => {
+  const SHUTS = "it('shuts', () => {});";
+  const flow = (...ends: string[]) => [...file(ends[0]!), ...FILL, ends[1]!];
+  const s = series([
+    { [OLD]: flow(OPENS, SHUTS) },
+    { [OLD]: flow(EDITED, SHUTS) },
+  ]);
+  const at = '2026-07-01T15:00:00Z';
+  const env = { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at };
+  const id = ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com'];
+  const git = (...args: string[]) => {
+    const r = spawnSync('git', [...id, ...args], {
+      ...{ cwd: s.tmp, env, encoding: 'utf8' as const },
+    });
+    if (r.status !== 0) throw new Error(r.stderr);
+    return r.stdout;
+  };
+  const write = (rel: string, lines: string[]) =>
+    fs.writeFileSync(path.join(s.tmp, rel), lines.join('\n') + '\n');
+  git('checkout', '-qb', 'side', 'main');
+  write(OLD, flow(OPENS, "it('shuts', async () => {});"));
+  git('commit', '-qam', 'side');
+  git('checkout', '-q', 'topic');
+  git('merge', '-q', '--no-ff', '-m', 'merge', 'side');
+  git('mv', OLD, NEW);
+  write(NEW, [...file(), ...FILL]);
+  git('commit', '-qam', 'out');
+  // The merge that made the renamed file is not in the log.
+  for (const args of [['--format='], [], ['--reverse', '--format=']]) {
+    const got = strict(s, git('log', '-p', ...args, 'main..HEAD'));
+    expect(got).toEqual({ code: 1, names: ['opens removed', 'shuts removed'] });
+  }
+});
+
 describe('the order of joined diffs, from their paths', () => {
   type Section = Record<string, unknown>;
   const edit = (file: string, more: Section = {}) => ({
@@ -527,6 +561,36 @@ describe('the order of joined diffs, from their paths', () => {
     // `x` is edited in both, so there are two diffs.
     const sections = [edit('x'), move('a', 'b'), edit('x'), next];
     expect(order(...sections)).toEqual([0, 0, 1, 1]);
+  });
+
+  it('an edit from another blob than the rename is another diff', () => {
+    const sections = [
+      move('a', 'b', { oids: ['3', '4'] }),
+      edit('a', { oids: ['1', '2'] }),
+    ];
+    expect(order(...sections)).toEqual([0, -1]);
+    expect(
+      order(...sections.map((s) => ({ ...s, patch: 0 })).reverse()),
+    ).toEqual([0, 1]);
+  });
+
+  it.each([
+    ['rewrites the file it moves away', edit('a', { oids: ['1', '9'] })],
+    ['moves another file there first', move('c', 'a', { oids: ['5', '6'] })],
+    [
+      'makes a new file there first',
+      edit('a', { oids: ['0', '9'], created: true }),
+    ],
+  ])('one diff that %s stays one', (_l, first) => {
+    const away = move('a', 'b', { oids: ['1', '2'] });
+    expect(order(first, away)).toEqual([0, 0]);
+  });
+
+  it.each([
+    ['exact', {}, {}],
+    ['known by their blobs', { oids: ['1', '2'] }, { oids: ['2', '3'] }],
+  ])('two renames in a row, %s, are two diffs', (_l, one, two) => {
+    expect(order(move('c', 'a', one), move('a', 'b', two))).toEqual([0, 1]);
   });
 
   it('a mail series keeps its order whatever the paths say', () => {
