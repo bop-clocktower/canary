@@ -5,22 +5,17 @@
 // deletion of the old file, so everything downstream (the ledger row, the
 // alarm, the mocks it had) treats it exactly as a deletion. The old text is not
 // in the diff: it is read from git at the base, or undone from the file on disk.
+// A submodule or a binary file holds no test, so it is read as an empty one.
 
 import { parseDiff } from './diffparse.mjs';
-import { isTestFile, runGit } from './diffscan.mjs';
-import { touchedText, undo } from './testindex.mjs';
+import { isTestFile } from './diffscan.mjs';
+import { blobsAt } from './gitblobs.mjs';
+import { isNoFile, touchedText, undo } from './testindex.mjs';
 
 const leftTheTests = (s) => isTestFile(s.was) && !isTestFile(s.file);
 
-/** The text of `file` in the commit `base`, or null. */
-function textAt(repo, base, file) {
-  if (base === null) return null;
-  try {
-    return runGit(repo, 'cat-file', 'blob', `${base}:${file}`);
-  } catch {
-    return null; // not there, or not a commit this repo has
-  }
-}
+/** git's own rule for a binary file, of which a diff shows no line. */
+const isBinary = (text) => text.slice(0, 8000).includes('\0');
 
 /** The hunks of the diff that would undo this one. */
 const reversed = (hunks) => {
@@ -33,11 +28,13 @@ const reversed = (hunks) => {
 
 /** The file on disk with the rename's edits undone, or null when it cannot be. */
 function fromDisk(section, repo) {
-  const { hunks, malformed, exact } = section;
+  const { file, hunks, malformed, exact } = section;
+  const now = touchedText(repo, file);
+  if (now === null) return exact && isNoFile(repo, file) ? '' : null;
+  if (isBinary(now)) return now;
   // An edited file whose edits the diff does not show is not the old file.
   if (malformed || (!hunks.length && !exact)) return null;
-  const now = touchedText(repo, section.file);
-  return now === null ? null : undo(now, hunks);
+  return undo(now, hunks);
 }
 
 /**
@@ -46,8 +43,7 @@ function fromDisk(section, repo) {
  * and the disk both fit it and differ, both are returned, and none when
  * neither fits.
  */
-function oldTexts(section, { repo, base, ownDiff }) {
-  const atBase = textAt(repo, base, section.was);
+function oldTexts(section, atBase, { repo, ownDiff }) {
   if (atBase !== null && ownDiff) return [atBase];
   const fits =
     atBase !== null &&
@@ -56,7 +52,10 @@ function oldTexts(section, { repo, base, ownDiff }) {
   return [...new Set(texts)].filter((t) => t !== null);
 }
 
-/** The section that deletes `lines` from the old path. */
+/**
+ * The section that deletes `lines` from the old path. With `renamed` (the
+ * section it replaces) the alarm reads imports and mocks from that instead.
+ */
 const deletionOf = ({ was }, lines, rest = {}) => {
   const hunk = { oldStart: 1, newStart: 0, oldLeft: 0, newLeft: 0 };
   const hunks = [{ ...hunk, lines: lines.map((l) => `-${l}`) }];
@@ -67,7 +66,20 @@ const deletionOf = ({ was }, lines, rest = {}) => {
 function shownDeletion(section) {
   const lines = section.hunks.flatMap((h) => h.lines);
   const old = lines.filter((l) => l[0] !== '+').map((l) => l.slice(1));
-  return deletionOf(section, old, { malformed: true }); // not the whole file
+  return deletionOf(section, old, { renamed: section });
+}
+
+/** Of a file read, its deletion: one for each text it may have had. */
+function deletionsOf(section, texts) {
+  const { hunks, malformed } = section;
+  // Edits that fit the file on disk are better evidence than a base that may
+  // not be the diff's: with both, that file decides whether to alarm. A diff
+  // cut short fits nothing for certain, so what it shows counts as well.
+  const doubt = malformed || (texts.length > 1 && hunks.length > 0);
+  const rest = doubt ? { renamed: section } : {};
+  const lines = (text) => (isBinary(text) ? [] : text.split('\n'));
+  const read = texts.map((t) => deletionOf(section, lines(t), rest));
+  return malformed ? [...read, shownDeletion(section)] : read;
 }
 
 /**
@@ -79,18 +91,27 @@ function shownDeletion(section) {
  */
 export function expandMovedOut(diff, source) {
   const movedOut = [];
-  const sections = parseDiff(diff).flatMap((section) => {
+  const all = parseDiff(diff);
+  const old = all.filter(leftTheTests).map((s) => s.was);
+  const atBase = blobsAt(source.repo, source.base, old);
+  const sections = all.flatMap((section) => {
     if (!leftTheTests(section)) return [section];
-    const texts = oldTexts(section, source);
+    const text = atBase.get(section.was) ?? null;
+    const texts = oldTexts(section, text, source);
     const { was: from, file: to } = section;
     movedOut.push({ from, to, read: texts.length > 0 });
-    if (!texts.length) return [shownDeletion(section)];
-    return texts.map((t) => deletionOf(section, t.split('\n')));
+    return texts.length
+      ? deletionsOf(section, texts)
+      : [shownDeletion(section)];
   });
   return { sections, movedOut };
 }
 
-/** The renames worth reporting: a file that held no test lost none. */
+/**
+ * The renames worth reporting. One is left out when its old file was read and
+ * no test was found in it: that is what katana can see, not proof that it held
+ * none (an `it.each`, or a title on its own line, is not seen).
+ */
 export const lossesOf = (movedOut, deletions) =>
   movedOut
     .map((m) => ({

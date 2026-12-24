@@ -147,6 +147,12 @@ export function touchedText(repo, file) {
   return isFile ? readTextSafe(abs) : null;
 }
 
+/** A submodule or a symlink where a file would be. */
+export function isNoFile(repo, file) {
+  const stat = fs.lstatSync(`${repo}/${file}`, { throwIfNoEntry: false });
+  return Boolean(stat?.isDirectory() || stat?.isSymbolicLink());
+}
+
 /** The old text of a file, or null when the diff and the disk cannot give it. */
 function oldText(sections, disk) {
   const [section, ...others] = sections;
@@ -178,8 +184,10 @@ export function scopeOf(repo, diff) {
   const rebuild = (deletion) => {
     const { file } = deletion;
     const rel = oldPath(deletion);
-    const touched = sections.filter((s) => s.file === file);
-    const disk = touchedText(repo, file);
+    // A rename out of the tests is read as the rename it was (movedout.mjs).
+    const named = sections.filter((s) => s.file === file);
+    const touched = [...new Set(named.map((s) => s.renamed ?? s))];
+    const disk = touchedText(repo, touched[0]?.file ?? file);
     const text = touched.length ? oldText(touched, disk) : disk;
     if (text !== null) return { sure: true, entries: [entryFor(rel, text)] };
     const lines = touched.flatMap((s) => s.hunks.flatMap((h) => h.lines));

@@ -67,7 +67,7 @@ as if the file had been deleted. The rows and the alarm carry the **old** path,
 and the provenance is the commit that renamed it. The text output says why:
 
 ```text
-  src/flow.test.ts was renamed to src/flow.ts, which is not a test path, so its 12 test(s) no longer run.
+  src/flow.test.ts was renamed to src/flow.ts, which is not a test path, so the 12 test(s) katana found in it no longer run.
 ```
 
 - **What a test path is** has one rule here: a file under a `test`, `tests`,
@@ -83,9 +83,14 @@ and the provenance is the commit that renamed it. The text output says why:
   diff's edits undone, is read too. If both fit the diff and differ, the tests
   of both are recorded. An unedited rename has nothing to check the disk
   against, so without git the renamed file is taken as it is now.
-- **If neither can be read**, katana records the tests the diff shows, warns
-  `Cannot read <old path> …`, and `--strict` exits `3` unless it alarmed. A
-  degraded run warns and stays `0`.
+- **If neither can be read**, katana records the tests the diff shows, alarms on
+  them as it does for any deletion, and warns `Cannot read <old path> …`.
+  `--strict` then exits `1` on an alarm and `3` without one. A degraded run
+  warns and stays `0`.
+- **A submodule or a binary file** holds no test, so moving one is silent. A
+  text file in which katana finds no test is silent too, which is not proof that
+  it held none: see
+  [Fidelity limits](#fidelity-limits-regexdiff-lite-on-purpose).
 
 ## The one thing it alarms on
 
@@ -353,6 +358,11 @@ written through.
 
 Re-running on the same change adds nothing (entries de-duplicate); a corrupt
 ledger is a hard error, never silently overwritten.
+
+Older versions wrote a path with a non-ASCII letter as git quotes it, for
+example `"a/src/\303\266.test.ts"`. Such a row is kept as it is. A re-run on the
+same change adds one row beside it under the real path; remove the old one by
+hand.
 
 ### `unit`: suites that are not test files (#1323)
 
@@ -790,7 +800,8 @@ no hint, and it is never written to the ledger.
 
 A diff that renames a test file out of the tests adds a `renamed_out` list of
 `{from, to, read, tests}`: `tests` is how many entries of `captured` it accounts
-for, and `read` is `false` when the old file could not be read.
+for, and `read` is `false` when the old file could not be read. A rename whose
+old file was read and in which katana found no test is not listed.
 
 A degraded run adds a top-level `"degraded_notice"` and an empty `findings`, and
 has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
@@ -846,7 +857,10 @@ don't let it read as green:
 ## Fidelity limits (regex/diff-lite, on purpose)
 
 - **Line-scoped diff parsing.** A declaration split across lines can be missed;
-  katana errs toward recording the clear cases.
+  katana errs toward recording the clear cases. A title on the line after `it(`,
+  and a parametrized `it.each(…)('title', …)`, are not seen, so a file that
+  holds only such tests can be deleted, or renamed out of the tests, without a
+  row or an alarm.
 - **Name/dir coverage is heuristic.** "Last coverage" is inferred from test
   names, directory layout and imports, not a real coverage run. Treat
   `heuristic` findings as prompts to look, not verdicts.

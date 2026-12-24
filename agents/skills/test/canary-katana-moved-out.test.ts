@@ -156,8 +156,8 @@ describe('a test file renamed to a non-test path', () => {
   it('says so in the text', () => {
     const { text } = run(change({ [OLD]: BODY }, { [NEW]: BODY }));
     expect(text).toContain(
-      `  ${OLD} was renamed to ${NEW}, which is not a test path, so its 12 ` +
-        'test(s) no longer run.',
+      `  ${OLD} was renamed to ${NEW}, which is not a test path, so the ` +
+        '12 test(s) katana found in it no longer run.',
     );
     expect(text).toContain(`${OLD}::t0 removed the last coverage of ${AREA}`);
   });
@@ -283,6 +283,153 @@ describe('whatever way git was asked', () => {
   });
 });
 
+describe('edited, and the old file cannot be read', () => {
+  // Fifteen lines, so that the import is in no hunk of the diff.
+  const body = [...BODY, "it('t12', () => {});", "it('t13', () => {});"];
+  const cut = body.filter((l) => !l.includes("'t9'"));
+  const stale = () => {
+    // The diff is the last commit's alone, so main is not its base either.
+    const r = repo();
+    r.commit({ [OLD]: [IMPORT], ...CLOCK }, 'chore: start');
+    r.git('checkout', '-qb', 'topic');
+    r.commit({ [OLD]: body, ...CLOCK }, 'test: more');
+    r.commit({ [NEW]: cut, ...CLOCK }, 'refactor: tidy');
+    const c = { tmp: r.tmp, diff: r.git('diff', 'HEAD~1', 'HEAD') };
+    fs.appendFileSync(path.join(c.tmp, NEW), '// later\n');
+    const text = fs.readFileSync(path.join(c.tmp, NEW), 'utf8');
+    const next = text.replace("it('t8'", "it('t8 again'");
+    fs.writeFileSync(path.join(c.tmp, NEW), next);
+    expect(c.diff).not.toMatch(/^[-+ ]import/m);
+    return c;
+  };
+
+  it.each([
+    ['with git', (c: Run) => c],
+    ['with no git', noGit],
+    ['CRLF', (c: Run) => ({ ...c, diff: c.diff?.replace(/\n/g, '\r\n') })],
+  ])('%s: the alarm stays, and so does the warning', (_, how) => {
+    const c = how(stale());
+    const got = json(c);
+    expect(got.code).toBe(1);
+    expect(got.findings).toContainEqual(
+      expect.objectContaining({ test: 't9', file: OLD, severity: 'critical' }),
+    );
+    expect(got.renamed_out).toMatchObject([{ read: false }]);
+    expect(run(c, '--no-write').text).toContain(`Cannot read ${OLD}`);
+  });
+
+  it('two texts: the edited file on disk decides, as it did before', () => {
+    // main has a mock that the topic dropped before it renamed the file.
+    const r = repo();
+    const mock = "vi.mock('./gatekeeper');";
+    r.commit({ [OLD]: [...body, mock], ...CLOCK }, 'chore: start');
+    r.git('checkout', '-qb', 'topic');
+    r.commit({ [OLD]: body, ...CLOCK }, 'test: real');
+    // The mock this diff adds excuses nothing: it is not in the old file.
+    r.commit({ [NEW]: [...cut, mock], ...CLOCK }, 'refactor: tidy');
+    const diff = r.git('diff', '-U1', 'HEAD~1', 'HEAD');
+    expect(json({ tmp: r.tmp, diff }).code).toBe(1);
+  });
+});
+
+describe('what holds no test is not reported', () => {
+  const sub = (own: boolean) => {
+    const r = repo();
+    r.commit({ 'pkg/a.txt': ['x'] }, 'chore: start');
+    const entry = `160000,${'1'.repeat(40)}`;
+    const link = (p: string) =>
+      r.git('update-index', '--add', '--cacheinfo', `${entry},${p}`);
+    link('tests/vendor');
+    r.git('commit', '-qm', 'chore: vendor');
+    r.git('checkout', '-qb', 'topic');
+    r.git('rm', '-q', '--cached', 'tests/vendor');
+    link('vendor');
+    r.git('commit', '-qm', 'chore: move');
+    fs.mkdirSync(path.join(r.tmp, 'vendor'), { recursive: true });
+    const diff = r.git('diff', '-M', 'main', 'HEAD');
+    expect(diff).toContain('rename from tests/vendor');
+    return own ? { tmp: r.tmp } : { tmp: r.tmp, diff };
+  };
+  const quiet = (c: Run) => {
+    const got = json(c);
+    expect([got.code, got.captured]).toEqual([0, []]);
+    expect(got).not.toHaveProperty('renamed_out');
+  };
+
+  it('a submodule', () => {
+    const c = sub(true);
+    fs.rmSync(path.join(c.tmp, 'vendor'), { recursive: true }); // only git knows
+    quiet(c);
+    quiet({ tmp: path.join(c.tmp, 'pkg') });
+    quiet(sub(false));
+    quiet(noGit(sub(false)));
+  });
+
+  it('a symlink, where git cannot be asked', () => {
+    const r = repo();
+    fs.mkdirSync(path.join(r.tmp, 'tests'));
+    fs.symlinkSync('nowhere', path.join(r.tmp, 'tests', 'link'));
+    r.git('add', '-A');
+    r.git('commit', '-qm', 'chore: start');
+    r.git('mv', 'tests/link', 'link');
+    const diff = r.git('diff', '--cached', '-M', 'HEAD');
+    expect(diff).toContain('rename to link');
+    quiet(noGit({ tmp: r.tmp, diff }));
+  });
+
+  it('a binary file, small or over 1 MB, edited or not', () => {
+    for (const size of [2000, 3_000_000]) {
+      const bytes = `it('x', () => {});\0${'ab\n'.repeat(size / 3)}`;
+      for (const more of ['', 'z']) {
+        const [from, to] = ['tests/logo.bin', 'assets/logo.bin'];
+        const c = change({ [from]: [bytes] }, { [to]: [bytes + more] });
+        expect(c.diff).toContain(`rename to ${to}`);
+        quiet(c);
+        quiet(own(c));
+        quiet(noGit(c));
+      }
+    }
+  });
+
+  it('but a text test file over 1 MB is read', () => {
+    const big = [...BODY, `// ${'x'.repeat(2_000_000)}`];
+    const c = change({ [OLD]: big }, { [NEW]: big });
+    fs.rmSync(path.join(c.tmp, NEW)); // so only git can answer
+    expect(captured(own(c))).toEqual(at(OLD));
+  });
+});
+
+it('a whole directory moved out costs one git process, not one per file', () => {
+  const files = (dir: string) =>
+    Object.fromEntries(
+      Array.from({ length: 300 }, (_, i) => [`${dir}/f${i}.txt`, [`v${i}`]]),
+    );
+  const c = change(files('tests/data'), files('data'));
+  const log = path.join(c.tmp, '.git', 'trace');
+  vi.stubEnv('GIT_TRACE', log);
+  const got = json(own(c));
+  vi.unstubAllEnvs();
+  expect([got.code, got.captured]).toEqual([0, []]);
+  const calls = fs.readFileSync(log, 'utf8').match(/built-in: git cat-file/g);
+  expect(calls).toHaveLength(1);
+});
+
+it('a path cannot print a workflow command', () => {
+  for (const mark of ['::error::', '##[error]']) {
+    const [from, to] = [`${mark}x.test.ts`, `${mark}x.ts`];
+    const c = change({ [from]: BODY }, { [to]: BODY });
+    const good = run(c, '--no-write').text;
+    const lost = change({ [from]: BODY }, { [to]: BODY });
+    fs.rmSync(path.join(noGit(lost).tmp, to));
+    const bad = run(lost, '--no-write').text;
+    for (const text of [good, bad]) {
+      const line = text.split('\n').find((l) => l.includes('not a test'));
+      expect(line).toContain('x.ts');
+      expect(line).not.toContain(mark);
+    }
+  }
+});
+
 describe('the text a rename sits in', () => {
   const pure = () => change({ [OLD]: BODY }, { [NEW]: BODY });
 
@@ -297,15 +444,38 @@ describe('the text a rename sits in', () => {
     const plain = `--- a/e2e/a.test.ts\n+++ b/e2e/a.test.ts\n@@ -1 +0,0 @@\n-it('a', () => {});\n`;
     const got = captured({ ...c, diff: c.diff + plain });
     expect(got).toEqual(['e2e/a.test.ts: a', ...at(OLD)]);
+    // Even one for the same file, once the header of the rename is over.
+    const again = `\n--- a/${NEW}\n+++ b/${NEW}\n@@ -1 +1 @@\n-x\n+y\n`;
+    expect(json({ ...c, diff: c.diff + again }).renamed_out).toEqual([
+      { from: OLD, to: NEW, read: true, tests: 12 },
+    ]);
   });
 
   it('the prose of a mail names no rename', () => {
     const c = pure();
-    const prose = '-- \n2.50.0\n\nSubject: x\n\nrename to other.ts\n---\n';
+    const named = `rename from src/clock.test.ts\nrename to src/clock.ts\n`;
+    const prose = `-- \n2.50.0\n\nSubject: x\n\n${named}\nrename to other.ts\n---\n`;
     const edit = `diff --git a/z b/z\n--- a/z\n+++ b/z\n@@ -1 +1 @@\n-x\n+y\n`;
     const got = json({ ...c, diff: c.diff + prose + edit + prose });
     const only = { from: OLD, to: NEW, read: true, tests: 12 };
     expect(got.renamed_out).toEqual([only]);
+    // After a header with no hunk, the blank line of `git log -p` ends it.
+    const mode = 'diff --git a/z b/z\nold mode 100644\nnew mode 100755\n';
+    const log = json({ ...c, diff: `${mode}\n${named}${edit}` });
+    expect(log).not.toHaveProperty('renamed_out');
+    expect(log.captured).toEqual([]);
+  });
+
+  it('a real `format-patch` series', () => {
+    const r = repo();
+    r.commit({ 'z.txt': ['a'], ...CLOCK }, 'chore: start');
+    r.commit({ 'z.txt': ['b'], ...CLOCK }, 'one');
+    const clock = `${DIR}/clock`;
+    const named = `rename from ${clock}.test.ts\nrename to ${clock}.ts`;
+    r.commit({ 'z.txt': ['c'], ...CLOCK }, `two\n\n${named}`);
+    const diff = r.git('format-patch', '--stdout', 'HEAD~2');
+    expect(diff).toContain(`\n${named}\n`);
+    expect(captured({ tmp: r.tmp, diff })).toEqual([]);
   });
 });
 
@@ -349,6 +519,43 @@ describe('where the old tests are read from', () => {
     // What the diff shows is enough to alarm; that it is not all is said too.
     const got = json(noGit({ ...c, diff }));
     expect(got).toMatchObject({ code: 1, renamed_out: [{ read: false }] });
+  });
+
+  it('a directory of that name at the base is not the old file', () => {
+    const r = repo();
+    r.commit({ [`${OLD}/x.txt`]: ['x'], ...CLOCK }, 'chore: start');
+    r.git('checkout', '-qb', 'topic');
+    r.commit({ [OLD]: BODY, ...CLOCK }, 'test: more');
+    r.commit({ [NEW]: BODY, ...CLOCK }, 'refactor: tidy');
+    const diff = r.git('diff', 'HEAD~1', 'HEAD');
+    fs.rmSync(path.join(r.tmp, NEW));
+    const got = json({ tmp: r.tmp, diff });
+    expect(got).toMatchObject({ code: 3, renamed_out: [{ read: false }] });
+  });
+
+  it('a name with a newline does not shift the files after it', () => {
+    const [from, to] = [`${DIR}/a\nb.test.ts`, `${DIR}/a\nb.ts`];
+    const odd = ["it('odd', () => {});"];
+    const c = change({ [OLD]: BODY, [from]: odd }, { [NEW]: BODY, [to]: odd });
+    fs.rmSync(path.join(c.tmp, NEW)); // so only git can answer for this one
+    expect(captured(own(c))).toEqual([`${from}: odd`, ...at(OLD)]);
+  });
+
+  it('a diff cut off, from another base: the tests it shows count too', () => {
+    const r = repo();
+    r.commit({ [OLD]: ["it('other', () => {});"], ...CLOCK }, 'chore: start');
+    r.git('checkout', '-qb', 'topic');
+    r.commit({ [OLD]: BODY, ...CLOCK }, 'test: more');
+    const left = REST.filter((_, i) => i !== 5 && i !== 10);
+    r.commit({ [NEW]: [IMPORT, ...left], ...CLOCK }, 'chore: tidy');
+    const diff = r.git('diff', '-U1', 'HEAD~1', 'HEAD').slice(0, -40);
+    expect(diff).toContain("\n-it('t5'");
+    expect(diff).not.toMatch(/^.import/m); // only the file on disk has it
+    const got = json({ tmp: r.tmp, diff });
+    expect(got.captured.map((d: { name: string }) => d.name)).toEqual(
+      expect.arrayContaining(['other', 't5']),
+    );
+    expect(got.code).toBe(1);
   });
 
   it('git and the disk disagree: the tests of both, and no certainty', () => {

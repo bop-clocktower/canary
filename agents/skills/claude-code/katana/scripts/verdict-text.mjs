@@ -60,10 +60,10 @@ const malformedLine = (files) =>
 /** #2120: a rename that stopped a file's tests, or may have. */
 const movedOutLine = ({ from, to, read, tests }) =>
   read
-    ? `  ${from} was renamed to ${to}, which is not a test path, so its ` +
-      `${tests} test(s) no longer run.`
-    : `\u{26A0} Cannot read ${from} as it was before the diff renamed it to ` +
-      `${to}, which is not a test path: its tests no longer run, some may be ` +
+    ? `  ${logLine(from)} was renamed to ${logLine(to)}, which is not a test ` +
+      `path, so the ${tests} test(s) katana found in it no longer run.`
+    : `\u{26A0} Cannot read ${logLine(from)} as it was before the diff renamed ` +
+      `it to ${logLine(to)}, which is not a test path: its tests no longer run, some may be ` +
       'missing here, and 0 alarms is not a pass.';
 
 /** `\xHH` up to U+00FF, `\u{H...}` above: the code point, not its UTF-16 units. */

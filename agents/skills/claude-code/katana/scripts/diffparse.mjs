@@ -29,7 +29,7 @@ function unquote(p) {
 
 /** The path a `---` or `+++` line names; null for /dev/null. */
 function headerPath(raw) {
-  const target = stripAb(raw.slice(4).trim());
+  const target = stripAb(unquote(raw.slice(4).trim()));
   return target === '/dev/null' ? null : target;
 }
 
@@ -37,8 +37,9 @@ function headerPath(raw) {
  * @typedef {{oldStart: number, newStart: number, oldLeft: number,
  *            newLeft: number, lines: string[]}} Hunk
  * @typedef {{file: string, was: string, deleted: boolean, malformed: boolean,
- *            hunks: Hunk[], exact?: boolean}} DiffFile
+ *            hunks: Hunk[], exact?: boolean, renamed?: DiffFile}} DiffFile
  *   `exact` is set on a rename: whether git called the two files identical.
+ *   `renamed` is set by movedout.mjs: the rename that a deletion stands for.
  */
 
 /** @returns {Hunk|null} */
@@ -71,18 +72,18 @@ const isOpen = (hunk) => hunk.oldLeft > 0 || hunk.newLeft > 0;
 
 /** Leave the current file; `was` is the old path when a `---` line did it. */
 function leaveFile(st, was) {
-  st.file = st.hunk = null;
+  st.file = st.hunk = st.head = null;
   st.was = was;
 }
 
-const HEAD_RE = /^(rename from|rename to|similarity index) (.*?)\r?$/;
+const HEAD_RE =
+  /^(rename from|rename to|(?:dis)?similarity index|index|copy (?:from|to)|(?:old|new|new file|deleted file) mode) (.*?)\r?$/;
 
 /**
  * A line of git's own header. A rename is a file section from here on: an
  * unedited one has no `---`, `+++` or hunk to say that it happened.
  */
-function headLine(st, raw) {
-  const [, key, value] = HEAD_RE.exec(raw) ?? [];
+function headLine(st, [, key, value]) {
   if (key === 'similarity index') st.head.exact = value === '100%';
   if (key === 'rename from') st.head.was = unquote(value);
   if (key !== 'rename to' || st.head.was === undefined) return;
@@ -90,7 +91,6 @@ function headLine(st, raw) {
   const rest = { deleted: false, malformed: false, hunks: [], exact };
   st.renamed = { file: unquote(value), was, ...rest };
   st.files.push(st.renamed);
-  st.head = null; // nothing after this line names a path but the hunks
 }
 
 /** The rename whose hunks follow this `+++` line, or null. */
@@ -130,13 +130,18 @@ function hunkLine(st, raw) {
   st.hunk?.lines.push(raw);
 }
 
-/** The next `diff --git`, its header, or the text between a mail's patches. */
+/**
+ * The next `diff --git`, a line of its header, or the text between a mail's
+ * patches. The header ends at the first line that is not one of git's, so a
+ * commit message that says `rename from x` renames nothing.
+ */
 function betweenFiles(st, raw) {
-  leaveFile(st, null);
-  if (raw.startsWith('diff --git ')) {
-    st.head = {};
-    st.renamed = null;
-  } else if (st.head) headLine(st, raw);
+  const { head } = st;
+  const field = head && HEAD_RE.exec(raw);
+  if (raw !== '') leaveFile(st, null);
+  st.head = raw.startsWith('diff --git ') ? {} : field && head;
+  if (field) headLine(st, field);
+  else st.renamed = null;
 }
 
 /** A line no open hunk expects: a header, a stray hunk line, or prose. */
@@ -146,7 +151,7 @@ function outsideHunk(st, raw, next) {
   if (raw.startsWith('+++ ') && !st.hunk) return enterFile(st, raw);
   if (st.file && raw !== '-- ' && /^(?:@@|[-+ ])/.test(raw))
     return hunkLine(st, raw);
-  if (raw !== '') betweenFiles(st, raw);
+  betweenFiles(st, raw);
 }
 
 /** A hunk that ends before its counts are met was cut short. */
