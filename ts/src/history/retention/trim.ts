@@ -26,6 +26,8 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+import { sortedByTime } from '../../util/order.js';
+
 /** What a trim did, in denominators a caller can report honestly. */
 export interface TrimResult {
   before: number;
@@ -35,8 +37,7 @@ export interface TrimResult {
 
 interface RawLine {
   raw: string;
-  /** Epoch ms; -Infinity when the run records no readable time. */
-  at: number;
+  timestamp: unknown;
   index: number;
 }
 
@@ -68,8 +69,7 @@ export function trimStoreToNewest(path: string, keep: number): TrimResult {
   }
 
   const survivorIndexes = new Set(
-    [...lines]
-      .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at))
+    sortedByTime(lines)
       .slice(-keep)
       .map((l) => l.index),
   );
@@ -105,14 +105,6 @@ function replaceFile(path: string, content: string): void {
   }
 }
 
-/** A run's time as an instant; a time with no zone is UTC, as `record` reads it. */
-function instantOf(timestamp: unknown): number {
-  if (typeof timestamp !== 'string') return -Infinity;
-  const zoneless = /\d[T ]\d\d:[\d:.]+$/.test(timestamp);
-  const ms = Date.parse(zoneless ? `${timestamp}Z` : timestamp);
-  return Number.isNaN(ms) ? -Infinity : ms;
-}
-
 /** The raw NDJSON lines with just enough parsed out to order them. */
 function readRawLines(path: string): RawLine[] {
   let text: string;
@@ -130,7 +122,7 @@ function readRawLines(path: string): RawLine[] {
     const record = JSON.parse(line) as { timestamp?: unknown };
     lines.push({
       raw: line,
-      at: instantOf(record.timestamp),
+      timestamp: record.timestamp,
       index: lines.length,
     });
   }

@@ -6,6 +6,7 @@
  */
 
 import { measurabilityOf, type FlakyWindow } from '../../util/flake-window.js';
+import { sortedByTime } from '../../util/order.js';
 
 /** The store seam: raw records, or nothing when the backend has none to give. */
 interface WindowSource {
@@ -33,11 +34,8 @@ export async function describeFlakyWindow(
   const all = await store.readAll();
   const scoped = suite ? all.filter((r) => r.suite === suite) : all;
   // TIME order, as `queryFlaky` windows it: a backfilled older run appended
-  // last is not in the newest window (stable sort keeps untimestamped rows).
-  const at = (r: { timestamp?: string | null }): string => r.timestamp ?? '';
-  const newest = [...scoped].sort((a, b) =>
-    at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0,
-  );
-  const read = newest.slice(-window) as { reporter_format?: string | null }[];
+  // last is not in the newest window.
+  const newest = sortedByTime(scoped).slice(-window);
+  const read = newest as { reporter_format?: string | null }[];
   return { runs_read: read.length, flaky_measurable: measurabilityOf(read) };
 }
