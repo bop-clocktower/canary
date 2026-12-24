@@ -156,6 +156,14 @@ function oldText(sections, disk) {
   return lines.map((l) => l.slice(1)).join('\n');
 }
 
+/** A file's text `[before, after]` the diff, or null when either is unknown. */
+export function bothTexts(repo, diff, file) {
+  const now = touchedText(repo, file);
+  const touched = parseDiff(diff).filter((s) => s.file === file);
+  const was = now === null ? null : oldText(touched, now);
+  return was === null ? null : [was, now];
+}
+
 /**
  * What the run can see: the repo's test files as they are now (lazily), and
  * each deleted test's file `before` the diff, read at its old path: the diff

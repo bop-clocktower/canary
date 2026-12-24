@@ -42,8 +42,22 @@ a prettier reflow of a long signature, or a `.skip` lifted in place, was enough
 (#783). The ledger is append-only, so such a row is permanent and cannot be
 corrected without the hand-edit the ledger exists to prevent; and a consumer
 that attributes on the newest matching row would hand every test under a phantom
-removal of a `describe` the wrong ticket. A **rename** is still a removal — the
-old title's coverage really is gone.
+removal of a `describe` the wrong ticket. A **rename** is still a removal:
+katana cannot prove from a diff that nothing else about the test changed.
+
+**A likely rename gets a hint (#1528).** When exactly one test that is new to
+the file has the same body as the removed one, katana names it, beside the alarm
+if that test alarmed:
+
+```text
+  tests/cart.test.ts: "adds" may have been renamed to "adds one": the body looks the same. Check that nothing else about the test changed.
+```
+
+The hint is a guess for a person to check. It never changes the ledger row, the
+alarm, the counts or the exit code. The body is the test's own lines, so a skip
+on the new title, or a changed fixture or mock, does not stop the hint. Two
+possible matches give no hint, and neither does a file on disk that does not
+match the diff.
 
 ## The one thing it alarms on
 
@@ -741,6 +755,10 @@ a usage request or a typo never mutates the working tree.
   }
 }
 ```
+
+A removal with a [likely new title](#what-it-captures) has that title in an
+optional `possible_rename` on its `captured` entry. It is absent when there is
+no hint, and it is never written to the ledger.
 
 A degraded run adds a top-level `"degraded_notice"` and an empty `findings`, and
 has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
