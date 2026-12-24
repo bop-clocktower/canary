@@ -290,6 +290,38 @@ describe('a value that cannot carry the unit is a usage error', () => {
     });
   }
 
+  // #2084: these six took a bare parseInt. `--min-suites two` compared against
+  // NaN and printed a clean "No common failures" at exit 0.
+  const counts: [string, string, string][] = [
+    ['area-health', '--weeks', 'WEEKS'],
+    ['common-failures', '--min-suites', 'SUITES'],
+    ['regression-candidates', '--min-green', 'RUNS'],
+    ['regression-candidates', '--recent-failures', 'RUNS'],
+    ['digest', '--weeks', 'WEEKS'],
+    ['digest', '--min-suites', 'SUITES'],
+  ];
+  it.each(counts)('%s %s takes only a whole count', async (sub, flag, unit) => {
+    const cmd = createAnalyzeCommand({ out: () => {}, err: () => {} });
+    cmd.commands.forEach((c) => c.configureOutput({ writeErr: () => {} }));
+    await expect(
+      cmd.parseAsync([sub, flag, 'two'], { from: 'user' }),
+    ).rejects.toThrow(`${flag} takes a whole number of ${unit}`);
+    const tmp = seededCwd();
+    try {
+      for (const bad of ['two', '0', '-1', '2.5', '3x', '']) {
+        const res = await invokeCanary(['analyze', sub, `${flag}=${bad}`], {
+          cwd: tmp,
+        });
+        expect([bad, res.code]).toEqual([bad, 2]);
+        expect(res.stdout).toBe('');
+      }
+      const ok = await invokeCanary(['analyze', sub, flag, '1'], { cwd: tmp });
+      expect(ok.code).not.toBe(2);
+    } finally {
+      rmTmp(tmp);
+    }
+  });
+
   it('rejects a delta above 100 percentage points', async () => {
     const tmp = seededCwd();
     try {

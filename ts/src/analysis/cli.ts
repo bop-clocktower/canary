@@ -201,18 +201,18 @@ function cannotVerifyRawRecords(
 const UNSIGNED_NUMBER = /^(\d+(\.\d+)?|\.\d+)$/;
 
 /**
- * A whole count of runs, >= 1.
+ * A whole count of runs (or of `unit`), >= 1.
  *
  * The bare `Number.parseInt` this replaces mapped `--window seven` to `NaN`,
  * which the query layer happily compared against and matched nothing -- a
  * silent abstention wearing a clean fleet's clothes. A value that cannot mean
  * what the flag says is a usage error instead.
  */
-function parseRuns(flag: string): (raw: string) => number {
+function parseRuns(flag: string, unit = 'RUNS'): (raw: string) => number {
   return (raw) => {
     if (!/^\d+$/.test(raw.trim()) || Number.parseInt(raw, 10) < 1) {
       throw new InvalidArgumentError(
-        `${flag} takes a whole number of RUNS, at least 1 (e.g. 30); ` +
+        `${flag} takes a whole number of ${unit}, at least 1 (e.g. 30); ` +
           `got "${raw}".`,
       );
     }
@@ -773,7 +773,7 @@ export function createAnalyzeCommand(
     .addOption(
       new Option('--weeks <weeks>', 'Trend window, in whole weeks.')
         .default(4)
-        .argParser((v) => Number.parseInt(v, 10)),
+        .argParser(parseRuns('--weeks', 'WEEKS')),
     )
     .addOption(new Option('--db-url <url>', DB_URL_DESC).env(DB_URL_ENV))
     .option('--json', JSON_DESC)
@@ -791,7 +791,7 @@ export function createAnalyzeCommand(
         'Report a failure only once it appears in this many SUITES.',
       )
         .default(2)
-        .argParser((v) => Number.parseInt(v, 10)),
+        .argParser(parseRuns('--min-suites', 'SUITES')),
     )
     .addOption(new Option('--db-url <url>', DB_URL_DESC).env(DB_URL_ENV))
     .option('--json', JSON_DESC)
@@ -808,7 +808,7 @@ export function createAnalyzeCommand(
         'Length of the prior green streak, in RUNS.',
       )
         .default(5)
-        .argParser((v) => Number.parseInt(v, 10)),
+        .argParser(parseRuns('--min-green')),
     )
     .addOption(
       new Option(
@@ -816,7 +816,7 @@ export function createAnalyzeCommand(
         'Consecutive failing RUNS required after the streak.',
       )
         .default(3)
-        .argParser((v) => Number.parseInt(v, 10)),
+        .argParser(parseRuns('--recent-failures')),
     )
     .addOption(new Option('--db-url <url>', DB_URL_DESC).env(DB_URL_ENV))
     .option('--json', JSON_DESC)
@@ -852,7 +852,7 @@ export function createAnalyzeCommand(
     .addOption(
       new Option('--weeks <weeks>', 'Area-health trend window, in whole weeks.')
         .default(4)
-        .argParser((v) => Number.parseInt(v, 10)),
+        .argParser(parseRuns('--weeks', 'WEEKS')),
     )
     .addOption(
       new Option(
@@ -860,7 +860,7 @@ export function createAnalyzeCommand(
         'Report a failure only once it appears in this many SUITES.',
       )
         .default(2)
-        .argParser((v) => Number.parseInt(v, 10)),
+        .argParser(parseRuns('--min-suites', 'SUITES')),
     )
     .option('--suite <suite>', 'Filter to a specific suite.')
     .addOption(
