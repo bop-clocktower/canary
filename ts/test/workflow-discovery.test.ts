@@ -1056,7 +1056,7 @@ describe('fetchJira degenerate responses', () => {
   it('renders errorMessages Python-repr style in the refusal', async () => {
     setCreds();
     const cases: [string, unknown, string][] = [
-      ["O'K", null, `"O'K" not found or access denied: None`],
+      ['P', ["O'K", null], `'P' not found or access denied: ["O'K", None]`],
       ['P', true, `'P' not found or access denied: True`],
       ['P', false, `'P' not found or access denied: False`],
       ['P', 42, `'P' not found or access denied: 42`],

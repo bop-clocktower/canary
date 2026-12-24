@@ -37,7 +37,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import { ensureAscii } from '../util/ensure-ascii.js';
-import { httpsRefusal } from './jira-origin.js';
+import { defaultHttpClient } from './jira-http.js';
+import type { HttpClient, HttpResponse } from './jira-http.js';
+import { httpsRefusal, projectKeyRefusal } from './jira-origin.js';
 import { SymlinkRefusedError, writeBelowNoFollow } from './no-follow-write.js';
 
 // ---------------------------------------------------------------------------
@@ -80,27 +82,11 @@ function rstripChar(s: string, ch: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// HTTP + subprocess seams
+// Subprocess seam (the HTTP one is jira-http.ts, re-exported for callers)
 // ---------------------------------------------------------------------------
 
-/** A single HTTP request (Python `urllib.request.Request`). */
-export interface HttpRequest {
-  url: string;
-  method?: string;
-  headers?: Record<string, string>;
-  body?: string;
-  timeout?: number; // seconds (informational)
-}
-
-/** A read HTTP response (body already consumed). */
-export interface HttpResponse {
-  ok: boolean; // status in [200, 300)
-  status: number;
-  text: string;
-}
-
-/** Injectable HTTP transport. A rejected promise models Python's `URLError`. */
-export type HttpClient = (req: HttpRequest) => Promise<HttpResponse>;
+export { defaultHttpClient } from './jira-http.js';
+export type { HttpClient, HttpResponse } from './jira-http.js';
 
 /** Result of a subprocess run (Python `subprocess.CompletedProcess`). */
 export interface SubprocessResult {
@@ -120,15 +106,6 @@ export class CommandNotFoundError extends Error {}
 
 /** Analog of Python `subprocess.TimeoutExpired`. */
 export class SubprocessTimeoutError extends Error {}
-
-/** Default HTTP transport over global `fetch`. */
-export const defaultHttpClient: HttpClient = async (req) => {
-  const init: RequestInit = { method: req.method ?? 'GET' };
-  if (req.headers !== undefined) init.headers = req.headers;
-  if (req.body !== undefined) init.body = req.body;
-  const resp = await fetch(req.url, init);
-  return { ok: resp.ok, status: resp.status, text: await resp.text() };
-};
 
 /** Default subprocess runner over `spawnSync` with an unbounded output buffer. */
 export const defaultSubprocess: SubprocessRun = (cmd, opts = {}) => {
@@ -612,6 +589,9 @@ export class WorkflowDiscovery {
 
   /** Python: `WorkflowDiscovery._fetch_jira`. */
   async fetchJira(projectKey: string): Promise<WorkflowMapping> {
+    // Before the credentials: the key goes into the URL and the JQL (#2110).
+    const refusal = projectKeyRefusal(projectKey);
+    if (refusal !== null) throw new WorkflowDiscoveryError(refusal);
     const { baseUrl, headers } = jiraCredentials();
     // Capture the URL so ticket_updater can use it without requiring the env var.
     const discoveredBaseUrl = baseUrl;
