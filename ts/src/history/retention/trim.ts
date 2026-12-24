@@ -14,7 +14,17 @@
  * implements.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
 
 /** What a trim did, in denominators a caller can report honestly. */
 export interface TrimResult {
@@ -25,7 +35,8 @@ export interface TrimResult {
 
 interface RawLine {
   raw: string;
-  timestamp: string;
+  /** Epoch ms; -Infinity when the run records no readable time. */
+  at: number;
   index: number;
 }
 
@@ -36,7 +47,10 @@ interface RawLine {
  *
  *   - "Newest" is TIME order, not append order, the same rule `queryFlaky` and
  *     `querySummary` apply (#604). A backfilled older run appended last must
- *     not survive while a genuinely newer run is dropped.
+ *     not survive while a genuinely newer run is dropped. The times are
+ *     compared as instants, since two offsets or `Z` and `+00:00` do not sort
+ *     as text (#2084); on a tie the run appended later is the newer. A run with
+ *     no readable time counts as the oldest.
  *   - Surviving rows are written back as their ORIGINAL bytes, not
  *     re-serialized from a parsed record. Re-serializing would silently drop
  *     any field this version does not model, turning a retention operation
@@ -55,7 +69,7 @@ export function trimStoreToNewest(path: string, keep: number): TrimResult {
 
   const survivorIndexes = new Set(
     [...lines]
-      .sort((a, b) => cmp(a.timestamp, b.timestamp))
+      .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at))
       .slice(-keep)
       .map((l) => l.index),
   );
@@ -63,13 +77,40 @@ export function trimStoreToNewest(path: string, keep: number): TrimResult {
   // append log, and readers that do not sort (e.g. `readAll`) should still see
   // it in the order it was written.
   const survivors = lines.filter((l) => survivorIndexes.has(l.index));
-  writeFileSync(path, survivors.map((l) => l.raw).join('\n') + '\n', 'utf-8');
+  replaceFile(path, survivors.map((l) => l.raw).join('\n') + '\n');
 
   return {
     before: lines.length,
     after: survivors.length,
     removed: lines.length - survivors.length,
   };
+}
+
+/**
+ * Swap the store's content in one rename, so a crash or a full disk leaves the
+ * old store whole. The rename targets the real file: a store reached through a
+ * symlink stays one. The new private directory keeps the temp name out of
+ * anyone else's hands, and the store keeps its mode.
+ */
+function replaceFile(path: string, content: string): void {
+  const target = realpathSync(path);
+  const dir = mkdtempSync(`${target}.tmp-`);
+  try {
+    const temp = join(dir, 'store');
+    writeFileSync(temp, content, 'utf-8');
+    chmodSync(temp, statSync(target).mode & 0o7777);
+    renameSync(temp, target);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** A run's time as an instant; a time with no zone is UTC, as `record` reads it. */
+function instantOf(timestamp: unknown): number {
+  if (typeof timestamp !== 'string') return -Infinity;
+  const zoneless = /\d[T ]\d\d:[\d:.]+$/.test(timestamp);
+  const ms = Date.parse(zoneless ? `${timestamp}Z` : timestamp);
+  return Number.isNaN(ms) ? -Infinity : ms;
 }
 
 /** The raw NDJSON lines with just enough parsed out to order them. */
@@ -86,16 +127,12 @@ function readRawLines(path: string): RawLine[] {
   for (const rawLine of text.split('\n')) {
     const line = rawLine.trim();
     if (!line) continue;
-    const record = JSON.parse(line) as { timestamp?: string | null };
+    const record = JSON.parse(line) as { timestamp?: unknown };
     lines.push({
       raw: line,
-      timestamp: record.timestamp ?? '',
+      at: instantOf(record.timestamp),
       index: lines.length,
     });
   }
   return lines;
-}
-
-function cmp(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
