@@ -31,7 +31,14 @@ function blankOptions(path: string): BlankOptions {
   return { python: isPython(path), jsx: MAY_HOLD_JSX.test(path) };
 }
 
-const WAIT = String.raw`(?<![\w$.])(time\.sleep|page\.waitForTimeout)\s*\(`;
+/** The spellings of a Playwright wait that can be replaced (#2127). */
+export const PAGE_WAIT = String.raw`(?:this\.)?page[ \t]*\??\.[ \t]*waitForTimeout`;
+
+/** Those to name: also on any other object's `page`, over lines or with `!`. */
+const WAIT = String.raw`(?<![\w$])((?<!\.)time\.sleep|page(?:\s*!)?\s*\??\.\s*waitForTimeout)\s*\(`;
+
+/** The callee as one word, however it was spread out. */
+const nameOf = (m: RegExpMatchArray): string => m[1]!.replace(/\s+/g, '');
 
 /** Every sleep/wait call in `code`, by line, but those surely in a comment. */
 export function findWaits(code: string, path: string): Wait[] {
@@ -45,7 +52,7 @@ export function findWaits(code: string, path: string): Wait[] {
   for (const m of only.matchAll(token)) {
     if (m[1] !== undefined) {
       // Until its `)` turns up on the same line, a call spans lines.
-      const wait = { name: m[1], line, spansLines: true };
+      const wait = { name: nameOf(m), line, spansLines: true };
       waits.push(wait);
       seen.add(m.index);
       open.push(wait);
@@ -75,7 +82,7 @@ function hiddenWaits(code: string, path: string, seen: Set<number>): Wait[] {
     const sure =
       from - start < 999 && surelyText(code.slice(start, from), isPython(path));
     if (!seen.has(from) && !sure)
-      waits.push({ name: m[1]!, line, spansLines: false, hidden: true });
+      waits.push({ name: nameOf(m), line, spansLines: false, hidden: true });
   }
   return waits;
 }
@@ -101,8 +108,9 @@ export interface Removal {
 }
 
 /** A wait that is alone on its line and closes there, once blanked. */
-const WHOLE_CALL =
-  /^\s*(?:await\s+)?(?:time\.sleep|page\.waitForTimeout)\s*\([^()]*\)\s*;?\s*$/;
+const WHOLE_CALL = new RegExp(
+  String.raw`^\s*(?:await\s+)?(?:time\.sleep|${PAGE_WAIT})\s*\([^()]*\)\s*;?\s*$`,
+);
 
 /**
  * A lookup for `code`: may the match at `[at, at + length)` be replaced, and
