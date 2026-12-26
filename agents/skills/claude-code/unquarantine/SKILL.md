@@ -398,6 +398,16 @@ covers four cases: no `--results` or `--artifact`, CI not finished, no such
 artifact, or a document with no test cases. It never falls back to the run's
 overall conclusion. `--strict` exits `1` when a lifted test failed or was flaky.
 
+### Restore the gates the quarantine moved
+
+If quarantining the test loosened a gate, such as a coverage baseline or a skip
+limit, restore the old value in the **same PR** that turns the test back on. The
+tracking issue and the quarantine PR record it. `verdict` does not do this, so
+add it to the trial PR after `--apply`, before the merge. If the gate cannot
+return to its old value, say why in the PR.
+
+A release is finished when the test passes and the old values are back.
+
 ## The producer side: `quarantine` and `migrate`
 
 A marker with no ledger row is a skip nobody can chase. A row with no marker is
@@ -434,6 +444,18 @@ The command refuses, and touches nothing, in these cases:
   `pending-feature`;
 - the test is not in the file, or is already switched off;
 - the ledger is corrupt.
+
+#### Adjust the gates the skip moves
+
+A skipped test still counts against gates such as a coverage baseline or a skip
+limit. The command does not check them, so before you push:
+
+1. Run every gate the skipped test can move.
+2. If one goes red, adjust it in the **same PR** as the quarantine, and no
+   further than the skip requires.
+3. State the old value, the new value and why in the PR. Loosening a gate is a
+   person's decision, so get their approval first.
+4. Add a step to the tracking issue to restore the old value on release.
 
 ### `migrate`: one-shot, markers to rows
 
