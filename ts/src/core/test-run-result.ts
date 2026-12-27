@@ -4,6 +4,7 @@ import { stripVTControlCharacters } from 'node:util';
 
 import { CanaryTestExecutor } from './executor.js';
 
+type Tail = { lines: string[]; truncated: boolean };
 type RunResult = Record<string, unknown>;
 type RowFn = (row: string, raw: string) => boolean;
 
@@ -53,19 +54,25 @@ function tally(tokens: string[], errors = 0): Counts | null {
 }
 
 // Bound the stream before VT stripping. Stop at the first oversized line from the end.
-function tailLines(text: string): string[] {
-  if (text.length > MAX_TAIL) {
+function tailLines(text: string): Tail {
+  let truncated = text.length > MAX_TAIL;
+  if (truncated) {
     const cut = text.length - MAX_TAIL;
     const from = text[cut - 1] === '\n' ? cut : text.indexOf('\n', cut) + 1;
     text = from ? text.slice(from) : '';
   }
   const lines: string[] = [];
   for (const raw of text.split(/\r?\n/).reverse()) {
-    if (raw.length > MAX_LINE) break;
+    if (raw.length > MAX_LINE) {
+      // An indented test title, a count or an ANSI prefix can hide part
+      // of the Playwright footer. Plain unindented log text ends it.
+      truncated = /^[ \t\d\u001b]/.test(raw);
+      break;
+    }
     const clean = stripVTControlCharacters(raw);
     if (clean.trim()) lines.push(clean);
   }
-  return lines;
+  return { lines, truncated };
 }
 
 function footerRow(lines: string[], skip: RegExp, on?: RowFn): string | null {
@@ -109,25 +116,26 @@ function parseVitest(lines: string[]): Counts | null {
 }
 
 // Playwright can interleave failed test names with its multi-line status footer.
-function parsePlaywright(lines: string[]): Counts | null {
+function parsePlaywright({ lines, truncated }: Tail): Counts | null {
   const statuses: string[] = [];
   const skip = /^(?:To open last HTML report run:|npx playwright show-report)/;
-  footerRow(lines, skip, (row, raw) => {
+  const boundary = footerRow(lines, skip, (row, raw) => {
     if (/^[ \t]{4}/.test(raw) && /[ \t]›[ \t]|:\d+:\d+/.test(raw)) return true;
     const match = PW_ROW.exec(row);
     if (match) statuses.push(match[1]!);
     return Boolean(match);
   });
-  return tally(statuses);
+  return truncated && boundary === null ? null : tally(statuses);
 }
 
-function parseSummary(lines: string[]): Counts | null {
+function parseSummary(tail: Tail): Counts | null {
+  const { lines } = tail;
   if (!lines.length) return null;
   const hit = parsePytest(lines[0]!.trim()) ?? parseVitest(lines);
   if (hit) return hit;
   const row = footerRow(lines, JEST_SKIP);
   if (row?.startsWith('Tests:')) return tally(row.slice(6).split(','));
-  return parsePlaywright(lines);
+  return parsePlaywright(tail);
 }
 
 function abstentionReason(c: Counts): string {
@@ -173,7 +181,7 @@ export function executeRun(file: string, framework: string): RunResult {
     const [log, diag] = [tailLines(out), tailLines(err)];
     const counts = parseSummary(log) ?? parseSummary(diag);
     const isError = (line: string) => vitestErr(line) !== null;
-    const row = counts ? '' : [...log, ...diag].find(isError);
+    const row = counts ? '' : [...log.lines, ...diag.lines].find(isError);
     return { ...toResult(counts, code, vitestErr(row)), output: out + err };
   } catch (exc) {
     const output = exc instanceof Error ? exc.message : String(exc);

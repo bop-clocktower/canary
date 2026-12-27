@@ -474,6 +474,34 @@ describe('runTestsImpl summary counts (#1939)', () => {
     runner_error: false,
   };
 
+  it('leaves counts unknown when the tail starts inside a Playwright footer', () => {
+    const detail =
+      '    [chromium] › tests/login.spec.ts:3:1 › ' + 'x'.repeat(60);
+    const many = '  400 failed\n' + (detail + '\n').repeat(400);
+    const long = detail + 'y'.repeat(1024);
+    for (const stdout of [
+      many + '  2 passed (15s)\n',
+      `  1 failed\n${long}\n  2 passed (1s)\n`,
+    ]) {
+      expect(run(stdout, 1)).toMatchObject({
+        ...UNKNOWN_COUNTS,
+        runner_error: true,
+      });
+    }
+    expect(run('', 0, `  1 flaky\n${long}\n  2 skipped\n`)).toMatchObject(
+      UNKNOWN_COUNTS,
+    );
+  });
+
+  it('counts a complete Playwright footer after a cut in earlier log output', () => {
+    const log = 'output\n'.repeat(5000);
+    expect(run(log + '  2 passed (1s)\n')).toMatchObject({
+      passed: 2,
+      failed: 0,
+      executed: 2,
+    });
+  });
+
   it('accepts a 1024-char raw summary line and skips overlong raw lines', () => {
     const summaryLine = '1 passed in 0.01s';
     expect(
