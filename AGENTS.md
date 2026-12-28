@@ -136,8 +136,8 @@ The four gates don't cover everything CI blocks on:
 
 - Changed code? Also run the perf, arch and entropy ratchets before you push.
   The [harness guide](docs/guides/harness-dependency-surface.md) explains them,
-  and `harness-quality.yml` (perf, entropy) and `harness-architecture.yml`
-  (arch) in `.github/workflows/` have the exact commands.
+  and `harness-quality.yml` (perf, entropy) and `harness.yml` (arch) in
+  `.github/workflows/` have the exact commands.
 - Changed tests? From the repo root, run both strict linters:
 
   ```bash
