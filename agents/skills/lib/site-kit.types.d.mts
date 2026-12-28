@@ -39,6 +39,8 @@ interface RunFacts {
   carried: TestResult[];
   ciUrl: string | null;
   level: string | null;
+  /** What its tests ran against, strongest first; `unknown` when unsaid. */
+  ranAgainst: string[];
   collected: boolean;
 }
 
