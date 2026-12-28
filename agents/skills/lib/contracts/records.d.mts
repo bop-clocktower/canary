@@ -32,6 +32,8 @@ export interface TestResult extends TestRef {
   /** Absent = the suite said nothing; [] = the test covers no feature. */
   features?: string[];
   description?: string | null;
+  /** null = the label it was given was not valid. */
+  ran_against?: string | null;
 }
 
 export type Totals = Record<TestStatus | 'total', number>;
@@ -48,6 +50,7 @@ export interface RunInfo {
   status: RunStatus;
   shard: { index: number; total: number } | null;
   level?: string | null;
+  ran_against?: string | null;
 }
 
 export interface RunRecord {

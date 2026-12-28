@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+
 import { findMock } from '../src/core/mock-patterns.js';
-import { labelOf, ownLabel } from '../src/core/ran-against.js';
+import { RAN_AGAINST, labelOf, ownLabel } from '../src/core/ran-against.js';
 
 describe('labelOf: the weaker label wins', () => {
   it.each([
@@ -76,4 +78,17 @@ describe('findMock', () => {
       line: 1,
     });
   });
+});
+
+it('the npm reporter has the same labels', () => {
+  const src = readFileSync(
+    new URL(
+      '../../npm/src/reporters/ingest/entry/ran-against.ts',
+      import.meta.url,
+    ),
+    'utf-8',
+  );
+  const list = /RAN_AGAINST = \[([^\]]+)\]/.exec(src)?.[1] ?? '';
+  const labels = [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  expect(labels).toEqual([...RAN_AGAINST]);
 });

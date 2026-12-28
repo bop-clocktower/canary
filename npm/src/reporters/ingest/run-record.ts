@@ -5,6 +5,7 @@
 // itself is unchanged; this is a second, contract-shaped view of it.
 import fs from "node:fs";
 import path from "node:path";
+import type { RunLabels } from "./entry/ran-against.js";
 import type { IngestPayload, ResultEntry, Shard } from "./payload.js";
 import { errText, log, warn } from "./transport.js";
 
@@ -15,12 +16,14 @@ export interface RunRecordContext {
   fullResultStatus?: string;
   env: NodeJS.ProcessEnv;
   version: string;
+  /** What the run and its tests ran against; beside the payload, which never carries it. */
+  ranAgainst?: RunLabels;
 }
 
 const SHA = /^[0-9a-f]{7,64}$/;
 
 export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
-  const results = payload.results.map(toResult);
+  const results = payload.results.map((r) => toResult(r, ctx.ranAgainst?.byTitle.get(r.full_title)));
   const count = (s: string) => results.filter((r) => r.status === s).length;
   const shard = ctx.shard && ctx.shard.total > 1 ? { index: ctx.shard.current, total: ctx.shard.total } : null;
   return {
@@ -42,6 +45,7 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
       status: contractStatus(payload.status, ctx.fullResultStatus),
       shard,
       ...(isText(payload.level) ? { level: payload.level } : {}),
+      ...(ctx.ranAgainst?.run ? { ran_against: ctx.ranAgainst.run } : {}),
     },
     totals: {
       passed: count("passed"),
@@ -72,7 +76,7 @@ export const INTERRUPTED_PREFIX = "interrupted: ";
  * (#1149); the contract has its own status. The `interrupted` tag is not the
  * signal: a user's own `@interrupted` tag lands in the same list.
  */
-function toResult(r: ResultEntry) {
+function toResult(r: ResultEntry, ranAgainst: string | null | undefined) {
   const interrupted = r.status === "failed" && r.error_message?.startsWith(INTERRUPTED_PREFIX);
   return {
     title: r.full_title,
@@ -85,6 +89,7 @@ function toResult(r: ResultEntry) {
     tags: r.tags,
     error: resultError(r),
     ...coverageOf(r),
+    ...(ranAgainst === undefined ? {} : { ran_against: ranAgainst }),
   };
 }
 
@@ -135,12 +140,13 @@ export function emitRunFile(
   payload: IngestPayload,
   shard: Shard,
   fullResultStatus: string | undefined,
+  ranAgainst?: RunLabels,
 ): void {
   const { runFile, scope } = cfg;
   if (!runFile || !scope) return;
   try {
     const file = runFilePath(runFile, shard);
-    const record = toRunRecord(payload, { scope, shard, fullResultStatus, env: process.env, version: packageVersion() });
+    const record = toRunRecord(payload, { scope, shard, fullResultStatus, env: process.env, version: packageVersion(), ranAgainst });
     writeRunFile(file, record);
     log(`wrote canary.run/1 to ${file}.`);
   } catch (err) {
