@@ -24,7 +24,7 @@ import {
   SILENT_GATES,
   announcesSkip,
   skipGates,
-} from './skip-gates-testkit.js';
+} from './support/skip-gates-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -146,7 +146,7 @@ describe('#1057, #2095 — a skip behind a condition must announce itself', () =
         `${file} can skip without a word. Call reportAbstention() from ` +
           'ts/test/abstention-testkit.ts when the condition holds. If the skip ' +
           'cannot hide anything in a required job, list it in SILENT_GATES in ' +
-          'ts/test/skip-gates-testkit.ts with the reason.',
+          'ts/test/support/skip-gates-testkit.ts with the reason.',
       ).toEqual([]);
     },
   );

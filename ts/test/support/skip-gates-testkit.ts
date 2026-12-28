@@ -7,9 +7,9 @@
  * `SILENT_GATES` below with the reason why silence is safe.
  */
 
-import { chainedHeads } from '../src/core/js-declarations.js';
-import { scanStructure } from '../src/core/js-literals.js';
-import { blankNonCode } from '../src/core/string-literals.js';
+import { chainedHeads } from '../../src/core/js-declarations.js';
+import { scanStructure } from '../../src/core/js-literals.js';
+import { blankNonCode } from '../../src/core/string-literals.js';
 
 /** `c ? it : it.skip`, or the other way round, for any of the three names. */
 const TERNARY =
