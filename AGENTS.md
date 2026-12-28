@@ -42,9 +42,8 @@ task touches it.
 one-line doc fix.
 
 1. Run `git branch --show-current` before editing.
-2. On `main`, don't edit yet. Propose a branch name, ask _"You're on `main`.
-   Should I create branch `<suggested-name>` for this work?"_, and wait for a
-   yes.
+2. On `main`, create a branch named as below, say so, and carry on. Never edit
+   on `main` itself.
 3. On a working branch, carry on.
 
 ### Branch Naming
@@ -62,8 +61,9 @@ calls every merged branch unmerged. Check the PR state and `git cherry` instead.
 
 - **Public repo.** No client or company names, internal domains, or consumer
   repo names, issue numbers or suite names. Use `ACME` in examples and cite the
-  canary-side issue. Company content lives in a private overlay. The leak gate
-  checks this.
+  canary-side issue. This covers issue and PR titles and bodies too, so don't
+  copy a name over from an existing issue. Company content lives in a private
+  overlay. The leak gate checks this.
 - **Removing a surface?** When a CLI command, module or env var goes, grep the
   whole tree, fix the docs in the same change, and add a row to
   `scripts/check_removed_symbols.mjs`.
@@ -101,12 +101,14 @@ Adding a gate? It isn't done until the
 
 ## Test design
 
-Test first. Then three rules, each from a bug we shipped
-([why](docs/guides/contributor-rules.md)):
+Test first. Then four rules, each learned the hard way
+([why, for the first three](docs/guides/contributor-rules.md)):
 
 1. Every option with a default needs a test that omits it.
 2. Anything written to disk needs a test that it gets removed or expires.
 3. Output that grows with its input needs one test at a realistic large size.
+4. No wall-clock limits. They flake under load. Assert work counts, or how the
+   work scales with input size.
 
 ## Development Workflow
 
@@ -130,6 +132,19 @@ npm run format:check  # prettier: ts sources, workflows, AGENTS.md
 npm test              # vitest run --coverage
 ```
 
+The four gates don't cover everything CI blocks on:
+
+- Changed code? Also run the perf, arch and entropy ratchets before you push.
+  The [harness guide](docs/guides/harness-dependency-surface.md) explains them,
+  and `harness-quality.yml` (perf, entropy) and `harness-architecture.yml`
+  (arch) in `.github/workflows/` have the exact commands.
+- Changed tests? From the repo root, run both strict linters:
+
+  ```bash
+  node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test agents/skills/test --strict
+  node agents/skills/claude-code/savant/scripts/cli.mjs ts/test agents/skills/test --strict
+  ```
+
 - Changed `npm/`? Run `npm run test:coverage` there.
 - Changed `agents/skills/`? Build `ts/` first, then run its own `test`,
   `typecheck` and `format:check`.
@@ -147,6 +162,26 @@ reason:
 ```text
 Changelog: none — <reason>
 ```
+
+Parallel PRs conflict here, because each adds to the same section. Combine
+related work into one PR. If two still conflict, keep both entries.
+
+### Merging
+
+- Queue your own PR once its checks are green:
+  `gh pr merge <N> --auto --squash`. The merge queue brings it up to date, so
+  don't use `--admin`, `gh pr update-branch` or a merge script.
+- Review an outside contributor's PR line by line, and record the verdict,
+  before you queue it.
+
+### Releasing
+
+1. Run `node scripts/bump-version.mjs <version>`, date the CHANGELOG section,
+   and merge that as a `chore(release)` PR.
+2. Wait for `main` to go green on that commit.
+3. Get the maintainer's OK, then push a `v<version>` tag on that commit. The tag
+   publishes to npm, and that can't be undone.
+4. It's released once `npm view` shows the new version.
 
 ## Integration with Harness
 
