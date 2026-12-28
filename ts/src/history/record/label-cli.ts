@@ -18,7 +18,7 @@ export function resolveLabel(
   if (label === undefined || isRanAgainst(label)) return label;
   deps.out(
     `${pc.red('Invalid --ran-against:')} '${text(label)}' is not one of ` +
-      `${RAN_AGAINST.join(', ')}. Nothing was recorded.`,
+      `${text(RAN_AGAINST.join(', '))}. Nothing was recorded.`,
   );
   throw new CliExitError(1);
 }

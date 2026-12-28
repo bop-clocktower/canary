@@ -35,6 +35,11 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **Results can say what they ran against.** Label a run `live`, `fake-backend`
+  or `mocked` with `canary history record --ran-against`, the reporter's
+  `ranAgainst` option or a `ran-against` annotation.
+  `canary coverage-map report` then shows how many journeys passed live, and
+  disputes a `live` label when the test file has a mock in it.
 - **`canary.config.json`, so canary needs no harness file.** Put your settings
   in a top-level `guardian` block at the root of the repo. When it is absent,
   `harness.config.json` is still read as before.

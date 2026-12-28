@@ -1,7 +1,7 @@
 /** What the results ran against, under the headline (ADR 0057). */
 import { md } from '../../core/md-code.js';
 import { RAN_AGAINST } from '../../core/ran-against.js';
-import { LABELS } from '../grading/ran-against.js';
+import { LABELS } from '../grading/types.js';
 import type { GradedMap } from '../grading/types.js';
 
 const UNSAID = `No result says what it ran against. Label a run with \`canary history record --ran-against <${RAN_AGAINST.join('|')}>\`, or set the Playwright reporter's \`ranAgainst\` option.`;

@@ -178,6 +178,58 @@ extends is a warning on stderr and is skipped.
   leaving `manual` out. With no live journey it abstains; it never reads
   `0 of 0`.
 
+### What a result ran against
+
+A mocked test and a live run both make a cell `covered`. A label tells them
+apart ([ADR 0057](../knowledge/decisions/0057-what-a-result-ran-against.md)):
+
+| Label          | Meaning                                                                  |
+| -------------- | ------------------------------------------------------------------------ |
+| `live`         | The real app and its real backend, in any environment, a laptop included |
+| `fake-backend` | The real app, with a stand-in answering for its backend                  |
+| `mocked`       | Parts of the code under test were replaced inside the test               |
+| no label       | Unknown                                                                  |
+
+There are four ways to set one:
+
+- `canary history record <report> --suite <name> --ran-against live`
+- the Playwright reporter's `ranAgainst` option, for its run file
+- `CANARY_RAN_AGAINST`, when that option isn't set
+- a `ran-against` annotation on one Playwright test, which is the only label
+  read from a raw `--results` report
+
+When a run and a test both have a label, the weaker wins: `live`, then
+`fake-backend`, then `mocked`. A test label that isn't one of the three is
+unknown.
+
+A journey **passed live** when one of its `api` or `ui_e2e` test files has a
+live result inside the window and that file's newest live run had no failure. A
+newer mocked run doesn't cancel it. `unit`, `perf` and `a11y` don't count. The
+label never changes a cell's state.
+
+Canary checks each `live` result by reading its test file. A mock there makes
+the result **disputed**, and it stops counting. It looks for `vi.mock` and
+`jest.mock`, Playwright's `fulfill` and `routeFromHAR`, an import of `msw` or
+`nock`, and Python's `patch`, `monkeypatch.setattr`, `responses` and
+`requests_mock`. A route that only blocks or passes a request through is not a
+mock.
+
+What the check can't catch:
+
+- **A wrong `live` label with no mock in the test file.** Imports aren't
+  followed, so a mock in a shared fixture, a setup file or a config is missed.
+  So is a base URL that points at a fake server.
+- **Code that changed since the run.** The check reads today's file. If a mock
+  was removed after the run, the old result reads as live until the next run or
+  until it leaves the window.
+- **A live test that fakes one outside service.** It reads as disputed, even
+  when the rest is real.
+- **Languages other than JavaScript, TypeScript and Python.** The label stands,
+  and the report lists the file as not checked.
+
+`canary history push` doesn't carry the label, because the remote store has no
+column for it.
+
 ## Reading the report
 
 - Every count prints first: files listed (and tracked files skipped in
@@ -194,6 +246,11 @@ extends is a warning on stderr and is skipped.
   jobs, unreadable configs and wired test files, and the window per depth. A
   cell reads its state, then its static level and test-file count:
   `stale (last run 2026-12-01) · files (2)`.
+- Under the headline, `N of M journeys passed live`, then the results in the
+  window by label, each disputed file with the line of its first mock, and any
+  file whose label could not be read, checked or used. With no label anywhere it
+  says `No result says what it ran against` and how to add one, and
+  `headline.passedLive` is `null` in the JSON.
 - `Overlapping paths (n)` lists test files that more than one journey's `paths`
   match, with the journeys. Each such file counts for every one of them.
 - `Unrecognised levels (n)` lists test files whose suite named a level no alias
@@ -224,13 +281,15 @@ extends is a warning on stderr and is skipped.
   stays the report or the JSON payload.
 
 `--json` prints `canary.coverage/1`: the headline, the graded cells (each with
-`tests`, `fresh`, `failing`, `blocked`), the grading counts, `gaps`, the commit,
-and every list above. `unmappedEndpoints` and each gap's `suggestion` are `null`
-until later phases grade them.
+`tests`, `fresh`, `failing`, `blocked` and `ranAgainst`, its test files by
+label), the grading counts, `gaps`, the commit, and every list above.
+`unmappedEndpoints` and each gap's `suggestion` are `null` until later phases
+grade them.
 
 ## Source map
 
-Where each part lives, for contributors. ADR 0056 records the grading rules.
+Where each part lives, for contributors. ADR 0056 records the grading rules, and
+ADR 0057 the labels.
 
 ### Command and build
 
@@ -283,6 +342,8 @@ Where each part lives, for contributors. ADR 0056 records the grading rules.
   run-history store
 - [results/rows.ts](../../ts/src/coverage-map/results/rows.ts): result rows
   joined to test files
+- [results/mock-check.ts](../../ts/src/coverage-map/results/mock-check.ts): the
+  check on `live` labels
 
 ### CI wiring (`wired`)
 
@@ -301,11 +362,15 @@ Where each part lives, for contributors. ADR 0056 records the grading rules.
 - [grading/types.ts](../../ts/src/coverage-map/grading/types.ts): the grading
   vocabulary
 - [grading/cell.ts](../../ts/src/coverage-map/grading/cell.ts): one cell's state
+- [grading/ran-against.ts](../../ts/src/coverage-map/grading/ran-against.ts):
+  results by label, and which files passed live
 - [grading/grade-map.ts](../../ts/src/coverage-map/grading/grade-map.ts): every
   cell and the headline
 - [report/denominator.ts](../../ts/src/coverage-map/report/denominator.ts): the
   report's counts
 - [report/grid.ts](../../ts/src/coverage-map/report/grid.ts): the graded grid
+- [report/ran-against.ts](../../ts/src/coverage-map/report/ran-against.ts): what
+  the results ran against
 - [report/render.ts](../../ts/src/coverage-map/report/render.ts): the Markdown
   report
 - [report/export.ts](../../ts/src/coverage-map/report/export.ts):

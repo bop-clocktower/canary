@@ -126,3 +126,4 @@ Not every PR needs an ADR. Day-to-day refactors and bug fixes don't.
 | [0054](0054-case-review-local-advisory-one-rule-set.md)                    | Manual case review is local, advisory and has one rule set                            | accepted |
 | [0055](0055-core-skill-override-must-be-declared.md)                       | A layered skill that replaces a bundled skill must declare it                         | accepted |
 | [0056](0056-one-depth-vocabulary-coverage-not-health.md)                   | One depth vocabulary; a cell measures coverage, not health                            | accepted |
+| [0057](0057-what-a-result-ran-against.md)                                  | What a result ran against is a claim canary can only lower                            | accepted |

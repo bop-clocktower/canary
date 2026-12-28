@@ -133,15 +133,17 @@ record may leave out are under [Optional fields](#optional-fields).
 
 ### Optional fields
 
-What the suite says it covers
+What the suite says it covers, and what it ran against
 ([ADR 0052](../knowledge/decisions/0052-the-suite-says-what-it-covers.md)).
 **Absent means "not reported"**, so a record without them is complete.
 
-| Field                   | Type     | Nullable | Notes                                                                                                         |
-| ----------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `run.level`             | string   | yes      | Non-empty when set. The suite's level as the suite wrote it, e.g. `unit`; never checked against a vocabulary. |
-| `results[].features`    | string[] | no       | Feature slugs, each non-empty. Absent = the suite said nothing; `[]` = the test covers no feature.            |
-| `results[].description` | string   | yes      | Non-empty when set. What the test checks, in plain words. No length limit here; the reporter cuts at 500.     |
+| Field                   | Type     | Nullable | Notes                                                                                                                                                                                     |
+| ----------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run.level`             | string   | yes      | Non-empty when set. The suite's level as the suite wrote it, e.g. `unit`; never checked against a vocabulary.                                                                             |
+| `results[].features`    | string[] | no       | Feature slugs, each non-empty. Absent = the suite said nothing; `[]` = the test covers no feature.                                                                                        |
+| `results[].description` | string   | yes      | Non-empty when set. What the test checks, in plain words. No length limit here; the reporter cuts at 500.                                                                                 |
+| `run.ran_against`       | string   | no       | `live`, `fake-backend` or `mocked`: what the run ran against ([ADR 0057](../knowledge/decisions/0057-what-a-result-ran-against.md)). Absent = unknown.                                    |
+| `results[].ran_against` | string   | yes      | The test's own label, same values. Absent = the test said nothing, so the run's applies. `null` = its label was not valid, so it is unknown. The weaker of the run's and the test's wins. |
 
 The executable fixture that carries them is
 [run.optional-fields.valid.json](../../agents/skills/test/fixtures/contracts/run.optional-fields.valid.json).

@@ -4,16 +4,8 @@
  */
 import type { ResultRow } from '../results/rows.js';
 import { RAN, latest, msOf } from './cell.js';
+import type { Label, LabelCounts } from './types.js';
 
-export const LABELS = [
-  'live',
-  'disputed',
-  'fake-backend',
-  'mocked',
-  'unknown',
-] as const;
-type Label = (typeof LABELS)[number];
-export type LabelCounts = Record<Label, number>;
 type Rows = ReadonlyMap<string, readonly ResultRow[]>;
 
 export interface Window {

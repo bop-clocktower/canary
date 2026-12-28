@@ -11,7 +11,17 @@ import type { CoverageMap, JourneyRow } from '../map.js';
 import type { LabelCheck } from '../results/mock-check.js';
 import type { Results } from '../results/rows.js';
 import type { Depth, RunCounts } from '../types.js';
-import type { LabelCounts } from './ran-against.js';
+
+/** What a result counts as: its label, or what canary's check made of it. */
+export const LABELS = [
+  'live',
+  'disputed',
+  'fake-backend',
+  'mocked',
+  'unknown',
+] as const;
+export type Label = (typeof LABELS)[number];
+export type LabelCounts = Record<Label, number>;
 
 export const CELL_STATES = [
   'covered',
