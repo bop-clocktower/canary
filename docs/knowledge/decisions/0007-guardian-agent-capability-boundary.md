@@ -14,6 +14,11 @@ source: adr
 maintainer) **Related:** #312; `docs/changes/canary-pr-guardian/proposal.md`
 (Decision D1)
 
+> **Paths updated 2026-12-28.** The decision stands. The guardian moved from
+> Python to TypeScript, so read `agent/guardian/pr_check.py`, `coverage.py` and
+> `agent_tier.py` below as `ts/src/guardian/pr-check.ts`, `coverage.ts` and
+> `agent-tier.ts`.
+
 ## Context
 
 `canary-pr-guardian` runs a per-change test-quality loop: scope a diff,

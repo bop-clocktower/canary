@@ -23,8 +23,10 @@ export function ranAgainstLines(m: GradedMap): string[] {
     '',
     `**${h.passedLive} of ${h.journeys} journeys passed live**`,
     '',
-    `Results in the window: ${counts === '' ? 'none' : counts}`,
-    ...(r.disputes.length === 0 ? [] : ['', 'Disputed:', '']),
+    `Results in the window, on the journeys' test files: ${counts === '' ? 'none' : counts}`,
+    ...(r.disputes.length === 0
+      ? []
+      : ['', `Disputed, in any test file (${r.disputes.length}):`, '']),
     ...r.disputes.map(
       (d) =>
         `- ${md(d.file)}:${d.line} labelled live, but uses ${md(d.pattern)}`,

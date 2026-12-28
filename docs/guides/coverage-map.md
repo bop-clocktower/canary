@@ -246,10 +246,11 @@ column for it.
   jobs, unreadable configs and wired test files, and the window per depth. A
   cell reads its state, then its static level and test-file count:
   `stale (last run 2026-12-01) · files (2)`.
-- Under the headline, `N of M journeys passed live`, then the results in the
-  window by label, each disputed file with the line of its first mock, and any
-  file whose label could not be read, checked or used. With no label anywhere it
-  says `No result says what it ran against` and how to add one, and
+- Under the headline, `N of M journeys passed live`, then the results on the
+  journeys' test files in the window by label, every disputed file (placed on a
+  journey or not) with the line of its first mock, and any file whose label
+  could not be read, checked or used. With no label anywhere it says
+  `No result says what it ran against` and how to add one, and
   `headline.passedLive` is `null` in the JSON.
 - `Overlapping paths (n)` lists test files that more than one journey's `paths`
   match, with the journeys. Each such file counts for every one of them.

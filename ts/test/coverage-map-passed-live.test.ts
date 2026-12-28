@@ -188,8 +188,9 @@ describe('reporting which journeys passed live', () => {
     );
     expect(md).toContain('**1 of 2 journeys passed live**');
     expect(md).toContain(
-      'Results in the window: 1 live, 1 disputed, 2 mocked, 1 unknown',
+      "Results in the window, on the journeys' test files: 1 live, 1 disputed, 2 mocked, 1 unknown",
     );
+    expect(md).toContain('Disputed, in any test file (1):');
     expect(md).toContain(`- ${PAY}:3 labelled live, but uses route.fulfill`);
     expect(md).not.toMatch(/could not be read|not checked for|not one of/);
   });
