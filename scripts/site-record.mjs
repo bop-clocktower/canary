@@ -55,6 +55,9 @@ function record(report, suite, history, extra = []) {
   return r.status === 0;
 }
 
+const labelArgs = (suite) =>
+  RAN_AGAINST[suite] ? ['--ran-against', RAN_AGAINST[suite]] : [];
+
 /** Failed tests in the run stored last. */
 const lastFailed = (history) =>
   JSON.parse(textOf(history).trimEnd().split('\n').at(-1)).failed;
@@ -81,13 +84,7 @@ function main([report, history]) {
     return 0;
   }
   const exit = textOf(join(report, '..', `${suite}.exit`)).trim() || '0';
-  const label = RAN_AGAINST[suite];
-  const stored = record(
-    report,
-    suite,
-    history,
-    label ? ['--ran-against', label] : [],
-  );
+  const stored = record(report, suite, history, labelArgs(suite));
   if (stored && (exit === '0' || lastFailed(history) > 0)) return 0;
   warn(
     `${suite} exited ${exit} and its report does not show why; recorded as failed`,
