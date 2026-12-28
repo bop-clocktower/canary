@@ -12,6 +12,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -20,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   DeployManifestError,
+  manifestText,
   migrateErrorExit,
   readManifestDoc,
 } from '../src/core/deploy-manifest.js';
@@ -150,6 +152,54 @@ describe('a deploy manifest that is there but cannot be used (#2084)', () => {
     },
   );
 
+  for (const mode of [['--check'], ['--apply'], []]) {
+    it(`refuses a manifest link to nothing before any copy: migrate ${mode.join(' ')}`, async () => {
+      rmSync(manifest);
+      const before = snapshot(project);
+      symlinkSync(join(base, 'gone.json'), manifest);
+
+      const res = await run('--from', overlay, ...mode);
+
+      expect(res.code).toBe(2);
+      expect(res.stderr).toContain('is a link to a file that does not exist');
+      rmSync(manifest);
+      expect(snapshot(project)).toEqual(before);
+      expect(readdirSync(base)).not.toContain('gone.json');
+    });
+  }
+
+  it('copies nothing when the manifest is a live link, which it will not write through', async () => {
+    const target = join(base, 'elsewhere.json');
+    writeFileSync(target, readFileSync(manifest));
+    rmSync(manifest);
+    symlinkSync(target, manifest);
+    const before = snapshot(project);
+
+    const applied = await run('--from', overlay, '--apply');
+
+    expect(applied.code).toBe(1);
+    expect(applied.stderr).toContain('refusing to write through a symlink');
+    expect(snapshot(project)).toEqual(before);
+    // Reading through it is harmless, so the gate still answers.
+    expect((await run('--from', overlay, '--check')).code).toBe(1);
+  });
+
+  it('installs no workflow when the manifest is a live link', async () => {
+    // Skills current, workflow gone: only the workflow phase has work.
+    expect((await run('--from', overlay, '--apply', '--force')).code).toBe(0);
+    const target = join(base, 'elsewhere.json');
+    writeFileSync(target, readFileSync(manifest));
+    rmSync(manifest);
+    symlinkSync(target, manifest);
+    rmSync(join(project, '.github', 'workflows', 'one.yml'));
+    const before = snapshot(project);
+
+    const res = await run('--from', overlay, '--apply');
+
+    expect(res.code).toBe(1);
+    expect(snapshot(project)).toEqual(before);
+  });
+
   it('keeps stdout empty under --json', async () => {
     writeFileSync(manifest, truncated());
     const res = await run('--from', overlay, '--check', '--json');
@@ -178,6 +228,13 @@ describe('a deploy manifest that is there but cannot be used (#2084)', () => {
       skills: {},
       workflows: {},
     });
+  });
+
+  it('writes ASCII, and no workflows section when there are none', () => {
+    const skills = { d: { name: 'd\u00e9mo', hash: 'h' } };
+    const text = manifestText({ skills, workflows: {} });
+    expect(text).toContain('d\\u00e9mo');
+    expect(JSON.parse(text)).toEqual({ schemaVersion: 1, skills });
   });
 
   it('keeps exit 1 for every other migrate failure', () => {

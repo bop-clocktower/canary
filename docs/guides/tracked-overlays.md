@@ -442,10 +442,11 @@ provenance — `--apply` skips it and `--check` reports it as `local_edit` (exit
 reconcile them first (revert, or upstream the change into the overlay).
 
 A manifest that is **missing** counts as empty. One that exists but cannot be
-used (it does not parse, for example after a merge conflict, or cannot be read)
-stops every mode with exit `2` and a message on stderr, and nothing is written.
-Restore the file from version control. If you delete it instead, every deployed
-skill that differs from the overlay is treated as a local edit.
+used (it does not parse, for example after a merge conflict, cannot be read, or
+is a link to a file that does not exist) stops every mode with exit `2` and a
+message on stderr, and nothing is written. Restore the file from version
+control. If you delete it instead, every deployed skill that differs from the
+overlay is treated as a local edit.
 
 ---
 

@@ -206,6 +206,14 @@ function collectRelFiles(dir: string): string[] {
 const SKILLS_REL = ['.canary', 'skills'] as const;
 
 /**
+ * Refuse a linked manifest. Called before each copy too, not only before the
+ * manifest write: files copied first would have no record of who wrote them.
+ */
+function refuseLinkedManifest(targetRoot: string): void {
+  refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, DEPLOY_MANIFEST_NAME));
+}
+
+/**
  * Write the manifest. Read-modify-write of the whole document, because the
  * skill-deploy phase and the workflow-install phase each own one section and
  * both write this one file.
@@ -213,7 +221,7 @@ const SKILLS_REL = ['.canary', 'skills'] as const;
 function writeManifestDoc(targetRoot: string, doc: ManifestDoc): void {
   // CWE-59: a planted `.canary`, `.canary/skills` or manifest link would put
   // this write outside the target. Refused by name; the open never follows.
-  refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, DEPLOY_MANIFEST_NAME));
+  refuseLinkedManifest(targetRoot);
   const targetSkillsDir = join(targetRoot, ...SKILLS_REL);
   const manifestPath = join(targetSkillsDir, DEPLOY_MANIFEST_NAME);
   mkdirSync(targetSkillsDir, { recursive: true });
@@ -466,6 +474,7 @@ function placeSkillDir(
   // absolute link into the machine that ran migrate. Intra-skill relative
   // links are kept verbatim, so they stay valid inside the copy.
   refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, dirName));
+  refuseLinkedManifest(targetRoot);
   const source = realpathSync(skillDir);
   refuseEscapingLinks(source);
   const dest = join(targetRoot, ...SKILLS_REL, dirName);
@@ -2396,6 +2405,7 @@ export class HarnessMigrator {
           // CWE-59: a planted `.github` / `workflows` / `<name>.yml` link
           // would carry these bytes outside the target. Refused by name.
           refuseSymlinkBelow(targetRoot, join('.github', 'workflows', name));
+          refuseLinkedManifest(targetRoot);
           mkdirSync(workflowsDir, { recursive: true });
           writeFileNoFollow(dest, templateBytes);
           record();

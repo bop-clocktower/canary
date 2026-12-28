@@ -4,7 +4,7 @@
  * person edited.
  */
 
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 
 import { ensureAscii } from '../util/ensure-ascii.js';
 import { jsonErrorReason, systemErrorReason } from './hardening/errors.js';
@@ -69,6 +69,13 @@ export function readManifestDoc(path: string): ManifestDoc {
     raw = readFileSync(path, 'utf-8');
   } catch (e) {
     const { code } = e as NodeJS.ErrnoException;
+    // ENOENT is also what a link to nothing gives, and that is not missing.
+    if (code === 'ENOENT' && isLink(path)) {
+      throw new DeployManifestError(
+        path,
+        'is a link to a file that does not exist',
+      );
+    }
     if (code === 'ENOENT' || code === 'ENOTDIR') {
       return { skills: {}, workflows: {} };
     }
@@ -116,4 +123,8 @@ function section<T>(
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isLink(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 }
