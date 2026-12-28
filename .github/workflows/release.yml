@@ -152,7 +152,7 @@ jobs:
       # does not wait on bin verification. A bin failure or abstention still
       # turns the run red, in verify-bins, and holds `latest` back.
       - name: Create GitHub Release (changelog only)
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           generate_release_notes: true
           # A tag containing a hyphen (e.g. v6.0.0-rc.1) is a pre-release.
