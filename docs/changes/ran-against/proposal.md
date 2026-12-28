@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: approved
 date: 2026-12-28
 keywords:
   - ran-against
@@ -82,7 +82,7 @@ meets a mock in the test file.
 | Source                                    | How                                                         |
 | ----------------------------------------- | ----------------------------------------------------------- |
 | `canary history record`                   | `--ran-against <label>`                                     |
-| The canary Playwright reporter's run file | Option `ranAgainst`, or `CANARY_RAN_AGAINST`                |
+| The canary Playwright reporter's run file | Option `ranAgainst`, else `CANARY_RAN_AGAINST`              |
 | One Playwright test                       | Annotation `{ type: 'ran-against', description: 'mocked' }` |
 | Raw reports passed with `--results`       | The Playwright annotation only. Everything else is unknown  |
 
@@ -108,7 +108,9 @@ label, and is unknown when the run has none.
   is given and the run goes to a remote store.
 - **`canary.run/1`:** `run.ran_against` and `results[].ran_against`. The
   contract already tolerates unknown fields.
-- **Dashboard payload:** unchanged. The label goes in the run file only.
+- **Dashboard payload:** unchanged. The label goes in the run file only. The
+  reporter builds that file from the payload, so it has to carry the label
+  beside it. When it merges rows that share a title, the weaker label wins.
 
 A test whose own label was not valid is stored as `null`, so readers don't give
 it the run's label. A missing field means the test said nothing.
@@ -138,7 +140,9 @@ says why.
 A journey **passed live** when at least one of its `api` or `ui_e2e` test files
 has a live result inside the window, and that file's newest live run had no
 failures. Disputed results don't count. A newer mocked run doesn't cancel an
-older live one, because they answer different questions.
+older live one, because they answer different questions. A flaky pass counts as
+a pass, as it does for coverage today. A skipped result never ran, so it counts
+toward nothing here.
 
 `unit` is left out because unit tests are meant to be isolated. `perf` and
 `a11y` are left out because they don't check that a behavior is right.
@@ -155,10 +159,11 @@ Disputed:
 ```
 
 `canary.coverage/1` gains `headline.passedLive` and, on each cell, a
-`ranAgainst` count of test files by label. `passedLive` is `null` when there are
-no journeys, as the other headline numbers are. When no result carries a label,
-the report says "no result says what it ran against" and how to add one. It does
-not print a bare 0.
+`ranAgainst` count of test files by label. A file with results under two labels
+counts once under each. The "Results in the window" line counts single results.
+`passedLive` is `null` when there are no journeys, as the other headline numbers
+are. When no result carries a label, the report says "no result says what it ran
+against" and how to add one. It does not print a bare 0.
 
 ### What this can't catch
 
@@ -234,6 +239,15 @@ New terms: ran against, passed live, disputed.
    `canary.coverage/1` is identical before and after the change. (Goal 4)
 10. The existing test for the commands harness calls passes with no edits to its
     expectations. (Goal 1)
+11. When the reporter option and `CANARY_RAN_AGAINST` disagree, the run file
+    carries the option's label. If the label is not valid, then the reporter
+    warns, leaves it out and the test run's result is unchanged. (Goal 1)
+12. A test with a label that isn't valid, in a run labelled `live`, counts as
+    unknown and the report warns. (Goal 2)
+13. When no result has a label, the report says so and how to add one, and
+    prints no "passed live" number. (Goal 4)
+14. When a label is given and the run goes to a remote store, `history record`
+    prints a note that the label was not kept. (Goal 1)
 
 ## Implementation order
 
