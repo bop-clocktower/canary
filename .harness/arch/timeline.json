@@ -35,6 +35,41 @@
           "violationCount": 0
         }
       }
+    },
+    {
+      "capturedAt": "2026-12-28T18:11:51.761Z",
+      "commitHash": "9fcdbc4d",
+      "stabilityScore": 69,
+      "metrics": {
+        "circular-deps": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "complexity": {
+          "value": 20,
+          "violationCount": 20
+        },
+        "coupling": {
+          "value": 70,
+          "violationCount": 70
+        },
+        "dependency-depth": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "forbidden-imports": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "layer-violations": {
+          "value": 0,
+          "violationCount": 0
+        },
+        "module-size": {
+          "value": 73628,
+          "violationCount": 7
+        }
+      }
     }
   ]
 }
