@@ -73,3 +73,9 @@ against the absolute 5/10-minute thresholds. It still skips when no stored run
 carries a duration. `canary ci-ready` therefore scores 2 of 5 checks, and the
 STRATEGY.md disclosure now names only the remaining gap: the test-inventory
 producer.
+
+## Update 2026-12-28 (strategy version 3)
+
+STRATEGY.md no longer lists "time to first trustworthy gate" as a key metric, so
+the disclosure this ADR required went with it. The strategy now measures whether
+covered behaviors are proven. `canary ci-ready` itself is unchanged.
