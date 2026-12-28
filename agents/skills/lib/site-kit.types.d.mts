@@ -39,6 +39,7 @@ interface RunFacts {
   carried: TestResult[];
   ciUrl: string | null;
   level: string | null;
+  // canary:allow-untested a type only, checked by typecheck; model.js sets it
   /** What its tests ran against, strongest first; `unknown` when unsaid. */
   ranAgainst: string[];
   collected: boolean;
