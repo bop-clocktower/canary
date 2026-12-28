@@ -4,6 +4,7 @@
  * `canary history record` agree on what each status means. Nothing is
  * written to any store.
  */
+import { labelOf } from '../../core/ran-against.js';
 import { readReport } from '../../history/formats/report-file.js';
 import {
   playwrightBaseDir,
@@ -64,7 +65,9 @@ export function readReportFile(
     // A row with no key joins nothing: its raw path could match a same-named file.
     const rows = built.results.flatMap((r) => {
       const file = toRepoRelative(r.test_file ?? '', base);
-      return file === null ? [] : [{ file, outcome: outcomeOf(r.status), at }];
+      if (file === null) return [];
+      const label = labelOf(undefined, r.ran_against);
+      return [{ file, outcome: outcomeOf(r.status), at, ...label }];
     });
     const source: SourceRead = {
       path,
