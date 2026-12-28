@@ -2,7 +2,7 @@
 status: approved
 date: 2026-12-28
 keywords:
-  - v12
+  - proof-first
   - check
   - audit
   - verify
@@ -13,9 +13,13 @@ inputs:
   - docs/changes/ran-against/proposal.md (PR #2146)
 ---
 
-# Canary v12: three commands that say what was proved
+# Proof first: three commands that say what was proved
 
-**Keywords:** v12, check, audit, verify, proof, ci-cost
+**Keywords:** proof-first, check, audit, verify, proof, ci-cost
+
+**Renamed 2026-12-28.** This was the "v12" spec. Breaking fixes made the next
+release 12.0.0 before any of this was built, so the spec no longer names a
+version.
 
 ## Overview
 
@@ -54,9 +58,9 @@ from one team, so treat it as a starting guess.
 ### Later
 
 - **Mobile end-to-end tests.** An adapter for Maestro flows inside these three
-  commands, once v12 is out and stable. Not a separate mobile agent. v12.0 adds
-  no mobile hooks. Setup and build time will need their own optional fields, so
-  `duration_ms` keeps meaning test time only.
+  commands, once these are out and stable. Not a separate mobile agent. This
+  spec adds no mobile hooks. Setup and build time will need their own optional
+  fields, so `duration_ms` keeps meaning test time only.
 
 ## Decisions made
 
@@ -70,15 +74,15 @@ from one team, so treat it as a starting guess.
 | D6  | `audit` ranks and never edits                                                 | It has to be right about waste before anyone acts on it                                                                   |
 | D7  | `verify` uses the journeys in `.canary/coverage.json`                         | Canary already reads them there. A second journeys file would drift                                                       |
 | D8  | `verify` reads the journeys from the base branch                              | Otherwise a PR could remove the journey it breaks                                                                         |
-| D9  | Work lands on `main` in small PRs, with no long `v12` branch                  | Our merge queue and post-merge checks run on `main`. New commands can ship in v11 without breaking it                     |
-| D10 | Old commands print a notice in v12 and still work                             | Other tools call them. Removal needs its own decision                                                                     |
+| D9  | Work lands on `main` in small PRs, with no long-lived branch                  | Our merge queue and post-merge checks run on `main`. New commands can ship in a minor release                             |
+| D10 | Old commands print a notice and still work                                    | Other tools call them. Removal needs its own decision                                                                     |
 | D11 | `check` runs the detectors we already ship. It doesn't port the skill scripts | Skill scripts can't import engine code (ADR 0010, ADR 0051), so a port means two copies or losing the skills' own options |
 
 ### Alternatives considered
 
 | Option                                | For                       | Against                                                             |
 | ------------------------------------- | ------------------------- | ------------------------------------------------------------------- |
-| Start v12 from an empty repo          | Clean start               | Throws away tested detectors, and breaks every caller               |
+| Start again from an empty repo        | Clean start               | Throws away tested detectors, and breaks every caller               |
 | Cut the old commands and skills first | Simple surface right away | We have no usage numbers yet, so we'd be guessing                   |
 | Port the detectors into the engine    | One process, one language | About 7,000 lines to move, and the skills' own options have no home |
 
@@ -215,8 +219,8 @@ two fields with the same word would confuse readers. Test cost uses the existing
 
 ### Old commands
 
-The v12 notice goes to stderr, once per run. Stdout and the exit code don't
-change, so `--json` output still parses.
+The notice goes to stderr, once per run. Stdout and the exit code don't change,
+so `--json` output still parses.
 
 ### Assumptions
 
@@ -326,5 +330,5 @@ We stop after each slice to look at the results.
    PR each. Then path aliases and quarantine dates.
 4. **`canary verify`:** its own spec, then the canary site, then the pilot.
 5. **Cuts and release:** gather usage first, then write the exact keep and
-   archive list for approval. Rewrite the README, bring back the Action and
-   release v12.
+   archive list for approval. Rewrite the README, bring back the Action and cut
+   the release.
