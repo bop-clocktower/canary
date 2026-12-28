@@ -14,6 +14,17 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+## [12.0.0] - 2026-12-28
+
+A major release about what a green result proves. Results can now say what they
+ran against, and canary has its own config file, so it needs no harness. It also
+closes more checks that passed, or said nothing, when they should not have.
+
+Four changes are breaking: three in `canary ticket-update` and
+`canary critical-areas` output or exit codes, and where
+`canary guardian pr-check --emit-analysis` puts its findings. Each entry below
+says how to migrate.
+
 ### Breaking changes
 
 - **`canary ticket-update` with no linked ticket exits 3, not 0 (#1552).** The
@@ -32,6 +43,13 @@ under the project's former name) are documented in the
   writes to `.canary/analyses/` and posts nothing. To migrate, add
   `--post-comment` if you relied on that comment. A harness repo, one with
   `.harness/` or `harness.config.json`, sees no change.
+
+### Deprecated
+
+- **`/canary:canary-<x>` slash commands stay through 12.x (#1773).** The 11.0.0
+  notes said they would go in 12.0.0. The CLI has to accept bare names first,
+  and that has not shipped. They are now removed in v13.0.0, and the CLI's
+  `canary-<x>` names in v14.0.0. Use `/canary:<x>`.
 
 ### Added
 
@@ -181,6 +199,9 @@ under the project's former name) are documented in the
 - **Text quoted from a feed can no longer forge a CI command or a terminal escape
   (#1151).** This covers the contract validator's text output and
   `canary-starling`'s stderr.
+- **`canary-katana` escapes the file names it prints (#2120).** A crafted file
+  name could be read as a command by the CI log. `--json` output is not covered
+  yet (#2129).
 
 ### Security
 
@@ -7379,7 +7400,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v11.0.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v12.0.0...HEAD
+[12.0.0]: https://github.com/bop-clocktower/canary/compare/v11.0.0...v12.0.0
 [11.0.0]: https://github.com/bop-clocktower/canary/compare/v10.2.0...v11.0.0
 [10.2.0]: https://github.com/bop-clocktower/canary/compare/v10.1.0...v10.2.0
 [10.1.0]: https://github.com/bop-clocktower/canary/compare/v10.0.0...v10.1.0
