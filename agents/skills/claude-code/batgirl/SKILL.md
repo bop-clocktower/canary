@@ -43,7 +43,7 @@ dimension improves.
 | Dimension               | Better | Reads                                                      |
 | ----------------------- | ------ | ---------------------------------------------------------- |
 | Escaped-defect ratio    | lower  | `.canary/escapes.json` (`escapes` and `caught` arrays)     |
-| Coverage-verified share | higher | guardian records in `.harness/analyses/`                   |
+| Coverage-verified share | higher | guardian records in `.canary/analyses/`                    |
 | Closure exercise share  | higher | `canary batwoman --json` reports, one per issue            |
 | Unexplained switch-offs | lower  | katana ledger, `.canary/quarantine.json`                   |
 | Vacuous tests           | lower  | a `canary-cassandra --json` report                         |
@@ -65,17 +65,17 @@ canary skills run canary-batgirl -- --cassandra vac.json --batwoman audits/
 canary skills run canary-batgirl -- --json --out reports/scorecard.json
 ```
 
-| Flag               | Default                                 |
-| ------------------ | --------------------------------------- |
-| `--escapes PATH`   | `.canary/escapes.json`                  |
-| `--guardian PATH`  | `.harness/analyses`                     |
-| `--batwoman PATH`  | none (a report file, or a directory)    |
-| `--ledger PATH`    | `.canary/quarantine.json`               |
-| `--cassandra PATH` | none                                    |
-| `--history PATH`   | `test-results/reports/history-v2.jsonl` |
-| `--branch NAME`    | `main`                                  |
-| `--json`           | Markdown                                |
-| `--out PATH`       | stdout only                             |
+| Flag               | Default                                                      |
+| ------------------ | ------------------------------------------------------------ |
+| `--escapes PATH`   | `.canary/escapes.json`                                       |
+| `--guardian PATH`  | `.canary/analyses`, or `.harness/analyses` in a harness repo |
+| `--batwoman PATH`  | none (a report file, or a directory)                         |
+| `--ledger PATH`    | `.canary/quarantine.json`                                    |
+| `--cassandra PATH` | none                                                         |
+| `--history PATH`   | `test-results/reports/history-v2.jsonl`                      |
+| `--branch NAME`    | `main`                                                       |
+| `--json`           | Markdown                                                     |
+| `--out PATH`       | stdout only                                                  |
 
 ## Exit codes
 

@@ -27,6 +27,20 @@ under the project's former name) are documented in the
   passing run on `#12` posted its comment and then exited 1, because `#12` is
   not a Jira key. It now posts the comment and exits 0. With `--transition-only`
   there is nothing to do, so it exits 3.
+- **`canary guardian pr-check --emit-analysis` saves findings without harness.**
+  With no `.harness/` folder it used to post the sticky comment instead. It now
+  writes to `.canary/analyses/` and posts nothing. To migrate, add
+  `--post-comment` if you relied on that comment. A harness repo, one with
+  `.harness/` or `harness.config.json`, sees no change.
+
+### Added
+
+- **`canary.config.json`, so canary needs no harness file.** Put your settings
+  in a top-level `guardian` block at the root of the repo. When it is absent,
+  `harness.config.json` is still read as before.
+- **`manhunter`, `adoption` and `canary-batgirl` find guardian records on their
+  own.** They read `.canary/analyses/`, or `.harness/analyses/` in a harness
+  repo, which is the rule the guardian writes by.
 
 ### Changed
 

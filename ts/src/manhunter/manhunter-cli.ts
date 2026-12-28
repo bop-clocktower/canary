@@ -60,7 +60,7 @@ interface DossierOpts {
   root?: string;
   release: string;
   history: string;
-  analyses: string;
+  analyses?: string;
   ledger: string;
   escapes: string;
   sweep?: string;
@@ -112,7 +112,7 @@ function gatherSections(
   const at = (p: string) => resolve(root, p);
   const sections = [
     historySection(at(opts.history), windowRuns),
-    ...guardianSections(at(opts.analyses)),
+    ...guardianSections(root, opts.analyses),
     // ci-ready reads the default store, never --history; so must its section.
     readinessSection({
       root: resolve(root),
@@ -207,8 +207,7 @@ function addSourceOptions(command: Command): Command {
     )
     .option(
       '--analyses <dir>',
-      'Guardian analysis records directory.',
-      '.harness/analyses',
+      'Guardian analysis records directory (default: .canary/analyses, or .harness/analyses in a harness repo).',
     )
     .option(
       '--ledger <path>',

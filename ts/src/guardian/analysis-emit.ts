@@ -31,17 +31,12 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto';
-import {
-  mkdirSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { SkipEntry } from '../core/gate-result.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
+import { canHoldAnalyses } from '../util/project-paths.js';
 import {
   CoverageInputState,
   coverageDegradedNotice,
@@ -246,20 +241,6 @@ export const emitSeams = {
   replace: (src: string, dst: string): void => renameSync(src, dst),
 };
 
-/**
- * True iff the harness home (`dirname(analysesDir)`, i.e. `.harness/`) exists.
- *
- * The analyses dir itself is created on demand by {@link emitAnalysis} (mirroring
- * harness `AnalysisArchive.save`'s recursive `mkdir`).
- */
-export function isChannelAvailable(analysesDir: string): boolean {
-  try {
-    return statSync(dirname(analysesDir)).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
 export interface EmitAnalysisArgs extends BuildAnalysisRecordArgs {
   analysesDir: string;
 }
@@ -276,13 +257,13 @@ export function emitAnalysis(
   args: EmitAnalysisArgs,
 ): EmitResult {
   const { analysesDir } = args;
-  if (!isChannelAvailable(analysesDir)) {
+  if (!canHoldAnalyses(analysesDir)) {
     return {
       action: 'unavailable',
       path: null,
       notice:
-        'guardian: harness analyses channel unavailable ' +
-        `(.harness/ absent) ${EM_DASH} falling back to the sticky comment`,
+        'guardian: analyses folder unavailable ' +
+        `(its parent folder is absent) ${EM_DASH} falling back to the sticky comment`,
     };
   }
   const target = join(analysesDir, analysisFilename(args.ref));
