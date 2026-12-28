@@ -512,7 +512,7 @@ describe('#1591 refresh-arch-baseline.yml tells the PR how to re-run its require
  * green, and the required `validate` and `harness` contexts are missing
  * ("Expected — waiting"). So the PR does not read red; the missing contexts are
  * the tell. The workflow's header, the `ci-remedy-comment` job comment, the
- * comment it posts, and AGENTS.md must say exactly that, and must repeat
+ * comment it posts, and the dependency-surface guide must say exactly that, and must repeat
  * neither the old claim nor the "reads red" one.
  */
 describe('#1811 refresh-baseline docs describe the zero-job runs and missing checks', () => {
@@ -534,33 +534,36 @@ describe('#1811 refresh-baseline docs describe the zero-job runs and missing che
   )
     .map((s) => s.run ?? '')
     .join('\n');
-  const agents = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf-8');
-  const agentsStart = agents.indexOf("The label's refresh commit");
-  const agentsEnd = agents.indexOf('\n\n**', agentsStart);
-  const agentsEntry = agents.slice(agentsStart, agentsEnd);
+  const guide = readFileSync(
+    join(REPO_ROOT, 'docs', 'guides', 'harness-dependency-surface.md'),
+    'utf-8',
+  );
+  const guideStart = guide.indexOf("The label's refresh commit");
+  const guideEnd = guide.indexOf('\n\n**', guideStart);
+  const guideEntry = guide.slice(guideStart, guideEnd);
   const passages: Array<[string, string]> = [
     ['the workflow header', header],
     ['the ci-remedy-comment job comment', jobComment],
     ['the posted remedy', remedyScript],
-    ['the AGENTS.md entry', agentsEntry],
+    ['the dependency-surface guide entry', guideEntry],
   ];
 
   it('finds every passage it guards', () => {
     expect(header).toMatch(/refresh commit/i);
     expect(jobComment).toMatch(/#1591/);
     expect(remedyScript).toMatch(/\bgh pr comment\b/);
-    expect(agentsStart).toBeGreaterThan(-1);
-    expect(agentsEnd).toBeGreaterThan(agentsStart);
+    expect(guideStart).toBeGreaterThan(-1);
+    expect(guideEnd).toBeGreaterThan(guideStart);
   });
 
   it('never claims the bot push starts no workflow', () => {
     expect(raw).not.toMatch(OLD_CLAIM);
-    expect(agentsEntry).not.toMatch(OLD_CLAIM);
+    expect(guideEntry).not.toMatch(OLD_CLAIM);
   });
 
   it('never claims the zero-job runs turn the PR checks red', () => {
     expect(raw).not.toMatch(RED_CLAIM);
-    expect(agentsEntry).not.toMatch(RED_CLAIM);
+    expect(guideEntry).not.toMatch(RED_CLAIM);
   });
 
   it.each(passages)('%s names the zero-job runs', (_name, text) => {

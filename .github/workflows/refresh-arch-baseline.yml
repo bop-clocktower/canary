@@ -427,8 +427,8 @@ jobs:
   # `pull-requests: write`, which `push` must not hold. It needs no checkout.
   # `pushed` is `true` only after a real push, so the deleted-branch skip, which
   # exits 0, posts nothing. A failed comment is a warning: the baseline is
-  # already pushed, and the comment at the top of this file and AGENTS.md give
-  # the same remedy.
+  # already pushed, and the comment at the top of this file and
+  # docs/guides/harness-dependency-surface.md give the same remedy.
   ci-remedy-comment:
     needs: push
     if: success() && needs.push.outputs.pushed == 'true'
