@@ -168,7 +168,7 @@ describe('guardian sections (coverage tiers + findings)', () => {
   const dir = () => join(tmp, '.harness', 'analyses');
 
   it('are both dark when there is no analyses directory', () => {
-    const [tiers, findings] = guardianSections(dir());
+    const [tiers, findings] = guardianSections(tmp, dir());
     expect(tiers.status).toBe('dark');
     expect(findings.status).toBe('dark');
     expect(tiers.reason).toContain('no guardian analysis records');
@@ -183,7 +183,7 @@ describe('guardian sections (coverage tiers + findings)', () => {
       '.harness/analyses/canary-pr-guardian-pr-2.json',
       guardianRecord({ checked: 0 }),
     );
-    const [tiers, findings] = guardianSections(dir());
+    const [tiers, findings] = guardianSections(tmp, dir());
     expect(tiers.status).toBe('dark');
     expect(findings.status).toBe('dark');
     expect(tiers.reason).toContain('judged nothing');
@@ -193,7 +193,7 @@ describe('guardian sections (coverage tiers + findings)', () => {
     write('.harness/analyses/other-tool.json', { hello: 1 });
     write('.harness/analyses/canary-pr-guardian-pr-3.json', '{nope');
     write('.harness/analyses/canary-pr-guardian-pr-4.json', guardianRecord());
-    const [tiers] = guardianSections(dir());
+    const [tiers] = guardianSections(tmp, dir());
     expect(tiers.status).toBe('fed');
     expect(tiers.sources.map((s) => s.path.split('/').pop())).toEqual([
       'canary-pr-guardian-pr-3.json',
@@ -209,7 +209,7 @@ describe('guardian sections (coverage tiers + findings)', () => {
       '.harness/analyses/canary-pr-guardian-pr-7.json',
       guardianRecord({ findings: {} }),
     );
-    const [tiers, findings] = guardianSections(dir());
+    const [tiers, findings] = guardianSections(tmp, dir());
     expect(tiers.status).toBe('dark');
     expect(findings.status).toBe('dark');
     expect(findings.reason).toContain('none readable as a guardian record');
@@ -225,7 +225,7 @@ describe('guardian sections (coverage tiers + findings)', () => {
       guardianRecord({ source: 'something-else' }),
     );
     write('.harness/analyses/canary-pr-guardian-pr-10.json', guardianRecord());
-    const [, findings] = guardianSections(dir());
+    const [, findings] = guardianSections(tmp, dir());
     expect(findings.status).toBe('fed');
     expect(findings.denominator).toBe('1 record, 40 units checked');
     expect(findings.facts).toContain(
@@ -239,7 +239,7 @@ describe('guardian sections (coverage tiers + findings)', () => {
       guardianRecord({ abstained: true }),
     );
     write('.harness/analyses/canary-pr-guardian-pr-12.json', guardianRecord());
-    const [tiers] = guardianSections(dir());
+    const [tiers] = guardianSections(tmp, dir());
     expect(tiers.facts).toContain(
       '1 record(s) abstained or checked 0 units and not counted',
     );
@@ -254,7 +254,7 @@ describe('guardian sections (coverage tiers + findings)', () => {
         coverage: { status: 'partial', unitsTotal: 10, unitsMatched: 4 },
       }),
     );
-    const [tiers, findings] = guardianSections(dir());
+    const [tiers, findings] = guardianSections(tmp, dir());
     expect(tiers.status).toBe('fed');
     expect(tiers.denominator).toBe('2 records, 80 units checked');
     expect(tiers.facts).toContain(

@@ -9,8 +9,10 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { errnoCode } from '../../core/gate-result.js';
+import { defaultAnalysesDir } from '../../util/project-paths.js';
 import type { SourceRef } from './types.js';
 
 export type SourceRead =
@@ -63,4 +65,11 @@ export function parseJsonSource(read: SourceRead): JsonRead {
   } catch {
     return { ok: false, reason: `${read.path} is not valid JSON` };
   }
+}
+
+/** The guardian records folder: the one named, else where the guardian writes. */
+export function recordsDir(root: string, named?: string): string {
+  return named === undefined
+    ? defaultAnalysesDir(resolve(root))
+    : resolve(root, named);
 }
