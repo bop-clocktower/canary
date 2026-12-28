@@ -159,6 +159,52 @@ under the project's former name) are documented in the
 - **Text quoted from a feed can no longer forge a CI command or a terminal escape
   (#1151).** This covers the contract validator's text output and
   `canary-starling`'s stderr.
+- **`canary heal-test --pattern` reads regexes after an `if` correctly, and
+  heals more page waits (#2127).** It could remove a wait that is the body of
+  an `if` when a regex holding a quote or backtick stood above it. It now also
+  handles `this.page.waitForTimeout(...)` and `page?.waitForTimeout(...)`, and
+  lists waits on any other object's `page`.
+- **Tests below a regex that holds quotes and follows a comment are no longer
+  missed** by `review-test` and the vacuity check (#2127).
+- **`canary review-test` no longer takes a number in a backtick string for a
+  timing value (#2128).** An issue number in a test title was reported as
+  LINT-005. Code inside `${...}` is still checked.
+- **`review-test` no longer reads a regex as a ratio (#2096).**
+  `text.match(/word/g).length` was reported as a ratio pinned to an integer
+  (SOUND-003).
+- **`canary-savant` allows a test title that only talks about a run (#2096).**
+  A JavaScript or TypeScript title such as "suffixes a sharded run before the
+  extension" was reported as depending on order (SV004).
+- **Very long lines with many unclosed regex brackets no longer slow canary
+  down sharply (#2117).** This affected `review-test`, `flake-check`,
+  `vacuity-check` and `heal-test`.
+- **Skipped tables are read as skipped (#1703).** Tests under `xit.each`,
+  `xtest.each`, `describe.skip.each` or `xdescribe.each` were read as part of
+  the test above, or checked as if they ran.
+- **Conditional and concurrent tests are counted (#1703).**
+  `it.concurrent(...)`, `it.skipIf(...)(...)` and `it.runIf(...)(...)` are now
+  tests of their own. You may see a higher test count and a few new findings.
+- **`flake-check` and `review-test` flag a hardcoded page wait however it is
+  spelled (#1703):** `page?.waitForTimeout(...)`, `page!.waitForTimeout(...)`
+  or with spaces around the dot.
+- **The PR guardian reports a changed line in a callback that never ran
+  (#2130),** even when the call around it did. The same goes for the later
+  lines of a short arrow function (`const f = (x) => ...`) that nothing calls.
+  Both read as covered before, so you may see new findings on code that was
+  never tested.
+- **The PR guardian no longer asks for tests for `.d.mts` and `.d.cts` files
+  (#2130).** They hold only type declarations, like `.d.ts`. If you set your
+  own `heuristicExclude` list, add `**/*.d.mts` and `**/*.d.cts` to it.
+- **`canary-katana` sees parameterised tests, and titles on their own line
+  (#2126).** Deleting or skipping an `it.each(...)('title')` or `test.for`
+  test, or one whose title is on the next line, was not recorded and raised no
+  alarm. A deleted `it.skipIf(...)('title')` is now recorded too. Reformatting
+  a title, editing a table or renaming a parameter records nothing.
+- **`canary-katana --check` reads the same forms (#2126).** A repo that already
+  has skipped `.each` tests, or skips such as `it.concurrent.skip`, sees them
+  reported as unledgered once, and a committed `it.only.each` fails. Run
+  `--check --record` to add rows for the skips. `canary-unquarantine` finds
+  these tests but does not lift a parameterised one by itself.
 
 ### Security
 
