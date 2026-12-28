@@ -2,7 +2,7 @@
 number: 0026
 title: Trustworthy-gate metric is kept and disclosed as partial
 date: 2026-09-15
-status: accepted
+status: retired
 tier: small
 source: '#885'
 ---
@@ -11,8 +11,12 @@ source: '#885'
 
 # ADR 0026 — Trustworthy-gate metric is kept and disclosed as partial
 
-**Status:** accepted **Date:** 2026-09-15 **Deciders:** Bri Stevenski
+**Status:** retired **Date:** 2026-09-15 **Deciders:** Bri Stevenski
 **Related:** PR #914 (`canary ci-ready`); issue #885 (source issue)
+
+> **Retired 2026-12-28.** Strategy v3 dropped the metric this ADR is about, so
+> there is nothing left to disclose. The rule other ADRs cite it for still
+> holds: a measure that covers only part of something must say so.
 
 ## Context
 
