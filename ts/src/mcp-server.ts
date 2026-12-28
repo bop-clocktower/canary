@@ -38,11 +38,14 @@
  */
 
 import {
+  closeSync,
   existsSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
+  readSync,
   realpathSync,
-  writeFileSync,
 } from 'node:fs';
 import {
   basename,
@@ -74,7 +77,12 @@ import { FrameworkRegistry } from './core/framework-registry.js';
 import { mcpResult } from './core/hardening/mcp.js';
 import { HarnessMigrator } from './core/migrator.js';
 import { findTestFiles, PatternMatcher } from './core/pattern-matcher.js';
-import { Scaffolder } from './core/scaffolder.js';
+import {
+  isSymlink,
+  Scaffolder,
+  SymlinkRefusedError,
+  writeFileNoFollow,
+} from './core/scaffolder.js';
 import { ensureAscii } from './util/ensure-ascii.js';
 
 // ---------------------------------------------------------------------------
@@ -390,9 +398,9 @@ function extractPyFunctions(text: string): string[] {
 }
 
 const TS_FN_RE =
-  /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm;
+  /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm;
 const TS_CONST_RE =
-  /^\s*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(/gm;
+  /^[ \t]*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(/gm;
 
 /**
  * Collect TS/JS `function name(` then `const name = (` names, matching the two
@@ -407,6 +415,27 @@ function extractTsFunctions(text: string): string[] {
 }
 
 /**
+ * The most `analyze_file` reads of one file (audit A4, CWE-400). The MCP caller
+ * names the path, so an unbounded read let one call pin the stdio server on a
+ * huge file. 1 MiB covers any hand-written source; past it the advisory
+ * `file_functions` list is best-effort over the prefix.
+ */
+export const MAX_ANALYZE_BYTES = 1024 * 1024;
+
+/** Read at most `MAX_ANALYZE_BYTES` of `filePath` as UTF-8. */
+function readAnalyzePrefix(filePath: string): string {
+  const fd = openSync(filePath, 'r');
+  try {
+    const size = Math.min(fstatSync(fd).size, MAX_ANALYZE_BYTES);
+    const buf = Buffer.alloc(size);
+    const n = readSync(fd, buf, 0, size, 0);
+    return buf.subarray(0, n).toString('utf-8');
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
  * Best-effort file-local function extraction (Python:
  * `_extract_file_functions`). Falls back to an empty list on read failure.
  */
@@ -414,7 +443,7 @@ export function extractFileFunctions(filePath: string): string[] {
   const suffix = extname(filePath).toLowerCase();
   let text: string;
   try {
-    text = readFileSync(filePath, 'utf-8');
+    text = readAnalyzePrefix(filePath);
   } catch {
     return [];
   }
@@ -500,9 +529,10 @@ export function analyzeFileImpl(
 
   let contextSnippets: string[];
   try {
-    contextSnippets = splitLinesDropTrailing(
-      readFileSync(filePath, 'utf-8'),
-    ).slice(0, 40);
+    contextSnippets = splitLinesDropTrailing(readAnalyzePrefix(filePath)).slice(
+      0,
+      40,
+    );
   } catch {
     contextSnippets = [];
   }
@@ -581,9 +611,13 @@ export function analyzeFileImpl(
  * directory it would be created in. Mirrors `resolveCliPath`
  * (`core/skill-registry.ts`), the guard already proven in this codebase.
  *
- * @returns the resolved absolute path, or `null` when it escapes `root`.
+ * @returns the resolved absolute path; the dangling link the path runs
+ *   through; or `null` when it escapes `root`.
  */
-function resolveInsideRoot(candidate: string, root: string): string | null {
+function resolveContained(
+  candidate: string,
+  root: string,
+): { path: string } | { danglingLink: string } | null {
   let realRoot: string;
   try {
     realRoot = realpathSync(resolve(root));
@@ -593,9 +627,14 @@ function resolveInsideRoot(candidate: string, root: string): string | null {
 
   const target = resolve(realRoot, candidate);
   // Walk up to the nearest ancestor that exists, remembering the tail.
+  // `existsSync` follows links, so a DANGLING link reads as absent: its name
+  // would join the "not yet created" tail, only its parent would be
+  // realpath'd, and the later write would follow the link out of the root
+  // (CWE-59). A link is therefore refused here, never walked past.
   const tail: string[] = [];
   let probe = target;
   while (!existsSync(probe)) {
+    if (isSymlink(probe)) return { danglingLink: probe };
     const parent = dirname(probe);
     if (parent === probe) return null;
     tail.unshift(basename(probe));
@@ -615,7 +654,13 @@ function resolveInsideRoot(candidate: string, root: string): string | null {
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     return null;
   }
-  return resolved;
+  return { path: resolved };
+}
+
+/** {@link resolveContained}, collapsed to the path or `null` on any refusal. */
+function resolveInsideRoot(candidate: string, root: string): string | null {
+  const resolution = resolveContained(candidate, root);
+  return resolution !== null && 'path' in resolution ? resolution.path : null;
 }
 
 /**
@@ -639,8 +684,15 @@ function containPath(
       error: `path argument looks like a command-line option: ${candidate}`,
     };
   }
-  if (resolveInsideRoot(candidate, root) === null) {
+  const resolution = resolveContained(candidate, root);
+  if (resolution === null) {
     return { error: `path escapes the project root: ${candidate}` };
+  }
+  if ('danglingLink' in resolution) {
+    // Shared by the read tools too, so the message says what, not "write".
+    return {
+      error: `path runs through a dangling symlink: ${resolution.danglingLink}`,
+    };
   }
   return { path: resolve(root, candidate) };
 }
@@ -670,7 +722,15 @@ export function writeTestFileImpl(
   const contained = containPath(outPath, root);
   if ('error' in contained) return contained;
   mkdirSync(dirname(contained.path), { recursive: true });
-  writeFileSync(contained.path, content, 'utf-8');
+  // An intended overwrite, so not `O_EXCL` -- but never THROUGH a link at the
+  // final component, which the containment check above resolves rather than
+  // refuses: a write there lands somewhere other than `written_path`.
+  try {
+    writeFileNoFollow(contained.path, content);
+  } catch (err) {
+    if (err instanceof SymlinkRefusedError) return { error: err.message };
+    throw err;
+  }
   return { written_path: contained.path };
 }
 

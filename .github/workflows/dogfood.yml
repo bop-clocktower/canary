@@ -164,6 +164,23 @@ jobs:
           npm pack ./npm --pack-destination /tmp
           npm i -g /tmp/canary-test-cli-*.tgz
 
+      # #2086: the published page had no README because npm only packs one
+      # from npm/, and it lives at the repo root. `prepack` stages it; this
+      # proves the real pack lifecycle shipped both files, unchanged.
+      - name: The tarball ships the root README.md and LICENSE
+        shell: bash
+        run: |
+          mkdir /tmp/packed
+          tar -xzf /tmp/canary-test-cli-*.tgz -C /tmp/packed
+          for doc in README.md LICENSE; do
+            if ! cmp -s "$doc" "/tmp/packed/package/$doc"; then
+              echo "packed $doc is missing or differs from the repo-root copy"
+              echo "::error::the packed tarball's README.md or LICENSE is missing or differs from the repo root"
+              exit 1
+            fi
+          done
+          echo "README.md and LICENSE ship byte-identical to the repo root."
+
       - name: canary doctor
         run: |
           set +e
@@ -536,7 +553,7 @@ jobs:
         run: |
           git diff "origin/$BASE...HEAD" > /tmp/pr.diff
           set +e
-          node agents/skills/claude-code/canary-katana/scripts/cli.mjs \
+          node agents/skills/claude-code/katana/scripts/cli.mjs \
             --repo . --diff-file /tmp/pr.diff --no-write --strict
           rc=$?
           set -e
@@ -555,7 +572,7 @@ jobs:
       # fire there is dead, and that one IS an error.
       - name: Check static skips are ledgered (advisory)
         run: |
-          KATANA=agents/skills/claude-code/canary-katana/scripts/cli.mjs
+          KATANA=agents/skills/claude-code/katana/scripts/cli.mjs
           set +e
           node "$KATANA" --check --repo . ts npm rehearsal \
             agents/skills/test/*.test.ts agents/skills/test/e2e

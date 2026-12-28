@@ -159,3 +159,42 @@ setting that no file here can express. The `leak-gate.yml` header records the
 dependency, and `ts/test/leak-gate-workflow.test.ts` checks that the header
 does. That test reads the comment, not the live policy. If PR runs of this
 workflow fail at startup again, check the policy first.
+
+## Addendum (2026-12-22): the policy must also allow `merge_group`
+
+The merge queue on `main` (ADR 0011 addendum, 2026-12-22) needs every required
+check to report on the `merge_group` event, so `leak-gate.yml` now triggers on
+it. Policy 25882 allows only `pull_request_target` and `push` for this file. If
+the platform default blocks `merge_group` the way it blocks
+`pull_request_target`, the queue runs of this file end in `startup_failure`, the
+required context never reports on the queue commit, and every queue entry times
+out. Add `merge_group` to the policy's allowed events when the queue rule is
+applied. Whether the default blocks `merge_group` at all is not verified here;
+allowing it explicitly costs nothing.
+
+A `merge_group` run is a base-repo event, so the secret resolves, and the queue
+commit is a PR's code, possibly a fork's once a maintainer queues it. So it gets
+the same treatment as a fork PR head. The checkout is `main`'s tip, a fixed ref:
+not the queue ref the event defaults to, and not `merge_group.base_sha`, which
+can be another unmerged queue entry. The queue commit and its base are
+shape-checked, the commit is fetched as data, and the scan reads its blobs, with
+the authorship range `merge_group.base_sha..head_sha`. The scanner also
+withholds match details on every GitHub Actions run now, not only on
+`pull_request_target`, because every log of this public repo is public.
+
+One gap remains that neither a file nor a setting can close. A `merge_group` run
+uses the workflow file from the queue commit, unlike `pull_request_target`, so a
+queued PR can edit `leak-gate.yml` itself and read the secret. Queuing a PR is
+privilege-equivalent to merging it: every workflow file in the queue commit runs
+as a base-repo event, with repository secrets, and can declare write
+permissions.
+
+An environment does not close it. Queue runs are on
+`refs/heads/gh-readonly-queue/main/*`, so an environment whose deployment
+branches allow only `main` withholds the denylist from the gate, which then
+abstains and fails every queue entry. An environment that allows the queue refs
+hands the secret to any queued workflow again. The control is review: CODEOWNERS
+owns `/.github/workflows/`, ruleset 30195401 requires the code owner's approval,
+and stale approvals should be dismissed on push. If a workflow-touching PR is
+ever queued without that review, rotate `CANARY_PROPRIETARY_DENYLIST`.
+`ts/test/leak-gate-workflow.test.ts` pins the rest.

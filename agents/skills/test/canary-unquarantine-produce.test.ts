@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { main } from '../claude-code/canary-unquarantine/scripts/cli.mjs';
-import { planMigration } from '../claude-code/canary-unquarantine/scripts/produce.mjs';
-import { planQuarantine } from '../claude-code/canary-unquarantine/scripts/lift.mjs';
+import { main } from '../claude-code/unquarantine/scripts/cli.mjs';
+import { planMigration } from '../claude-code/unquarantine/scripts/produce.mjs';
+import { planQuarantine } from '../claude-code/unquarantine/scripts/lift.mjs';
 
 const tmps: string[] = [];
 const mkTmp = () => {

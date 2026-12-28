@@ -6,7 +6,9 @@
  * A directory only a `yieldsToEnclosing` rule classifies (a stub
  * package.json: no bin, main or exports) is folded into a firmer enclosing
  * deployable, so it cannot take that deployable's files through `ownerOf`
- * (N2). Folded directories are returned, so the report counts them (T1).
+ * (N2). A nameless stub (no `name`, such as `{"type":"module"}`) with no
+ * firm encloser folds into the deepest named deployable around it (#1988).
+ * Folded directories are returned, so the report counts them (T1).
  */
 import { parseJsonOrNull } from '../../core/fs-glob.js';
 import { globToRegExp } from '../glob.js';
@@ -42,6 +44,8 @@ interface Hit {
   marker: string;
   /** From a `yieldsToEnclosing` rule. */
   yields: boolean;
+  /** A yielding package.json with no `name`: a module-type marker. */
+  stub: boolean;
 }
 
 interface TreeIndex {
@@ -131,6 +135,10 @@ function hasJsonKeys(
   return isObj(parsed) && keys.every((k) => Object.hasOwn(parsed, k));
 }
 
+/** A yielding rule's package.json with no `name` (#1988). */
+const isStub = (rule: MarkerRule, file: string, read: ReadFile): boolean =>
+  rule.yieldsToEnclosing === true && !hasJsonKeys(['name'], file, read);
+
 function ruleHit(
   c: CompiledRule,
   file: string,
@@ -154,6 +162,7 @@ function ruleHit(
     kind: c.kind,
     marker: relativeTo(owner, file),
     yields: c.rule.yieldsToEnclosing === true,
+    stub: isStub(c.rule, file, read),
   };
 }
 
@@ -166,6 +175,7 @@ function candidateHit(file: string, candidates: readonly RegExp[]): Hit | null {
     kind: null,
     marker: name,
     yields: false,
+    stub: false,
   };
 }
 
@@ -200,7 +210,7 @@ const depthOf = (id: string): number => (id === '.' ? 0 : id.split('/').length);
 function group(byDir: ReadonlyMap<string, Hit[]>): Discovery {
   const deployables: Deployable[] = [];
   const unclassified: Unclassified[] = [];
-  const yielding = new Set<string>();
+  const sets = { yielding: new Set<string>(), stubs: new Set<string>() };
   for (const id of [...byDir.keys()].sort()) {
     const hits = byDir.get(id) ?? [];
     const rank = Math.min(...hits.map((h) => h.rank));
@@ -209,29 +219,52 @@ function group(byDir: ReadonlyMap<string, Hit[]>): Discovery {
     const kind = best[0]?.kind ?? null;
     if (kind === null) unclassified.push({ id, markers });
     else deployables.push({ id, kind, markers });
-    if (kind !== null && best.every((h) => h.yields)) yielding.add(id);
+    if (kind !== null) markYields(id, best, sets);
   }
-  return { ...fold(deployables, yielding), unclassified };
+  return { ...fold(deployables, sets), unclassified };
+}
+
+interface YieldSets {
+  yielding: Set<string>;
+  stubs: Set<string>;
+}
+
+function markYields(id: string, best: readonly Hit[], sets: YieldSets): void {
+  if (best.every((h) => h.yields)) sets.yielding.add(id);
+  if (best.every((h) => h.stub)) sets.stubs.add(id);
 }
 
 /**
- * Splits off each yielding deployable a firm one encloses. A yielding one
- * no firm deployable encloses (a package under a root that is only a
- * package) stays.
+ * Splits off each yielding deployable a firm one encloses. A nameless
+ * stub no firm deployable encloses folds into the deepest named one
+ * around it (#1988). Anything else yielding stays.
  */
 function fold(
   deployables: readonly Deployable[],
-  yielding: ReadonlySet<string>,
+  sets: YieldSets,
 ): { deployables: Deployable[]; folded: Folded[] } {
-  const firm = deployables.filter((d) => !yielding.has(d.id));
+  const firm = deployables.filter((d) => !sets.yielding.has(d.id));
+  const named = deployables.filter((d) => !sets.stubs.has(d.id));
   const kept: Deployable[] = [];
   const folded: Folded[] = [];
   for (const d of deployables) {
-    const into = yielding.has(d.id) ? deepestEnclosing(d.id, firm) : null;
+    const into = foldTarget(d.id, sets, firm, named);
     if (into === null) kept.push(d);
     else folded.push({ id: d.id, into: into.id });
   }
   return { deployables: kept, folded };
+}
+
+function foldTarget(
+  id: string,
+  sets: YieldSets,
+  firm: readonly Deployable[],
+  named: readonly Deployable[],
+): Deployable | null {
+  if (!sets.yielding.has(id)) return null;
+  const into = deepestEnclosing(id, firm);
+  if (into !== null || !sets.stubs.has(id)) return into;
+  return deepestEnclosing(id, named);
 }
 
 /** The deepest deployable in `outer` strictly containing `id`, or null. */

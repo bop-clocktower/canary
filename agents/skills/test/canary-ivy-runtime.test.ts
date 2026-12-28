@@ -15,7 +15,7 @@ import {
   changepoint,
   loadRuns,
   readStore,
-} from '../claude-code/canary-ivy/scripts/runtime.mjs';
+} from '../claude-code/ivy/scripts/runtime.mjs';
 
 const tmps: string[] = [];
 function tmpDir(): string {

@@ -29,7 +29,12 @@ export const REPO_ROOT = join(
   '..',
 );
 
-type RequiredEntry = { check: string; workflow: string };
+type RequiredEntry = {
+  check: string;
+  workflow: string;
+  /** The producer on `merge_group`, when it is not `workflow` (guardian). */
+  mergeGroupWorkflow?: string;
+};
 type AdvisoryEntry = RequiredEntry & { reason: string };
 
 /**

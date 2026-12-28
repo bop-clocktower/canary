@@ -86,7 +86,9 @@ if [ -d "$MKT/.git" ] && [ -f "$INSTALLED_JSON" ]; then
   # Path via argv, never interpolated into the Python source: an apostrophe in
   # $HOME would be a syntax error at best. The argv form is already used for
   # $CONFIG below; this site was the inconsistency.
-  INST_SHA=$(python3 -c "
+  # -I keeps the cwd (and PYTHON* env) off sys.path, so a json.py in
+  # whatever directory the siren is run from is never imported (CWE-427).
+  INST_SHA=$(python3 -I -c "
 import json,sys
 try:
     e=json.load(open(sys.argv[1]))['plugins']['canary@bop-clocktower'][0]
@@ -135,7 +137,7 @@ DOCTOR_REPOS=()
 if [ -f "$CONFIG" ]; then
   while IFS= read -r repo; do
     [ -n "$repo" ] && DOCTOR_REPOS+=("${repo/#\~/$HOME}")
-  done < <(python3 -c "
+  done < <(python3 -I -c "
 import json,sys
 try:
     d=json.load(open(sys.argv[1]))

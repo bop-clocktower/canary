@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { countImporters } from '../src/critical-areas/importers.js';
 import { mkTmp, rmTmp } from './canary-cli-testkit.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 
 describe('countImporters', () => {
   let root: string;
@@ -303,19 +304,26 @@ describe('countImporters', () => {
   // #1575: a scanned tree is untrusted. Two whitespace runs either side of an
   // optional `(`, or two dot runs, split a long run every possible way, so a
   // file with no quote after `import` cost O(n^2): 25s at 160k spaces.
+  // Asserted as a growth ratio, not a wall-clock bound (#2063).
   describe('a hostile line runs in linear time (#1575)', () => {
-    const RUN = 100_000;
+    const RUN = 5_000;
     it.each([
-      ['JS import then spaces', 'm.ts', 'import' + ' '.repeat(RUN)],
-      ['JS dynamic import then spaces', 'm.ts', 'import(' + ' '.repeat(RUN)],
-      ['Python from then dots', 'm.py', 'from ' + '.'.repeat(RUN)],
-      ['PHP require then spaces', 'm.php', 'require' + ' '.repeat(RUN)],
-    ])('%s', (_name, file, body) => {
-      const started = performance.now();
-      const c = counts({ [file]: body });
-      expect(performance.now() - started).toBeLessThan(1000);
-      expect(c.get(file)).toBe(0);
-    });
+      ['JS import then spaces', 'm.ts', 'import', ' '],
+      ['JS dynamic import then spaces', 'm.ts', 'import(', ' '],
+      ['Python from then dots', 'm.py', 'from ', '.'],
+      ['PHP require then spaces', 'm.php', 'require', ' '],
+    ])(
+      '%s',
+      (_name, file, head, unit) => {
+        expectScaling((m) => {
+          const path = `x${m}/${file}`;
+          const c = counts({ [path]: head + unit.repeat(RUN * m) });
+          expect(c.get(path)).toBe(0);
+          return () => countImporters(root, [path]);
+        });
+      },
+      SCALING_TIMEOUT_MS,
+    );
 
     it.each([
       ['JS', 'a.ts', 'm.ts', "await import ( './a.js' );\n"],

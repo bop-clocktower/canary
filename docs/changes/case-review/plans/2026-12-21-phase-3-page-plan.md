@@ -67,11 +67,11 @@ CREATE agents/skills/lib/site-kit/case-review-choices.js
 CREATE agents/skills/lib/site-kit/case-review-advice.js
 CREATE agents/skills/lib/site-kit/case-review-download.js
 MODIFY agents/skills/lib/site-kit/page.css            the page's layout, tokens only
-MODIFY agents/skills/claude-code/canary-barda/scripts/page.mjs
-MODIFY agents/skills/claude-code/canary-barda/scripts/build.mjs
-MODIFY agents/skills/claude-code/canary-barda/scripts/jobs.mjs
-MODIFY agents/skills/claude-code/canary-barda/scripts/sites.mjs
-MODIFY agents/skills/claude-code/canary-barda/scripts/cli.mjs
+MODIFY agents/skills/claude-code/barda/scripts/page.mjs
+MODIFY agents/skills/claude-code/barda/scripts/build.mjs
+MODIFY agents/skills/claude-code/barda/scripts/jobs.mjs
+MODIFY agents/skills/claude-code/barda/scripts/sites.mjs
+MODIFY agents/skills/claude-code/barda/scripts/cli.mjs
 CREATE agents/skills/test/fixtures/barda-golden/      pages as main builds them
 CREATE agents/skills/test/site-kit-case-review-notes.test.ts
 CREATE agents/skills/test/site-kit-case-review-page.test.ts   (happy-dom)
@@ -84,7 +84,7 @@ RENAME .github/workflows/cry-e2e.yml → browser-e2e.yml
 MODIFY .github/required-checks.json, .github/workflows/site-deploy.yml (comment)
 MODIFY harness.config.json                            entryPoints, both arrays
 MODIFY .prettierignore                                the golden pages
-MODIFY agents/skills/claude-code/canary-barda/SKILL.md
+MODIFY agents/skills/claude-code/barda/SKILL.md
 MODIFY docs/wiki/QA-Site.md, docs/wiki/For-Manual-Testers.md, CHANGELOG.md
 MODIFY docs/changes/case-review/proposal.md, docs/roadmap.md
 ```
@@ -613,7 +613,7 @@ Commit:
 `git mv .github/workflows/cry-e2e.yml .github/workflows/browser-e2e.yml`;
 `name: browser-e2e`; job `browser-e2e (real Chromium)`; the concurrency group
 and its own path entry follow. Paths add `agents/skills/lib/site-kit/**`,
-`agents/skills/claude-code/canary-barda/**` and
+`agents/skills/claude-code/barda/**` and
 `agents/skills/test/fixtures/case-review-page.csv`. The env names
 (`CANARY_CRY_E2E`, `CRY_E2E_PROJECT`) stay, so nothing else moves. In
 `required-checks.json` the entry's `check` and `workflow` follow, and its reason

@@ -2,6 +2,16 @@
 // the contract validator accepts (asserted in site-kit-model.test.ts), so a
 // panel test never passes on a feed no producer could write.
 
+import type {
+  Assessment,
+  RegisterEntry,
+  RunRecord,
+  SiteFeed,
+  TestResult,
+  TestStatus,
+  Totals,
+} from '../lib/contracts/records.d.mts';
+
 export const SCOPE = { id: 'canary', env: 'ci' };
 export const NOW = Date.parse('2026-10-06T12:00:00Z');
 export const DAY = 86_400_000;
@@ -16,10 +26,7 @@ const STATUSES = [
   'interrupted',
 ] as const;
 
-type Result = Record<string, unknown> & { status: string };
-type Totals = Record<(typeof STATUSES)[number] | 'total', number>;
-
-export const result = (over: Record<string, unknown> = {}): Result => ({
+export const result = (over: Partial<TestResult> = {}): TestResult => ({
   title: 't',
   file: 'test/a.test.ts',
   status: 'passed',
@@ -31,10 +38,10 @@ export const result = (over: Record<string, unknown> = {}): Result => ({
   ...over,
 });
 
-const totalsOf = (list: Result[]): Totals => ({
+const totalsOf = (list: TestResult[]): Totals => ({
   ...(Object.fromEntries(
     STATUSES.map((s) => [s, list.filter((r) => r.status === s).length]),
-  ) as Record<(typeof STATUSES)[number], number>),
+  ) as Record<TestStatus, number>),
   total: list.length,
 });
 
@@ -46,11 +53,11 @@ interface RunOver {
   status?: 'passed' | 'failed' | 'cancelled';
   shard?: { index: number; total: number } | null;
   totals?: Partial<Totals>;
-  results?: Result[] | null;
+  results?: TestResult[] | null;
 }
 
 /** A canary.run/1 record; totals derive from `results` when it is a list. */
-export function runRecord(over: RunOver = {}) {
+export function runRecord(over: RunOver = {}): RunRecord {
   const finished = over.finished ?? iso(NOW - DAY);
   const results = over.results ?? null;
   const totals = results
@@ -86,7 +93,7 @@ export function runRecord(over: RunOver = {}) {
   };
 }
 
-export const assessment = (over: Record<string, unknown> = {}) => ({
+export const assessment = (over: Partial<Assessment> = {}): Assessment => ({
   contract: 'canary.assessment/1',
   scope: SCOPE,
   source: 'canary.ci-ready',
@@ -103,7 +110,9 @@ export const assessment = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-export const registerRow = (over: Record<string, unknown> = {}) => ({
+export const registerRow = (
+  over: Partial<RegisterEntry> = {},
+): RegisterEntry => ({
   scope: SCOPE,
   title: 't',
   file: 'test/a.test.ts',
@@ -116,7 +125,7 @@ export const registerRow = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-export const siteFeed = (over: Record<string, unknown> = {}) => ({
+export const siteFeed = (over: Partial<SiteFeed> = {}): SiteFeed => ({
   contract: 'canary.site/1',
   generated_at: iso(NOW - 3_600_000),
   scopes: [SCOPE],

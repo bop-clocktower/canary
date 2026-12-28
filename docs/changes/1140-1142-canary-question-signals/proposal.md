@@ -8,7 +8,7 @@ no-lean, canary-fail-fast, categorizeFailure
 ## Overview
 
 Two coupled fixes to
-`agents/skills/claude-code/canary-question/scripts/signals.mjs`.
+`agents/skills/claude-code/question/scripts/signals.mjs`.
 
 1. **#1140, drift.** canary-question carries its own copy of canary-fail-fast's
    failure-category rules, because skills never import each other. The engine

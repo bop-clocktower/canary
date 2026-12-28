@@ -19,7 +19,7 @@ import {
   readJson,
   readJsonFiles,
   readText,
-} from '../claude-code/canary-batgirl/scripts/read.mjs';
+} from '../claude-code/batgirl/scripts/read.mjs';
 
 const dirs: string[] = [];
 afterEach(() => {

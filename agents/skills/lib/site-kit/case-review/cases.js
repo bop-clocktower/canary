@@ -11,39 +11,26 @@ import {
 } from './columns.js';
 import { parseCsv, toCsv, unguard } from './csv.js';
 
+/** @import { Case } from './review.d.mts' */
+/** @import { Choices, Columns, Field, Layout, Read, ReadCase, Row, Unread } from '../../case-review.types.d.mts' */
+
 export const MAX_CASES = 5000;
 
-/**
- * @typedef {import('./review.d.mts').Case} Case
- * @typedef {{ row: number, reason: string }} Unread
- * @typedef {{
- *   problem?: string,
- *   headers?: string[],
- *   columns?: Record<string, number>,
- *   missing?: string[],
- *   layout?: string,
- *   cases?: Case[],
- *   unread?: Unread[],
- *   withoutExpected?: boolean,
- *   rows?: number,
- *   rowsInCases?: number,
- *   blankRows?: number,
- * }} Read
- */
+const isBlank = (/** @type {string[]} */ cells) =>
+  cells.every((c) => c.trim() === '');
 
-const isBlank = (cells) => cells.every((c) => c.trim() === '');
-
-/** A row by field. A field with no column, or only spaces, is ''. */
+/** A row by field. A field with no column, or only spaces, is ''.
+ * @param {string[]} cells @param {number} row @param {Partial<Columns>} columns */
 function byField(cells, row, columns) {
-  const read = { row };
+  const read = /** @type {Row} */ ({ row });
   for (const [field, at] of Object.entries(columns)) {
     const cell = cells[at] ?? '';
-    read[field] = cell.trim() === '' ? '' : cell;
+    read[/** @type {Field} */ (field)] = cell.trim() === '' ? '' : cell;
   }
   return read;
 }
 
-/** @returns {Case} */
+/** @type {(r: Row) => ReadCase} */
 const start = ({ id, title, caseExpected, row }) => ({
   id,
   title,
@@ -52,11 +39,10 @@ const start = ({ id, title, caseExpected, row }) => ({
   row,
 });
 
+/** @param {Row[]} rows */
 function fromCaseRows(rows) {
-  /** @type {Case[]} */
-  const cases = [];
-  /** @type {Unread[]} */
-  const unread = [];
+  const cases = /** @type {Case[]} */ ([]);
+  const unread = /** @type {Unread[]} */ ([]);
   for (const r of rows) {
     if (!r.title && !r.id && !r.steps) {
       unread.push({ row: r.row, reason: 'No title, ID or steps.' });
@@ -78,22 +64,28 @@ function fromCaseRows(rows) {
 }
 
 /** The step number in a cell like "2" or "Step 2", or NaN. */
-const numberIn = (cell) => Number(cell.match(/\d+(?:\.\d+)?/)?.[0] ?? NaN);
+const numberIn = (/** @type {string} */ cell) =>
+  Number(cell.match(/\d+(?:\.\d+)?/)?.[0] ?? NaN);
 
 /** A title row with no step of its own, once the case above has steps. */
-const isNewHeading = (r, current) =>
+const isNewHeading = (/** @type {Row} */ r, /** @type {Case} */ current) =>
   Boolean(r.id || r.title) &&
   !(r.number || r.steps || r.expected || r.caseExpected) &&
   current.steps.length > 0;
 
-/** True when a row starts a new case in one-row-per-step files. */
+/** True when a row starts a new case in one-row-per-step files.
+ * @param {Row} r @param {ReadCase | undefined} current @param {number} n @param {number} last */
 function opensCase(r, current, n, last) {
   if (n <= 1 && (!current || n <= last)) return true;
   if (r.id === '' && r.title === '') return false;
-  return !carriesOn(r, current) || isNewHeading(r, current);
+  // carriesOn is false with no case above, so isNewHeading always gets one.
+  return (
+    !carriesOn(r, current) || isNewHeading(r, /** @type {ReadCase} */ (current))
+  );
 }
 
-/** Adds the row's step, and returns the step number to compare with next. */
+/** Adds the row's step, and returns the step number to compare with next.
+ * @param {Case} current @param {Row} r @param {number} n @param {number} last */
 function addStep(current, r, n, last) {
   const empty = !r.steps && !r.expected;
   if (!empty || n > 0)
@@ -104,20 +96,19 @@ function addStep(current, r, n, last) {
   return empty && n === 0 ? Infinity : n;
 }
 
-const hasNothing = ({ row, ...cells }) =>
+const hasNothing = (/** @type {Row} */ { row, ...cells }) =>
   Object.values(cells).every((c) => c === '');
 
 /**
  * One row per step. A case starts at a new ID or title, at a title row of its
  * own, or where the number goes back to 1 (or 0). A download writes 0 for a
  * case with no steps.
+ * @param {Row[]} rows
  */
 function fromStepRows(rows) {
-  /** @type {Case[]} */
-  const cases = [];
-  /** @type {Unread[]} */
-  const unread = [];
-  /** @type {Case | undefined} */
+  const cases = /** @type {Case[]} */ ([]);
+  const unread = /** @type {Unread[]} */ ([]);
+  /** @type {ReadCase | undefined} */
   let current;
   let last = NaN;
   for (const r of rows) {
@@ -142,7 +133,9 @@ function fromStepRows(rows) {
   return { cases, unread };
 }
 
-const problem = (text) => ({ problem: `${text} Nothing was reviewed.` });
+const problem = (/** @type {string} */ text) => ({
+  problem: `${text} Nothing was reviewed.`,
+});
 
 /** Excel files, new and old, by their first characters. */
 const EXCEL = /^(?:PK\u0003\u0004|\u00D0\u00CF\u0011\u00E0)/;
@@ -161,9 +154,10 @@ const SEARCHED = 10;
 /**
  * The header row: the first of the top rows that names a title and steps, as
  * exports often start with a line of their own. Else the first with any text.
+ * @param {string[][]} rows
  */
 function headerAt(rows) {
-  const filled = [];
+  const filled = /** @type {number[]} */ ([]);
   for (let i = 0; i < rows.length && filled.length < SEARCHED; i += 1)
     if (!isBlank(rows[i])) filled.push(i);
   const known = filled.find((i) => {
@@ -173,7 +167,8 @@ function headerAt(rows) {
   return known ?? filled[0] ?? -1;
 }
 
-/** Chosen columns as numbers. One the file does not have means "none". */
+/** Chosen columns as numbers. One the file does not have means "none".
+ * @param {string[]} headers @param {Choices['columns']} [chosen] */
 const chosenColumns = (headers, chosen) =>
   Object.fromEntries(
     Object.entries(chosen ?? {})
@@ -186,7 +181,7 @@ const chosenColumns = (headers, chosen) =>
 
 /**
  * {rows}, or {problem} when the text cannot be read as a table.
- *
+ * @param {string} source
  * @returns {{ problem?: string, rows?: string[][] }}
  */
 function openRows(source) {
@@ -200,7 +195,8 @@ function openRows(source) {
   return { rows };
 }
 
-/** Rows before the header, as unread rows. */
+/** Rows before the header, as unread rows.
+ * @param {string[][]} rows @param {number} head @returns {Unread[]} */
 const aboveHeader = (rows, head) =>
   rows
     .slice(0, head)
@@ -208,15 +204,17 @@ const aboveHeader = (rows, head) =>
       isBlank(cells) ? [] : [{ row: i + 1, reason: 'Above the header row.' }],
     );
 
-/** The person's layout if it is one, else the guess. */
+/** The person's layout if it is one, else the guess.
+ * @param {Row[]} filled @param {Columns} columns @param {Choices} [choices] @returns {Layout} */
 function layoutOf(filled, columns, choices) {
   const chosen = choices?.layout ?? '';
   return ['steps', 'cases'].includes(chosen)
-    ? chosen
+    ? /** @type {Layout} */ (chosen)
     : guessLayout(filled, columns);
 }
 
-/** The cases under the header, with every row counted. */
+/** The cases under the header, with every row counted.
+ * @param {string[][]} rows @param {number} head @param {Columns} columns @param {Choices} [choices] @returns {Read} */
 function readBody(rows, head, columns, choices) {
   const filled = rows
     .slice(head + 1)
@@ -250,7 +248,7 @@ function readBody(rows, head, columns, choices) {
  * cases with every row counted. `choices` replaces the guesses.
  *
  * @param {string} source
- * @param {{ columns?: Record<string, number>, layout?: string }} [choices]
+ * @param {Choices} [choices]
  * @returns {Read}
  */
 export function readCases(source, choices) {
@@ -266,7 +264,9 @@ export function readCases(source, choices) {
     ...settleColumns(headers, guessColumns(headers), rows.slice(head + 1)),
     ...chosenColumns(headers, choices?.columns),
   };
-  const missing = ['title', 'steps'].filter((f) => columns[f] === -1);
+  const missing = /** @type {Field[]} */ (['title', 'steps']).filter(
+    (f) => columns[f] === -1,
+  );
   if (missing.length > 0) return { headers, columns, missing };
   const body = readBody(rows, head, columns, choices);
   if (body.problem) return body;

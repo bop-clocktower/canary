@@ -10,7 +10,15 @@ const EMITTING = readdirSync(CORPUS)
   .filter((f) => f.endsWith('.schema.json') && f !== 'unresolvable.schema.json')
   .sort();
 const skillCli = (skill: string) =>
-  join(REPO, 'agents', 'skills', 'claude-code', skill, 'scripts', 'cli.mjs');
+  join(
+    REPO,
+    'agents',
+    'skills',
+    'claude-code',
+    skill.slice('canary-'.length),
+    'scripts',
+    'cli.mjs',
+  );
 
 describe('gen-data corpus is detector-clean (criterion 7)', () => {
   let out: string;

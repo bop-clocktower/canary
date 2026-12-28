@@ -11,18 +11,18 @@ import {
   historyToRun,
   RUNS_PER_SUITE,
   selectRuns,
-} from '../claude-code/canary-starling/scripts/runs.mjs';
-import { flakyTests } from '../claude-code/canary-starling/scripts/flaky.mjs';
-import { registerRows } from '../claude-code/canary-starling/scripts/register.mjs';
+} from '../claude-code/starling/scripts/runs.mjs';
+import { flakyTests } from '../claude-code/starling/scripts/flaky.mjs';
+import { registerRows } from '../claude-code/starling/scripts/register.mjs';
 import {
   ciReadyAssessments,
   CI_READY_METRICS,
   latestPerKey,
   withAbstentions,
-} from '../claude-code/canary-starling/scripts/assess.mjs';
-import { parseConfig } from '../claude-code/canary-starling/scripts/config.mjs';
-import { composeFeed } from '../claude-code/canary-starling/scripts/feed.mjs';
-import { main as starlingMain } from '../claude-code/canary-starling/scripts/cli.mjs';
+} from '../claude-code/starling/scripts/assess.mjs';
+import { parseConfig } from '../claude-code/starling/scripts/config.mjs';
+import { composeFeed } from '../claude-code/starling/scripts/feed.mjs';
+import { main as starlingMain } from '../claude-code/starling/scripts/cli.mjs';
 import { validateDocument } from '../lib/contracts/validate.mjs';
 
 const SCOPE = { id: 'canary', env: 'ci' };
@@ -801,7 +801,7 @@ describe('canary-starling (end to end)', () => {
     });
     const res = capture(() => starlingMain(argv(dir)));
     expect(res.code).toBe(0);
-    expect(res.stderr).toContain(':: b: expiry "soon" is not a real');
+    expect(res.stderr).toContain('> b: expiry "soon" is not a real');
     const site = JSON.parse(readFileSync(join(dir, 'site.json'), 'utf8'));
     expect(site.runs[0].results[0]).toMatchObject({
       tags: ['case:ABC-1'],
@@ -826,6 +826,37 @@ describe('canary-starling (end to end)', () => {
     expect(res.code).toBe(1);
     expect(existsSync(join(dir, 'site.json'))).toBe(false);
     expect(res.stderr).toContain('run.json');
+  });
+
+  it('writes a feed whose latest run has no results, and names it on stderr (#1151)', () => {
+    const dir = fixture({
+      'history-v2.jsonl': [historyRow({ tests: undefined })],
+      'ledger.json': { schema_version: 1, entries: [] },
+    });
+    const res = capture(() => starlingMain(argv(dir)));
+    expect(res.code).toBe(0);
+    expect(existsSync(join(dir, 'site.json'))).toBe(true);
+    expect(res.stderr).toMatch(/feed warning: runs\[0\]\.results: is null/);
+  });
+
+  it('never prints a legacy workflow command from a scope or a run id (#1151)', () => {
+    const dir = fixture({
+      'canary-site.config.json': {
+        scope: { id: 'canary', env: '##[error]scope' },
+        suites: ['ts-engine'],
+      },
+      'history-v2.jsonl': [
+        historyRow({ tests: undefined }),
+        historyRow({ run_id: '##[error]run', duration_ms: null }),
+      ],
+      'ledger.json': { schema_version: 1, entries: [] },
+    });
+    const res = capture(() => starlingMain(argv(dir)));
+    expect(res.code).toBe(0);
+    // The feed warning names the scope, the left-out note names the run.
+    expect(res.stderr).toMatch(/feed warning: .*## \[error\]scope/);
+    expect(res.stderr).toMatch(/left out .*## \[error\]run/);
+    expect(res.stderr).not.toContain('##[');
   });
 
   it('exits 1 on a missing config — scope is never inferred', () => {
@@ -1013,5 +1044,31 @@ describe('canary-starling (end to end)', () => {
     expect(loose.stdout.toLowerCase()).toContain('abstained');
     expect(existsSync(join(dir, 'site.json'))).toBe(true);
     expect(capture(() => starlingMain(argv(dir, ['--strict']))).code).toBe(3);
+  });
+});
+
+// #2084 suggested leaving an all-skipped row out. That would promote the last
+// good run to "latest", so the row is kept and the site kit refuses to count it.
+describe('a run that skipped every test', () => {
+  it('is carried with its totals, not dropped', () => {
+    const { run, skipped } = historyToRun(
+      {
+        run_id: 'r1',
+        timestamp: '2026-10-01T00:00:00Z',
+        duration_ms: 5,
+        suite: 's',
+        passed: 0,
+        failed: 0,
+        flaky: 0,
+        skipped: 5,
+      },
+      { id: 'a', env: 'ci' },
+    );
+    expect(skipped).toBeNull();
+    expect((run as any).totals).toMatchObject({
+      passed: 0,
+      skipped: 5,
+      total: 5,
+    });
   });
 });

@@ -1,0 +1,31 @@
+{
+  "numTotalTests": 2,
+  "numPassedTests": 1,
+  "numFailedTests": 1,
+  "startTime": 1797760800000,
+  "testResults": [
+    {
+      "name": "console/admin/app/utils/format.test.js",
+      "assertionResults": [
+        {
+          "fullName": "formats points with a thousands separator",
+          "title": "formats points with a thousands separator",
+          "status": "passed",
+          "duration": 2
+        }
+      ]
+    },
+    {
+      "name": "apps/web/lib/points.test.ts",
+      "assertionResults": [
+        {
+          "fullName": "addPoints adds to the balance",
+          "title": "adds to the balance",
+          "status": "failed",
+          "duration": 3,
+          "failureMessages": ["expected 3 to be 4"]
+        }
+      ]
+    }
+  ]
+}

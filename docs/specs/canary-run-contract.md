@@ -241,7 +241,7 @@ of any other layer is refused.
 
 | Exit | Meaning                                                                           |
 | ---- | --------------------------------------------------------------------------------- |
-| `0`  | Valid.                                                                            |
+| `0`  | Valid, with or without warnings.                                                  |
 | `1`  | Refused: the document is invalid, or the input is not parseable JSON.             |
 | `2`  | Usage error (unknown flag, bad `--layer`, two files) or unreadable file or stdin. |
 
@@ -250,9 +250,15 @@ UTF-8 byte-order mark (U+FEFF) is ignored, whether the input is a file or stdin;
 a second one is a parse error. Each error is `{path, message}`. `path` is dotted
 with bracketed indexes (`scope.env`, `results[0].file`) and the document root is
 `$`. Text output prints one `path: message` line per error on stderr. `--json`
-prints `{valid, contract, checked, errors}` on stdout, where `checked` is the
-number of records validated: 1 for a run document, and 0 when the input did not
-parse.
+prints `{valid, contract, checked, errors, warnings}` on stdout, where `checked`
+is the number of records validated: 1 for a run document, and 0 when the input
+did not parse.
+
+`warnings` has the shape of `errors` but never refuses: a document with warnings
+is valid and exits `0`. Text output prints each on stderr as
+`warning: path: message` and adds the count to the `valid` line. Only
+[canary.site/1](canary-site-feed-contract.md#cross-record-warnings) has any
+today, and a refused document reports its errors only.
 
 ## Consumers
 

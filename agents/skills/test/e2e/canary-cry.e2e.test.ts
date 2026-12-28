@@ -30,12 +30,12 @@ import { promisify } from 'node:util';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { executeRun } from '../../claude-code/canary-cry/scripts/execute.mjs';
+import { executeRun } from '../../claude-code/cry/scripts/execute.mjs';
 import {
   buildManifest,
   manifestSha,
-} from '../../claude-code/canary-cry/scripts/manifest.mjs';
-import { buildMatrix } from '../../claude-code/canary-cry/scripts/matrix.mjs';
+} from '../../claude-code/cry/scripts/manifest.mjs';
+import { buildMatrix } from '../../claude-code/cry/scripts/matrix.mjs';
 import { startApp } from '../fixtures/cry-app/server.mjs';
 
 const run = promisify(execFile);
@@ -45,7 +45,7 @@ const CLI = path.join(
   '..',
   '..',
   'claude-code',
-  'canary-cry',
+  'cry',
   'scripts',
   'cli.mjs',
 );

@@ -33,13 +33,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILLS = path.join(HERE, '..');
-const CLI = path.join(
-  SKILLS,
-  'claude-code',
-  'canary-cry',
-  'scripts',
-  'cli.mjs',
-);
+const CLI = path.join(SKILLS, 'claude-code', 'cry', 'scripts', 'cli.mjs');
 
 /** Bare specifiers that reach a network, a process, or a model. */
 const FORBIDDEN = [
@@ -107,22 +101,22 @@ describe('canary-cry Tier-0 import closure (SC6)', () => {
   it('walks the modules it claims to (a vacuous walk would pass anything)', () => {
     expect(c.files).toEqual(
       expect.arrayContaining([
-        'claude-code/canary-cry/scripts/cli.mjs',
-        'claude-code/canary-cry/scripts/schema.mjs',
-        'claude-code/canary-cry/scripts/schema-core.mjs',
-        'claude-code/canary-cry/scripts/schema-targets.mjs',
-        'claude-code/canary-cry/scripts/matrix.mjs',
-        'claude-code/canary-cry/scripts/patterns.mjs',
-        'claude-code/canary-cry/scripts/render.mjs',
-        'claude-code/canary-cry/scripts/gate.mjs',
-        'claude-code/canary-cry/scripts/manifest.mjs',
+        'claude-code/cry/scripts/cli.mjs',
+        'claude-code/cry/scripts/schema.mjs',
+        'claude-code/cry/scripts/schema-core.mjs',
+        'claude-code/cry/scripts/schema-targets.mjs',
+        'claude-code/cry/scripts/matrix.mjs',
+        'claude-code/cry/scripts/patterns.mjs',
+        'claude-code/cry/scripts/render.mjs',
+        'claude-code/cry/scripts/gate.mjs',
+        'claude-code/cry/scripts/manifest.mjs',
         // #608 P4: --resume reads its run back and plans it before confirm.
-        'claude-code/canary-cry/scripts/runs.mjs',
-        'claude-code/canary-cry/scripts/checkpoint.mjs',
+        'claude-code/cry/scripts/runs.mjs',
+        'claude-code/cry/scripts/checkpoint.mjs',
         // #608 P5: report, and the pure exit-code judge it shares with run.
-        'claude-code/canary-cry/scripts/report.mjs',
-        'claude-code/canary-cry/scripts/report-text.mjs',
-        'claude-code/canary-cry/scripts/findings.mjs',
+        'claude-code/cry/scripts/report.mjs',
+        'claude-code/cry/scripts/report-text.mjs',
+        'claude-code/cry/scripts/findings.mjs',
         'lib/parse-args.mjs',
         'lib/contracts/critical-areas.mjs',
       ]),
@@ -140,19 +134,19 @@ describe('canary-cry Tier-0 import closure (SC6)', () => {
 
   it('keeps report.mjs itself offline: no process, network or model module', () => {
     const r = closure(path.join(path.dirname(CLI), 'report.mjs'));
-    expect(r.files).toContain('claude-code/canary-cry/scripts/findings.mjs');
+    expect(r.files).toContain('claude-code/cry/scripts/findings.mjs');
     expect(r.bare.filter((s) => !s.startsWith('node:'))).toEqual([]);
     expect(forbidden(r.bare)).toEqual([]);
     expect(r.globals).toEqual([]);
     expect(r.dynamic).toEqual([]);
-    expect(r.files).not.toContain('claude-code/canary-cry/scripts/rundir.mjs');
+    expect(r.files).not.toContain('claude-code/cry/scripts/rundir.mjs');
   });
 
   it('reaches the executor only through one lazy import, in cli.mjs', () => {
     expect(c.dynamic).toEqual([
-      'claude-code/canary-cry/scripts/cli.mjs -> ./execute.mjs',
+      'claude-code/cry/scripts/cli.mjs -> ./execute.mjs',
     ]);
-    expect(c.files).not.toContain('claude-code/canary-cry/scripts/execute.mjs');
+    expect(c.files).not.toContain('claude-code/cry/scripts/execute.mjs');
   });
 });
 
@@ -163,9 +157,7 @@ describe('the executor stays outside the Tier-0 closure (SC6)', () => {
 
   it('is the half that reaches a process and the network', () => {
     expect(forbidden(e.bare)).toEqual(['node:child_process']);
-    expect(e.globals).toEqual([
-      'claude-code/canary-cry/scripts/playwright.mjs',
-    ]);
+    expect(e.globals).toEqual(['claude-code/cry/scripts/playwright.mjs']);
   });
 
   it('shares only pure modules with the Tier-0 closure', () => {
@@ -176,21 +168,19 @@ describe('the executor stays outside the Tier-0 closure (SC6)', () => {
     }
     expect(shared).toEqual(
       expect.arrayContaining([
-        'claude-code/canary-cry/scripts/matrix.mjs',
-        'claude-code/canary-cry/scripts/render.mjs',
-        'claude-code/canary-cry/scripts/checkpoint.mjs',
+        'claude-code/cry/scripts/matrix.mjs',
+        'claude-code/cry/scripts/render.mjs',
+        'claude-code/cry/scripts/checkpoint.mjs',
       ]),
     );
     // The round loop and convergence are the executor's alone (#608 P4).
     expect(e.files).toEqual(
       expect.arrayContaining([
-        'claude-code/canary-cry/scripts/rounds.mjs',
-        'claude-code/canary-cry/scripts/convergence.mjs',
+        'claude-code/cry/scripts/rounds.mjs',
+        'claude-code/cry/scripts/convergence.mjs',
       ]),
     );
-    expect(tier0.files).not.toContain(
-      'claude-code/canary-cry/scripts/rounds.mjs',
-    );
+    expect(tier0.files).not.toContain('claude-code/cry/scripts/rounds.mjs');
   });
 
   it('has no dynamic import of its own', () => {

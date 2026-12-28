@@ -43,7 +43,11 @@ import {
 import { frameworkForPath } from './core/static-linter.js';
 import { SCANNABLE_DESC, collectTestFiles, isDir } from './core/test-files.js';
 import type { LintFinding } from './core/static-linter.js';
-import { DRY_RUN_REASON, RunSummary } from './core/ticket-updater.js';
+import {
+  DRY_RUN_REASON,
+  NO_JIRA_STEP_REASON,
+  RunSummary,
+} from './core/ticket-updater.js';
 import type { UpdateResult } from './core/ticket-updater.js'; // canary:allow-untested type-only import, erased at compile time so no test can execute it
 import { renderBanner } from './ui/banner.js';
 import {
@@ -1069,7 +1073,10 @@ export function vacuityCheckCmd(
 ): void {
   const json = opts.json === true;
   const verbose = opts.verbose === true;
-  const files = isDir(path) ? collectTestFiles(path) : [path];
+  const nested: string[] = [];
+  const files = isDir(path)
+    ? collectTestFiles(path, (dir) => nested.push(dir))
+    : [path];
 
   const findings: VacuityFinding[] = [];
   const skipped: SkipEntry[] = [];
@@ -1125,6 +1132,7 @@ export function vacuityCheckCmd(
         abstained: outcome.abstained,
         findings,
         skipped,
+        skipped_nested_repos: nested,
         ...(bl && { baseline: scanBaseline.baselineJson(bl) }),
       }),
     );
@@ -1283,9 +1291,12 @@ export function healTestCmd(
   }
 
   if (!result.changed) {
-    deps.out(
-      pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
-    );
+    // #1743: a wait the healer left in place is not a clean file.
+    if (!result.unhealed) {
+      deps.out(
+        pc.bold(pc.green(`${CHECK_MARK} No auto-fixable patterns found.`)),
+      );
+    }
     for (const s of result.skipped) {
       deps.out(`${pc.yellow(`${WARN} Skipped:`)} ${text(s)}`);
     }
@@ -1525,9 +1536,26 @@ export async function ticketUpdateCmd(
 
   const exitCode = ticketUpdateExitCode(updateResult, opts);
   if (exitCode === EXIT_ABSTAINED) {
-    abstain('Configure the Jira credentials and re-run.', deps, false);
+    abstain(abstainRemedy(updateResult), deps, false);
   }
   if (exitCode !== 0) throw new CliExitError(exitCode);
+}
+
+/** The first fix step for a run that did nothing. */
+function abstainRemedy(res: UpdateResult): string {
+  if (res.ticket_key === null) return 'Link the run to a ticket and re-run.';
+  return res.transition.reason === NO_JIRA_STEP_REASON
+    ? 'Drop --transition-only to post the comment.'
+    : 'Configure the Jira credentials and re-run.';
+}
+
+/** Whether nothing was asked for that this ticket could take (#1552). */
+function nothingToDo(res: UpdateResult, opts: TicketUpdateOptions): boolean {
+  if (res.ticket_key === null) return true;
+  return (
+    opts.transitionOnly === true &&
+    res.transition.reason === NO_JIRA_STEP_REASON
+  );
 }
 
 /** Whether this run owed a comment that has not been posted. */
@@ -1567,8 +1595,9 @@ function renderTicketUpdate(
  * is why it is told apart by reason, not by the dry-run flag: an unreachable
  * target is the same shape and the real run would reject it.
  *
- * Missing credentials abstain (3): nothing was reached, so this is not a
- * verdict on the ticket. Each action's credentials excuse only that action,
+ * No linked ticket abstains (3), and so does `--transition-only` on a GitHub
+ * ticket, which has no Jira step. So do missing credentials: nothing was
+ * reached, so this is not a verdict on the ticket. Each action's credentials excuse only that action,
  * since `--project` can give the two different ones. Failures outrank the
  * abstention, and so does the other action having run (or, in a dry run, being
  * able to), because "nothing happened" would then be false. So exit 3 always
@@ -1585,6 +1614,7 @@ function ticketUpdateExitCode(
   const commentBlocked = res.comment_credentials_missing;
   const commentFailed = commentMissing(res, opts) && !commentBlocked;
   if (transitionFailed || commentFailed) return 1;
+  if (nothingToDo(res, opts)) return EXIT_ABSTAINED;
   if (!commentBlocked && !tr.credentials_missing) return 0;
   // A dry run marks a comment it would post as posted, whatever the credentials.
   const commentRan = res.comment_posted && !commentBlocked;

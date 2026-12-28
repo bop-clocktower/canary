@@ -22,7 +22,7 @@ import {
   WorkflowInstallResult,
 } from '../src/core/migrator.js';
 import { buildFromRoot } from '../src/coverage-map/build.js';
-import type { CoverageMap } from '../src/coverage-map/map.js';
+import type { GradedMap } from '../src/coverage-map/grading/types.js';
 import { renderMarkdown } from '../src/coverage-map/report/render.js';
 import {
   FORGED,
@@ -112,7 +112,7 @@ const FIXTURE = new URL('./fixtures/coverage-map/monorepo', import.meta.url)
   .pathname;
 const built = buildFromRoot(FIXTURE, { runs: [] });
 if (built.map === null) throw new Error(built.errors.join('\n'));
-const base: CoverageMap = built.map;
+const base: GradedMap = built.map;
 
 // Every repository-text key the renderer reads; enums and counts stay real.
 const TEXT_KEYS = new Set([
@@ -135,6 +135,8 @@ const TEXT_KEYS = new Set([
   'markers',
   'journeys',
   'levels',
+  // P2 grading: a stale cell's last run time comes from a report file.
+  'lastRun',
 ]);
 
 /** The map with every repository string replaced by `v` (a tree walk). */
@@ -150,12 +152,12 @@ function plant(node: unknown, v: string, key = ''): unknown {
 describe('coverage-map renderMarkdown (#2015)', () => {
   const render = (v: string): string =>
     renderMarkdown({
-      ...(plant(base, v) as CoverageMap),
+      ...(plant(base, v) as GradedMap),
       skippedTracked: [{ dir: v, files: 1 }],
       endpoints: [{ deployable: v, method: v, path: v, source: v }],
       finderFailures: [{ deployable: v, finder: v, error: v }],
       unplaced: [{ file: v, title: v, level: v, reason: 'no-journey' }],
-    } as CoverageMap);
+    } as GradedMap);
 
   it('neutralises every name, path, glob and error', () => both(render));
 

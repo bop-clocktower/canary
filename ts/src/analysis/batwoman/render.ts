@@ -18,7 +18,7 @@
  * the difference between a verdict and a status code.
  */
 
-import { plain, visible } from '../../core/hardening/index.js';
+import { logLine, splitCommands, visible } from '../../core/hardening/index.js';
 import type { ResolvedPersona } from '../../core/persona.js';
 import {
   EXERCISE_STATUSES,
@@ -107,15 +107,22 @@ function abbreviate(sha: string): string {
  * Applied here, before `labelled`, so `wrap` measures what is printed. The
  * clamp is a terminal line's, not `plain`'s default 200: an ordinary long PR
  * title or a persona reason naming every candidate must print whole.
+ *
+ * `logLine`, not bare `plain` (#2053): `wrap` can move any word of a long
+ * subject to the start of a continuation line, where a `::cmd` or `##[cmd]`
+ * would be read by the runner, so every such pair is split.
  */
 function inert(value: string): string {
-  return plain(value, 1000);
+  return logLine(value, 1000);
 }
 
 // A fork-named PR path, or a probe sentence built from it, shown inert (#2013).
 // `visible`, not `plain`: the reader must find the path on disk (as #1959).
-// Unquoted, so ordinary rows are unchanged; `--json` keeps the raw text.
-const shown = (value: string): string => visible(value, { quote: false });
+// Unquoted, so ordinary rows are unchanged; `--json` keeps the raw text. A
+// path opens its row and `fitLine` may chop it anywhere, so its runner
+// prefixes are split as well (#2053).
+const shown = (value: string): string =>
+  splitCommands(visible(value, { quote: false }));
 
 function headerLines(options: RenderOptions): string[] {
   const { header, repo, persona } = options;

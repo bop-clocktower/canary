@@ -2,9 +2,11 @@
 
 Is every journey covered at every depth? `coverage-map` (codename `wildcat`,
 [spec](../changes/wildcat/proposal.md), #1857) answers per journey, not per
-file. This guide covers phase 1: discovery, journeys and the report at the
-`files` static level. Run-based states (`covered`, `stale`), the PR ratchet and
-gap hand-off arrive in later phases.
+file. This guide covers phases 1 and 2: discovery, journeys, and the report
+graded from test results. The PR ratchet (`baseline`, `check`) and gap hand-off
+arrive in later phases. A cell measures coverage, not health: whether a test at
+that depth ran, not whether it passed
+([ADR 0056](../knowledge/decisions/0056-one-depth-vocabulary-coverage-not-health.md)).
 
 ## Run it
 
@@ -12,6 +14,17 @@ gap hand-off arrive in later phases.
 canary coverage-map report
 canary coverage-map report --root path/to/repo --json
 canary coverage-map report --runs test-results/run.json
+canary coverage-map report --results test-results/vitest.json test-results/junit.xml
+canary coverage-map report --now 2026-12-22T00:00:00Z
+```
+
+From a canary source checkout, build first and run the built CLI from `ts/`
+(`npx tsx src/cli.ts` only builds the command, so it prints nothing and exits
+0):
+
+```bash
+npm run build
+node bin/canary.js coverage-map report --root <dir> --config <path relative to --root> --results <report>
 ```
 
 Exit 0 prints the map. Exit 2 names every invalid manifest, extended template or
@@ -21,22 +34,33 @@ mapped, and that is not a pass. An exempt `package` and an ignored deployable do
 not count, so a repository whose only marker is a root `package.json` abstains.
 The abstention prints `Abstained — verified zero items; this is not a pass.`,
 then why and the first fix step. With `--json`, stdout still holds valid JSON
-(`schema`, `static`, `"checked": 0`, `"abstained": true`, `reason`, `firstStep`
-and `denominator`), with the same denominator fields as a mapped payload (all
-zero when the root does not exist), and the notice goes to stderr. `abstained`
-is true exactly when the exit code is 3; a mapped payload carries `checked`
+(`schema`, `"checked": 0`, `"abstained": true`, `reason`, `firstStep` and
+`denominator`), with the same denominator fields as a mapped payload (all zero
+when the root does not exist), and the notice goes to stderr. `abstained` is
+true exactly when the exit code is 3; a mapped payload carries `checked`
 (journeys plus deployables to map) and `abstained: false`.
 
-Paths: an absolute path is used as-is. A relative `--root` and `--runs` resolve
-against the working directory; a relative `--config` and a manifest's
-`journeys.from` resolve against `--root`.
+Exit 2 also names a waiver that lacks `reason` or `issue`, names no journey,
+waives an `na` cell or an excluded journey, a bad `window`, and a `--now` that
+is not a date-time. Exit 3 also covers `--results` or `--history` naming sources
+that all read cleanly with 0 results when no `--runs` file or default history
+store held a result either: nothing was graded. Results from those other sources
+grade cells, so the report prints instead.
 
-The header's `Runs read: N; results read: M` line (and `runsRead` /
-`resultsRead` in the JSON denominator) counts the `--runs` files read and the
-results they carried, so a run that named nothing reads apart from no `--runs`
-at all. A run with `results: []` is also a stderr warning. A result path is
-normalised (`a/../b` and `./` collapse); one that escapes the root (`../x`) is
-listed as not in the tree, with a stderr warning saying why.
+Paths: an absolute path is used as-is. A relative `--root`, `--runs`,
+`--results` and `--history` resolve against the working directory; a relative
+`--config` and a manifest's `journeys.from` resolve against `--root`. The report
+and the JSON name a result source relative to `--root` when it is under it, else
+relative to the working directory, never by an absolute path.
+
+The header's `Results read: N (M from R --runs file(s); K from S source(s))`
+line is the one count of results read: how many came from the `--runs` files
+(and how many files) and how many from the other sources. `runsRead` /
+`resultsRead` in the JSON denominator count the `--runs` files and the results
+they carried, so a run that named nothing reads apart from no `--runs` at all. A
+run with `results: []` is also a stderr warning. A result path is normalised
+(`a/../b` and `./` collapse); one that escapes the root (`../x`) is listed as
+not in the tree, with a stderr warning saying why.
 
 ## What it reads
 
@@ -45,13 +69,15 @@ listed as not in the tree, with a stderr warning saying why.
   `serverless.*`, `sanity.config.*`, and more). A `package.json` with a
   top-level `bin` is a `cli`; any other `package.json` with no stronger marker
   is a `package`. A library (`main` or `exports`) stays its own `package`
-  anywhere, even under a root app. A stub with no `bin`, `main` or `exports`
-  inside another deployable that is not a `package` (a Playwright folder or a
-  `{"type": "module"}` file inside an app) is folded into it: its files count
-  for that deployable, and the report lists and counts every folded directory.
-  Workspace config is never read, so an app outside the workspace still shows.
-  The table is data: `ts/src/coverage-map/markers.json`. A directory whose only
-  marker no rule recognises is `unclassified`.
+  anywhere, even under a root app. A `package.json` with no `name` inside
+  another package is folded into it (#1988). `vendor` and `third_party` are
+  skipped only at the root or directly under a package root. A stub with no
+  `bin`, `main` or `exports` inside another deployable that is not a `package`
+  (a Playwright folder or a `{"type": "module"}` file inside an app) is folded
+  into it: its files count for that deployable, and the report lists and counts
+  every folded directory. Workspace config is never read, so an app outside the
+  workspace still shows. The table is data: `ts/src/coverage-map/markers.json`.
+  A directory whose only marker no rule recognises is `unclassified`.
 - **Journeys** come from the suite (`features` on `canary.run/1` results,
   [ADR 0052](../knowledge/decisions/0052-the-suite-says-what-it-covers.md)),
   then `.canary/coverage.json`, then templates it `extends`. A journey only a
@@ -112,6 +138,46 @@ and are checked when templates load; a bad one names the template and the glob.
 An invalid template the manifest extends fails the report (exit 2); one nothing
 extends is a warning on stderr and is skipped.
 
+## Results and grading
+
+- **Results** come from `--runs` (`canary.run/1`; status and the run's
+  `started_at`), `--results` (Vitest or Playwright JSON, JUnit XML, read by the
+  same readers as `canary history record`), and the local history store
+  `test-results/reports/history-v2.jsonl` (or `--history <file>`). The remote
+  store is never read. A report with no start time of its own is undated, never
+  dated by the file's modification time (a cached report keeps a new one): its
+  results can make a cell `stale`, never `covered`, and the sources line names
+  it (`with no timestamp, so never fresh`). History rows are keyed from the git
+  top-level, so they are rebased to `--root`; a row outside `--root` joins
+  nothing. A result whose path cannot be made relative to the root joins no test
+  file and is counted as unjoinable. A result dated after `--now` is ignored.
+- **Cell states:** `covered` (a result ran inside the window; pass, fail or
+  blocked), `stale` (it ran, not inside the window), `skipped` (results exist,
+  none ran), `waived` (a manifest waiver), `na` (`ui_e2e` and `a11y` on a
+  `ui: false` journey), `gap` (no test file), `unknown` (named in the cell: a
+  result source that could not be read, test files with no result, or `manual`
+  with no catalog adapter) and `excluded`.
+- **A failure is a marker:** `covered + failure (1 fresh, 1 failing)`
+  (`slo-breach` for `perf`). Each cell counts test files: `tests`, `fresh`,
+  `failing`, `blocked`.
+- **Window:** 14 days per depth; set `"window": { "manual": "30d" }` in the
+  manifest. `--now` grades as of a fixed time.
+- **Waivers:** `"waivers": [{ "journey", "depth", "reason", "issue" }]`. A
+  waived cell counts toward "every depth" and shows its issue; in the JSON it
+  also names a result source it could not read. A waiver on a cell that is
+  covered anyway is listed so it can be removed.
+- **Static level:** `files` when test files exist; `wired` when a GitHub Actions
+  job on `pull_request`, `push` or `schedule` runs them (directly or through
+  `npm`/`pnpm`/`yarn`/`turbo`/`nx`/`lerna` scripts); `unknown` when another CI
+  system, a reusable workflow or a workflow that does not parse might. A job or
+  step with a literal `if: false` (or `${{ false }}`) never runs, so it wires
+  nothing. `pnpm <bin>` or `yarn <bin>` with no such script runs the binary
+  where `-C`/`--cwd` points, or in each package a filter or `-r` selects. Runner
+  include and exclude globs are not read.
+- **Headline:** `N of M journeys covered at every depth`, then the same count
+  leaving `manual` out. With no live journey it abstains; it never reads
+  `0 of 0`.
+
 ## Reading the report
 
 - Every count prints first: files listed (and tracked files skipped in
@@ -121,10 +187,13 @@ extends is a warning on stderr and is skipped.
   total), unclassified directories (not ignored and ignored), endpoints, test
   files (unplaced and in ignored directories), manifest globs (and how many
   matched nothing), and the runs and results read.
-- A cell reads `files (n)` when test files exist for that journey and depth,
-  `gap` when none do, `na` for `ui_e2e` and `a11y` on a `ui: false` journey, and
-  `unknown (no catalog adapter)` for `manual`. A `manual` cell with placed tests
-  keeps their count: `unknown, files (n)`.
+- The report opens with the headline, then every count, then the grading counts:
+  cells graded (live journeys x applicable depths), results read (one count,
+  from the `--runs` files and from the other sources; on placed test files;
+  unjoinable), sources read and unreadable, CI workflows, jobs, off-trigger
+  jobs, unreadable configs and wired test files, and the window per depth. A
+  cell reads its state, then its static level and test-file count:
+  `stale (last run 2026-12-01) · files (2)`.
 - `Overlapping paths (n)` lists test files that more than one journey's `paths`
   match, with the journeys. Each such file counts for every one of them.
 - `Unrecognised levels (n)` lists test files whose suite named a level no alias
@@ -154,5 +223,90 @@ extends is a warning on stderr and is skipped.
 - Warnings (such as an invalid template nothing extends) go to stderr, so stdout
   stays the report or the JSON payload.
 
-`--json` prints `canary.coverage-preview/0`. The stable `canary.coverage/1`
-schema comes with run-based grading.
+`--json` prints `canary.coverage/1`: the headline, the graded cells (each with
+`tests`, `fresh`, `failing`, `blocked`), the grading counts, `gaps`, the commit,
+and every list above. `unmappedEndpoints` and each gap's `suggestion` are `null`
+until later phases grade them.
+
+## Source map
+
+Where each part lives, for contributors. ADR 0056 records the grading rules.
+
+### Command and build
+
+- [cli.ts](../../ts/src/coverage-map/cli.ts): the `canary coverage-map` command
+  and its exit codes
+- [build.ts](../../ts/src/coverage-map/build.ts): everything `report` reads from
+  one root
+- [types.ts](../../ts/src/coverage-map/types.ts): the shared vocabulary
+- [json.ts](../../ts/src/coverage-map/json.ts): the JSON-object guard every
+  reader shares
+
+### Inputs
+
+- [inputs/tree.ts](../../ts/src/coverage-map/inputs/tree.ts): the file list
+  discovery reads
+- [inputs/discover.ts](../../ts/src/coverage-map/inputs/discover.ts): deployable
+  discovery
+- [markers.ts](../../ts/src/coverage-map/markers.ts): the deployable marker
+  table
+- [inputs/manifest.ts](../../ts/src/coverage-map/inputs/manifest.ts):
+  `.canary/coverage.json`
+- [inputs/waivers.ts](../../ts/src/coverage-map/inputs/waivers.ts): waivers and
+  the freshness window
+- [inputs/journeys.ts](../../ts/src/coverage-map/inputs/journeys.ts): one
+  journey list from templates, the manifest and runs
+- [inputs/templates.ts](../../ts/src/coverage-map/inputs/templates.ts): journey
+  templates
+- [inputs/runs.ts](../../ts/src/coverage-map/inputs/runs.ts): `canary.run/1`
+  files as a journey source
+- [inputs/endpoints.ts](../../ts/src/coverage-map/inputs/endpoints.ts): endpoint
+  finders
+- [glob.ts](../../ts/src/coverage-map/glob.ts): repo-relative globs
+
+### Attribution
+
+- [attribute.ts](../../ts/src/coverage-map/attribute.ts): which journeys a test
+  file belongs to
+- [depth.ts](../../ts/src/coverage-map/depth.ts): which depth a test file counts
+  at
+- [map.ts](../../ts/src/coverage-map/map.ts): the map at the `files` level
+- [grade.ts](../../ts/src/coverage-map/grade.ts): cells at the `files` level
+
+### Results
+
+- [results/collect.ts](../../ts/src/coverage-map/results/collect.ts): every
+  result source for one report
+- [results/reports.ts](../../ts/src/coverage-map/results/reports.ts): Vitest,
+  Playwright and JUnit report files
+- [results/history.ts](../../ts/src/coverage-map/results/history.ts): the local
+  run-history store
+- [results/rows.ts](../../ts/src/coverage-map/results/rows.ts): result rows
+  joined to test files
+
+### CI wiring (`wired`)
+
+- [ci/workflows.ts](../../ts/src/coverage-map/ci/workflows.ts): GitHub Actions
+  workflows
+- [ci/shell.ts](../../ts/src/coverage-map/ci/shell.ts): a `run:` script as the
+  commands it runs
+- [ci/scripts.ts](../../ts/src/coverage-map/ci/scripts.ts): package scripts
+  behind a CI command
+- [ci/runners.ts](../../ts/src/coverage-map/ci/runners.ts): which test files a
+  runner command reaches
+- [ci/wired.ts](../../ts/src/coverage-map/ci/wired.ts): the `wired` level
+
+### Grading and output
+
+- [grading/types.ts](../../ts/src/coverage-map/grading/types.ts): the grading
+  vocabulary
+- [grading/cell.ts](../../ts/src/coverage-map/grading/cell.ts): one cell's state
+- [grading/grade-map.ts](../../ts/src/coverage-map/grading/grade-map.ts): every
+  cell and the headline
+- [report/denominator.ts](../../ts/src/coverage-map/report/denominator.ts): the
+  report's counts
+- [report/grid.ts](../../ts/src/coverage-map/report/grid.ts): the graded grid
+- [report/render.ts](../../ts/src/coverage-map/report/render.ts): the Markdown
+  report
+- [report/export.ts](../../ts/src/coverage-map/report/export.ts):
+  `canary.coverage/1`

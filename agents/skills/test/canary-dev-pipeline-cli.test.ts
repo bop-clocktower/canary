@@ -14,11 +14,11 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-dev-pipeline/scripts/cli.mjs';
-import { MAX_ROWS } from '../claude-code/canary-dev-pipeline/scripts/render.mjs';
+import { main } from '../claude-code/dev-pipeline/scripts/cli.mjs';
+import { MAX_ROWS } from '../claude-code/dev-pipeline/scripts/render.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL = path.join(HERE, '..', 'claude-code', 'canary-dev-pipeline');
+const SKILL = path.join(HERE, '..', 'claude-code', 'dev-pipeline');
 const CLI = path.join(SKILL, 'scripts', 'cli.mjs');
 
 const tmps: string[] = [];

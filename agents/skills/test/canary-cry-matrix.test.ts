@@ -13,8 +13,8 @@ import {
   AMPLITUDES,
   buildMatrix,
   matrixJson,
-} from '../claude-code/canary-cry/scripts/matrix.mjs';
-import { PATTERNS } from '../claude-code/canary-cry/scripts/patterns.mjs';
+} from '../claude-code/cry/scripts/matrix.mjs';
+import { PATTERNS } from '../claude-code/cry/scripts/patterns.mjs';
 
 afterEach(() => vi.restoreAllMocks());
 

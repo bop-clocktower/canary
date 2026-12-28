@@ -28,6 +28,14 @@ jobs:
     name: Build engine + publish (npm + GitHub Release)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # #2090: a merge-queue run executes the queue commit's own workflow files
+    # as a base-repo event, so queuing a PR is as privileged as merging it.
+    # Binding publish to an environment lets the owner restrict `release` to
+    # `v*` tags and tie the npm trusted publisher to it, so an OIDC token minted
+    # by any other run cannot publish. A plain name: on a `v*` tag push this
+    # job runs exactly as before, and a missing environment is created on
+    # first use with no protection rules.
+    environment: release
 
     permissions:
       contents: write # needed to create the GitHub Release

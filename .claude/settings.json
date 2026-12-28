@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/block-no-verify.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/block-no-verify.js\""
           }
         ]
       },
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/protect-config.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/protect-config.js\""
           }
         ]
       },
@@ -24,7 +24,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/sentinel-pre.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/sentinel-pre.js\""
           }
         ]
       },
@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/prefer-first-party-mcp.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/prefer-first-party-mcp.js\""
           }
         ]
       }
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/quality-warner.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/quality-warner.js\""
           }
         ]
       },
@@ -53,7 +53,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/sentinel-post.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/sentinel-post.js\""
           }
         ]
       }
@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/pre-compact-state.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/pre-compact-state.js\""
           }
         ]
       }
@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/adoption-tracker.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/adoption-tracker.js\""
           }
         ]
       },
@@ -84,7 +84,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.harness/hooks/telemetry-reporter.js\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.harness/hooks/telemetry-reporter.js\""
           }
         ]
       }

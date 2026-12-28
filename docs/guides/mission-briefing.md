@@ -126,8 +126,9 @@ changed or what is covered on the same PR:
   (`canary inventory`). This is a **static import match**, kept in its own
   column and never merged with execution, because "a test mentions this module"
   is not "a test ran this line".
-- **Risk order** — `.canary/critical-areas.json` `rank_score` when present;
-  otherwise diff order, with the missing ranking stated in the header.
+- **Risk order** — `.canary/critical-areas.json` `risk_score` when present (or
+  `rank_score`, in an older file); otherwise diff order, with the missing ranking
+  stated in the header.
 
 ## Honesty rules
 
@@ -203,7 +204,7 @@ output gains an additive `judgment` block (`mission`, `verify`, `edge_cases`,
 
 ## Related
 
-- [canary-mission-briefing skill](../../agents/skills/claude-code/canary-mission-briefing/SKILL.md)
+- [canary-mission-briefing skill](../../agents/skills/claude-code/mission-briefing/SKILL.md)
   — writes the judgment file.
 
 - [PR Guardian Guide](./pr-guardian.md) — the gate that shares this scoping.

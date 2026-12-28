@@ -47,7 +47,7 @@ Two existing surfaces sit next to this scope:
   reads the run-history store, takes the p95 of run durations over the last 30
   runs and grades it pass/warn/fail against a baseline or an absolute threshold.
   In MCP mode it also records the run back with `update_perf_baselines`
-  (`agents/skills/claude-code/canary-ci-ready/SKILL.md`, "5. Suite runtime").
+  (`agents/skills/claude-code/ci-ready/SKILL.md`, "5. Suite runtime").
 - The `canary-test-reviewer` agent behind `/canary-review-test` reviews test
   code one file at a time. Its dimensions include setup and teardown ("Manual
   cleanup that should be a fixture. Fixture scope too broad or too narrow") and
@@ -171,7 +171,7 @@ spec must carry the invariant in point 2 as acceptance criteria.
 - The source of per-test coverage data is left to the spec. It is not assumed to
   exist.
 - `canary-rewind` was named as a history consumer from
-  `agents/skills/claude-code/canary-rewind/SKILL.md`. Its exact reads were not
+  `agents/skills/claude-code/rewind/SKILL.md`. Its exact reads were not
   traced for this ADR.
 
 ## Alternatives Considered

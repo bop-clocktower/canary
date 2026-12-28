@@ -212,6 +212,12 @@ function runGate(
       // The ambient GITHUB_* vars are deliberately NOT blanked. Blanking them
       // once hid a real defect: the suite passed locally while every fixture
       // run failed under CI, where GITHUB_BASE_REF is set.
+      // Blanked, unlike the GITHUB_* range inputs: these two change the
+      // verdict's SHAPE (details withheld on any Actions run; a tree required
+      // on pull_request_target and merge_group), and CI runs this suite under
+      // pull_request, push and merge_group alike. Tests that need them set them.
+      GITHUB_EVENT_NAME: '',
+      GITHUB_ACTIONS: '',
       ...env,
     },
   });
@@ -563,7 +569,12 @@ describe('leak gate: commit authorship', () => {
 
     const desk = spawnSync(process.execPath, [gate], {
       encoding: 'utf-8',
-      env: { ...process.env, ...noRange, GITHUB_ACTIONS: '' },
+      env: {
+        ...process.env,
+        ...noRange,
+        GITHUB_EVENT_NAME: '',
+        GITHUB_ACTIONS: '',
+      },
     });
     // The copy's whole point: its scan root is its own checkout, not an override.
     expect(`${desk.stdout}`).not.toContain('CANARY_LEAK_SCAN_ROOT is set');
@@ -572,7 +583,12 @@ describe('leak gate: commit authorship', () => {
 
     const ci = spawnSync(process.execPath, [gate], {
       encoding: 'utf-8',
-      env: { ...process.env, ...noRange, GITHUB_ACTIONS: 'true' },
+      env: {
+        ...process.env,
+        ...noRange,
+        GITHUB_EVENT_NAME: '',
+        GITHUB_ACTIONS: 'true',
+      },
     });
     expect(`${ci.stdout}`).toContain('abstention, not a clean result');
     expect(ci.status).toBe(1);

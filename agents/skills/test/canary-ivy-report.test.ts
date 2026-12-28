@@ -4,17 +4,17 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { CAVEAT } from '../claude-code/canary-ivy/scripts/coverage.mjs';
+import { CAVEAT } from '../claude-code/ivy/scripts/coverage.mjs';
 import {
   assembleReport as assembleTyped,
   renderJson,
-} from '../claude-code/canary-ivy/scripts/report.mjs';
+} from '../claude-code/ivy/scripts/report.mjs';
 import {
   ABSTAINED_LINE,
   BANNER,
   MAX_ROWS,
   renderMarkdown,
-} from '../claude-code/canary-ivy/scripts/render.mjs';
+} from '../claude-code/ivy/scripts/render.mjs';
 
 // Sections are a union of assessed and not-assessed shapes; tests read both.
 const assembleReport = (raw: unknown): any => assembleTyped(raw as never);

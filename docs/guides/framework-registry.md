@@ -208,4 +208,4 @@ entry.
   a framework end-to-end
 
 [add-framework-skill]:
-  ../../agents/skills/claude-code/canary-add-framework/SKILL.md
+  ../../agents/skills/claude-code/add-framework/SKILL.md

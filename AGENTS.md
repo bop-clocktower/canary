@@ -100,7 +100,10 @@ the code, not just the paths.
   2026-12-02. Repo Actions policy 25882 (Settings > Actions > Policies) allows
   it for that one file (#1840, ADR 0023 addendum). If its PR runs end in
   `startup_failure` with zero jobs, every PR blocks on the missing required
-  context. Check that policy first. Never `--admin` past the gap.
+  context. Check that policy first. Never `--admin` past the gap. The merge
+  queue (ADR 0011 addendum) adds `merge_group` to that file, so the policy has
+  to allow `merge_group` too, or every queue entry times out on the missing
+  context.
 
 #### Branch Naming
 
@@ -240,7 +243,9 @@ remote deletion is a human act. Worktree pruning waits for #889.
   distinction was half the linter's output. `LINT-001..003` are exempt by
   design: a selector _is_ a string (`'.btn'`, `'#id'`), so blanking would delete
   those rules outright. Also exports `enumerateTests`, the single "where does
-  this test end" implementation shared with the vacuity scanner. The selector
+  this test end" implementation shared with the vacuity scanner. The JS half of
+  it, including `it.each`/`it.for` tables (#1703), is in
+  [ts/src/core/js-declarations.ts](ts/src/core/js-declarations.ts). The selector
   rules read only the literal passed straight to a locator call, and LINT-006
   credits a one-level same-file helper that asserts, through the declaration
   parser in [ts/src/core/local-decls.ts](ts/src/core/local-decls.ts) that
@@ -417,11 +422,15 @@ via slash commands.
   - `agents/skills/lib/hardening/` (#1906, ADR 0051): the one place skill output
     is made safe. `plain` (terminal, logs, JSON for people), `md` (Markdown),
     `visible` (operator diagnostics), the `within` containment predicate with
-    `symlinkOnPath`, and content-free parse/read error reasons. Import it; never
-    copy an escaper. `agents/skills/test/fixtures/hardening-corpus.json` holds
-    every class it must neutralise, and `ts/test` runs the same corpus against
-    the `ts/src` helpers. Its `ts/src` twin is `ts/src/core/hardening/` (#1966):
-    the same `plain`/`md`/`visible`, byte-for-byte by the corpus, so change both
+    `symlinkOnPath`, `physicalWithin` (a path walked the way the OS walks it,
+    naming the first link inside a root), `writeFileNoFollow` (an `O_NOFOLLOW`
+    write for any file a hostile tree could plant as a link; the plugin's
+    PreCompact hook imports it too), and content-free parse/read error reasons.
+    Import it; never copy an escaper.
+    `agents/skills/test/fixtures/hardening-corpus.json` holds every class it
+    must neutralise, and `ts/test` runs the same corpus against the `ts/src`
+    helpers. Its `ts/src` twin is `ts/src/core/hardening/` (#1966): the same
+    `plain`/`md`/`visible`, byte-for-byte by the corpus, so change both
     together. `canary` human output wraps each repository value in `text`,
     `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
     whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw
@@ -438,7 +447,12 @@ via slash commands.
     reads only `tokens.css`; no composite score (ADR 0036). Shared rules live
     beside the panels: `suites.js` decides whether a suite's latest run counts,
     `attention.js` what needs a person, `standard.js` what a project reports,
-    `lists.js` the ten-row limit. Use them; do not re-decide.
+    `lists.js` the ten-row limit. Use them; do not re-decide. The kit and
+    `lib/contracts/` are typed in JSDoc under `strict` (#1593). Give a
+    `new Map()` or an empty list its type, or what is read from it is `any`. A
+    new contract field goes in the schema and in `lib/contracts/records.d.mts`;
+    a test holds the two equal. Shared types live in `lib/*.types.d.mts`,
+    outside the kit `canary-barda` copies.
   - `agents/skills/lib/site-kit/case-review/` (#1884, ADR 0054): the rules for
     reviewing manual test cases, published as `canary-test-cli/case-review`.
     Advice only, ES builtins only. Judge any new way to find duplicates on
@@ -525,14 +539,17 @@ host Claude Code session via `/canary-write-test` — no API key required.
   than a copy in `core`. `critical-areas-cli.ts`'s `import type` of
   `../main-deps.js` (`composition`) stays a `cli`-binding edge, and the domain
   layer does not get `composition`. `coverage-map` (`ts/src/coverage-map/**`,
-  wildcat) allows only `core` and `util`; its `cli.ts` binds to `cli`, which
-  allows `coverage-map`. No two layers may allow each other
-  (`harness-config-denominator.test.ts`): `adoption` no longer allows `cli`.
-  `briefing <-> cli` is the one named exception, because `briefing/comment.ts`
-  and `briefing/deliver.ts` really do import helpers from `guardian/cli.ts` and
-  `cli-common.ts` (#1760). Every pattern is required to match at least one
-  git-tracked file and every tracked source file under each source root
-  (`ts/src`, `agents/skills/lib`, `npm/src`) to belong to a layer
+  wildcat) allows `core`, `util` and `history`: its result readers reuse
+  history's report readers, path keys and the local NDJSON store rather than
+  copies. It never imports `history/store.ts`, which reaches the remote store;
+  the Tier-0 closure test (`ts/test/coverage-map-tier0.test.ts`) fails if it
+  does. Its `cli.ts` binds to `cli`, which allows `coverage-map`. No two layers
+  may allow each other (`harness-config-denominator.test.ts`): `adoption` no
+  longer allows `cli`. `briefing <-> cli` is the one named exception, because
+  `briefing/comment.ts` and `briefing/deliver.ts` really do import helpers from
+  `guardian/cli.ts` and `cli-common.ts` (#1760). Every pattern is required to
+  match at least one git-tracked file and every tracked source file under each
+  source root (`ts/src`, `agents/skills/lib`, `npm/src`) to belong to a layer
   (`ts/test/harness-config-denominator.test.ts`, which prints the per-root
   module count), because a rule that matches nothing still reports as configured
   (#543), and a root no layer matches is never parsed by `harness check-deps` at
@@ -631,7 +648,12 @@ Python from the plugin hooks and maintenance scripts. There is no longer a
   snapshots. Note the capture script they cite
   (`scripts/capture_analysis_golden.py`) no longer exists, so there is currently
   **no supported way to regenerate them** — treat a mismatch as a TS regression
-  to fix, not a fixture to refresh, unless you first restore a capture path.
+  to fix, not a fixture to refresh, unless you first restore a capture path. The
+  same holds for `ts/test/core-parity.test.ts` and
+  `ts/test/fixtures/core-golden/`, with one recorded exception (#1743): the
+  `time_sleep`, `wait_for_timeout` and `multi_fix` cases in
+  `pattern-healer.json` were rebaselined by hand in #1736, because the Python
+  output pinned the bug in #1310. Do not revert them to the Python output.
 - **Historical plan:**
   [docs/plans/2026-07-22-ts-migration-pilot-analysis-plan.md](docs/plans/2026-07-22-ts-migration-pilot-analysis-plan.md)
   (describes the migration as it was planned; kept as a record).
@@ -1022,23 +1044,25 @@ holds the invariant for every workflow, not just this one.
 **absolute** violation count and exits 1; the ratchet inside `harness ci check`
 reports the **delta** and passes when it is zero. On a clean `main` that is
 `28 issues, exit 1` sitting next to `{"name":"arch","status":"pass"}` — both
-correct, neither wrong. The cost is that the two ways `arch` can go red want
+correct, neither wrong. The cost is that the ways `arch` can go red want
 opposite responses and look identical:
 
-| What happened                      | What the CI report shows | What to do                   |
-| ---------------------------------- | ------------------------ | ---------------------------- |
-| The diff introduced a violation    | `arch fail`, 0 issues    | Fix the code                 |
-| The ratchet fired on existing debt | `arch fail`, 0 issues    | Write a per-PR **allowance** |
-| A metric grew for a good reason    | `arch fail`, 0 issues    | Write a per-PR **allowance** |
+| What happened                   | What the CI report shows | What to do                   |
+| ------------------------------- | ------------------------ | ---------------------------- |
+| The diff introduced a violation | `arch fail`, 0 issues    | Fix the code                 |
+| check-arch counts existing debt | `arch pass`, 0 issues    | Nothing: accepted (#1208)    |
+| A metric grew for a good reason | `arch fail`, 0 issues    | Write a per-PR **allowance** |
 
 The `arch` entry is `{name, status, issues: [], durationMs}` with **zero**
 error-severity issues either way, so the CI report alone cannot tell them apart
 — which is how #584, #598 and #621 were each read as a defect in the author's
 diff on the same day. Only `check-arch --json` carries the split
 (`newViolations`, `regressions`, `preExisting`), so `harness.yml` captures it to
-`arch-report.json` and passes it to the summariser, which prints one of three
-sentences: `REGRESSION`, `BASELINE TRIP`, or `CANNOT DISAMBIGUATE` when the
-detail report is missing.
+`arch-report.json` and passes it to the summariser, which prints one of these:
+`REGRESSION`; `accepted debt` with the count, as a plain line and no warning,
+when every violation is one the baseline records (#1208); `UNEXPLAINED FAILURE`
+with a warning, when check-arch failed and that debt does not account for it; or
+`CANNOT DISAMBIGUATE` when the detail report is missing.
 
 **The summariser is what gates a new violation (#968).** `harness ci check`
 fails on a metric regression but prints a new threshold violation as a warning
@@ -1058,7 +1082,7 @@ harness check-arch --json > arch-report.json
 node scripts/arch-verdict.mjs arch-report.json
 ```
 
-It exits **0** for a clean tree _and_ for a baseline trip, **1** only when the
+It exits **0** for a clean tree _and_ for accepted debt, **1** only when the
 change introduced something, and **3** when it cannot classify. That is the
 difference that makes it worth running: `check-arch` exits 1 on a clean tree, so
 nobody runs it and the ratchet's reasoning goes unread. Both paths share one
@@ -1247,10 +1271,33 @@ and read as its cause. The state and the reasoning are recorded in
 required check also runs on `push: main` (`guardian.yml` excepted, being a
 PR-diff reviewer), which stays as defence in depth.
 
-The practical consequence of `strict` is that **every open PR goes stale
-whenever `main` moves**. Repo-level auto-merge is enabled, but it waits rather
-than updating a branch, so `gh pr update-branch` is how you satisfy the gate —
-run it, let the checks re-run, and auto-merge takes it from there.
+The practical consequence of `strict` alone is that **every open PR goes stale
+whenever `main` moves**, so PRs land one at a time, one CI cycle each. The fix
+is a **merge queue** (ADR 0011 addendum, 2026-12-22), not turning `strict` off:
+the arch, entropy and perf ratchets are absolute ceilings, so two PRs that are
+each green can land red together. The queue runs every required check on the
+`merge_group` event, on `main` plus every entry ahead of it, and merges only
+what passed; `harness-quality.yml` runs its merge-base deltas there against
+`merge_group.base_sha`. Its intended rule parameters are recorded under
+`mergePolicy.mergeQueue` in `.github/required-checks.json`.
+
+Check which state you are in before landing anything:
+`gh api repos/bop-clocktower/canary/rulesets/16189198 --jq '.rules[].type'`.
+
+- **`merge_queue` listed:** `gh pr merge <N> --auto` enters the queue once the
+  PR's own checks are green. Queue several PRs at once. Do not
+  `gh pr update-branch` first, and do not `--admin`: `main` has no bypass list
+  and the queue is the ratchet guarantee. A PR that drops out of the queue
+  failed on the combined tree; read its `merge_group` run.
+- **Not listed:** repo-level auto-merge waits rather than updating a branch, so
+  `gh pr update-branch` is how you satisfy the gate — run it, let the checks
+  re-run, and auto-merge takes it from there.
+
+Any new required check must trigger on `merge_group` with no `paths:` filter,
+and must not read a pull-request-only value (`github.event.pull_request.*`,
+`github.base_ref`) without a `merge_group` fallback, or the queue entry times
+out or the check goes green over nothing. `ts/test/workflow-false-green.test.ts`
+fails on either.
 
 Related: `harness-architecture.yml` does not run the architecture ratchet. Its
 job runs `harness check-deps` and `harness validate`; neither reads
@@ -1367,7 +1414,7 @@ Two consequences worth knowing before reading the number:
 The single warn on `main` is spec drift, not a coverage gap: Success Criterion 2
 of `docs/changes/canary-instrument/proposal.md` names the Python-era
 `span_reader.read_traces()`, while the shipped export is `readTraces()` in
-`agents/skills/claude-code/canary-instrument/scripts/span_reader.mjs`, tested in
+`agents/skills/claude-code/instrument/scripts/span_reader.mjs`, tested in
 `agents/skills/test/canary-instrument.test.ts`. `docs/changes/**` is a **dated
 record** — the same exclusion `ts/test/harness-config-doc-claims.test.ts` makes
 — so it is not rewritten to match today's names. Expect that warning to persist;
@@ -1980,6 +2027,16 @@ registry. Three name collisions happened while the only safeguard was a prose
 warning; when two claims collide, the better thematic fit keeps the name and the
 later claimant renames.
 
+#### `coverage-map`: coverage, not health
+
+`canary coverage-map` asks whether every journey is covered at every depth. A
+cell measures coverage, not health: `covered` means a test at that depth ran
+inside the window, and a failing test adds a marker instead of changing the
+state (ADR 0056). Health (pass rate, flakiness) belongs to `canary history` and
+`canary-flake-hunter`. Its deployable discovery is the full inventory of the
+tree; `canary-critical-areas` is the backlog view that ranks where to test next.
+Do not describe either as the other.
+
 ### Trusted MCP hierarchy
 
 When a task can be done through an MCP tool, choose in this order and stop at
@@ -2062,6 +2119,12 @@ npm run typecheck     # tsc --noEmit over tsconfig.check.json (src + test)
 npm run format:check  # prettier: ts sources + .github/workflows/*.yml
 npm test              # vitest run --coverage
 ```
+
+`npm/` has its own suite: `npm test`, or `npm run test:coverage` for the same
+tests under c8 with the floors in `npm/.c8rc.json`, which is what CI runs. Every
+file in `npm/src` counts, loaded by a test or not; only files that compile to no
+code are left out, and the run names them. The PR guardian reads this report
+together with the one from `ts/` (#1444, ADR 0024).
 
 The typecheck gate reads `ts/tsconfig.check.json`, not `ts/tsconfig.json`. The
 build config is emit-shaped (`rootDir: src`, `outDir: dist`) and so cannot also

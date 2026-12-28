@@ -18,25 +18,38 @@ import {
   suitesOf,
 } from './suites.js';
 
+/** @import { Assessment, FlakyTest, SiteFeed } from '../contracts/records.d.mts' */
+/** @import { AttentionItem, Found, ReportedSuite, SuiteRow, SuiteState } from '../site-kit.types.d.mts' */
+
+/**
+ * @param {number} n
+ * @param {string} one
+ */
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-/** One item per suite `when` holds for, said by `say`. */
+/**
+ * One item per suite `when` holds for, said by `say`. Only a suite that has
+ * reported has a `latest`; the never-reported rule says nothing of its run.
+ * @type {(when: (s: SuiteRow, state: SuiteState) => boolean, say: (s: ReportedSuite, now: number) => string, withRun?: boolean) => (facts: Facts) => Found[]}
+ */
 const suitesWhen =
   (when, say, withRun = false) =>
   ({ suites, now }) =>
-    suites
-      .filter((s) => when(s, stateOf(s.latest, now).state))
-      .map((s) => ({
-        text: `${s.name}: ${say(s, now)}`,
-        panel: 'canary-pipeline-health',
-        url: withRun ? s.latest.ciUrl : null,
-      }));
+    /** @type {ReportedSuite[]} */ (
+      suites.filter((s) => when(s, stateOf(s.latest, now).state))
+    ).map((s) => ({
+      text: `${s.name}: ${say(s, now)}`,
+      panel: 'canary-pipeline-health',
+      url: withRun ? s.latest.ciUrl : null,
+    }));
 
+/** @type {(...states: SuiteState[]) => (s: SuiteRow, state: SuiteState) => boolean} */
 const inState =
   (...states) =>
   (_suite, state) =>
     states.includes(state);
 
+/** @type {(status: Assessment['status']) => (facts: Facts) => Found[]} */
 const measures =
   (status) =>
   ({ doc }) =>
@@ -47,6 +60,7 @@ const measures =
         panel: 'canary-pillars',
       }));
 
+/** @param {ReportedSuite} suite */
 function failedText({ latest }) {
   const n = failedOf(latest);
   if (!n) return 'latest run failed, with no failing test recorded';
@@ -56,7 +70,11 @@ function failedText({ latest }) {
     : `latest run reported ${latest.status}, but ${of} failed`;
 }
 
-/** A partial run can still have failed; that is worth more than its state. */
+/**
+ * A partial run can still have failed; that is worth more than its state.
+ * @param {ReportedSuite} suite
+ * @param {number} now
+ */
 function partialText({ latest }, now) {
   const n = failedOf(latest);
   const what = `latest run is ${stateOf(latest, now).text}`;
@@ -66,11 +84,16 @@ function partialText({ latest }, now) {
     : what;
 }
 
+/**
+ * @param {ReportedSuite} suite
+ * @param {number} now
+ */
 const staleText = ({ latest }, now) =>
   Number.isFinite(latest.finished) && latest.finished <= now
     ? `dark, last run ${ago(latest.finished, now)}`
     : stateOf(latest, now).text;
 
+/** @param {Facts} facts */
 const expired = ({ doc, now }) =>
   doc.register
     .filter((r) => isExpired(r, now))
@@ -79,8 +102,12 @@ const expired = ({ doc, now }) =>
       panel: 'canary-register',
     }));
 
-/** Grouped from the flaky rows, so one whose suite has no run is not lost. */
+/**
+ * Grouped from the flaky rows, so one whose suite has no run is not lost.
+ * @param {Facts} facts
+ */
 function flaky({ doc }) {
+  /** @type {Map<string, FlakyTest[]>} */
   const groups = new Map();
   for (const f of doc.flaky) {
     const key = suiteKey(f.scope, f.suite);
@@ -117,12 +144,13 @@ const RULES = [
   ['flaky', 'degraded', flaky],
 ];
 
-/**
- * @typedef {{doc: any, now: number, suites: any[]}} Facts
- * @typedef {{text: string, panel: string, url?: string | null}} Found
- */
+/** @typedef {{ doc: SiteFeed, now: number, suites: SuiteRow[] }} Facts */
 
-/** Suites whose latest run does not count, naming any that is not an item. */
+/**
+ * Suites whose latest run does not count, naming any that is not an item.
+ * @param {SuiteRow[]} suites
+ * @param {number} now
+ */
 function uncounted(suites, now) {
   const left = suites.filter((s) => notCounted(s, now) !== null);
   if (left.length === 0) return [];
@@ -139,9 +167,12 @@ function uncounted(suites, now) {
   ];
 }
 
-/** Which of the rules above had nothing to read. */
+/**
+ * Which of the rules above had nothing to read.
+ * @param {SiteFeed} doc
+ */
 function unread(doc) {
-  const isLedger = (a) =>
+  const isLedger = (/** @type {Assessment} */ a) =>
     a.source === 'canary.katana' && a.metric === 'register';
   const asked = doc.assessments.filter((a) => !isLedger(a));
   const silent = asked.filter((a) => a.status === 'not-assessed').length;
@@ -163,6 +194,9 @@ function unread(doc) {
 /**
  * `{items, measured, notes}`: every item as `{kind, state, text, panel, url}`
  * in order, how many suites have a run that counts, and what is unproven.
+ * @param {SiteFeed} doc
+ * @param {number} now
+ * @returns {{ items: AttentionItem[], measured: number, notes: string[] }}
  */
 export function attentionOf(doc, now) {
   const suites = suitesOf(doc);

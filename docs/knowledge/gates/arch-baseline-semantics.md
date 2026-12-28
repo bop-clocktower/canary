@@ -51,12 +51,11 @@ filtered out of that list by the CLI.
 ## The `|| true` on the `check-arch` capture is not masking
 
 `harness.yml` runs `harness check-arch --json > arch-report.json || true`, and
-on main that command exits 1 on every run (#1208; 12 pre-existing violations, 0
-new, on harness 12.10.1 and unchanged on 13.0.0). The swallow is deliberate: the
-absolute exit is the verdict the summariser reinterprets. A later step in the
-same job reads the file and fails the job itself, with exit 1 on any
-`newViolations` and exit 3 when the report is missing, empty or has no
-`newViolations` field.
+on main that command exits 1 on every run (#1208; pre-existing violations, 0
+new). The swallow is deliberate: the absolute exit is the verdict the summariser
+reinterprets. A later step in the same job reads the file and fails the job
+itself, with exit 1 on any `newViolations` and exit 3 when the report is
+missing, empty or has no `newViolations` field.
 
 That holds only while the pairing does. The summariser must stay in the same
 job, be invoked in command position, and read the same file via `--arch`. It
@@ -74,8 +73,13 @@ field-less report. `ts/test/arch-capture-contract.test.ts` scans every workflow
 and fails on any swallowed `check-arch` capture that lacks a declared
 fail-closed consumer meeting these rules.
 
-The red absolute exit itself is a stale baseline, not a defect: refreshing it is
-the human, label-gated `refresh-arch-baseline.yml` step.
+The red absolute exit itself is accepted debt, not a defect. On 2026-12-23 the
+owner accepted the complexity violations that remained (8, on harness 14.1.1),
+so the summariser states the count in a plain line rather than a `::warning`
+nobody read (#1208). The count is not a gate; it is printed so that growth is
+visible. The calm line needs every listed violation's id to be in `preExisting`.
+Any other failure with nothing new, such as a run that found no baseline, prints
+`UNEXPLAINED FAILURE` and keeps the warning.
 
 ## Three metrics were 0 by construction until harness 13
 

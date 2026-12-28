@@ -10,7 +10,7 @@ Multi-phase orchestrator chaining canary-critical-areas, edge-case-discovery, fa
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-test-pipeline/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/test-pipeline/SKILL.md) ---
 ---
 name: canary-test-pipeline
 description: >
@@ -37,7 +37,7 @@ health report on exit.
 - When asked to "bring this suite to CI-ready"
 
 - NOT for quick advisory guidance mid-change. That is
-  [`canary-dev-pipeline`](../canary-dev-pipeline/SKILL.md), which reads the
+  [`canary-dev-pipeline`](../dev-pipeline/SKILL.md), which reads the
   working diff within a time budget, runs no test, and never loops.
 
 ## Phases
@@ -176,7 +176,7 @@ to the session — degrade, never drop. (Same producer contract the guardian's
 - `/canary-write-test` — Phase 4
 
 
---- skill.yaml (agents/skills/claude-code/canary-test-pipeline/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/test-pipeline/skill.yaml) ---
 name: canary-test-pipeline
 version: '1.0.0'
 description:

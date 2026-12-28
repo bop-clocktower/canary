@@ -8,6 +8,12 @@ import { limited, rowsList } from '../lists.js';
 import { scopeLabel } from '../model.js';
 import { descriptionsOf, testKey } from '../suites.js';
 
+/** @import { FlakyTest, SiteFeed } from '../../contracts/records.d.mts' */
+
+/**
+ * @param {FlakyTest} f
+ * @param {string | null | undefined} about
+ */
 const row = (f, about) =>
   el(
     'li',
@@ -28,6 +34,7 @@ export class Flaky extends CanaryPanel {
     return 'Flaky tests';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     if (doc.runs.length === 0)
       return {

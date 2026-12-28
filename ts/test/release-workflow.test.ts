@@ -403,3 +403,36 @@ describe('release.yml (#1185)', () => {
     expect(run).toMatch(/already (?:on|published)/i);
   });
 });
+
+/**
+ * Merge queue security review (#2090): queuing a PR is privilege-equivalent
+ * to merging it, because a merge_group run executes the queue commit's own
+ * workflow files as a base-repo event. The publish credential is the one
+ * that must not be reachable from there. Binding `publish` to a `release`
+ * environment lets the owner restrict that environment to `v*` tags and tie
+ * the npm trusted publisher to it, so an OIDC token minted outside a tag run
+ * cannot publish. The environment is a plain name with no URL: the job still
+ * runs on a `v*` tag push exactly as before, and an environment that does not
+ * exist yet is created unprotected on first use.
+ */
+describe('publish runs in the release environment', () => {
+  it('names environment: release on the publish job', () => {
+    const env = (publish as { environment?: unknown }).environment;
+    const name =
+      typeof env === 'string'
+        ? env
+        : (env as { name?: string } | undefined)?.name;
+    expect(name).toBe('release');
+  });
+
+  it('still triggers on v* tag pushes only', () => {
+    const on =
+      (wf as { on?: unknown; true?: unknown }).true ??
+      (wf as { on?: unknown }).on;
+    expect(on).toEqual({ push: { tags: ['v*'] } });
+  });
+
+  it('keeps the OIDC grant on the publish job, which the environment needs', () => {
+    expect(publish.permissions?.['id-token']).toBe('write');
+  });
+});

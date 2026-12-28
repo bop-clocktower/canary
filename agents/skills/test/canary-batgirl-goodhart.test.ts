@@ -32,13 +32,13 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-batgirl/scripts/cli.mjs';
+import { main } from '../claude-code/batgirl/scripts/cli.mjs';
 
 const SCRIPTS = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
   'claude-code',
-  'canary-batgirl',
+  'batgirl',
   'scripts',
 );
 

@@ -134,7 +134,7 @@ ts/src/analysis/manhunter/
   assemble.ts     verdict, eyes, exclusions, digest, canonical JSON, verify
   render.ts       markdown
 ts/src/manhunter/manhunter-cli.ts   commander wiring (readiness registry)
-agents/skills/claude-code/canary-manhunter/{SKILL.md,skill.yaml}
+agents/skills/claude-code/manhunter/{SKILL.md,skill.yaml}
 docs/guides/release-dossier.md
 ```
 
@@ -143,7 +143,7 @@ docs/guides/release-dossier.md
 ### Entry Points
 
 - New CLI subcommand `canary manhunter` (+ `verify`).
-- New skill `agents/skills/claude-code/canary-manhunter/`.
+- New skill `agents/skills/claude-code/manhunter/`.
 
 ### Registrations Required
 

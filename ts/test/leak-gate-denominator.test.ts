@@ -74,6 +74,12 @@ function runGate(root: string): GateRun {
     encoding: 'utf-8',
     env: {
       ...process.env,
+      // Blanked, unlike the GITHUB_* range inputs: these two change the
+      // verdict's SHAPE (details withheld on any Actions run; a tree required
+      // on pull_request_target and merge_group), and CI runs this suite under
+      // pull_request, push and merge_group alike. Tests that need them set them.
+      GITHUB_EVENT_NAME: '',
+      GITHUB_ACTIONS: '',
       CANARY_LEAK_SCAN_ROOT: root,
       CANARY_PROPRIETARY_DENYLIST: FIXTURE_TERM,
     },
@@ -168,7 +174,12 @@ describe('scan-root override', () => {
   it('scans the repo itself when no override is set', () => {
     const res = spawnSync(process.execPath, [SCRIPT], {
       encoding: 'utf-8',
-      env: { ...process.env, CANARY_LEAK_SCAN_ROOT: '' },
+      env: {
+        ...process.env,
+        CANARY_LEAK_SCAN_ROOT: '',
+        GITHUB_EVENT_NAME: '',
+        GITHUB_ACTIONS: '',
+      },
     });
     const stdout = `${res.stdout}${res.stderr}`;
 
@@ -228,7 +239,15 @@ describe('where the denylist comes from', () => {
     const res = spawnSync(
       process.execPath,
       [join(tree, 'scripts', 'check_removed_symbols.mjs')],
-      { encoding: 'utf-8', env: { ...env, CANARY_LEAK_SCAN_ROOT: '' } },
+      {
+        encoding: 'utf-8',
+        env: {
+          ...env,
+          CANARY_LEAK_SCAN_ROOT: '',
+          GITHUB_EVENT_NAME: '',
+          GITHUB_ACTIONS: '',
+        },
+      },
     );
     return { status: res.status ?? -1, stdout: `${res.stdout}${res.stderr}` };
   }
@@ -283,6 +302,7 @@ describe('where the denylist comes from', () => {
       encoding: 'utf-8',
       env: {
         ...process.env,
+        GITHUB_EVENT_NAME: '',
         CANARY_LEAK_SCAN_ROOT: root,
         CANARY_PROPRIETARY_DENYLIST: '',
         CANARY_DENYLIST_FILE: join(root, '.no-such-denylist'),

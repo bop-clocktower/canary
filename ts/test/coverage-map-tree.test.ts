@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { listTreeFiles } from '../src/coverage-map/inputs/tree.js';
+import {
+  headCommit,
+  isDirectory,
+  listTreeFiles,
+  rootPrefix,
+} from '../src/coverage-map/inputs/tree.js';
 
 let dir = '';
 afterEach(() => {
@@ -73,6 +78,7 @@ describe('listTreeFiles (wildcat D6)', () => {
       'third_party/y/BUILD': '',
       'web/bower_components/z/bower.json': '{}',
       'packages/build/package.json': '{"main":"i.js"}',
+      'apps/go/go.mod': 'module acme/go\n',
     });
     gitInit(root);
     const env = Object.fromEntries(
@@ -80,7 +86,11 @@ describe('listTreeFiles (wildcat D6)', () => {
     );
     execFileSync('git', ['add', '-f', '.'], { cwd: root, env });
     const tree = listTreeFiles(root);
-    expect(tree.files).toEqual(['package.json', 'packages/build/package.json']);
+    expect(tree.files).toEqual([
+      'apps/go/go.mod',
+      'package.json',
+      'packages/build/package.json',
+    ]);
     expect(tree.skippedTracked).toEqual([
       { dir: 'bower_components', files: 1 },
       { dir: 'node_modules', files: 2 },
@@ -122,5 +132,71 @@ describe('listTreeFiles (wildcat D6)', () => {
       if (saved === undefined) delete process.env.GIT_DIR;
       else process.env.GIT_DIR = saved;
     }
+  });
+
+  it('keeps a first-party dir named vendor or third_party away from a package root (#1988)', () => {
+    const root = write({
+      'package.json': '{"name":"acme"}',
+      'apps/vendor/next.config.mjs': '',
+      'apps/vendor/lib/a.test.ts': '',
+      'services/third_party/serverless.yml': '',
+      'vendor/lib/x.js': '',
+    });
+    gitInit(root);
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['add', '-f', '.'], { cwd: root, env });
+    const tree = listTreeFiles(root);
+    expect(tree.files).toEqual([
+      'apps/vendor/lib/a.test.ts',
+      'apps/vendor/next.config.mjs',
+      'package.json',
+      'services/third_party/serverless.yml',
+    ]);
+    expect(tree.skippedTracked).toEqual([{ dir: 'vendor', files: 1 }]);
+  });
+
+  it('applies the same vendored-dir rule when it falls back to a walk (#1988)', () => {
+    const root = write({
+      'package.json': '{}',
+      'vendor/x/a.js': '',
+      'apps/vendor/next.config.mjs': '',
+    });
+    const tree = listTreeFiles(root, () => ({ status: 128, stdout: '' }));
+    expect(tree.files).toEqual(['apps/vendor/next.config.mjs', 'package.json']);
+  });
+});
+
+describe('headCommit', () => {
+  it('reads HEAD, or null when git fails or prints no sha', () => {
+    const sha = 'a'.repeat(40);
+    expect(headCommit('.', () => ({ status: 0, stdout: `${sha}\n` }))).toBe(
+      sha,
+    );
+    expect(headCommit('.', () => ({ status: 128, stdout: '' }))).toBeNull();
+    expect(headCommit('.', () => ({ status: 0, stdout: 'HEAD\n' }))).toBeNull();
+  });
+});
+
+describe('rootPrefix', () => {
+  it('reads the root under the git top-level, or "" when git fails', () => {
+    const asked: string[][] = [];
+    const git = (args: string[]) => {
+      asked.push(args);
+      return { status: 0, stdout: 'apps/web/\n' };
+    };
+    expect(rootPrefix('.', git)).toBe('apps/web/');
+    expect(asked).toEqual([['rev-parse', '--show-prefix']]);
+    expect(rootPrefix('.', () => ({ status: 128, stdout: 'x' }))).toBe('');
+  });
+});
+
+describe('isDirectory', () => {
+  it('is true only for an existing directory', () => {
+    const root = write({ 'a.txt': 'x' });
+    expect(isDirectory(root)).toBe(true);
+    expect(isDirectory(join(root, 'a.txt'))).toBe(false);
+    expect(isDirectory(join(root, 'missing'))).toBe(false);
   });
 });

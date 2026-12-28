@@ -9,7 +9,13 @@ import { CanaryPanel, el } from '../panel.js';
 import { limited, rowsList } from '../lists.js';
 import { ageDays, isExpired, registerUnread } from '../model.js';
 
-/** The row's age as text; a date the reader's clock cannot age says why. */
+/** @import { RegisterEntry, SiteFeed } from '../../contracts/records.d.mts' */
+
+/**
+ * The row's age as text; a date the reader's clock cannot age says why.
+ * @param {RegisterEntry} r
+ * @param {number} now
+ */
 function age(r, now) {
   const days = ageDays(r.recorded_at, now);
   if (!Number.isFinite(days)) return 'no real date';
@@ -17,14 +23,25 @@ function age(r, now) {
   return `${days} day(s) old`;
 }
 
+/**
+ * @param {RegisterEntry} r
+ * @param {number} now
+ */
 const unageable = (r, now) => !(ageDays(r.recorded_at, now) >= 0);
 
-/** Oldest first; a row with no real date sorts last. */
+/**
+ * Oldest first; a row with no real date sorts last.
+ * @param {RegisterEntry} r
+ */
 const sortKey = (r) => {
   const t = Date.parse(r.recorded_at);
   return Number.isFinite(t) ? t : Infinity;
 };
 
+/**
+ * @param {RegisterEntry} r
+ * @param {number} now
+ */
 function row(r, now) {
   const extra = [r.cause, r.issue].filter(Boolean).join(' · ');
   const expired = isExpired(r, now);
@@ -55,6 +72,7 @@ export class Register extends CanaryPanel {
     return 'Skipped and removed tests';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     if (doc.register.length === 0) {
       const unread = registerUnread(doc);

@@ -1,12 +1,15 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { CliExitError } from '../src/cli-common.js';
 import { EXIT_ABSTAINED } from '../src/core/gate-result.js';
 import { buildCoverageMapCommand } from '../src/coverage-map/cli.js';
+import { DEFAULT_HISTORY } from '../src/coverage-map/results/collect.js';
+import { NdjsonHistoryStore } from '../src/history/ndjson-store.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -21,7 +24,7 @@ const FIXTURE = join(
 const SUMMARY =
   '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
 const ABSTAINED = new RegExp(
-  `^${SUMMARY}\\nNothing to map under .* \\(0 journeys; 0 deployables to map: \\d+ files listed; \\d+ exempt, \\d+ ignored, \\d+ unclassified; \\d+ test files\\)\\. First step: declare journeys in \\.canary/coverage\\.json, or point --root at the repository root\\.$`,
+  `^${SUMMARY}\\nNothing to map under .* \\(0 journeys; 0 deployables to map: \\d+ files listed, \\d+ tracked files skipped in dependency directories; \\d+ exempt, \\d+ ignored, \\d+ unclassified; \\d+ test files\\)\\. First step: declare journeys in \\.canary/coverage\\.json, or point --root at the repository root\\.$`,
   'u',
 );
 const goneNotice = (root: string): string =>
@@ -103,7 +106,7 @@ describe('canary coverage-map report', () => {
   it('prints the runs and results read in the header and JSON (N10)', async () => {
     const args = ['--root', FIXTURE, '--runs', 'runs/web-e2e.run.json'];
     expect((await report(args)).out).toContain(
-      '- Runs read: 1; results read: 2',
+      '- Results read: 2 (2 from 1 --runs file(s); 0 from 0 source(s))',
     );
     const json = JSON.parse((await report([...args, '--json'])).out) as {
       denominator: { runsRead: number; resultsRead: number };
@@ -111,13 +114,13 @@ describe('canary coverage-map report', () => {
     expect(json.denominator).toMatchObject({ runsRead: 1, resultsRead: 2 });
   });
 
-  it('prints preview JSON with --json', async () => {
+  it('prints canary.coverage/1 with --json', async () => {
     const r = await report(['--root', FIXTURE, '--json']);
     const json = JSON.parse(r.out) as {
       schema: string;
       deployables: { id: string; mapped: boolean; kind: string }[];
     };
-    expect(json.schema).toBe('canary.coverage-preview/0');
+    expect(json.schema).toBe('canary.coverage/1');
     expect(
       json.deployables.find((d) => d.id === 'console/admin'),
     ).toMatchObject({ kind: 'mfe', mapped: false });
@@ -191,15 +194,16 @@ describe('canary coverage-map report', () => {
     const json = JSON.parse(empty.out) as Record<string, unknown> & {
       denominator: Record<string, number>;
     };
+    expect(json).not.toHaveProperty('static');
     expect(json).toMatchObject({
-      schema: 'canary.coverage-preview/0',
+      schema: 'canary.coverage/1',
       checked: 0,
       abstained: true,
       firstStep:
         'declare journeys in .canary/coverage.json, or point --root at the repository root',
     });
     expect(json.reason).toMatch(
-      /^Nothing to map under .* \(0 journeys; 0 deployables to map: 1 files listed; 1 exempt, 0 ignored, 0 unclassified; 0 test files\)$/,
+      /^Nothing to map under .* \(0 journeys; 0 deployables to map: 1 files listed, 0 tracked files skipped in dependency directories; 1 exempt, 0 ignored, 0 unclassified; 0 test files\)$/,
     );
     expect(json.denominator).toMatchObject({
       journeys: 0,
@@ -232,7 +236,12 @@ describe('canary coverage-map report', () => {
       ).denominator,
     );
     expect(Object.keys(json.denominator)).toEqual(fields);
-    expect(Object.values(json.denominator).every((n) => n === 0)).toBe(true);
+    // Every count is zero; the ungraded unmapped-endpoint count stays null.
+    expect(json.denominator).toEqual(
+      Object.fromEntries(
+        fields.map((k) => [k, k === 'unmappedEndpoints' ? null : 0]),
+      ),
+    );
     expect(gone.err).toBe(goneNotice(missing));
   });
 
@@ -341,5 +350,233 @@ describe('canary coverage-map report', () => {
       expect(r.err).toContain(`coverage-map: ${problem}`);
       expect(r.out).toBe('');
     });
+  });
+
+  it('names the tracked files it skipped when nothing is left to map (#1988)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    mkdirSync(join(tmp, 'node_modules', 'x'), { recursive: true });
+    writeFileSync(join(tmp, 'node_modules', 'x', 'package.json'), '{}');
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    execFileSync('git', ['init', '-q'], { cwd: tmp, env });
+    execFileSync('git', ['add', '-f', '.'], { cwd: tmp, env });
+    const r = await report(['--root', tmp]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toContain(
+      '0 files listed, 1 tracked files skipped in dependency directories;',
+    );
+  });
+
+  it('exits 2 on a --now that is not a date-time', async () => {
+    const r = await report(['--root', FIXTURE, '--now', 'yesterday']);
+    expect(r.code).toBe(2);
+    expect(r.err).toBe(
+      'coverage-map: --now must be an ISO date-time, e.g. 2026-12-22T00:00:00Z (got "yesterday")',
+    );
+  });
+
+  it('escapes control characters in a bad --now it echoes (#1966)', async () => {
+    const r = await report(['--root', FIXTURE, '--now', '\u001b[31mred']);
+    expect(r.code).toBe(2);
+    expect(r.err).toBe(
+      'coverage-map: --now must be an ISO date-time, e.g. 2026-12-22T00:00:00Z (got "\\u001b[31mred")',
+    );
+  });
+
+  it('names a --results file it cannot read and still prints (C6)', async () => {
+    const r = await report([
+      '--root',
+      FIXTURE,
+      '--results',
+      'missing.json',
+      '--json',
+    ]);
+    expect(r.code).toBe(0);
+    const json = JSON.parse(r.out) as {
+      grading: {
+        results: { sources: { path: string; error: string | null }[] };
+      };
+    };
+    expect(json.grading.results.sources).toEqual([
+      expect.objectContaining({ path: 'missing.json', error: 'not found' }),
+    ]);
+  });
+
+  it('prints no absolute path for a result source under the root (JSON)', async () => {
+    const config = join(FIXTURE, '..', 'monorepo-graded', 'coverage.json');
+    const missing = join(FIXTURE, 'reports', 'missing.json');
+    const args = ['--config', config, '--results', missing, '--json'];
+    const r = await report(['--root', FIXTURE, ...args]);
+    expect(r.code).toBe(0);
+    const json = JSON.parse(r.out) as {
+      grading: { results: { sources: { path: string }[] } };
+      journeys: { cells: Record<string, { source?: string }> }[];
+    };
+    expect(json.grading.results.sources.map((s) => s.path)).toEqual([
+      'reports/missing.json',
+    ]);
+    const named = json.journeys.flatMap((j) =>
+      Object.values(j.cells).flatMap((c) => c.source ?? []),
+    );
+    expect(named).toContain(
+      'results not read: reports/missing.json (not found)',
+    );
+    expect(r.out).not.toContain(FIXTURE);
+  });
+
+  it('grades against --now: the 2026-12-20 run is stale by 2027-01-10 (C6)', async () => {
+    const runs = ['--runs', 'runs/web-e2e.run.json'];
+    const fresh = await report([
+      '--root',
+      FIXTURE,
+      ...runs,
+      '--now',
+      '2026-12-22T00:00:00Z',
+    ]);
+    expect(fresh.out).toContain('covered (1 fresh) · files (1)');
+    const late = await report([
+      '--root',
+      FIXTURE,
+      ...runs,
+      '--now',
+      '2027-01-10T00:00:00Z',
+    ]);
+    expect(late.out).toContain('stale (last run 2026-12-20) · files (1)');
+  });
+
+  it('abstains (exit 3) when every named result source read cleanly with 0 rows (T3)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = join(tmp, 'vitest.json');
+    writeFileSync(empty, JSON.stringify({ numTotalTests: 0, testResults: [] }));
+    const r = await report(['--root', FIXTURE, '--results', empty]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    expect(r.out).toBe(
+      `${SUMMARY}\nThe named result sources read 0 result rows (${relative(FIXTURE, empty)}) and no --runs file or default history store held any, so no cell was graded. First step: point --results at the report your test run wrote, or run the suite first.`,
+    );
+  });
+
+  it('prints a named source path with a newline in it on one line (#2015)', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = join(tmp, 'evil\n# owned.json');
+    writeFileSync(empty, JSON.stringify({ numTotalTests: 0, testResults: [] }));
+    const r = await report(['--root', FIXTURE, '--results', empty]);
+    expect(r.code).toBe(EXIT_ABSTAINED);
+    const lines = r.out.split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines.some((l) => l.startsWith('# owned'))).toBe(false);
+    expect(lines[1]).toContain('owned.json) and no --runs file');
+  });
+
+  it('does not abstain on an empty named source when --runs results graded cells', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const empty = join(tmp, 'vitest.json');
+    writeFileSync(empty, JSON.stringify({ numTotalTests: 0, testResults: [] }));
+    const runs = ['--runs', 'runs/web-e2e.run.json'];
+    const now = ['--now', '2026-12-22T00:00:00Z'];
+    const r = await report([
+      '--root',
+      FIXTURE,
+      '--results',
+      empty,
+      ...runs,
+      ...now,
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('covered (1 fresh) · files (1)');
+  });
+
+  it('does not abstain on an empty named source when the default history store graded cells', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'cm-cli-'));
+    const files: Record<string, string> = {
+      'apps/web/next.config.mjs': 'export default {};\n',
+      'apps/web/package.json': '{"name": "acme-web"}',
+      'apps/web/lib/a.test.ts':
+        "import { it } from 'vitest';\nit('a', () => {});",
+      '.canary/coverage.json': JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        journeys: [{ id: 'points', name: 'Points', deployables: ['apps/web'] }],
+      }),
+      'empty.json': JSON.stringify({ numTotalTests: 0, testResults: [] }),
+    };
+    for (const [rel, body] of Object.entries(files)) {
+      mkdirSync(dirname(join(tmp, rel)), { recursive: true });
+      writeFileSync(join(tmp, rel), body);
+    }
+    const ids = { run_id: 'r1', suite: 'unit', repo: 'acme/app' };
+    new NdjsonHistoryStore(join(tmp, DEFAULT_HISTORY)).pushRun(
+      {
+        ...ids,
+        branch: 'main',
+        commit_sha: 'abc1234',
+        timestamp: '2026-12-20T08:00:00+00:00',
+        total: 1,
+        passed: 1,
+        failed: 0,
+        flaky: 0,
+        skipped: 0,
+      },
+      [
+        {
+          ...ids,
+          test_name: 'a',
+          test_file: 'apps/web/lib/a.test.ts',
+          status: 'passed',
+        },
+      ],
+    );
+    const now = ['--now', '2026-12-22T00:00:00Z'];
+    const r = await report([
+      '--root',
+      tmp,
+      '--results',
+      join(tmp, 'empty.json'),
+      ...now,
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('| points | covered (1 fresh)');
+  });
+
+  it('does not abstain when a named source could not be read: its cells read unknown (C6)', async () => {
+    const config = join(FIXTURE, '..', 'monorepo-graded', 'coverage.json');
+    const r = await report([
+      '--root',
+      FIXTURE,
+      '--config',
+      config,
+      '--results',
+      'missing.json',
+      '--json',
+    ]);
+    expect(r.code).toBe(0);
+    const json = JSON.parse(r.out) as {
+      journeys: {
+        id: string;
+        cells: Record<
+          string,
+          { state: string; tests: number; source?: string }
+        >;
+      }[];
+    };
+    const withTests = json.journeys.flatMap((j) =>
+      Object.entries(j.cells)
+        .filter(([d, c]) => d !== 'manual' && c.tests > 0)
+        .map(([d, c]) => [j.id, d, c.state, c.source]),
+    );
+    // Both journeys have a placed unit test; neither ran, so each names the source.
+    expect(withTests).toEqual([
+      [
+        'admin-member-lookup',
+        'unit',
+        'unknown',
+        'results not read: missing.json (not found)',
+      ],
+      [
+        'member-points',
+        'unit',
+        'unknown',
+        'results not read: missing.json (not found)',
+      ],
+    ]);
   });
 });

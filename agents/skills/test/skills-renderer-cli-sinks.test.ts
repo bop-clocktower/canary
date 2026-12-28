@@ -9,13 +9,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main as cassandra } from '../claude-code/canary-cassandra/scripts/cli.mjs';
-import { main as shadow } from '../claude-code/canary-shadow/scripts/cli.mjs';
+import { main as cassandra } from '../claude-code/cassandra/scripts/cli.mjs';
+import { main as shadow } from '../claude-code/shadow/scripts/cli.mjs';
 import {
   crashLines,
   renderFindings,
-} from '../claude-code/canary-cry/scripts/findings.mjs';
-import { renderManifest } from '../claude-code/canary-cry/scripts/render.mjs';
+} from '../claude-code/cry/scripts/findings.mjs';
+import { renderManifest } from '../claude-code/cry/scripts/render.mjs';
 import { BAD_JSON, HOSTILE, expectInertLines } from './sink-assertions.js';
 
 const tmps: string[] = [];

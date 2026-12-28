@@ -14,29 +14,29 @@ import { describe, expect, it } from 'vitest';
 import {
   INTENSITY_CEILING,
   PATTERNS as CATALOG,
-} from '../claude-code/canary-cry/scripts/patterns.mjs';
+} from '../claude-code/cry/scripts/patterns.mjs';
 import {
   INTENSITY_CEILING as RUNTIME_CEILING,
   PATTERNS,
   inject,
-} from '../claude-code/canary-cry/scripts/runtime/abuse.mjs';
+} from '../claude-code/cry/scripts/runtime/abuse.mjs';
 import {
   INJECTED_HEADER,
   hostAllowed,
   leakedFields,
   observe,
-} from '../claude-code/canary-cry/scripts/runtime/guard.mjs';
+} from '../claude-code/cry/scripts/runtime/guard.mjs';
 import {
   jsonPath,
   readProbe,
-} from '../claude-code/canary-cry/scripts/runtime/probes.mjs';
+} from '../claude-code/cry/scripts/runtime/probes.mjs';
 import {
   lookupFor,
   requestMatcher,
   resolve,
   uniqueValue,
-} from '../claude-code/canary-cry/scripts/runtime/steps.mjs';
-import { scenarioVerdict } from '../claude-code/canary-cry/scripts/verdict.mjs';
+} from '../claude-code/cry/scripts/runtime/steps.mjs';
+import { scenarioVerdict } from '../claude-code/cry/scripts/verdict.mjs';
 
 describe('jsonPath', () => {
   const doc = { a: { b: [10, 20] }, 'two words': 1, s: 'xyz' };

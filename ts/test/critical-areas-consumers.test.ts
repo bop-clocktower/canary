@@ -17,7 +17,7 @@ import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const KATANA = join(
   REPO_ROOT,
-  'agents/skills/claude-code/canary-katana/scripts/cli.mjs',
+  'agents/skills/claude-code/katana/scripts/cli.mjs',
 );
 
 // Copied from agents/skills/test/canary-katana.test.ts.
@@ -83,7 +83,6 @@ function commit(
 interface WrittenArea {
   path: string;
   risk_score: number;
-  rank_score: number;
 }
 
 it('the command names no agent that does not exist', () => {
@@ -215,7 +214,7 @@ describe('generated critical-areas output', () => {
     const rows = written();
     expect(rows.length).toBeGreaterThan(0);
     expect(readRankIndex(root)).toEqual(
-      new Map(rows.map((a) => [a.path, a.rank_score])),
+      new Map(rows.map((a) => [a.path, a.risk_score])),
     );
   });
 });

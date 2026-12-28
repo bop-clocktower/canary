@@ -10,7 +10,7 @@ Surface edge cases worth testing across six categories from a feature descriptio
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-edge-case-discovery/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/edge-case-discovery/SKILL.md) ---
 ---
 name: canary-edge-case-discovery
 description: >
@@ -49,7 +49,7 @@ Provide one of:
 - Or nothing — Canary will infer from open files and recent context
 
 If `.canary/critical-areas.json` is present, focus edge case discovery on the
-highest-risk areas first (rank_score ≥ 0.6).
+highest-risk areas first (risk_score ≥ 0.6).
 
 ## The Six Categories
 
@@ -173,7 +173,7 @@ Edge cases — points accrual on tier upgrade
 - `/canary-test-pipeline` — Phase 2
 
 
---- skill.yaml (agents/skills/claude-code/canary-edge-case-discovery/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/edge-case-discovery/skill.yaml) ---
 name: canary-edge-case-discovery
 version: '1.0.0'
 description:

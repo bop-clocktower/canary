@@ -41,17 +41,18 @@ interface Row {
 /** Every skill whose SKILL.md declares a `cli:` entry point. */
 function discover(): Row[] {
   const rows: Row[] = [];
-  for (const name of fs.readdirSync(SKILL_ROOT).sort()) {
-    const skillMd = path.join(SKILL_ROOT, name, 'SKILL.md');
+  for (const folder of fs.readdirSync(SKILL_ROOT).sort()) {
+    const skillMd = path.join(SKILL_ROOT, folder, 'SKILL.md');
     if (!fs.existsSync(skillMd)) continue;
-    const declared = /^cli:\s*(\S+)\s*$/m.exec(
-      fs.readFileSync(skillMd, 'utf8'),
-    );
+    const text = fs.readFileSync(skillMd, 'utf8');
+    const declared = /^cli:\s*(\S+)\s*$/m.exec(text);
     if (!declared) continue;
+    // The folder is the bare slash name (#1773); the CLI's prog is `name:`.
+    const name = /^name:\s*(\S+)\s*$/m.exec(text)?.[1] ?? folder;
     rows.push({
       name,
-      dir: path.join(SKILL_ROOT, name),
-      cli: path.join(SKILL_ROOT, name, declared[1]),
+      dir: path.join(SKILL_ROOT, folder),
+      cli: path.join(SKILL_ROOT, folder, declared[1]),
     });
   }
   return rows;
@@ -312,7 +313,7 @@ describe('a --json payload larger than the pipe buffer survives (#791)', () => {
 describe.each(['canary-savant', 'canary-blackhawk', 'canary-cassandra'])(
   '%s documents exit 2 for an unresolvable path',
   (name) => {
-    const dir = path.join(SKILL_ROOT, name);
+    const dir = path.join(SKILL_ROOT, name.replace(/^canary-/, ''));
 
     it('the CLI returns EXIT_USAGE on a missing path', () => {
       const src = fs.readFileSync(path.join(dir, 'scripts', 'cli.mjs'), 'utf8');

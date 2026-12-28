@@ -51,7 +51,7 @@ directories under `agents/skills/claude-code/`, none carries a
 `scripts/brand.mjs` or a `BRANDING.md`. Exactly one skill carries a copy of
 shared voice data: `canary-test-reporter/voice-lines.json`, a copy of the repo's
 `voice/lines.json`, read by
-`agents/skills/claude-code/canary-test-reporter/scripts/voice.mjs`. That one
+`agents/skills/claude-code/test-reporter/scripts/voice.mjs`. That one
 copy is already held to its source by a byte-equality test ("the skill ships a
 byte-identical copy of voice/lines.json",
 `agents/skills/test/canary-test-reporter-voice.test.ts:284`). One copy with an

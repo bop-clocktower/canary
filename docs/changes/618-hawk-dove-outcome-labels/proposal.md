@@ -108,7 +108,7 @@ repository's own ledger.
 
 ### Skill shape
 
-A self-contained script skill at `agents/skills/claude-code/canary-hawk-dove/`
+A self-contained script skill at `agents/skills/claude-code/hawk-dove/`
 with `cli: scripts/cli.mjs`. Standard library only, plus the vendored
 `agents/skills/lib/` helpers (`parse-args`, `is-main`, `scan-baseline`). No
 module imports more than four others, so the perf coupling rule stays flat.

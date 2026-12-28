@@ -10,12 +10,12 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-harley/scripts/cli.mjs';
+import { main } from '../claude-code/harley/scripts/cli.mjs';
 import {
   buildProposal,
   renderMarkdown,
-} from '../claude-code/canary-harley/scripts/proposal.mjs';
-import { safe } from '../claude-code/canary-harley/scripts/safe.mjs';
+} from '../claude-code/harley/scripts/proposal.mjs';
+import { safe } from '../claude-code/harley/scripts/safe.mjs';
 
 const CODEC_TS = `export function encodeToken(text: string): Uint8Array {
   return new TextEncoder().encode(text);

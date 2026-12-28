@@ -11,7 +11,7 @@ product fork was decided by a human before dispatch (F4 = a).
 The katana quarantine ledger (schema v2, #771) lets a row assert **why** a test
 is out of the suite. The four causes are `flaky`, `product-defect`,
 `blocked-data`, `obsolete`
-(`agents/skills/claude-code/canary-katana/scripts/ledger.mjs:45`). None of them
+(`agents/skills/claude-code/katana/scripts/ledger.mjs:45`). None of them
 fits a **correct test of a feature that has not shipped**, or one that has
 shipped behind a flag that is off. Producers file those rows as `blocked-data`
 and move the real category into the free-text `reason`. The issue reports 7 of
@@ -68,7 +68,7 @@ off `CAUSES_REQUIRING_ISSUE`.
 
 ## Technical design
 
-- `agents/skills/claude-code/canary-katana/scripts/ledger.mjs`
+- `agents/skills/claude-code/katana/scripts/ledger.mjs`
   - `CAUSES = ['flaky', 'product-defect', 'blocked-data', 'pending-feature', 'obsolete']`
   - `CAUSES_REQUIRING_ISSUE = ['product-defect', 'blocked-data', 'pending-feature']`
   - doc comment updated: the issue-requiring causes are the ones where the test
@@ -98,7 +98,7 @@ point).
 
 ### Documentation Updates
 
-- `agents/skills/claude-code/canary-katana/SKILL.md` "Schema v2" section: list
+- `agents/skills/claude-code/katana/SKILL.md` "Schema v2" section: list
   the five causes, and say which require an issue and why `pending-feature` is
   not `blocked-data`.
 - `CHANGELOG.md` `[Unreleased]` → `Added` entry.

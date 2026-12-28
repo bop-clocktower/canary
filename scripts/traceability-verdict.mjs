@@ -44,7 +44,7 @@
 import { readFileSync } from 'node:fs';
 
 import { isMain } from './lib/is-main.mjs';
-import { annotation, plain } from './lib/workflow-command.mjs';
+import { annotation, logLine, plain } from './lib/workflow-command.mjs';
 
 /** Untraced requirements listed before the remainder is summarised. */
 const UNTRACED_DETAIL_CAP = 10;
@@ -213,7 +213,7 @@ export function classifyTraceabilityReport(report) {
  */
 export function traceabilityVerdictLines(v) {
   if (v.verdict !== 'measured') {
-    return [`traceability — ABSTAINED: ${plain(v.reason)}`, `  ${FIX_STEP}`];
+    return [`traceability — ABSTAINED: ${logLine(v.reason)}`, `  ${FIX_STEP}`];
   }
   const lines = [
     `traceability — measured against a real graph: ${v.requirements} requirement(s) across ${v.specs} spec(s).`,
@@ -225,7 +225,7 @@ export function traceabilityVerdictLines(v) {
       `  ${v.untraced.length} requirement(s) with neither code nor test traced:`,
     );
     for (const item of v.untraced.slice(0, UNTRACED_DETAIL_CAP)) {
-      lines.push(`    ${item.spec} — ${item.name}`);
+      lines.push(`    ${logLine(item.spec)} — ${logLine(item.name)}`);
     }
     const hidden = v.untraced.length - UNTRACED_DETAIL_CAP;
     if (hidden > 0) lines.push(`    … +${hidden} more`);
@@ -266,7 +266,7 @@ function main() {
   for (const line of traceabilityVerdictLines(verdict)) console.log(line);
   for (const line of traceabilityAnnotations(verdict)) console.log(line);
   if (verdict.verdict !== 'measured') {
-    console.error(`ABSTAINED: ${plain(verdict.reason)}`);
+    console.error(`ABSTAINED: ${logLine(verdict.reason)}`);
     process.exit(3);
   }
   process.exit(0);

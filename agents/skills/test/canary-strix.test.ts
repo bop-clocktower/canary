@@ -22,14 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CLI = join(
-  HERE,
-  '..',
-  'claude-code',
-  'canary-strix',
-  'scripts',
-  'cli.mjs',
-);
+const CLI = join(HERE, '..', 'claude-code', 'strix', 'scripts', 'cli.mjs');
 
 /** Synthetic company term — resembles a denylist entry, belongs to nobody. */
 const TERM = 'Zorbatron';

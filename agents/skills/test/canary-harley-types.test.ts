@@ -9,12 +9,12 @@ import { describe, expect, it } from 'vitest';
 import {
   matchClose,
   splitTopLevel,
-} from '../claude-code/canary-harley/scripts/scan.mjs';
+} from '../claude-code/harley/scripts/scan.mjs';
 import {
   collectUnresolved,
   parseType,
   typeKey,
-} from '../claude-code/canary-harley/scripts/types.mjs';
+} from '../claude-code/harley/scripts/types.mjs';
 
 const prim = (kind: string) => ({ kind });
 const STRING = prim('string');

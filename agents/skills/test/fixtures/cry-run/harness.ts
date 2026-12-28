@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { main } from '../../../claude-code/canary-cry/scripts/cli.mjs';
-import { RESULTS_ENV } from '../../../claude-code/canary-cry/scripts/codegen.mjs';
+import { main } from '../../../claude-code/cry/scripts/cli.mjs';
+import { RESULTS_ENV } from '../../../claude-code/cry/scripts/codegen.mjs';
 
 const NOW = () => new Date('2026-11-25T14:33:33.123Z');
 export const SECRET = 'pw-planted-5150';

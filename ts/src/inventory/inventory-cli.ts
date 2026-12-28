@@ -8,13 +8,14 @@
  *   - 3 (EXIT_ABSTAINED): no test was found, so NOTHING is written. An empty
  *     inventory on disk would let a later ci-ready run mistake "listed zero
  *     tests" for a real input.
+ *   - 1: `.canary` or the file is a symlink, so nothing is written (#2106).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Command } from 'commander';
 
-import { CliExitError, jsonIndent2, text } from '../cli-common.js';
+import { CliExitError, jsonIndent2, orRefuse, text } from '../cli-common.js';
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
+import { writeBelowNoFollow } from '../core/no-follow-write.js';
 import { SCANNABLE_DESC, collectTestFiles } from '../core/test-files.js';
 import { buildInventory, inventoryTestCount } from '../core/test-inventory.js';
 import type { MainDeps } from '../main-deps.js';
@@ -43,9 +44,11 @@ function runInventory(
     );
     throw new CliExitError(EXIT_ABSTAINED);
   }
-  const out = join(root, '.canary', 'test-inventory.json');
-  mkdirSync(join(root, '.canary'), { recursive: true });
-  writeFileSync(out, jsonIndent2(inv) + '\n', 'utf-8');
+  const rel = join('.canary', 'test-inventory.json');
+  const out = join(root, rel);
+  orRefuse(deps.err, () =>
+    writeBelowNoFollow(root, rel, jsonIndent2(inv) + '\n'),
+  );
   if (opts.json === true) {
     deps.out(jsonIndent2(inv));
     return;

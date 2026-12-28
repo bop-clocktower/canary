@@ -186,22 +186,22 @@ task.
 
 ## File Map
 
-- MODIFY `agents/skills/claude-code/canary-savant/scripts/scanner.mjs` (suffix,
+- MODIFY `agents/skills/claude-code/savant/scripts/scanner.mjs` (suffix,
   vendor, `isTestFile`, `LANGS`/`langOf`, `sv002` by lang, PHP SV001, `isPhp`
   wiring)
-- MODIFY `agents/skills/claude-code/canary-savant/scripts/rules.mjs` (PHP
+- MODIFY `agents/skills/claude-code/savant/scripts/rules.mjs` (PHP
   families, `familiesFor`, `PHP_TEARDOWN_FN`, `COMMENT_LINE`,
   `WP_TESTCASE_BASE`, `PHP_SETUP_TEARDOWN`, PHP SV001 regexes,
   `phpMutationPattern`, SV004 pattern)
-- MODIFY `agents/skills/claude-code/canary-savant/scripts/restoration.mjs`
+- MODIFY `agents/skills/claude-code/savant/scripts/restoration.mjs`
   (`keyOf(match, family)`, `classifyMutation` `isPhp`, parameterised brace/paren
   collector, table-driven Python regions, `recordRestores`, `familyVerdict`,
   `analyzeRestoration` `isPhp`)
 - CREATE `agents/skills/test/canary-savant.php.test.ts`
-- MODIFY `agents/skills/claude-code/canary-savant/SKILL.md`
+- MODIFY `agents/skills/claude-code/savant/SKILL.md`
 - MODIFY `CHANGELOG.md`
 - UNCHANGED (asserted):
-  `agents/skills/claude-code/canary-savant/scripts/string-literals.mjs`,
+  `agents/skills/claude-code/savant/scripts/string-literals.mjs`,
   everything under `canary-blackhawk/`, `harness.config.json` (no `entryPoints`
   change), `.harness/perf-baseline.json`, `.harness/entropy-baseline.json`
 
@@ -244,7 +244,7 @@ _Skeleton approved: auto (autonomous fleet lane, recommended default)._
 
 **Depends on:** none | **Files:**
 `agents/skills/test/canary-savant.php.test.ts`,
-`agents/skills/claude-code/canary-savant/scripts/scanner.mjs`
+`agents/skills/claude-code/savant/scripts/scanner.mjs`
 
 1. Create `agents/skills/test/canary-savant.php.test.ts`:
 
@@ -265,7 +265,7 @@ _Skeleton approved: auto (autonomous fleet lane, recommended default)._
    import {
      scanText,
      scanPaths,
-   } from '../claude-code/canary-savant/scripts/scanner.mjs';
+   } from '../claude-code/savant/scripts/scanner.mjs';
 
    // Braced bodies on purpose (see canary-savant.restoration.test.ts, #495).
    const php = (...lines: string[]) => {
@@ -580,9 +580,9 @@ Assumptions 2–3. Existing tests are the safety net.
 `canary-savant.php.test.ts`
 
 1. Add
-   `import { classifyMutation } from '../claude-code/canary-savant/scripts/restoration.mjs';`
+   `import { classifyMutation } from '../claude-code/savant/scripts/restoration.mjs';`
    and
-   `import { stringLiteralRanges } from '../claude-code/canary-savant/scripts/string-literals.mjs';`
+   `import { stringLiteralRanges } from '../claude-code/savant/scripts/string-literals.mjs';`
    to the test file imports. Append:
 
    ```ts
@@ -1553,8 +1553,8 @@ Assumptions 2–3. Existing tests are the safety net.
 1. From the repo root:
 
    ```bash
-   node agents/skills/claude-code/canary-savant/scripts/cli.mjs ts/test agents/skills/test --strict > /tmp/sv-1106.out; echo "savant rc=$?"
-   node agents/skills/claude-code/canary-blackhawk/scripts/cli.mjs ts/test agents/skills/test --strict > /tmp/bh-1106.out; echo "blackhawk rc=$?"
+   node agents/skills/claude-code/savant/scripts/cli.mjs ts/test agents/skills/test --strict > /tmp/sv-1106.out; echo "savant rc=$?"
+   node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test agents/skills/test --strict > /tmp/bh-1106.out; echo "blackhawk rc=$?"
    tail -2 /tmp/sv-1106.out /tmp/bh-1106.out
    ```
 
@@ -1569,8 +1569,8 @@ Assumptions 2–3. Existing tests are the safety net.
 
    ```bash
    git diff --stat main -- \
-     agents/skills/claude-code/canary-savant/scripts/string-literals.mjs \
-     agents/skills/claude-code/canary-blackhawk
+     agents/skills/claude-code/savant/scripts/string-literals.mjs \
+     agents/skills/claude-code/blackhawk
    ```
 
    Also confirm that `npx vitest run test/string-literals.test.ts` (from
@@ -1581,11 +1581,11 @@ Assumptions 2–3. Existing tests are the safety net.
 ### Task 12: SKILL.md for PHP, plus a pin on the `--confirm` decline
 
 **Depends on:** Task 11 | **Files:**
-`agents/skills/claude-code/canary-savant/SKILL.md`, `canary-savant.php.test.ts`
+`agents/skills/claude-code/savant/SKILL.md`, `canary-savant.php.test.ts`
 | **Category:** integration
 
 1. Add
-   `import { detectFramework } from '../claude-code/canary-savant/scripts/runner.mjs';`
+   `import { detectFramework } from '../claude-code/savant/scripts/runner.mjs';`
    to the test file imports, and append:
 
    ```ts
@@ -1656,7 +1656,7 @@ Assumptions 2–3. Existing tests are the safety net.
    - **Confirming pass:** add one sentence saying PHP targets decline (see
      fidelity limits).
 3. Run
-   `npx prettier --write agents/skills/claude-code/canary-savant/SKILL.md agents/skills/test/canary-savant.php.test.ts`,
+   `npx prettier --write agents/skills/claude-code/savant/SKILL.md agents/skills/test/canary-savant.php.test.ts`,
    then `node scripts/check_doc_fences.mjs` (exit 0), then `harness validate`.
    Doc links are checked by `ts/test/doc-links.test.ts` in Task 15.
 4. Commit:
@@ -1689,7 +1689,7 @@ Assumptions 2–3. Existing tests are the safety net.
 **Depends on:** Task 13 | **Files:** none (measurement only) |
 `[checkpoint:human-verify]` on any new identity
 
-1. `wc -l agents/skills/claude-code/canary-savant/scripts/{rules,restoration}.mjs`,
+1. `wc -l agents/skills/claude-code/savant/scripts/{rules,restoration}.mjs`,
    and confirm each is ≤ 299.
 2. Measure perf in a fresh detached worktree (the shared tree reads high, #700):
 

@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { executeRun } from '../claude-code/canary-cry/scripts/execute.mjs';
+import { executeRun } from '../claude-code/cry/scripts/execute.mjs';
 import {
   ACCOUNT,
   PAY,

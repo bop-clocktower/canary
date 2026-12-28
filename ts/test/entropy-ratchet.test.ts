@@ -822,9 +822,9 @@ describe('the merge-base delta gate is wired', () => {
     expect(yaml()).toMatch(/--base-report\s+entropy-base-report\.txt/);
   });
 
-  it('gates the base scan on pull_request, so pushes to main still run', () => {
+  it('gates the base scan on pull_request and merge_group, so pushes to main still run', () => {
     expect(yaml()).toMatch(
-      /Harness Cleanup \(Entropy Scan, merge base\)[\s\S]{0,200}?if:[\s\S]{0,120}?&&\s*github\.event_name == 'pull_request'/,
+      /Harness Cleanup \(Entropy Scan, merge base\)[\s\S]{0,200}?if:[\s\S]{0,120}?&&\s*\(github\.event_name == 'pull_request' \|\|\s*github\.event_name ==\s*'merge_group'\)/,
     );
   });
 

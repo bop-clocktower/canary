@@ -35,7 +35,7 @@
     {
       "stage": "doc-drift-check",
       "ran": true,
-      "detail": "agents/skills/claude-code/canary-pr-guardian/SKILL.md Phase 0 documents --base-coverage and the head-only abstention"
+      "detail": "agents/skills/claude-code/pr-guardian/SKILL.md Phase 0 documents --base-coverage and the head-only abstention"
     },
     {
       "stage": "four-gates",

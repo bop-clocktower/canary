@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   renderText,
   renderTrialPlan,
-} from '../claude-code/canary-unquarantine/scripts/report.mjs';
+} from '../claude-code/unquarantine/scripts/report.mjs';
 
 const RAW = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 const HOSTILE = 'x\u001b]0;owned\u0007\n  - forged row\u202e\u200b\u009b2J';

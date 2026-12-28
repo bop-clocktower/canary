@@ -1,11 +1,31 @@
 {
   "name": "canary-test-cli",
-  "version": "10.2.0",
+  "version": "11.0.0",
   "description": "Canary \u2014 AI-powered test automation agent",
+  "keywords": [
+    "testing",
+    "test-automation",
+    "test-intelligence",
+    "test-generation",
+    "flaky-tests",
+    "playwright",
+    "vitest",
+    "pytest",
+    "k6",
+    "ci",
+    "quality-gates",
+    "claude-code",
+    "mcp",
+    "cli"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/bop-clocktower/canary.git"
+  },
+  "homepage": "https://github.com/bop-clocktower/canary#readme",
+  "bugs": {
+    "url": "https://github.com/bop-clocktower/canary/issues"
   },
   "bin": {
     "canary": "bin/canary.js",
@@ -46,8 +66,12 @@
   "scripts": {
     "build": "tsc && node scripts/stage-voice.mjs && node scripts/build-engine.mjs",
     "prepare": "npm run build",
+    "prepack": "node scripts/stage-package-docs.mjs",
+    "postpack": "node scripts/stage-package-docs.mjs --clean",
     "pretest": "node scripts/sync-gate-result.mjs --check",
-    "test": "tsc && node scripts/stage-voice.mjs && node --test \"scripts/__tests__/*.test.js\""
+    "test": "tsc && node scripts/stage-voice.mjs && node --test \"scripts/__tests__/*.test.js\"",
+    "pretest:coverage": "npm run pretest",
+    "test:coverage": "tsc --inlineSourceMap && node scripts/stage-voice.mjs && node scripts/coverage.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -69,6 +93,7 @@
   "devDependencies": {
     "@playwright/test": "^1.61.1",
     "@types/node": "^22.0.0",
+    "c8": "^12.0.0",
     "typescript": "^5.6.0"
   }
 }

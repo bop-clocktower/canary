@@ -20,8 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const SKILLS = path.resolve(__dirname, '..', 'claude-code');
-const cliOf = (tool: string) =>
-  path.join(SKILLS, `canary-${tool}`, 'scripts', 'cli.mjs');
+const cliOf = (tool: string) => path.join(SKILLS, tool, 'scripts', 'cli.mjs');
 
 // Probe p05: an OSC 0 (set terminal title) ended by BEL, a right-to-left
 // override and a zero-width space, in a trailing comment.

@@ -18,11 +18,8 @@ import {
   CHECKPOINT_FORMAT,
   newCheckpoint,
   recordResult,
-} from '../claude-code/canary-cry/scripts/checkpoint.mjs';
-import {
-  runRounds,
-  toResult,
-} from '../claude-code/canary-cry/scripts/rounds.mjs';
+} from '../claude-code/cry/scripts/checkpoint.mjs';
+import { runRounds, toResult } from '../claude-code/cry/scripts/rounds.mjs';
 
 const RUN = { id: '20261125T143333Z-0123abcd', manifestSha: 'e'.repeat(64) };
 

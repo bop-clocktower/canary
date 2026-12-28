@@ -1,6 +1,11 @@
 name: Harness Checks
 
 on:
+  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
+  # report on the queue commit, or the entry waits out
+  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   pull_request:
@@ -10,9 +15,12 @@ on:
 # push to `main` falls back to its own SHA and never cancels, so two close
 # merges each keep a finished post-merge run. Pinned by
 # ts/test/workflow-run-cost.test.ts.
+# #2090: the event is in the key because a merge-queue commit becomes main's
+# commit, so its queue run and its post-merge push run share a SHA.
 concurrency:
   group:
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Read-only (#1267): the job reads the checkout, runs the CLI, and uploads an
@@ -85,13 +93,12 @@ jobs:
       # field-less report as an ABSTENTION and exits 3.
       #
       # On main this command is permanently red (#1208): pre-existing
-      # violations, none new, against a baseline that still records
-      # since-resolved ones. The live counts are `totalViolations` and
+      # violations, none new, which the owner accepted as recorded debt. The live counts are `totalViolations` and
       # `resolvedViolations` in this step's `check-arch --json` output, and the
       # floor is `.harness/arch/baselines.json`; they are not copied here
-      # because a copy goes stale (#1752). That is the stale-baseline state the
-      # summariser reports as BASELINE TRIP and exits 0 on; only
-      # `newViolations` blocks.
+      # because a copy goes stale (#1752). The summariser states them as
+      # accepted debt in a plain line and exits 0; only `newViolations` blocks.
+      # A failure that debt does not account for keeps a ::warning.
       # Refreshing the baseline is a human, label-gated step
       # (`refresh-arch-baseline.yml`), never something this step does.
       #

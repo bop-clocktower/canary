@@ -17,6 +17,9 @@
  * Python→TS nuances: `re.sub` (replace-all) maps to `String.replace` with a `g`
  * flag; `re.MULTILINE` maps to `m`.
  *
+ * A sleep or wait is replaced only when it is a whole statement on one line, so
+ * the healed file still parses (#2121, `wait-statements.ts`).
+ *
  * Every rule is a line-for-line substitution (#1310): a match never spans a
  * newline and the replacement adds none. That keeps blank lines around a
  * healed line intact and keeps the line count invariant across passes, so a
@@ -24,6 +27,13 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+
+import {
+  findWaits,
+  isPython,
+  removableWaits,
+  type Removal,
+} from './wait-statements.js';
 
 // ---------------------------------------------------------------------------
 // Result types
@@ -44,6 +54,8 @@ export class HealResult {
   changes: HealChange[];
   skipped: string[];
   patched_content: string;
+  /** Sleeps and waits left in place, each named in `skipped`. */
+  unhealed = 0;
 
   constructor(file: string) {
     this.file = file;
@@ -111,11 +123,26 @@ function takeCodePoints(s: string, n: number): string {
   return Array.from(s).slice(0, n).join('');
 }
 
-function fixPySleep(code: string, changes: HealChange[]): string {
+/** The comment that replaces a wait, or `null` to leave the wait in place. */
+function todo(removal: Removal | null, marker: string, hint: string) {
+  if (removal === null) return null;
+  // A Python block may not be empty, so its last statement becomes `pass`.
+  const keep = removal.emptiesBlock ? 'pass  ' : '';
+  return `${keep}${removal.marker ?? marker} TODO(canary): replace with an event-based wait (e.g. ${hint})`;
+}
+
+function fixPySleep(code: string, path: string, changes: HealChange[]): string {
+  const removable = removableWaits(code, path);
   return code.replace(
     PY_SLEEP,
     (full: string, indent: string, offset: number): string => {
-      const after = `${indent}# TODO(canary): replace with an event-based wait (e.g. waitFor, wait_for_selector)`;
+      const comment = todo(
+        removable(offset, full.length),
+        '#',
+        'waitFor, wait_for_selector',
+      );
+      if (comment === null) return full;
+      const after = indent + comment;
       changes.push(
         new HealChange(
           lineOf(code, offset),
@@ -130,7 +157,12 @@ function fixPySleep(code: string, changes: HealChange[]): string {
   );
 }
 
-function fixPwWaitTimeout(code: string, changes: HealChange[]): string {
+function fixPwWaitTimeout(
+  code: string,
+  path: string,
+  changes: HealChange[],
+): string {
+  const removable = removableWaits(code, path);
   return code.replace(
     PW_WAIT_TIMEOUT,
     (
@@ -139,7 +171,13 @@ function fixPwWaitTimeout(code: string, changes: HealChange[]): string {
       _await: string | undefined,
       offset: number,
     ): string => {
-      const after = `${indent}// TODO(canary): replace with an event-based wait (e.g. await expect(locator).toBeVisible())`;
+      const comment = todo(
+        removable(offset, full.length),
+        '//',
+        'await expect(locator).toBeVisible()',
+      );
+      if (comment === null) return full;
+      const after = indent + comment;
       changes.push(
         new HealChange(
           lineOf(code, offset),
@@ -173,6 +211,22 @@ function fixMissingAwait(code: string, changes: HealChange[]): string {
   );
 }
 
+/** Name each sleep/wait left in place: silence reads as a clean file (#1743). */
+function noteUnhealedWaits(code: string, result: HealResult): void {
+  const waits = findWaits(code, result.file);
+  result.unhealed = waits.length;
+  for (const { name, line, spansLines, hidden } of waits) {
+    let why =
+      'shares its line or takes a nested call, or the code around it needs it';
+    if (spansLines) why = 'spans lines';
+    if (hidden) why = 'looks like it is inside a comment or string; check it';
+    result.skipped.push(
+      `${result.file}:${line}: ${name}(...) ${why}${hidden ? '. It' : ', so it'} was not auto-fixed. ` +
+        `${hidden ? 'If it runs, replace' : 'Replace'} it with an event-based wait by hand.`,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -184,17 +238,18 @@ export class PatternHealer {
     const result = new HealResult(path);
     let code = original;
 
-    code = fixPySleep(code, result.changes);
-    code = fixPwWaitTimeout(code, result.changes);
+    code = fixPySleep(code, path, result.changes);
+    code = fixPwWaitTimeout(code, path, result.changes);
     // Sync Python Playwright has no `await`: inside a plain `def` the added
     // keyword is a SyntaxError written to disk. Whether a Python call sits in
     // an `async def` needs scope this regex pass does not have, so the fix is
     // not unambiguous there and is not applied.
-    if (!path.endsWith('.py')) code = fixMissingAwait(code, result.changes);
+    if (!isPython(path)) code = fixMissingAwait(code, result.changes);
 
     result.patched_content = code;
 
     // Note what we deliberately skip.
+    noteUnhealedWaits(code, result);
     if (SELECTOR_SKIP.test(original)) {
       result.skipped.push(
         'Brittle selectors detected but not auto-fixed — selector swaps require DOM context. ' +

@@ -2447,9 +2447,9 @@ Never put close/fix/resolve next to `#1151`, because phases 2-5 remain.
    (`ts/test/entropy-entrypoints.test.ts`):
 
    ```text
-   old:   "agents/skills/claude-code/canary-test-reporter/scripts/voice.mjs",
+   old:   "agents/skills/claude-code/test-reporter/scripts/voice.mjs",
           "agents/skills/vitest.config.ts",
-   new:   "agents/skills/claude-code/canary-test-reporter/scripts/voice.mjs",
+   new:   "agents/skills/claude-code/test-reporter/scripts/voice.mjs",
           "agents/skills/lib/contracts/validate.mjs",
           "agents/skills/vitest.config.ts",
    ```

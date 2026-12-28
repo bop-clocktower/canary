@@ -16,14 +16,14 @@ import { fileURLToPath } from 'node:url';
 import {
   parseFailures,
   Failure,
-} from '../claude-code/canary-fail-fast/scripts/parse.mjs';
-import { categorizeFailure } from '../claude-code/canary-fail-fast/scripts/failures.mjs';
-import { checkConfig } from '../claude-code/canary-fail-fast/scripts/fastfail_check.mjs';
-import { buildDigest } from '../claude-code/canary-fail-fast/scripts/digest.mjs';
-import { main } from '../claude-code/canary-fail-fast/scripts/cli.mjs';
+} from '../claude-code/fail-fast/scripts/parse.mjs';
+import { categorizeFailure } from '../claude-code/fail-fast/scripts/failures.mjs';
+import { checkConfig } from '../claude-code/fail-fast/scripts/fastfail_check.mjs';
+import { buildDigest } from '../claude-code/fail-fast/scripts/digest.mjs';
+import { main } from '../claude-code/fail-fast/scripts/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'canary-fail-fast');
+const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'fail-fast');
 const SCRIPTS = path.join(SKILL_DIR, 'scripts');
 
 const tmps: string[] = [];

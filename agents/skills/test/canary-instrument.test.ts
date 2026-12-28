@@ -13,12 +13,12 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import * as runTypes from '../claude-code/canary-instrument/scripts/run_types.mjs';
-import { readTraces } from '../claude-code/canary-instrument/scripts/span_reader.mjs';
-import { main } from '../claude-code/canary-instrument/scripts/cli.mjs';
+import * as runTypes from '../claude-code/instrument/scripts/run_types.mjs';
+import { readTraces } from '../claude-code/instrument/scripts/span_reader.mjs';
+import { main } from '../claude-code/instrument/scripts/cli.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'canary-instrument');
+const SKILL_DIR = path.join(HERE, '..', 'claude-code', 'instrument');
 const SCRIPTS = path.join(SKILL_DIR, 'scripts');
 
 const tmps: string[] = [];

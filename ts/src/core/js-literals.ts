@@ -133,3 +133,38 @@ export function regexLiteralEnd(code: string, i: number): number | null {
   while (p >= 0 && /\s/.test(code[p]!)) p -= 1;
   return inExpressionPosition(code, p) ? regexEnd(code, i) : null;
 }
+
+type Span = [number, number];
+
+/**
+ * One pass over `code`: the closing `)` of every `(`, and the span of every
+ * closed block comment. Parens in a comment or literal are not counted. An
+ * unclosed paren is absent, and so is a comment left open to the end of the
+ * file, which would otherwise claim everything after a misread opener.
+ */
+export function scanStructure(code: string): {
+  parens: Map<number, number>;
+  blockComments: Span[];
+} {
+  const parens = new Map<number, number>();
+  const blockComments: Span[] = [];
+  const open: number[] = [];
+  let last = -1;
+  for (let i = 0; i < code.length; i += 1) {
+    const c = code[i]!;
+    if (/\s/.test(c)) continue;
+    const comment = commentEnd(code, i);
+    if (comment !== null) {
+      if (code[i + 1] === '*' && code.endsWith('*/', comment))
+        blockComments.push([i, comment]);
+      i = comment - 1;
+      continue;
+    }
+    const literal = literalEnd(code, i, last);
+    if (literal !== null) i = literal - 1;
+    else if (c === '(') open.push(i);
+    else if (c === ')' && open.length > 0) parens.set(open.pop()!, i);
+    last = i;
+  }
+  return { parens, blockComments };
+}

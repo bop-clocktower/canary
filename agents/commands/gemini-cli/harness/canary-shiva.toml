@@ -10,7 +10,7 @@ Order test files likeliest-to-fail first from run history and the diff, set up t
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-shiva/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/shiva/SKILL.md) ---
 ---
 name: canary-shiva
 description: >
@@ -112,7 +112,7 @@ Run `canary order --report --suite <name>`.
 - Guide: `docs/guides/order.md`
 
 
---- skill.yaml (agents/skills/claude-code/canary-shiva/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/shiva/skill.yaml) ---
 name: canary-shiva
 version: '1.0.0'
 description:

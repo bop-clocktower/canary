@@ -64,7 +64,10 @@ function existingAgents(): Set<string> {
 }
 
 function existingSkills(): Set<string> {
-  return new Set(skillMds().map((p) => relative(SKILLS_DIR, dirname(p))));
+  // Commands name a skill by its `name:`, which is canary-<folder> (#1773).
+  return new Set(
+    skillMds().map((p) => `canary-${relative(SKILLS_DIR, dirname(p))}`),
+  );
 }
 
 function markdownFiles(dir: string): string[] {
@@ -113,13 +116,15 @@ describe('skill frontmatter', () => {
     ).toEqual([]);
   });
 
-  it('skill frontmatter name matches directory', () => {
+  // The folder is the bare slash name and `name:` keeps the canary- prefix,
+  // so the plugin lists `/canary:ivy` with `canary-ivy` as its alias (#1773).
+  it('skill frontmatter name is canary-<directory>', () => {
     const mismatches: string[] = [];
     for (const skillMd of skillMds()) {
       const fm = frontmatter(skillMd) ?? {};
       const name = String(fm.name ?? '').trim();
       const dirName = relative(SKILLS_DIR, dirname(skillMd));
-      if (name && name !== dirName) {
+      if (name && name !== `canary-${dirName}`) {
         mismatches.push(`${dirName} → declares name '${name}'`);
       }
     }
@@ -136,7 +141,7 @@ describe('command references', () => {
     const exists = { agent: existingAgents(), skill: existingSkills() };
     const where = {
       agent: 'agents/<name>.md',
-      skill: 'agents/skills/claude-code/<name>/',
+      skill: 'agents/skills/claude-code/<name without canary->/',
     };
     const dangling: string[] = [];
     for (const cmd of markdownFiles(COMMANDS_DIR)) {

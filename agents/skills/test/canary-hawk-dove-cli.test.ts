@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { main } from '../claude-code/canary-hawk-dove/scripts/cli.mjs';
+import { main } from '../claude-code/hawk-dove/scripts/cli.mjs';
 
 const NOW = new Date('2026-01-01T00:00:00Z');
 const deps = { now: () => NOW };

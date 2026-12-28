@@ -145,7 +145,7 @@ describe('ticket-update: report JSON parsing', () => {
           },
         },
       );
-      expect(res.code).toBe(0);
+      expect(res.code).toBe(3); // no linkage abstains (#1552)
       const s = received as {
         suite_name: string;
         result: string;

@@ -7,10 +7,18 @@ import { limited, table } from '../lists.js';
 import { countable } from '../suites.js';
 import { byTag, cellText, isFailing } from '../tally.js';
 
+/** @import { SiteFeed, TagGroup } from '../../contracts/records.d.mts' */
+/** @typedef {import('../tally.js').TagRow} TagRow */
+
+/**
+ * @param {TagRow} a
+ * @param {TagRow} b
+ */
 const failingFirst = (a, b) =>
   Number(isFailing(b.cell)) - Number(isFailing(a.cell)) ||
   a.key.localeCompare(b.key, undefined, { numeric: true });
 
+/** @param {TagRow} g */
 function row(g) {
   const { text, state } = cellText(g.cell);
   return el(
@@ -28,6 +36,7 @@ export class TagGroups extends CanaryPanel {
     return 'Tests by tag';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     const configured = doc.tag_groups ?? [];
     if (configured.length === 0)
@@ -45,7 +54,7 @@ export class TagGroups extends CanaryPanel {
         nodes: [],
         abstentions: ['No suite has a current run to count.', ...notes],
       };
-    const section = ({ prefix, label }) => {
+    const section = (/** @type {TagGroup} */ { prefix, label }) => {
       const groups = byTag(prefix, suites, now).sort(failingFirst);
       const body = groups.length
         ? limited(groups, 'tags', (some) =>

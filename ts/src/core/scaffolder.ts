@@ -21,15 +21,42 @@
  *   - `raise ValueError` -> `throw new Error` (mirrors reporter.ts).
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { FrameworkRegistry } from './framework-registry.js';
+import { refuseSymlinkBelow, writeFileNoFollow } from './no-follow-write.js';
 import { TEMPLATES } from './scaffold-templates.js';
 
 // Re-exported so existing importers keep one entry point for the scaffold
 // surface (Python: `from agent.core.scaffolder import TEMPLATES`).
 export { TEMPLATES, scaffoldableFrameworks } from './scaffold-templates.js';
+// The no-follow writer is part of the same write surface: the MCP
+// `write_test_file` tool and the migrator's workflow install reach it here,
+// through the scaffold entry point they already import.
+export {
+  isSymlink,
+  refuseEscapingLinks,
+  refuseSymlinkBelow,
+  SymlinkRefusedError,
+  writeFileNoFollow,
+} from './no-follow-write.js';
+
+/**
+ * Pre-flight, before anything is created: no template path may pass through
+ * a symlink. `existsSync` follows links, so a planted dangling link read as
+ * "absent" and the write followed it out of the project (CWE-59). Refusing
+ * up front leaves no half-built suite behind.
+ */
+function refuseLinkedTemplatePaths(
+  root: string,
+  dirs: readonly string[],
+  files: Record<string, string>,
+): void {
+  for (const rel of [...dirs, ...Object.keys(files)]) {
+    refuseSymlinkBelow(root, rel);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helper (copied locally per-module, matching reporter.ts)
@@ -73,6 +100,8 @@ export class Scaffolder {
     const createdFiles: string[] = [];
     const createdDirs: string[] = [];
 
+    refuseLinkedTemplatePaths(root, template.dirs, template.files);
+
     // 1. Create directories.
     for (const d of template.dirs) {
       const dirPath = join(root, d);
@@ -92,7 +121,8 @@ export class Scaffolder {
     for (const [name, content] of Object.entries(template.files)) {
       const filePath = join(root, name);
       if (!existsSync(filePath)) {
-        writeFileSync(filePath, content, 'utf-8');
+        // Create-only (`O_EXCL`): the scaffolder never overwrites.
+        writeFileNoFollow(filePath, content, true);
         createdFiles.push(name);
       }
     }

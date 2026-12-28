@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CLI = path.join(HERE, '../../claude-code/canary-barda/scripts/cli.mjs');
+const CLI = path.join(HERE, '../../claude-code/barda/scripts/cli.mjs');
 const FEED = path.join(
   HERE,
   '../fixtures/contracts/site.optional-fields.valid.json',

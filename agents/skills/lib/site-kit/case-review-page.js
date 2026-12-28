@@ -13,8 +13,10 @@ import { filePart } from './case-review-file.js';
 import { caseForm, isEmpty, writtenList } from './case-review-form.js';
 import { el } from './panel.js';
 
+/** @import { Case } from './case-review/review.d.mts' */
+
 /**
- * @typedef {import('./case-review/review.d.mts').Case} Case
+
  * @typedef {{
  *   written: Case[],
  *   draft: Case | null,
@@ -47,7 +49,10 @@ function listed({ written, draft, editing }) {
   return { cases, at: editing };
 }
 
-/** Reviews everything and shows it; the form itself is left alone. */
+/**
+ * Reviews everything and shows it; the form itself is left alone.
+ * @param {Page} page
+ */
 function render(page) {
   const { cases, at } = listed(page.state);
   page.advice.show(viewOf(cases, at, page.file.cases(), page.file.lines()));
@@ -59,6 +64,9 @@ function render(page) {
  * "Add case": a new case, or the one being edited, replaced. It adds whatever
  * the advice says, even a blank case (spec "The page"); the advice then says
  * what it lacks.
+ * @param {Page} page
+ * @param {Case} c
+ * @param {number | undefined} at
  */
 function add(page, c, at) {
   const { state } = page;
@@ -70,6 +78,10 @@ function add(page, c, at) {
   render(page);
 }
 
+/**
+ * @param {Page} page
+ * @param {number} at
+ */
 function edit(page, at) {
   const { state } = page;
   state.editing = at;
@@ -79,6 +91,10 @@ function edit(page, at) {
   render(page);
 }
 
+/**
+ * @param {Page} page
+ * @param {number} at
+ */
 function remove(page, at) {
   const { state } = page;
   state.written.splice(at, 1);
@@ -100,7 +116,7 @@ function remove(page, at) {
  */
 function newPage() {
   /** @type {Page} */
-  const page = /** @type {any} */ ({});
+  const page = /** @type {Page} */ ({});
   /** @type {State} */
   const state = { written: [], draft: null, editing: undefined, saved: true };
   page.state = state;
@@ -127,7 +143,12 @@ function newPage() {
   return page;
 }
 
-/** A titled part of the page. */
+/**
+ * A titled part of the page.
+ * @param {string} name
+ * @param {string} title
+ * @param {...Node} nodes
+ */
 const part = (name, title, ...nodes) =>
   el('section', { class: name }, el('h2', {}, title), ...nodes);
 

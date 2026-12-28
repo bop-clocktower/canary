@@ -39,7 +39,7 @@ and its 16 candidates are deliberately not re-surfaced.
 Two findings from that read shaped the slate. First, the track's own key metric
 — "Time to first trustworthy gate ... derived from canary-ci-ready scoring"
 (`STRATEGY.md` :58) — has no deterministic producer: `canary-ci-ready` exists
-only as an LLM agent skill under `agents/skills/claude-code/canary-ci-ready/`,
+only as an LLM agent skill under `agents/skills/claude-code/ci-ready/`,
 and a grep of `ts/src/` finds no `ci-ready` scorer and no install-to-gate clock.
 The metric is currently unmeasurable. Second, the word doing the work in this
 track is **trustworthy**, not **fast**; several candidates below attack the
@@ -132,7 +132,7 @@ trust half, which the prior run did not touch at all.
   coverage, documented-failure acceptance) may be irreducibly judgment-shaped,
   so a deterministic port would score a narrower thing under the same name.
 - Strongest objection: the five checks in
-  `agents/skills/claude-code/canary-ci-ready/SKILL.md` are not uniformly
+  `agents/skills/claude-code/ci-ready/SKILL.md` are not uniformly
   mechanizable. Coverage depth and suite runtime are; "assertion quality" and
   "accepts documented failures — quarantined tests with linked open issues count
   as verified" involve reading intent out of prose and out of an issue tracker.

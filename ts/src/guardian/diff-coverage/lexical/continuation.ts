@@ -6,21 +6,19 @@
  * cannot be judged fails CLOSED: a wrong "executable" is one noisy finding.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import {
   afterCode,
-  QUOTES,
+  endLine,
   skipRegex,
   startsRegex,
-  stepQuote,
-  stripComments,
+  stepLiteral,
+  type Literals,
 } from './comments.js';
+import { readByLanguage } from './language.js';
 import {
   expandRanges,
   matchFile,
-  splitLines,
+  readSource,
   type ChangedUnit,
   type FileCoverage,
   type LineHits,
@@ -50,28 +48,41 @@ interface Ctx {
   ended: boolean;
   owner: number | null;
   pending: number[];
+  /** `runsOn` found a statement, and no line has started in it yet. */
+  late: boolean;
+  /** Such a statement still waits for a record below its opening line. */
+  waits: boolean;
+  /** The record that statement was opened on, if any. */
+  opener: number | null;
 }
 
 type LineMap = Map<number, number>;
 
-interface Pass {
+interface Pass extends Literals {
   frames: Frame[];
   ctx: Ctx;
   before: string;
-  inTemplate?: boolean;
   lost: boolean; // unbalanced brackets: the grouping is not trusted
 }
 
-const FRESH = { live: true, exprDepth: 0, ended: false, owner: null };
+/** What a context forgets when a new statement starts in it. */
+const START = {
+  ended: false,
+  owner: null,
+  late: false,
+  waits: false,
+  opener: null,
+};
+const FRESH = { ...START, live: true, exprDepth: 0 };
 const newCtx = (parent: Ctx | null): Ctx => ({ ...FRESH, parent, pending: [] });
 
 /** Consume one line of comment-free code, updating nesting and statement end. */
 function scanLine(code: string, p: Pass): void {
-  let quote: string | null = p.inTemplate ? '`' : null;
   for (let i = 0; i < code.length && !p.lost; i++) {
     const ch = code[i]!;
-    if (quote !== null || QUOTES.has(ch)) {
-      [quote, i] = stepQuote(code, i, quote);
+    const literal = stepLiteral(code, i, p);
+    if (literal !== null) {
+      i = literal;
     } else if (startsRegex(ch, p.before)) {
       i = skipRegex(code, i);
     } else {
@@ -79,7 +90,7 @@ function scanLine(code: string, p: Pass): void {
       p.before = afterCode(p.before, ch);
     }
   }
-  p.inTemplate = quote === '`';
+  endLine(code, p);
 }
 
 /** Track one code character's effect on nesting and statement end. */
@@ -118,25 +129,69 @@ function close(ch: string, p: Pass): void {
 /** True if a line starting in `ctx` continues that context's open statement. */
 function continues(ctx: Ctx, p: Pass, prev: string, line: string): boolean {
   if (ctx.ended) return false;
-  if (p.inTemplate || ctx.exprDepth > 0) return true;
+  if (p.open.length > 0 || ctx.exprDepth > 0) return true;
   return TRAILING_OP.test(prev) || LEADING_OP.test(line);
+}
+
+/**
+ * True if `line` ended a statement and opened another that may go on below:
+ * `a = 1; b = f(`. Its lines were hidden, because the `;` still counted as the
+ * end. A `case 1:` after a `;` opens nothing.
+ */
+function runsOn(ctx: Ctx, p: Pass, line: string): boolean {
+  if (!ctx.ended) return false;
+  return p.open.length > 0 || ctx.exprDepth > 0 || !/[;}:]$/.test(line);
 }
 
 /** Score line `ln` within `ctx`'s statement, recording it in `out` if wanted. */
 function place(ln: number, ctx: Ctx, rec: boolean, out: LineMap): void {
-  if (rec && ctx.owner === null) {
-    ctx.owner = ln;
-    for (const q of ctx.pending) out.set(q, ln);
-    ctx.pending = [];
-  }
-  if (rec) out.set(ln, ln);
-  else if (ctx.owner !== null) out.set(ln, ctx.owner);
-  else ctx.pending.push(ln);
+  if (rec) return placeRecord(ln, ctx, out);
+  if (ctx.owner !== null) out.set(ln, ctx.owner);
+  // Without an opener the owner is an earlier statement: a last resort.
+  const guess = ctx.waits && ctx.opener === null;
+  if (ctx.owner === null || guess) ctx.pending.push(ln);
 }
 
-/** One forward pass: every non-blank line mapped to its statement's owner. */
-function groupStatements(code: string[], measured: ReadonlySet<number>) {
-  const p: Pass = { frames: [], ctx: newCtx(null), before: '', lost: false };
+/**
+ * A recorded line scores itself, and its statement's lines if it is the first.
+ * A statement opened late hands over to its first record below: that may be a
+ * callback which never ran, while the opening line did.
+ */
+function placeRecord(ln: number, ctx: Ctx, out: LineMap): void {
+  out.set(ln, ln);
+  if (ctx.late) ctx.opener = ln;
+  if (ctx.owner !== null && !ctx.waits) return;
+  ctx.owner = ln;
+  for (const q of ctx.pending) out.set(q, ln);
+  ctx.pending = [];
+  ctx.waits = false;
+}
+
+/** A line starts in `ctx`: from here on a late statement scores by its own. */
+function enterLate(ctx: Ctx): void {
+  if (!ctx.late) return;
+  ctx.late = false;
+  ctx.waits = true;
+  ctx.owner = ctx.opener ?? ctx.owner;
+}
+
+/**
+ * One forward pass: every non-blank line mapped to its statement's owner, or
+ * to the nearest record above when the lexer is lost.
+ */
+function groupStatements(
+  code: string[],
+  measured: ReadonlySet<number>,
+  whole: boolean,
+): LineMap {
+  const p: Pass = {
+    frames: [],
+    ctx: newCtx(null),
+    before: '',
+    open: [],
+    whole,
+    lost: false,
+  };
   const map: LineMap = new Map();
   let prev = '';
   for (let ln = 1; ln < code.length && !p.lost; ln++) {
@@ -144,16 +199,23 @@ function groupStatements(code: string[], measured: ReadonlySet<number>) {
     if (line === '') continue;
     const start = p.ctx;
     if (!continues(start, p, prev, line)) {
-      Object.assign(start, { ended: false, owner: null, pending: [] });
+      Object.assign(start, START, { pending: [] });
     }
+    enterLate(start);
     scanLine(code[ln]!, p);
     // A line closing its own block (`})`, `} else {`) joins the enclosing one.
     let ctx = start;
     while (!ctx.live) ctx = ctx.parent!;
     place(ln, ctx, measured.has(ln), map);
+    if (runsOn(ctx, p, line)) {
+      ctx.ended = false;
+      ctx.late = true;
+      ctx.opener = measured.has(ln) ? ln : null;
+    }
     prev = line;
   }
-  return { map, lost: p.lost || p.frames.length > 0 || p.inTemplate === true };
+  const lost = p.lost || p.frames.length + p.open.length > 0;
+  return lost ? nearestRecordAbove(code, measured) : map;
 }
 
 /**
@@ -162,7 +224,10 @@ function groupStatements(code: string[], measured: ReadonlySet<number>) {
  * gets none: there is no statement to inherit from, so it stays non-coverable,
  * as a statement recorded nowhere does in a trusted pass (#1408).
  */
-function nearestRecordAbove(code: string[], measured: ReadonlySet<number>) {
+function nearestRecordAbove(
+  code: string[],
+  measured: ReadonlySet<number>,
+): LineMap {
   const map: LineMap = new Map();
   let last: number | null = null;
   for (let ln = 1; ln < code.length; ln++) {
@@ -172,33 +237,31 @@ function nearestRecordAbove(code: string[], measured: ReadonlySet<number>) {
   return map;
 }
 
-/** Changed line -> the line whose hits decide it; `null`: cannot judge at all. */
+/**
+ * Changed line -> the line whose hits decide it; `null`: cannot judge at all.
+ * `path` names the language the source is read as (see `readByLanguage`).
+ */
 export function attributeLines(
   added: number[],
   measured: ReadonlySet<number>,
   source: string | null,
+  path: string,
 ): Map<number, number> | null {
   if (source === null || source.length > MAX_SOURCE_CHARS) return null;
-  const code = ['', ...splitLines(stripComments(source))];
-  if (added.some((ln) => ln >= code.length)) return null;
-  const grouped = groupStatements(code, measured);
-  const all = grouped.lost ? nearestRecordAbove(code, measured) : grouped.map;
+  const { code, loose, unsupported } = readByLanguage(source, path);
+  if (added.some((ln) => ln >= code[0]!.lines.length)) return null;
+  const maps = code.map((c) => groupStatements(c.lines, measured, c.whole));
+  const nearest = nearestRecordAbove(loose, measured);
+  if (unsupported) maps.unshift(nearest);
+  else maps.push(nearest);
   const out = new Map<number, number>();
   for (const ln of added) {
     // A recorded line always scores itself, whatever the grouping says.
-    const at = measured.has(ln) ? ln : all.get(ln);
-    if (at !== undefined) out.set(ln, at);
+    const map = maps.find((m) => m.has(ln));
+    if (measured.has(ln)) out.set(ln, ln);
+    else if (map) out.set(ln, map.get(ln)!);
   }
   return out;
-}
-
-/** Repo-relative source at head; `null` when unreadable. */
-function readSource(repoRoot: string, path: string): string | null {
-  try {
-    return readFileSync(join(repoRoot, path), 'utf-8');
-  } catch {
-    return null;
-  }
 }
 
 /** `index` (copied) with continuation lines folded in; unjudgeable: unmeasured. */
@@ -214,7 +277,10 @@ export function withContinuations(
     if (!file?.coverable || key === undefined) continue;
     const source = readSource(repoRoot, unit.path);
     const added = expandRanges(unit.added_ranges);
-    out[key] = fold(file, attributeLines(added, file.coverable, source));
+    out[key] = fold(
+      file,
+      attributeLines(added, file.coverable, source, unit.path),
+    );
   }
   return out;
 }

@@ -14,7 +14,7 @@ source: docs/changes/340-voice-pack/proposal.md
 **Status:** accepted **Date:** 2026-09-17 **Deciders:** Bri Stevenski
 **Related:** docs/changes/340-voice-pack/proposal.md (invariant, F2, F3, F5,
 criteria 1-8); `voice/lines.json`;
-[`voice.mjs`](../../../agents/skills/claude-code/canary-test-reporter/scripts/voice.mjs)
+[`voice.mjs`](../../../agents/skills/claude-code/test-reporter/scripts/voice.mjs)
 
 ## Context
 

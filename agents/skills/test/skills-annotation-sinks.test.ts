@@ -11,20 +11,20 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { buildDigest } from '../claude-code/canary-fail-fast/scripts/digest.mjs';
-import { parseFailures } from '../claude-code/canary-fail-fast/scripts/parse.mjs';
-import { main as failFast } from '../claude-code/canary-fail-fast/scripts/cli.mjs';
+import { buildDigest } from '../claude-code/fail-fast/scripts/digest.mjs';
+import { parseFailures } from '../claude-code/fail-fast/scripts/parse.mjs';
+import { main as failFast } from '../claude-code/fail-fast/scripts/cli.mjs';
 import {
   annotations as misfitAnnotations,
   renderMarkdown as misfitMarkdown,
-} from '../claude-code/canary-misfit/scripts/report.mjs';
-import { main as misfit } from '../claude-code/canary-misfit/scripts/cli.mjs';
-import { renderBlast } from '../claude-code/canary-screech/scripts/blast.mjs';
-import { main as screech } from '../claude-code/canary-screech/scripts/cli.mjs';
-import { readJson } from '../claude-code/canary-starling/scripts/config.mjs';
-import { readSites } from '../claude-code/canary-barda/scripts/sites.mjs';
-import { readText } from '../claude-code/canary-barda/scripts/feed.mjs';
-import { main as barda } from '../claude-code/canary-barda/scripts/cli.mjs';
+} from '../claude-code/misfit/scripts/report.mjs';
+import { main as misfit } from '../claude-code/misfit/scripts/cli.mjs';
+import { renderBlast } from '../claude-code/screech/scripts/blast.mjs';
+import { main as screech } from '../claude-code/screech/scripts/cli.mjs';
+import { readJson } from '../claude-code/starling/scripts/config.mjs';
+import { readSites } from '../claude-code/barda/scripts/sites.mjs';
+import { readText } from '../claude-code/barda/scripts/feed.mjs';
+import { main as barda } from '../claude-code/barda/scripts/cli.mjs';
 import { validateText } from '../lib/contracts/document.mjs';
 import {
   BAD_JSON,
@@ -226,7 +226,7 @@ describe('screech blast (#1965)', () => {
 });
 
 describe('no hand-built workflow command is left (#1965)', () => {
-  it.each(['canary-fail-fast', 'canary-misfit', 'canary-screech'])(
+  it.each(['fail-fast', 'misfit', 'screech'])(
     '%s builds every :: command through annotation',
     (skill) => {
       const dir = path.join(SKILLS, skill, 'scripts');

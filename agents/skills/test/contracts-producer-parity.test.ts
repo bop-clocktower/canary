@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest';
 
 import { TIMESTAMP_RE } from '../lib/contracts/field-checks.mjs';
 import { validateDocument } from '../lib/contracts/document.mjs';
-import { historyToRun } from '../claude-code/canary-starling/scripts/runs.mjs';
-import { ciReadyAssessments } from '../claude-code/canary-starling/scripts/assess.mjs';
-import { registerRows } from '../claude-code/canary-starling/scripts/register.mjs';
+import { historyToRun } from '../claude-code/starling/scripts/runs.mjs';
+import { ciReadyAssessments } from '../claude-code/starling/scripts/assess.mjs';
+import { registerRows } from '../claude-code/starling/scripts/register.mjs';
 
 const SCOPE = { id: 'canary', env: 'ci' };
 const schema = (layer: string) =>
@@ -101,7 +101,7 @@ describe('starling refuses a timestamp the validator refuses (#1225 item 1)', ()
       SCOPE,
     );
     expect(rows).toEqual([]);
-    expect(skipped).toEqual(['ledger row tests/a.test.ts :: t: no date']);
+    expect(skipped).toEqual(['ledger row tests/a.test.ts > t: no date']);
   });
 });
 
@@ -131,6 +131,6 @@ describe('starling refuses a file the validator refuses (#1225 item 3)', () => {
       SCOPE,
     );
     expect(rows).toEqual([]);
-    expect(skipped).toEqual(['ledger row . :: t: no repo-relative file']);
+    expect(skipped).toEqual(['ledger row . > t: no repo-relative file']);
   });
 });

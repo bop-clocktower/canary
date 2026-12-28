@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { main } from '../claude-code/canary-test-reporter/scripts/cli.mjs';
+import { main } from '../claude-code/test-reporter/scripts/cli.mjs';
 
 const EXIT_ABSTAINED = 3;
 

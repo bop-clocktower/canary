@@ -49,7 +49,7 @@ PR finishes the spec (criteria 6, 9, 10), so #593 can close.
    exit 0.
 9. When a comment post succeeds, stdout shall be one line:
    `Charter posted as a PR comment (created|updated, id N).`
-10. `agents/skills/claude-code/canary-mission-briefing/SKILL.md` exists with the
+10. `agents/skills/claude-code/mission-briefing/SKILL.md` exists with the
     frontmatter `cli: canary briefing` and `requires: [node>=20]`, and
     `npx vitest run test/skill-` passes.
 11. `docs/naming-registry.md` lists `canary-mission-briefing` as `shipped`;
@@ -103,14 +103,14 @@ PR finishes the spec (criteria 6, 9, 10), so #593 can close.
 - MODIFY ts/test/briefing-cli.test.ts
 - MODIFY harness.config.json (both entryPoints arrays)
 - CREATE .harness/arch/allowances/feat-593-briefing-skill-comment.json
-- CREATE agents/skills/claude-code/canary-mission-briefing/SKILL.md
-- CREATE agents/skills/claude-code/canary-mission-briefing/skill.yaml
+- CREATE agents/skills/claude-code/mission-briefing/SKILL.md
+- CREATE agents/skills/claude-code/mission-briefing/skill.yaml
 - CREATE agents/commands/claude-code/harness/canary-mission-briefing.md
 - MODIFY agents/skills/README.md
 - MODIFY docs/naming-registry.md
 - MODIFY AGENTS.md
 - MODIFY docs/guides/mission-briefing.md
-- MODIFY agents/skills/claude-code/canary-pr-guardian/SKILL.md
+- MODIFY agents/skills/claude-code/pr-guardian/SKILL.md
 
 ## Skeleton
 
@@ -1069,8 +1069,8 @@ as the PR 1 allowance did.
 ### Task 10: The skill: SKILL.md, skill.yaml, slash command
 
 **Depends on:** Task 8 | **Files:**
-agents/skills/claude-code/canary-mission-briefing/SKILL.md,
-agents/skills/claude-code/canary-mission-briefing/skill.yaml,
+agents/skills/claude-code/mission-briefing/SKILL.md,
+agents/skills/claude-code/mission-briefing/skill.yaml,
 agents/commands/claude-code/harness/canary-mission-briefing.md
 
 1. Run `npx vitest run test/skill-` from `ts/` for a baseline and record the
@@ -1145,7 +1145,7 @@ agents/commands/claude-code/harness/canary-mission-briefing.md
 4. Create `agents/commands/claude-code/harness/canary-mission-briefing.md`, a
    byte-for-byte copy of `canary-edge-case-discovery.md` with the name
    (`harness:canary-mission-briefing`), description, objective and the two
-   `@agents/skills/claude-code/canary-mission-briefing/...` paths swapped, and
+   `@agents/skills/claude-code/mission-briefing/...` paths swapped, and
    `allowed-tools: [Read, Write, Bash]`. Or run
    `harness generate-slash-commands` if it regenerates only this file. Check
    with `git status` and revert any unrelated regenerated files.
@@ -1161,7 +1161,7 @@ docs/naming-registry.md, AGENTS.md **Category:** integration
 1. `agents/skills/README.md`: add `│   ├── canary-mission-briefing/` to the
    structure tree in alphabetical position. Under a fitting "Available Skills"
    subsection (next to `canary-edge-case-discovery`, around line 72), add:
-   ``- [`canary-mission-briefing`](./claude-code/canary-mission-briefing/SKILL.md) — Turns a PR diff into a test charter for a human tester (verify by hand, edge cases cited to changed lines, existing tests, nothing covers). Advisory, never a gate; `cli: canary briefing`.``
+   ``- [`canary-mission-briefing`](./claude-code/mission-briefing/SKILL.md) — Turns a PR diff into a test charter for a human tester (verify by hand, edge cases cited to changed lines, existing tests, nothing covers). Advisory, never a gate; `cli: canary briefing`.``
 2. `docs/naming-registry.md` line 98: change `reserved` to `shipped`.
 3. `AGENTS.md`: find the skill list with
    `grep -n "canary-edge-case-discovery\|canary-batwoman" AGENTS.md` and add one
@@ -1173,7 +1173,7 @@ docs/naming-registry.md, AGENTS.md **Category:** integration
 ### Task 12: Guide and guardian pointer; final gates
 
 **Depends on:** Task 9, Task 11 | **Files:** docs/guides/mission-briefing.md,
-agents/skills/claude-code/canary-pr-guardian/SKILL.md **Category:** integration
+agents/skills/claude-code/pr-guardian/SKILL.md **Category:** integration
 
 1. `docs/guides/mission-briefing.md`:
    - Rewrite "What ships today" (lines 21-28). Both halves ship now: the CLI
@@ -1187,7 +1187,7 @@ agents/skills/claude-code/canary-pr-guardian/SKILL.md **Category:** integration
      `::warning::`, exit 0).
    - Add a "Charter sections" list (1 Header ... 7 Out of this charter) and a
      `judgment` JSON example next to the `BriefingFacts` section.
-2. `agents/skills/claude-code/canary-pr-guardian/SKILL.md`: under
+2. `agents/skills/claude-code/pr-guardian/SKILL.md`: under
    `## Safety model` add one line: `- The \`<!-- canary-mission-briefing -->\`
    test charter comment is not guardian output and never a verdict; guardian
    neither reads nor edits it (see canary-mission-briefing).`

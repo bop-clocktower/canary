@@ -138,15 +138,15 @@ the worktree (T14, T15).
 
 ## File Map
 
-- CREATE `agents/skills/claude-code/canary-cry/SKILL.md`
-- CREATE `agents/skills/claude-code/canary-cry/scripts/patterns.mjs`
-- CREATE `agents/skills/claude-code/canary-cry/scripts/schema-core.mjs`
-- CREATE `agents/skills/claude-code/canary-cry/scripts/schema-targets.mjs`
-- CREATE `agents/skills/claude-code/canary-cry/scripts/schema.mjs`
-- CREATE `agents/skills/claude-code/canary-cry/scripts/matrix.mjs`
-- CREATE `agents/skills/claude-code/canary-cry/scripts/cli.mjs` (mode 755)
-- CREATE `agents/skills/claude-code/canary-cry/scripts/flows.example.json`
-- CREATE `agents/skills/claude-code/canary-cry/scripts/targets.example.json`
+- CREATE `agents/skills/claude-code/cry/SKILL.md`
+- CREATE `agents/skills/claude-code/cry/scripts/patterns.mjs`
+- CREATE `agents/skills/claude-code/cry/scripts/schema-core.mjs`
+- CREATE `agents/skills/claude-code/cry/scripts/schema-targets.mjs`
+- CREATE `agents/skills/claude-code/cry/scripts/schema.mjs`
+- CREATE `agents/skills/claude-code/cry/scripts/matrix.mjs`
+- CREATE `agents/skills/claude-code/cry/scripts/cli.mjs` (mode 755)
+- CREATE `agents/skills/claude-code/cry/scripts/flows.example.json`
+- CREATE `agents/skills/claude-code/cry/scripts/targets.example.json`
 - CREATE `agents/skills/test/canary-cry-patterns.test.ts`
 - CREATE `agents/skills/test/canary-cry-targets.test.ts`
 - CREATE `agents/skills/test/canary-cry-schema.test.ts`
@@ -218,10 +218,10 @@ together with plan sign-off; see `concerns[]`._
 ### Task 2: Scaffold the skill directory and register it
 
 **Depends on:** Task 1 | **Files:**
-`agents/skills/claude-code/canary-cry/SKILL.md`, `docs/naming-registry.md`,
+`agents/skills/claude-code/cry/SKILL.md`, `docs/naming-registry.md`,
 `.claude-plugin/plugin.json`
 
-The moment `agents/skills/claude-code/canary-cry/` exists, two tests fail.
+The moment `agents/skills/claude-code/cry/` exists, two tests fail.
 `bop-name-registry.test.ts` fails because the directory is still `reserved`.
 `plugin-skills.test.ts` fails because the directory is an unclassified skill. So
 the directory, the flip and the registration land in one commit. The SKILL.md
@@ -229,7 +229,7 @@ here deliberately has **no `cli:` line**: declaring one before `scripts/cli.mjs`
 exists fails `skill-cli-executable`, `skill-cli-conformance` and
 `skill-examples`.
 
-1. Create `agents/skills/claude-code/canary-cry/SKILL.md`:
+1. Create `agents/skills/claude-code/cry/SKILL.md`:
 
    ```markdown
    ---
@@ -272,8 +272,8 @@ exists fails `skill-cli-executable`, `skill-cli-conformance` and
    608 |`to`| \`canary-cry\` | shipped | 608 |` (keep the column padding;
    prettier will re-pad).
 4. Edit `.claude-plugin/plugin.json` `skills`: insert
-   `"./agents/skills/claude-code/canary-cry",` after the
-   `"./agents/skills/claude-code/canary-critical-areas",` line.
+   `"./agents/skills/claude-code/cry",` after the
+   `"./agents/skills/claude-code/critical-areas",` line.
 5. Run (green): the same vitest command plus
    `test/skill-surfaces.test.ts test/skill-examples.test.ts test/skill-cli-executable.test.ts`.
 6. Format the touched files:
@@ -281,7 +281,7 @@ exists fails `skill-cli-executable`, `skill-cli-conformance` and
    ```bash
    cd ../canary-608-cry-p1
    npx --prefix agents/skills prettier --write docs/naming-registry.md \
-     .claude-plugin/plugin.json agents/skills/claude-code/canary-cry/SKILL.md
+     .claude-plugin/plugin.json agents/skills/claude-code/cry/SKILL.md
    ```
 
 7. `cd ../canary-608-cry-p1 && harness validate`
@@ -292,7 +292,7 @@ exists fails `skill-cli-executable`, `skill-cli-conformance` and
 ### Task 3: Abuse-pattern catalog (data only)
 
 **Depends on:** Task 2 | **Files:**
-`agents/skills/claude-code/canary-cry/scripts/patterns.mjs`,
+`agents/skills/claude-code/cry/scripts/patterns.mjs`,
 `agents/skills/test/canary-cry-patterns.test.ts`
 
 `[checkpoint:decision]` — Before writing code, confirm the P1 judgment calls
@@ -315,7 +315,7 @@ in Task 6/8 tests together.
    import {
      INTENSITY_CEILING,
      PATTERNS,
-   } from '../claude-code/canary-cry/scripts/patterns.mjs';
+   } from '../claude-code/cry/scripts/patterns.mjs';
 
    const ANCHORS = [
      'write',
@@ -378,7 +378,7 @@ in Task 6/8 tests together.
 2. Run:
    `cd ../canary-608-cry-p1/agents/skills && npx vitest run test/canary-cry-patterns.test.ts`
    → fails (module missing).
-3. Create `agents/skills/claude-code/canary-cry/scripts/patterns.mjs`:
+3. Create `agents/skills/claude-code/cry/scripts/patterns.mjs`:
 
    ```js
    // canary-cry abuse-pattern catalog -- DATA ONLY (spec "Abuse-pattern
@@ -454,7 +454,7 @@ in Task 6/8 tests together.
    ```
 
 4. Run the same command → 5 pass.
-5. `npx prettier --write claude-code/canary-cry/scripts/patterns.mjs test/canary-cry-patterns.test.ts`
+5. `npx prettier --write claude-code/cry/scripts/patterns.mjs test/canary-cry-patterns.test.ts`
    (from `agents/skills`).
 6. `cd ../canary-608-cry-p1 && harness validate`
 7. Commit: `feat(canary-cry): add the abuse-pattern catalog (#608 P1)`
@@ -462,8 +462,8 @@ in Task 6/8 tests together.
 ### Task 4: Schema helpers + targets.json validation
 
 **Depends on:** Task 3 | **Files:**
-`agents/skills/claude-code/canary-cry/scripts/schema-core.mjs`,
-`agents/skills/claude-code/canary-cry/scripts/schema-targets.mjs`,
+`agents/skills/claude-code/cry/scripts/schema-core.mjs`,
+`agents/skills/claude-code/cry/scripts/schema-targets.mjs`,
 `agents/skills/test/canary-cry-targets.test.ts`
 
 1. Create `agents/skills/test/canary-cry-targets.test.ts`:
@@ -479,7 +479,7 @@ in Task 6/8 tests together.
     */
    import { describe, expect, it } from 'vitest';
 
-   import { validateTargets } from '../claude-code/canary-cry/scripts/schema-targets.mjs';
+   import { validateTargets } from '../claude-code/cry/scripts/schema-targets.mjs';
 
    function targetsDoc(): any {
      return {
@@ -597,7 +597,7 @@ in Task 6/8 tests together.
 
 2. Run: `npx vitest run test/canary-cry-targets.test.ts` (from `agents/skills`)
    → fails.
-3. Create `agents/skills/claude-code/canary-cry/scripts/schema-core.mjs`:
+3. Create `agents/skills/claude-code/cry/scripts/schema-core.mjs`:
 
    ```js
    // canary-cry schema helpers shared by the flows and targets validators
@@ -675,7 +675,7 @@ in Task 6/8 tests together.
    }
    ```
 
-4. Create `agents/skills/claude-code/canary-cry/scripts/schema-targets.mjs`:
+4. Create `agents/skills/claude-code/cry/scripts/schema-targets.mjs`:
 
    ```js
    // canary-cry targets.json schema (#608, spec "Inputs"). Shape only: the
@@ -811,7 +811,7 @@ in Task 6/8 tests together.
 ### Task 5: flows.json validation + loaders
 
 **Depends on:** Task 4 | **Files:**
-`agents/skills/claude-code/canary-cry/scripts/schema.mjs`,
+`agents/skills/claude-code/cry/scripts/schema.mjs`,
 `agents/skills/test/canary-cry-schema.test.ts`
 
 1. Create `agents/skills/test/canary-cry-schema.test.ts` (the shipped-examples
@@ -837,7 +837,7 @@ in Task 6/8 tests together.
      loadFlows,
      loadTargets,
      validateFlows,
-   } from '../claude-code/canary-cry/scripts/schema.mjs';
+   } from '../claude-code/cry/scripts/schema.mjs';
 
    const tmps: string[] = [];
    afterEach(() => {
@@ -1126,7 +1126,7 @@ in Task 6/8 tests together.
    ```
 
 2. Run: `npx vitest run test/canary-cry-schema.test.ts` → fails.
-3. Create `agents/skills/claude-code/canary-cry/scripts/schema.mjs`:
+3. Create `agents/skills/claude-code/cry/scripts/schema.mjs`:
 
    ```js
    // canary-cry input schemas (#608, spec "Inputs"): .canary/cry/flows.json and
@@ -1407,7 +1407,7 @@ in Task 6/8 tests together.
 ### Task 6: Scenario matrix (pure)
 
 **Depends on:** Task 3 | **Files:**
-`agents/skills/claude-code/canary-cry/scripts/matrix.mjs`,
+`agents/skills/claude-code/cry/scripts/matrix.mjs`,
 `agents/skills/test/canary-cry-matrix.test.ts`
 
 Covers SC1–SC4 and SC24 at module level. One task, because the verified module
@@ -1431,8 +1431,8 @@ is one unit. The test file is written whole, then the module.
      AMPLITUDES,
      buildMatrix,
      matrixJson,
-   } from '../claude-code/canary-cry/scripts/matrix.mjs';
-   import { PATTERNS } from '../claude-code/canary-cry/scripts/patterns.mjs';
+   } from '../claude-code/cry/scripts/matrix.mjs';
+   import { PATTERNS } from '../claude-code/cry/scripts/patterns.mjs';
 
    afterEach(() => vi.restoreAllMocks());
 
@@ -1715,7 +1715,7 @@ is one unit. The test file is written whole, then the module.
    ```
 
 2. Run: `npx vitest run test/canary-cry-matrix.test.ts` → fails.
-3. Create `agents/skills/claude-code/canary-cry/scripts/matrix.mjs`:
+3. Create `agents/skills/claude-code/cry/scripts/matrix.mjs`:
 
    ```js
    // canary-cry scenario matrix -- PURE (spec "Matrix", #608; Tier-0: no
@@ -1906,8 +1906,8 @@ is one unit. The test file is written whole, then the module.
 ### Task 7: Example flows and targets files
 
 **Depends on:** Task 5 | **Files:**
-`agents/skills/claude-code/canary-cry/scripts/flows.example.json`,
-`agents/skills/claude-code/canary-cry/scripts/targets.example.json`,
+`agents/skills/claude-code/cry/scripts/flows.example.json`,
+`agents/skills/claude-code/cry/scripts/targets.example.json`,
 `agents/skills/test/canary-cry-schema.test.ts`
 
 1. Append to `agents/skills/test/canary-cry-schema.test.ts`. Add
@@ -1920,7 +1920,7 @@ is one unit. The test file is written whole, then the module.
        path.dirname(fileURLToPath(import.meta.url)),
        '..',
        'claude-code',
-       'canary-cry',
+       'cry',
        'scripts',
      );
 
@@ -1939,7 +1939,7 @@ is one unit. The test file is written whole, then the module.
 
 2. Run `npx vitest run test/canary-cry-schema.test.ts` → the new case fails
    (files missing).
-3. Create `agents/skills/claude-code/canary-cry/scripts/flows.example.json`:
+3. Create `agents/skills/claude-code/cry/scripts/flows.example.json`:
 
    ```json
    {
@@ -2025,7 +2025,7 @@ is one unit. The test file is written whole, then the module.
    }
    ```
 
-4. Create `agents/skills/claude-code/canary-cry/scripts/targets.example.json`:
+4. Create `agents/skills/claude-code/cry/scripts/targets.example.json`:
 
    ```json
    {
@@ -2058,9 +2058,9 @@ is one unit. The test file is written whole, then the module.
 ### Task 8: The `canary-cry` CLI — `validate` and `matrix`
 
 **Depends on:** Tasks 6, 7 | **Files:**
-`agents/skills/claude-code/canary-cry/scripts/cli.mjs`,
+`agents/skills/claude-code/cry/scripts/cli.mjs`,
 `agents/skills/test/canary-cry-cli.test.ts`,
-`agents/skills/claude-code/canary-cry/SKILL.md`
+`agents/skills/claude-code/cry/SKILL.md`
 
 Subcommand dispatch mirrors canary-unquarantine. It uses the shared
 `createParser`, a `command` positional, `usageError()`, `isMain()` and
@@ -2084,14 +2084,14 @@ Subcommand dispatch mirrors canary-unquarantine. It uses the shared
 
    import { afterEach, describe, expect, it, vi } from 'vitest';
 
-   import { main } from '../claude-code/canary-cry/scripts/cli.mjs';
+   import { main } from '../claude-code/cry/scripts/cli.mjs';
 
    const HERE = path.dirname(fileURLToPath(import.meta.url));
    const SCRIPTS = path.join(
      HERE,
      '..',
      'claude-code',
-     'canary-cry',
+     'cry',
      'scripts',
    );
    const CLI = path.join(SCRIPTS, 'cli.mjs');
@@ -2493,7 +2493,7 @@ Subcommand dispatch mirrors canary-unquarantine. It uses the shared
    ```
 
 2. Run: `npx vitest run test/canary-cry-cli.test.ts` → fails.
-3. Create `agents/skills/claude-code/canary-cry/scripts/cli.mjs`. Do not write
+3. Create `agents/skills/claude-code/cry/scripts/cli.mjs`. Do not write
    the tokens `fetch(`, `import(` or `WebSocket` anywhere in this file or its
    imports, comments included: Task 10's closure test would flag them.
 
@@ -2754,9 +2754,9 @@ Subcommand dispatch mirrors canary-unquarantine. It uses the shared
    }
    ```
 
-4. `chmod 755 ../canary-608-cry-p1/agents/skills/claude-code/canary-cry/scripts/cli.mjs`.
+4. `chmod 755 ../canary-608-cry-p1/agents/skills/claude-code/cry/scripts/cli.mjs`.
    Git must record mode 100755, which you can confirm after staging with
-   `git -C ../canary-608-cry-p1 ls-files -s agents/skills/claude-code/canary-cry/scripts/cli.mjs`.
+   `git -C ../canary-608-cry-p1 ls-files -s agents/skills/claude-code/cry/scripts/cli.mjs`.
 5. Edit `SKILL.md` in two places. First, add the line `cli: scripts/cli.mjs`
    between `description:` and `requires:`. Second, insert this section under the
    H1, before the last paragraph:
@@ -2794,7 +2794,7 @@ Subcommand dispatch mirrors canary-unquarantine. It uses the shared
    `unquarantineMain` import:
 
    ```ts
-   import { main as cryMain } from '../claude-code/canary-cry/scripts/cli.mjs';
+   import { main as cryMain } from '../claude-code/cry/scripts/cli.mjs';
    ```
 
    Second, append this row to `ROWS`, after the `canary-barda` row:
@@ -2868,7 +2868,7 @@ Subcommand dispatch mirrors canary-unquarantine. It uses the shared
    const CLI = path.join(
      SKILLS,
      'claude-code',
-     'canary-cry',
+     'cry',
      'scripts',
      'cli.mjs',
    );
@@ -2932,12 +2932,12 @@ Subcommand dispatch mirrors canary-unquarantine. It uses the shared
      it('walks the modules it claims to (a vacuous walk would pass anything)', () => {
        expect(c.files).toEqual(
          expect.arrayContaining([
-           'claude-code/canary-cry/scripts/cli.mjs',
-           'claude-code/canary-cry/scripts/schema.mjs',
-           'claude-code/canary-cry/scripts/schema-core.mjs',
-           'claude-code/canary-cry/scripts/schema-targets.mjs',
-           'claude-code/canary-cry/scripts/matrix.mjs',
-           'claude-code/canary-cry/scripts/patterns.mjs',
+           'claude-code/cry/scripts/cli.mjs',
+           'claude-code/cry/scripts/schema.mjs',
+           'claude-code/cry/scripts/schema-core.mjs',
+           'claude-code/cry/scripts/schema-targets.mjs',
+           'claude-code/cry/scripts/matrix.mjs',
+           'claude-code/cry/scripts/patterns.mjs',
            'lib/parse-args.mjs',
            'lib/contracts/critical-areas.mjs',
          ]),
@@ -3009,17 +3009,17 @@ integration
    stay formatted.
 
    ```text
-   \"claude-code/canary-cry/scripts/**/*.{mjs,json}\"
+   \"claude-code/cry/scripts/**/*.{mjs,json}\"
    ```
 
 2. `agents/skills/vitest.config.ts` `coverage.include`: add
-   `'claude-code/canary-cry/scripts/*.mjs',` after
-   `'claude-code/canary-cassandra/scripts/**/*.mjs',`. It is top-level only,
+   `'claude-code/cry/scripts/*.mjs',` after
+   `'claude-code/cassandra/scripts/**/*.mjs',`. It is top-level only,
    like canary-misfit, so P3's `scripts/runtime/cry-runtime.mjs` (needs a live
    browser) does not drag the gate down.
 3. `harness.config.json`: add
-   `"agents/skills/claude-code/canary-cry/scripts/cli.mjs",` after
-   `"agents/skills/claude-code/canary-cassandra/scripts/engine.mjs",` in
+   `"agents/skills/claude-code/cry/scripts/cli.mjs",` after
+   `"agents/skills/claude-code/cassandra/scripts/engine.mjs",` in
    **both** `entropy.entryPoints` (≈line 214) **and** `performance.entryPoints`
    (≈line 400). Verify with
    `grep -c 'canary-cry/scripts/cli.mjs' ../canary-608-cry-p1/harness.config.json`
@@ -3039,7 +3039,7 @@ integration
 ### Task 12: Full P1 SKILL.md + docs-drift test
 
 **Depends on:** Task 11 | **Files:**
-`agents/skills/claude-code/canary-cry/SKILL.md`,
+`agents/skills/claude-code/cry/SKILL.md`,
 `agents/skills/test/canary-cry-docs.test.ts`
 
 `[checkpoint:human-verify]` — Show the rendered SKILL.md (description, pattern
@@ -3062,12 +3062,12 @@ table, exit codes) to the human before committing.
 
    import { describe, expect, it } from 'vitest';
 
-   import { AMPLITUDES } from '../claude-code/canary-cry/scripts/matrix.mjs';
-   import { PATTERNS } from '../claude-code/canary-cry/scripts/patterns.mjs';
+   import { AMPLITUDES } from '../claude-code/cry/scripts/matrix.mjs';
+   import { PATTERNS } from '../claude-code/cry/scripts/patterns.mjs';
 
    const HERE = path.dirname(fileURLToPath(import.meta.url));
    const SKILL_MD = fs.readFileSync(
-     path.join(HERE, '..', 'claude-code', 'canary-cry', 'SKILL.md'),
+     path.join(HERE, '..', 'claude-code', 'cry', 'SKILL.md'),
      'utf8',
    );
 
@@ -3128,7 +3128,7 @@ table, exit codes) to the human before committing.
    ```
 
 2. Run `npx vitest run test/canary-cry-docs.test.ts` → fails (sections missing).
-3. Replace `agents/skills/claude-code/canary-cry/SKILL.md` with:
+3. Replace `agents/skills/claude-code/cry/SKILL.md` with:
 
    ````markdown
    ---
@@ -3327,8 +3327,8 @@ table, exit codes) to the human before committing.
    ```bash
    cd ../canary-608-cry-p1
    npx --prefix agents/skills prettier --write \
-     agents/skills/claude-code/canary-cry/SKILL.md
-   npx --yes markdownlint-cli agents/skills/claude-code/canary-cry/SKILL.md
+     agents/skills/claude-code/cry/SKILL.md
+   npx --yes markdownlint-cli agents/skills/claude-code/cry/SKILL.md
    node scripts/check_doc_fences.mjs && harness validate
    ```
 
@@ -3348,7 +3348,7 @@ integration
      canary-critical-areas:
 
      ```markdown
-     - [`canary-cry`](./claude-code/canary-cry/SKILL.md) — Bundled executable
+     - [`canary-cry`](./claude-code/cry/SKILL.md) — Bundled executable
        skill (`scripts/cli.mjs`). Pre-launch "try to break it" sweep of ordinary
        user flows. This phase ships the deterministic half: `validate` checks
        `.canary/cry/flows.json` and `targets.json`, and `matrix` ranks flows ×
@@ -3404,7 +3404,7 @@ never `$?` after a pipe.
    cd ../canary-608-cry-p1
    node ts/bin/canary.js skills run canary-cry -- --help
    node ts/bin/canary.js skills run canary-cry -- matrix \
-     --flows agents/skills/claude-code/canary-cry/scripts/flows.example.json
+     --flows agents/skills/claude-code/cry/scripts/flows.example.json
    ```
 
 5. Denominator check (rule 2): confirm the skills suite's test count rose by

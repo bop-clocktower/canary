@@ -18,8 +18,8 @@ Turn a PR diff into an advisory test charter for a human tester, keeping only ve
 </objective>
 
 <execution_context>
-@agents/skills/claude-code/canary-mission-briefing/SKILL.md
-@agents/skills/claude-code/canary-mission-briefing/skill.yaml
+@agents/skills/claude-code/mission-briefing/SKILL.md
+@agents/skills/claude-code/mission-briefing/skill.yaml
 </execution_context>
 
 <process>

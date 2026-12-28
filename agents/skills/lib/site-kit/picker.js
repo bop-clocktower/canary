@@ -11,9 +11,15 @@ import { table } from './lists.js';
 import { STATE_TEXT } from './standard.js';
 import { cardFacts } from './site-card.js';
 
+/** @import { FetchJson, Finding, SiteEntry, SitesIndex } from '../site-kit.types.d.mts' */
+
 const CONTRACT = 'canary.sites/1';
 
-/** One site: suites passing, last run, what was not measured. */
+/**
+ * One site: suites passing, last run, what was not measured.
+ * @param {SiteEntry} site
+ * @param {number} now
+ */
 function card(site, now) {
   const { passing, state, lastRun, failed, missing } = cardFacts(site, now);
   return el(
@@ -48,6 +54,7 @@ export class Sites extends CanaryPanel {
     return '';
   }
 
+  /** @param {SitesIndex} doc */
   build({ sites }) {
     const now = this.now();
     return {
@@ -63,8 +70,9 @@ export class Standards extends CanaryPanel {
     return 'What each project reports';
   }
 
+  /** @param {SitesIndex} doc */
   build({ sites }) {
-    const cell = ({ state, detail, why }) =>
+    const cell = (/** @type {Finding} */ { state, detail, why }) =>
       el(
         'td',
         { 'data-cell': state },
@@ -96,7 +104,7 @@ const ELEMENTS = { 'canary-sites': Sites, 'canary-standards': Standards };
 /**
  * Loads sites.json into both elements; a failure is said on each.
  * @param {ParentNode} [root]
- * @param {(url: string) => Promise<{ok: boolean, status: number, json(): Promise<any>}>} [fetchImpl]
+ * @param {FetchJson} [fetchImpl]
  */
 export async function loadSites(root = document, fetchImpl = globalThis.fetch) {
   const url = root
@@ -109,12 +117,14 @@ export async function loadSites(root = document, fetchImpl = globalThis.fetch) {
   try {
     const res = await fetchImpl(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const doc = await res.json();
+    const doc = /** @type {{ contract?: unknown } | null} */ (await res.json());
     if (doc?.contract !== CONTRACT) throw new Error(`not ${CONTRACT}`);
     for (const p of panels) p.feed = doc;
-  } catch (/** @type {any} */ exc) {
+  } catch (exc) {
     for (const p of panels)
-      p.refuse(`${url} could not be loaded: ${exc.message}`);
+      p.refuse(
+        `${url} could not be loaded: ${/** @type {Error} */ (exc).message}`,
+      );
   }
 }
 

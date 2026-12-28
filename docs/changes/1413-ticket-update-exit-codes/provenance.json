@@ -14,7 +14,7 @@
     "Failures outrank the abstention: no workflow mapping stays the existing #1283 exit 1 even with no credentials.",
     "A comment that landed while the transition has no credentials exits 1, not 3, because 3 would claim nothing happened. Reachable only when --project selects a project without a stored URL.",
     "--dry-run with no credentials also exits 3, matching #1412's rule that a dry run promising what the real run refuses is the same false green. It still prints the comment preview, under a line saying it cannot be posted.",
-    "No ticket linkage stays exit 0. It is not one of the six paths and it already prints its own skip message; reported as a follow-up rather than changed here.",
+    "No ticket linkage stays exit 0. It is not one of the six paths and it already prints its own skip message; reported as a follow-up rather than changed here. Superseded 2026-12-23: the owner decided on #1552 that such a run abstains (exit 3).",
     "A non-PASS result that blocks the transition stays exit 0: that is the safety gate working, not a failure.",
     "Help wording states actual behaviour: no --result means the run counts as FAIL; no --test-file means the report's test_file is used if present.",
     "Removed 'Comment was posted.' from the no-mapping reason. It was printed whether or not the comment was posted, and would now contradict the new 'Comment not posted' line.",

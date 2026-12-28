@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { deriveLabels } from '../claude-code/canary-hawk-dove/scripts/derive.mjs';
-import { changedFiles } from '../claude-code/canary-hawk-dove/scripts/git.mjs';
+import { deriveLabels } from '../claude-code/hawk-dove/scripts/derive.mjs';
+import { changedFiles } from '../claude-code/hawk-dove/scripts/git.mjs';
 
 const AT = '2026-01-01T00:00:00.000Z';
 

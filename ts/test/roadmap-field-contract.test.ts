@@ -1022,6 +1022,22 @@ describe('roadmap one-line field contract', () => {
       ).toEqual([]);
     });
 
+    it.skipIf(isArchive)('gives every row an Assignee before Priority', () => {
+      // `manage_roadmap` writes a missing Assignee into every row it reads, so
+      // one row without it puts unrelated churn in the next add (#1671).
+      const { rows } = scan();
+      const missing = rows.filter((r) => {
+        const keys = [...r.fields.keys()];
+        return keys[keys.indexOf('Priority') - 1] !== 'Assignee';
+      });
+
+      expect(
+        missing.map((r) => `${file}:${r.line} "${r.name}"`),
+        `${missing.length} of ${rows.length} row(s) lack ` +
+          '`- **Assignee:** —` above Priority; the next add would insert it',
+      ).toEqual([]);
+    });
+
     it('is still exempt from prettier', () => {
       // The behavioural form, not a grep of `.prettierignore`: this also
       // catches a prettier-config change that re-governs the file by another

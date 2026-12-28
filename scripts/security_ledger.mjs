@@ -62,11 +62,14 @@ function loadSupplyChain() {
   }
 }
 
+// The sidecar can be hand-edited, and a negative count or a total that is not
+// the sum would print as a measurement nobody made (#1567).
 function hasCounts(entry) {
   const v = entry?.vulnerabilities;
   return (
     entry?.status === 'measured' &&
-    [...SEVERITIES, 'total'].every((k) => Number.isInteger(v?.[k]))
+    SEVERITIES.every((k) => Number.isInteger(v?.[k]) && v[k] >= 0) &&
+    v.total === SEVERITIES.reduce((acc, k) => acc + v[k], 0)
   );
 }
 
@@ -100,7 +103,8 @@ function fmtMeasured(audit, lockfiles) {
   return (
     `${sum('total')} (` +
     SEVERITIES.map((k) => `${k}: ${sum(k)}`).join(', ') +
-    `) across ${lockfiles.length} ${noun}, ` +
+    // Name what was covered: `requirements-dev.txt` is never audited (#1555).
+    `) across ${lockfiles.length} npm ${noun} (Python not audited), ` +
     `audited ${String(audit.capturedAt ?? '?').slice(0, 10)} ` +
     `at \`${String(audit.commit ?? '').slice(0, 12)}\``
   );

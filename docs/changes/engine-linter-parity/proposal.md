@@ -160,7 +160,7 @@ should have a directory the other descends into.
 From `ts/src/core/pattern-matcher.ts` (build/vendor noise): `node_modules`,
 `.git`, `__pycache__`, `.venv`, `venv`, `dist`, `build`, `.next`, `.nuxt`
 
-From `agents/skills/claude-code/canary-blackhawk/scripts/scanner.mjs` (caches
+From `agents/skills/claude-code/blackhawk/scripts/scanner.mjs` (caches
 and test data): `.mypy_cache`, `.pytest_cache`, `.tox`, `fixtures`,
 `__fixtures__`, `__mocks__`, `testdata`
 

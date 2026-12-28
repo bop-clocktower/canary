@@ -1,0 +1,8 @@
+{
+  "reason": "#1362 #1363 #1364 #1366 #1367 #1388 #1389 #1390: eight false-alarm fixes in the test scanners. Measured with `harness check-arch --json` (CLI 14.1.1) in clean worktrees at the same time: origin/main 8905d28d = 71672, this branch = 72056, so this PR's delta is +384. The rest of the printed 70999 -> 72056 gap is main's own growth above the floor, which this PR refreshes to the accepted ceiling (#736). newViolations is []. The growth is in ts/src/core: four small modules (assertion-vocabulary.ts, extracted from vacuity-scanner.ts; ignored-paths.ts; sibling-proof.ts; scanStructure in js-literals.ts) and the rules that use them. Trimming was considered: the setup-hook matcher was folded into local-decls.ts and the walk shared by savant and blackhawk was deduplicated into agents/skills/lib/source-walk.mjs. Human-approved 2026-12-23.",
+  "categories": {
+    "module-size": 72056
+  },
+  "violationIds": [],
+  "createdFrom": "8905d28d"
+}

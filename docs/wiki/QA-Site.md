@@ -11,7 +11,7 @@ whose feed shows every state a panel can.
 
 ```bash
 node scripts/demo-feed.mjs --out demo.site.json
-node agents/skills/claude-code/canary-barda/scripts/cli.mjs \
+node agents/skills/claude-code/barda/scripts/cli.mjs \
   --feed demo.site.json --out demo-site
 npx --yes serve demo-site
 ```
@@ -132,10 +132,9 @@ patterns, which is not a guarantee. Read a feed before you publish it.
 - The demo: [`demo-feed.mjs`](../../scripts/demo-feed.mjs) and
   [`demo-shop.mjs`](../../scripts/lib/demo-shop.mjs).
 - The builder:
-  [`sites.mjs`](../../agents/skills/claude-code/canary-barda/scripts/sites.mjs),
-  [`build.mjs`](../../agents/skills/claude-code/canary-barda/scripts/build.mjs)
-  and
-  [`page.mjs`](../../agents/skills/claude-code/canary-barda/scripts/page.mjs).
+  [`sites.mjs`](../../agents/skills/claude-code/barda/scripts/sites.mjs),
+  [`build.mjs`](../../agents/skills/claude-code/barda/scripts/build.mjs) and
+  [`page.mjs`](../../agents/skills/claude-code/barda/scripts/page.mjs).
 - Does a suite's latest run count?
   [`suites.js`](../../agents/skills/lib/site-kit/suites.js). What needs a
   person? [`attention.js`](../../agents/skills/lib/site-kit/attention.js). What

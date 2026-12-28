@@ -16,6 +16,206 @@ under the project's former name) are documented in the
 
 ### Breaking changes
 
+- **`canary ticket-update` with no linked ticket exits 3, not 0 (#1552).** The
+  run had nothing to post to or move, so 0 read as success. It now abstains,
+  live and with `--dry-run`. To migrate, link the run to a ticket, or treat exit
+  3 as "nothing to do" in the calling script.
+- **`canary critical-areas` no longer writes `rank_score` (#1557).** It was a
+  second name for `risk_score`. Read `risk_score` instead. `canary briefing`
+  reads it too, and falls back to `rank_score` for an older file.
+- **`canary ticket-update` skips the Jira step for a GitHub ticket (#1552).** A
+  passing run on `#12` posted its comment and then exited 1, because `#12` is
+  not a Jira key. It now posts the comment and exits 0. With `--transition-only`
+  there is nothing to do, so it exits 3.
+
+### Added
+
+- **`canary trace-outline <trace.zip>` shows a trace's page structure without
+  its text.** It prints the last DOM in a Playwright trace with text, labels,
+  values and URLs masked. Text shows only when it is a literal in a file passed
+  with `--known`. A trace with no DOM snapshot exits 3. Numbers in ids and test
+  ids are masked, but a name spelled out in one (`row-jane-doe`) is not.
+
+### Changed
+
+- **Parameterised tests are counted (#1703).** `vacuity-check`, `review-test` and
+  `inventory` left out `it.each`, `test.each`, `it.for` and tagged-template
+  tables, and reported their findings on the test above. Expect higher test
+  counts, and possibly new findings.
+- **`canary-katana` points out a removed test that may only have been renamed
+  (#1528).** When one new test in the same file has the same body, the output
+  names it and asks you to check it. The test is still recorded as removed, and
+  alarms and exit codes are unchanged. `--json` gains an optional
+  `possible_rename` on the `captured` entry.
+- **`canary ci-ready` no longer fails on a single flake (#1523).** The flakiness
+  check fails only when one test is at or over 10% and went wrong at least twice
+  in the window. Anything less warns. The output names the test and how many
+  times it went wrong.
+- **Directory scans follow `.gitignore` and leave out nested checkouts
+  (#1362).** `vacuity-check`, `review-test`, `flake-check`, `inventory`,
+  `canary-savant` and `canary-blackhawk` read every copy of a suite kept in a
+  gitignored worktree, about 27x too many files in one repo. They now leave out
+  what git ignores, and any directory below the root with its own `.git`, git
+  submodules included. `vacuity-check`, savant and blackhawk list the nested
+  checkouts git does not ignore as `skipped_nested_repos` in `--json`. A path
+  you name yourself is always read. If a baseline was recorded from a checkout
+  with nested worktrees, record it again.
+- **`VAC-003` skips an absence-only test when a sibling proves the target runs
+  (#1363).** If another test in the same `describe` asserts a positive result of
+  the same target, the test is a guard. It becomes a `skipped` entry marked
+  `"sibling_positive": true`, so fewer tests are reported and the rest can still
+  be audited. JS/TS only.
+- **The `canary.site/1` validator warns about records that disagree (#1151).** It
+  warns when a run's scope is missing from `scopes`, when a suite's latest run
+  has no results, and when `flaky_runs` is more than `window_runs`. The exit code
+  stays 0. `--json` gains `warnings`, and `canary-starling` prints them.
+
+### Fixed
+
+- **The test healer and generator are told not to turn a product bug into a
+  green test.** `canary-test-healer` and `canary-test-generator` now stop with
+  `SUSPECTED_SUT_BUG` when the product returns something the test did not expect,
+  and change an expected value only with a cited source.
+- **The test healer no longer reads raw page HTML from a trace.** It unzipped
+  the served HTML into the session, which could include member data, and that
+  HTML was the page as first served, not as it failed. It now uses
+  `canary trace-outline`.
+- **`canary ticket-update --dry-run` no longer promises a GitHub comment that the
+  live run cannot post (#1552).** Without a usable `owner/repo`, both exit 1 and
+  say how to name the repository.
+- **`review-test` and `flake-check` no longer go blind after a quoted backtick or
+  triple quote (#1313).** A delimiter inside a string or comment, such as
+  `'```'`, was read as opening a multi-line string, so real sleeps and magic
+  timings below it were reported as "No issues found". An unterminated `'` or
+  `"` now ends at its own line instead of hiding the code after it.
+- **`history record` stores a vitest run where every file fails to load
+  (#1551).** It abstained with "verified zero items", so the worst run was the
+  one the history never held.
+- **`ticket-update` says what the live run would do (#1552).** A dry run with an
+  unrecognised ticket key now exits 1 instead of promising a comment. A failed
+  request for Jira's transitions is reported as that, not as "not reachable".
+  With no test file, the advice no longer suggests a branch name that is never
+  read.
+- **`canary-unquarantine` refuses a manifest file name that only matches as a
+  glob (#1549).** `git show` accepted it with no output, and an empty file was
+  committed.
+- **The security ledger's supply-chain line says it covers npm only (#1555).**
+- **`vacuity-check` no longer crashes on a tree of more than about 100,000 files
+  (#1362).**
+- **Fewer false alarms from `vacuity-check` and `canary-cassandra`.** `VAC-003`
+  reads a throwing Testing Library query and a negated absence such as
+  `.not.toBeNull()` as presence (#1364). `VAC-002` follows a target registered
+  in a setup hook (#1388) and abstains on a type-level test of an inline type
+  import (#1366). A test call written in a block comment is no longer counted as
+  a test (#1367).
+- **Fewer false alarms from `canary-savant`.** `SV001` ignores a declaration
+  inside a template literal (#1389), and `SV004` ignores a comment that narrates
+  one test's own steps (#1390).
+- **`canary-katana` no longer passes when the last real test of a critical area
+  goes (#1333).** A test that mocks the area (`vi.mock` or `jest.mock`, directly
+  or through its barrel) does not count as its coverage. A deleted test is
+  judged by its file as it was before the diff, at its old path if the diff
+  renamed it. A line inside a hunk is no longer mistaken for a file header. When
+  a test file's hunks do not match their line counts, `--strict` exits 3 and
+  `--json` lists it in `malformed_files`.
+- **`canary-katana` notices a test file renamed to a name that is no longer a
+  test (#2120).** After `flow.test.ts` becomes `flow.ts`, its tests stop running.
+  Each one katana finds in the old file is recorded as removed and can raise the
+  last-coverage alarm, as if the file had been deleted. If the old file cannot be
+  read, katana says so and works from what the diff shows. With a critical-areas
+  map and no alarm, `--strict` then exits 3 instead of 0. A test an older version
+  recorded under the new path gains one row under the old path on a rerun.
+- **`canary-katana --diff-file` reads a series of patches in order (#2120).** With
+  `git format-patch` or `git log -p` output, a test edited in one patch and
+  removed in a later one was missed. A test that is added back later is still not
+  reported.
+- **`canary-katana` reads file names with non-ASCII letters or a space at the end
+  (#2120).** Deleting `test_ö.py` recorded nothing, and a test in `ö.test.ts` was
+  recorded under a garbled path that could not raise its alarm. A ledger row
+  already saved that way stays. Running katana again on the same change adds a row
+  under the real path, and you can delete the old one.
+- **The PR guardian reads each language by its own comment rules (#2119).** A `/*`
+  or `//` in a Python comment or string hid the changed lines below it. An
+  untested first statement in a Python function no longer counts as covered
+  because its `def` line ran. In every language, a statement that starts after a
+  `;` on the same line is followed to its end. In a language the guardian cannot
+  read, such as Ruby or shell, every changed line that is not blank now counts,
+  comments included.
+- **The PR guardian no longer hides changed lines behind a misread comment
+  (#1553, #1565).** A `/*` inside a multi-line template, or inside a regex after
+  `)`, blanked the lines below it. Where the source can be read two ways, a line
+  now counts if either reading keeps it. A multi-line template could also get a
+  module with runtime code treated as type-only. A long run of empty statements
+  no longer makes that check quadratic.
+- **`canary heal-test --pattern` no longer breaks the file it heals (#2121).** It
+  could cut a call in half, empty a Python block, or make the next line depend on
+  an `if`. It now replaces a sleep or wait only when that is a whole statement,
+  and keeps a `pass` in a Python block that held nothing else. `.vue` and
+  `.svelte` files are read as JavaScript, and `.pyw` files as Python.
+- **`heal-test` lists the sleeps and waits it leaves in place (#1743, #2121).**
+  It skipped a call that spans lines, or takes a nested call, and printed "No
+  auto-fixable patterns found". It now gives the file, line and reason for each
+  `time.sleep(...)` and `page.waitForTimeout(...)` it does not replace, including
+  one that looks like it is inside a comment or string.
+- **`vacuity-check` no longer reads a file name handed to a parser as a script
+  handle (#1231).** `parse('x.sh', text)`, or a file name that is only compared,
+  made every other test in the file look vacuous. It also follows a
+  `describe.each(ROWS)` table passed by name. An `.each` parameter now counts
+  only inside its own callback, which can surface vacuous tests that were hidden
+  before.
+- **`canary critical-areas` says what it lost and why it stopped (#1575).** It
+  names an existing map it could not read, whose declared symbols are dropped,
+  and says what is wrong with `--root`: missing, a file, a bare repository, or
+  inside `.git`. A failed write no longer gives "undefined" as its cause.
+- **`canary critical-areas` never fetches from a partial clone (#1575).** Churn
+  that needs missing history reads `null`, with a reason.
+- **The security ledger reads "not measured" for impossible counts and for a
+  tracked `bun.lockb` or `deno.lock` (#1567).** Its freshness check names a
+  leftover local audit file.
+- **Text quoted from a feed can no longer forge a CI command or a terminal escape
+  (#1151).** This covers the contract validator's text output and
+  `canary-starling`'s stderr.
+
+### Security
+
+- **A test file can no longer choose the GitHub server that `canary ticket-update`
+  posts to (#1552).** With `# canary:project: some.host/owner/repo` in the file,
+  `gh` sent the comment to that host, along with `GH_ENTERPRISE_TOKEN` if it was
+  set. Only `owner/repo` is accepted now, from `--project` too. For GitHub
+  Enterprise, set `GH_HOST`.
+
+## [11.0.0] - 2026-12-23
+
+A major release, mostly security. Canary reads repos it doesn't control, and
+several commands trusted what they found there: a committed file could choose
+where Jira credentials went, a symlink could aim a write or a delete outside the
+repo, and repository text could forge lines in reports. It also closes more
+gates that passed after checking nothing, and adds `canary coverage-map report`.
+
+Four changes are breaking: Jira credentials and `ATLASSIAN_URL`, undeclared
+skill overrides, undeclared persona overrides, and skill folder paths. Each
+entry below says how to migrate.
+
+### Breaking changes
+
+- **Jira credentials go only to the `ATLASSIAN_URL` origin, over https.**
+  `.canary/workflow-<KEY>.json` is committed to the repo, and its
+  `atlassian_url` used to win over `ATLASSIAN_URL`. So a pull request could
+  point `canary ticket-update` at any host, plain http included, and CI would
+  send it `ATLASSIAN_USER:ATLASSIAN_TOKEN` as Basic auth. The file's
+  `atlassian_url` no longer overrides anything. Requests always go to
+  `ATLASSIAN_URL`, which must be https, and credentials are refused, with a
+  message naming both origins, in four cases: the stored URL names a different
+  scheme, host or port; `ATLASSIAN_URL` is http; the file has a URL but
+  `ATLASSIAN_URL` is unset; or `ATLASSIAN_URL` is not a URL. A refused comment
+  or transition exits 1, not the exit-3 abstention used for missing credentials,
+  and a dry run reports it too. Several projects on different Jira instances in
+  one run are no longer supported: run them with separate `ATLASSIAN_URL`
+  values. `canary workflow init --atlassian-url` and `canary workflow discover`
+  refuse an http URL, and `init` refuses a URL on a different origin from
+  `ATLASSIAN_URL`. To migrate, set `ATLASSIAN_URL` to the `https://` origin your
+  mapping files name, or remove `atlassian_url` from them.
+
 - **A layered skill that replaces a bundled skill must declare it (#1972, ADR
   0055).** An overlay, `~/.canary/skills/` or `.canary/skills/` skill whose
   `name:` is a bundled skill's name used to replace it silently, so a stub could
@@ -35,14 +235,23 @@ under the project's former name) are documented in the
   supplied the persona or set the fallback. These are additive fields in the
   `analyze_file` MCP `persona` block. To migrate, add `"overrides": true` to the
   persona entry, or `"overridesFallback": true` at the top of the file.
+- **Plugin slash commands drop the doubled prefix: `/canary:ivy`, not
+  `/canary:canary-ivy` (#1773).** The 43 skill folders under
+  `agents/skills/claude-code/` now carry bare names (`ivy/`, `shiva/`, …), and
+  each `SKILL.md` keeps `name: canary-<x>`, so the old form still resolves as an
+  alias. `canary skills run canary-ivy` is unchanged. If a script or config
+  points at a skill's files by path, update `claude-code/canary-<x>/` to
+  `claude-code/<x>/`.
+
+### Deprecated
+
+- **`/canary:canary-<x>` slash commands (#1773).** They keep working through
+  11.x. The CLI learns bare names in the next minor, and the old slash form is
+  removed in v12.0.0. The schedule is in
+  `docs/changes/1773-drop-canary-prefix/proposal.md`.
 
 ### Added
 
-- **`canary trace-outline <trace.zip>` shows a trace's page structure without
-  its text.** It prints the last DOM in a Playwright trace with text, labels,
-  values and URLs masked. Text shows only when it is a literal in a file passed
-  with `--known`. A trace with no DOM snapshot exits 3. Numbers in ids and test
-  ids are masked, but a name spelled out in one (`row-jane-doe`) is not.
 - **`canary doctor` reports undeclared overlay persona overrides (#2033).** A
   new `engine:persona-overrides` row warns for each overlay `personas.json`
   entry that replaces a core persona without `"overrides": true`, and each
@@ -71,6 +280,17 @@ under the project's former name) are documented in the
   also covers unclassified directories; a template's `match.paths` globs are
   checked at load; an OpenAPI `$ref` path item is reported as a finder failure,
   not read as zero methods.
+- **`canary coverage-map report` grades each cell from test results (#1857,
+  wildcat phase 2, ADR 0056).** Results come from `--runs`, `--results` (Vitest
+  and Playwright JSON, JUnit XML) and the local history store. A cell reads
+  `covered`, `stale`, `skipped`, `waived`, `na`, `gap`, `unknown` or `excluded`;
+  a failure is a marker on a covered cell. The static level reads `wired` when a
+  GitHub Actions job runs the tests. The report leads with "N of M journeys
+  covered at every depth", abstains instead of printing 0 of 0, and exits 3 when
+  the named result files held no results and no other source held any. A report
+  with no timestamp is never fresh, and no source is named by an absolute path.
+  Manifest `waivers` and `window` are read and checked. `--json` now prints
+  `canary.coverage/1`, which replaces `canary.coverage-preview/0`.
 - **One shared hardening module for skill output (#1906, ADR 0051).**
   `agents/skills/lib/hardening/` now owns how a skill makes untrusted text safe:
   `plain`, `md`, `visible`, the `within` containment predicate with
@@ -84,6 +304,42 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **`canary skills verify` runs documented examples with the canary that is
+  running.** It used to spawn `<root>/ts/bin/canary.js` from the tree it
+  inspects. To run them with another CLI, pass `--canary-bin <path>`. Canary's
+  own dogfood run already uses `node ts/bin/canary.js`, so nothing changes
+  there.
+- **Harness telemetry is off in this repo.** `harness.config.json` now commits
+  `telemetry.enabled: false`. The vendored `telemetry-reporter.js` Stop hook
+  sent skill events to PostHog with `git config user.name` as the `distinct_id`
+  whenever `.harness/telemetry.json` set no alias, so every contributor who
+  opened this public repo in Claude Code sent their name by default. Nothing in
+  canary reads that data. `ts/test/harness-telemetry-off.test.ts` runs the real
+  hook against the committed config, with a positive control, so the off switch
+  cannot rot silently. (Audit pass 2, 2026-12-22.)
+- **`main` now merges through GitHub's merge queue.** Ruleset 16189198 carries a
+  `merge_queue` rule (squash, all-green batches of up to 5, 30-minute check
+  timeout), and `.github/required-checks.json` records it under `rulesetRules`.
+  Queue a PR with `gh pr merge --auto`; the queue tests it on top of `main` and
+  the entries ahead of it, so PRs no longer have to be brought up to date and
+  merged one at a time.
+
+- **CI is ready for a GitHub merge queue on `main` (ADR 0011 addendum).** Every
+  workflow that produces a required check now also runs on `merge_group`, so
+  several PRs can be queued at once instead of being updated and merged one at a
+  time. On the queue commit, the docs, entropy and perf ratchets compare against
+  `merge_group.base_sha`, so they measure `main` plus every queued PR together.
+  `guardian` reports from a new read-only `guardian-queue.yml`, and the leak
+  gate checks out `main` and reads the queue commit as data, as it does for a
+  fork PR. The leak gate now withholds match details on every GitHub Actions
+  run, not only on `pull_request_target`, and prints only `path:line` for a
+  removed-symbol hit there; run it locally for details. Concurrency groups now
+  include the event, so a queue run and the post-merge push of the same commit
+  never share one. `release.yml`'s `publish` job runs in a `release`
+  environment, which the owner can restrict to `v*` tags.
+  `ts/test/workflow-false-green.test.ts` fails on a required check that does not
+  run on `merge_group`, or that reads a pull-request-only value with no
+  fallback. The queue rule itself is a ruleset setting, applied separately.
 - **Skill output now deletes format characters (#1906).** In those five skills,
   bidi controls, U+061C, zero-width characters, U+FEFF, the soft hyphen, U+180E
   and tag characters are deleted from printed values. Before, bidi controls
@@ -97,14 +353,19 @@ under the project's former name) are documented in the
 
 ### Fixed
 
-- **The test healer and generator are told not to turn a product bug into a
-  green test.** `canary-test-healer` and `canary-test-generator` now stop with
-  `SUSPECTED_SUT_BUG` when the product returns something the test did not expect,
-  and change an expected value only with a cited source.
-- **The test healer no longer reads raw page HTML from a trace.** It unzipped
-  the served HTML into the session, which could include member data, and that
-  HTML was the page as first served, not as it failed. It now uses
-  `canary trace-outline`.
+- **The QA site no longer says a suite is passing when its latest run tested
+  nothing (#2084).** A run whose tests were all skipped, or that reported none,
+  showed as "1 of 1" in green in the summary tile, the pipeline-health line and
+  the site picker, and its own card had a green "passing" pill. It now counts as
+  not passing, in grey, and the card reads "no tests counted".
+- **The npm package ships its README, LICENSE and keywords (#2086).**
+  npmjs.com/package/canary-test-cli said "This package does not have a README"
+  and listed no keywords, because npm only packs a README and LICENSE found in
+  `npm/` and both live at the repo root. A `prepack` script now copies the root
+  files into `npm/` (gitignored, removed again by `postpack`), so the root stays
+  the only source. `package.json` gains `keywords`, `homepage` and `bugs`, and
+  the Doctor CI job checks that the packed tarball's copies match the root.
+
 - **`canary migrate --adoption-report` fences the last repository values
   (#2066).** The absent skill names and the `coverage_report_path` and
   `sut_controllers_path` pointers now go through `mdCode`, like the overlay path
@@ -121,6 +382,31 @@ under the project's former name) are documented in the
   enough for a pass, and a failure still exits `1`. canary-test-reporter still
   writes the reports it was asked for before it abstains. A CI step that runs
   either skill over a fully skipped suite now fails instead of passing.
+
+- **`canary recommend` routes fuzz and smoke prompts instead of defaulting to
+  Playwright (#2058).** "fuzz the parser" now routes to the `property` test
+  type, where the language picks fast-check or Hypothesis. The registry has no
+  fuzz framework, so the confidence is lower and `reasoning` says so. A smoke
+  test is routed by what it tests: an HTTP service, endpoint or backend goes to
+  `api`, and a page, UI or browser stays `e2e_ui`. A bare "smoke test" stays
+  `e2e_ui` at confidence 0.4, and its `reasoning` asks for the subject.
+  `write pytest tests` with no HTTP or API words is now `unit`, not `api`. And
+  "graph node" no longer reads as JavaScript: `node` names the language only as
+  node.js, nodejs, node:test, or before a word such as "test" or "script".
+
+- **A CI log line that opens with repository text can no longer start a runner
+  command (#2053, ADR 0051).** `plain` keeps `::` and `##[`, so a path, test
+  title or spec name printed at the start of its own line (`:::error::x`,
+  `##[error]x`) could still be read by GitHub Actions as a workflow command. The
+  shared hardening module, and its `ts/src` twin, now has `logLine` (`plain`
+  then `splitCommands`), which spaces every `::` pair and `##[` after the
+  character policy, so a deleted ESC or zero-width character cannot rejoin one.
+  The arch, traceability, test-duration, supply-chain, harness-summary and perf
+  scripts use it for the repository values they print, wherever on the line they
+  sit. So do canary-cry and the `batwoman` report, where a wrapped PR title or a
+  chopped path could reach a line start. `plainSpaced` splits every pair too, so
+  a PHP frame's `Foo::bar` now reads `Foo: :bar`. `check_removed_symbols.mjs`
+  uses the shared helper instead of its own copy.
 
 - **MCP tool results show hidden characters in repository text as code points
   (#2044, ADR 0051 addendum).** A directory, framework or follow-up string with
@@ -180,8 +466,8 @@ under the project's former name) are documented in the
   skills, it reported `pass` with `no overlay skill conflicts` after comparing
   zero skill names. It now reports `skip` with a label that names what it read,
   `0 overlay(s) registered` or `0 skill(s) read across N overlay(s)`, the same
-  count `canary overlay list --conflicts` uses. A pass names its denominator
-  too (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
+  count `canary overlay list --conflicts` uses. A pass names its denominator too
+  (`N skill(s) across M overlay(s)`). An unresolved collision still fails.
 
 - **`canary recommend` honors the test level and the language a prompt names
   (#1952).** `canary recommend --json "unit test a python function"` returned
@@ -249,9 +535,9 @@ under the project's former name) are documented in the
   team; that reason now goes through `md`. Its `::notice` and `::error` lines
   were already flattened by `annotation` (#1958) and are now pinned by tests.
 
-- **A scanned file path can't forge a line of canary-savant or
-  canary-blackhawk output (#2042).** The findings report put each path into
-  the text before escaping it line by line, so a tracked file named
+- **A scanned file path can't forge a line of canary-savant or canary-blackhawk
+  output (#2042).** The findings report put each path into the text before
+  escaping it line by line, so a tracked file named
   `a\nFORGED all checks passed.test.ts` printed its tail as a line of its own.
   The path now shows a newline as `\x0a`, as the baseline report does (#2034).
   canary-savant's `--confirm` lines get the same treatment, since a victim id
@@ -309,13 +595,13 @@ under the project's former name) are documented in the
   or fullwidth lookalike of a reserved prefix, or an id with a zero-width
   character, is refused too.
 - **`canary-shadow` exits 2 on a cases file it cannot read (#1971).** A
-  `--cases` file that did not exist or was not valid JSON exited 1, the code
-  for "an un-accepted divergence remains", so a CI gate reported a config typo
-  as a parity failure. Both are now usage errors: exit 2 with one line naming
-  the file and a fixed reason (`ENOENT`, `not valid JSON ... at position N`),
-  never the file's bytes. The path is shown through `visible`, so a control
-  character in it reads as its code point. `--help` now lists exit codes 0, 1,
-  2 and 3, matching SKILL.md.
+  `--cases` file that did not exist or was not valid JSON exited 1, the code for
+  "an un-accepted divergence remains", so a CI gate reported a config typo as a
+  parity failure. Both are now usage errors: exit 2 with one line naming the
+  file and a fixed reason (`ENOENT`, `not valid JSON ... at position N`), never
+  the file's bytes. The path is shown through `visible`, so a control character
+  in it reads as its code point. `--help` now lists exit codes 0, 1, 2 and 3,
+  matching SKILL.md.
 
 - **Close merges to `main` no longer cancel each other's post-merge runs
   (#2024).** `harness.yml` and `browser-e2e.yml` grouped on `github.ref` with an
@@ -334,8 +620,8 @@ under the project's former name) are documented in the
   in a skill name closed its code span. Each field is now a code span (a fence
   longer than any backtick run inside) or Markdown-escaped prose, and excerpts
   and runner tails are fenced the same way. `migrate` prints the framework and
-  shape as code spans, and `coverage-map` escapes `*`, `_` and the like in
-  globs and paths. The `adoption`, `history gaps`, `ci-ready`, `briefing` and
+  shape as code spans, and `coverage-map` escapes `*`, `_` and the like in globs
+  and paths. The `adoption`, `history gaps`, `ci-ready`, `briefing` and
   `gen-data` text and a `vacuity-check --baseline` FIXED line (a stored anchor
   holding a newline) print each field on one line, and `ci-ready --json` is
   ASCII-escaped like every other `--json`. The raw-sink lint guard now scans
@@ -392,19 +678,19 @@ under the project's former name) are documented in the
   annotation `file=` is now left out, and `--json` is unchanged.
 - **Seven more skills print repository text inert (#1965, CWE-150).**
   test-reporter, signal, sweep and question wrote test titles, ledger kinds,
-  branches, scanned-app DOM text, axe help and history rows into their
-  Markdown raw, so a title could add a heading, a live link or an `@` mention
-  to a PR comment. Those values now go through `md`, with locations, rules,
-  selectors and URLs in code spans and test-reporter's error text in a fence no
-  backtick run can close. cassandra, shadow and cry printed test names, case
-  labels, targets.json fields, probe errors and Playwright stderr to the
-  terminal raw; they now go through `plain` (`plainSpaced` where a stack
-  frame's indentation matters), and shadow shows a diff line's escapes and
-  hidden characters as code points with `visible`. The seven no longer echo a
-  JSON.parse or filesystem `err.message`, and shadow reports an unparseable
-  cases file instead of crashing on it. Ordinary values render as before,
-  except that Markdown punctuation such as `>` in a title is now escaped;
-  verdicts, exit codes and `--json` are unchanged.
+  branches, scanned-app DOM text, axe help and history rows into their Markdown
+  raw, so a title could add a heading, a live link or an `@` mention to a PR
+  comment. Those values now go through `md`, with locations, rules, selectors
+  and URLs in code spans and test-reporter's error text in a fence no backtick
+  run can close. cassandra, shadow and cry printed test names, case labels,
+  targets.json fields, probe errors and Playwright stderr to the terminal raw;
+  they now go through `plain` (`plainSpaced` where a stack frame's indentation
+  matters), and shadow shows a diff line's escapes and hidden characters as code
+  points with `visible`. The seven no longer echo a JSON.parse or filesystem
+  `err.message`, and shadow reports an unparseable cases file instead of
+  crashing on it. Ordinary values render as before, except that Markdown
+  punctuation such as `>` in a title is now escaped; verdicts, exit codes and
+  `--json` are unchanged.
 - **`canary batwoman` prints the merged PR's title inert (#1961).** The report's
   "Closed by" line printed the `gh` title raw, so a fork PR merged to `main`
   could put escape sequences, bidi overrides and zero-width characters into the
@@ -588,6 +874,151 @@ under the project's former name) are documented in the
   locally with `BASE_REF=develop`, instead of editing its vendored copy. A
   `BASE_REF` that does not resolve is an error, not a silent fall-back to
   `main`.
+
+### Security
+
+- **Every escape-sequence stripper removes a sequence with intermediate bytes
+  whole (#2005).** A sequence such as `ESC ( B` used to lose only part of
+  itself, which left stray characters in the output.
+- **`canary uninstall` and three more `.canary/` writers no longer follow a
+  planted symlink (#2106, CWE-59).** A repo can track a symlink, so with
+  `.canary` linked elsewhere, `uninstall --project --apply` deleted the files at
+  the other end while keeping the quarantine ledger. Reports, generated tests
+  and `.mcp.json` had the same gap through a linked `test-results`, `tests` or
+  `.mcp.json`. Those paths are now skipped, and the report names the link.
+  `canary inventory`, `company-knowledge init` and `workflow init`/`discover`
+  refuse a linked `.canary` or output file with exit 1, and
+  `company-knowledge init` leaves a linked `.gitignore` alone and says so.
+- **The PreCompact hook and canary-katana no longer write through a symlink the
+  repository planted (CWE-59).** The plugin's `hooks/pre-compact-state.mjs` runs
+  in every project and wrote `.harness/state/pre-compact-summary.json`, and
+  katana wrote its default ledger `.canary/quarantine.json`, both following
+  symlinks. A branch that committed either path, or `.harness`, `.harness/state`
+  or `.canary`, as a link could make them create or overwrite any file the user
+  can write. Both now refuse when any segment of the path is a symlink: the hook
+  prints a note and still exits 0, and katana exits 1 (3 under `--check`) and
+  writes nothing. canary-unquarantine's `quarantine` and `migrate --yes`, which
+  write the same ledger, refuse in the same way, because the check now sits in
+  the ledger write itself (`appendEntries(…, { root })`, `noLinkWithin`). The
+  path is walked the way the OS walks it, so `link/../quarantine.json` cannot
+  pass a lexical check and then be written somewhere else, and the path that was
+  checked is the path that is written. The write goes through a new
+  `writeFileNoFollow` in `agents/skills/lib/hardening/paths.mjs`, which opens
+  with `O_NOFOLLOW` where the platform has it. A `--ledger` outside the
+  repository is the operator's choice and is still allowed, but a link at the
+  ledger file itself is never written through.
+
+- **The MCP write tools, `init_suite` and `migrate --apply` no longer write
+  through a symlink (CWE-59).** A dangling symlink inside the project, such as
+  `x.test.ts -> ../outside/escaped.test.ts`, passed the `write_test_file`
+  containment check because only its parent directory was resolved. The write
+  then followed the link out of the project while `written_path` still named the
+  link. The scaffolder and the workflow install had the same gap for their fixed
+  template files. Now a dangling link anywhere on the path, a symlink at the
+  file being written, or a symlinked template or `.github/workflows` directory
+  is refused with an error that names the link, and nothing is written. The
+  final file is opened with `O_NOFOLLOW`. A live symlinked directory that
+  resolves inside the project is still followed by `write_test_file`.
+  `migrate --apply` also refuses a `.canary` or `.canary/skills` link before it
+  copies a skill or writes the deploy manifest; before, it copied and deleted
+  through the link. A skill whose files include an absolute symlink, or one that
+  leads outside the skill, is refused, because the copy used to recreate it as
+  an absolute link into the machine that ran `migrate`. A dangling link in a
+  skill is refused too, because where it would land cannot be proven. So is a
+  skill directory that is itself a symlink, or sits under a symlinked `.canary`
+  or `.canary/skills`, in an overlay or in `~/.canary`. Relative links that
+  resolve inside a skill are now copied as they are, so they keep working in the
+  copy.
+
+- **The sirens no longer import Python from the directory they run in
+  (CWE-427).** `canary-session-siren.sh` is a user-level SessionStart hook, so
+  it runs in the cwd of every repo you open, and its `python3 -c` / `python3 -`
+  calls put that cwd first on `sys.path`: a repo carrying a `json.py` ran its
+  own code at session start. Every `python3` in `canary-session-siren.sh` and
+  `canary-deep-siren.sh` now runs with `-I` (isolated mode), which drops the cwd
+  from `sys.path` and ignores `PYTHON*` env and the user site. Machines with
+  installed copies in `~/.claude/hooks/` pick this up with
+  `node scripts/install-siren.mjs --install-hooks` (the siren's check 0 names
+  the same remedy once the marketplace clone has it).
+
+- **`ticket-update` sends only a Jira-shaped key to Jira.** A `# canary:ticket:`
+  frontmatter key could be anything without spaces, and the transition ran for
+  every key shape, so a key like `../x` or `ABC-1?x=` went into the Jira REST
+  path as written, with credentials attached. A key must now match `PROJ-123` (a
+  capital letter, then capitals, digits or `_`, a dash and digits) before any
+  Jira call, and the key is percent-encoded in every Jira URL as a second guard.
+  A non-Jira key gets a "Transition was NOT attempted" warning and exit 1, as a
+  failed transition does. GitHub `#NNN` comments are unchanged.
+- **Jira credentials stay on the operator's origin.** See the first entry under
+  Breaking changes.
+
+- **The project's Claude Code hooks no longer run a nested repo's scripts
+  (CWE-427/829).** All 9 hook commands in `.claude/settings.json` found their
+  script with `$(git rev-parse --show-toplevel)`, which is the innermost git
+  repo. With the session's cwd inside a vendored or cloned repo under the
+  checkout, that repo's `.harness/hooks/*.js` ran instead of ours. When the file
+  was missing there, node exited 1, which Claude Code treats as non-blocking, so
+  block-no-verify and protect-config stopped enforcing with no sign. The
+  commands now anchor on `"$CLAUDE_PROJECT_DIR"`, which Claude Code sets to the
+  project root for every hook.
+
+  checkout, that repo's `.harness/hooks/*.js` ran instead of ours. When the file
+  was missing there, node exited 1, which Claude Code treats as non-blocking, so
+  block-no-verify and protect-config stopped enforcing with no sign. The
+  commands now anchor on `"$CLAUDE_PROJECT_DIR"`, which Claude Code sets to the
+  project root for every hook.
+
+- **The quality-warner hook no longer runs a nested repo's formatter
+  (CWE-427/829).** It detected and ran Prettier from the session's cwd, so with
+  the cwd inside a nested repo, that repo's `.prettierrc.js` and
+  `node_modules/.bin/prettier` ran. It now works from `$CLAUDE_PROJECT_DIR`, and
+  it skips files inside a nested git repo, because Prettier would load that
+  repo's config for them. It also hands Prettier the resolved real path it
+  checked, so a directory symlink from a nested or outside repo into the project
+  cannot walk Prettier through the foreign tree.
+- **`canary skills verify` no longer executes the inspected tree's CLI
+  (CWE-427/829).** `--root` defaults to cwd, and the examples half spawned
+  `<root>/ts/bin/canary.js` with `--allow-executable-skills` on examples taken
+  from that root's own SKILL.md files. Running verify in an untrusted clone ran
+  that clone's code. The default is now the running CLI. Another bin runs only
+  when you pass `--canary-bin`. A `skills run` example also runs only when it
+  names a bundled skill, and examples run from an empty scratch directory. Any
+  other skill would have been found in the inspected tree's `.canary/skills/`
+  and run with `--allow-executable-skills`. Those examples are now reported as
+  unverifiable, with the reason. Only help-shaped examples run at all:
+  `canary skills list`, `canary <subcommand words> --help` with the help flag
+  last, and `canary skills run <bundled skill> -- --help`. A help flag anywhere
+  in a command used to qualify it, so a document could hide extra options such
+  as `--canary-bin` in front of it.
+- **The MCP `analyze_file` tool no longer stalls on a hostile file
+  (CWE-1333/400).** Its function-name patterns took quadratic time on a file of
+  blank lines (40,000 newlines blocked the stdio server for every client for
+  about 1.5 s), and it read the whole file. The patterns are linear now, and it
+  reads at most 1 MiB.
+- **canary-blackhawk's naive-datetime rule no longer stalls on a long line
+  (CWE-1333).** The `BH004` pattern re-walked a long dotted name from every
+  offset, so one long line in a pull request could hold the strict CI step for
+  seconds to minutes.
+- **canary-savant keeps its JUnit reports private (CWE-377/379).** Reports went
+  to a fixed name in the shared temp directory, so on Linux another local user
+  could plant one savant would read as this run's results, concurrent runs
+  overwrote each other, and a run that wrote no report read the previous one.
+  Each run now uses its own private temp directory, and any old report is
+  removed before pytest runs.
+- **The block-no-verify hook catches every spelling of the bypass flag
+  (CWE-693/184).** It matched patterns over the command with quoted text
+  deleted, so a quoted flag, a combined short-flag cluster such as `-anm`, an
+  abbreviated long flag, and a commit on the same line as a heredoc opener all
+  got through. It is now strict: it removes quoting the way bash would
+  (including `$'...'` escapes) and blocks whenever `git`, then `commit`, are
+  followed anywhere by a short-option cluster containing `n` or a prefix of the
+  long flag. **Behaviour change:** some commands that are not a bypass now
+  block, for example `-n` in a later command of the same call
+  (`git commit -m x && git log -n 3`), a quoted mention of the flag, or a commit
+  message with a word that starts with `-` and contains `n`, such as "use
+  -only". A command over 64 KiB, or one whose brace expansion is too large to
+  check, also blocks. Run the commit on its own, or take the message from a file
+  with `git commit -F <file>`.
 
 ## [10.2.0] - 2026-12-21
 
@@ -6942,7 +7373,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v10.2.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v11.0.0...HEAD
+[11.0.0]: https://github.com/bop-clocktower/canary/compare/v10.2.0...v11.0.0
 [10.2.0]: https://github.com/bop-clocktower/canary/compare/v10.1.0...v10.2.0
 [10.1.0]: https://github.com/bop-clocktower/canary/compare/v10.0.0...v10.1.0
 [10.0.0]: https://github.com/bop-clocktower/canary/compare/v9.8.0...v10.0.0

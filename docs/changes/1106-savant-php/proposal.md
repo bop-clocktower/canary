@@ -6,7 +6,7 @@ shared-state, order-dependence, abstention
 ## Overview
 
 `canary-savant` cannot read PHP. `SUPPORTED_SUFFIXES`
-(`agents/skills/claude-code/canary-savant/scripts/scanner.mjs:36`) leaves out
+(`agents/skills/claude-code/savant/scripts/scanner.mjs:36`) leaves out
 `.php`, so a run against a PHPUnit or WordPress suite scans zero files. This
 change adds PHP to the static pass (SV001–SV004). The token sets cover core PHP
 and the WordPress test idioms.
@@ -91,7 +91,7 @@ None. No new module, so the entropy `entryPoints` arrays are unchanged.
 
 ### Documentation Updates
 
-- `agents/skills/claude-code/canary-savant/SKILL.md`: description, rules table,
+- `agents/skills/claude-code/savant/SKILL.md`: description, rules table,
   framework conditioning, fidelity limits, supported suffixes.
 - `CHANGELOG.md`: an Unreleased entry.
 

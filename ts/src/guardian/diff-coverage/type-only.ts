@@ -6,7 +6,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { QUOTES, stepQuote, stripComments } from './lexical/comments.js';
+import {
+  stepLiteral,
+  stripComments,
+  type Literals,
+} from './lexical/comments.js';
 import { splitLines } from './types.js';
 
 /**
@@ -68,13 +72,12 @@ export function isTypeOnlyModule(path: string, repoRoot: string): boolean {
  * import whose bindings are only used in type positions; if a binding were
  * used as a value, the using statement itself would appear at top level and
  * be rejected. A side-effect `import './x'` carries no binding, is never
- * elided, and is therefore not matched.
+ * elided, and is therefore not matched, not even before a bound import on the
+ * same line: the match stops at `;`, which also keeps the scan linear (#1565).
  */
 function isErasableTopLevelLine(line: string): boolean {
-  if (line === '') return true;
-  if (/^[})\];,]+$/.test(line)) return true;
   if (/^import\s+type\b/.test(line)) return true;
-  if (/^import\b.*\sfrom\s/.test(line)) return true;
+  if (/^import\b[^;]*\sfrom\s/.test(line)) return true;
   if (/^export\s+type\b/.test(line)) return true;
   const bare = line.replace(
     /^(?:export\s+default\s+|export\s+|declare\s+)+/,
@@ -93,7 +96,7 @@ function isErasableTopLevelLine(line: string): boolean {
  * the rest of the file from inspection.
  */
 function isTypeOnlySource(source: string): boolean {
-  const scan: Scan = { depth: 0, inInterface: false };
+  const scan: Scan = { depth: 0, starts: true, inInterface: false };
   for (const raw of splitLines(stripComments(source))) {
     if (!scanLine(raw.trim(), scan)) return false;
   }
@@ -103,6 +106,8 @@ function isTypeOnlySource(source: string): boolean {
 /** Nesting state carried across lines. */
 interface Scan {
   depth: number;
+  /** The next code character starts a top-level statement. */
+  starts: boolean;
   /** The open top-level statement is an interface, so its `}` ends it. */
   inInterface: boolean;
 }
@@ -116,27 +121,31 @@ interface Scan {
  * closed by `} register('x');` pass as type-only, hiding the call. A type
  * alias's `}` does not end it (`} & Base;` continues the alias). Brackets and
  * `;` inside string literals are ignored.
+ *
+ * A start is judged at its first character, so a run of `;` costs one step each
+ * rather than a rescan each (#1565). A literal still open at the end of the line
+ * is unproven: rare in a type, and one misread quote there would swap text and
+ * code for the rest of the file.
  */
 function scanLine(line: string, scan: Scan): boolean {
-  if (scan.depth === 0 && !startStatement(line, scan)) return false;
-  let quote: string | null = null;
+  const literals: Literals = { open: [], whole: true };
+  scan.starts = scan.depth === 0;
   for (let i = 0; i < line.length; i++) {
-    if (quote !== null || QUOTES.has(line[i]!)) {
-      [quote, i] = stepQuote(line, i, quote);
-    } else if (!stepCode(line, i, scan)) {
-      return false;
+    if (scan.starts && !/[\s;,]/.test(line[i]!)) {
+      if (!startStatement(line.slice(i), scan)) return false;
     }
+    const literal = stepLiteral(line, i, literals);
+    if (literal !== null) i = literal;
+    else if (!stepCode(line[i]!, scan)) return false;
   }
-  return true;
+  return literals.open.length === 0;
 }
 
 /**
- * Consume one code character (outside any string): track nesting, and judge
- * the next statement when this character ends the current one. False on an
- * unbalanced closer or a non-erasable statement.
+ * Consume one code character (outside any string): track nesting, and note
+ * when it ends the current statement. False on an unbalanced closer.
  */
-function stepCode(line: string, i: number, scan: Scan): boolean {
-  const ch = line[i]!;
+function stepCode(ch: string, scan: Scan): boolean {
   // A type has no division or regex, so a `/` that survived stripComments is
   // never erasable. This is what makes every wrong regex guess fail closed: a
   // regex read as division still leaves its opening `/`, and its brackets and
@@ -144,7 +153,8 @@ function stepCode(line: string, i: number, scan: Scan): boolean {
   if (ch === '/') return false;
   scan.depth += BRACKET_DELTA[ch] ?? 0;
   if (scan.depth < 0) return false;
-  return !endsStatement(ch, scan) || startStatement(line.slice(i + 1), scan);
+  if (endsStatement(ch, scan)) scan.starts = true;
+  return true;
 }
 
 const BRACKET_DELTA: Readonly<Record<string, number>> = {
@@ -162,9 +172,9 @@ function endsStatement(ch: string, scan: Scan): boolean {
   return ch === ';' || (ch === '}' && scan.inInterface);
 }
 
-/** Judge the statement starting at `rest`, recording whether it is an interface. */
-function startStatement(rest: string, scan: Scan): boolean {
-  const text = rest.replace(/^[\s;]+/, '');
+/** Judge the statement starting `text`, recording whether it is an interface. */
+function startStatement(text: string, scan: Scan): boolean {
+  scan.starts = false;
   scan.inInterface =
     /^(?:export\s+(?:default\s+)?|declare\s+)*interface\s/.test(text);
   return isErasableTopLevelLine(text);

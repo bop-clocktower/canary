@@ -1,9 +1,9 @@
 // The made-up projects every panel is tested against (#1151, ADR 0053).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CI_READY_METRICS } from '../claude-code/canary-starling/scripts/assess.mjs';
-import { flakyTests } from '../claude-code/canary-starling/scripts/flaky.mjs';
-import { selectRuns } from '../claude-code/canary-starling/scripts/runs.mjs';
+import { CI_READY_METRICS } from '../claude-code/starling/scripts/assess.mjs';
+import { flakyTests } from '../claude-code/starling/scripts/flaky.mjs';
+import { selectRuns } from '../claude-code/starling/scripts/runs.mjs';
 import { SHAPE_NAMES, projectShape } from '../lib/contracts/shapes/index.mjs';
 import { validateDocument } from '../lib/contracts/validate.mjs';
 import { standardItems } from '../lib/site-kit/standard.js';

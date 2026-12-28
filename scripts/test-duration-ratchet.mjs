@@ -41,7 +41,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isMain } from './lib/is-main.mjs';
-import { annotation, plain } from './lib/workflow-command.mjs';
+import { annotation, logLine, plain } from './lib/workflow-command.mjs';
 
 import {
   Abstention,
@@ -236,10 +236,10 @@ function loadReports(paths) {
 function reportRegressions(result, observed) {
   for (const r of result.regressions) {
     console.log(
-      `  ${plain(r.key)}\n    recorded ${r.recorded}ms, ceiling ${Math.round(r.ceiling)}ms, measured ${Math.round(r.actual)}ms (${r.ratio.toFixed(1)}x)`,
+      `  ${logLine(r.key)}\n    recorded ${r.recorded}ms, ceiling ${Math.round(r.ceiling)}ms, measured ${Math.round(r.actual)}ms (${r.ratio.toFixed(1)}x)`,
     );
   }
-  for (const key of result.missing.map((k) => plain(k))) {
+  for (const key of result.missing.map((k) => logLine(k))) {
     console.log(`  ${key} — tracked but absent from this run; not verified`);
   }
   console.log(

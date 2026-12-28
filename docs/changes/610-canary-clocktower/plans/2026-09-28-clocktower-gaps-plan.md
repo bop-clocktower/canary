@@ -103,10 +103,10 @@ changed under `ts/src/history/**`.
 - MODIFY `harness.config.json` (three paths in each of `entropy.entryPoints` and
   `performance.entryPoints`)
 - CREATE `docs/history-gaps.md`
-- CREATE `agents/skills/claude-code/canary-clocktower/SKILL.md`
+- CREATE `agents/skills/claude-code/clocktower/SKILL.md`
 - MODIFY `agents/skills/README.md` (tree plus a skill-list section)
 - MODIFY `docs/naming-registry.md` (`canary-clocktower` reserved → shipped)
-- MODIFY `agents/skills/claude-code/canary-test-reporter/SKILL.md` ("Persisting
+- MODIFY `agents/skills/claude-code/test-reporter/SKILL.md` ("Persisting
   runs", G4)
 - CREATE `docs/knowledge/gates/consumer-field-coverage.md` (Knowledge Impact)
 
@@ -158,7 +158,7 @@ rigor). The caller pre-fixed the module layout and task budget._
    - `gives every consumer at least one requirement`
    - `it.each` over mirror rows `[id, field, scope, source]`, named
      `'%s reads %s at %s scope (%s)'`:
-     - `screech/branch/run/agents/skills/claude-code/canary-screech/scripts/history.mjs:68`
+     - `screech/branch/run/agents/skills/claude-code/screech/scripts/history.mjs:68`
      - `screech/timestamp/run/…history.mjs:71`
      - `ci-ready-runtime/duration_ms/run/ts/src/core/ci-ready.ts:179`
      - `flaky-retry/reporter_format/run/ts/src/util/flake-window.ts:141`
@@ -836,10 +836,10 @@ are not vacuous.
 ### Task 7: The `/canary-clocktower` skill and registries
 
 **Depends on:** Task 6 | **Files:**
-`agents/skills/claude-code/canary-clocktower/SKILL.md`,
+`agents/skills/claude-code/clocktower/SKILL.md`,
 `agents/skills/README.md`, `docs/naming-registry.md` | **Category:** integration
 
-1. Create `agents/skills/claude-code/canary-clocktower/SKILL.md`, a thin skill
+1. Create `agents/skills/claude-code/clocktower/SKILL.md`, a thin skill
    over the CLI (shape of `canary-batwoman/SKILL.md`):
 
    ```markdown
@@ -878,7 +878,7 @@ are not vacuous.
      ```markdown
      ### Run-history gap analysis
 
-     - [`canary-clocktower`](./claude-code/canary-clocktower/SKILL.md) — Reports
+     - [`canary-clocktower`](./claude-code/clocktower/SKILL.md) — Reports
        which run-history consumers the store on disk actually feeds, per
        required field with denominators, and abstains loudly on a missing or
        empty store. Deterministic, no network, no agent.
@@ -889,7 +889,7 @@ are not vacuous.
 4. Run
 
    ```text
-   npx prettier --write agents/skills/claude-code/canary-clocktower/SKILL.md agents/skills/README.md docs/naming-registry.md
+   npx prettier --write agents/skills/claude-code/clocktower/SKILL.md agents/skills/README.md docs/naming-registry.md
    ```
 
 5. From `ts/`, run `npm run build`. The skill-examples check execs the built
@@ -922,7 +922,7 @@ are not vacuous.
 ### Task 8: Reporter wiring (G4) and knowledge entry
 
 **Depends on:** Task 6 | **Files:**
-`agents/skills/claude-code/canary-test-reporter/SKILL.md`,
+`agents/skills/claude-code/test-reporter/SKILL.md`,
 `docs/knowledge/gates/consumer-field-coverage.md` | **Category:** integration
 
 1. In `canary-test-reporter/SKILL.md`, append a `## Persisting runs` section:
@@ -943,7 +943,7 @@ are not vacuous.
 
    Run `canary history gaps` afterwards to see which of those consumers the
    recorded fields actually feed (see
-   [canary-clocktower](../canary-clocktower/SKILL.md)).
+   [canary-clocktower](../clocktower/SKILL.md)).
    ````
 
 2. Create `docs/knowledge/gates/consumer-field-coverage.md`, in the frontmatter

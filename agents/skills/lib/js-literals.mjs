@@ -128,6 +128,32 @@ function standIn(out, from, to) {
   }
 }
 
+/**
+ * The 0-based lines that START inside a template literal (#1389). Text there is
+ * data, such as a child process's script, however much it looks like code.
+ * Skill-only, for the same reason as the masker above.
+ */
+export function linesInsideTemplates(code) {
+  const inside = new Set();
+  let last = -1;
+  let line = 0;
+  for (let i = 0; i < code.length; i += 1) {
+    if (code[i] === '\n') line += 1;
+    if (/\s/.test(code[i])) continue;
+    const comment = commentEnd(code, i);
+    const end = comment ?? literalEnd(code, i, last);
+    if (end !== null) {
+      const breaks = code.slice(i, end).split('\n').length - 1;
+      for (let n = 1; code[i] === '`' && n <= breaks; n += 1)
+        inside.add(line + n);
+      line += breaks;
+      i = end - 1;
+    }
+    if (comment === null) last = i;
+  }
+  return inside;
+}
+
 /** A regex literal: to the next unescaped `/` outside a class, on one line. */
 function regexEnd(code, i) {
   let inClass = false;

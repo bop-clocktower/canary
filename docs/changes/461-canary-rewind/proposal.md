@@ -137,7 +137,7 @@ reproduced failure — the finding is content.
 
 - `canary history record`: new capture fields (capture phase PR).
 - New subcommand `canary rewind` and skill
-  `agents/skills/claude-code/canary-rewind/`.
+  `agents/skills/claude-code/rewind/`.
 
 ### Registrations required
 

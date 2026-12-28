@@ -191,7 +191,7 @@ describe('marker discovery (criterion 3)', () => {
     ]);
   });
 
-  it('keeps packages under a root that is only a package (N2)', () => {
+  it('keeps named packages under a package-only root, folding a nameless stub (N2, #1988)', () => {
     const found = run({
       'package.json': '{"private": true}',
       'packages/ui/package.json': '{"name": "ui"}',
@@ -200,8 +200,22 @@ describe('marker discovery (criterion 3)', () => {
     expect(found.deployables.map((d) => [d.id, d.kind])).toEqual([
       ['.', 'package'],
       ['packages/ui', 'package'],
-      ['packages/ui/src/esm', 'package'],
     ]);
+    expect(found.folded).toEqual([
+      { id: 'packages/ui/src/esm', into: 'packages/ui' },
+    ]);
+  });
+
+  it('keeps a named package inside another package (#1988)', () => {
+    const found = run({
+      'packages/ui/package.json': '{"name": "ui"}',
+      'packages/ui/icons/package.json': '{"name": "ui-icons"}',
+    });
+    expect(found.deployables.map((d) => d.id)).toEqual([
+      'packages/ui',
+      'packages/ui/icons',
+    ]);
+    expect(found.folded).toEqual([]);
   });
 
   it('classifies a single-app repo root as "."', () => {

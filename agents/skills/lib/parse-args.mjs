@@ -26,11 +26,14 @@
 
 import { visible } from './hardening/visible.mjs';
 
+/** @import { Config, Failed, Opts, Outcome, Parsed, ParserSpec, State, ValueFlag } from './parse-args.types.d.mts' */
+
 /**
  * An argv value as an error may echo it: every skill prints these errors on
  * stderr, so a control or bidi character is shown as `\xHH` / `\u{H}` rather
  * than reaching the terminal (#1906). Unquoted, so an ordinary value prints
  * exactly as argparse would.
+ * @param {string} raw
  */
 const shown = (raw) => visible(raw, { quote: false });
 
@@ -46,17 +49,19 @@ const INT_RE = /^[+-]?\d+$/;
  * under that banner; this is the one that makes the claim true. Runtime
  * failures (exit 1) keep the plainer `prog: message` -- argparse never owned
  * those, so there is nothing to be faithful to.
+ * @param {string} prog @param {string} message
  */
 export function formatUsageError(prog, message) {
   return `${prog}: error: ${message}`;
 }
 
-/** Inherited keys must not resolve, so every lookup map is null-prototype. */
+/** Inherited keys must not resolve, so every lookup map is null-prototype.
+ *  @template T @param {Record<string, T>} entries @returns {Record<string, T>} */
 function nullProtoMap(entries) {
   return Object.assign(Object.create(null), entries);
 }
 
-function expectedOneArgument(flag) {
+function expectedOneArgument(/** @type {string} */ flag) {
   return `argument ${flag}: expected one argument`;
 }
 
@@ -64,7 +69,7 @@ function expectedOneArgument(flag) {
  * Fail loudly at construction on a spec that cannot be satisfied -- a rename
  * that leaves a stale default or a required flag behind is otherwise silent.
  */
-function assertSpecSatisfiable(config) {
+function assertSpecSatisfiable(/** @type {Config} */ config) {
   const { booleans, values, defaults, required, VALUES } = config;
   const declaredKeys = new Set([
     ...Object.values(booleans),
@@ -83,8 +88,8 @@ function assertSpecSatisfiable(config) {
 }
 
 /** Booleans start false, value flags start at their default or null. */
-function initialOpts({ booleans, values, defaults }) {
-  const opts = Object.create(null);
+function initialOpts(/** @type {Config} */ { booleans, values, defaults }) {
+  const opts = /** @type {Opts} */ (Object.create(null));
   for (const key of Object.values(booleans)) opts[key] = false;
   for (const { key } of Object.values(values)) {
     opts[key] = key in defaults ? defaults[key] : null;
@@ -94,7 +99,7 @@ function initialOpts({ booleans, values, defaults }) {
 }
 
 /** Split `--flag=value` once, up front, so both spellings share one path. */
-function splitInlineValue(arg) {
+function splitInlineValue(/** @type {string} */ arg) {
   const eq = arg.startsWith('--') ? arg.indexOf('=') : -1;
   if (eq === -1) return { flag: arg, inline: null };
   return { flag: arg.slice(0, eq), inline: arg.slice(eq + 1) };
@@ -104,20 +109,23 @@ function splitInlineValue(arg) {
  * A leading '-' normally means "the next flag, not my value" -- but a
  * well-formed integer is a legitimate value for an int flag, so `--seed -5`
  * and `--seed=-5` stay the same command.
+ * @param {ValueFlag} def @param {string | undefined} next
  */
 function cannotBeValue(def, next) {
   if (next === undefined) return true;
   return next.startsWith('-') && !(def.type === 'int' && INT_RE.test(next));
 }
 
-/** The raw value text and how many extra argv tokens it used, or an error. */
+/** The raw value text and how many extra argv tokens it used, or an error.
+ *  @param {string} flag @param {ValueFlag} def @param {string | null} inline @param {string | undefined} next */
 function readRawValue(flag, def, inline, next) {
   if (inline !== null) return { raw: inline, consumed: 0 };
   if (cannotBeValue(def, next)) return { error: expectedOneArgument(flag) };
-  return { raw: next, consumed: 1 };
+  return { raw: /** @type {string} */ (next), consumed: 1 };
 }
 
-/** Validate an int value's syntax AND its exactness. */
+/** Validate an int value's syntax AND its exactness.
+ *  @param {string} flag @param {string} raw */
 function parseIntValue(flag, raw) {
   // Validate the VALUE, not just its presence: a flag whose purpose is
   // determinism must not decay to a default when its value is junk.
@@ -137,6 +145,7 @@ function parseIntValue(flag, raw) {
   return { value: parsed };
 }
 
+/** @param {string} flag @param {ValueFlag} def @param {string} raw @returns {{ value: unknown, error?: undefined } | Failed} */
 function coerceValue(flag, def, raw) {
   // Empty is the missing-value case wearing a disguise. `--repo=` is typed by
   // nobody, but `--repo "$UNSET_VAR"` expands to `--repo ''` in any shell, and
@@ -146,7 +155,8 @@ function coerceValue(flag, def, raw) {
   return { value: raw };
 }
 
-/** Store a value flag's value; the outcome says how many tokens it took. */
+/** Store a value flag's value; the outcome says how many tokens it took.
+ *  @param {State} state @param {string} flag @param {string | null} inline @param {number} index @returns {Outcome} */
 function takeValue(state, flag, inline, index) {
   const def = state.VALUES[flag];
   const read = readRawValue(flag, def, inline, state.argv[index + 1]);
@@ -157,13 +167,15 @@ function takeValue(state, flag, inline, index) {
   return { consumed: read.consumed };
 }
 
-/** A lone `-` is a positional, as argparse treats it. */
+/** A lone `-` is a positional, as argparse treats it.
+ *  @param {State} state @param {string} arg */
 function isPositional(state, arg) {
   if (!state.positionals) return false;
   return arg === '-' || !arg.startsWith('-');
 }
 
-/** A token that is neither help nor `--`: a flag, a positional, or junk. */
+/** A token that is neither help nor `--`: a flag, a positional, or junk.
+ *  @param {State} state @param {string} arg @param {number} index @returns {Outcome} */
 function readOptionToken(state, arg, index) {
   const { flag, inline } = splitInlineValue(arg);
   if (state.BOOLEANS[flag] !== undefined && inline === null) {
@@ -180,6 +192,7 @@ function readOptionToken(state, arg, index) {
   return { error: `unrecognized arguments: ${shown(arg)}` };
 }
 
+/** @param {State} state @returns {Outcome} */
 function endOptions(state) {
   if (!state.positionals) return { error: 'unrecognized arguments: --' };
   state.endOfOptions = true;
@@ -189,6 +202,7 @@ function endOptions(state) {
 /**
  * One token's outcome: `{consumed}` to keep scanning, or `{help}` / `{error}`
  * to stop.
+ * @param {State} state @param {number} index @returns {Outcome}
  */
 function readToken(state, index) {
   const arg = state.argv[index];
@@ -205,7 +219,7 @@ function readToken(state, index) {
 }
 
 /** Scan argv; returns the stopping outcome, or null when argv ran out. */
-function scanTokens(state) {
+function scanTokens(/** @type {State} */ state) {
   for (let i = 0; i < state.argv.length; i += 1) {
     const outcome = readToken(state, i);
     if (outcome.consumed === undefined) return outcome;
@@ -214,6 +228,7 @@ function scanTokens(state) {
   return null;
 }
 
+/** @param {Config} config @param {Opts} opts */
 function missingRequired({ required, VALUES }, opts) {
   return required.filter((flag) => {
     const value = opts[VALUES[flag].key];
@@ -221,9 +236,10 @@ function missingRequired({ required, VALUES }, opts) {
   });
 }
 
+/** @param {Config} config @param {string[]} argv @returns {Parsed} */
 function parseArgv(config, argv) {
   const opts = initialOpts(config);
-  const found = [];
+  const found = /** @type {string[]} */ ([]);
   const result = {
     opts,
     positionals: found,
@@ -251,17 +267,8 @@ function parseArgv(config, argv) {
 /**
  * Build a parser from a declarative spec.
  *
- * @param {object} spec
- * @param {string} spec.prog          program name used in error output
- * @param {Record<string,string>} [spec.booleans]  '--json' -> 'json'
- * @param {Record<string,{key:string,type?:'string'|'int'}>} [spec.values]
- * @param {Record<string,unknown>} [spec.defaults] initial option values
- * @param {string[]} [spec.required]  value flags that must be supplied
- * @param {{key:string,defaults?:string[]}} [spec.positionals]
- *        declaring positionals also enables the `--` end-of-options terminator
- *        and a lone `-`; a CLI that takes no paths gets neither, since there is
- *        nothing for them to protect.
- * @returns {(argv: string[]) => {opts: Record<string,unknown>, positionals: string[], help: boolean, error: string|null}}
+ * @param {ParserSpec} spec
+ * @returns {(argv?: string[]) => Parsed}
  */
 export function createParser(spec) {
   const {

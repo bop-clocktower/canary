@@ -43,10 +43,10 @@ export function isVitestReport(parsed: object): boolean {
   return Array.isArray((parsed as VitestReport).testResults);
 }
 
-/** Per-test result count, before any run-level fact is resolved. */
+/** Row count, file failures included, before any run-level fact is resolved. */
 export function countVitestResults(parsed: unknown): number {
   const files = (parsed as VitestReport).testResults ?? [];
-  return files.reduce((n, f) => n + (f.assertionResults?.length ?? 0), 0);
+  return files.reduce((n, f) => n + fileRows(f).length, 0);
 }
 
 /** vitest status -> canary status. Anything not pass/fail is a skip. */

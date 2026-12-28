@@ -4,6 +4,7 @@ import {
   guessColumns,
   splitItems,
 } from '../lib/site-kit/case-review/columns.js';
+import { expectScaling } from './site-kit-scaling.js';
 
 describe('guessColumns', () => {
   it.each([
@@ -45,10 +46,12 @@ describe('guessColumns', () => {
     });
   });
 
-  it('reads a long run of dots in a header quickly', () => {
-    const start = performance.now();
-    guessColumns([`a${'.'.repeat(100_000)}b`]);
-    expect(performance.now() - start).toBeLessThan(1000);
+  // A growth ratio, not a wall-clock bound (#2063).
+  it('reads a long run of dots in a header in linear time', () => {
+    expectScaling((m) => {
+      const headers = [`a${'.'.repeat(5_000 * m)}b`];
+      return () => guessColumns(headers);
+    });
   });
 });
 

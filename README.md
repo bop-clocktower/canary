@@ -2,7 +2,7 @@
 
 ![Canary: Describe it. Canary tests it.](docs/assets/readme-banner.jpg)
 
-![version](https://img.shields.io/badge/version-10.2.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
+![version](https://img.shields.io/badge/version-11.0.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
 ![node](https://img.shields.io/badge/node-22+-F5F5F5?style=flat-square&labelColor=1C1C1C&color=2E2E2E)
 ![tests](https://img.shields.io/badge/tests-passing-2FD27A?style=flat-square&labelColor=1C1C1C&color=1C1C1C&logoColor=2FD27A)
 ![frameworks](https://img.shields.io/badge/playwright_·_vitest_·_pytest-F7C325?style=flat-square&labelColor=DDA00F&color=F7C325)
@@ -22,6 +22,11 @@ language requirements into high-quality, framework-aware test code.
 - **Test Intelligence:** CI-readiness scoring, risk-based prioritization,
   edge-case discovery, flake detection/healing, and fleet-wide health analytics
   across suites — see [Usage](#-usage) for the full catalog.
+- **Coverage map:** is every journey covered at every depth (unit, api, ui_e2e,
+  manual, perf, a11y)? `canary coverage-map report` grades coverage, not health:
+  a failing test keeps its cell covered and marks it. Its discovery lists every
+  deployable in the tree, unlike the backlog view of `canary-critical-areas`,
+  which ranks what to test next.
 - **CLI-First:** Simple terminal interface for seamless developer workflow.
 
 ## 🛠 Installation
@@ -272,19 +277,19 @@ Use, process, escalation) lives in
 
 ### I want to review test quality
 
-| Tool                                      | What it does                                                                           |
-| ----------------------------------------- | -------------------------------------------------------------------------------------- |
-| `/canary-review-test <file\|description>` | Claude Code — `canary-test-reviewer`; brittleness, anti-patterns, coverage gaps.       |
-| `canary review-test <path>`               | CLI, deterministic — static lint only, no LLM.                                         |
-| `canary vacuity-check <path>`             | CLI, deterministic — passing tests that prove nothing; `--baseline` ratchets.          |
-| `canary ci-ready`                         | CLI, deterministic — five CI-readiness checks; missing inputs skip, never pass.        |
-| `canary inventory [testDir]`              | CLI, deterministic — writes `.canary/test-inventory.json` for `ci-ready`.              |
-| `canary critical-areas`                   | CLI, deterministic — writes `.canary/critical-areas.json` for `canary-katana`.         |
-| `canary coverage-map report`              | CLI, deterministic — journeys x depths at the files level; lists unmapped deployables. |
-| `canary briefing [--diff <f>]`            | CLI, deterministic — a test charter for a human tester; advisory, never a gate.        |
-| `canary scaling-curve [points]`           | CLI, deterministic — growth exponent of cost vs input size (`--run` drives k6).        |
-| `canary permission-matrix <model>`        | CLI, deterministic — role × tenant × endpoint authz tests from a declared grid.        |
-| `canary promote-check <file>`             | CLI, deterministic — may this generated test enter the committed suite?                |
+| Tool                                      | What it does                                                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/canary-review-test <file\|description>` | Claude Code — `canary-test-reviewer`; brittleness, anti-patterns, coverage gaps.                                                                 |
+| `canary review-test <path>`               | CLI, deterministic — static lint only, no LLM.                                                                                                   |
+| `canary vacuity-check <path>`             | CLI, deterministic — passing tests that prove nothing; `--baseline` ratchets.                                                                    |
+| `canary ci-ready`                         | CLI, deterministic — five CI-readiness checks; missing inputs skip, never pass.                                                                  |
+| `canary inventory [testDir]`              | CLI, deterministic — writes `.canary/test-inventory.json` for `ci-ready`.                                                                        |
+| `canary critical-areas`                   | CLI, deterministic — writes `.canary/critical-areas.json` for `canary-katana`.                                                                   |
+| `canary coverage-map report`              | CLI, deterministic — every journey x depth graded from test results (covered, stale, skipped, waived, gap, unknown); lists unmapped deployables. |
+| `canary briefing [--diff <f>]`            | CLI, deterministic — a test charter for a human tester; advisory, never a gate.                                                                  |
+| `canary scaling-curve [points]`           | CLI, deterministic — growth exponent of cost vs input size (`--run` drives k6).                                                                  |
+| `canary permission-matrix <model>`        | CLI, deterministic — role × tenant × endpoint authz tests from a declared grid.                                                                  |
+| `canary promote-check <file>`             | CLI, deterministic — may this generated test enter the committed suite?                                                                          |
 
 ### I want to run the full pipeline
 
@@ -352,11 +357,11 @@ PHPUnit and Pest are detected from `phpunit.xml(.dist)`, `tests/Pest.php` and
 
 ### Ticket, workflow, and company-knowledge integration
 
-| Tool                                     | What it does                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------------- |
-| `canary ticket-update`                   | CLI — post a run comment and/or transition the linked ticket after a run. |
-| `canary workflow {discover\|show\|init}` | CLI — discover/inspect the Jira or GitHub workflow mapping for a project. |
-| `canary company-knowledge {show\|init}`  | CLI — manage pointers in `.canary/company.json`.                          |
+| Tool                                     | What it does                                                                                                                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `canary ticket-update`                   | CLI — post a run comment and/or transition the linked ticket after a run; no linked ticket exits 3. A GitHub ticket (`#12` with `--project owner/repo`) gets the comment only; `--transition-only` on one exits 3. |
+| `canary workflow {discover\|show\|init}` | CLI — discover/inspect the Jira or GitHub workflow mapping for a project.                                                                                                                                          |
+| `canary company-knowledge {show\|init}`  | CLI — manage pointers in `.canary/company.json`.                                                                                                                                                                   |
 
 ### Other
 

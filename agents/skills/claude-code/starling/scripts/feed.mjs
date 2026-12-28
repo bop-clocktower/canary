@@ -1,0 +1,79 @@
+// feed -- the inputs, and the composed canary.site/1 document.
+//
+// The feed is validated before anyone sees it: composeFeed returns the
+// validator's errors and the CLI refuses to write on any (#1151 phase 2).
+// gatherInputs lives here, not in cli.mjs, so the CLI couples to one module;
+// reading the files is inputs.mjs's job.
+
+import { validateDocument } from '../../../lib/contracts/document.mjs';
+import { readInputs } from './inputs.mjs';
+import { flakyTests } from './flaky.mjs';
+import {
+  ciReadyAssessments,
+  latestPerKey,
+  registerAbstention,
+  withAbstentions,
+} from './assess.mjs';
+
+function uniqueScopes(records) {
+  const seen = new Map();
+  for (const { scope } of records)
+    seen.set(`${scope.id}\u0000${scope.env}`, {
+      id: scope.id,
+      env: scope.env,
+    });
+  return [...seen.values()];
+}
+
+export function composeFeed({
+  config,
+  runs,
+  flaky,
+  assessments,
+  register,
+  now,
+}) {
+  const doc = {
+    contract: 'canary.site/1',
+    generated_at: now,
+    scopes: uniqueScopes([{ scope: config.scope }, ...runs, ...assessments]),
+    suites: config.suites,
+    runs,
+    flaky,
+    assessments,
+    register,
+    features: config.features,
+    tag_groups: config.tagGroups,
+    not_applicable: config.notApplicable,
+  };
+  const { errors, warnings } = validateDocument(doc, { layer: 'site' });
+  return { doc, errors, warnings };
+}
+
+/**
+ * Reads every input the CLI names and returns composeFeed's arguments (less
+ * `now`). Each input it could not use is pushed onto `notes`.
+ * @throws on an unreadable config, record, store or ci-ready report
+ */
+export function gatherInputs(args, notes, now) {
+  const input = readInputs(args, notes);
+  const { config } = input;
+  const ci = ciReadyAssessments(input.report, config.scope, {
+    now,
+    source: args.ciReady ?? null,
+  });
+  if (ci.note) notes.push(ci.note);
+  const unread = registerAbstention(config.scope, now, input.ledgerUnread);
+  // Latest per key over REAL records only; abstentions fill what is left.
+  const assessments = withAbstentions(
+    latestPerKey([...input.assessments, ...ci.real]),
+    unread ? [...ci.synthetic, unread] : ci.synthetic,
+  );
+  return {
+    config,
+    runs: input.feed,
+    flaky: flakyTests(input.window),
+    assessments,
+    register: input.register,
+  };
+}

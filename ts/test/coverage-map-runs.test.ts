@@ -182,4 +182,22 @@ describe('readRuns (ADR 0052 features and level)', () => {
       ]),
     ).toEqual(['a', 'b']);
   });
+
+  it('makes an absolute result path under the root relative, and warns on one outside (#1988)', () => {
+    const p = runFile('abs.json', {
+      contract: 'canary.run/1',
+      results: [
+        { title: 'in', file: join(dir, 'e2e', 'a.spec.ts') },
+        { title: 'out', file: '/elsewhere/e2e/b.spec.ts' },
+      ],
+    });
+    const out = readRuns(dir, [p]);
+    expect(out.results.map((r) => r.file)).toEqual([
+      'e2e/a.spec.ts',
+      '/elsewhere/e2e/b.spec.ts',
+    ]);
+    expect(out.warnings).toEqual([
+      'abs.json: 1 result file(s) escape the root (results[1] /elsewhere/e2e/b.spec.ts); reported as not in the tree',
+    ]);
+  });
 });

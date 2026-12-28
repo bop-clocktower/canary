@@ -30,7 +30,7 @@ capability:
   interactive, session-generated, with a human reviewing framework choice and
   code before it lands. Prefer this for most day-to-day "write me a test"
   requests.
-- **`agents/skills/claude-code/canary-generate-test/SKILL.md`** — the batch
+- **`agents/skills/claude-code/generate-test/SKILL.md`** — the batch
   generation path (the `/canary-write-test` slash command). Prefer this for
   scripted/CI-driven generation where the output under `tests/generated/` is
   consumed programmatically.

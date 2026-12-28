@@ -53,7 +53,7 @@ function harnessInitCmd(name: string): string {
 
 /** The hand-written form canary's own `.claude/settings.json` uses. */
 function repoStyleCmd(name: string): string {
-  return `node "$(git rev-parse --show-toplevel)/.harness/hooks/${name}"`;
+  return `node "$CLAUDE_PROJECT_DIR/.harness/hooks/${name}"`;
 }
 
 function settings(

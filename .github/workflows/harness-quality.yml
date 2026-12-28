@@ -1,6 +1,11 @@
 name: Quality & Integrity
 
 on:
+  # Merge queue (ADR 0011 addendum, 2026-12-22). Every required check must
+  # report on the queue commit, or the entry waits out
+  # check_response_timeout_minutes and fails. Unfiltered, like pull_request.
+  merge_group:
+    types: [checks_requested]
   pull_request:
   push:
     branches:
@@ -19,9 +24,12 @@ env:
 # any other event falls back to its own SHA and never cancels, so a push to
 # `main` is never cancelled and never waits on another commit. Pinned by
 # ts/test/workflow-run-cost.test.ts.
+# #2090: the event is in the key because a merge-queue commit becomes main's
+# commit, so its queue run and its post-merge push run share a SHA.
 concurrency:
   group:
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -111,16 +119,17 @@ jobs:
       # fan out into a red abstention per ratchet.
       # `ts/test/workflow-false-green.test.ts` fails on a step that drops either.
 
-      # #1249. `agents/commands/gemini-cli/harness/*.toml` are generated from
-      # each skill's SKILL.md and headed "Do not edit", yet nothing regenerated
-      # or checked them, so Gemini users read instructions months out of date.
+      # #1249, #1269. `agents/commands/{gemini-cli,claude-code}/harness/` are
+      # generated from each skill's SKILL.md and skill.yaml and headed "Do not
+      # edit", yet nothing regenerated or checked them, so Gemini users read
+      # instructions months out of date and Claude Code was missing commands.
       # This regenerates into a temp dir with `$HARNESS_CLI_EXACT` (the version
       # resolved above, so the generator is the one the log reports, #1248) and fails
       # on any changed, missing or stale file; the log names the regenerate
       # command. `npx -p` puts that CLI on PATH. If the generator is unavailable
-      # or emits nothing, the script abstains with exit 3, which fails this
-      # step: a check that could not run is not a pass.
-      - name: Gemini CLI commands drift gate (blocking)
+      # or emits nothing for either platform, the script abstains with exit 3,
+      # which fails this step: a check that could not run is not a pass.
+      - name: Harness commands drift gate (blocking)
         if: ${{ !cancelled() && steps.harness-cli.outcome == 'success' }}
         run: |
           npx --yes -p "$HARNESS_CLI_EXACT" -c 'node scripts/gemini-commands-drift.mjs'
@@ -180,12 +189,22 @@ jobs:
           npx --yes -p "$HARNESS_CLI_EXACT" harness check-docs --json
           --min-coverage 0 > docs-report.json || true
 
+      # Every merge-base half below (docs, entropy, perf) runs on
+      # `merge_group` as well as `pull_request` (ADR 0011 addendum,
+      # 2026-12-22). On a queue commit the base is `merge_group.base_sha` and
+      # the head is the queue commit itself: this PR's change on top of `main`
+      # and of every entry ahead of it. That combined tree is what the
+      # absolute ceilings have to hold for (#660, #678), and it is the reason
+      # the repo uses a queue instead of turning `strict` off.
       - name: Harness Docs Coverage (merge base)
         if:
           ${{ !cancelled() && steps.harness-cli.outcome == 'success' &&
-          github.event_name == 'pull_request' }}
+          (github.event_name == 'pull_request' || github.event_name ==
+          'merge_group') }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA:
+            ${{ github.event.pull_request.base.sha ||
+            github.event.merge_group.base_sha }}
         run: |
           git worktree add --detach "$RUNNER_TEMP/docs-base" "$BASE_SHA"
           (cd "$RUNNER_TEMP/docs-base" &&
@@ -202,10 +221,10 @@ jobs:
           # and the base's baseline, which is how a LOWERED floor is caught
           # (#1241): the merge base is the one copy the PR cannot rewrite.
           DOCS_BASE_FLAG:
-            ${{ github.event_name == 'pull_request' && format('--base-report
-            docs-base-report.json --base-baseline
-            {0}/docs-base/.harness/docs-coverage-baseline.json', runner.temp) ||
-            '' }}
+            ${{ (github.event_name == 'pull_request' || github.event_name ==
+            'merge_group') && format('--base-report docs-base-report.json
+            --base-baseline {0}/docs-base/.harness/docs-coverage-baseline.json',
+            runner.temp) || '' }}
         run: |
           # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or four arguments (#1238)
           node scripts/docs-ratchet.mjs --report docs-report.json --cli-version "${{ steps.harness-cli.outputs.version }}" $DOCS_BASE_FLAG
@@ -271,9 +290,12 @@ jobs:
       - name: Harness Cleanup (Entropy Scan, merge base)
         if:
           ${{ !cancelled() && steps.harness-cli.outcome == 'success' &&
-          github.event_name == 'pull_request' }}
+          (github.event_name == 'pull_request' || github.event_name ==
+          'merge_group') }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA:
+            ${{ github.event.pull_request.base.sha ||
+            github.event.merge_group.base_sha }}
         run: |
           git worktree add --detach "$RUNNER_TEMP/entropy-base" "$BASE_SHA"
           cd "$RUNNER_TEMP/entropy-base"
@@ -288,10 +310,10 @@ jobs:
           # a PR, the base worktree's baseline is how a RAISED ceiling is
           # caught (#1247): the merge base is the one copy the PR cannot rewrite.
           BASE_FLAG:
-            ${{ github.event_name == 'pull_request' && format('--base-report
-            entropy-base-report.txt --base-baseline
-            {0}/entropy-base/.harness/entropy-baseline.json', runner.temp) || ''
-            }}
+            ${{ (github.event_name == 'pull_request' || github.event_name ==
+            'merge_group') && format('--base-report entropy-base-report.txt
+            --base-baseline {0}/entropy-base/.harness/entropy-baseline.json',
+            runner.temp) || '' }}
         run: |
           # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or four arguments (#1238)
           node scripts/entropy-ratchet.mjs --report entropy-report.txt --cli-version "${{ steps.harness-cli.outputs.version }}" $BASE_FLAG
@@ -343,10 +365,19 @@ jobs:
       - name: Harness Performance Check (merge base)
         if:
           ${{ !cancelled() && steps.harness-cli.outcome == 'success' &&
-          github.event_name == 'pull_request' }}
+          (github.event_name == 'pull_request' || github.event_name ==
+          'merge_group') }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA:
+            ${{ github.event.pull_request.base.sha ||
+            github.event.merge_group.base_sha }}
+        # The rename listing lets the ratchet re-key base findings to their new
+        # paths (#1773): without it a branch that only moves a file reads as
+        # adding every finding in it. renameLimit=0 so a large move is not
+        # silently left undetected (that would be a false red, never green).
         run: |
+          git -c diff.renameLimit=0 diff -z --name-status -M "$BASE_SHA" HEAD \
+            > perf-renames.txt
           git worktree add --detach "$RUNNER_TEMP/perf-base" "$BASE_SHA"
           cd "$RUNNER_TEMP/perf-base"
           npx --yes -p "$HARNESS_CLI_EXACT" harness check-perf \
@@ -360,11 +391,12 @@ jobs:
           # a PR, the base worktree's baseline is how a RAISED ceiling is
           # caught (#1257): the merge base is the one copy the PR cannot rewrite.
           PERF_BASE_FLAG:
-            ${{ github.event_name == 'pull_request' && format('--base-report
-            perf-base-report.txt --base-baseline
+            ${{ (github.event_name == 'pull_request' || github.event_name ==
+            'merge_group') && format('--base-report perf-base-report.txt
+            --renames perf-renames.txt --base-baseline
             {0}/perf-base/.harness/perf-baseline.json', runner.temp) || '' }}
         run: |
-          # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or four arguments (#1238)
+          # shellcheck disable=SC2086 # unquoted on purpose: the flag expands to zero or six arguments (#1238)
           node scripts/perf-ratchet.mjs --report perf-report.txt --cli-version "${{ steps.harness-cli.outputs.version }}" --report-root "$GITHUB_WORKSPACE" --base-report-root "$RUNNER_TEMP/perf-base" $PERF_BASE_FLAG
 
       # `check-operational-drift` is deliberately NOT wired here. #717 proposed
@@ -401,6 +433,12 @@ jobs:
             echo
             echo "::error::Security ledger is stale."
             echo "Run \`node scripts/security_ledger.mjs\` locally and commit the diff."
+            # The renderer reads the working tree, so a local audit's output
+            # changes the ledger without showing in the diff above (#1567).
+            sidecar=.harness/security/supply-chain.json
+            if [ -n "$(git status --porcelain -- "$sidecar")" ]; then
+              echo "$sidecar is not committed. If it was left by a local audit, delete or restore it and re-run the renderer."
+            fi
             exit 1
           fi
 
@@ -469,8 +507,8 @@ jobs:
     # The shipped `canary-test-cli` package (doctor, overlay commands, the MCP
     # bin). Its suite ran in NO CI job until #508 Wave 3: `release.yml` builds
     # the package at tag time but never tests it, so a regression here reached
-    # npm unchallenged. `npm test` also runs the gate-abstention drift check
-    # (`pretest`), which is what keeps npm/src/gate-result.ts identical to the
+    # npm unchallenged. Its test script also runs the gate-abstention drift
+    # check (`pretest`), which is what keeps npm/src/gate-result.ts identical to the
     # engine's copy -- and the npm half of the conformance registry, which
     # enforces nothing if it never executes.
     name: npm package
@@ -488,9 +526,21 @@ jobs:
         working-directory: npm
         run: npm ci
 
-      - name: Test (node:test + gate-abstention drift check)
+      # `test:coverage` is `npm test` under c8: the same tests and `pretest`
+      # drift check, plus the floors in npm/.c8rc.json (#1444).
+      - name: Test + coverage gate (node:test + gate-abstention drift check)
         working-directory: npm
-        run: npm test
+        run: npm run test:coverage
+
+      # The npm half of guardian's base report, as in ts-validate (#930).
+      - name: Upload lcov as the guardian base report
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-coverage-lcov-${{ github.sha }}
+          path: npm/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 30
 
   skills-validate:
     # Test harness for the JS skills (canary-savant first). Python + pytest are
@@ -600,11 +650,11 @@ jobs:
       # Never re-demote this step to advisory to make it pass.
       - name: Temporal-dependency findings (canary-blackhawk, strict)
         run:
-          node agents/skills/claude-code/canary-blackhawk/scripts/cli.mjs
-          ts/test agents/skills/test --strict
+          node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test
+          agents/skills/test --strict
       - name: Order-dependence findings (canary-savant, strict)
         run:
-          node agents/skills/claude-code/canary-savant/scripts/cli.mjs ts/test
+          node agents/skills/claude-code/savant/scripts/cli.mjs ts/test
           agents/skills/test --strict
 
       # Rehearsal (#834, ADR 0018). Every detector and ratchet above reports

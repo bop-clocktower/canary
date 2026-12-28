@@ -167,8 +167,8 @@ A new `canary critical-areas` sub-app, built by `buildCriticalAreasCommand`.
 - New `docs/guides/critical-areas.md`, with a markdown link to each new source
   file for the docs-coverage floor, and linked from `docs/guides/index.md`.
 - `README.md` command table.
-- `agents/skills/claude-code/canary-critical-areas/SKILL.md` names the CLI.
-- `agents/skills/claude-code/canary-katana/SKILL.md` carries the new line.
+- `agents/skills/claude-code/critical-areas/SKILL.md` names the CLI.
+- `agents/skills/claude-code/katana/SKILL.md` carries the new line.
 - `commands/canary-critical-areas.md` names the skill.
 - `AGENTS.md` gets one line at most, and only if a section already lists sibling
   producers. PRs #1537 and #1544 edit that file.

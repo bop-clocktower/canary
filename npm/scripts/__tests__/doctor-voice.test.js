@@ -130,7 +130,7 @@ describe('selector conformance with the test reporter', () => {
         'agents',
         'skills',
         'claude-code',
-        'canary-test-reporter',
+        'test-reporter',
         'scripts',
         'voice.mjs',
       )

@@ -3,10 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { buildFromRoot } from '../src/coverage-map/build.js';
-import {
-  PREVIEW_SCHEMA,
-  toJson,
-} from '../src/coverage-map/report/denominator.js';
+import { COVERAGE_SCHEMA, toJson } from '../src/coverage-map/report/export.js';
 import { renderMarkdown } from '../src/coverage-map/report/render.js';
 
 const FIXTURE = join(
@@ -15,7 +12,11 @@ const FIXTURE = join(
   'coverage-map',
   'monorepo',
 );
-const r = buildFromRoot(FIXTURE, { runs: ['runs/web-e2e.run.json'] });
+const NOW = '2026-12-22T00:00:00Z';
+const r = buildFromRoot(FIXTURE, {
+  runs: ['runs/web-e2e.run.json'],
+  nowMs: Date.parse(NOW),
+});
 if (r.map === null) throw new Error(r.errors.join('\n'));
 const map = r.map;
 const runs = r.runs;
@@ -23,15 +24,24 @@ const runs = r.runs;
 describe('renderMarkdown', () => {
   const md = renderMarkdown(map, runs);
 
-  it('prints the runs and results read, zero when no --runs was given (N10)', () => {
-    expect(md).toContain('- Runs read: 1; results read: 2');
-    expect(renderMarkdown(map)).toContain('- Runs read: 0; results read: 0');
+  it('prints one results-read count with its --runs files, zero when no --runs was given (N10)', () => {
+    expect(md).toContain(
+      '- Results read: 2 (2 from 1 --runs file(s); 0 from 0 source(s))',
+    );
+    expect(md).not.toContain('Runs read');
+    const bare = buildFromRoot(FIXTURE, { nowMs: Date.parse(NOW) });
+    if (bare.map === null) throw new Error(bare.errors.join('\n'));
+    expect(renderMarkdown(bare.map, bare.runs)).toContain(
+      '- Results read: 0 (0 from 0 --runs file(s); 0 from 0 source(s))',
+    );
   });
 
   it('prints every denominator up front', () => {
     expect(md).toContain(
       [
-        '# Coverage map (static level: files)',
+        '# Coverage map',
+        '',
+        '**0 of 1 journeys covered at every depth** (0 of 1 at every automated depth, manual left out)',
         '',
         '- Files listed: 18 (0 tracked files skipped in dependency directories)',
         '- Journeys: 1 (1 undeclared; 0 excluded, not counted)',
@@ -49,24 +59,46 @@ describe('renderMarkdown', () => {
       '| Journey | unit | api | ui_e2e | manual | perf | a11y |',
     );
     expect(md).toContain(
-      '| member-login (undeclared) | gap | gap | files (1) | unknown (no catalog adapter) | gap | gap |',
+      '| member-login (undeclared) | gap | gap | covered (1 fresh) · files (1) | unknown (no catalog adapter) | gap | gap |',
     );
   });
 
   it('keeps the file count on an unknown cell that has tests (I7)', () => {
     const journeys = map.journeys.map((j) => ({
       ...j,
-      cells: {
-        ...j.cells,
-        manual: {
-          static: 'files' as const,
-          tests: 2,
-          state: 'unknown' as const,
-        },
+      graded: {
+        ...j.graded,
+        manual: { ...j.graded.manual, static: 'files' as const, tests: 2 },
       },
     }));
     expect(renderMarkdown({ ...map, journeys })).toContain(
-      '| member-login (undeclared) | gap | gap | files (1) | unknown, files (2) | gap | gap |',
+      '| member-login (undeclared) | gap | gap | covered (1 fresh) · files (1) | unknown (no catalog adapter) · files (2) | gap | gap |',
+    );
+  });
+
+  it('prints the grading counts after the P1 denominators (T2)', () => {
+    expect(md).toContain(
+      [
+        '- Manifest globs: 0 (0 matched nothing)',
+        '- Cells graded: 6 (live journeys x applicable depths; na and excluded cells not counted)',
+        '- Results read: 2 (2 from 1 --runs file(s); 0 from 0 source(s)); on placed test files: 1; unjoinable paths: 0',
+      ].join('\n'),
+    );
+  });
+
+  it('abstains the headline when no journey is live (T3)', () => {
+    const none = {
+      ...map,
+      journeys: [],
+      headline: {
+        coveredEveryDepth: null,
+        coveredEveryAutomatedDepth: null,
+        journeys: 0,
+        abstained: true,
+      },
+    };
+    expect(renderMarkdown(none)).toContain(
+      '**Headline: abstained** (0 journeys to grade; this is not a pass).',
     );
   });
 
@@ -266,9 +298,9 @@ describe('toJson', () => {
     expect(empty.abstained).toBe(true);
   });
 
-  it('carries the preview schema id and the denominators', () => {
-    expect(json.schema).toBe(PREVIEW_SCHEMA);
-    expect(json.static).toBe('files');
+  it('carries the schema id and the denominators', () => {
+    expect(json.schema).toBe(COVERAGE_SCHEMA);
+    expect(json).not.toHaveProperty('static');
     expect(json.denominator).toEqual({
       journeys: 1,
       excludedJourneys: 0,
@@ -295,6 +327,8 @@ describe('toJson', () => {
       unmatchedGlobs: 0,
       runsRead: 1,
       resultsRead: 2,
+      cellsGraded: 6,
+      unmappedEndpoints: null,
     });
     expect(json.folded).toEqual([]);
     expect(json.skippedTracked).toEqual([]);
@@ -375,7 +409,9 @@ describe('toJson', () => {
     expect(out.unclassified[0]?.ignored).toEqual(why);
   });
 
-  it('does not claim an unmapped-endpoint count it did not grade', () => {
-    expect(JSON.stringify(json)).not.toContain('unmappedEndpoints');
+  it('prints the unmapped-endpoint count as null: not graded until P3', () => {
+    expect(
+      (json.denominator as Record<string, unknown>).unmappedEndpoints,
+    ).toBeNull();
   });
 });

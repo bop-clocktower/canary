@@ -27,6 +27,7 @@ import {
 import { attributeLines } from '../src/guardian/diff-coverage/lexical/continuation.js';
 import { renderFindings } from '../src/guardian/pr-check.js';
 import { mkTmp, rmTmp } from './guardian-cli-testkit.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
 
 const SOURCE = [
   '// Budget rendering, synthesized from the #1274 shape.', // 1
@@ -129,7 +130,7 @@ describe('#1314: continuation lines of a multi-line statement are coverable', ()
 describe('attributeLines: the lexical continuation judgement', () => {
   const at = (src: string[], measured: number[], added: number[]) =>
     Object.fromEntries(
-      attributeLines(added, new Set(measured), src.join('\n')) ?? [],
+      attributeLines(added, new Set(measured), src.join('\n'), 'a.ts') ?? [],
     );
 
   it('a type alias inside a block is not a continuation of the block opener', () => {
@@ -196,16 +197,18 @@ describe('attributeLines: the lexical continuation judgement', () => {
   });
 
   it('cannot judge (null) with no source, so the caller fails closed', () => {
-    expect(attributeLines([1, 2], new Set([1]), null)).toBeNull();
+    expect(attributeLines([1, 2], new Set([1]), null, 'a.ts')).toBeNull();
   });
 
   it('cannot judge a source shorter than the diff (source/diff mismatch)', () => {
-    expect(attributeLines([1, 9], new Set([1]), 'a();\nb();')).toBeNull();
+    expect(
+      attributeLines([1, 9], new Set([1]), 'a();\nb();', 'a.ts'),
+    ).toBeNull();
   });
 
   it('cannot judge a source over the scan cap', () => {
     const huge = 'x();\n'.repeat(600_000);
-    expect(attributeLines([2], new Set([1]), huge)).toBeNull();
+    expect(attributeLines([2], new Set([1]), huge, 'a.ts')).toBeNull();
   });
 
   it('a statement longer than any fixed look-back window is still attributed', () => {
@@ -214,23 +217,36 @@ describe('attributeLines: the lexical continuation judgement', () => {
     expect(at(src, [1], [503])).toEqual({ 503: 1 });
   });
 
-  it('stays linear on adversarial input (nested open blocks, long lines)', () => {
-    const long = 'v'.repeat(1000);
-    const src = Array.from({ length: 600 }, (_, i) =>
+  // A growth ratio, not a wall-clock bound, which read 1265 ms under load
+  // (#2060). Grown in line count and in line length apart: with both at once,
+  // the lexer's per-character cost hid a per-line rescan of the prefix.
+  const blocks = (n: number, long: string) =>
+    Array.from({ length: n }, (_, i) =>
       i % 2 === 0 ? `if (a) { ${long}` : '  type T = 1;',
     );
-    const measured = src.map((_, i) => i + 1).filter((n) => n % 2 === 1);
-    const added = src.map((_, i) => i + 1);
-    const t = performance.now();
-    attributeLines(added, new Set(measured), src.join('\n'));
-    expect(performance.now() - t).toBeLessThan(1000);
-  });
+  it.each([
+    ['nested open blocks', (m: number) => blocks(1000 * m, '')],
+    ['long lines', (m: number) => blocks(4, 'v'.repeat(10_000 * m))],
+  ])(
+    'stays linear on adversarial input (%s)',
+    (_label, source) => {
+      expectScaling((m) => {
+        const src = source(m);
+        const measured = new Set(src.map((_, i) => i + 1).filter((k) => k % 2));
+        const added = src.map((_, i) => i + 1);
+        const text = src.join('\n');
+        expect(attributeLines(added, measured, text, 'a.ts')).not.toBeNull();
+        return () => attributeLines(added, measured, text, 'a.ts');
+      });
+    },
+    SCALING_TIMEOUT_MS,
+  );
 });
 
 /**
  * #1408: a source the lexer loses falls back to "nearest record above". The
  * lexer is lost here by a regex after `)`, which the regex rule reads as
- * division, so its `//` is stripped as a comment and its `\(` stays open. (The
+ * division, so its `\(` stays open. (The
  * `report-anchor.ts` trigger stopped losing the lexer in #1515; this fixture has
  * to stay lost to reach the fallback.) With no record above, that pointed a line at
  * line 0, which has no hits, so module-load imports became a finding. Synthesized
@@ -260,7 +276,12 @@ describe('#1408: no recorded line above means no attribution, not line 0', () =>
   const MEASURED_FROM_26 = [26, 27, 28, 31];
   const ALL = ORPHAN_SRC.map((_, i) => i + 1);
   const attribute = () =>
-    attributeLines(ALL, new Set(MEASURED_FROM_26), ORPHAN_SRC.join('\n'))!;
+    attributeLines(
+      ALL,
+      new Set(MEASURED_FROM_26),
+      ORPHAN_SRC.join('\n'),
+      'a.ts',
+    )!;
 
   it('lines above the first record are left unattributed (not coverable)', () => {
     const out = attribute();

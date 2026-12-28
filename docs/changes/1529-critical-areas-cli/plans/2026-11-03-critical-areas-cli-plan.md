@@ -82,7 +82,7 @@ them.
   `recordedLines` and `matchFile`.
 - `ts/src/core/inventory-checks.ts:103` reads `risk_score`;
   `ts/src/briefing/inputs.ts:83` reads `rank_score`.
-- `agents/skills/claude-code/canary-katana/scripts/alarm.mjs:41` is the notice;
+- `agents/skills/claude-code/katana/scripts/alarm.mjs:41` is the notice;
   `agents/skills/test/canary-katana.test.ts:768` pins it; lines 1735, 1751 and
   1792 use `toContain` with the constant and need no edit.
 - `agents/skills/test/canary-katana.test.ts:785-800` shows the alarm fixture:
@@ -104,10 +104,10 @@ them.
 - MODIFY ts/test/cli-command-registry.test.ts (`'critical-areas'` after
   `'order'`)
 - MODIFY ts/test/gate-conformance.test.ts (abstention row)
-- MODIFY agents/skills/claude-code/canary-katana/scripts/alarm.mjs
+- MODIFY agents/skills/claude-code/katana/scripts/alarm.mjs
 - MODIFY agents/skills/test/canary-katana.test.ts
-- MODIFY agents/skills/claude-code/canary-katana/SKILL.md
-- MODIFY agents/skills/claude-code/canary-critical-areas/SKILL.md
+- MODIFY agents/skills/claude-code/katana/SKILL.md
+- MODIFY agents/skills/claude-code/critical-areas/SKILL.md
 - MODIFY commands/canary-critical-areas.md
 - MODIFY README.md
 - MODIFY docs/guides/index.md
@@ -1150,7 +1150,7 @@ is in Task 10.
    `process.execPath`, encoding `utf-8`, and the arguments:
 
    ```text
-   <REPO_ROOT>/agents/skills/claude-code/canary-katana/scripts/cli.mjs
+   <REPO_ROOT>/agents/skills/claude-code/katana/scripts/cli.mjs
    --repo <root> --diff-file <diff> --critical-areas <out> --json --no-write
    ```
 
@@ -1177,9 +1177,9 @@ is in Task 10.
 ### Task 8: Katana's degraded line names the generator
 
 **Depends on:** none | **Files:**
-agents/skills/claude-code/canary-katana/scripts/alarm.mjs,
+agents/skills/claude-code/katana/scripts/alarm.mjs,
 agents/skills/test/canary-katana.test.ts,
-agents/skills/claude-code/canary-katana/SKILL.md
+agents/skills/claude-code/katana/SKILL.md
 
 1. In `agents/skills/test/canary-katana.test.ts:768`, change the pin to:
 
@@ -1200,7 +1200,7 @@ agents/skills/claude-code/canary-katana/SKILL.md
      'run `canary critical-areas`, then pass --critical-areas .canary/critical-areas.json';
    ```
 
-4. In `agents/skills/claude-code/canary-katana/SKILL.md:218`, replace the fenced
+4. In `agents/skills/claude-code/katana/SKILL.md:218`, replace the fenced
    line with the `DEGRADED_NOTICE` text pinned in step 1.
 5. Re-run. Observe pass, including the `toContain` uses at lines 1735, 1751
    and 1792.
@@ -1210,7 +1210,7 @@ agents/skills/claude-code/canary-katana/SKILL.md
 ### Task 9: Command points at the skill; skill names the CLI
 
 **Depends on:** Task 7 | **Files:** commands/canary-critical-areas.md,
-agents/skills/claude-code/canary-critical-areas/SKILL.md,
+agents/skills/claude-code/critical-areas/SKILL.md,
 ts/test/critical-areas-consumers.test.ts
 
 1. Add to `critical-areas-consumers.test.ts` (criterion 11):
@@ -1232,10 +1232,10 @@ ts/test/critical-areas-consumers.test.ts
    ```
 
 2. Run it. Observe failure: the
-   `agents/agents/claude-code/canary-critical-areas.md` file is absent.
+   `agents/agents/claude-code/critical-areas.md` file is absent.
 3. In `commands/canary-critical-areas.md`, replace line 9 with:
    ``Use the `canary-critical-areas` skill to identify the highest-risk areas.``
-4. In `agents/skills/claude-code/canary-critical-areas/SKILL.md`, under
+4. In `agents/skills/claude-code/critical-areas/SKILL.md`, under
    `## Optional Artifact`, before "When `--save`…", add:
 
    ```markdown

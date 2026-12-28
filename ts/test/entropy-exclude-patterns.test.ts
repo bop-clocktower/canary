@@ -188,7 +188,7 @@ describe('entropy.excludePatterns repo-rooted entries', () => {
   // premise is false, and the zero match is the *evidence* that the entry is
   // working rather than that it is dead. `tests/generated/` is a live output
   // path written by this repo's own generate-test pipeline
-  // (`ts/src/cli-commands.ts`, `agents/skills/claude-code/canary-generate-test`),
+  // (`ts/src/cli-commands.ts`, `agents/skills/claude-code/generate-test`),
   // gitignored at `.gitignore:3`, and excluded deliberately by #727 because
   // the analyzer has no `.gitignore` awareness and walks with `dot: true`.
   // Without the entry a developer's working directory measures the ratchet

@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { MissingRootError, buildFromRoot } from '../src/coverage-map/build.js';
 import type { CoverageMap } from '../src/coverage-map/map.js';
 import { checkedOf } from '../src/coverage-map/report/denominator.js';
+import { DEFAULT_HISTORY } from '../src/coverage-map/results/collect.js';
+import { NdjsonHistoryStore } from '../src/history/ndjson-store.js';
 
 const FIXTURE = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -158,6 +160,105 @@ describe('buildFromRoot on the monorepo fixture', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('fails validation when a journey path names a listed directory (#1988)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cm-build-'));
+    try {
+      const config = join(dir, 'cov.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          schema: 'canary.coverage-config/1',
+          journeys: [{ id: 'login', paths: ['apps/web/e2e'] }],
+        }),
+      );
+      expect(buildFromRoot(FIXTURE, { config })).toEqual({
+        map: null,
+        errors: [
+          `${config}: journey "login" path "apps/web/e2e" is a directory, which matches no file; use "apps/web/e2e/**" for every file under it`,
+        ],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const GRADED = join(FIXTURE, '..', 'monorepo-graded', 'coverage.json');
+  const NOW = Date.parse('2026-12-22T00:00:00Z');
+
+  it('grades the map: --runs results, the HEAD commit and the default store (P2)', () => {
+    const r = buildFromRoot(FIXTURE, {
+      runs: ['runs/web-e2e.run.json'],
+      nowMs: NOW,
+    });
+    if (r.map === null) throw new Error(r.errors.join('\n'));
+    expect(r.map.journeys[0]?.graded.ui_e2e).toMatchObject({
+      state: 'covered',
+      fresh: 1,
+    });
+    expect(r.map.commit).toMatch(/^[0-9a-f]{40,64}$/);
+    expect(r.map.grading.results).toMatchObject({
+      rows: 2,
+      fromRuns: 2,
+      sources: [],
+      defaultHistory: 'absent',
+    });
+    expect(r.map.grading.ci.workflows).toBe(0);
+  });
+
+  it('keeps a named --results file that is missing, with its error, named relative to the working directory (C6)', () => {
+    const missing = join(tmpdir(), 'cm-build-missing', 'vitest.json');
+    const r = buildFromRoot(FIXTURE, {
+      config: GRADED,
+      results: [missing],
+      nowMs: NOW,
+      cwd: tmpdir(),
+    });
+    if (r.map === null) throw new Error(r.errors.join('\n'));
+    expect(r.map.grading.results.sources).toEqual([
+      {
+        path: 'cm-build-missing/vitest.json',
+        kind: 'report',
+        named: true,
+        rows: 0,
+        unjoinable: 0,
+        undated: 0,
+        error: 'not found',
+      },
+    ]);
+    const points = r.map.journeys.find((j) => j.id === 'member-points');
+    expect(points?.graded.unit).toMatchObject({
+      state: 'unknown',
+      source: 'results not read: cm-build-missing/vitest.json (not found)',
+    });
+  });
+
+  it('fails validation on a waiver that names no journey (C7)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cm-build-'));
+    try {
+      const config = join(dir, 'cov.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          schema: 'canary.coverage-config/1',
+          waivers: [
+            {
+              journey: 'nope',
+              depth: 'unit',
+              reason: 'r',
+              issue: 'https://github.com/acme/app/issues/1',
+            },
+          ],
+        }),
+      );
+      expect(buildFromRoot(FIXTURE, { config })).toEqual({
+        map: null,
+        errors: [`${config}: waivers[0] (nope unit): names no journey`],
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 /** A scratch git repo holding `files`, every one tracked (`add -f`). */
@@ -225,6 +326,55 @@ describe('buildFromRoot on a git checkout', () => {
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('rebases history rows from the git top-level to --root; rows outside it join nothing', () => {
+    const repo = trackedRepo({
+      'apps/web/next.config.js': 'module.exports = {};',
+      'apps/web/src/a.test.ts':
+        "import { it } from 'vitest';\nit('a', () => {});",
+      'apps/web/.canary/coverage.json': JSON.stringify({
+        schema: 'canary.coverage-config/1',
+        journeys: [{ id: 'points', name: 'Points', deployables: ['.'] }],
+      }),
+    });
+    const root = join(repo, 'apps', 'web');
+    const ids = { run_id: 'r1', suite: 'unit', repo: 'acme/app' };
+    const row = (test_file: string, status: string) => ({
+      ...ids,
+      test_name: test_file,
+      test_file,
+      status,
+    });
+    new NdjsonHistoryStore(join(root, DEFAULT_HISTORY)).pushRun(
+      {
+        ...ids,
+        branch: 'main',
+        commit_sha: 'abc1234',
+        timestamp: '2026-12-20T08:00:00+00:00',
+        total: 2,
+        passed: 1,
+        failed: 1,
+        flaky: 0,
+        skipped: 0,
+      },
+      // The store keys from the top-level: the first row is this root's
+      // src/a.test.ts; the second is a different, top-level src/a.test.ts.
+      [row('apps/web/src/a.test.ts', 'passed'), row('src/a.test.ts', 'failed')],
+    );
+    try {
+      const r = buildFromRoot(root, { nowMs: Date.parse('2026-12-22') });
+      if (r.map === null) throw new Error(r.errors.join('\n'));
+      expect(r.map.grading.results.rows).toBe(1);
+      expect(r.map.grading.results.sources[0]?.unjoinable).toBe(1);
+      expect(r.map.journeys[0]?.graded.unit).toMatchObject({
+        state: 'covered',
+        fresh: 1,
+        failing: 0,
+      });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
     }
   });
 

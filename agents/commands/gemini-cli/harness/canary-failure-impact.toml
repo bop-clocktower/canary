@@ -10,7 +10,7 @@ Trace the downstream blast radius of an undetected failure for a given test, fun
 </objective>
 
 <execution_context>
---- SKILL.md (agents/skills/claude-code/canary-failure-impact/SKILL.md) ---
+--- SKILL.md (agents/skills/claude-code/failure-impact/SKILL.md) ---
 ---
 name: canary-failure-impact
 description: >
@@ -198,7 +198,7 @@ Failure impact — src/loyalty/points.service.ts::accruePoints
   the change is an API/schema change with before/after specs available
 
 
---- skill.yaml (agents/skills/claude-code/canary-failure-impact/skill.yaml) ---
+--- skill.yaml (agents/skills/claude-code/failure-impact/skill.yaml) ---
 name: canary-failure-impact
 version: '1.0.0'
 description:

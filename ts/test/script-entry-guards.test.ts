@@ -93,6 +93,8 @@ const NOT_ENTRY_GUARDED: Record<string, string> = {
   'scripts/route-queue.mjs': 'runs unconditionally; import.meta finds roadmap',
   'npm/scripts/engine-runner.mjs':
     'never runs; exports the generated runner as a string',
+  'npm/scripts/stage-package-docs.mjs':
+    'runs unconditionally; import.meta finds the package dir',
 };
 
 interface Case {

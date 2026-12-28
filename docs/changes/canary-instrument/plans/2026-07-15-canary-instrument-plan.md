@@ -16,7 +16,7 @@ made, using OTel span parent/child relationships — no manual bookkeeping in
 test code.
 
 **Architecture:** A skill directory at
-`agents/skills/claude-code/canary-instrument/` with a `scripts/` package of
+`agents/skills/claude-code/instrument/` with a `scripts/` package of
 three small Python modules (`run_types.py`, `span_reader.py`, `cli.py`) plus
 a Node/TS `otel_bootstrap/` pair the consumer wires into their own suite
 (`instrument.mjs`, `playwright-fixture.ts`). No dependency on any other
@@ -103,13 +103,13 @@ no new public CLI surface beyond `canary skills run`)
 ## File Map
 
 ```text
-CREATE agents/skills/claude-code/canary-instrument/scripts/__init__.py
-CREATE agents/skills/claude-code/canary-instrument/scripts/run_types.py
-CREATE agents/skills/claude-code/canary-instrument/scripts/span_reader.py
-CREATE agents/skills/claude-code/canary-instrument/scripts/cli.py
-CREATE agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/instrument.mjs
-CREATE agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/playwright-fixture.ts
-CREATE agents/skills/claude-code/canary-instrument/SKILL.md
+CREATE agents/skills/claude-code/instrument/scripts/__init__.py
+CREATE agents/skills/claude-code/instrument/scripts/run_types.py
+CREATE agents/skills/claude-code/instrument/scripts/span_reader.py
+CREATE agents/skills/claude-code/instrument/scripts/cli.py
+CREATE agents/skills/claude-code/instrument/scripts/otel_bootstrap/instrument.mjs
+CREATE agents/skills/claude-code/instrument/scripts/otel_bootstrap/playwright-fixture.ts
+CREATE agents/skills/claude-code/instrument/SKILL.md
 CREATE tests/unit/test_canary_instrument.py
 CREATE docs/knowledge/decisions/0006-otel-test-side-tracing.md
 MODIFY docs/knowledge/decisions/README.md (add index row)
@@ -153,8 +153,8 @@ order.
 ### Task 1: `run_types.py` — `RequestSpan`/`TestTrace`/`Trace`/`RunArtifact`
 
 **Depends on:** none | **Files:**
-`agents/skills/claude-code/canary-instrument/scripts/__init__.py`,
-`agents/skills/claude-code/canary-instrument/scripts/run_types.py`,
+`agents/skills/claude-code/instrument/scripts/__init__.py`,
+`agents/skills/claude-code/instrument/scripts/run_types.py`,
 `tests/unit/test_canary_instrument.py`
 
 **Interfaces:**
@@ -331,8 +331,8 @@ Run: `harness validate`
 Expected: PASS.
 
 ```bash
-git add agents/skills/claude-code/canary-instrument/scripts/__init__.py \
-        agents/skills/claude-code/canary-instrument/scripts/run_types.py \
+git add agents/skills/claude-code/instrument/scripts/__init__.py \
+        agents/skills/claude-code/instrument/scripts/run_types.py \
         tests/unit/test_canary_instrument.py
 git commit -m "feat(canary-instrument): run.json v1 contract dataclasses"
 ```
@@ -342,7 +342,7 @@ git commit -m "feat(canary-instrument): run.json v1 contract dataclasses"
 ### Task 2: `span_reader.py` — single-trace correlation (root resolution, `__setup__` bucket)
 
 **Depends on:** Task 1 | **Files:**
-`agents/skills/claude-code/canary-instrument/scripts/span_reader.py`,
+`agents/skills/claude-code/instrument/scripts/span_reader.py`,
 `tests/unit/test_canary_instrument.py` (append)
 
 **Interfaces:**
@@ -567,7 +567,7 @@ Run: `harness validate`
 Expected: PASS.
 
 ```bash
-git add agents/skills/claude-code/canary-instrument/scripts/span_reader.py \
+git add agents/skills/claude-code/instrument/scripts/span_reader.py \
         tests/unit/test_canary_instrument.py
 git commit -m "feat(canary-instrument): single-trace span correlation + __setup__ bucket"
 ```
@@ -577,7 +577,7 @@ git commit -m "feat(canary-instrument): single-trace span correlation + __setup_
 ### Task 3: `span_reader.py` — multi-worker merge + malformed-line skip
 
 **Depends on:** Task 2 | **Files:**
-`agents/skills/claude-code/canary-instrument/scripts/span_reader.py`
+`agents/skills/claude-code/instrument/scripts/span_reader.py`
 (no new functions — this task extends test coverage of the existing
 `read_traces`/`_read_jsonl` against multi-file and torn-line inputs),
 `tests/unit/test_canary_instrument.py` (append)
@@ -672,7 +672,7 @@ Expected: PASS.
 
 ```bash
 git add tests/unit/test_canary_instrument.py \
-        agents/skills/claude-code/canary-instrument/scripts/span_reader.py
+        agents/skills/claude-code/instrument/scripts/span_reader.py
 git commit -m "test(canary-instrument): multi-worker merge + malformed-line coverage"
 ```
 
@@ -681,7 +681,7 @@ git commit -m "test(canary-instrument): multi-worker merge + malformed-line cove
 ### Task 4: `cli.py` — argument surface, `run.json` output, exit codes
 
 **Depends on:** Task 1, Task 2, Task 3 | **Files:**
-`agents/skills/claude-code/canary-instrument/scripts/cli.py`,
+`agents/skills/claude-code/instrument/scripts/cli.py`,
 `tests/unit/test_canary_instrument.py` (append)
 
 **Interfaces:**
@@ -856,7 +856,7 @@ Run: `harness validate`
 Expected: PASS.
 
 ```bash
-git add agents/skills/claude-code/canary-instrument/scripts/cli.py \
+git add agents/skills/claude-code/instrument/scripts/cli.py \
         tests/unit/test_canary_instrument.py
 git commit -m "feat(canary-instrument): CLI wiring + run.json output + exit contract"
 ```
@@ -872,8 +872,8 @@ git commit -m "feat(canary-instrument): CLI wiring + run.json output + exit cont
 **Depends on:** none (independent of the Python modules — no code import
 relationship; sequenced here to match the spec's Implementation Order)
 | **Files:**
-`agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/instrument.mjs`,
-`agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/playwright-fixture.ts`
+`agents/skills/claude-code/instrument/scripts/otel_bootstrap/instrument.mjs`,
+`agents/skills/claude-code/instrument/scripts/otel_bootstrap/playwright-fixture.ts`
 
 **Interfaces:** No Python interface — these are runtime fixture files the
 *consumer* imports into their own suite (not independently pytest-testable;
@@ -1019,7 +1019,7 @@ export function withTestSpan<T extends TestType<any, any>>(base: T): T {
 
 - [ ] **Step 3: Syntax-check both files (no OTel deps installed in this repo — structural check only)**
 
-Run: `node --check agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/instrument.mjs`
+Run: `node --check agents/skills/claude-code/instrument/scripts/otel_bootstrap/instrument.mjs`
 Expected: no output (valid ESM syntax). `.ts` has no equivalent
 dependency-free check in this repo (the consumer supplies `@opentelemetry/api`
 and `@playwright/test` types); review the file by eye against the
@@ -1032,8 +1032,8 @@ Run: `harness validate`
 Expected: PASS.
 
 ```bash
-git add agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/instrument.mjs \
-        agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/playwright-fixture.ts
+git add agents/skills/claude-code/instrument/scripts/otel_bootstrap/instrument.mjs \
+        agents/skills/claude-code/instrument/scripts/otel_bootstrap/playwright-fixture.ts
 git commit -m "feat(canary-instrument): OTel bootstrap + root-span Playwright fixture"
 ```
 
@@ -1092,7 +1092,7 @@ git commit -m "test(canary-instrument): de-id guard for the shipped skill direct
 ### Task 7: `SKILL.md` — invocation, wiring steps, discoverability test
 
 **Depends on:** Task 6 | **Files:**
-`agents/skills/claude-code/canary-instrument/SKILL.md`,
+`agents/skills/claude-code/instrument/SKILL.md`,
 `tests/unit/test_canary_instrument.py` (append)
 
 **Interfaces:**
@@ -1119,7 +1119,7 @@ Expected: FAIL — `canary-instrument` not found (no `SKILL.md` yet).
 
 - [ ] **Step 3: Write `SKILL.md`**
 
-Create `agents/skills/claude-code/canary-instrument/SKILL.md`:
+Create `agents/skills/claude-code/instrument/SKILL.md`:
 
 ````markdown
 ---
@@ -1158,7 +1158,7 @@ npm install --save-dev \
 `webServer`/CI step):
 
 ```bash
-NODE_OPTIONS="--import ./node_modules/canary/agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/instrument.mjs" \
+NODE_OPTIONS="--import ./node_modules/canary/agents/skills/claude-code/instrument/scripts/otel_bootstrap/instrument.mjs" \
   npx playwright test
 ```
 
@@ -1277,19 +1277,19 @@ field.
 Run: `python -m pytest tests/unit/test_canary_instrument.py -v`
 Expected: PASS (24 tests: 22 from Tasks 1–4/6, this discoverability test,
 and the de-id test now also matching `SKILL.md`'s content).
-Run: `npx markdownlint-cli2 agents/skills/claude-code/canary-instrument/SKILL.md`
+Run: `npx markdownlint-cli2 agents/skills/claude-code/instrument/SKILL.md`
 (or the repo's configured markdownlint command)
 Expected: no errors.
 
 Also confirm the CLI runs end to end:
-Run: `python agents/skills/claude-code/canary-instrument/scripts/cli.py --spans /tmp/no-such-dir --output /tmp/canary-instrument-smoke`
+Run: `python agents/skills/claude-code/instrument/scripts/cli.py --spans /tmp/no-such-dir --output /tmp/canary-instrument-smoke`
 Expected: prints `canary-instrument: wrote ... (0 spans, 0 test buckets)`;
 exit 0; `/tmp/canary-instrument-smoke/run.json` exists with an empty trace.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/skills/claude-code/canary-instrument/SKILL.md \
+git add agents/skills/claude-code/instrument/SKILL.md \
         tests/unit/test_canary_instrument.py
 git commit -m "feat(canary-instrument): SKILL.md + discoverability test"
 ```
@@ -1434,8 +1434,8 @@ additive extension point preserved."
 ## References
 
 - `docs/changes/canary-instrument/proposal.md`
-- `agents/skills/claude-code/canary-instrument/scripts/span_reader.py`
-- `agents/skills/claude-code/canary-instrument/scripts/otel_bootstrap/`
+- `agents/skills/claude-code/instrument/scripts/span_reader.py`
+- `agents/skills/claude-code/instrument/scripts/otel_bootstrap/`
 - Roadmap: "Overlay Upstreaming" → "OTel instrumentation bootstrap"
 ```
 
@@ -1497,7 +1497,7 @@ export OTEL_EXPORTER_OTLP_ENDPOINT="$(canary company-knowledge show --json | jq 
 npx playwright test
 ```
 
-See `agents/skills/claude-code/canary-instrument/SKILL.md` for the full
+See `agents/skills/claude-code/instrument/SKILL.md` for the full
 setup.
 ````
 
@@ -1545,7 +1545,7 @@ Expected: PASS.
 - [ ] **Step 4: Grep the whole skill tree for residual client strings (belt-and-suspenders, matches Task 6's assertions manually)**
 
 Run a case-insensitive grep of
-`agents/skills/claude-code/canary-instrument/` for the same terms Task 6's
+`agents/skills/claude-code/instrument/` for the same terms Task 6's
 banned-token list guards against — expect no output.
 
 - [ ] **Step 5: Open the PR**

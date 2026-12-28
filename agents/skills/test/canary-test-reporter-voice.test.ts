@@ -11,14 +11,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { main } from '../claude-code/canary-test-reporter/scripts/cli.mjs';
+import { main } from '../claude-code/test-reporter/scripts/cli.mjs';
 import {
   flavorOn,
   loadLines,
   momentFor,
   pickLine,
   voiceFooter,
-} from '../claude-code/canary-test-reporter/scripts/voice.mjs';
+} from '../claude-code/test-reporter/scripts/voice.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..', '..', '..');
@@ -27,7 +27,7 @@ const SKILL_LINES = path.join(
   HERE,
   '..',
   'claude-code',
-  'canary-test-reporter',
+  'test-reporter',
   'voice-lines.json',
 );
 

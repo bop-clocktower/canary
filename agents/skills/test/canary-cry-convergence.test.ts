@@ -16,9 +16,9 @@ import {
   decideRound,
   fingerprint,
   planRounds,
-} from '../claude-code/canary-cry/scripts/convergence.mjs';
-import { buildMatrix } from '../claude-code/canary-cry/scripts/matrix.mjs';
-import { INTENSITY_CEILING } from '../claude-code/canary-cry/scripts/patterns.mjs';
+} from '../claude-code/cry/scripts/convergence.mjs';
+import { buildMatrix } from '../claude-code/cry/scripts/matrix.mjs';
+import { INTENSITY_CEILING } from '../claude-code/cry/scripts/patterns.mjs';
 
 type Result = { id: string; verdict: string; fingerprints: string[] };
 

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { buildFromRoot, type BuildResult } from '../src/coverage-map/build.js';
-import type { CoverageMap } from '../src/coverage-map/map.js';
+import type { GradedMap } from '../src/coverage-map/grading/types.js';
 import { renderMarkdown } from '../src/coverage-map/report/render.js';
 import { DEPTHS } from '../src/coverage-map/types.js';
 
@@ -13,12 +13,12 @@ const FIXTURE = join(
   'coverage-map',
   'templated',
 );
-const mapOf = (r: BuildResult): CoverageMap => {
+const mapOf = (r: BuildResult): GradedMap => {
   if (r.map === null) throw new Error(r.errors.join('\n'));
   return r.map;
 };
 const map = mapOf(buildFromRoot(FIXTURE));
-const row = (id: string, m: CoverageMap = map) => {
+const row = (id: string, m: GradedMap = map) => {
   const j = m.journeys.find((x) => x.id === id);
   if (j === undefined) throw new Error(`no journey ${id}`);
   return j;
