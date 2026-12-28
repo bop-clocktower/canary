@@ -15,6 +15,7 @@ import {
 } from './denominator.js';
 import type { GradedMap } from '../grading/types.js';
 import { gradingLines, gridSection, headlineLines } from './grid.js';
+import { ranAgainstLines } from './ran-against.js';
 import { md } from '../../core/md-code.js';
 
 // Every id, path, glob, reason and error below is read from the repository,
@@ -55,6 +56,7 @@ function header(m: GradedMap, runs: RunCounts): string {
     '# Coverage map',
     '',
     ...headlineLines(m.headline),
+    ...ranAgainstLines(m),
     '',
     `- Files listed: ${d.filesListed} (${skippedText(m, d.skippedTracked)})`,
     `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,

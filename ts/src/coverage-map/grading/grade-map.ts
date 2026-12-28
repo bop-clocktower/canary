@@ -9,9 +9,15 @@ import type { CoverageMap, JourneyRow } from '../map.js';
 import { DEPTHS, applies, type Depth } from '../types.js';
 import { cutoffOf, gradeCell, staticOf, tally } from './cell.js';
 import {
+  labelCounts,
+  passedLive,
+  ranInWindow,
+  resultCounts,
+  type Window,
+} from './ran-against.js';
+import {
   COUNTS_AS_COVERED,
   type GradeInputs,
-  type GradedCell,
   type GradedMap,
   type GradedRow,
   type Grading,
@@ -28,6 +34,8 @@ interface Context {
 }
 
 const AUTOMATED: readonly Depth[] = DEPTHS.filter((d) => d !== 'manual');
+/** Depths that show a behavior is right against a real system. */
+const LIVE_DEPTHS: readonly Depth[] = ['api', 'ui_e2e'];
 
 export function gradeMap(map: CoverageMap, inp: GradeInputs): GradedMap {
   const ctx = context(map, inp);
@@ -36,7 +44,7 @@ export function gradeMap(map: CoverageMap, inp: GradeInputs): GradedMap {
   return {
     ...map,
     journeys,
-    headline: headline(live),
+    headline: headline(live, ctx),
     grading: grading(live, ctx),
     commit: inp.commit,
     runs: inp.runs,
@@ -59,11 +67,24 @@ function gradeJourney(j: JourneyRow, ctx: Context): GradedRow {
   return { ...j, graded: Object.fromEntries(cells) as GradedRow['graded'] };
 }
 
-function gradeDepth(j: JourneyRow, depth: Depth, ctx: Context): GradedCell {
-  const { inp } = ctx;
-  const files = ctx.map.placements
+const filesAt = (j: JourneyRow, depth: Depth, ctx: Context): string[] =>
+  ctx.map.placements
     .filter((p) => p.journeys.includes(j.id) && p.depths.includes(depth))
     .map((p) => p.file);
+
+const windowAt = (depth: Depth, inp: GradeInputs): Window => ({
+  cutoffMs: cutoffOf(inp.nowMs, inp.windows[depth]),
+  nowMs: inp.nowMs,
+});
+
+function gradeDepth(
+  j: JourneyRow,
+  depth: Depth,
+  ctx: Context,
+): GradedRow['graded'][Depth] {
+  const { inp } = ctx;
+  const files = filesAt(j, depth, ctx);
+  const w = windowAt(depth, inp);
   const st = staticOf(
     files,
     depth,
@@ -73,21 +94,36 @@ function gradeDepth(j: JourneyRow, depth: Depth, ctx: Context): GradedCell {
   const waiver = inp.waivers.find(
     (w) => w.journey === j.id && w.depth === depth,
   );
-  return gradeCell({
+  const cell = gradeCell({
     depth,
     ui: j.ui,
     excluded: j.excluded !== null,
-    tally: tally(
-      files,
-      ctx.rows,
-      cutoffOf(inp.nowMs, inp.windows[depth]),
-      inp.nowMs,
-    ),
+    tally: tally(files, ctx.rows, w.cutoffMs, w.nowMs),
     staticLevel: st.level,
     staticSource: st.source,
     waiver: waiver ?? null,
     unreadable: ctx.unreadable,
   });
+  return { ...cell, ranAgainst: labelCounts(files, ctx.rows, w) };
+}
+
+const depthsOf = (j: JourneyRow, depths: readonly Depth[]): Depth[] =>
+  depths.filter((d) => applies(d, j.ui));
+
+const journeyPassedLive = (j: JourneyRow, ctx: Context): boolean =>
+  depthsOf(j, LIVE_DEPTHS).some((d) =>
+    passedLive(filesAt(j, d, ctx), ctx.rows, windowAt(d, ctx.inp)),
+  );
+
+/** Each result once, however many journeys and depths its file is at. */
+function rowsInWindow(live: readonly JourneyRow[], ctx: Context): Set<Row> {
+  const seen = new Set<Row>();
+  for (const j of live)
+    for (const d of depthsOf(j, DEPTHS))
+      for (const f of filesAt(j, d, ctx))
+        for (const r of ranInWindow(f, ctx.rows, windowAt(d, ctx.inp)))
+          seen.add(r);
+  return seen;
 }
 
 const everyDepth = (j: GradedRow, depths: readonly Depth[]): boolean =>
@@ -96,11 +132,12 @@ const everyDepth = (j: GradedRow, depths: readonly Depth[]): boolean =>
       j.graded[d].state === 'na' || COUNTS_AS_COVERED.has(j.graded[d].state),
   );
 
-function headline(live: readonly GradedRow[]): Headline {
+function headline(live: readonly GradedRow[], ctx: Context): Headline {
   if (live.length === 0)
     return {
       coveredEveryDepth: null,
       coveredEveryAutomatedDepth: null,
+      passedLive: null,
       journeys: 0,
       abstained: true,
     };
@@ -108,6 +145,10 @@ function headline(live: readonly GradedRow[]): Headline {
     coveredEveryDepth: live.filter((j) => everyDepth(j, DEPTHS)).length,
     coveredEveryAutomatedDepth: live.filter((j) => everyDepth(j, AUTOMATED))
       .length,
+    passedLive:
+      ctx.inp.labels.labelled === 0
+        ? null
+        : live.filter((j) => journeyPassedLive(j, ctx)).length,
     journeys: live.length,
     abstained: false,
   };
@@ -121,13 +162,14 @@ function grading(live: readonly GradedRow[], ctx: Context): Grading {
   return {
     now: new Date(inp.nowMs).toISOString(),
     windows: inp.windows,
-    cellsGraded: live.reduce(
-      (n, j) => n + DEPTHS.filter((d) => applies(d, j.ui)).length,
-      0,
-    ),
+    cellsGraded: live.reduce((n, j) => n + depthsOf(j, DEPTHS).length, 0),
     rowsOnPlacedFiles: rows.filter((r) => placed.has(r.file)).length,
     results: { ...results, rows: rows.length },
     ci: inp.wiring.summary,
+    ranAgainst: {
+      ...inp.labels,
+      inWindow: resultCounts(rowsInWindow(live, ctx)),
+    },
     unusedWaivers: inp.waivers.filter(
       (w) => byId.get(w.journey)?.graded[w.depth].state !== 'waived',
     ),

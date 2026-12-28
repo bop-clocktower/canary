@@ -44,6 +44,7 @@ import {
 } from './inputs/tree.js';
 import { waiverErrors, windows } from './inputs/waivers.js';
 import { DEFAULT_HISTORY, collectResults } from './results/collect.js';
+import { checkLabels } from './results/mock-check.js';
 
 export interface BuildOptions {
   /** Manifest path: relative to the root, or absolute. */
@@ -200,18 +201,21 @@ interface GradeSource {
 
 function gradeInputs({ root, opts, i, m, tests, runs }: GradeSource) {
   const history = opts.history ?? DEFAULT_HISTORY;
+  const collected = collectResults({
+    root,
+    results: (opts.results ?? []).map((p) => resolve(root, p)),
+    history: {
+      path: resolve(root, history),
+      named: opts.history !== undefined,
+      prefix: rootPrefix(root, opts.git),
+    },
+    runs: i.runs.results,
+    cwd: opts.cwd ?? process.cwd(),
+  });
+  const { rows, labels } = checkLabels(collected.rows, i.read);
   return {
-    results: collectResults({
-      root,
-      results: (opts.results ?? []).map((p) => resolve(root, p)),
-      history: {
-        path: resolve(root, history),
-        named: opts.history !== undefined,
-        prefix: rootPrefix(root, opts.git),
-      },
-      runs: i.runs.results,
-      cwd: opts.cwd ?? process.cwd(),
-    }),
+    results: { ...collected, rows },
+    labels,
     wiring: wireFiles(tests, i.tree.files, i.read),
     waivers: m.waivers,
     windows: windows(m.window),

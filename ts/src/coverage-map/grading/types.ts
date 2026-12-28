@@ -8,8 +8,10 @@
 import type { CiSummary, Wiring } from '../ci/wired.js';
 import type { Waiver } from '../inputs/waivers.js';
 import type { CoverageMap, JourneyRow } from '../map.js';
+import type { LabelCheck } from '../results/mock-check.js';
 import type { Results } from '../results/rows.js';
 import type { Depth, RunCounts } from '../types.js';
+import type { LabelCounts } from './ran-against.js';
 
 export const CELL_STATES = [
   'covered',
@@ -83,7 +85,9 @@ export interface Headline {
   coveredEveryDepth: number | null;
   /** The same, leaving `manual` out (Decision 1); null when abstained. */
   coveredEveryAutomatedDepth: number | null;
-  /** Live journeys: the denominator of both numbers. */
+  /** Live journeys with an API or e2e test that passed against a live system; null when no result is labelled (ADR 0057). */
+  passedLive: number | null;
+  /** Live journeys: the denominator of every number here. */
   journeys: number;
   /** True when there is no live journey: no headline, not a pass. */
   abstained: boolean;
@@ -99,12 +103,15 @@ export interface Grading {
   rowsOnPlacedFiles: number;
   results: Omit<Results, 'rows'> & { rows: number };
   ci: CiSummary;
+  /** What the results ran against, and the labels canary lowered. */
+  ranAgainst: LabelCheck & { inWindow: LabelCounts };
   /** Waivers whose cell is not `waived` (it is covered): remove them. */
   unusedWaivers: Waiver[];
 }
 
 export interface GradeInputs {
   results: Results;
+  labels: LabelCheck;
   wiring: Wiring;
   waivers: readonly Waiver[];
   windows: Record<Depth, number>;
@@ -115,7 +122,7 @@ export interface GradeInputs {
 }
 
 export interface GradedRow extends JourneyRow {
-  graded: Record<Depth, GradedCell>;
+  graded: Record<Depth, GradedCell & { ranAgainst: LabelCounts }>;
 }
 
 export interface GradedMap extends CoverageMap {
