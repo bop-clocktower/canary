@@ -174,6 +174,16 @@ describe('guardian sections (coverage tiers + findings)', () => {
     expect(tiers.reason).toContain('no guardian analysis records');
   });
 
+  it('read the named folder, not the default one', () => {
+    write('.harness/analyses/canary-pr-guardian-pr-1.json', '{nope');
+    write('downloaded/canary-pr-guardian-pr-2.json', guardianRecord());
+    const [tiers] = guardianSections(tmp, 'downloaded');
+    expect(tiers.status).toBe('fed');
+    expect(tiers.sources.map((s) => s.path.split('/').pop())).toEqual([
+      'canary-pr-guardian-pr-2.json',
+    ]);
+  });
+
   it('are dark when every record abstained or checked nothing', () => {
     write(
       '.harness/analyses/canary-pr-guardian-pr-1.json',
