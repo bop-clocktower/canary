@@ -60,9 +60,13 @@ export interface TestResultRecord {
   /** Absent on rows written before `history record` (#538/#956) wrote it. */
   duration_ms?: number | null;
   start_index?: number; // v3 (#461): file start rank, absent = not recorded
+  /** ADR 0057. Null: the label was not valid. Any string: a file can hold one. */
+  ran_against?: string | null;
 }
 
 export interface RunRecord {
+  /** ADR 0057: absent = nobody said. */
+  ran_against?: string;
   run_id: string;
   suite: string;
   branch?: string;
