@@ -25,6 +25,7 @@ import { ReportReadError, readReport } from '../formats/report-file.js';
 
 import { CliExitError, jsonIndent2, text } from '../../cli-common.js';
 import { gateOutcome } from '../../core/gate-result.js';
+import { RAN_AGAINST, type RanAgainst } from '../../core/ran-against.js';
 import {
   buildRunFromReport,
   countReportResults,
@@ -41,6 +42,7 @@ import {
   type KeyedRun,
 } from '../keys/replay-context.js';
 import type { HistoryDeps } from '../cli-deps.js';
+import { noteUnkeptLabel, resolveLabel } from './label-cli.js';
 import {
   abstainOnEmptyReport,
   reportDryRun,
@@ -60,6 +62,7 @@ interface RecordOptions {
   orderPlan?: string;
   path?: string;
   runId?: string;
+  ranAgainst?: string;
   dbUrl?: string;
   dryRun?: boolean;
   json?: boolean;
@@ -86,7 +89,11 @@ function resolveRepo(opts: RecordOptions, deps: HistoryDeps): string {
  * decision point, which keeps this mapper under the arch gate's per-function
  * complexity threshold (the same reason the store's row mappers use it).
  */
-function recordContext(opts: RecordOptions, deps: HistoryDeps): RecordContext {
+function recordContext(
+  opts: RecordOptions,
+  deps: HistoryDeps,
+  ranAgainst: RanAgainst | undefined,
+): RecordContext {
   const runId = opts.runId;
   return {
     suite: opts.suite,
@@ -96,6 +103,7 @@ function recordContext(opts: RecordOptions, deps: HistoryDeps): RecordContext {
     // `exactOptionalPropertyTypes`: an absent --run-id omits the key rather
     // than setting it to undefined.
     ...(runId === undefined ? {} : { runId }),
+    ...(ranAgainst === undefined ? {} : { ranAgainst }),
     nowMs: Date.now(),
   };
 }
@@ -110,6 +118,7 @@ async function recordCmd(
   opts: RecordOptions,
   deps: HistoryDeps,
 ): Promise<void> {
+  const ranAgainst = resolveLabel(opts.ranAgainst, deps);
   let parsed: unknown;
   try {
     parsed = readReport(resultsFile);
@@ -143,7 +152,7 @@ async function recordCmd(
     buildOrRefuse(
       shape,
       parsed,
-      recordContext({ ...opts, commit: commit.sha }, deps),
+      recordContext({ ...opts, commit: commit.sha }, deps, ranAgainst),
       deps,
     ),
     { shape, parsed },
@@ -167,6 +176,7 @@ async function recordCmd(
         `the remote store.`,
     );
   }
+  if (remote) noteUnkeptLabel(built, deps);
 
   const store = deps.makeStore(opts.dbUrl, storePath);
   const before = store.countRuns ? await store.countRuns() : null;
@@ -255,6 +265,10 @@ export function registerRecordCommand(
     .option(
       '--run-id <id>',
       'Run id (default: <suite>-<commit[:8]>-<epoch seconds>).',
+    )
+    .option(
+      '--ran-against <label>',
+      `What this run ran against: ${RAN_AGAINST.join(', ')}.`,
     )
     .addOption(new Option('--db-url <url>').env('CANARY_HISTORY_DB_URL'))
     .option('--dry-run', 'Show what would be recorded without writing.')

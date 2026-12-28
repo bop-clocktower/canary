@@ -9,11 +9,12 @@
 import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
 
 import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
+import { labelOf, type LabelRead } from '../../core/ran-against.js';
 import { normalizePath } from '../../core/stored-paths.js';
 import { isObj } from '../json.js';
 import type { Unplaced } from '../types.js';
 
-export interface RunResult {
+export interface RunResult extends LabelRead {
   file: string;
   title: string;
   features: string[] | null;
@@ -79,12 +80,15 @@ interface RunFacts {
   root: string;
   level: string | null;
   at: string | null;
+  /** The run's own label, as written (ADR 0057). */
+  ranAgainst: unknown;
 }
 
 const runFacts = (run: unknown, root: string): RunFacts => ({
   root,
   level: isObj(run) ? text(run.level) : null,
   at: isObj(run) ? text(run.started_at) : null,
+  ranAgainst: isObj(run) ? run.ran_against : undefined,
 });
 
 function addResults(
@@ -164,6 +168,7 @@ function result(r: unknown, facts: RunFacts): RunResult | null {
     features: featuresOf(r.features),
     level: text(r.level) ?? facts.level,
     ...extras(text(r.status), facts.at),
+    ...labelOf(facts.ranAgainst, r.ran_against),
   };
 }
 
