@@ -12,6 +12,8 @@ import type { LabelCheck } from '../results/mock-check.js';
 import type { Results } from '../results/rows.js';
 import type { Depth, RunCounts } from '../types.js';
 
+export type { CoverageMap, JourneyRow };
+
 /** What a result counts as: its label, or what canary's check made of it. */
 export const LABELS = [
   'live',

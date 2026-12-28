@@ -3,6 +3,7 @@
 // copy of ts/src/core/ran-against.ts; ts/test/ran-against.test.ts holds them
 // equal.
 import { redactTitle } from "../redact.js";
+import type { RunLabels } from "../run-record.js";
 
 const RAN_AGAINST = ["live", "fake-backend", "mocked"] as const;
 export type RanAgainst = (typeof RAN_AGAINST)[number];
@@ -34,11 +35,6 @@ function mergeOwn(a: Own, b: Own, run: RanAgainst | undefined): Own {
   if (a === b) return a;
   const [x, y] = [a ?? run, b ?? run];
   return x === undefined || y === undefined ? undefined : weakerOf(x, y);
-}
-
-export interface RunLabels {
-  run?: RanAgainst;
-  byTitle: ReadonlyMap<string, Own>;
 }
 
 /** Each test's own label, kept until the run file is written. */

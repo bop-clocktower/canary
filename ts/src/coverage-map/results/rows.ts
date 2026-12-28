@@ -5,7 +5,7 @@
  */
 import { isAbsolute, relative, sep } from 'node:path';
 
-import type { LabelRead } from '../../core/ran-against.js';
+import { labelOf, type LabelRead } from '../../core/ran-against.js';
 import type { RunResult } from '../inputs/runs.js';
 
 /** `blocked` comes from catalog adapters (P6); automated readers never emit it. */
@@ -74,6 +74,18 @@ export const fromRunResults = (results: readonly RunResult[]): ResultRow[] =>
     at: r.at ?? null,
     ...labelFields(r),
   }));
+
+/** One report result: a report has no run label, only each test's own. */
+export const reportRow = (
+  file: string,
+  r: { status?: string; ran_against?: unknown },
+  at: string | null,
+): ResultRow => ({
+  file,
+  outcome: outcomeOf(r.status),
+  at,
+  ...labelOf(undefined, r.ran_against),
+});
 
 export function failedSource(
   path: string,

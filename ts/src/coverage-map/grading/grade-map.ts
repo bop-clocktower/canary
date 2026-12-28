@@ -5,7 +5,6 @@
  * counts), never "0 of 0". The second number leaves `manual` out, which
  * reads `unknown` until a catalog adapter exists (Decision 1).
  */
-import type { CoverageMap, JourneyRow } from '../map.js';
 import { DEPTHS, applies, type Depth } from '../types.js';
 import { cutoffOf, gradeCell, staticOf, tally } from './cell.js';
 import {
@@ -17,11 +16,13 @@ import {
 } from './ran-against.js';
 import {
   COUNTS_AS_COVERED,
+  type CoverageMap,
   type GradeInputs,
   type GradedMap,
   type GradedRow,
   type Grading,
   type Headline,
+  type JourneyRow,
 } from './types.js';
 
 type Row = GradeInputs['results']['rows'][number];

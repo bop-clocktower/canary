@@ -5,9 +5,17 @@
 // itself is unchanged; this is a second, contract-shaped view of it.
 import fs from "node:fs";
 import path from "node:path";
-import type { RunLabels } from "./entry/ran-against.js";
 import type { IngestPayload, ResultEntry, Shard } from "./payload.js";
 import { errText, log, warn } from "./transport.js";
+
+/** What the run and its tests ran against, as the contract spells it. */
+export interface RunLabels {
+  run?: string;
+  /** By redacted title. undefined: the test said nothing. null: its label was not valid. */
+  byTitle: ReadonlyMap<string, string | null | undefined>;
+}
+
+const NO_LABELS: RunLabels = { byTitle: new Map() };
 
 export interface RunRecordContext {
   scope: { id: string; env: string };
@@ -23,7 +31,8 @@ export interface RunRecordContext {
 const SHA = /^[0-9a-f]{7,64}$/;
 
 export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
-  const results = payload.results.map((r) => toResult(r, ctx.ranAgainst?.byTitle.get(r.full_title)));
+  const labels = ctx.ranAgainst ?? NO_LABELS;
+  const results = payload.results.map((r) => ({ ...toResult(r), ...labelField(labels.byTitle.get(r.full_title)) }));
   const count = (s: string) => results.filter((r) => r.status === s).length;
   const shard = ctx.shard && ctx.shard.total > 1 ? { index: ctx.shard.current, total: ctx.shard.total } : null;
   return {
@@ -45,7 +54,7 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
       status: contractStatus(payload.status, ctx.fullResultStatus),
       shard,
       ...(isText(payload.level) ? { level: payload.level } : {}),
-      ...(ctx.ranAgainst?.run ? { ran_against: ctx.ranAgainst.run } : {}),
+      ...labelField(labels.run),
     },
     totals: {
       passed: count("passed"),
@@ -62,6 +71,10 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
   };
 }
 
+/** Absent when nobody said; `null` is a label that was not valid. */
+const labelField = (label: string | null | undefined): { ran_against?: string | null } =>
+  label === undefined ? {} : { ran_against: label };
+
 /** The contract has no run-level `flaky`, and a run that did not finish is `cancelled`. */
 function contractStatus(ingest: IngestPayload["status"], full?: string): "passed" | "failed" | "cancelled" {
   if (ingest === "cancelled" || full === "timedout") return "cancelled";
@@ -76,7 +89,7 @@ export const INTERRUPTED_PREFIX = "interrupted: ";
  * (#1149); the contract has its own status. The `interrupted` tag is not the
  * signal: a user's own `@interrupted` tag lands in the same list.
  */
-function toResult(r: ResultEntry, ranAgainst: string | null | undefined) {
+function toResult(r: ResultEntry) {
   const interrupted = r.status === "failed" && r.error_message?.startsWith(INTERRUPTED_PREFIX);
   return {
     title: r.full_title,
@@ -89,7 +102,6 @@ function toResult(r: ResultEntry, ranAgainst: string | null | undefined) {
     tags: r.tags,
     error: resultError(r),
     ...coverageOf(r),
-    ...(ranAgainst === undefined ? {} : { ran_against: ranAgainst }),
   };
 }
 
