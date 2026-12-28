@@ -40,6 +40,9 @@ under the project's former name) are documented in the
   `ranAgainst` option or a `ran-against` annotation.
   `canary coverage-map report` then shows how many journeys passed live, and
   disputes a `live` label when the test file has a mock in it.
+- **The QA site shows what each run ran against.** Pipeline health and Pass rate
+  print the label beside the result, and `unknown` when a run has none.
+  `canary-starling` now carries the labels from the run history into the feed.
 - **`canary.config.json`, so canary needs no harness file.** Put your settings
   in a top-level `guardian` block at the root of the repo. When it is absent,
   `harness.config.json` is still read as before.

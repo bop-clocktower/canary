@@ -6,7 +6,7 @@
 // missing. Dark wins over any status: a green run from two weeks ago is not
 // evidence the suite is green now.
 
-import { CanaryPanel, el } from '../panel.js';
+import { CanaryPanel, againstNode, el } from '../panel.js';
 import { ABSENT, ago, passCounts, rateProblem, scopeLabel } from '../model.js';
 import { provenState, suitesOf, suitesPassing } from '../suites.js';
 
@@ -97,6 +97,7 @@ function card(s, now) {
       el('strong', { class: 'pill' }, text),
     ),
     el('div', { class: 'muted num' }, last),
+    latest ? againstNode(latest) : null,
     ticks.length
       ? el(
           'div',
