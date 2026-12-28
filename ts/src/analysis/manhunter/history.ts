@@ -10,6 +10,7 @@
 
 import { NdjsonHistoryStore } from '../../history/ndjson-store.js';
 import type { RunRecord } from '../../history/record.js';
+import { byRunTime } from '../../util/order.js';
 import { readSource, sourceRef } from './sources.js';
 import { darkSection, fedSection, type Section } from './types.js';
 
@@ -20,12 +21,12 @@ function plural(n: number, noun: string): string {
   return `${n} ${noun}${n === 1 ? '' : 's'}`;
 }
 
-/** The newest run per suite, by timestamp (append order breaks ties). */
+/** The newest run per suite, by time (append order breaks ties). */
 function latestPerSuite(runs: RunRecord[]): RunRecord[] {
   const latest = new Map<string, RunRecord>();
   for (const run of runs) {
     const prev = latest.get(run.suite);
-    if (!prev || (run.timestamp ?? '') >= (prev.timestamp ?? '')) {
+    if (!prev || byRunTime(run, prev) >= 0) {
       latest.set(run.suite, run);
     }
   }

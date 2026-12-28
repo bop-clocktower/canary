@@ -21,6 +21,10 @@ const LATER = '2026-09-10T23:00:00-06:00';
 const EARLIER = '2026-09-11T01:00:00Z';
 const UNREADABLE = 'unknown';
 
+/** Leaves the key out when there is no time, as a legacy row does. */
+const at = (timestamp?: string) =>
+  timestamp === undefined ? {} : { timestamp };
+
 let tmp: string;
 beforeEach(() => {
   tmp = mkTmp();
@@ -49,7 +53,7 @@ describe.each(PAIRS)('run order: %s', (_label, older, newer) => {
     const failing = (id: string, file: string, timestamp?: string) => ({
       run_id: id,
       suite: 's',
-      timestamp,
+      ...at(timestamp),
       tests: [{ test_name: 't', test_file: file, status: 'failed' }],
     });
     const quiet = [1, 2, 3].map((day) => ({
@@ -81,7 +85,7 @@ describe.each(PAIRS)('run order: %s', (_label, older, newer) => {
       ({
         run_id: id,
         suite: 's',
-        timestamp,
+        ...at(timestamp),
         order: { ttff_ordered_ms_estimate: ms, ttff_baseline_ms_estimate: 50 },
       }) as unknown as RunRecord;
     // One run over the window: 10 fast and 9 slow, so the run that takes the
@@ -100,8 +104,8 @@ describe.each(PAIRS)('run order: %s', (_label, older, newer) => {
   it('manhunter reports the latest run of the suite', () => {
     const base = { suite: 'api', schema_version: 3, total: 1, tests: [] };
     const path = writeHistory('history.jsonl', [
-      { ...base, run_id: 'newer', timestamp: newer, passed: 1, failed: 0 },
-      { ...base, run_id: 'older', timestamp: older, passed: 0, failed: 1 },
+      { ...base, run_id: 'newer', ...at(newer), passed: 1, failed: 0 },
+      { ...base, run_id: 'older', ...at(older), passed: 0, failed: 1 },
     ]);
     const section = historySection(path, 30);
     expect(section.facts[0]).toContain('latest run newer ');
@@ -118,7 +122,7 @@ describe.each(['spikes', 'common-failures'])(
       const run = (suite: string, timestamp?: string): RunRecord => ({
         run_id: suite,
         suite,
-        timestamp,
+        ...at(timestamp),
         total: 1,
         failed: 1,
         tests: [{ test_name: 't', status: 'failed', error_text: 'boom' }],
@@ -149,6 +153,14 @@ describe.each(['spikes', 'common-failures'])(
         'at-cutoff',
         'after-utc',
       ]);
+    });
+
+    it('refuses a cutoff it cannot read', async () => {
+      const res = await invokeCanary(
+        ['analyze', command, '--since', '7 days ago'],
+        { cwd: tmp },
+      );
+      expect(res.code).toBe(2);
     });
 
     it('reads a bare date as midnight UTC', async () => {
