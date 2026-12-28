@@ -8,7 +8,6 @@ import {
   type RanAgainst,
 } from '../../core/ran-against.js';
 import type { HistoryDeps } from '../cli-deps.js';
-import type { BuiltRun } from '../run-recorder.js';
 
 /** The label, or exit 1 before anything is read or written. */
 export function resolveLabel(
@@ -23,8 +22,15 @@ export function resolveLabel(
   throw new CliExitError(1);
 }
 
+interface Labelled {
+  ran_against?: unknown;
+}
+
 /** The remote tables have no such column, as with `reporter_format`. */
-export function noteUnkeptLabel(built: BuiltRun, deps: HistoryDeps): void {
+export function noteUnkeptLabel(
+  built: { run: Labelled; results: readonly Labelled[] },
+  deps: HistoryDeps,
+): void {
   const rows = [built.run, ...built.results];
   if (rows.every((r) => r.ran_against === undefined)) return;
   deps.err(

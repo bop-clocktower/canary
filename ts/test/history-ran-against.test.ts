@@ -130,28 +130,15 @@ describe('the remote store', () => {
 
 describe('the ran-against annotation in a Playwright report', () => {
   const rowFor = (annotations?: unknown): TestResultInput => {
-    const parsed = {
-      suites: [
-        {
-          title: 'a.spec.ts',
-          file: 'a.spec.ts',
-          specs: [
-            {
-              title: 'pays',
-              file: 'a.spec.ts',
-              tests: [
-                {
-                  status: 'expected',
-                  expectedStatus: 'passed',
-                  ...(annotations === undefined ? {} : { annotations }),
-                  results: [{ status: 'passed', duration: 5 }],
-                },
-              ],
-            },
-          ],
-        },
-      ],
+    const file = 'a.spec.ts';
+    const test = {
+      status: 'expected',
+      expectedStatus: 'passed',
+      ...(annotations === undefined ? {} : { annotations }),
+      results: [{ status: 'passed', duration: 5 }],
     };
+    const specs = [{ title: 'pays', file, tests: [test] }];
+    const parsed = { suites: [{ title: file, file, specs }] };
     const { results } = buildRunFromReport('playwright', parsed, {
       suite: 'e2e',
       repo: 'acme/widgets',

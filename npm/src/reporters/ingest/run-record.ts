@@ -15,8 +15,6 @@ export interface RunLabels {
   byTitle: ReadonlyMap<string, string | null | undefined>;
 }
 
-const NO_LABELS: RunLabels = { byTitle: new Map() };
-
 export interface RunRecordContext {
   scope: { id: string; env: string };
   shard: Shard;
@@ -31,7 +29,7 @@ export interface RunRecordContext {
 const SHA = /^[0-9a-f]{7,64}$/;
 
 export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
-  const labels = ctx.ranAgainst ?? NO_LABELS;
+  const labels = labelsOf(ctx);
   const results = payload.results.map((r) => ({ ...toResult(r), ...labelField(labels.byTitle.get(r.full_title)) }));
   const count = (s: string) => results.filter((r) => r.status === s).length;
   const shard = ctx.shard && ctx.shard.total > 1 ? { index: ctx.shard.current, total: ctx.shard.total } : null;
@@ -70,6 +68,8 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
     collected: payload.collected ? payload.collected.map((c) => ({ title: c.full_title, file: c.test_file })) : null,
   };
 }
+
+const labelsOf = (ctx: RunRecordContext): RunLabels => ctx.ranAgainst ?? { byTitle: new Map() };
 
 /** Absent when nobody said; `null` is a label that was not valid. */
 const labelField = (label: string | null | undefined): { ran_against?: string | null } =>

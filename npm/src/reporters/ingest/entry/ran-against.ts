@@ -3,7 +3,6 @@
 // copy of ts/src/core/ran-against.ts; ts/test/ran-against.test.ts holds them
 // equal.
 import { redactTitle } from "../redact.js";
-import type { RunLabels } from "../run-record.js";
 
 const RAN_AGAINST = ["live", "fake-backend", "mocked"] as const;
 export type RanAgainst = (typeof RAN_AGAINST)[number];
@@ -46,7 +45,7 @@ export class TestLabels {
   }
 
   /** Keyed by the redacted title, which is what the payload's rows carry. */
-  forRun(run: RanAgainst | undefined, env: NodeJS.ProcessEnv = process.env): RunLabels {
+  forRun(run: RanAgainst | undefined, env: NodeJS.ProcessEnv = process.env): { run?: RanAgainst; byTitle: Map<string, Own> } {
     const byTitle = new Map<string, Own>();
     for (const { title, own } of this.byId.values()) {
       const key = redactTitle(title, env);
