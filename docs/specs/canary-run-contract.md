@@ -142,7 +142,7 @@ What the suite says it covers, and what it ran against
 | `run.level`             | string   | yes      | Non-empty when set. The suite's level as the suite wrote it, e.g. `unit`; never checked against a vocabulary.                                                                             |
 | `results[].features`    | string[] | no       | Feature slugs, each non-empty. Absent = the suite said nothing; `[]` = the test covers no feature.                                                                                        |
 | `results[].description` | string   | yes      | Non-empty when set. What the test checks, in plain words. No length limit here; the reporter cuts at 500.                                                                                 |
-| `run.ran_against`       | string   | no       | `live`, `fake-backend` or `mocked`: what the run ran against ([ADR 0057](../knowledge/decisions/0057-what-a-result-ran-against.md)). Absent = unknown.                                    |
+| `run.ran_against`       | string   | yes      | `live`, `fake-backend` or `mocked`: what the run ran against ([ADR 0057](../knowledge/decisions/0057-what-a-result-ran-against.md)). Absent or `null` = nobody said.                      |
 | `results[].ran_against` | string   | yes      | The test's own label, same values. Absent = the test said nothing, so the run's applies. `null` = its label was not valid, so it is unknown. The weaker of the run's and the test's wins. |
 
 The executable fixture that carries them is

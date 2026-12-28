@@ -209,10 +209,10 @@ label never changes a cell's state.
 
 Canary checks each `live` result by reading its test file. A mock there makes
 the result **disputed**, and it stops counting. It looks for `vi.mock` and
-`jest.mock`, Playwright's `fulfill` and `routeFromHAR`, an import of `msw` or
-`nock`, and Python's `patch`, `monkeypatch.setattr`, `responses` and
-`requests_mock`. A route that only blocks or passes a request through is not a
-mock.
+`jest.mock`, Playwright's `fulfill` and `routeFromHAR` (`route_from_har` in
+Python), an import of `msw` or `nock`, and Python's `patch`,
+`monkeypatch.setattr`, `responses` and `requests_mock`. A route that only blocks
+or passes a request through is not a mock.
 
 What the check can't catch:
 

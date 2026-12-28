@@ -9,9 +9,11 @@ export const JS_MOCK_CALL = String.raw`\b(?:vi|jest)\.(?:do)?[mM]ock\(`;
 /** A bare `patch(` only: `requests.patch(url)` is an HTTP call. */
 export const PY_PATCH_CALL = String.raw`(?:\b(?:mock\.patch|mocker\.patch|monkeypatch\.(?:setattr|delattr))|(?<![\w.])patch)\(`;
 
+/** Playwright's, spelled the same in both languages. */
+const FULFILL = /(?:\b\w+)?\.fulfill\s*\(/g;
 const JS: readonly RegExp[] = [
   new RegExp(JS_MOCK_CALL, 'g'),
-  /(?:\b\w+)?\.fulfill\s*\(/g,
+  FULFILL,
   /\brouteFromHAR\s*\(/g,
   /\b(?:from|import|require)\s*\(?\s*(['"])(msw|nock)(?:\/[\w./-]+)?\1/g,
 ];
@@ -21,6 +23,8 @@ const PY: readonly RegExp[] = [
   /(?<![\w.])patch\.\w+\(/g,
   /(?<=^[ \t]*)(?:import|from)[ \t]+(responses)\b/gm,
   /\brequests_mock\b/g,
+  FULFILL,
+  /\broute_from_har\s*\(/g,
 ];
 
 const JS_FILE = /\.[cm]?[jt]sx?$/;

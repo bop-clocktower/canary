@@ -123,8 +123,8 @@ one shared function in the engine.
 It looks in the test file of each `live` result for:
 
 - Vitest and Jest: `vi.mock`, `vi.doMock`, `jest.mock`, `jest.doMock`
-- Playwright: `.fulfill(` and `routeFromHAR(`. A `page.route` that only blocks
-  or passes a request through is not a mock.
+- Playwright: `.fulfill(` and `routeFromHAR(` (`route_from_har(` in Python). A
+  `page.route` that only blocks or passes a request through is not a mock.
 - MSW and nock: an import of either package
 - Python: `patch(`, `monkeypatch.setattr`, `responses` and `requests_mock`
 

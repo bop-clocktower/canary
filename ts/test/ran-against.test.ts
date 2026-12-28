@@ -54,6 +54,8 @@ describe('findMock', () => {
     ],
     ['test_a.py', 'import responses', 'responses', 1],
     ['test_a.py', 'def test_a(requests_mock):', 'requests_mock', 1],
+    ['test_a.py', 'route.fulfill(json=body)', 'route.fulfill', 1],
+    ['test_a.py', 'page.route_from_har(har)', 'route_from_har', 1],
   ])('%s: %s', (file, source, pattern, line) => {
     expect(findMock(source, file)).toEqual({ pattern, line });
   });
@@ -66,6 +68,7 @@ describe('findMock', () => {
     ['test_a.py', 'r = requests.patch(url)'],
     ['test_a.py', 'r = self.client.patch(url)'],
     ['test_a.py', '# import responses'],
+    ['test_a.py', 'route.abort()'],
     ['test_a.py', 'responses = [r.get(u) for u in urls]'],
   ])('no mock in %s: %s', (file, source) => {
     expect(findMock(source, file)).toBeNull();
