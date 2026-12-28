@@ -17,7 +17,7 @@ import { createRequire } from 'node:module';
 import { CommanderError } from 'commander';
 
 import { createCanaryCommand } from '../dist/cli.js';
-import { CliExitError } from '../dist/cli-common.js';
+import { CliExitError, crashReport } from '../dist/cli-common.js';
 
 const require = createRequire(import.meta.url);
 
@@ -53,7 +53,7 @@ try {
   } else if (err instanceof CommanderError) {
     exitAfterDrain(err.exitCode);
   } else {
-    console.error(err);
+    console.error(crashReport(err));
     exitAfterDrain(1);
   }
 }

@@ -25,6 +25,8 @@
  * modules are all permitted to depend on, which `cli` is not.
  */
 
+import { inspect } from 'node:util';
+
 import type { Command, CommanderError } from 'commander';
 
 import { block, text } from './core/hardening/human.js';
@@ -41,6 +43,13 @@ export { ensureAscii };
 export { block, text } from './core/hardening/human.js';
 // The migrator's report view (#2015): code spans and inert prose.
 export { MARKDOWN_VIEW } from './core/md-code.js';
+
+/**
+ * An unexpected error as `console.error` prints it, stack included, made inert:
+ * its message and `path` can quote a file name or a line of a store (#2079).
+ * `bin/canary.js` prints it, where the output-sink guards do not look.
+ */
+export const crashReport = (err: unknown): string => block(inspect(err));
 
 /**
  * Run `write`; a refused symlink becomes one line on stderr and exit 1, never a

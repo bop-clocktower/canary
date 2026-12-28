@@ -11,6 +11,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { HealChange, HealResult } from '../src/core/pattern-healer.js';
+import { crashReport } from '../src/cli-common.js';
+import { trimStoreToNewest } from '../src/history/retention/trim.js';
 import { configWarning } from '../src/guardian/safe-text.js';
 import { degradationAnnotation } from '../src/guardian/pr-comment.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -188,5 +190,38 @@ describe('values the commands above do not reach', () => {
   it('a degradation annotation is one command, with no other inside', () => {
     const out = degradationAnnotation('a\n::error::b ##vso[c.d] ##[e] F::g');
     expect(out).toBe('::warning::a%0A::error::b ## vso[c.d] ## [e] F::g');
+  });
+});
+
+describe('a crash, which bin/canary.js prints through crashReport', () => {
+  const caught = (fn: () => unknown): unknown => {
+    try {
+      fn();
+    } catch (e) {
+      return e;
+    }
+    throw new Error('nothing was thrown');
+  };
+
+  it('a parse error that quotes the file', () => {
+    put('h.jsonl', '{"a": ##[error]PWN}\n');
+    const e = caught(() => trimStoreToNewest(join(dir, 'h.jsonl'), 1));
+    expect(String(e)).toContain('##[error]');
+    expect(crashReport(e)).toContain('[error]');
+    expect(commands(crashReport(e))).toEqual([]);
+  });
+
+  it('a system error whose path holds a line break', () => {
+    const path = `x\n::error::PWN ##vso[task.complete]\u001b[2J`;
+    const e = Object.assign(new Error(`EACCES: mkdtemp '${path}'`), { path });
+    const out = crashReport(e);
+    expect(out).toContain('PWN');
+    expect(commands(out)).toEqual([]);
+    expect(out).not.toContain('\u001b');
+  });
+
+  it('keeps an ordinary stack as Node prints it', () => {
+    const e = new Error('boom');
+    expect(crashReport(e)).toBe(e.stack);
   });
 });
