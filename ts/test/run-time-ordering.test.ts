@@ -113,6 +113,15 @@ describe.each(PAIRS)('run order: %s', (_label, older, newer) => {
   });
 });
 
+it('manhunter takes the later append when two runs share an instant', () => {
+  const base = { suite: 'api', schema_version: 3, total: 1, tests: [] };
+  const path = writeHistory('history.jsonl', [
+    { ...base, run_id: 'first', timestamp: '2026-09-11T05:00:00Z' },
+    { ...base, run_id: 'second', timestamp: LATER },
+  ]);
+  expect(historySection(path, 30).facts[0]).toContain('latest run second ');
+});
+
 describe.each(['spikes', 'common-failures'])(
   'analyze %s --since',
   (command) => {

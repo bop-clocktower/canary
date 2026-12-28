@@ -54,6 +54,19 @@ describe('byRunTime', () => {
   });
 });
 
+describe('byRunTime on equal instants', () => {
+  it.each([
+    [
+      { timestamp: '2026-09-11T01:00:00Z' },
+      { timestamp: '2026-09-10T19:00:00-06:00' },
+    ],
+    [{}, { timestamp: 'unknown' }],
+  ])('returns 0 both ways for %o and %o', (a, b) => {
+    expect(byRunTime(a, b)).toBe(0);
+    expect(byRunTime(b, a)).toBe(0);
+  });
+});
+
 describe('ranSince', () => {
   it('includes the cutoff itself and drops unreadable times', () => {
     const cutoff = Date.UTC(2026, 8, 11);
