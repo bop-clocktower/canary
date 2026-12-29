@@ -2,7 +2,7 @@
 status: approved
 date: 2026-12-28
 keywords:
-  - v12
+  - proof-first
   - check
   - audit
   - verify
@@ -13,9 +13,18 @@ inputs:
   - docs/changes/ran-against/proposal.md (PR #2146)
 ---
 
-# Canary v12: three commands that say what was proved
+# Proof first: three commands that say what was proved
 
-**Keywords:** v12, check, audit, verify, proof, ci-cost
+**Keywords:** proof-first, check, audit, verify, proof, ci-cost
+
+**Renamed 2026-12-28.** This was the "v12" spec. Breaking fixes made the next
+release 12.0.0 before any of this was built, so the spec no longer names a
+version.
+
+**Pilot changed 2026-12-28.** The pilot is now `anti-kragle`, a small public
+app. Its question is "does it work against the real thing?" instead of "where is
+the waste?". The first read-only run is in
+[What the pilot found](#what-the-pilot-found).
 
 ## Overview
 
@@ -54,9 +63,9 @@ from one team, so treat it as a starting guess.
 ### Later
 
 - **Mobile end-to-end tests.** An adapter for Maestro flows inside these three
-  commands, once v12 is out and stable. Not a separate mobile agent. v12.0 adds
-  no mobile hooks. Setup and build time will need their own optional fields, so
-  `duration_ms` keeps meaning test time only.
+  commands, once these are out and stable. Not a separate mobile agent. This
+  spec adds no mobile hooks. Setup and build time will need their own optional
+  fields, so `duration_ms` keeps meaning test time only.
 
 ## Decisions made
 
@@ -70,15 +79,15 @@ from one team, so treat it as a starting guess.
 | D6  | `audit` ranks and never edits                                                 | It has to be right about waste before anyone acts on it                                                                   |
 | D7  | `verify` uses the journeys in `.canary/coverage.json`                         | Canary already reads them there. A second journeys file would drift                                                       |
 | D8  | `verify` reads the journeys from the base branch                              | Otherwise a PR could remove the journey it breaks                                                                         |
-| D9  | Work lands on `main` in small PRs, with no long `v12` branch                  | Our merge queue and post-merge checks run on `main`. New commands can ship in v11 without breaking it                     |
-| D10 | Old commands print a notice in v12 and still work                             | Other tools call them. Removal needs its own decision                                                                     |
+| D9  | Work lands on `main` in small PRs, with no long-lived branch                  | Our merge queue and post-merge checks run on `main`. New commands can ship in a minor release                             |
+| D10 | Old commands print a notice and still work                                    | Other tools call them. Removal needs its own decision                                                                     |
 | D11 | `check` runs the detectors we already ship. It doesn't port the skill scripts | Skill scripts can't import engine code (ADR 0010, ADR 0051), so a port means two copies or losing the skills' own options |
 
 ### Alternatives considered
 
 | Option                                | For                       | Against                                                             |
 | ------------------------------------- | ------------------------- | ------------------------------------------------------------------- |
-| Start v12 from an empty repo          | Clean start               | Throws away tested detectors, and breaks every caller               |
+| Start again from an empty repo        | Clean start               | Throws away tested detectors, and breaks every caller               |
 | Cut the old commands and skills first | Simple surface right away | We have no usage numbers yet, so we'd be guessing                   |
 | Port the detectors into the engine    | One process, one language | About 7,000 lines to move, and the skills' own options have no home |
 
@@ -215,8 +224,8 @@ two fields with the same word would confuse readers. Test cost uses the existing
 
 ### Old commands
 
-The v12 notice goes to stderr, once per run. Stdout and the exit code don't
-change, so `--json` output still parses.
+The notice goes to stderr, once per run. Stdout and the exit code don't change,
+so `--json` output still parses.
 
 ### Assumptions
 
@@ -228,17 +237,93 @@ change, so `--json` output still parses.
 
 ### Where we prove it
 
-| Step | Target                                 | What it has to show                                                    |
-| ---- | -------------------------------------- | ---------------------------------------------------------------------- |
-| 1    | The canary site and this repo's own CI | Every command works in public, on our own results                      |
-| 2    | One private pilot, read-only           | `audit` finds waste we already found by hand there                     |
-| 3    | The same pilot, as an advisory check   | Findings get acted on, and `audit --compare` shows less CI time per PR |
+| Step | Target                                               | What it has to show                                                         |
+| ---- | ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| 1    | The canary site and this repo's own CI               | Every command works in public, on our own results                           |
+| 2    | `anti-kragle`, read-only (first run done, see below) | Whether passing tests mean the app works against the real thing             |
+| 3    | `anti-kragle` again, as an advisory check            | Findings get acted on, and the breaks its tests missed in step 2 are caught |
 
 The canary site is a weak test of labels, because most of its suites are unit
 tests. It is a good test of `verify`: a real public page with no login.
 
-In step 2 we run `audit` on results from before the manual cleanup. If it misses
-the repeated test runs, it isn't ready for step 3.
+`anti-kragle` is a weak test of `audit`, because we found little waste in its
+tests. `audit` is proved on this repo's own CI instead. Before we trust it, we
+count the repeated runs there by hand and compare.
+
+### What the pilot found
+
+We ran canary 12.0.0 on `anti-kragle` at commit `579078b` on 2026-12-28. The
+three new commands don't exist yet, so this used the commands we ship today plus
+checks by hand. We didn't touch the app's hosted database.
+
+**The tests pass, and that says little about the app.**
+
+| Measure                  | Result                           |
+| ------------------------ | -------------------------------- |
+| Tests passing            | 328, none against a real backend |
+| Line coverage, core      | 96%                              |
+| Line coverage, web       | 31%                              |
+| Deliberate breaks caught | 9 of 17                          |
+
+A deliberate break is a small change that makes the app wrong on purpose. The
+tests stayed green when the collection was never saved, when deletes were never
+queued for sync, and when notes and quantity were left out of the backup.
+
+**Bugs found.** The first six are in the app, the last is in its install:
+
+1. Cloud backup is rejected by a database built from the repo's own migrations.
+   The save names a unique constraint that no migration creates. The hosted
+   database may have been changed by hand, so it could behave differently.
+2. Imported Pick-a-Brick parts disappear on reload.
+3. Sets restored from the cloud don't show, and the next edit wipes them from
+   local storage.
+4. Adding a set you already own resets its notes and quantity.
+5. The app says "Backed up" when the cloud read failed and nothing was sent.
+6. The LDraw export writes every part as `3024`.
+7. A clean `npm ci` fails because the lockfile doesn't match.
+
+Work on these in `anti-kragle` is in progress.
+
+#### What canary got right
+
+- It ranked the risky files usefully.
+- `ci-ready` said the repo is not ready, and named the main screens with no
+  tests.
+- It skipped flakiness and runtime when it had no data, and said so.
+
+#### What canary missed
+
+- All seven bugs.
+- A test that asserts the wrong value. It expects `3024` for every part, so
+  correcting the export makes the suite fail.
+- A mocked call the real schema rejects. The backup test checks the call on a
+  mock and passes.
+
+#### Where canary was misleading
+
+- `critical-paths` passed with "0 of the top 5 area(s) uncovered". It read a
+  risk list from 2026-06-21 and gave no warning about its age. `App.tsx` has 0%
+  line coverage. It ranks 6th in that list and 3rd in a fresh one.
+- `FLAKE-002` raised two critical findings, and both were false. Its advice
+  names a Playwright call, but these are Vitest unit tests.
+- `vacuity-check`, run on the scripts tests, said "All 25 run test(s) passed"
+  when it had skipped 9 of the 25.
+
+**Not checked:** `canary-savant` was not run, so the pilot says nothing about
+tests that depend on each other. `canary-blackhawk` was not run either.
+
+### Proposed follow-ups
+
+These come from the pilot. None is built or approved, and none is part of the
+three commands until someone decides so.
+
+| Proposal                                                                                     | Pilot finding behind it                          |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Warn when the risk list is old                                                               | `critical-paths` passed on a list six months old |
+| Flag a mocked backend call that nothing checks against the real schema                       | The cloud backup call                            |
+| Show skipped tests in the `vacuity-check` result                                             | 9 of 25 skipped, reported as passed              |
+| Stop `FLAKE-002` flagging awaited timers in unit tests, and drop the Playwright advice there | Two false critical findings                      |
+| Offer deliberate breaks as a check on whether the tests notice                               | 8 of 17 breaks went unnoticed                    |
 
 ## Integration points
 
@@ -285,8 +370,8 @@ New terms: repeat, wait time, machine time, not proved.
    browsers, list nothing. (Goal 2)
 6. When a suite is split across machines, `canary audit --compare` shows a
    shorter wait and the change in machine time as two numbers. (Goal 2)
-7. On the pilot's results from before the manual cleanup, `canary audit` finds
-   the test suite that ran in three jobs. (Goal 2)
+7. On this repo's own CI results, `canary audit` lists the same repeated runs as
+   a count made by hand first. (Goal 2)
 8. If a critical journey has only mocked or unknown results, then
    `canary verify` fails and names it. (Goal 3)
 9. If a PR removes a critical journey from `.canary/coverage.json`, then
@@ -321,10 +406,11 @@ New terms: repeat, wait time, machine time, not proved.
 We stop after each slice to look at the results.
 
 1. **Labels:** build the "ran against" spec and label our own suites.
-2. **`canary audit`:** run it on this repo, then read-only on the pilot.
+2. **`canary audit`:** run it on this repo and compare it with a count made by
+   hand.
 3. **`canary check`:** `vacuity`, `isolation`, `time-dep`, `removed-tests`, one
    PR each. Then path aliases and quarantine dates.
 4. **`canary verify`:** its own spec, then the canary site, then the pilot.
 5. **Cuts and release:** gather usage first, then write the exact keep and
-   archive list for approval. Rewrite the README, bring back the Action and
-   release v12.
+   archive list for approval. Rewrite the README, bring back the Action and cut
+   the release.

@@ -831,7 +831,12 @@ describe('#1164 — the arch ratchet abstains on layers, imports and cycles', ()
 
   // The docs a reader reaches first when an arch run is green.
   const docs = {
-    'AGENTS.md': join(REPO_ROOT, 'AGENTS.md'),
+    'harness-dependency-surface.md': join(
+      REPO_ROOT,
+      'docs',
+      'guides',
+      'harness-dependency-surface.md',
+    ),
     'arch-baseline-semantics.md': join(
       REPO_ROOT,
       'docs',

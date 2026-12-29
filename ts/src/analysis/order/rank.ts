@@ -16,6 +16,7 @@
  */
 
 import type { RunRecord } from '../../history/record.js';
+import { byRunTime } from '../../util/order.js';
 
 export type OrderMode = 'history+diff' | 'diff-only' | 'declaration';
 
@@ -61,7 +62,7 @@ const FAILING = new Set(['failed', 'flaky']);
 export function buildOrderPlan(input: OrderInput): OrderPlan {
   const suiteRuns = input.runs
     .filter((r) => r.suite === input.suite)
-    .sort((a, b) => (a.timestamp ?? '').localeCompare(b.timestamp ?? ''));
+    .sort(byRunTime);
   const window = suiteRuns.slice(-WINDOW);
   const useHistory = suiteRuns.length >= COLD_START_RUNS;
   const { mode, modeReason } = pickMode(suiteRuns.length, input.changed);

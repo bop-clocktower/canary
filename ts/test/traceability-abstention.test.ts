@@ -223,10 +223,13 @@ describe('the graph the traceability check reads (#729)', () => {
     expect(builders[0]).toContain('harness.yml');
   });
 
-  it('is documented in AGENTS.md, naming the file the verdict depends on', () => {
-    const agents = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8');
-    expect(agents).toContain('.harness/graph/graph.json');
-    expect(agents).toMatch(/traceability/i);
+  it('is documented in the dependency-surface guide, naming the file the verdict depends on', () => {
+    const guide = readFileSync(
+      join(REPO_ROOT, 'docs', 'guides', 'harness-dependency-surface.md'),
+      'utf8',
+    );
+    expect(guide).toContain('.harness/graph/graph.json');
+    expect(guide).toMatch(/traceability/i);
   });
 });
 

@@ -10,6 +10,9 @@
 // the report) with no failed test on record, or whose report cannot be
 // recorded, gets one failed run that says so.
 //
+// Each run is labelled with what its suite ran against, except that failed run:
+// no test ran in it.
+//
 // A suite with no report at all is skipped: its last run ages on the page.
 //
 // Exit 0 recorded or skipped, 1 the history could not be written, 2 usage.
@@ -21,6 +24,21 @@ import { basename, extname, join } from 'node:path';
 import { annotation } from './lib/workflow-command.mjs';
 
 const CANARY = join(import.meta.dirname, '..', 'ts', 'bin', 'canary.js');
+
+/**
+ * What each suite ran against (ADR 0057): a claim by us, checked against the
+ * suites' code. A suite missing here is recorded without a label, and the page
+ * calls it unknown. None is `live`; each one replaces or stands in for something.
+ */
+const RAN_AGAINST = {
+  // Unit tests. Some replace the file system, a child process or `fetch`.
+  'ts-engine': 'mocked',
+  skills: 'mocked',
+  reporter: 'mocked',
+  // The real skills in a real browser, against a small shop and a file server
+  // the tests start themselves.
+  'skills-e2e': 'fake-backend',
+};
 const WORKFLOW = '.github/workflows/site-deploy.yml';
 
 const warn = (text) =>
@@ -36,6 +54,9 @@ function record(report, suite, history, extra = []) {
   );
   return r.status === 0;
 }
+
+const labelArgs = (suite) =>
+  RAN_AGAINST[suite] ? ['--ran-against', RAN_AGAINST[suite]] : [];
 
 /** Failed tests in the run stored last. */
 const lastFailed = (history) =>
@@ -63,7 +84,7 @@ function main([report, history]) {
     return 0;
   }
   const exit = textOf(join(report, '..', `${suite}.exit`)).trim() || '0';
-  const stored = record(report, suite, history);
+  const stored = record(report, suite, history, labelArgs(suite));
   if (stored && (exit === '0' || lastFailed(history) > 0)) return 0;
   warn(
     `${suite} exited ${exit} and its report does not show why; recorded as failed`,

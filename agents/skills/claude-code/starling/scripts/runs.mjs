@@ -6,6 +6,7 @@
 // time is a lie the contract cannot detect (#1151 phase 2, P3).
 
 import { loadRuns } from '../../signal/scripts/sources.mjs';
+import { labelsOf, UNKNOWN } from '../../../lib/site-kit/ran-against.js';
 import {
   isRepoPath,
   isTimestamp,
@@ -32,6 +33,13 @@ function toTags(tags) {
   return [...new Set(named.filter((t) => t && !/^reason\s*:/i.test(t)))];
 }
 
+/**
+ * What a row or test says it ran against (ADR 0057), absent when it says
+ * nothing. The contract refuses a label that is not text, so that is null.
+ */
+const ranAgainst = ({ ran_against: v }) =>
+  v === undefined ? {} : { ran_against: typeof v === 'string' && v ? v : null };
+
 function toResult(t) {
   return {
     title: t.test_name,
@@ -42,6 +50,7 @@ function toResult(t) {
     area: t.area ?? null,
     tags: toTags(t.tags),
     error: t.error_text ? { message: t.error_text, stack: null } : null,
+    ...ranAgainst(t),
   };
 }
 
@@ -147,6 +156,7 @@ function runHeader(row, t) {
     ci_url: null,
     status: t.failed > 0 ? 'failed' : 'passed',
     shard: null,
+    ...ranAgainst(row),
   };
 }
 
@@ -234,4 +244,15 @@ export function selectRuns(runs, notes = []) {
   return { window, feed };
 }
 
-const withoutResults = (r) => ({ ...r, results: null });
+/**
+ * A run without its test list. A test can only lower what its run ran against,
+ * so the weakest label is kept: the run's alone could claim too much.
+ */
+function withoutResults(r) {
+  const weakest = labelsOf(r).at(-1);
+  const unsaid = weakest === UNKNOWN && r.run.ran_against === undefined;
+  const label = unsaid
+    ? {}
+    : { ran_against: weakest === UNKNOWN ? null : weakest };
+  return { ...r, run: { ...r.run, ...label }, results: null };
+}
