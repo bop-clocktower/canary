@@ -87,7 +87,7 @@ const REMOVED_SYMBOLS = [
   // INCLUDE_PATHS, which is this half's exemption mechanism.
   [
     '\\bpipx install git\\+',
-    'the pipx git install was retired with the Python engine in v6 — install from npm: `npm i -g canary-test-cli` (or `npx canary-test-cli`)',
+    'the pipx git install was retired with the Python engine in v6 — install from npm: `npm i -g canary-test-cli` (or `npx -p canary-test-cli canary`)',
   ],
   [
     '\\bsecurity_ledger\\.py\\b',
