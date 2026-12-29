@@ -163,6 +163,27 @@ deployables, and unplaced tests.
 **Best for:** Asking "which journeys have no browser test?" in any repo shape,
 including apps outside the workspace.
 
+### [Repository Structure](./repository-structure.md)
+
+What each module, skill and workflow does, in detail. `AGENTS.md` has the short
+map.
+
+**Best for:** Finding the file that owns a behavior.
+
+### [Harness Dependency Surface](./harness-dependency-surface.md)
+
+Which harness commands CI runs, how the ratchets and baselines work, how to read
+a red check, and the rules for roadmap rows.
+
+**Best for:** Fixing a red harness check or bumping the harness CLI.
+
+### [Contributor Rules in Full](./contributor-rules.md)
+
+The detail and reasons behind the rules in `AGENTS.md`, plus the new-gate
+checklist.
+
+**Best for:** Adding a gate, or asking why a rule exists.
+
 ### [LLM Providers Guide](./llm-providers.md)
 
 **Removed in v3.0.** The `agent/llm/` provider layer was deleted — there are no

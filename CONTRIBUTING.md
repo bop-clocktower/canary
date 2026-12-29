@@ -5,9 +5,9 @@ same required checks as branches in this repository.
 
 ## Where things live
 
-[AGENTS.md](AGENTS.md) is the canonical knowledge map for this repository —
-architecture, repository layout, agent behaviour, and the development workflow
-all live there rather than being restated here, so the two cannot drift.
+[AGENTS.md](AGENTS.md) is the canonical knowledge map for this repository. It
+holds the working rules and links to the guides for architecture, repository
+layout and CI gates, so nothing is restated here.
 
 The parts you are most likely to want:
 
@@ -24,8 +24,9 @@ The parts you are most likely to want:
   npm test
   ```
 
-  There is deliberately no `lint` gate. `AGENTS.md` explains why, and why the
-  repository root is not a gate surface.
+  There is deliberately no `lint` gate.
+  [Contributor rules](docs/guides/contributor-rules.md#quality-gates) explains
+  why, and why the repository root is not a gate surface.
 
 - **Which CI checks can block a merge**, and the stated reason for every check
   that cannot — [`.github/required-checks.json`](.github/required-checks.json).
