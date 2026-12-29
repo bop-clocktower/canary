@@ -255,7 +255,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npx --yes canary-test-cli overlay lint . # the repo root IS the overlay
+      - run: npx --yes -p canary-test-cli canary overlay lint . # the repo root IS the overlay
 ```
 
 ---

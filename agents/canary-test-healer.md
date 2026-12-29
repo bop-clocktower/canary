@@ -16,6 +16,9 @@ Diagnose a consistently-failing test, propose a deterministic fix in this
 session, write it, and verify by re-running. Treat repair as applied diagnosis —
 the fix is only as good as the understanding of why the test was failing.
 
+A failing test may be right. When the product is what broke, the correct outcome
+is `SUSPECTED_SUT_BUG` and an unedited test, not a green run.
+
 ## When to use
 
 - A test fails every run and the user wants it fixed.
@@ -68,6 +71,22 @@ If any signal matches → **selector-fix path** (Phase 3 below).
 `ReferenceError`, exit-code-3 setup failure, etc.) → **generic-fix path** (skip
 Phase 3, go to Phase 4).
 
+**Then ask whether the test or the product is wrong**, before editing anything.
+Suspect the product when:
+
+- an assertion got a different value from the one it expected;
+- the app returned an error (a 5xx, an uncaught exception, an error page);
+- the element a selector wants is gone, not renamed or moved.
+
+In those cases the test changes only if you can cite a source saying the
+behavior was **meant** to change: a spec, a ticket, a commit or PR that states
+the new behavior, or the user. What the product does now is not a source. It is
+the thing under test.
+
+No source → stop with `SUSPECTED_SUT_BUG`. Do not edit, skip, quarantine or
+loosen the test. Report expected against actual and where you looked, then ask
+the user which side is right.
+
 ### Phase 3: Gather DOM context (selector-fix only)
 
 The selector probably broke because the page structure changed. Without seeing
@@ -81,17 +100,26 @@ the actual DOM, fixes are guesses.
    - `<project>/test-results/<test-id>/trace.zip`
    - `Bash` glob:
      `find playwright-report test-results -name 'trace.zip' | head -3`
-3. If a trace exists, extract HTML snapshots via `Bash`:
+3. If a trace exists, outline it via `Bash`:
 
    ```bash
-   unzip -p path/to/trace.zip 'resources/*.html' 2>/dev/null | head -c 3500
+   canary trace-outline path/to/trace.zip --known <test file> <component or locale files>
    ```
 
-   Truncate to ~3500 chars. The first snapshot is typically the page state at
-   failure.
+   It prints the last DOM in the trace with page text masked. Text shows only
+   when it is a literal in a `--known` file, so pass the files that hold the
+   UI's own copy. Never pass a file of recorded or exported data.
 
-4. If no trace exists, note that to the user and proceed with reduced context
-   (the fix may be a guess).
+4. If there is no trace, or the command is missing or exits non-zero, tell the
+   user and proceed with reduced context (the fix may be a guess). Do not fall
+   back to reading the trace another way.
+
+**Raw page captures can hold member data (PHI/PII).** Do not unzip a trace, and
+do not open `error-context.md`, screenshots, videos, HAR files or the HTML
+report. Playwright prints the path to `error-context.md` on failure; it is a
+full text copy of the page. The outline does not cover the runner's own output:
+if that shows what looks like a real person's data, stop, do not repeat it, and
+tell the user the suite may be running against real data.
 
 ### Phase 4: Generate fix
 
@@ -102,7 +130,7 @@ Inputs to your reasoning:
 
 - The original failing test code
 - The full error output
-- For selector fixes: the failing selector + extracted DOM context
+- For selector fixes: the failing selector + the masked DOM outline
 - The repo's existing test patterns (from `canary__analyze_file` + reads of peer
   tests in the same area)
 - Any fixture / helper imports the test already uses
@@ -111,10 +139,12 @@ Rules:
 
 - **Maintain the test's intent.** Don't rewrite a happy-path test into an
   unhappy-path test to make it pass. Preserve the original assertion theme.
+- **Never change an expected value without a cited source** (Phase 2). That
+  includes loosening it: a wider matcher, a removed assertion, a `skip`.
 - **Prefer specific over general.** Fix the one thing that broke, not the whole
   file. A patch is better than a rewrite when both work.
 - **For selector fixes:** swap the failing selector for one grounded in the DOM
-  snapshot. Prefer role/label/test-id over CSS/xpath.
+  outline. Prefer role/label/test-id over CSS/xpath.
 - **For generic fixes:** trace the error to its line; address that line first.
   If imports are missing, add them with paths verified against the repo.
 
@@ -127,6 +157,8 @@ Rules:
    - **Diagnosis:** one-line root cause
    - **Fix:** what changed
    - **Result:** pass / fail (and the new error if fail)
+
+   On `SUSPECTED_SUT_BUG` there is no fix to verify; skip to the output format.
 
 ### Phase 6: No blind retry
 
@@ -141,6 +173,7 @@ Every applied fix must:
 
 - Preserve the original test's intent (same describe/it name; same assertion
   theme).
+- Cite the source for every expected value it changed.
 - Use accessible selectors for UI tests (role, label, test-id) over CSS / xpath.
 - Have no hardcoded sleeps. If timing was the root cause, replace with `waitFor`
   / framework-equivalent.
@@ -174,4 +207,13 @@ After verifying, respond with:
 - **Fix:** the specific change applied (e.g., "swapped `#login` for
   `getByRole('button', { name: 'Sign in' })`")
 - **Result:** pass / fail (and why if fail)
+- **Expected values changed:** `old → new`, each with its source, or "none"
 - **Notes:** anything the user should review before committing
+
+When you stopped in Phase 2, respond with this instead:
+
+- **Verdict:** `SUSPECTED_SUT_BUG`
+- **Test:** path to the file, unedited
+- **Expected / actual:** what the test requires and what the product did
+- **Looked in:** the specs, tickets and commits checked for an intended change
+- **Question:** is the product or the test right?

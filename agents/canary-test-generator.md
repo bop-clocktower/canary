@@ -51,7 +51,10 @@ capability:
    - Matches the detected framework's conventions
    - Tests each public function identified in `functions`
    - Mirrors import style from `imports`
-   - Derives expected behaviour from `context_snippets`
+   - Takes expected values from the user's brief, a spec, or the code's docs and
+     types. When only the implementation in `context_snippets` says what should
+     happen, keep the test but list it as "characterizes current behaviour": it
+     cannot catch a bug that is already there
 
 3. Call `canary__write_test_file` with the generated content and the resolved
    `framework`. Place the file under `tests/` adjacent to the source file,
@@ -64,12 +67,21 @@ capability:
    count as a generated test passing). Include the path and observed counts.
    - If `abstained` is true, report `abstention_reason`. Check discovery and
      skips before retrying. A skipped-only file can exit successfully.
-   - On a runner error or failure, inspect `error` and `output`. Stop and
-     report environment or path errors that the test cannot fix.
+   - On a runner error or failure, read `error` and `output` and decide which
+     side is wrong:
+     - **The environment or path is broken** — stop and report it. The test
+       cannot fix it.
+     - **The test is broken** (syntax, import, setup, wrong call shape) — revise
+       it as in step 5.
+     - **The code returned something the test did not expect** — stop with
+       `SUSPECTED_SUT_BUG`. Leave the failing test in place and report expected
+       against actual. Change the expected value only if you can cite a source
+       (the brief, a spec, the code's docs or types) that shows you misread it.
+       What the code returned is not a source.
    - If counts are unknown, report the run as unverified and include the
      relevant runner output.
 
-5. For a fixable problem, revise the generated test and repeat from step 3
+5. For a broken test, revise the generated test and repeat from step 3
    (3 attempts total). If it still does not pass, report the last result and
    suggest running `canary run <test_file>` manually.
 
@@ -79,9 +91,14 @@ capability:
    cover). Flag the autonomous choices as "please verify" — they're the ones
    most likely to need review.
 
+   Also list every expected value changed between attempts as `old → new` with
+   its source, or "none".
+
 ## Constraints
 
 - Never modify the source file under test.
+- Never reach a pass by loosening a matcher, dropping an assertion, or skipping
+  the test.
 - Preserve the project's existing assertion style from `context_snippets`.
 - Each attempt must produce a syntactically different test — do not retry with
   identical content.

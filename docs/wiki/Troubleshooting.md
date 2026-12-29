@@ -27,7 +27,7 @@ npm install -g canary-test-cli@latest
 
 If it installed but the command is still missing, add npm's global `bin`
 directory (`$(npm prefix -g)/bin`) to your `PATH`, or run Canary without
-installing it: `npx canary-test-cli --version`.
+installing it: `npx -p canary-test-cli canary --version`.
 
 Canary is not a Python package. A guide that tells you to install it with `pip`
 predates v6.0.0 and is out of date.
