@@ -1,0 +1,376 @@
+{
+  "schema": "canary.coverage/1",
+  "generatedAt": "2026-12-22T00:00:00.000Z",
+  "depths": ["unit", "api", "ui_e2e", "manual", "perf", "a11y"],
+  "states": [
+    "covered",
+    "stale",
+    "skipped",
+    "waived",
+    "na",
+    "gap",
+    "unknown",
+    "excluded"
+  ],
+  "checked": 5,
+  "abstained": false,
+  "headline": {
+    "coveredEveryDepth": 0,
+    "coveredEveryAutomatedDepth": 0,
+    "journeys": 2,
+    "abstained": false
+  },
+  "gitignore": true,
+  "denominator": {
+    "filesListed": 18,
+    "skippedTracked": 0,
+    "journeys": 2,
+    "excludedJourneys": 0,
+    "undeclaredJourneys": 0,
+    "deployables": 5,
+    "folded": 0,
+    "mapped": 2,
+    "unmapped": 1,
+    "exempt": 2,
+    "ignoredDeployables": 0,
+    "ignored": 0,
+    "unclassified": 1,
+    "ignoredUnclassified": 0,
+    "endpoints": 5,
+    "finderFailures": 0,
+    "testFiles": 5,
+    "unplaced": 3,
+    "ignoredTests": 0,
+    "overlappingPaths": 0,
+    "unrecognisedLevels": 0,
+    "manifestGlobs": 1,
+    "unmatchedGlobs": 0,
+    "runsRead": 0,
+    "resultsRead": 0,
+    "cellsGraded": 12,
+    "unmappedEndpoints": null
+  },
+  "grading": {
+    "now": "2026-12-22T00:00:00.000Z",
+    "windows": {
+      "unit": 14,
+      "api": 14,
+      "ui_e2e": 14,
+      "manual": 14,
+      "perf": 14,
+      "a11y": 14
+    },
+    "cellsGraded": 12,
+    "rowsOnPlacedFiles": 2,
+    "results": {
+      "sources": [
+        {
+          "path": "../monorepo-graded/vitest.json",
+          "kind": "report",
+          "named": true,
+          "rows": 2,
+          "unjoinable": 0,
+          "undated": 0,
+          "error": null
+        }
+      ],
+      "fromRuns": 0,
+      "defaultHistory": "absent",
+      "rows": 2
+    },
+    "ci": {
+      "workflows": 0,
+      "jobs": 0,
+      "offTrigger": 0,
+      "unreadable": [],
+      "wiredFiles": 0
+    },
+    "unusedWaivers": []
+  },
+  "journeys": [
+    {
+      "id": "admin-member-lookup",
+      "name": "Staff look up a member",
+      "ui": true,
+      "sources": ["manifest"],
+      "template": null,
+      "undeclared": false,
+      "excluded": null,
+      "deployables": ["console/admin"],
+      "paths": [],
+      "cells": {
+        "unit": {
+          "state": "covered",
+          "static": "files",
+          "tests": 1,
+          "fresh": 1,
+          "failing": 0,
+          "blocked": 0,
+          "lastRun": "2026-12-20"
+        },
+        "api": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "ui_e2e": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "manual": {
+          "state": "unknown",
+          "source": "no catalog adapter",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "perf": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "a11y": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        }
+      }
+    },
+    {
+      "id": "member-points",
+      "name": "Member sees points",
+      "ui": true,
+      "sources": ["manifest"],
+      "template": null,
+      "undeclared": false,
+      "excluded": null,
+      "deployables": [],
+      "paths": ["apps/web/lib/**"],
+      "cells": {
+        "unit": {
+          "state": "covered",
+          "marker": "failure",
+          "static": "files",
+          "tests": 1,
+          "fresh": 1,
+          "failing": 1,
+          "blocked": 0,
+          "lastRun": "2026-12-20"
+        },
+        "api": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "ui_e2e": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "manual": {
+          "state": "unknown",
+          "source": "no catalog adapter",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "perf": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        },
+        "a11y": {
+          "state": "gap",
+          "static": "none",
+          "tests": 0,
+          "fresh": 0,
+          "failing": 0,
+          "blocked": 0
+        }
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "journey": "admin-member-lookup",
+      "depth": "api",
+      "suggestion": null
+    },
+    {
+      "journey": "admin-member-lookup",
+      "depth": "ui_e2e",
+      "suggestion": null
+    },
+    {
+      "journey": "admin-member-lookup",
+      "depth": "perf",
+      "suggestion": null
+    },
+    {
+      "journey": "admin-member-lookup",
+      "depth": "a11y",
+      "suggestion": null
+    },
+    {
+      "journey": "member-points",
+      "depth": "api",
+      "suggestion": null
+    },
+    {
+      "journey": "member-points",
+      "depth": "ui_e2e",
+      "suggestion": null
+    },
+    {
+      "journey": "member-points",
+      "depth": "perf",
+      "suggestion": null
+    },
+    {
+      "journey": "member-points",
+      "depth": "a11y",
+      "suggestion": null
+    }
+  ],
+  "deployables": [
+    {
+      "id": ".",
+      "kind": "package",
+      "markers": ["package.json"],
+      "mapped": false,
+      "exempt": true,
+      "ignored": null
+    },
+    {
+      "id": "apps/api",
+      "kind": "service",
+      "markers": ["serverless.yml"],
+      "mapped": false,
+      "exempt": false,
+      "ignored": null
+    },
+    {
+      "id": "apps/web",
+      "kind": "web",
+      "markers": ["next.config.mjs"],
+      "mapped": true,
+      "exempt": false,
+      "ignored": null
+    },
+    {
+      "id": "console/admin",
+      "kind": "mfe",
+      "markers": ["internals/webpack/webpack.prod.babel.js"],
+      "mapped": true,
+      "exempt": false,
+      "ignored": null
+    },
+    {
+      "id": "packages/ui",
+      "kind": "package",
+      "markers": ["package.json"],
+      "mapped": false,
+      "exempt": true,
+      "ignored": null
+    }
+  ],
+  "folded": [],
+  "unclassified": [
+    {
+      "id": "tools/legacy-widget",
+      "markers": ["webpack.config.js"],
+      "ignored": null
+    }
+  ],
+  "skippedTracked": [],
+  "endpoints": [
+    {
+      "deployable": "apps/api",
+      "finder": "openapi",
+      "method": "GET",
+      "path": "/members",
+      "source": "apps/api/openapi.yaml"
+    },
+    {
+      "deployable": "apps/api",
+      "finder": "openapi",
+      "method": "POST",
+      "path": "/members",
+      "source": "apps/api/openapi.yaml"
+    },
+    {
+      "deployable": "apps/api",
+      "finder": "openapi",
+      "method": "GET",
+      "path": "/members/{id}",
+      "source": "apps/api/openapi.yaml"
+    },
+    {
+      "deployable": "apps/web",
+      "finder": "nextjs-routes",
+      "method": "GET",
+      "path": "/api/members",
+      "source": "apps/web/app/api/members/route.ts"
+    },
+    {
+      "deployable": "apps/web",
+      "finder": "nextjs-routes",
+      "method": "POST",
+      "path": "/profile",
+      "source": "apps/web/app/(account)/profile/route.ts"
+    }
+  ],
+  "finderFailures": [],
+  "unplaced": [
+    {
+      "file": "apps/api/handlers/members.test.ts",
+      "reason": "no-journey"
+    },
+    {
+      "file": "apps/web/e2e/login.spec.ts",
+      "reason": "no-journey"
+    },
+    {
+      "file": "packages/ui/src/button.test.tsx",
+      "reason": "no-journey"
+    }
+  ],
+  "ignoredTests": [],
+  "pathMatches": [
+    {
+      "journey": "member-points",
+      "path": "apps/web/lib/**",
+      "files": 1
+    }
+  ],
+  "ignoreMatches": [],
+  "overlaps": [],
+  "unrecognisedLevels": [],
+  "suggestions": []
+}

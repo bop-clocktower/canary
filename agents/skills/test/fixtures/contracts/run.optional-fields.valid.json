@@ -22,7 +22,8 @@
       "index": 2,
       "total": 4
     },
-    "level": "e2e"
+    "level": "e2e",
+    "ran_against": "live"
   },
   "totals": {
     "passed": 1,
@@ -44,7 +45,8 @@
       "tags": ["@smoke"],
       "error": null,
       "features": ["checkout"],
-      "description": "Pays with a card saved on an earlier order."
+      "description": "Pays with a card saved on an earlier order.",
+      "ran_against": "mocked"
     },
     {
       "title": "search > filters by price",
@@ -58,7 +60,8 @@
         "message": "expect(locator).toBeVisible() failed",
         "stack": null
       },
-      "features": []
+      "features": [],
+      "ran_against": null
     }
   ],
   "collected": [

@@ -265,8 +265,7 @@ export function buildBriefingCommand(deps: MainDeps): Command {
     .option('--root <dir>', 'Repository root (default: current directory).')
     .option(
       '--config <file>',
-      'harness.config.json to read guardian skip globs from.',
-      'harness.config.json',
+      'Config to read guardian skip globs from (default: canary.config.json, else harness.config.json).',
     )
     .option('--json', 'Emit BriefingFacts JSON instead of Markdown.')
     .option(

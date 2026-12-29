@@ -50,12 +50,23 @@ to add it. Nothing on it is required.
 | `suites` in the config                  | A suite that never reports is noticed        |
 | A `level` per suite, and a `featureMap` | The feature table                            |
 | `description` annotations               | Plain words beside each failed or flaky test |
+| A `ran-against` label on each run       | Whether a result is live, faked or mocked    |
 | `tagGroups`                             | Tests grouped by promotion, release or case  |
 | The katana ledger, with `--ledger`      | Skipped tests, and the ones past their date  |
 | `canary ci-ready --json`, `--ci-ready`  | Quality measures                             |
 | `notApplicable`, with a reason          | An item marked as one you do not need        |
 
 The keys are described in the `canary-starling` skill.
+
+## What a result ran against
+
+Pipeline health and Pass rate print `ran against:` beside each run: `live`,
+`fake-backend` or `mocked`. A run nobody labelled reads `unknown`. When its
+tests differ, every label is listed. An older run has no test list in the feed,
+so it shows only its weakest label. The site prints what the team said and
+doesn't check it.
+[`canary coverage-map`](../guides/coverage-map.md#what-a-result-ran-against) has
+the ways to set a label, and it does check `live` ones.
 
 ## Several projects in one build
 
@@ -98,6 +109,11 @@ asks before closing while some have not been. How to use it is in
 [For Manual Testers](For-Manual-Testers.md#reviewing-your-cases).
 
 ## Canary's own site
+
+None of canary's own suites is labelled `live`. The three unit suites are
+`mocked`. The browser suite is `fake-backend`: it runs the real skills in a real
+browser, against a small shop its tests start themselves. The labels are in
+[`site-record.mjs`](../../scripts/site-record.mjs).
 
 [`site-deploy.yml`](../../.github/workflows/site-deploy.yml) builds canary's
 results and the demo every day and publishes them. It also runs on demand, and

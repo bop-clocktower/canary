@@ -447,7 +447,7 @@ jobs:
             plan_flag=(--order-plan /tmp/order-plan.json)
           fi
           npm --prefix ts run test -- --reporter=json --outputFile=/tmp/vitest.json || true
-          node ts/bin/canary.js history record /tmp/vitest.json --suite ts-engine "${plan_flag[@]}"
+          node ts/bin/canary.js history record /tmp/vitest.json --suite ts-engine --ran-against mocked "${plan_flag[@]}"
 
       # #1024: bound the store BEFORE it is cached. Cache entries are immutable
       # and each run saves a fresh one holding the whole store, so an

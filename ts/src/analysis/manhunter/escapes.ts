@@ -1,9 +1,8 @@
 /**
  * Escape-history section (#611): defects found after release.
  *
- * Canary holds no incident data (STRATEGY.md, Key metrics: the escaped-defect
- * ratio "requires an incident-data join canary does not hold today -- tracked
- * manually at first"). So this section reads a hand-kept log:
+ * Canary holds no incident data, so escaped bugs (STRATEGY.md, Key metrics)
+ * are tracked by hand. This section reads that hand-kept log:
  *
  *   .canary/escapes.json
  *   { "schema_version": 1, "tracked_since": "2026-07-01",

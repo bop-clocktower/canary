@@ -52,6 +52,7 @@ describe('canary.coverage/1', () => {
     expect(json.headline).toEqual({
       coveredEveryDepth: 0,
       coveredEveryAutomatedDepth: 0,
+      passedLive: null,
       journeys: 3,
       abstained: false,
     });

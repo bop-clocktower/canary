@@ -20,6 +20,7 @@
  * module only imports the schema and its own error rows, so the two files cannot
  * form an import cycle.
  */
+import { ownLabel } from '../../core/ran-against.js';
 import { clipFailureText } from '../../util/redact.js';
 import {
   countTopLevelErrors,
@@ -51,6 +52,7 @@ interface PwTest {
   projectName?: string;
   location?: PwLocation;
   results?: PwAttempt[];
+  annotations?: { type?: string; description?: string }[];
 }
 
 interface PwSpec {
@@ -175,6 +177,11 @@ function toResultRow(
   const status = classify(entry.test, attempts);
   const failing = status === 'failed' || status === 'flaky';
   const error = failing ? errorText(attempts) : undefined;
+  const own = ownLabel(
+    (entry.test.annotations ?? [])
+      .filter((a) => a.type === 'ran-against')
+      .map((a) => a.description),
+  );
   return {
     run_id: ids.runId,
     suite: ids.suite,
@@ -184,6 +191,7 @@ function toResultRow(
     status,
     duration_ms: sumDurations(attempts),
     ...(error === undefined ? {} : { error_text: error }),
+    ...(own === undefined ? {} : { ran_against: own }),
   };
 }
 

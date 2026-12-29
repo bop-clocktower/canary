@@ -68,7 +68,7 @@ canary briefing --diff change.diff --json
 | `--diff <file>`     | Unified diff to read; `-` reads stdin. Omitted, it resolves the PR diff from the base ref in CI, else the worktree.                                                                                 |
 | `--coverage <file>` | Coverage report for the Tier-0 pass (lcov, Cobertura, or coverage JSON). Omitted, coverage reads "unknown".                                                                                         |
 | `--root <dir>`      | Repository root, and where `.canary/` is looked for. Default: the current directory.                                                                                                                |
-| `--config <file>`   | `harness.config.json` to read the guardian's `skip_globs` from. Default: `harness.config.json`.                                                                                                     |
+| `--config <file>`   | Config to read the guardian's `skipGlobs` from. Default: `canary.config.json`, else `harness.config.json`.                                                                                          |
 | `--json`            | Emit `BriefingFacts` JSON instead of Markdown.                                                                                                                                                      |
 | `--judgment <file>` | Skill-written judgment JSON. Items not citing an added line go to "Out of this charter"; unreadable input warns and degrades to facts only.                                                         |
 | `--comment`         | Upsert a sticky PR comment under `<!-- canary-mission-briefing -->`; never edits the guardian comment. No PR context or a failed write (403 included, with `::warning::`) prints to stdout; exit 0. |
@@ -127,8 +127,8 @@ changed or what is covered on the same PR:
   column and never merged with execution, because "a test mentions this module"
   is not "a test ran this line".
 - **Risk order** — `.canary/critical-areas.json` `risk_score` when present (or
-  `rank_score`, in an older file); otherwise diff order, with the missing ranking
-  stated in the header.
+  `rank_score`, in an older file); otherwise diff order, with the missing
+  ranking stated in the header.
 
 ## Honesty rules
 

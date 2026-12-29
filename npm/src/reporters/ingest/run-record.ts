@@ -8,6 +8,13 @@ import path from "node:path";
 import type { IngestPayload, ResultEntry, Shard } from "./payload.js";
 import { errText, log, warn } from "./transport.js";
 
+/** What the run and its tests ran against, as the contract spells it. */
+export interface RunLabels {
+  run?: string;
+  /** By redacted title. undefined: the test said nothing. null: its label was not valid. */
+  byTitle: ReadonlyMap<string, string | null | undefined>;
+}
+
 export interface RunRecordContext {
   scope: { id: string; env: string };
   shard: Shard;
@@ -15,12 +22,15 @@ export interface RunRecordContext {
   fullResultStatus?: string;
   env: NodeJS.ProcessEnv;
   version: string;
+  /** What the run and its tests ran against; beside the payload, which never carries it. */
+  ranAgainst?: RunLabels;
 }
 
 const SHA = /^[0-9a-f]{7,64}$/;
 
 export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
-  const results = payload.results.map(toResult);
+  const labels = labelsOf(ctx);
+  const results = payload.results.map((r) => ({ ...toResult(r), ...labelField(labels.byTitle.get(r.full_title)) }));
   const count = (s: string) => results.filter((r) => r.status === s).length;
   const shard = ctx.shard && ctx.shard.total > 1 ? { index: ctx.shard.current, total: ctx.shard.total } : null;
   return {
@@ -42,6 +52,7 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
       status: contractStatus(payload.status, ctx.fullResultStatus),
       shard,
       ...(isText(payload.level) ? { level: payload.level } : {}),
+      ...labelField(labels.run),
     },
     totals: {
       passed: count("passed"),
@@ -57,6 +68,12 @@ export function toRunRecord(payload: IngestPayload, ctx: RunRecordContext) {
     collected: payload.collected ? payload.collected.map((c) => ({ title: c.full_title, file: c.test_file })) : null,
   };
 }
+
+const labelsOf = (ctx: RunRecordContext): RunLabels => ctx.ranAgainst ?? { byTitle: new Map() };
+
+/** Absent when nobody said; `null` is a label that was not valid. */
+const labelField = (label: string | null | undefined): { ran_against?: string | null } =>
+  label === undefined ? {} : { ran_against: label };
 
 /** The contract has no run-level `flaky`, and a run that did not finish is `cancelled`. */
 function contractStatus(ingest: IngestPayload["status"], full?: string): "passed" | "failed" | "cancelled" {
@@ -135,12 +152,13 @@ export function emitRunFile(
   payload: IngestPayload,
   shard: Shard,
   fullResultStatus: string | undefined,
+  ranAgainst?: RunLabels,
 ): void {
   const { runFile, scope } = cfg;
   if (!runFile || !scope) return;
   try {
     const file = runFilePath(runFile, shard);
-    const record = toRunRecord(payload, { scope, shard, fullResultStatus, env: process.env, version: packageVersion() });
+    const record = toRunRecord(payload, { scope, shard, fullResultStatus, env: process.env, version: packageVersion(), ranAgainst });
     writeRunFile(file, record);
     log(`wrote canary.run/1 to ${file}.`);
   } catch (err) {
