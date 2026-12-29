@@ -104,6 +104,12 @@ says how to migrate.
 
 ### Fixed
 
+- **Runs recorded in mixed time zones are ordered by when they happened
+  (#2139).** `canary order`, its time-to-first-failure report, manhunter's
+  latest run, and `--since` on `analyze spikes` and `analyze common-failures`
+  compared timestamps as text, so `23:00-06:00` counted as older than `01:00Z`
+  the next day. A run with no readable time now counts as the oldest. `--since`
+  exits 2 on a value that is not an ISO 8601 date or time.
 - **`canary ticket-update --dry-run` no longer promises a GitHub comment that the
   live run cannot post (#1552).** Without a usable `owner/repo`, both exit 1 and
   say how to name the repository.
