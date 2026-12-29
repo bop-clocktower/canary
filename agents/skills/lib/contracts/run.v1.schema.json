@@ -62,6 +62,11 @@
           "$comment": "Optional: absent or null = the suite named no level. Opaque, never checked against a vocabulary.",
           "type": ["string", "null"],
           "minLength": 1
+        },
+        "ran_against": {
+          "$comment": "Optional: live, fake-backend or mocked. Not an enum, so a wrong label reads as unknown instead of refusing the file.",
+          "type": ["string", "null"],
+          "minLength": 1
         }
       }
     },
@@ -171,6 +176,11 @@
         },
         "description": {
           "$comment": "Optional: what the test checks, in plain words. The reporter caps it at 500 characters; this contract does not.",
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "ran_against": {
+          "$comment": "Optional: as on run, for this one test; the weaker of the two wins. null = its label was not valid.",
           "type": ["string", "null"],
           "minLength": 1
         }

@@ -110,6 +110,7 @@ import { CoverageRow, mapImpact } from './impact-mapper.js';
 import { block, text } from '../core/hardening/human.js';
 import { jsonErrorReason, systemErrorReason } from '../core/hardening/index.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
+import { defaultAnalysesDir } from '../util/project-paths.js';
 import { readStdinToEof } from '../util/read-stdin.js';
 import { CliExitError } from '../util/exit-error.js';
 import {
@@ -1209,7 +1210,8 @@ async function hardenGateCmd(
   deps.out(
     pc.dim(
       `Finish the flip: set the exit gate to hard too ${EM_DASH} ` +
-        'canary.guardian.pr.gate = "hard" in harness.config.json ' +
+        'guardian.pr.gate = "hard" in canary.config.json, or ' +
+        'canary.guardian.pr.gate in harness.config.json ' +
         '(or run pr-check --gate hard).',
     ),
   );
@@ -1455,7 +1457,7 @@ function resolveAnalysesDir(
   override: string | undefined,
   deps: GuardianDeps,
 ): string {
-  return override ?? join(gitToplevel(deps), '.harness', 'analyses');
+  return override ?? defaultAnalysesDir(gitToplevel(deps));
 }
 
 // --- mutation (#486) ----------------------------------------------------------
@@ -1870,7 +1872,7 @@ interface PrCheckOptions {
   coverage?: string;
   baseCoverage?: string;
   format: string;
-  config: string;
+  config?: string;
   gate?: string;
   postComment?: boolean;
   emitAnalysis?: boolean;
@@ -2205,7 +2207,7 @@ function intentDict(intent: GeneratedTest): Record<string, unknown> {
 interface AuthorPlanOptions {
   diff?: string;
   coverage?: string;
-  config: string;
+  config?: string;
   json?: boolean;
 }
 
@@ -2490,7 +2492,10 @@ export function createGuardianCommand(
     .addOption(
       new Option('--format <fmt>', 'comment|json|text').default('comment'),
     )
-    .addOption(new Option('--config <path>').default('harness.config.json'))
+    .option(
+      '--config <path>',
+      'Config file (default: canary.config.json, else harness.config.json).',
+    )
     .option('--gate <gate>', 'Override config gate: soft|hard')
     .option(
       '--heuristic-exclude <glob>',
@@ -2505,9 +2510,9 @@ export function createGuardianCommand(
     )
     .option(
       '--emit-analysis',
-      'Write the finding record to the .harness/analyses/ channel ' +
-        '(harness handoff, #899); falls back LOUDLY to the sticky comment ' +
-        'when the channel is unavailable.',
+      'Write the finding record to .canary/analyses/, or .harness/analyses/ ' +
+        'in a harness repo; falls back LOUDLY to the sticky comment ' +
+        'when the folder is unavailable.',
     )
     .addOption(
       new Option(
@@ -2589,7 +2594,10 @@ export function createGuardianCommand(
       "Diff file, '-' for stdin, or omit to use `git diff`.",
     )
     .option('--coverage <path>', 'Coverage report path (lcov/json).')
-    .addOption(new Option('--config <path>').default('harness.config.json'))
+    .option(
+      '--config <path>',
+      'Config file (default: canary.config.json, else harness.config.json).',
+    )
     .option('--json')
     .action((opts: AuthorPlanOptions) => {
       authorPlanCmd(opts, deps);

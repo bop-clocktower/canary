@@ -21,10 +21,11 @@ stage-and-block-once.
 capability scale: Tier 0 is the deterministic `canary guardian pr-check` engine,
 Tier 1 is the agent audit, and Tier 2 is the authoring pass. They are not a CLI
 flag — `pr-check` has no `--tier` option. The engine reads the requested tier
-from `canary.guardian.pr.tier` in `harness.config.json`, and the `--tier` in the
-`/canary-pr-guardian` argument hint is an argument to this skill. `Tier-0` is
-the one number with a repo-wide meaning (deterministic, no network, no agent),
-and `Tier-1`/`Tier-2` are guardian-local by
+from `guardian.pr.tier` in `canary.config.json` (or `canary.guardian.pr.tier` in
+`harness.config.json`), and the `--tier` in the `/canary-pr-guardian` argument
+hint is an argument to this skill. `Tier-0` is the one number with a repo-wide
+meaning (deterministic, no network, no agent), and `Tier-1`/`Tier-2` are
+guardian-local by
 [ADR 0015](../../../../docs/knowledge/decisions/0015-skill-capability-vocabulary.md).
 Do not carry them into other skills.
 
@@ -36,8 +37,8 @@ Do not carry them into other skills.
 - NOT in CI for Tier-2 write-back — that is a NON-GOAL. CI runs Tier-0 only (the
   `CANARY_GUARDIAN_AGENT` env is unset there).
 - NOT for advisory guidance while a change is still being written. Use
-  [`canary-dev-pipeline`](../dev-pipeline/SKILL.md) for that: it never
-  blocks. Anything that should block stays here.
+  [`canary-dev-pipeline`](../dev-pipeline/SKILL.md) for that: it never blocks.
+  Anything that should block stays here.
 
 ## Safety model (non-negotiable)
 

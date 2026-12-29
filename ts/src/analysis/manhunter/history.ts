@@ -9,48 +9,21 @@
  */
 
 import { NdjsonHistoryStore } from '../../history/ndjson-store.js';
-import type { RunRecord } from '../../history/record.js';
+import { failingEye, latestPerSuite, plural, runFact } from './latest-runs.js';
 import { readSource, sourceRef } from './sources.js';
 import { darkSection, fedSection, type Section } from './types.js';
 
 /** Same threshold `canary analyze flaky` and `ci-ready` use: 10%. */
 const FLAKY_MIN_RATE_PCT = 10;
 
-function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`;
-}
-
-/** The newest run per suite, by timestamp (append order breaks ties). */
-function latestPerSuite(runs: RunRecord[]): RunRecord[] {
-  const latest = new Map<string, RunRecord>();
-  for (const run of runs) {
-    const prev = latest.get(run.suite);
-    if (!prev || (run.timestamp ?? '') >= (prev.timestamp ?? '')) {
-      latest.set(run.suite, run);
-    }
-  }
-  return [...latest.values()];
-}
-
-function runFact(run: RunRecord): string {
-  const [passed, failed, flaky, total] = [
-    run.passed,
-    run.failed,
-    run.flaky,
-    run.total,
-  ].map((v) => v ?? 0);
-  return (
-    `suite ${run.suite}: latest run ${run.run_id} (${run.timestamp ?? 'no timestamp'}): ` +
-    `${passed} passed, ${failed} failed, ${flaky} flaky of ${total}`
-  );
-}
+type StoredRuns = ReturnType<NdjsonHistoryStore['readAll']>;
 
 /** The stored runs, or why the store cannot feed the section. */
 function unusableStore(
   path: string,
   store: NdjsonHistoryStore,
-): string | RunRecord[] {
-  let runs: RunRecord[];
+): string | StoredRuns {
+  let runs: StoredRuns;
   try {
     runs = store.readAll();
   } catch (err) {
@@ -60,10 +33,6 @@ function unusableStore(
     return `${path} holds ${plural(runs.length, 'run')} and none executed a test, so there is no run history to report`;
   }
   return runs;
-}
-
-function failingEye(r: RunRecord): string {
-  return `suite ${r.suite}: latest run ${r.run_id} has ${r.failed ?? 0} failed of ${plural(r.total ?? 0, 'test')}`;
 }
 
 export function historySection(path: string, windowRuns: number): Section {

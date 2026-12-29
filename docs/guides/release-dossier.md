@@ -20,16 +20,16 @@ canary manhunter --exclude sweep="CLI only, no UI surface"
 canary manhunter verify dossier.json
 ```
 
-| Option                  | Default                                 |
-| ----------------------- | --------------------------------------- |
-| `--root <dir>`          | current directory                       |
-| `--history <path>`      | `test-results/reports/history-v2.jsonl` |
-| `--analyses <dir>`      | `.harness/analyses`                     |
-| `--ledger <path>`       | `.canary/quarantine.json`               |
-| `--escapes <path>`      | `.canary/escapes.json`                  |
-| `--sweep <path>`        | none (no convention exists)             |
-| `--window <runs>`       | `30` (flaky-test window)                |
-| `--exclude <id=reason>` | repeatable                              |
+| Option                  | Default                                                      |
+| ----------------------- | ------------------------------------------------------------ |
+| `--root <dir>`          | current directory                                            |
+| `--history <path>`      | `test-results/reports/history-v2.jsonl`                      |
+| `--analyses <dir>`      | `.canary/analyses`, or `.harness/analyses` in a harness repo |
+| `--ledger <path>`       | `.canary/quarantine.json`                                    |
+| `--escapes <path>`      | `.canary/escapes.json`                                       |
+| `--sweep <path>`        | none (no convention exists)                                  |
+| `--window <runs>`       | `30` (flaky-test window)                                     |
+| `--exclude <id=reason>` | repeatable                                                   |
 
 Relative paths resolve against `--root`.
 
@@ -109,9 +109,9 @@ escapes recorded since 2026-07-01". Without it, the section is dark.
 
 The same log may also hold a `caught` array, the defects found before release,
 in the same `{id, summary, found_at}` shape. The dossier ignores it;
-[canary-batgirl](../../agents/skills/claude-code/batgirl/SKILL.md) needs
-it as the denominator of its escaped-defect ratio, and without it that dimension
-is not assessed.
+[canary-batgirl](../../agents/skills/claude-code/batgirl/SKILL.md) needs it as
+the denominator of its escaped-defect ratio, and without it that dimension is
+not assessed.
 
 ## The content digest
 
@@ -145,5 +145,4 @@ digest.
 - CLI: [manhunter-cli.ts](../../ts/src/manhunter/manhunter-cli.ts), mounted
   through the `readiness` registry
   ([commands/readiness/cli.ts](../../ts/src/commands/readiness/cli.ts))
-- Skill:
-  [canary-manhunter](../../agents/skills/claude-code/manhunter/SKILL.md)
+- Skill: [canary-manhunter](../../agents/skills/claude-code/manhunter/SKILL.md)

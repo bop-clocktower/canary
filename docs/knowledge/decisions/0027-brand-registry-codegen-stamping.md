@@ -2,7 +2,7 @@
 number: 0027
 title: Brand registry with codegen stamping and a drift gate
 date: 2026-09-15
-status: accepted
+status: retired
 tier: medium
 source: docs/changes/bop-subbranding/proposal.md
 ---
@@ -11,9 +11,12 @@ source: docs/changes/bop-subbranding/proposal.md
 
 # ADR 0027 — Brand registry with codegen stamping and a drift gate
 
-**Status:** accepted **Date:** 2026-09-15 **Deciders:** Bri Stevenski
+**Status:** retired **Date:** 2026-09-15 **Deciders:** Bri Stevenski
 **Related:** docs/changes/bop-subbranding/proposal.md (D5, D8); ADR 0028 (flair
 cascade)
+
+> **Retired 2026-12-28.** Sub-branding was never built and is no longer planned.
+> Bringing it back needs a new ADR.
 
 ## Context
 
@@ -72,5 +75,5 @@ definition of done.
   workflow per the proposal). Until it is, the drift guarantee is unenforced,
   and that should be stated rather than assumed.
 - Nothing is built by this ADR. `brand/`, `generate-brand.mjs` and
-  `ts/src/core/flair.ts` do not exist on main as of 6aa3158d. Implementation
-  is tracked in #1763.
+  `ts/src/core/flair.ts` do not exist on main as of 6aa3158d. Implementation is
+  tracked in #1763.

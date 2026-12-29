@@ -43,6 +43,8 @@ describe('renderMarkdown', () => {
         '',
         '**0 of 1 journeys covered at every depth** (0 of 1 at every automated depth, manual left out)',
         '',
+        "No result says what it ran against. Label a run with `canary history record --ran-against <live|fake-backend|mocked>`, or set the Playwright reporter's `ranAgainst` option.",
+        '',
         '- Files listed: 18 (0 tracked files skipped in dependency directories)',
         '- Journeys: 1 (1 undeclared; 0 excluded, not counted)',
         '- Deployables: 5 (1 mapped; 2 unmapped; 2 exempt (package); 0 ignored); folded into an enclosing deployable: 0',
@@ -93,6 +95,7 @@ describe('renderMarkdown', () => {
       headline: {
         coveredEveryDepth: null,
         coveredEveryAutomatedDepth: null,
+        passedLive: null,
         journeys: 0,
         abstained: true,
       },

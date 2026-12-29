@@ -3,7 +3,13 @@
  * every signal with a denominator or an explicit abstention. Fixtures are
  * synthetic.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -81,6 +87,14 @@ describe('canary adoption', () => {
       '2 of 2 merged PRs merged with unaddressed findings',
     );
     expect(text).toContain('1 of 6 findings suppressed');
+  });
+
+  it('reads .canary/analyses in a repo without harness', async () => {
+    writeRecord('pr-5', 4, 4);
+    renameSync(join(root, '.harness'), join(root, '.canary'));
+    const { deps, out } = harness(root, 'feat: a (#5)');
+    await run(deps, []);
+    expect(out.join('\n')).toContain('1 guardian records');
   });
 
   it('--json carries egress none and no health aggregate', async () => {

@@ -22,7 +22,7 @@ file contents). No such feature exists today.
 
 Nothing runs unless you run it. To stop the underlying data from existing,
 remove `--emit-analysis` from your `guardian pr-check` invocation, or delete
-`.harness/analyses/canary-pr-guardian-*.json`.
+`canary-pr-guardian-*.json` from the records folder below.
 
 ## Usage
 
@@ -32,9 +32,10 @@ canary adoption --json               # machine shape
 canary adoption --dir path/to/records --branch main
 ```
 
-- `--dir` (default `.harness/analyses`): where the records are. A CI runner's
-  copy is thrown away when the job ends. Point `--dir` at a local checkout's
-  records or at downloaded run artifacts.
+- `--dir` (default `.canary/analyses`, or `.harness/analyses` in a harness
+  repo): where the records are. A CI runner's copy is thrown away when the job
+  ends. Point `--dir` at a local checkout's records or at downloaded run
+  artifacts.
 - `--branch` (default `origin/HEAD`'s target, else `main`): the branch whose
   history decides merge state.
 

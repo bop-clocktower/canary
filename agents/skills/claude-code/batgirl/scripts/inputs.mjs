@@ -9,7 +9,24 @@
 // is an I/O error the CLI exits 1 on. Everything else -- a symlink, an input
 // over a limit, a file that does not parse -- becomes the dimension's reason.
 
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { readJson, readJsonFiles, readText } from './read.mjs';
+
+/**
+ * Where guardian records are, by the rule the guardian writes them with
+ * (ts/src/util/project-paths.ts, which a skill cannot import).
+ */
+function guardianDir(root) {
+  const harness = fs.statSync(path.join(root, '.harness'), {
+    throwIfNoEntry: false,
+  });
+  return harness?.isDirectory() ||
+    fs.existsSync(path.join(root, 'harness.config.json'))
+    ? '.harness/analyses'
+    : '.canary/analyses';
+}
 
 /** One row per dimension: its flag, default path and reader. */
 const INPUTS = Object.freeze([
@@ -24,7 +41,7 @@ const INPUTS = Object.freeze([
     id: 'coverage-verified-share',
     flag: '--guardian',
     key: 'guardian',
-    fallback: '.harness/analyses',
+    fallback: guardianDir,
     reader: 'files',
     prefix: 'canary-pr-guardian-',
   },
@@ -69,7 +86,11 @@ function readOne(row, source, ctx) {
 
 /** The input for one row, or the I/O error message for it. */
 function resolve(row, named, ctx) {
-  const source = named ?? row.fallback;
+  const fallback =
+    typeof row.fallback === 'function'
+      ? row.fallback(ctx.root ?? process.cwd())
+      : row.fallback;
+  const source = named ?? fallback;
   if (source === null) {
     const reason = `no ${row.noun} named (${row.flag} PATH)`;
     return { input: { source: null, read: { kind: 'absent', reason } } };

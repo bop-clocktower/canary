@@ -197,6 +197,8 @@ const SUITES = {
   // Last ran twelve days ago.
   load: { level: 'performance', tests: LOAD, age: 12 },
 };
+// Nobody said for the other suites, so the page calls those unknown.
+const AGAINST = { pricing: 'mocked', orders: 'fake-backend', browser: 'live' };
 const NEVER = { suite: 'accessibility', level: 'e2e' };
 
 function resultOf(suite, [feature, title, description, ...tags], status) {
@@ -228,6 +230,7 @@ function runsOf(suite, spec, i, now, random) {
       id: `${suite}-${RUNS - i}`,
       finished: now - (age + i) * DAY - 45 * MINUTE,
       level,
+      ranAgainst: AGAINST[suite],
       results: own,
       collected: collectedFrom(own),
       shard,
