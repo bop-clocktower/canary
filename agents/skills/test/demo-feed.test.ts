@@ -59,6 +59,13 @@ describe('the demo feed (criterion 19)', () => {
       expect(s.runs.length, s.suite).toBe(s.suite === 'accessibility' ? 0 : 30);
   });
 
+  it('shows every label a run can have, and one nobody labelled', () => {
+    const labels = latest.flatMap((s: any) => s.latest?.ranAgainst ?? []);
+    expect(new Set(labels)).toEqual(
+      new Set(['live', 'fake-backend', 'mocked', 'unknown']),
+    );
+  });
+
   it('has the failure, flake, gap, tags and measures a panel can show', () => {
     const failed = results.filter((r: any) => r.status === 'failed');
     expect(failed[0].error.message).toContain('discount was taken twice');

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildFromRoot } from '../src/coverage-map/build.js';
 import { gradeMap } from '../src/coverage-map/grading/grade-map.js';
+import { countLabels } from '../src/coverage-map/grading/ran-against.js';
 import type {
   GradeInputs,
   GradedRow,
@@ -43,6 +44,13 @@ function inputs(over: Partial<GradeInputs> = {}): GradeInputs {
       sources: [],
       fromRuns: 0,
       defaultHistory: 'absent',
+    },
+    labels: {
+      labelled: 0,
+      disputes: [],
+      unreadable: [],
+      unchecked: [],
+      invalid: [],
     },
     wiring: {
       byFile: new Map(),
@@ -89,6 +97,7 @@ describe('gradeMap (criterion 2)', () => {
       failing: 0,
       blocked: 0,
       lastRun: '2026-12-20',
+      ranAgainst: countLabels(['unknown']),
     });
     expect(points.graded.unit).toEqual({
       state: 'covered',
@@ -99,6 +108,7 @@ describe('gradeMap (criterion 2)', () => {
       failing: 1,
       blocked: 0,
       lastRun: '2026-12-20',
+      ranAgainst: countLabels(['unknown']),
     });
   });
 
@@ -107,12 +117,14 @@ describe('gradeMap (criterion 2)', () => {
       state: 'gap',
       static: 'none',
       ...ZERO,
+      ranAgainst: countLabels([]),
     });
     expect(admin.graded.manual).toEqual({
       state: 'unknown',
       source: 'no catalog adapter',
       static: 'none',
       ...ZERO,
+      ranAgainst: countLabels([]),
     });
   });
 
@@ -120,6 +132,7 @@ describe('gradeMap (criterion 2)', () => {
     expect(g.headline).toEqual({
       coveredEveryDepth: 0,
       coveredEveryAutomatedDepth: 0,
+      passedLive: null,
       journeys: 2,
       abstained: false,
     });
@@ -139,6 +152,7 @@ describe('gradeMap (criterion 2)', () => {
       waiver: { reason: 'Not automated yet', issue: ISSUE },
       static: 'none',
       ...ZERO,
+      ranAgainst: countLabels([]),
     });
     expect(w.headline).toMatchObject({
       coveredEveryDepth: 1,
@@ -174,6 +188,7 @@ describe('gradeMap (criterion 2)', () => {
     expect(none.headline).toEqual({
       coveredEveryDepth: null,
       coveredEveryAutomatedDepth: null,
+      passedLive: null,
       journeys: 0,
       abstained: true,
     });

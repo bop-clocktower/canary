@@ -111,7 +111,15 @@ export function buildRunFromReport(
   ctx: RecordContext,
 ): BuiltRun {
   const built = buildUnstamped(shape, parsed, ctx);
-  return { ...built, run: { ...built.run, reporter_format: shape } };
+  const { ranAgainst } = ctx;
+  return {
+    ...built,
+    run: {
+      ...built.run,
+      reporter_format: shape,
+      ...(ranAgainst === undefined ? {} : { ran_against: ranAgainst }),
+    },
+  };
 }
 
 function buildUnstamped(

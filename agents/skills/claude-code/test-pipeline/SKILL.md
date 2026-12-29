@@ -24,8 +24,8 @@ health report on exit.
 - When asked to "bring this suite to CI-ready"
 
 - NOT for quick advisory guidance mid-change. That is
-  [`canary-dev-pipeline`](../dev-pipeline/SKILL.md), which reads the
-  working diff within a time budget, runs no test, and never loops.
+  [`canary-dev-pipeline`](../dev-pipeline/SKILL.md), which reads the working
+  diff within a time budget, runs no test, and never loops.
 
 ## Phases
 
@@ -130,11 +130,12 @@ Test Pipeline — run complete
   <if not ready> Next: /canary-test-pipeline --continue, or address manually.
 ```
 
-Also **write the report to `.harness/analyses/`** on every exit, so harness's
-pre-merge tooling can cite the pipeline's verdict instead of it living only in
-session scrollback. Record the harness-availability verdict from Phase 0 in the
-record: a run that used fallbacks throughout is not comparable to one scored
-against the graph, and a reader needs to know which they are looking at.
+Also **write the report to `.canary/analyses/`**, or to `.harness/analyses/` in
+a harness repo, on every exit, so later tooling can cite the pipeline's verdict
+instead of it living only in session scrollback. Record the harness-availability
+verdict from Phase 0 in the record: a run that used fallbacks throughout is not
+comparable to one scored against the graph, and a reader needs to know which
+they are looking at.
 
 If the analyses channel is unavailable, say so loudly and still emit the report
 to the session — degrade, never drop. (Same producer contract the guardian's

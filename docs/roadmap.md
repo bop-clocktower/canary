@@ -1357,3 +1357,14 @@ last_manual_edit: 2026-12-22T00:58:16.384Z
 ## Engine and Platform
 
 ## Product Surface Gaps
+
+### Say what a result ran against
+
+- **Status:** planned
+- **Spec:** docs/changes/ran-against/proposal.md
+- **Summary:** Label a run or test live, fake-backend or mocked; canary disputes a live label when the test file has a mock, and the coverage report shows how many journeys passed live.
+- **Blockers:** —
+- **Plan:** docs/changes/ran-against/plans/2026-12-28-ran-against-plan.md
+- **Assignee:** —
+- **Priority:** P2
+- **External-ID:** —

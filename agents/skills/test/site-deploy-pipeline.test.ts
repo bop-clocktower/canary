@@ -147,6 +147,38 @@ describe('site-deploy.yml, the build job', () => {
     expect(latest(r.runs, 'reporter')).toBe('failed');
   });
 
+  it('labels what every declared suite ran against', () => {
+    const declared = JSON.parse(
+      fs.readFileSync(
+        path.join(ROOT, '.github/site/canary-site.config.json'),
+        'utf8',
+      ),
+    ).suites.map((s: { suite: string }) => s.suite);
+    const files = declared.map((s: string) =>
+      s === 'reporter' ? [`${s}.xml`, junit(test('a'))] : [`${s}.json`, good],
+    );
+    const r = pipeline(Object.fromEntries(files));
+    expect(r.site.status, r.site.out).toBe(0);
+    expect(
+      Object.fromEntries(
+        r.runs.map((x: any) => [x.run.suite, x.run.ran_against]),
+      ),
+    ).toEqual({
+      'ts-engine': 'mocked',
+      skills: 'mocked',
+      reporter: 'mocked',
+      'skills-e2e': 'fake-backend',
+    });
+    expect(r.runs).toHaveLength(declared.length);
+  });
+
+  // The stand-in for a broken report is not a test that ran against anything.
+  it('gives a run that did not finish no label', () => {
+    const r = pipeline({ 'skills.json': '{', 'skills.exit': '1' });
+    expect(latest(r.runs, 'skills')).toBe('failed');
+    expect(r.runs[0].run).not.toHaveProperty('ran_against');
+  });
+
   it('builds nothing when no suite has ever reported', () => {
     const r = pipeline({});
     expect(r.records[0].status).toBe(0);
