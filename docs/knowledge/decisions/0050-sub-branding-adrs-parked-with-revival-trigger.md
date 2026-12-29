@@ -2,7 +2,7 @@
 number: 0050
 title: Sub-branding ADRs 0027 and 0028 are parked until a revival trigger
 date: 2026-12-01
-status: accepted
+status: retired
 tier: medium
 source: https://github.com/bop-clocktower/canary/issues/1763
 ---
@@ -11,7 +11,7 @@ source: https://github.com/bop-clocktower/canary/issues/1763
 
 # ADR 0050 — Sub-branding ADRs 0027 and 0028 are parked until a revival trigger
 
-**Status:** accepted **Date:** 2026-12-01 **Deciders:** Bri Stevenski
+**Status:** retired **Date:** 2026-12-01 **Deciders:** Bri Stevenski
 (maintainer), signed off 2026-12-02 **Related:**
 [#1763](https://github.com/bop-clocktower/canary/issues/1763) (this decision);
 [#1753](https://github.com/bop-clocktower/canary/issues/1753) (the 2026-11-26
@@ -21,6 +21,10 @@ provenance); ADR 0010 (a check is promoted once its precision is known); ADR
 0011 (required status checks are declared in the repository); ADR 0031 (voice
 never touches machine-readable output);
 `docs/changes/bop-subbranding/proposal.md`
+
+> **Retired 2026-12-28.** The two ADRs this one parked, 0027 and 0028, are
+> retired, so its revival trigger no longer applies. Bringing sub-branding back
+> needs a new ADR.
 
 ## Context
 
@@ -51,8 +55,8 @@ directories under `agents/skills/claude-code/`, none carries a
 `scripts/brand.mjs` or a `BRANDING.md`. Exactly one skill carries a copy of
 shared voice data: `canary-test-reporter/voice-lines.json`, a copy of the repo's
 `voice/lines.json`, read by
-`agents/skills/claude-code/test-reporter/scripts/voice.mjs`. That one
-copy is already held to its source by a byte-equality test ("the skill ships a
+`agents/skills/claude-code/test-reporter/scripts/voice.mjs`. That one copy is
+already held to its source by a byte-equality test ("the skill ships a
 byte-identical copy of voice/lines.json",
 `agents/skills/test/canary-test-reporter-voice.test.ts:284`). One copy with an
 equality test does not drift, so a registry and a generator would replace a test

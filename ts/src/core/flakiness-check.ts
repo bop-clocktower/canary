@@ -67,6 +67,8 @@ interface CheckMeasure {
 /** Matches `canary analyze flaky`'s defaults: a 30-run window, 10% flake rate. */
 const FLAKY_WINDOW_RUNS = 30;
 const FLAKY_FAIL_RATE = 0.1;
+/** One event can be over the rate in a short history, so it only warns (#1523). */
+const FLAKY_FAIL_EVENTS = 2;
 const MAX_NOTE_FILES = 5;
 
 /**
@@ -208,29 +210,37 @@ export function retirementNotes(r: FlakinessRetirement | null): string[] {
 }
 
 /** The worst of a set of signals; a tie keeps the first seen. */
-function worstOf(
-  signals: Iterable<[string, FlakeSignal]>,
-): [string, FlakeSignal] {
-  let worst: [string, FlakeSignal] = [
-    '',
-    { rate: 0, axis: 'retry-flake', denominator: 0 },
-  ];
-  for (const entry of signals) if (entry[1].rate > worst[1].rate) worst = entry;
-  return worst;
+function worstOf(signals: [string, FlakeSignal][]): [string, FlakeSignal] {
+  return signals.reduce((a, b) => (b[1].rate > a[1].rate ? b : a));
 }
 
-function flakyCheck(
-  count: number,
-  across: string,
-  [worstName, worst]: [string, FlakeSignal],
-): CiCheck {
-  const pct = Math.round(worst.rate * 100);
+/**
+ * Fails only on a test that meets BOTH conditions itself (#1523), and names
+ * that test even when a single-event one has a higher rate.
+ */
+function flakyCheck(found: [string, FlakeSignal][], across: string): CiCheck {
+  const failing = found.filter(
+    ([, s]) => s.rate >= FLAKY_FAIL_RATE && s.events >= FLAKY_FAIL_EVENTS,
+  );
+  const fails = failing.length > 0;
+  const [name, worst] = worstOf(fails ? failing : found);
+  const limit = FLAKY_FAIL_RATE * 100;
+  const rounded = Math.round(worst.rate * 100);
+  // 9.6% must not read as "10%" beside a rule that fails at 10%.
+  const pct =
+    worst.rate < FLAKY_FAIL_RATE ? Math.min(rounded, limit - 1) : rounded;
+  const rule =
+    `; fails only when one test has ${limit}% or more ` +
+    `and ${FLAKY_FAIL_EVENTS} or more events`;
   return {
     name: 'flakiness',
-    verdict: worst.rate >= FLAKY_FAIL_RATE ? 'fail' : 'warn',
+    verdict: fails ? 'fail' : 'warn',
     reason:
-      `${count} flaky or alternating test(s) across ${across}; worst is ` +
-      `${worstName} at ${pct}% on ${worst.axis}`,
+      `${found.length} flaky or alternating test(s) across ${across}; ` +
+      `${fails ? 'failing on' : 'worst is'} ${name} at ` +
+      `${pct}% on ${worst.axis}, ` +
+      `${worst.events} separate event${worst.events === 1 ? '' : 's'}` +
+      (fails ? '' : rule),
     measure: {
       value: worst.rate,
       unit: 'ratio',
@@ -239,12 +249,12 @@ function flakyCheck(
   };
 }
 
-/** A single suite's window -- the pre-#1506 output, byte for byte. */
+/** A single suite's window, named without its suite. */
 function scoreWindow(window: ScoredRun[]): CiCheck {
   const signals = flakeSignals(window);
   if (signals.size === 0) return scoreCleanWindow(window);
   const across = `${window.length} run(s) (window ${FLAKY_WINDOW_RUNS})`;
-  return flakyCheck(signals.size, across, worstOf(signals));
+  return flakyCheck([...signals], across);
 }
 
 /**
@@ -263,7 +273,7 @@ function scoreSuites(windows: SuiteWindow<ScoredRun>[]): CiCheck {
       found.push([`${nm} in ${w.suite}`, sig]);
     }
   }
-  if (found.length > 0) return flakyCheck(found.length, across, worstOf(found));
+  if (found.length > 0) return flakyCheck(found, across);
   const thin = windows.filter((w) => w.runs.length < MIN_WINDOW_RUNS);
   if (thin.length > 0) {
     const notes = thin.map(

@@ -87,12 +87,12 @@ function executableLines(): Array<[string, string]> {
     });
 }
 
-/** Rows of the AGENTS.md "Harness dependency surface" table. */
+const GUIDE = 'docs/guides/harness-dependency-surface.md';
+
+/** Rows of the table in docs/guides/harness-dependency-surface.md. */
 function surfaceTable(): Array<{ subcommand: string; workflows: string[] }> {
-  const agents = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf-8');
-  const start = agents.indexOf('### Harness dependency surface');
-  const section = agents.slice(start, agents.indexOf('\n### ', start + 1));
-  return section
+  const guide = readFileSync(join(REPO_ROOT, GUIDE), 'utf-8');
+  return guide
     .split('\n')
     .filter((l) => /^\|\s*`/.test(l))
     .map((l) => {
@@ -137,7 +137,7 @@ describe('harness gate list matches what CI runs (#1155)', () => {
         ).toEqual([]);
       });
 
-      it('is not listed in the AGENTS.md dependency surface', () => {
+      it('is not listed in the dependency-surface guide', () => {
         expect(surfaceTable().map((r) => r.subcommand)).not.toContain(
           subcommand,
         );
@@ -145,7 +145,7 @@ describe('harness gate list matches what CI runs (#1155)', () => {
     },
   );
 
-  describe('every AGENTS.md dependency-surface row is really run', () => {
+  describe('every dependency-surface row is really run', () => {
     const rows = surfaceTable();
 
     it('parses the table (zero rows is an abstention)', () => {
@@ -161,7 +161,7 @@ describe('harness gate list matches what CI runs (#1155)', () => {
       );
       expect(
         hits,
-        `AGENTS.md lists ${subcommand} as used by ${workflow}, but no ` +
+        `${GUIDE} lists ${subcommand} as used by ${workflow}, but no ` +
           'executable line there runs it',
       ).not.toEqual([]);
     });

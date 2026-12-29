@@ -17,11 +17,9 @@
 import {
   areaContext,
   areaSymbols,
-  coveringSymbol,
   CRITICAL_RISK,
   loadCriticalAreas,
   MIN_DERIVED_SYMBOL,
-  nameCovers,
 } from './areas.mjs';
 import { importKind } from './imports.mjs';
 import {
@@ -31,8 +29,15 @@ import {
   ownsTest,
   significantDirs,
 } from './nearby.mjs';
-import { repoTestFiles, scopeOf } from './testindex.mjs';
-import { covers, related, tiedDeletion, tiedToArea } from './ties.mjs';
+import { oldPath, repoTestFiles, scopeOf } from './testindex.mjs';
+import {
+  covers,
+  related,
+  saturation,
+  tiedDeletion,
+  undecided,
+  whyUntied,
+} from './ties.mjs';
 
 // Imported then re-exported (not `export ... from`): the entropy scanner's
 // reachability model drops a module that is both imported and re-exported.
@@ -64,7 +69,8 @@ const NotAssessed = {
   // No declared symbols and a basename too short to match on.
   NO_SYMBOL: 'no-symbol',
   // A test near the area names the symbol without importing the area or being
-  // named for it, so deleting the area's real tests always leaves it "covered".
+  // named for it, so deleting the area's real tests always leaves it "covered";
+  // or every test left on it only names it through a mock (#1333).
   SYMBOL_SATURATED: 'symbol-saturated',
   // The diff deleted a test beside the area that katana cannot tie to it (no
   // import of it, not named for it -- e.g. it drives the area over HTTP), and
@@ -122,7 +128,7 @@ function nameGrade(ctx, scope) {
 /** Directory-only grade, or null when unrelated or the directory is covered. */
 function dirGrade(deletion, ctx, scope) {
   const areaDirs = significantDirs(ctx.path);
-  const delDirs = new Set(dirsOf(deletion.file));
+  const delDirs = new Set(dirsOf(oldPath(deletion)));
   if (![...areaDirs].some((d) => delDirs.has(d))) return null;
   if (dirCoverageRemains(scope.index(), areaDirs)) return null;
   return { fidelity: Fidelity.HEURISTIC, severity: Severity.MEDIUM };
@@ -140,7 +146,9 @@ function candidateFor(deletion, ctx, scope) {
     file: deletion.file,
     area: ctx.path,
     ...grade,
-    evidence: `${deletion.name} was the last test covering ${ctx.path}`,
+    evidence:
+      `${deletion.name} was the last test covering ${ctx.path}` +
+      (deletion.was ? `, in ${deletion.was} before the diff renamed it` : ''),
   };
 }
 
@@ -170,23 +178,6 @@ function findingsFor(deletions, contexts, scope) {
   );
 }
 
-/** The first near test that names the symbol without being tied to the area. */
-function saturation(index, ctx) {
-  for (const e of index) {
-    if (!isNear(e.rel, ctx) || tiedToArea(e, ctx)) continue;
-    const name = e.names.find((n) => nameCovers(n, ctx.syms));
-    if (name === undefined) continue;
-    return {
-      reason: NotAssessed.SYMBOL_SATURATED,
-      evidence:
-        `'${name}' in ${e.rel} matches '${coveringSymbol(name, ctx.syms)}' ` +
-        `but neither imports ${ctx.path} nor is its own test file, so ` +
-        `${ctx.path} always reads as covered; declare narrower symbols`,
-    };
-  }
-  return null;
-}
-
 /**
  * Why the gate cannot alarm on this area, or null when it can. Saturation is
  * read from the tree on disk, which is the tree before the diff minus what the
@@ -208,7 +199,8 @@ function notAssessedReason(index, ctx) {
         'symbols are declared',
     };
   }
-  return saturation(index, ctx);
+  const evidence = saturation(index, ctx);
+  return evidence && { reason: NotAssessed.SYMBOL_SATURATED, evidence };
 }
 
 /**
@@ -219,13 +211,12 @@ function notAssessedReason(index, ctx) {
 const atStake = (deletions, ctx, scope) =>
   deletions.some(
     (d) =>
-      ownsTest(d.file, ctx) ||
-      importKind(scope.importsOf(d.file), ctx) !== null,
+      ownsTest(oldPath(d), ctx) || importKind(scope.importsOf(d), ctx) !== null,
   );
 
 /** How a deletion relates to the area, for the evidence line (#1255). */
 const whereRelated = (d, ctx) =>
-  inRootTestDir(d.file) && !isNear(d.file, ctx)
+  inRootTestDir(oldPath(d)) && !isNear(oldPath(d), ctx)
     ? `from the root test directory, and ${ctx.path} is high-risk,`
     : `beside ${ctx.path}`;
 
@@ -236,15 +227,17 @@ const whereRelated = (d, ctx) =>
  */
 function unlinked(deletions, ctx, scope) {
   if (deletions.some((d) => tiedDeletion(d, ctx, scope))) return null;
-  const untied = deletions.find((d) => related(d, ctx));
+  const untied = deletions.find(
+    (d) => related(d, ctx) || undecided(d, ctx, scope),
+  );
   if (untied === undefined) return null;
   if (scope.index().some((e) => covers(e, ctx))) return null;
   return {
     reason: NotAssessed.UNLINKED,
     evidence:
-      `${untied.file} was deleted ${whereRelated(untied, ctx)} but neither ` +
-      'imports it ' +
-      'nor is named for it, and no remaining test imports it or is its own ' +
+      `a test in ${oldPath(untied)} was deleted ${whereRelated(untied, ctx)} ` +
+      `but ${whyUntied(untied, ctx, scope)}, and ` +
+      'no remaining test imports it or is its own ' +
       'test file, so katana cannot tell whether its coverage went too; add a ' +
       'test that imports it',
   };

@@ -24,7 +24,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   analysisFilename,
   buildAnalysisRecord,
-  isChannelAvailable,
   emitAnalysis,
   emitSeams,
 } from '../src/guardian/analysis-emit.js';
@@ -215,17 +214,6 @@ describe('filename', () => {
     expect(analysisFilename('feature-x')).toBe(
       'canary-pr-guardian-feature-x.json',
     );
-  });
-});
-
-describe('channel availability', () => {
-  it('absent harness home is unavailable', () => {
-    expect(isChannelAvailable(join(tmp, '.harness', 'analyses'))).toBe(false);
-  });
-
-  it('present harness home is available', () => {
-    mkdirSync(join(tmp, '.harness'));
-    expect(isChannelAvailable(join(tmp, '.harness', 'analyses'))).toBe(true);
   });
 });
 

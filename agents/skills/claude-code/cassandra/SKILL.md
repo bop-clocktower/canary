@@ -128,11 +128,15 @@ import (`const { save } = await import('./store.js')`), and a handle bound to a
 first-party **script path** that a `spawnSync`/`execFileSync`-family call then
 runs. The last is what a subprocess test has instead of a symbol; the
 discriminator is the path, so spawning a bare command (`spawnSync('git', …)`)
-still counts as reaching nothing. A test that launches a script path written
-inline, or that carries a bare `await import('./x.js')`, is likewise read as
-reaching its target — but `VAC-003` stays dark for it and says so in the skip
-list, because "did an assertion observe the target" needs a symbol that a
-subprocess boundary does not provide (#705).
+still counts as reaching nothing. Any one-line declaration holding a script
+literal is a handle, however the path is built, except when the literal is only
+compared (`p === 'x.mjs'`) or is handed to a same-file helper that launches
+nothing and whose result no launch is given: `found = parse('x.sh', text)`
+(#1231). A test that launches a script path written inline, or that carries a
+bare `await import('./x.js')`, is likewise read as reaching its target — but
+`VAC-003` stays dark for it and says so in the skip list, because "did an
+assertion observe the target" needs a symbol that a subprocess boundary does not
+provide (#705).
 
 The same evidence makes a **same-file declaration** a handle when its own body
 carries it (#1365): a subprocess helper — arrow or `function`, wrapped across
@@ -156,7 +160,9 @@ where `SCRIPT_URL` is `pathToFileURL(join(..., 'install-siren.mjs')).href`, and
 **Rebinding is not a helper level** (#1751). `const { a, b } = mod as T` makes
 `a` and `b` as direct as `mod`. A `describe.each`/`it.each` table naming a
 target binds the callback parameter that receives it — by column for a table of
-rows, so `(_name, mod)` binds `mod` and leaves the label `_name` a bystander.
+rows, so `(_name, mod)` binds `mod` and leaves the label `_name` a bystander. A
+table passed by name, `describe.each(ROWS)`, is read where `ROWS` is declared in
+the same file (#1231). The parameter counts only inside its own callback.
 
 **A testkit is not the target** (#1751). When every inferred target is a name
 imported from a `*testkit*` module — shared test plumbing — the inference says
@@ -201,6 +207,40 @@ That is also the fix for a false positive: if the target is reached several
 frames deep and the inference cannot see it, `@covers` tells the check what to
 look for instead of arguing with the heuristic.
 
+**A setup hook can wire the target** (#1388). `let app;` with
+`beforeEach(async () => { app = Fastify(); await app.register(routes); })` makes
+`app` a handle on `routes`, so a test that drives `app` reaches the target. Only
+a name in the same statement as the target counts, so a test that never uses
+`app` is still reported.
+
+**A type-level test abstains** (#1366). A test that checks an inline type import
+(`import { type Props, save }`) with `satisfies`, `expectTypeOf` or `assertType`
+is proved by `tsc`, not the runner. It becomes a named skip. Make sure your test
+files are typechecked.
+
+## What clears `VAC-003`
+
+- **A Testing Library query that throws** (#1364): `getBy*`, `getAllBy*`, or an
+  awaited `findBy*`/`findAllBy*`. Not in a browser-driver test, where a
+  Playwright `getByText` is a lazy locator that never throws.
+- **A negated absence** (#1364): `.not.toBeNull()`, `.not.toEqual([])` and
+  `.not.toBe('')` assert presence.
+- **A sibling that proves the target runs** (#1363, JS/TS only). "Refuses a
+  delivery with no zone" asserts only that nothing was credited. If another test
+  in the same `describe` names the same target and asserts something stronger
+  than an absence or `toBeDefined()`, the first is a guard, not a vacuous test.
+
+The sibling case is a skip, not a pass. On its own, such a test still cannot
+tell "refused" from "never ran", so `canary vacuity-check --json` marks the
+`skipped` entry `"sibling_positive": true`. List them to audit the guards.
+
+## Which files a directory scan reads
+
+Test files that git does not ignore. A nested checkout (a worktree, clone or
+submodule: any directory below the root with its own `.git`) is left out too
+(#1362). One that git does not ignore is named in `skipped_nested_repos` in the
+`canary vacuity-check --json` output. A path you name yourself is always read.
+
 ## Why a zero denominator exits 3
 
 The whole point of this skill is that **green can mean nothing**. A vacuity
@@ -226,7 +266,9 @@ itself, so:
   checks zero tests and abstains. `.only` tests run, so they are scanned.
 
 `checked` in the JSON payload is the number of **tests** read, not files. Always
-read it before believing a zero.
+read it before believing a zero. A parameterised test (`it.each(table)(...)`, a
+tagged-template table, or vitest's `it.for`) counts once, however many rows its
+table has (#1703).
 
 ## Reading the output
 

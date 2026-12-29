@@ -4,8 +4,7 @@
 // Phase 1 ships the always-on static "suspect" tier: an AST-lite scan that
 // flags the shared-state smells that predict order-dependent tests -- module-
 // level mutables written by tests, setup without teardown, mutated process
-// singletons, order-coupled names -- with no test execution. The opt-in
-// dynamic confirmer (--confirm) lands in a later phase.
+// singletons, order-coupled names -- with no test execution.
 //
 //   <paths>    files or directories to scan (default: the current directory).
 //   --json     emit machine-readable findings instead of human text.
@@ -81,6 +80,7 @@ function summary(result) {
     findings: result.findings.length,
     by_severity: bySeverity,
     suppressed: result.suppressed ?? 0,
+    skipped_nested_repos: result.nestedRepos ?? [],
   };
 }
 

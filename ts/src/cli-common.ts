@@ -27,9 +27,12 @@
 
 import { CommanderError } from 'commander';
 
+import { text } from './core/hardening/human.js';
+import { SymlinkRefusedError } from './core/no-follow-write.js';
 import { ensureAscii } from './util/ensure-ascii.js';
+import { CliExitError } from './util/exit-error.js';
 
-export { CliExitError } from './util/exit-error.js';
+export { CliExitError };
 export { ensureAscii };
 // #2000: the human-output wrappers (core/hardening/human.ts), re-exported so a
 // command module takes them with the CLI plumbing it already imports: one
@@ -38,6 +41,20 @@ export { ensureAscii };
 export { block, text } from './core/hardening/human.js';
 // The migrator's report view (#2015): code spans and inert prose.
 export { MARKDOWN_VIEW } from './core/md-code.js';
+
+/**
+ * Run `write`; a refused symlink becomes one line on stderr and exit 1, never a
+ * stack trace.
+ */
+export function orRefuse(err: (s: string) => void, write: () => void): void {
+  try {
+    write();
+  } catch (e) {
+    if (!(e instanceof SymlinkRefusedError)) throw e;
+    err(text(e.message));
+    throw new CliExitError(1);
+  }
+}
 
 /**
  * Map commander's usage-error exit code to typer/click's `2`. Commander defaults

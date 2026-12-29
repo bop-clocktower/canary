@@ -2,7 +2,7 @@
 
 ![Canary: Describe it. Canary tests it.](docs/assets/readme-banner.jpg)
 
-![version](https://img.shields.io/badge/version-10.2.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
+![version](https://img.shields.io/badge/version-12.0.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
 ![node](https://img.shields.io/badge/node-22+-F5F5F5?style=flat-square&labelColor=1C1C1C&color=2E2E2E)
 ![tests](https://img.shields.io/badge/tests-passing-2FD27A?style=flat-square&labelColor=1C1C1C&color=1C1C1C&logoColor=2FD27A)
 ![frameworks](https://img.shields.io/badge/playwright_·_vitest_·_pytest-F7C325?style=flat-square&labelColor=DDA00F&color=F7C325)
@@ -356,11 +356,11 @@ PHPUnit and Pest are detected from `phpunit.xml(.dist)`, `tests/Pest.php` and
 
 ### Ticket, workflow, and company-knowledge integration
 
-| Tool                                     | What it does                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------------- |
-| `canary ticket-update`                   | CLI — post a run comment and/or transition the linked ticket after a run. |
-| `canary workflow {discover\|show\|init}` | CLI — discover/inspect the Jira or GitHub workflow mapping for a project. |
-| `canary company-knowledge {show\|init}`  | CLI — manage pointers in `.canary/company.json`.                          |
+| Tool                                     | What it does                                                                                                                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `canary ticket-update`                   | CLI — post a run comment and/or transition the linked ticket after a run; no linked ticket exits 3. A GitHub ticket (`#12` with `--project owner/repo`) gets the comment only; `--transition-only` on one exits 3. |
+| `canary workflow {discover\|show\|init}` | CLI — discover/inspect the Jira or GitHub workflow mapping for a project.                                                                                                                                          |
+| `canary company-knowledge {show\|init}`  | CLI — manage pointers in `.canary/company.json`.                                                                                                                                                                   |
 
 ### Other
 

@@ -566,6 +566,7 @@ describe('cli', () => {
       findings: 0,
       by_severity: {},
       suppressed: 0,
+      skipped_nested_repos: [],
     });
   });
 

@@ -80,6 +80,7 @@ function summary(result) {
     findings: result.findings.length,
     by_severity: bySeverity,
     suppressed: result.suppressed ?? 0,
+    skipped_nested_repos: result.nestedRepos ?? [],
   };
 }
 

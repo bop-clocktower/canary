@@ -2,7 +2,7 @@
 // phase 3, criterion 9). A run that counted no tests renders "—" and is
 // announced; it is never 0%, and no rate rounds up to 100% (model.js).
 
-import { CanaryPanel, el } from '../panel.js';
+import { CanaryPanel, againstNode, el } from '../panel.js';
 import { limited } from '../lists.js';
 import {
   ABSENT,
@@ -13,6 +13,11 @@ import {
   scopeLabel,
 } from '../model.js';
 
+/** @import { SiteFeed } from '../../contracts/records.d.mts' */
+/** @import { LogicalRun } from '../../site-kit.types.d.mts' */
+/** @typedef {{ run: LogicalRun, absent: string | null, node: HTMLElement }} RunItem */
+
+/** @param {LogicalRun} run */
 function runItem(run) {
   const { numerator, denominator } = passCounts(run.totals);
   const absent = rateProblem(run);
@@ -38,15 +43,22 @@ function runItem(run) {
         absent ? ABSENT : percent(numerator, denominator),
       ),
       el('span', { class: 'muted num' }, ` (${detail}${notRun})`),
+      againstNode(run),
     ),
   };
 }
 
-/** Where a rate stops reading as healthy; colour only, never a verdict. */
+/**
+ * Where a rate stops reading as healthy; colour only, never a verdict.
+ * @param {number} ratio
+ */
 const tone = (ratio) =>
   ratio >= 0.95 ? 'passing' : ratio >= 0.8 ? 'degraded' : 'failing';
 
-/** A track with a fill; an absent rate is an empty track, never a 0% bar. */
+/**
+ * A track with a fill; an absent rate is an empty track, never a 0% bar.
+ * @param {number | null} ratio
+ */
 function bar(ratio) {
   const fill = el('span');
   // CSSOM, not a style attribute: a strict style-src CSP allows this.
@@ -62,9 +74,14 @@ function bar(ratio) {
   );
 }
 
-/** One sentence per kind of run whose rate or date could not be shown. */
+/**
+ * One sentence per kind of run whose rate or date could not be shown.
+ * @param {RunItem[]} items
+ */
 function announce(items) {
-  const count = (pred) => items.filter(pred).length;
+  const count = (/** @type {(i: RunItem) => unknown} */ pred) =>
+    items.filter(pred).length;
+  /** @type {Array<[number, string]>} */
   const lines = [
     [
       count((i) => i.run.incomplete),
@@ -93,6 +110,7 @@ export class PassRate extends CanaryPanel {
     return 'Pass rate';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     const bySuite = logicalRuns(doc.runs);
     if (bySuite.size === 0)
@@ -100,11 +118,14 @@ export class PassRate extends CanaryPanel {
         nodes: [],
         abstentions: ['No runs in the feed, so there is no pass rate.'],
       };
+    /** @type {RunItem[]} */
     const all = [];
     const sections = [...bySuite.values()].map((runs) => {
       const items = runs.map(runItem);
       all.push(...items);
-      const head = items[0].node.querySelector('strong').textContent;
+      const head = /** @type {HTMLElement} */ (
+        items[0].node.querySelector('strong')
+      ).textContent;
       return el(
         'section',
         {},

@@ -33,10 +33,12 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 
 import { ensureAscii } from '../util/ensure-ascii.js';
+import { httpsRefusal } from './jira-origin.js';
+import { SymlinkRefusedError, writeBelowNoFollow } from './no-follow-write.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -254,7 +256,7 @@ export class WorkflowMapping {
   issue_types: IssueType[];
   semantic_roles: Record<string, SemanticRole>;
   role_annotations_confirmed: boolean;
-  atlassian_url: string | null; // per-project Jira base URL; overrides env
+  atlassian_url: string | null; // per-project Jira base URL; must match ATLASSIAN_URL's origin (A2)
 
   constructor(init: {
     project_key: string;
@@ -450,6 +452,10 @@ function jiraCredentials(): {
         'Tip: add them to .canary/company.local.json or your shell profile.',
     );
   }
+  // Audit A2: Basic auth goes over https only, and this URL is also what
+  // discovery persists as the mapping's atlassian_url.
+  const refusal = httpsRefusal(baseUrl, 'ATLASSIAN_URL');
+  if (refusal !== null) throw new WorkflowDiscoveryError(refusal);
 
   const auth = Buffer.from(`${user}:${token}`).toString('base64');
   return {
@@ -590,9 +596,16 @@ export class WorkflowDiscovery {
 
   /** Python: `WorkflowDiscovery._write`. */
   write(mapping: WorkflowMapping): void {
-    mkdirSync(this.canaryDir, { recursive: true });
     const path = this.mappingPath(mapping.project_key);
-    writeFileSync(path, mapping.toJson(), 'utf-8');
+    const root = dirname(this.canaryDir);
+    try {
+      writeBelowNoFollow(root, relative(root, path), mapping.toJson());
+    } catch (err) {
+      if (err instanceof SymlinkRefusedError) {
+        throw new WorkflowDiscoveryError(err.message);
+      }
+      throw err;
+    }
   }
 
   // -- private: Jira ---------------------------------------------------------

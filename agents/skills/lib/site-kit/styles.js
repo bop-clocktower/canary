@@ -81,7 +81,8 @@ section + section { margin-top: 20px; }
   gap: 10px;
   padding: 3px 0;
 }
-.trend > li > :last-child { text-align: right; }
+.trend > li > .muted { text-align: right; }
+.trend .against { grid-column: 1 / -1; margin-top: -8px; font-size: 0.8em; }
 .trend > li > strong { text-align: right; }
 .rows strong { display: block; }
 .about { margin: var(--canary-space-1) 0 0; }
@@ -129,6 +130,7 @@ p.abstain:not([role]) { margin: var(--canary-space-1) 0 0; padding: 0; border: 0
 [data-state='dark'], [data-state='undated'], [data-state='future'], [data-state='never-reported'], [data-state='not-assessed'], [data-state='not-reported'] { --state: var(--canary-dark); --state-tint: var(--canary-dark-tint); }
 `;
 
+/** @type {CSSStyleSheet | null} */
 let sheet = null;
 export function styles() {
   if (!sheet) {

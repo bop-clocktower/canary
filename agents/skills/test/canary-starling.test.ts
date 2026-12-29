@@ -73,6 +73,30 @@ describe('historyToRun (assumption C)', () => {
     expect(validateDocument(run, { layer: 'run' }).errors).toEqual([]);
   });
 
+  it('carries what the run and each test ran against, and adds nothing', () => {
+    const tests = [
+      { test_name: 'a', test_file: 'a.ts', status: 'passed' },
+      {
+        test_name: 'b',
+        test_file: 'a.ts',
+        status: 'passed',
+        ran_against: null,
+      },
+    ];
+    const run = runOf(historyRow({ ran_against: 'live', tests }));
+    expect(run.run.ran_against).toBe('live');
+    expect('ran_against' in run.results[0]).toBe(false);
+    expect(run.results[1].ran_against).toBeNull();
+    expect('ran_against' in runOf(historyRow()).run).toBe(false);
+    expect(validateDocument(run, { layer: 'run' }).errors).toEqual([]);
+  });
+
+  // The contract refuses an empty label, which would cost the whole feed.
+  it('reads a label that is not text as not valid', () => {
+    const run = runOf(historyRow({ ran_against: '' }));
+    expect(run.run.ran_against).toBeNull();
+  });
+
   it.each([
     ['no timestamp', { timestamp: undefined }],
     ['no duration', { duration_ms: null }],
@@ -185,6 +209,23 @@ describe('selectRuns (D15)', () => {
     expect(window.every((r: any) => r.results !== null)).toBe(true);
     for (const r of feed)
       expect(validateDocument(r, { layer: 'run' }).errors).toEqual([]);
+  });
+
+  // An older run loses its test list, and with it the labels that lowered it.
+  it.each([
+    ['a weaker test', 'live', 'mocked', 'mocked'],
+    ['a test whose label was not valid', 'live', null, null],
+    ['nothing weaker', 'mocked', 'live', 'mocked'],
+    ['no label at all', undefined, undefined, undefined],
+  ])('an older run keeps its weakest label: %s', (_why, run, own, kept) => {
+    const [older, newest] = [runAt(1)!, runAt(2)!];
+    if (run) older.run.ran_against = run;
+    if (own !== undefined) older.results![0].ran_against = own;
+    const { feed } = selectRuns([older, newest]);
+    const out = feed.find((r: any) => r.run.id === 'r1')!;
+    expect(out.results).toBeNull();
+    expect(out.run.ran_against).toBe(kept);
+    expect(older.run.ran_against).toBe(run);
   });
 
   it('windows by logical run: every shard of the newest run keeps results', () => {
@@ -801,7 +842,7 @@ describe('canary-starling (end to end)', () => {
     });
     const res = capture(() => starlingMain(argv(dir)));
     expect(res.code).toBe(0);
-    expect(res.stderr).toContain(':: b: expiry "soon" is not a real');
+    expect(res.stderr).toContain('> b: expiry "soon" is not a real');
     const site = JSON.parse(readFileSync(join(dir, 'site.json'), 'utf8'));
     expect(site.runs[0].results[0]).toMatchObject({
       tags: ['case:ABC-1'],
@@ -826,6 +867,37 @@ describe('canary-starling (end to end)', () => {
     expect(res.code).toBe(1);
     expect(existsSync(join(dir, 'site.json'))).toBe(false);
     expect(res.stderr).toContain('run.json');
+  });
+
+  it('writes a feed whose latest run has no results, and names it on stderr (#1151)', () => {
+    const dir = fixture({
+      'history-v2.jsonl': [historyRow({ tests: undefined })],
+      'ledger.json': { schema_version: 1, entries: [] },
+    });
+    const res = capture(() => starlingMain(argv(dir)));
+    expect(res.code).toBe(0);
+    expect(existsSync(join(dir, 'site.json'))).toBe(true);
+    expect(res.stderr).toMatch(/feed warning: runs\[0\]\.results: is null/);
+  });
+
+  it('never prints a legacy workflow command from a scope or a run id (#1151)', () => {
+    const dir = fixture({
+      'canary-site.config.json': {
+        scope: { id: 'canary', env: '##[error]scope' },
+        suites: ['ts-engine'],
+      },
+      'history-v2.jsonl': [
+        historyRow({ tests: undefined }),
+        historyRow({ run_id: '##[error]run', duration_ms: null }),
+      ],
+      'ledger.json': { schema_version: 1, entries: [] },
+    });
+    const res = capture(() => starlingMain(argv(dir)));
+    expect(res.code).toBe(0);
+    // The feed warning names the scope, the left-out note names the run.
+    expect(res.stderr).toMatch(/feed warning: .*## \[error\]scope/);
+    expect(res.stderr).toMatch(/left out .*## \[error\]run/);
+    expect(res.stderr).not.toContain('##[');
   });
 
   it('exits 1 on a missing config — scope is never inferred', () => {
@@ -1013,5 +1085,31 @@ describe('canary-starling (end to end)', () => {
     expect(loose.stdout.toLowerCase()).toContain('abstained');
     expect(existsSync(join(dir, 'site.json'))).toBe(true);
     expect(capture(() => starlingMain(argv(dir, ['--strict']))).code).toBe(3);
+  });
+});
+
+// #2084 suggested leaving an all-skipped row out. That would promote the last
+// good run to "latest", so the row is kept and the site kit refuses to count it.
+describe('a run that skipped every test', () => {
+  it('is carried with its totals, not dropped', () => {
+    const { run, skipped } = historyToRun(
+      {
+        run_id: 'r1',
+        timestamp: '2026-10-01T00:00:00Z',
+        duration_ms: 5,
+        suite: 's',
+        passed: 0,
+        failed: 0,
+        flaky: 0,
+        skipped: 5,
+      },
+      { id: 'a', env: 'ci' },
+    );
+    expect(skipped).toBeNull();
+    expect((run as any).totals).toMatchObject({
+      passed: 0,
+      skipped: 5,
+      total: 5,
+    });
   });
 });

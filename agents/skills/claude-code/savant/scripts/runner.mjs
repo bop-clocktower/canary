@@ -16,8 +16,15 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 // JUnit artifacts go to the OS temp dir, never the user's repo root.
-const TMP_JUNIT = path.join(os.tmpdir(), 'savant-junit.xml');
-const TMP_POLLUTER = path.join(os.tmpdir(), 'savant-polluter.xml');
+/**
+ * A JUnit report path inside a fresh private (0700) directory, one per run
+ * (audit F7, CWE-377/379). A fixed name in the shared temp dir let another
+ * local user pre-create the report savant then parsed as this run's outcomes,
+ * and let concurrent runs clobber each other.
+ */
+export function privateJunitPath(name) {
+  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'savant-')), name);
+}
 
 const FAILED = new Set(['failed', 'error']);
 
@@ -213,6 +220,8 @@ export function classify(baseline, shuffle1, shuffle2, seed) {
 
 /** Run one pytest invocation and parse its JUnit report into outcomes. */
 export function runPytestSuite(cmd, junitPath) {
+  // A run that writes no report must read nothing, not the previous run's.
+  fs.rmSync(junitPath, { force: true });
   spawnSync(cmd[0], cmd.slice(1), { stdio: 'ignore' });
   let xml;
   try {
@@ -277,7 +286,7 @@ export function confirm(paths, options = {}) {
   }
 
   // A temp path is only needed by the real runner; the injected stub ignores it.
-  const junit = TMP_JUNIT;
+  const junit = privateJunitPath('savant-junit.xml');
   const run = runSuite || ((cmd) => runPytestSuite(cmd, junit));
 
   let baselineCmd;
@@ -553,7 +562,10 @@ function outcomeFor(outcomes, id) {
  * @param {string[]} [paths] target paths (enables the collect-only node-id map)
  * @param {string} [junitPath]
  */
-export function realPolluterSeams(paths = [], junitPath = TMP_POLLUTER) {
+export function realPolluterSeams(
+  paths = [],
+  junitPath = privateJunitPath('savant-polluter.xml'),
+) {
   const map = paths.length ? buildNodeIdMap(collectPytestNodeIds(paths)) : {};
   const toNodeId = (id) => map[id] || canonicalToNodeId(id);
   return {

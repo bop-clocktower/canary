@@ -13,8 +13,8 @@ import {
   unmatchedIgnoresOf,
   unmatchedPathsOf,
 } from './denominator.js';
-import type { GradedMap } from '../grading/types.js';
 import { gradingLines, gridSection, headlineLines } from './grid.js';
+import { ranAgainstLines } from './ran-against.js';
 import { md } from '../../core/md-code.js';
 
 // Every id, path, glob, reason and error below is read from the repository,
@@ -22,6 +22,7 @@ import { md } from '../../core/md-code.js';
 // `|` escaped so a table row stays one row. `block()` at the CLI only made
 // hidden bytes visible; it left a newline free to start a line. The grid
 // (grid.ts) follows the same rule.
+type GradedMap = Parameters<typeof gridSection>[0];
 type RunCounts = GradedMap['runs'];
 type UnplacedReason = GradedMap['unplaced'][number]['reason'];
 
@@ -55,6 +56,7 @@ function header(m: GradedMap, runs: RunCounts): string {
     '# Coverage map',
     '',
     ...headlineLines(m.headline),
+    ...ranAgainstLines(m),
     '',
     `- Files listed: ${d.filesListed} (${skippedText(m, d.skippedTracked)})`,
     `- Journeys: ${d.journeys} (${d.undeclaredJourneys} undeclared; ${d.excludedJourneys} excluded, not counted)`,

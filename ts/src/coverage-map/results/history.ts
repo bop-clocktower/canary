@@ -5,6 +5,7 @@
  * (criterion 15; Decision 6 of the P2 plan). The tier-0 test fails any
  * module in the report closure that names that variable, comments included.
  */
+import { labelOf } from '../../core/ran-against.js';
 import { NdjsonHistoryStore } from '../../history/ndjson-store.js';
 import {
   failedSource,
@@ -25,6 +26,7 @@ const rowsOf = (run: Run): ResultRow[] =>
             file: t.test_file,
             outcome: outcomeOf(t.status),
             at: run.timestamp ?? null,
+            ...labelOf(run.ran_against, t.ran_against),
           },
         ]
       : [],

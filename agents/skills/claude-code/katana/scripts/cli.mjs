@@ -15,9 +15,6 @@
 //
 // Invoked via `canary skills run canary-katana -- [options]`.
 
-import fs from 'node:fs';
-import path from 'node:path';
-
 import {
   createParser,
   formatUsageError,
@@ -28,8 +25,10 @@ import * as alarm from './alarm.mjs';
 import { assess, notAssessedToDict } from './alarm.mjs';
 import { DEFAULT_MAX_AGE_DAYS, loadMapFor, mapFreshness } from './areas.mjs';
 import * as ledger from './ledger.mjs';
-import { locate } from './ledger.mjs';
 import { checkUsageError, runCheck } from './check.mjs';
+import { loadDiff } from './loaddiff.mjs';
+import { lossesOf } from './movedout.mjs';
+import { renameHints } from './renamehint.mjs';
 import { abstains, renderText, visible } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 
@@ -62,8 +61,9 @@ const USAGE =
   `                         ${DEFAULT_MAX_AGE_DAYS}); its \`generated\` stamp is the age\n` +
   '  --json                 emit machine-readable output instead of human text\n' +
   '  --strict               exit 1 on a real alarm, 3 when abstained (empty diff,\n' +
-  '                         a touched area katana cannot assess, or a stale or\n' +
-  '                         undated map); degraded runs stay 0\n' +
+  '                         a touched area katana cannot assess, a malformed\n' +
+  '                         diff, a renamed test file it cannot read, or a stale\n' +
+  '                         or undated map); degraded runs stay 0\n' +
   '  --no-write             do not append to the ledger (read-only run)\n' +
   '  --check                fail (exit 1) when a static skip in the test files\n' +
   '                         has no ledger row; 3 when nothing could be checked.\n' +
@@ -102,31 +102,6 @@ export const CLI_SPEC = {
 
 const parseArgs = createParser(CLI_SPEC);
 
-/**
- * Return { text, base }. `base` is a git ref when one is resolvable. With
- * diffFile the diff is read verbatim and git is still consulted (best-effort)
- * for provenance; without it the diff is computed from the repo's own history.
- */
-function loadDiff(repo, diffFile) {
-  if (diffFile) {
-    if (!fs.existsSync(diffFile)) {
-      const err = new Error(`diff file not found: ${diffFile}`);
-      err.notFound = true;
-      throw err;
-    }
-    const text = fs.readFileSync(diffFile, 'utf8');
-    let base = null;
-    try {
-      base = diffscan.resolveBase(repo, null);
-    } catch {
-      base = null; // non-git repo: provenance stays unknown
-    }
-    return { text, base };
-  }
-  const base = diffscan.resolveBase(repo, null);
-  return { text: diffscan.diffText(repo, base), base };
-}
-
 function provenance(repo, base, file) {
   if (base === null) return null;
   try {
@@ -160,7 +135,10 @@ function jsonPayload(run, ledgerPath) {
   const { deletions, verdict } = run;
   return {
     schema_version: ledger.SCHEMA_VERSION,
-    captured: deletions.map(diffscan.deletionToDict),
+    captured: deletions.map((d) => ({
+      ...diffscan.deletionToDict(d),
+      ...run.hints.get(d),
+    })),
     findings: verdict.findings.map(alarm.findingToDict),
     ledger: String(ledgerPath),
     ...(run.degraded ? { degraded_notice: alarm.DEGRADED_NOTICE } : {}),
@@ -175,6 +153,9 @@ function jsonPayload(run, ledgerPath) {
     },
     // #1325: how old the map scored against is; absent when there is no map.
     ...(run.freshness ? { map: freshnessToDict(run.freshness) } : {}),
+    ...(run.malformed.length ? { malformed_files: run.malformed } : {}),
+    // #2120: test files renamed to a path no runner collects.
+    ...(run.movedOut.length ? { renamed_out: run.movedOut } : {}),
   };
 }
 
@@ -212,7 +193,7 @@ export function main(argv = [], deps = {}) {
   }
 
   const repo = args.repo;
-  const led = locate(repo, args.ledger);
+  const led = ledger.locate(repo, args.ledger);
   if (led.error) {
     warn(led.error); // --check: a ledger that cannot be read abstains (3)
     return args.check ? 3 : 1;
@@ -222,11 +203,7 @@ export function main(argv = [], deps = {}) {
 
   const loaded = readDiff(repo, args.diffFile);
   if (!loaded) return 1;
-  const { text: diff, base } = loaded;
-
-  // Non-blank diff text is the denominator probe: `loadDiff` succeeding does
-  // not mean it returned anything to scan.
-  const scanned = diff.trim().length > 0;
+  const { sections: diff, base, scanned, malformed } = loaded;
   const deletions = diffscan.findDeletions(diff);
   const entries = toEntries(repo, base, deletions);
 
@@ -252,6 +229,9 @@ export function main(argv = [], deps = {}) {
     deletions,
     verdict,
     freshness,
+    malformed,
+    movedOut: lossesOf(loaded.movedOut, deletions),
+    hints: renameHints(deletions, repo, diff),
   };
 
   if (args.json) {

@@ -13,6 +13,7 @@ import {
   readFileSync,
   readlinkSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -809,14 +810,23 @@ describe('canary critical-areas', () => {
       expect(res.stdout).not.toContain('not in a git repository');
     });
 
-    it('still blames the directory when only the directory is wrong', async () => {
+    it.each([
+      ['a missing directory', 'no-such-dir', 'does not exist'],
+      ['a file', 'src/a.ts', 'is not a directory'],
+      ['a bare repository', 'bare.git', 'is in a bare repository'],
+      ['the .git directory', '.git', 'is inside a .git directory'],
+      ['a directory under .git', '.git/refs', 'is inside a .git directory'],
+    ])('names what is wrong with --root on %s (#1575)', async (_n, at, why) => {
+      ranked(root);
+      git(root, ['clone', '-q', '--bare', '.', 'bare.git']);
       const res = await invokeCanary([
         'critical-areas',
         '--root',
-        join(root, 'no-such-dir'),
+        join(root, at),
       ]);
       expect(res.code).toBe(EXIT_ABSTAINED);
-      expect(res.stdout).toContain('not in a git repository');
+      expect(res.stdout).toContain(why);
+      expect(res.stdout).not.toContain('not in a git repository');
     });
 
     it('records a failed git log as unmeasured churn, never 0', async () => {
@@ -1061,6 +1071,44 @@ describe('canary critical-areas', () => {
       expect((await run()).code).toBe(0);
       const a = areaOf(readDoc(join(root, OUT)), 'src/a.ts');
       expect('symbols' in a).toBe(false);
+    });
+
+    const spoiled: [string, () => void][] = [
+      ['malformed', () => writeFileSync(join(root, OUT), 'not json')],
+      ['without an areas list', () => writeFileSync(join(root, OUT), '{}')],
+    ];
+    if (process.platform !== 'win32') {
+      const asLink = (): void => {
+        renameSync(join(root, OUT), join(root, 'real.json'));
+        symlinkSync(join(root, 'real.json'), join(root, OUT));
+      };
+      spoiled.push(['a symlink', asLink]);
+      // Root ignores the mode bits, so there is nothing to prove there.
+      if (process.getuid?.() !== 0) {
+        const lock = (): void => chmodSync(join(root, OUT), 0);
+        spoiled.push(['unreadable', lock]);
+      }
+    }
+    it.each(spoiled)(
+      'says symbols were dropped with a map that is %s (#1575)',
+      async (_name, spoil) => {
+        ranked(root);
+        plant([{ path: 'src/a.ts', symbols: ['charge'] }]);
+        spoil();
+        const res = await run();
+        expect(res.code).toBe(0);
+        const lines = res.stdout.split('\n');
+        expect(lines.filter((l) => l.includes('symbols'))).toEqual([
+          expect.stringMatching(
+            /^Dropped symbols for an existing map that could not be read.*critical-areas\.json"\.$/,
+          ),
+        ]);
+      },
+    );
+
+    it('says nothing about symbols when no map exists yet', async () => {
+      ranked(root);
+      expect((await run()).stdout).not.toContain('symbols');
     });
 
     it('reads symbols from --out, not the default path', async () => {

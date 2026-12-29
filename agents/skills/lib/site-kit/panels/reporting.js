@@ -5,6 +5,10 @@
 import { CanaryPanel, el } from '../panel.js';
 import { standardItems, STATE_TEXT } from '../standard.js';
 
+/** @import { SiteFeed } from '../../contracts/records.d.mts' */
+/** @import { StandardRow } from '../../site-kit.types.d.mts' */
+
+/** @param {StandardRow} found */
 const row = ({ item, label, state, detail, why }) =>
   el(
     'tr',
@@ -25,6 +29,7 @@ export class Reporting extends CanaryPanel {
     return 'What this project reports';
   }
 
+  /** @param {SiteFeed} doc */
   build(doc) {
     const head = ['Item', 'State'].map((h) => el('th', { scope: 'col' }, h));
     return {

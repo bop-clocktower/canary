@@ -7,7 +7,7 @@
 // API (validateDocument, validateText) lives in document.mjs and is
 // re-exported here, so existing importers are unchanged.
 //
-// Exit codes (CLI): 0 valid, 1 refused (invalid OR unparseable; a parse
+// Exit codes (CLI): 0 valid (a warning never refuses), 1 refused (invalid OR unparseable; a parse
 // failure is never a pass), 2 usage or unreadable input. There is no exit 3:
 // a parsed document always has a denominator of at least 1 (fork N).
 
@@ -16,7 +16,12 @@ import process from 'node:process';
 
 import { isMain } from '../is-main.mjs';
 import { createParser, EXIT_USAGE, formatUsageError } from '../parse-args.mjs';
-import { LAYERS, validateDocument, validateText } from './document.mjs';
+import {
+  LAYERS,
+  problemLine,
+  validateDocument,
+  validateText,
+} from './document.mjs';
 
 export { validateDocument, validateText };
 
@@ -26,6 +31,9 @@ export { validateDocument, validateText };
 // that adds a module edge (the perf coupling rule counts it) and bypasses a
 // test runner that swaps the global console.
 
+/** @import { Parsed } from '../parse-args.types.d.mts' */
+/** @import { Verdict } from './validator.d.mts' */
+
 const PROG = 'canary-contracts-validate';
 
 const HELP = `usage: ${PROG} [-h] [--layer {run,assessment,site}] [--json] [file]
@@ -33,7 +41,7 @@ const HELP = `usage: ${PROG} [-h] [--layer {run,assessment,site}] [--json] [file
 Validate one canary QA contract document (canary.run/1, canary.assessment/1,
 canary.site/1). Reads stdin when file is omitted or '-'.
 
-exit codes: 0 valid · 1 refused (invalid or unparseable) · 2 usage or unreadable file/stdin`;
+exit codes: 0 valid (warnings included) · 1 refused (invalid or unparseable) · 2 usage or unreadable file/stdin`;
 
 const parse = createParser({
   prog: PROG,
@@ -42,40 +50,56 @@ const parse = createParser({
   positionals: { key: 'files' },
 });
 
+/** @param {Parsed} parsed */
 function argsProblem(parsed) {
   if (parsed.error) return parsed.error;
   if (parsed.positionals.length > 1) {
     return `unrecognized arguments: ${parsed.positionals.slice(1).join(' ')}`;
   }
   const { layer } = parsed.opts;
-  if (layer !== null && !LAYERS.includes(layer)) {
+  if (layer !== null && !LAYERS.includes(/** @type {string} */ (layer))) {
     return `argument --layer: invalid choice: '${layer}' (choose from ${LAYERS.join(', ')})`;
   }
   return null;
 }
 
-/** An unreadable input (a file, or stdin redirected from a directory) is exit 2. */
+/**
+ * An unreadable input (a file, or stdin redirected from a directory) is exit 2.
+ * @param {string | undefined} file
+ * @param {() => string} readStdin
+ * @returns {{ text: string, error?: undefined } | { text?: undefined, error: string }}
+ */
 function readInput(file, readStdin) {
   const fromStdin = file === undefined || file === '-';
   try {
     return { text: fromStdin ? readStdin() : readFileSync(file, 'utf8') };
-  } catch (/** @type {any} */ err) {
+  } catch (err) {
     const what = fromStdin ? 'stdin' : file;
-    return { error: `cannot read ${what}: ${err.code ?? err.message}` };
+    return {
+      error: `cannot read ${what}: ${/** @type {NodeJS.ErrnoException} */ (err).code ?? /** @type {Error} */ (err).message}`,
+    };
   }
 }
 
+/**
+ * @param {Verdict} res
+ * @param {unknown} json
+ */
 function printVerdict(res, json) {
   if (json) {
     globalThis.console.log(JSON.stringify(res));
   } else if (res.valid) {
     const noun = res.checked === 1 ? 'record' : 'records';
+    for (const w of res.warnings)
+      globalThis.console.error(`warning: ${problemLine(w)}`);
+    const warned = res.warnings.length
+      ? `, ${res.warnings.length} warning(s)`
+      : '';
     globalThis.console.log(
-      `valid ${res.contract}: ${res.checked} ${noun} checked, 0 errors`,
+      `valid ${res.contract}: ${res.checked} ${noun} checked, 0 errors${warned}`,
     );
   } else {
-    for (const e of res.errors)
-      globalThis.console.error(`${e.path}: ${e.message}`);
+    for (const e of res.errors) globalThis.console.error(problemLine(e));
     globalThis.console.error(`refused: ${res.errors.length} error(s)`);
   }
 }
@@ -91,9 +115,11 @@ function printVerdict(res, json) {
  * @returns {string}
  */
 function readStdinToEof() {
+  /** @type {Uint8Array[]} */
   const chunks = [];
   const buf = new Uint8Array(64 * 1024);
   for (;;) {
+    /** @type {number} */
     let bytes;
     try {
       bytes = readSync(0, buf, 0, buf.length, null);
@@ -134,10 +160,12 @@ export function main(argv = process.argv.slice(2), io = {}) {
   const input = problem ? null : readInput(parsed.positionals[0], readStdin);
   const usage = problem ?? input?.error;
   if (usage || !input) {
-    globalThis.console.error(formatUsageError(PROG, usage));
+    globalThis.console.error(
+      formatUsageError(PROG, /** @type {string} */ (usage)),
+    );
     return EXIT_USAGE;
   }
-  const res = validateText(input.text, {
+  const res = validateText(/** @type {string} */ (input.text), {
     layer: /** @type {string | null} */ (parsed.opts.layer),
   });
   printVerdict(res, parsed.opts.json);

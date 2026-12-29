@@ -1,0 +1,14 @@
+{
+  "all": true,
+  "clean": true,
+  "src": ["src"],
+  "include": ["src/**/*.ts"],
+  "exclude-after-remap": true,
+  "reporter": ["text", "lcov"],
+  "reports-dir": "coverage",
+  "check-coverage": true,
+  "lines": 96,
+  "statements": 96,
+  "functions": 94.5,
+  "branches": 89.5
+}

@@ -88,7 +88,7 @@ describe('validate.mjs CLI (in-process)', () => {
     }
   });
 
-  it('--json prints {valid, contract, checked, errors} on stdout', () => {
+  it('--json prints {valid, contract, checked, errors, warnings} on stdout', () => {
     const r = call(['--json', '-'], '{');
     expect(r.code).toBe(1);
     expect(JSON.parse(r.stdout)).toEqual({
@@ -98,7 +98,44 @@ describe('validate.mjs CLI (in-process)', () => {
       errors: [
         { path: '$', message: expect.stringMatching(/^not parseable JSON/) },
       ],
+      warnings: [],
     });
+  });
+
+  it('prints warnings apart from errors and still exits 0 (#1151)', () => {
+    const doc = JSON.parse(fs.readFileSync(SITE, 'utf8'));
+    doc.flaky[0].flaky_runs = 31;
+    const text = call(['-'], JSON.stringify(doc));
+    expect(text).toEqual({
+      code: 0,
+      stdout: 'valid canary.site/1: 6 records checked, 0 errors, 1 warning(s)',
+      stderr: 'warning: flaky[0].flaky_runs: is 31 but window_runs is 30',
+    });
+    const json = call(['--json', '-'], JSON.stringify(doc));
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      valid: true,
+      errors: [],
+      warnings: [{ path: 'flaky[0].flaky_runs' }],
+    });
+  });
+
+  it("prints a document's own text inert, in warnings and errors (#1151)", () => {
+    // newline + workflow command, ESC, C1 CSI and a bidi override
+    const hostile = 'ci\n::error::x\u001b[31m\u009b2J\u202ey';
+    const doc = JSON.parse(fs.readFileSync(SITE, 'utf8'));
+    doc.runs[0].scope.env = hostile;
+    const warning = call(['-'], JSON.stringify(doc));
+    expect(warning.code).toBe(0);
+    const error = call(['-'], JSON.stringify({ contract: hostile }));
+    expect(error.code).toBe(1);
+    // One line per warning (its scope, and that suite's null results).
+    expect(warning.stderr.split('\n')).toHaveLength(2);
+    expect(error.stderr.split('\n')).toHaveLength(2);
+    for (const { stderr } of [warning, error]) {
+      expect(stderr).toContain('error: :x');
+      expect(stderr).not.toMatch(/::|(?!\n)[\p{Cc}\p{Cf}]/u);
+    }
   });
 
   it('exits 2 on an unknown --layer, an unknown flag, two files, or an unreadable file', () => {

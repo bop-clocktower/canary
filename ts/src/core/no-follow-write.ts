@@ -18,6 +18,7 @@ import {
   closeSync,
   constants,
   lstatSync,
+  mkdirSync,
   openSync,
   readdirSync,
   readlinkSync,
@@ -142,4 +143,19 @@ export function writeFileNoFollow(
   } finally {
     closeSync(fd);
   }
+}
+
+/**
+ * Write `<root>/<rel>`, creating its parent directories, and refuse when any
+ * component below `root` is a symlink (#2106).
+ */
+export function writeBelowNoFollow(
+  root: string,
+  rel: string,
+  data: string,
+): void {
+  refuseSymlinkBelow(root, rel);
+  const path = join(root, rel);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileNoFollow(path, data);
 }

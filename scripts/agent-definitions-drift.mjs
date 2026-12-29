@@ -50,8 +50,8 @@ const REGEN = 'node scripts/agent-definitions-drift.mjs --write';
 class Abstain extends Error {}
 
 /**
- * Every difference between the generated and committed sets, sorted. A copy of
- * gemini-commands-drift.mjs's diffCommands: importing it made that gate script
+ * Every difference between the generated and committed sets, sorted. Kept
+ * apart from gemini-commands-drift.mjs: importing from it made that gate script
  * an imported module and cost it a coupling finding (#1595), more than 12 lines
  * are worth.
  */

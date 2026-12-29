@@ -37,7 +37,16 @@
  *   - File writes are LF + UTF-8 on every platform (matches the sibling ports).
  */
 
-import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+} from 'node:fs';
 import {
   basename,
   dirname,
@@ -389,9 +398,9 @@ function extractPyFunctions(text: string): string[] {
 }
 
 const TS_FN_RE =
-  /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm;
+  /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/gm;
 const TS_CONST_RE =
-  /^\s*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(/gm;
+  /^[ \t]*(?:export\s+)?const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\(/gm;
 
 /**
  * Collect TS/JS `function name(` then `const name = (` names, matching the two
@@ -406,6 +415,27 @@ function extractTsFunctions(text: string): string[] {
 }
 
 /**
+ * The most `analyze_file` reads of one file (audit A4, CWE-400). The MCP caller
+ * names the path, so an unbounded read let one call pin the stdio server on a
+ * huge file. 1 MiB covers any hand-written source; past it the advisory
+ * `file_functions` list is best-effort over the prefix.
+ */
+export const MAX_ANALYZE_BYTES = 1024 * 1024;
+
+/** Read at most `MAX_ANALYZE_BYTES` of `filePath` as UTF-8. */
+function readAnalyzePrefix(filePath: string): string {
+  const fd = openSync(filePath, 'r');
+  try {
+    const size = Math.min(fstatSync(fd).size, MAX_ANALYZE_BYTES);
+    const buf = Buffer.alloc(size);
+    const n = readSync(fd, buf, 0, size, 0);
+    return buf.subarray(0, n).toString('utf-8');
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
  * Best-effort file-local function extraction (Python:
  * `_extract_file_functions`). Falls back to an empty list on read failure.
  */
@@ -413,7 +443,7 @@ export function extractFileFunctions(filePath: string): string[] {
   const suffix = extname(filePath).toLowerCase();
   let text: string;
   try {
-    text = readFileSync(filePath, 'utf-8');
+    text = readAnalyzePrefix(filePath);
   } catch {
     return [];
   }
@@ -499,9 +529,10 @@ export function analyzeFileImpl(
 
   let contextSnippets: string[];
   try {
-    contextSnippets = splitLinesDropTrailing(
-      readFileSync(filePath, 'utf-8'),
-    ).slice(0, 40);
+    contextSnippets = splitLinesDropTrailing(readAnalyzePrefix(filePath)).slice(
+      0,
+      40,
+    );
   } catch {
     contextSnippets = [];
   }

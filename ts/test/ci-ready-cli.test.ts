@@ -171,11 +171,19 @@ describe('canary ci-ready', () => {
   });
 
   it('fails flakiness when a test flakes at or above 10% of the window', async () => {
-    writeHistory(root, 5, [2]); // 1 of 5 runs = 20%
+    writeHistory(root, 5, [1, 3]); // 2 of 5 runs = 40%
     const { code, report } = await runJson(root);
     expect(check(report, 'flakiness').verdict).toBe('fail');
     expect(report.verdict).toBe('not-ready');
     expect(code).toBe(1);
+  });
+
+  it('warns and exits 0 on one flake, however high its rate (#1523)', async () => {
+    writeHistory(root, 5, [2]); // 1 of 5 runs = 20%
+    const { code, report } = await runJson(root);
+    expect(check(report, 'flakiness').verdict).toBe('warn');
+    expect(report.verdict).toBe('incomplete');
+    expect(code).toBe(0);
   });
 
   it('warns on flakiness below 10% of the window', async () => {

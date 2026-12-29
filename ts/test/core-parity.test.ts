@@ -1,9 +1,15 @@
 /**
  * TS↔Python parity for the core/ recommender slice.
  *
- * Loads the golden outputs captured from the Python modules
- * (scripts/capture_core_golden.py) and asserts the TS port produces identical
- * results for the same inputs (which are single-sourced in the golden files).
+ * Loads the golden outputs captured from the Python modules and asserts the TS
+ * port produces identical results for the same inputs (which are single-sourced
+ * in the golden files). The Python source and its capture script
+ * (scripts/capture_core_golden.py) are gone, so a mismatch is a TS regression.
+ *
+ * One exception (#1743): in `pattern-healer.json` the `time_sleep`,
+ * `wait_for_timeout` and `multi_fix` cases are hand-rebaselined TS output, not
+ * a Python capture. The Python goldens pinned the bug fixed in #1310 (blank
+ * lines eaten, wrong line numbers). Do not restore them.
  */
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -201,7 +207,8 @@ describe('pattern-healer parity', () => {
     rmSync(tmp, { recursive: true, force: true });
   });
   it.each(cases)('heal: $name', (c) => {
-    // Byte-identical input: the same snippet the Python oracle healed.
+    // Byte-identical input to the Python capture. Three expected outputs are
+    // rebaselined TS output: see the file header (#1743).
     const fp = join(tmp, `${c.name}.txt`);
     writeFileSync(fp, c.code, 'utf-8');
     const result = healer.heal(fp);

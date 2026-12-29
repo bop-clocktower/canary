@@ -71,14 +71,22 @@ import {
 } from './e2e-context.js';
 import type { GateResult, SkipEntry } from './gate-result.js';
 import {
-  ASSERT_JS,
-  ASSERT_PY,
+  isAbsence,
+  isAssertion,
+  isThrowingQuery,
+  TRIVIAL_PRESENCE_JS,
+  TRIVIAL_PRESENCE_PY,
+} from './assertion-vocabulary.js';
+import {
+  EACH_CALL,
   enumerateTests,
   frameworkForPath,
+  tableEnd,
   type TestBlock,
 } from './static-linter.js';
-import { regexLiteralEnd } from './js-literals.js';
-import { type LocalDecl, localDecls } from './local-decls.js';
+import { regexLiteralEnd, scanStructure } from './js-literals.js';
+import { siblingFinder, type SiblingFinder } from './sibling-proof.js';
+import { hookWiredNames, type LocalDecl, localDecls } from './local-decls.js';
 import { blankStringContent } from './string-literals.js';
 
 /** How the target under test was resolved. Mirrors the guardian's ladder. */
@@ -186,32 +194,6 @@ const PY_STDLIB = new Set([
   'random',
 ]);
 
-/**
- * Assertions whose expectation is an ABSENCE. A test built only from these
- * passes identically when the code under test never ran at all -- the
- * `canary-katana` case from #486, where a bare tmpdir exited before the write
- * and `expect(existsSync(...)).toBe(false)` was free.
- */
-const ABSENCE_ASSERTION =
-  /\.toBe\s*\(\s*(?:false|null|undefined)\s*\)|\.toBeNull\s*\(|\.toBeUndefined\s*\(|\.toBeFalsy\s*\(|\.toHaveLength\s*\(\s*0\s*\)|\.toEqual\s*\(\s*(?:\[\s*\]|\{\s*\})\s*\)|\.not\s*\.\s*to\w+/;
-const PY_ABSENCE_ASSERTION =
-  /\bassert\s+not\b|\bis\s+None\b|==\s*(?:False|None)\b|==\s*(?:\[\s*\]|\{\s*\})|\bassert\s+len\s*\([^)]*\)\s*==\s*0\b/;
-
-/**
- * Any assertion at all -- imported from the linter rather than restated.
- *
- * A local `/\bexpect\s*\(|\bassert\s*[.(]/` was NOT the linter's vocabulary, and
- * the comment claiming it was is how the gap survived: `ASSERT_JS` also knows
- * `should`-style, `.should`, the `toThrow` family, and the
- * `expectX()`/`assertX()` helper convention that the linter's own notes say
- * accounted for 9 of 16 residual findings here. For a suite written in any of
- * those styles the assertion list came out EMPTY, VAC-003's `length > 0` guard
- * short-circuited, and the rule reported nothing while nothing said it could not
- * look -- the silent zero this module exists to prevent, one layer inside it.
- */
-const JS_ASSERTION = ASSERT_JS;
-const PY_ASSERTION = new RegExp(`${ASSERT_PY.source}|\\bself\\.assert\\w+`);
-
 function mk(
   file: string,
   line: number,
@@ -270,6 +252,15 @@ function clauseNames(list: string | undefined): string[] {
     .filter((name) => /^[A-Za-z_$][\w$]*$/.test(name));
 }
 
+/** Names an import clause marks inline as types: `P` in `{ type P, save }`. */
+function inlineTypeNames(source: string): Set<string> {
+  const clauses = [...source.matchAll(JS_RELATIVE_IMPORT)].map((m) => m[2]);
+  const typed = clauses.flatMap((c) =>
+    (c ?? '').split(',').flatMap((p) => /^\s*type\s+(.+)$/s.exec(p)?.[1] ?? []),
+  );
+  return new Set(clauseNames(typed.join(',')));
+}
+
 /** Python first-party imports: `from x import y`, minus the stdlib by name. */
 function pythonImportedTargets(code: string): Set<string> {
   const names = new Set<string>();
@@ -315,13 +306,6 @@ function relativeImportNames(
   return names;
 }
 
-/** JS/TS first-party imports: any `import`/`require` with a relative specifier. */
-function jsImportedTargets(code: string): Set<string> {
-  const names = relativeImportNames(code, () => true);
-  for (const n of subprocessScriptHandles(code)) names.add(n);
-  return names;
-}
-
 /** `./required-checks-testkit.js`, `./testkit.js`: shared test plumbing. */
 const TESTKIT_SPECIFIER = /testkit[^/]*$/i;
 
@@ -354,14 +338,53 @@ function onlyTestkitTargets(source: string, direct: Set<string>): boolean {
  * included. A launch site must be present in the file: a path literal on its own
  * is data (a fixture, an expected value), not an invocation.
  */
-function subprocessScriptHandles(code: string): Set<string> {
+function subprocessScriptHandles(
+  source: string,
+  code: string,
+  decls: LocalDecl[],
+): Set<string> {
   const names = new Set<string>();
-  if (!SUBPROCESS_LAUNCH.test(code)) return names;
+  if (!SUBPROCESS_LAUNCH.test(source)) return names;
+  const launchers = closeOverLocals(decls, LAUNCH_NAMES);
   JS_SIMPLE_DECL.lastIndex = 0;
-  for (const m of code.matchAll(JS_SIMPLE_DECL)) {
-    if (SCRIPT_PATH_LITERAL.test(m[2] ?? '')) names.add(m[1]!);
+  for (const m of source.matchAll(JS_SIMPLE_DECL)) {
+    const [, name, rhs] = m as unknown as [string, string, string];
+    // A literal that is only compared (`p === 'x.mjs'`) is never the value.
+    if (!SCRIPT_PATH_LITERAL.test(rhs.replace(COMPARED_LITERAL, ''))) continue;
+    if (!isHelperInput(name, rhs, code, decls, launchers)) names.add(name);
   }
   return names;
+}
+
+const COMPARED_LITERAL = /[!=]==?\s*(['"`])(?:(?!\1).)*\1/g;
+const LAUNCH_NAMES = new Set(
+  'execFileSync execSync spawnSync execFile spawn fork'.split(' '),
+);
+
+/**
+ * `found = findCalls('x.sh', text)`: the file name is input to a same-file
+ * helper that launches nothing, and no launch is given the result (#1231).
+ * Every other spelling is read as a path: a list of path spellings never ends,
+ * and a missed one hides a real finding.
+ */
+function isHelperInput(
+  name: string,
+  rhs: string,
+  code: string,
+  decls: LocalDecl[],
+  launchers: Set<string>,
+): boolean {
+  const call = /^(?:await\s+)?(\w+)\s*\(/.exec(rhs);
+  if (call === null || launchers.has(call[1]!)) return false;
+  if (!decls.some((d) => d.names.includes(call[1]!))) return false;
+  const close = closingParen(rhs, call[0].length - 1);
+  if (close >= 0 && SCRIPT_PATH_LITERAL.test(rhs.slice(close))) return false;
+  const built = closeOverLocals(decls, new Set([name]));
+  const callees = [...launchers].filter((n) => /^\w+$/.test(n)).join('|');
+  const launches = new RegExp(`(?<![\\w$.])(?:${callees})\\s*\\(`, 'g');
+  return !callArguments(code, code, launches).some((a) =>
+    mentionsAny(a, built),
+  );
 }
 
 /**
@@ -475,7 +498,9 @@ function callArguments(code: string, raw: string, re: RegExp): string[] {
 
 /** Names imported from first-party (relative) modules. */
 function importedTargets(code: string, python: boolean): Set<string> {
-  return python ? pythonImportedTargets(code) : jsImportedTargets(code);
+  return python
+    ? pythonImportedTargets(code)
+    : relativeImportNames(code, () => true);
 }
 
 /**
@@ -902,17 +927,26 @@ function scanBlock(
   skipped: SkipEntry[],
   outOfBand: boolean,
 ): VacuityFinding[] {
-  const { code, source, path: file, python, inference } = ctx;
+  const { code, source, path: file, python } = ctx;
+  const inference = inferenceAt(ctx.inference, block.bodyStart);
   const lines = codeLines(bodyLines(code, source, block), python);
   const reaching = inference?.reaching ?? null;
   const targets = annotated !== null ? new Set([annotated]) : reaching;
   // The verdict reads the comment-stripped lines, not `block.body`: a body
   // runs to the next declaration, so the raw text also owns the comment above
   // the NEXT test, and prose naming a target is not an invocation (#1681).
-  const invoked =
+  const body = lines.map((l) => l.text).join('\n');
+  let invoked =
     annotated === null && !outOfBand
-      ? helperVerdict(lines.map((l) => l.text).join('\n'), inference)
+      ? helperVerdict(body, inference)
       : 'invoked';
+  if (invoked === 'never' && isTypeLevel(body, inference)) {
+    skipped.push({
+      name: skipLabel('VAC-002', file, block),
+      reason: TYPE_LEVEL_REASON,
+    });
+    invoked = 'invoked';
+  }
   if (invoked === 'deeper' || invoked === 'unresolved') {
     // Abstain, counted: the helper chain is too deep or too opaque to judge,
     // and #1170's contract is that such a test is neither passed in silence
@@ -925,9 +959,25 @@ function scanBlock(
   return [
     ...tautologies(lines, block, file, python),
     ...targetNeverInvoked(block, lines, file, invoked, annotated),
-    ...absenceOnly(lines, block, file, python, targets, skipped),
+    ...absenceOnly(ctx, lines, block, targets, skipped),
     ...presenceOnBystander(lines, block, file, python, targets),
   ];
+}
+
+const TYPE_LEVEL_REASON =
+  'type-level test: it checks an imported type, so tsc proves it rather than the runner; make sure test files are typechecked';
+
+/**
+ * Does the body CHECK a type imported inline (`import { type Props, save }`)
+ * (#1366)? An annotation (`const p: Props`) is not a check, so a runtime test
+ * that merely uses the type is still judged.
+ */
+function isTypeLevel(body: string, inference: TargetInference | null): boolean {
+  return (
+    inference !== null &&
+    /\b(?:satisfies|expectTypeOf|assertType)\b/.test(body) &&
+    mentionsAny(body, inference.types)
+  );
 }
 
 /** How a test reaches its import-inferred target, if it does (#1170). */
@@ -1100,18 +1150,29 @@ function skipLabel(rules: string, file: string, block: TestBlock): string {
   return `${file}:${block.line} ${rules} (${boundedTitle(block.name)})`;
 }
 
+/**
+ * A VAC-003 skip that rests on another test (#1363): flagged in the JSON so a
+ * consumer can audit the guards that would not notice a no-op target alone.
+ */
+interface SiblingSkip extends SkipEntry {
+  sibling_positive: true;
+}
+
+const SIBLING_REASON =
+  'absence-only, but another test in the same describe asserts a positive result of the same target, so this is a guard rather than a vacuous test';
+
 function absenceOnly(
+  ctx: ScanContext,
   lines: { text: string; line: number }[],
   block: TestBlock,
-  file: string,
-  python: boolean,
   targets: Set<string> | null,
   skipped: SkipEntry[],
 ): VacuityFinding[] {
+  const { path: file, python } = ctx;
+  // A Playwright locator shares Testing Library's names but is lazy.
+  const queriesThrow = !python && !inE2EContext(ctx, block);
   if (targets === null) return [];
-  const anyAssertion = python ? PY_ASSERTION : JS_ASSERTION;
-  const absence = python ? PY_ABSENCE_ASSERTION : ABSENCE_ASSERTION;
-  const assertions = lines.filter((l) => anyAssertion.test(l.text));
+  const assertions = lines.filter((l) => isAssertion(l.text, python));
   if (assertions.length === 0) {
     // Zero recognised assertions is unanswerable, not clean: either the test
     // asserts nothing (which is `LINT-006`'s finding, not this rule's) or its
@@ -1124,8 +1185,18 @@ function absenceOnly(
     });
     return [];
   }
-  if (!assertions.every((l) => absence.test(l.text))) return [];
+  if (!assertions.every((l) => isAbsence(l.text, python))) return [];
   if (assertions.some((l) => mentionsAny(l.text, targets))) return [];
+  if (queriesThrow && lines.some((l) => isThrowingQuery(l.text))) return [];
+  if (ctx.siblings(block, targets, queriesThrow)) {
+    const skip: SiblingSkip = {
+      name: skipLabel('VAC-003', file, block),
+      reason: SIBLING_REASON,
+      sibling_positive: true,
+    };
+    skipped.push(skip);
+    return [];
+  }
   return [
     mk(
       file,
@@ -1139,35 +1210,7 @@ function absenceOnly(
   ];
 }
 
-/**
- * Presence matchers that a value the test built for itself satisfies before the
- * target ever runs. The negated-null forms belong here too, but on their own they
- * also match `ABSENCE_ASSERTION` (via `.not.to*`), so an all-negated test stays
- * VAC-003's -- see {@link presenceOnBystander}.
- */
-const TRIVIAL_PRESENCE_JS =
-  /\.toBeDefined\s*\(\s*\)|\.toBeTruthy\s*\(\s*\)|\.not\s*\.\s*(?:toBeNull|toBeUndefined|toBeFalsy)\s*\(\s*\)/;
-const TRIVIAL_PRESENCE_PY =
-  /^assert\s+([A-Za-z_][\w.]*?)(?:\s+is\s+not\s+None)?\s*(?:,|$)/;
 const SUBJECT_ROOT = /^([A-Za-z_$][\w$]*)(?:\.[A-Za-z_$][\w$]*)*$/;
-
-/**
- * An assertion line that proves only an absence or a trivial presence.
- *
- * Exported for the test inventory's depth tier (#957), so "weak" means the same
- * thing there as it does to VAC-003 and the bystander rule.
- */
-export function isWeakAssertion(line: string, python: boolean): boolean {
-  const t = line.trim();
-  if (python)
-    return PY_ABSENCE_ASSERTION.test(t) || TRIVIAL_PRESENCE_PY.test(t);
-  return ABSENCE_ASSERTION.test(t) || TRIVIAL_PRESENCE_JS.test(t);
-}
-
-/** Any recognised assertion, in the vocabulary the linter uses. */
-export function isAssertion(line: string, python: boolean): boolean {
-  return (python ? PY_ASSERTION : JS_ASSERTION).test(line);
-}
 
 /** True for a Python module root the target inference treats as stdlib. */
 export function isPythonStdlibModule(moduleRoot: string): boolean {
@@ -1247,12 +1290,10 @@ function presenceOnBystander(
   targets: Set<string> | null,
 ): VacuityFinding[] {
   if (targets === null) return [];
-  const anyAssertion = python ? PY_ASSERTION : JS_ASSERTION;
-  const absence = python ? PY_ABSENCE_ASSERTION : ABSENCE_ASSERTION;
-  const assertions = lines.filter((l) => anyAssertion.test(l.text));
+  const assertions = lines.filter((l) => isAssertion(l.text, python));
   if (assertions.length === 0) return [];
-  // All-absence (the negated-null forms included) is VAC-003's to report.
-  if (assertions.every((l) => absence.test(l.text))) return [];
+  // All-absence is VAC-003's to report.
+  if (assertions.every((l) => isAbsence(l.text, python))) return [];
   const subjects = assertions.map((l) => presenceSubject(l.text, python));
   if (subjects.some((s) => s === null)) return [];
 
@@ -1333,23 +1374,47 @@ function resolveTargets(
   source: string,
   code: string,
   python: boolean,
+  readEach = true,
 ): TargetInference | null {
+  let callbacks: Span[] = [];
   const direct = importedTargets(source, python);
   const decls = localDecls(code, python);
   if (!python) {
     const paths = scriptPathNames(source, decls);
+    for (const n of subprocessScriptHandles(source, code, decls)) direct.add(n);
     for (const n of outOfBandHandles(source, decls, paths)) direct.add(n);
-    for (const n of eachParameterHandles(code, direct)) direct.add(n);
+    if (readEach) callbacks = eachParameterHandles(code, decls, direct);
     bindAliases(decls, direct);
     decls.push(...reachingHookAssigns(source, code, decls, direct, paths));
+    const reach = new Set([...direct, ...oneLevelHelpers(decls, direct)]);
+    const pending = unresolvedNames(code, decls);
+    for (const n of hookWiredNames(code, pending, (s) => mentionsAny(s, reach)))
+      direct.add(n);
   }
   if (direct.size === 0) return null;
   return {
+    decls,
+    types: python ? new Set() : inlineTypeNames(source),
     direct,
     reaching: closeOverLocals(decls, direct),
     oneLevel: oneLevelHelpers(decls, direct),
     unresolved: python ? new Set() : unresolvedNames(code, decls),
+    callbacks,
+    outside:
+      callbacks.length > 0 ? resolveTargets(source, code, python, false) : null,
   };
+}
+
+/** An `.each` parameter is a target only inside its own callback (#1231). */
+function inferenceAt(
+  inference: TargetInference | null,
+  at: number,
+): TargetInference | null {
+  const outside = inference?.outside ?? null;
+  if (inference === null || outside === null) return inference;
+  return inference.callbacks.some(([from, to]) => from < at && at < to)
+    ? inference
+    : outside;
 }
 
 /**
@@ -1360,23 +1425,52 @@ function resolveTargets(
  * this way, and every test reached them only through `mod` -- 33 VAC-002
  * findings in one file. For an array-of-arrays table a parameter is bound only
  * when its COLUMN names a target, so `_name` (a label) stays a bystander; any
- * other table shape whose text names a target binds every parameter.
+ * other table shape whose text names a target binds every parameter. Adds the
+ * names to `direct` and returns the span of each callback that binds one.
  */
-function eachParameterHandles(code: string, direct: Set<string>): Set<string> {
+function eachParameterHandles(
+  code: string,
+  decls: LocalDecl[],
+  direct: Set<string>,
+): Span[] {
   const names = new Set<string>();
-  EACH_CALL.lastIndex = 0;
+  const spans: Span[] = [];
+  const { parens } = scanStructure(code);
   for (const m of code.matchAll(EACH_CALL)) {
-    const open = m.index + m[0].length - 1;
-    const close = closingParen(code, open);
-    const table = close < 0 ? '' : code.slice(open + 1, close);
+    const open = m.index + m[0].length;
+    const close = tableEnd(code, open, parens) - 1;
+    const arg = close < 0 ? '' : code.slice(open + 1, close).trim();
+    // `describe.each(ROWS)`: read the nearest `ROWS` above the call (#1231).
+    const rows = decls.filter((d) => d.start < open && d.names.includes(arg));
+    const table = rows.at(-1)?.body ?? arg;
     if (!mentionsAny(table, direct)) continue;
-    const columns = targetColumns(table, direct);
-    eachCallbackParameters(code, close).forEach((p, i) => {
-      if (columns === null || columns.has(i))
-        for (const n of parameterNames(p)) names.add(n);
-    });
+    const params = eachCallbackParameters(code, close);
+    for (const p of targetParameters(m[1]!, params, table, direct))
+      for (const n of parameterNames(p)) names.add(n);
+    const callback = code.indexOf('(', close);
+    spans.push([callback, parens.get(callback) ?? code.length]);
   }
-  return names;
+  for (const n of names) direct.add(n);
+  return spans;
+}
+
+/** The callback parameters, or parts of one, that receive a target. */
+function targetParameters(
+  method: string,
+  params: string[],
+  table: string,
+  direct: Set<string>,
+): string[] {
+  let bound = params;
+  if (method === 'for') {
+    // `.for` passes the row unspread, then the test context (#1703).
+    const row = params[0] ?? '';
+    const cells = /^\[([^\]]*)\]/.exec(row);
+    if (cells === null) return [row];
+    bound = splitTopLevel(cells[1]!);
+  }
+  const columns = targetColumns(table, direct);
+  return bound.filter((_, i) => columns === null || columns.has(i));
 }
 
 /** The parameter list of the callback after the table closing at `close`. */
@@ -1385,15 +1479,17 @@ function eachCallbackParameters(code: string, close: number): string[] {
   return splitTopLevel(cb?.[1] ?? cb?.[2] ?? cb?.[3] ?? '');
 }
 
-const EACH_CALL =
-  /(?<![\w$.])(?:describe|it|test)(?:\.(?:only|skip|concurrent|sequential))*\.each\s*\(/g;
 /** The `(title, callback)` that follows the table: the callback's parameters. */
 const EACH_CALLBACK =
   /^\s*\([^,]*,\s*(?:async\s+)?(?:function\s*[\w$]*\s*\(([^)]*)\)|\(([^)]*)\)\s*=>|([A-Za-z_$][\w$]*)\s*=>)/;
 
 /** Columns of an array-of-arrays table naming a target; `null` for any other shape. */
 function targetColumns(table: string, direct: Set<string>): Set<number> | null {
-  const t = table.trim();
+  // A comment above the first row, or `as const`, must not hide the rows.
+  const t = table
+    .replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')
+    .replace(/\]\s*(?:as|satisfies)\b[^\]]*$/, ']')
+    .trim();
   if (!t.startsWith('[') || !t.endsWith(']')) return null;
   const rows = splitTopLevel(t.slice(1, -1)).filter((r) => r !== '');
   if (!rows.every((r) => r.startsWith('['))) return new Set([0]);
@@ -1475,10 +1571,16 @@ const ALIAS_RHS =
  * `unresolved` helper -- as an abstention.
  */
 interface TargetInference {
+  decls: LocalDecl[];
+  /** Names imported inline as types (#1366); never a runtime target. */
+  types: Set<string>;
   direct: Set<string>;
   reaching: Set<string>;
   oneLevel: Set<string>;
   unresolved: Set<string>;
+  /** `.each` callbacks binding a target; `outside` is the reading without them. */
+  callbacks: Span[];
+  outside: TargetInference | null;
 }
 
 /**
@@ -1514,8 +1616,9 @@ function annotationFor(
   block: TestBlock,
   python: boolean,
 ): string | null {
-  const decl = python ? block.bodyStart : jsDeclarationStart(code, block);
-  let from = code.lastIndexOf('\n', decl - 1) + 1;
+  // Not `bodyStart`: a wrapped title or an `.each` table puts that lines below
+  // the keyword, and the walk would stop there as code (#1703).
+  let from = code.lastIndexOf('\n', block.declStart - 1) + 1;
   while (from > 0) {
     // Search a slice, not `lastIndexOf('\n', from - 2)`: at `from === 1` that
     // index is -1, which `lastIndexOf` clamps to 0 -- so a file opening with a
@@ -1528,33 +1631,6 @@ function annotationFor(
   const window = code.slice(from, block.bodyStart);
   const matches = [...window.matchAll(COVERS_PRAGMA)];
   return matches.at(-1)?.[1] ?? null;
-}
-
-const TITLE_QUOTES = ["'", '"', '`'];
-/** The keyword opening a wrapped declaration: `.only`/`.skip` (#1666), `xit`/`xtest` (#1686). */
-const DECLARATION_KEYWORD =
-  /\b(?:x?(?:it|test)|(?:it|test)\.(?:only|skip))\s*\(\s*$/;
-
-/**
- * Offset of the `it`/`test` keyword opening a JS declaration, or of the body
- * start when it cannot be found. Python needs none of this: `def test_x(` is
- * matched on one line, so its body always starts on the declaration's line.
- *
- * A title wrapped onto its own line (`it(\n  'name',`) puts `bodyStart` a line
- * below the keyword, and the walk in {@link annotationFor} must begin at the
- * keyword's line or it stops at `it(` as code. The name holds no quote, so the
- * character before `bodyStart` is the closing quote (`'`, `"` or a backtick)
- * and the previous one of the same kind opens it; the search before that is
- * bounded so a file of many tests stays linear.
- */
-function jsDeclarationStart(code: string, block: TestBlock): number {
-  const quote = code[block.bodyStart - 1]!;
-  if (!TITLE_QUOTES.includes(quote)) return block.bodyStart;
-  const open = code.lastIndexOf(quote, block.bodyStart - 2);
-  if (open < 0) return block.bodyStart;
-  const from = Math.max(0, open - 80);
-  const kw = code.slice(from, open).search(DECLARATION_KEYWORD);
-  return kw < 0 ? block.bodyStart : from + kw;
 }
 
 /** Can `line` sit between a test's annotation and its declaration? */
@@ -1586,6 +1662,13 @@ function runnableBlocks(
       skipped.push({ name: skipLabel('VAC', path, b), reason: SKIP_REASON });
   }
   return blocks.filter((b) => !b.skipped);
+}
+
+/** The VAC-003 sibling search over this file's runnable JS/TS tests. */
+function siblingsOf(ctx: ScanContext, runnable: TestBlock[]): SiblingFinder {
+  return siblingFinder(ctx.code, runnable, ctx.inference, (b) =>
+    codeLines(bodyLines(ctx.code, ctx.source, b), false).map((l) => l.text),
+  );
 }
 
 /**
@@ -1629,8 +1712,10 @@ export function scanVacuity(path: string): VacuityResult {
       onlyTestkitTargets(source, inference.direct),
     sourceLines: source.split('\n'),
     helperAbstentions: [],
+    siblings: () => false, // Python is not covered by the sibling rule
   };
   const runnable = runnableBlocks(blocks, path, skipped);
+  if (!python) ctx.siblings = siblingsOf(ctx, runnable);
   const findings = scanAllBlocks(ctx, runnable, skipped);
   skipped.push(...ctx.helperAbstentions);
 
@@ -1670,6 +1755,8 @@ interface ScanContext {
   path: string;
   python: boolean;
   inference: TargetInference | null;
+  /** Does another test in the same describe prove the target runs (#1363)? */
+  siblings: SiblingFinder;
   /** VAC-002 helper abstentions, merged into `skipped` and counted (#1170). */
   helperAbstentions: SkipEntry[];
   /** The file imports a browser-driver package (#971). */

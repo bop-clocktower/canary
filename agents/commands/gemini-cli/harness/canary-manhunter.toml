@@ -63,15 +63,15 @@ canary manhunter --help
 
 That needs no inputs and no network. A dossier reads, under `--root`:
 
-| Section           | Source (default)                                  |
-| ----------------- | ------------------------------------------------- |
-| Run history       | `test-results/reports/history-v2.jsonl`           |
-| Coverage tiers    | `.harness/analyses/canary-pr-guardian-*.json`     |
-| Guardian findings | same records                                      |
-| CI readiness      | the same inputs `canary ci-ready` reads           |
-| Quarantine        | `.canary/quarantine.json`                         |
-| Sweep             | `--sweep <report.json>` (no default)              |
-| Escape history    | `.canary/escapes.json` (hand-kept, see the guide) |
+| Section           | Source (default)                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| Run history       | `test-results/reports/history-v2.jsonl`                                                       |
+| Coverage tiers    | `canary-pr-guardian-*.json` in `.canary/analyses/`, or `.harness/analyses/` in a harness repo |
+| Guardian findings | same records                                                                                  |
+| CI readiness      | the same inputs `canary ci-ready` reads                                                       |
+| Quarantine        | `.canary/quarantine.json`                                                                     |
+| Sweep             | `--sweep <report.json>` (no default)                                                          |
+| Escape history    | `.canary/escapes.json` (hand-kept, see the guide)                                             |
 
 Exit `0` complete, `1` one or more sections dark, `3` nothing read at all, `2`
 usage error. Worth-your-eyes items never change the exit code.

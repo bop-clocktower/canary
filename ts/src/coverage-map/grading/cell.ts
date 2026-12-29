@@ -16,7 +16,11 @@ type Rule = (c: CellInput) => Hit | null;
 
 const DAY_MS = 86_400_000;
 const NO_ADAPTER = 'no catalog adapter';
-const RAN: ReadonlySet<Outcome> = new Set<Outcome>(['pass', 'fail', 'blocked']);
+export const RAN: ReadonlySet<Outcome> = new Set<Outcome>([
+  'pass',
+  'fail',
+  'blocked',
+]);
 const GAP: Hit = { state: 'gap' };
 
 /** Results that ran before this time are not fresh. */
@@ -64,7 +68,7 @@ function addFile(t: Tally, rows: readonly ResultRow[], cutoffMs: number): void {
 }
 
 /** The newest run's verdict for one file: failed if any of its rows failed. */
-function latest(ran: readonly ResultRow[]): {
+export function latest(ran: readonly ResultRow[]): {
   ms: number | null;
   outcome: Outcome;
 } {
@@ -77,7 +81,7 @@ function latest(ran: readonly ResultRow[]): {
   };
 }
 
-function msOf(r: ResultRow): number | null {
+export function msOf(r: ResultRow): number | null {
   const ms = r.at === null ? NaN : Date.parse(r.at);
   return Number.isNaN(ms) ? null : ms;
 }

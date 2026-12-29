@@ -7,14 +7,25 @@
 import { isFiller, isNothing, repeatsAction, text } from './wording.js';
 import { difference, findGroups, profile, sameWords } from './similar.js';
 
-/** A row with no action and only "N/A" or "-" is a blank row (C9). */
+/** @import { Advice, Case, Step } from './review.d.mts' */
+/** @import { Difference, FullCase, FullStep, Note, Profile } from '../../case-review.types.d.mts' */
+
+/**
+ * A row with no action and only "N/A" or "-" is a blank row (C9).
+ * @param {Partial<Step> | null | undefined} s
+ * @returns {FullStep}
+ */
 function completeStep(s) {
   const action = text(s?.action);
   const expected = text(s?.expected);
   return { action, expected: !action && isNothing(expected) ? '' : expected };
 }
 
-/** A case with every field present; only a string counts as text. */
+/**
+ * A case with every field present; only a string counts as text.
+ * @param {Partial<Case> | null | undefined} c
+ * @returns {FullCase}
+ */
 const complete = (c) => ({
   row: c?.row,
   title: text(c?.title),
@@ -22,9 +33,14 @@ const complete = (c) => ({
   steps: (Array.isArray(c?.steps) ? c.steps : []).map(completeStep),
 });
 
+/** @param {string} said */
 const vague = (said) => `"${said}" doesn't say what to look for.`;
 
-/** The note an expected result earns on its own, or null. */
+/**
+ * The note an expected result earns on its own, or null.
+ * @param {FullStep} step
+ * @param {number} n
+ */
 function resultNote(step, n) {
   // Only the end of the case needs a result, so `endNotes` judges "N/A".
   if (isNothing(step.expected)) return null;
@@ -34,9 +50,14 @@ function resultNote(step, n) {
   return null;
 }
 
+/**
+ * @param {FullStep[]} steps
+ * @returns {Note[]}
+ */
 function stepNotes(steps) {
   return steps.flatMap((s, i) => {
     const n = i + 1;
+    /** @type {Note[]} */
     const notes = [];
     if (s.expected && !s.action)
       notes.push({
@@ -50,12 +71,22 @@ function stepNotes(steps) {
   });
 }
 
+/**
+ * @param {string} expected
+ * @returns {Note}
+ */
 const vagueWhole = (expected) => ({
   rule: 'filler-expected',
   message: `Expected result: ${vague(expected)}`,
 });
 
-/** How the case ends: the one place an expected result is needed (C4, C9). */
+/**
+ * How the case ends: the one place an expected result is needed (C4, C9).
+ * @param {FullCase} c
+ * @param {number} last
+ * @param {boolean} withoutExpected
+ * @returns {Note[]}
+ */
 function endNotes({ steps, expected }, last, withoutExpected) {
   const end = steps[last].expected;
   if (isFiller(expected) || (isNothing(expected) && !end))
@@ -79,6 +110,11 @@ function endNotes({ steps, expected }, last, withoutExpected) {
   ];
 }
 
+/**
+ * @param {FullCase} c
+ * @param {boolean} withoutExpected
+ * @returns {Note[]}
+ */
 function caseNotes(c, withoutExpected) {
   const last = c.steps.reduce(
     (at, s, i) => (s.action || s.expected ? i : at),
@@ -97,7 +133,10 @@ function caseNotes(c, withoutExpected) {
 
 const MAX_LISTED = 5;
 
-/** Up to five of them, then how many were left out. */
+/**
+ * Up to five of them, then how many were left out.
+ * @param {string[]} items
+ */
 function listed(items) {
   if (items.length === 0) return 'nothing';
   const more = items.length - MAX_LISTED;
@@ -105,6 +144,11 @@ function listed(items) {
   return more > 0 ? `${shown} and ${more} more` : shown;
 }
 
+/**
+ * @param {Profile} a
+ * @param {Profile} b
+ * @param {Difference} differs
+ */
 function differenceText(a, b, { first, other }) {
   if (sameWords(a, b))
     return a.spoken === b.spoken
@@ -117,6 +161,7 @@ function differenceText(a, b, { first, other }) {
   return `${label}: ${listed(first)} / ${listed(other)}.`;
 }
 
+/** @param {string} s */
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
 
 const WORDING = {
@@ -124,7 +169,14 @@ const WORDING = {
   'same-title': { one: 'Same title as', many: 'have the same title as' },
 };
 
-/** One note for a whole group, filed under its second case. */
+/**
+ * One note for a whole group, filed under its second case.
+ * @param {keyof typeof WORDING} rule
+ * @param {number[]} group
+ * @param {(i: number) => string} nameOf
+ * @param {Profile[]} profiles
+ * @returns {Advice}
+ */
 function groupNote(rule, group, nameOf, profiles) {
   const [first, ...others] = group;
   const { one, many } = WORDING[rule];
@@ -146,13 +198,17 @@ function groupNote(rule, group, nameOf, profiles) {
  * Reviews cases. Never throws on an incomplete case: that is what it is for.
  * `withoutExpected` says the source had no expected results at all, so their
  * absence is not worth a note per case.
+ * @param {Array<Partial<Case> | null | undefined>} cases
+ * @param {{ withoutExpected?: boolean }} [options]
+ * @returns {{ reviewed: number, advice: Advice[] }}
  */
 export function reviewCases(cases, { withoutExpected = false } = {}) {
   const read = cases.map(complete);
   const profiles = read.map(profile);
-  const nameOf = (i) =>
+  const nameOf = (/** @type {number} */ i) =>
     read[i].row == null ? `case ${i + 1}` : `row ${read[i].row}`;
   const { same, sameTitle } = findGroups(profiles);
+  /** @type {(rule: keyof typeof WORDING, groups: number[][]) => Advice[]} */
   const grouped = (rule, groups) =>
     groups.map((g) => groupNote(rule, g, nameOf, profiles));
   const advice = [
@@ -162,8 +218,9 @@ export function reviewCases(cases, { withoutExpected = false } = {}) {
     ...grouped('same-case', same),
     ...grouped('same-title', sameTitle),
   ];
-  const stepOf = ({ step }) => step ?? Number.MAX_SAFE_INTEGER;
-  const filedUnder = ({ cases: at }) => at[1] ?? at[0];
+  const stepOf = (/** @type {Advice} */ { step }) =>
+    step ?? Number.MAX_SAFE_INTEGER;
+  const filedUnder = (/** @type {Advice} */ { cases: at }) => at[1] ?? at[0];
   return {
     reviewed: cases.length,
     advice: advice.sort(

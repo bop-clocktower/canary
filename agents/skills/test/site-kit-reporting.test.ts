@@ -4,6 +4,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type {
+  RunRecord,
+  SiteFeed,
+  StandardItem,
+  TestRef,
+} from '../lib/contracts/records.d.mts';
 import { projectShape } from '../lib/contracts/shapes/index.mjs';
 import { Reporting } from '../lib/site-kit/panels/reporting.js';
 import { STANDARD_ITEMS, standardItems } from '../lib/site-kit/standard.js';
@@ -25,7 +31,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const schema = JSON.parse(
   readFileSync(path.join(HERE, '../lib/contracts/site.v1.schema.json'), 'utf8'),
 );
-const item = (doc: unknown, name: string) =>
+const item = (doc: SiteFeed, name: string) =>
   standardItems(doc).find((i) => i.item === name)!;
 
 const unread = assessment({
@@ -38,8 +44,8 @@ const unread = assessment({
 });
 const run = (
   results: ReturnType<typeof result>[] | null,
-  over: { suite?: string; level?: string; collected?: unknown[] } = {},
-) => {
+  over: { suite?: string; level?: string; collected?: TestRef[] } = {},
+): RunRecord => {
   const r = runRecord({ results, suite: over.suite });
   return {
     ...r,
@@ -49,9 +55,9 @@ const run = (
 };
 const suites = [{ scope: SCOPE, suite: 'ts-engine' }];
 
-type Over = Record<string, unknown>;
+type Over = Partial<SiteFeed>;
 /** Per item: a feed that reports it, one that half does, one that does not. */
-const CASES: Record<string, { all: Over; some?: Over; none: Over }> = {
+const CASES: Record<StandardItem, { all: Over; some?: Over; none: Over }> = {
   suites: { all: { suites }, none: { suites: [] } },
   level: {
     all: { runs: [run([result()], { level: 'unit' })] },
@@ -102,7 +108,7 @@ describe('standardItems (criterion 27)', () => {
     expect(Object.keys(CASES)).toEqual(STANDARD_ITEMS);
   });
 
-  it.each(Object.entries(CASES))(
+  it.each(STANDARD_ITEMS.map((name) => [name, CASES[name]] as const))(
     '%s: reported, partly, not reported, does not apply',
     (name, { all, some, none }) => {
       const not_applicable = [{ item: name, reason: 'Not for us.' }];

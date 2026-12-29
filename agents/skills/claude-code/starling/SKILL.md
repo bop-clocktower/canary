@@ -92,6 +92,10 @@ the feed validator. An unknown key is ignored and named on stderr:
 | `tagGroups`      | Tag prefixes to group tests by, e.g. `case` for `case:ABC-1`                     |
 | `notApplicable`  | Reporting-standard items that do not apply here, each with a reason a page shows |
 
+What a run or test ran against (`live`, `fake-backend`, `mocked`) comes from the
+run history as recorded. A run whose test list is dropped keeps its weakest
+label, so it never claims more than its tests did.
+
 `featureMap` fills in only results that carry no `features` key. What a suite
 says about its own tests wins, including `[]` ("covers no feature").
 
@@ -142,6 +146,10 @@ says about its own tests wins, including `[]` ("covers no feature").
   `observed_at` (treated as absent, and named on stderr), or a check that
   skipped or measured nothing, each metric is a `not-assessed` assessment whose
   `reason` names the missing input.
+- **Feed warnings**: a feed that breaks one of the contract's cross-record
+  checks (for example the latest run came from a history row with no per-test
+  rows, so its `results` are `null`) is still written. Each is named on stderr
+  as `feed warning:` and the exit code does not change.
 - **Zero runs**: `ABSTAINED` on stdout; the feed is still written, and exits 3
   under `--strict`.
 - **Invalid input**: a RECORD file that is not a valid run or assessment record,

@@ -104,7 +104,7 @@ sections, a judgment file written by the workflow below.
 ## Related skills
 
 - `canary-edge-case-discovery` — the six categories the edge cases come from.
-- `canary-critical-areas` — the `rank_score` that orders units by risk.
+- `canary-critical-areas` — the `risk_score` that orders units by risk.
 - `canary-failure-impact` — blast radius for the top-ranked unit.
 - `canary-pr-guardian` — the gate verdict; a different surface.
 - `canary-generate-test` — test code; a different surface.

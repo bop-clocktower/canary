@@ -9,13 +9,21 @@
 import { caseName } from './case-review/notes.js';
 import { el } from './panel.js';
 
-/** @typedef {import('./case-review/review.d.mts').Case} Case */
+/** @import { Case, Step } from './case-review/review.d.mts' */
 
 let made = 0;
-/** An id no other field on the page has. */
+/**
+ * An id no other field on the page has.
+ * @param {string} name
+ */
 const fresh = (name) => `case-${name}-${(made += 1)}`;
 
-/** A labelled text input, found again by its `name`. */
+/**
+ * A labelled text input, found again by its `name`.
+ * @param {string} label
+ * @param {string} name
+ * @param {string} [value]
+ */
 function field(label, name, value = '') {
   const id = fresh(name);
   const input = /** @type {HTMLInputElement} */ (
@@ -25,6 +33,11 @@ function field(label, name, value = '') {
   return el('p', {}, el('label', { for: id }, label), input);
 }
 
+/**
+ * @param {string} label
+ * @param {() => void} onClick
+ * @param {Record<string, string>} [attrs]
+ */
 const button = (label, onClick, attrs = {}) => {
   const b = el('button', { type: 'button', ...attrs }, label);
   b.addEventListener('click', onClick);
@@ -34,6 +47,7 @@ const button = (label, onClick, attrs = {}) => {
 /**
  * Each step's fields and button say which step they belong to, so a screen
  * reader hears "Step 2 action", not three steps' worth of "Action".
+ * @param {Element} steps
  */
 function numberSteps(steps) {
   [...steps.children].forEach((row, i) => {
@@ -46,7 +60,11 @@ function numberSteps(steps) {
   });
 }
 
-/** One step: its action, its expected result, and a way to remove it. */
+/**
+ * One step: its action, its expected result, and a way to remove it.
+ * @param {Step} step
+ * @param {(row: Element) => void} onRemove
+ */
 function stepRow(step, onRemove) {
   const row = el(
     'li',
@@ -58,6 +76,10 @@ function stepRow(step, onRemove) {
   return row;
 }
 
+/**
+ * @param {Element} node
+ * @param {string} name
+ */
 const valueOf = (node, name) =>
   /** @type {HTMLInputElement} */ (node.querySelector(`[name="${name}"]`))
     .value;
@@ -83,6 +105,7 @@ export function readDraft(form) {
   };
 }
 
+/** @param {string | undefined} v */
 const blank = (v) => (v ?? '').trim() === '';
 
 /**
@@ -96,7 +119,12 @@ export const isEmpty = (c) =>
   blank(c.expected) &&
   (c.steps ?? []).every((s) => blank(s.action) && blank(s.expected));
 
-/** Sets the field called `name` in `node`. */
+/**
+ * Sets the field called `name` in `node`.
+ * @param {Element} node
+ * @param {string} name
+ * @param {string} [value]
+ */
 const setValue = (node, name, value = '') => {
   /** @type {HTMLInputElement} */ (
     node.querySelector(`[name="${name}"]`)
@@ -118,17 +146,19 @@ export function caseForm({ onAdd, onLeave }) {
   );
   // A removed button takes the focus with it and may fire no focusout, so
   // the focus goes to "Add step" and the advice is asked for here.
+  /** @param {Element} row */
   const removeStep = (row) => {
     row.remove();
     numberSteps(steps);
     more.focus();
     onLeave(readDraft(node));
   };
-  const addStep = (step = { action: '' }) => {
+  const addStep = (/** @type {Step} */ step = { action: '' }) => {
     const row = steps.appendChild(stepRow(step, removeStep));
     numberSteps(steps);
     return row;
   };
+  /** @type {number | undefined} */
   let at;
   const node = el(
     'div',
@@ -152,7 +182,7 @@ export function caseForm({ onAdd, onLeave }) {
    */
   function edit(c = {}, index = undefined) {
     at = index;
-    for (const name of ['title', 'id', 'expected'])
+    for (const name of /** @type {const} */ (['title', 'id', 'expected']))
       setValue(node, name, c[name]);
     steps.replaceChildren();
     for (const s of c.steps ?? []) addStep(s);

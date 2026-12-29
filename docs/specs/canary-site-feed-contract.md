@@ -260,15 +260,25 @@ not carried in v1.
 - **Rule `repo-relative`.** Every `flaky[].file` and `register[].file` is
   repo-relative, as in the run contract.
 
-## Deferred to phase 2
+## Cross-record warnings
 
-These cross-record invariants are not enforced in v1. Adding a rule after a
-release refuses documents that used to pass, so each one **must land before the
-first npm release that carries `canary.site/1`**:
+These checks compare records with each other. v1 shipped without them (first in
+v9.1.0), so they are **warnings**: the feed stays valid and the validator still
+exits `0`, because an error would refuse feeds that used to pass. They run only
+on a feed with no errors.
 
-- every run's `scope` is listed in `scopes[]`;
-- each suite's latest run carries its `results` (not `null`);
-- `flaky_runs <= window_runs` on every `flaky[]` row.
+- **Rule `scope-listed`.** Every run's `scope` is listed in `scopes[]`. Warns at
+  `runs[i].scope`.
+- **Rule `latest-has-results`.** Each suite's latest run carries its `results`
+  (not `null`). The latest is the logical run with the newest `finished_at` in
+  that scope and suite, and every shard of it is checked. Warns at
+  `runs[i].results`.
+- **Rule `flaky-in-window`.** `flaky_runs <= window_runs` on every `flaky[]`
+  row. Warns at `flaky[i].flaky_runs`.
+
+The validator prints them and `canary-starling` names them on stderr when it
+writes a feed. `canary-barda` builds from a feed with warnings and does not
+repeat them.
 
 ## Validating
 
@@ -276,7 +286,7 @@ first npm release that carries `canary.site/1`**:
 node agents/skills/lib/contracts/validate.mjs --layer site site.json
 ```
 
-Exit codes, error shape and `--json` output are the same as for
+Exit codes, error and warning shape, and `--json` output are the same as for
 [canary.run/1](canary-run-contract.md#validating). For a site feed, `checked`
 counts the feed plus its nested runs, assessments, flaky rows and register rows:
 the fixture above reports `1 + 2 + 1 + 1 + 1 = 6`. `scopes[]` and `suites[]`

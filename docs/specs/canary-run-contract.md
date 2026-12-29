@@ -133,15 +133,17 @@ record may leave out are under [Optional fields](#optional-fields).
 
 ### Optional fields
 
-What the suite says it covers
+What the suite says it covers, and what it ran against
 ([ADR 0052](../knowledge/decisions/0052-the-suite-says-what-it-covers.md)).
 **Absent means "not reported"**, so a record without them is complete.
 
-| Field                   | Type     | Nullable | Notes                                                                                                         |
-| ----------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `run.level`             | string   | yes      | Non-empty when set. The suite's level as the suite wrote it, e.g. `unit`; never checked against a vocabulary. |
-| `results[].features`    | string[] | no       | Feature slugs, each non-empty. Absent = the suite said nothing; `[]` = the test covers no feature.            |
-| `results[].description` | string   | yes      | Non-empty when set. What the test checks, in plain words. No length limit here; the reporter cuts at 500.     |
+| Field                   | Type     | Nullable | Notes                                                                                                                                                                                     |
+| ----------------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `run.level`             | string   | yes      | Non-empty when set. The suite's level as the suite wrote it, e.g. `unit`; never checked against a vocabulary.                                                                             |
+| `results[].features`    | string[] | no       | Feature slugs, each non-empty. Absent = the suite said nothing; `[]` = the test covers no feature.                                                                                        |
+| `results[].description` | string   | yes      | Non-empty when set. What the test checks, in plain words. No length limit here; the reporter cuts at 500.                                                                                 |
+| `run.ran_against`       | string   | yes      | `live`, `fake-backend` or `mocked`: what the run ran against ([ADR 0057](../knowledge/decisions/0057-what-a-result-ran-against.md)). Absent or `null` = nobody said.                      |
+| `results[].ran_against` | string   | yes      | The test's own label, same values. Absent = the test said nothing, so the run's applies. `null` = its label was not valid, so it is unknown. The weaker of the run's and the test's wins. |
 
 The executable fixture that carries them is
 [run.optional-fields.valid.json](../../agents/skills/test/fixtures/contracts/run.optional-fields.valid.json).
@@ -241,7 +243,7 @@ of any other layer is refused.
 
 | Exit | Meaning                                                                           |
 | ---- | --------------------------------------------------------------------------------- |
-| `0`  | Valid.                                                                            |
+| `0`  | Valid, with or without warnings.                                                  |
 | `1`  | Refused: the document is invalid, or the input is not parseable JSON.             |
 | `2`  | Usage error (unknown flag, bad `--layer`, two files) or unreadable file or stdin. |
 
@@ -250,9 +252,15 @@ UTF-8 byte-order mark (U+FEFF) is ignored, whether the input is a file or stdin;
 a second one is a parse error. Each error is `{path, message}`. `path` is dotted
 with bracketed indexes (`scope.env`, `results[0].file`) and the document root is
 `$`. Text output prints one `path: message` line per error on stderr. `--json`
-prints `{valid, contract, checked, errors}` on stdout, where `checked` is the
-number of records validated: 1 for a run document, and 0 when the input did not
-parse.
+prints `{valid, contract, checked, errors, warnings}` on stdout, where `checked`
+is the number of records validated: 1 for a run document, and 0 when the input
+did not parse.
+
+`warnings` has the shape of `errors` but never refuses: a document with warnings
+is valid and exits `0`. Text output prints each on stderr as
+`warning: path: message` and adds the count to the `valid` line. Only
+[canary.site/1](canary-site-feed-contract.md#cross-record-warnings) has any
+today, and a refused document reports its errors only.
 
 ## Consumers
 

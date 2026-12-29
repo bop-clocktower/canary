@@ -21,6 +21,9 @@ import { Summary } from './panels/summary.js';
 import { TagGroups } from './panels/tag-groups.js';
 import { pageFeed } from './panel.js';
 
+/** @import { SiteFeed } from '../contracts/records.d.mts' */
+/** @import { FetchJson } from '../site-kit.types.d.mts' */
+
 const CONTRACT = 'canary.site/1';
 
 /** Every panel, by tag. Tests read this, so a new panel is covered at once. */
@@ -43,21 +46,28 @@ export function define(registry = customElements) {
     if (!registry.get(tag)) registry.define(tag, cls);
 }
 
+/**
+ * @param {string} url
+ * @param {FetchJson} fetchImpl
+ * @returns {Promise<SiteFeed>}
+ */
 async function read(url, fetchImpl) {
   const res = await fetchImpl(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const doc = await res.json();
+  const doc = /** @type {{ contract?: unknown } | null} */ (await res.json());
   if (doc?.contract !== CONTRACT)
     throw new Error(
       `${url} is ${JSON.stringify(doc?.contract ?? null)}, not ${CONTRACT}`,
     );
-  return doc;
+  // The contract string is all that is checked here: canary-barda validated the
+  // feed before it was published.
+  return /** @type {SiteFeed} */ (doc);
 }
 
 /**
  * Loads the page's declared feed into every panel; resolves either way.
  * @param {ParentNode} [root]
- * @param {(url: string) => Promise<{ok: boolean, status: number, json(): Promise<any>}>} [fetchImpl]
+ * @param {FetchJson} [fetchImpl]
  */
 export async function loadFeed(root = document, fetchImpl = globalThis.fetch) {
   const url = root
@@ -67,9 +77,9 @@ export async function loadFeed(root = document, fetchImpl = globalThis.fetch) {
   try {
     pageFeed.doc = await read(url, fetchImpl);
     pageFeed.problem = null;
-  } catch (/** @type {any} */ exc) {
+  } catch (exc) {
     pageFeed.doc = null;
-    pageFeed.problem = `The feed could not be loaded: ${exc.message}`;
+    pageFeed.problem = `The feed could not be loaded: ${/** @type {Error} */ (exc).message}`;
   }
   // Each panel contains its own render errors (panel.js), so one panel that
   // cannot render a field never blanks the others.

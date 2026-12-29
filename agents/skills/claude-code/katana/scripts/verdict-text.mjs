@@ -1,10 +1,15 @@
 // verdict-text -- when a katana run abstains, and how it says so in text.
 //
-// A run is `{scanned, degraded, deletions, verdict, freshness}`: whether the
-// diff had any text, whether critical-area data was missing, what was
-// captured, what alarm.assess returned, and how old the map is (null when
-// there is no map, #1325).
+// A run is `{scanned, degraded, deletions, verdict, freshness, malformed,
+// movedOut, hints}`:
+// whether the diff had any text, whether critical-area data was missing, what
+// was captured, what alarm.assess returned, and how old the map is (null when
+// there is no map, #1325). `malformed` lists the test files whose hunks do not
+// match their own line counts; `movedOut` those renamed out of the tests, and
+// how many tests each held (#2120). `hints` holds likely new titles (#1528): text
+// only, so nothing that decides a verdict may read it.
 
+import { logLine } from '../../../lib/hardening/output.mjs';
 import { DEGRADED_NOTICE } from './alarm.mjs';
 
 // --- no-silent-abstention (#508 D2, skill-CLI convention half) ---------------
@@ -47,6 +52,20 @@ const untrustedMapAbstainLine =
   '\u{26A0} Abstained \u{2014} katana scored this diff against a map it ' +
   'cannot vouch is current, so 0 alarms is not a pass.';
 
+const malformedLine = (files) =>
+  `\u{26A0} The diff is malformed or cut off at ${files.join(', ')}: its hunks ` +
+  'do not match their line counts, so a deleted test may be missing and 0 ' +
+  'alarms is not a pass.';
+
+/** #2120: a rename that stopped a file's tests, or may have. */
+const movedOutLine = ({ from, to, read, tests }) =>
+  read
+    ? `  ${logLine(from)} was renamed to ${logLine(to)}, which is not a test ` +
+      `path, so the ${tests} test(s) katana found in it no longer run.`
+    : `\u{26A0} Cannot read ${logLine(from)} as it was before the diff renamed ` +
+      `it to ${logLine(to)}, which is not a test path: its tests no longer run, some may be ` +
+      'missing here, and 0 alarms is not a pass.';
+
 /** `\xHH` up to U+00FF, `\u{H...}` above: the code point, not its UTF-16 units. */
 const escapeCodePoint = (c) => {
   const cp = c.codePointAt(0) ?? 0;
@@ -62,9 +81,15 @@ const escapeCodePoint = (c) => {
  * still sees the path was odd. Ported from ts/src/critical-areas/show-path.ts
  * (skills stay self-contained), without its quoting: this escapes whole lines.
  * Exported for the `--check` text path (#1808), so katana keeps one escaper.
+ *
+ * The second `#` of `##[` too: a CI runner takes `##[error]` as a command
+ * anywhere on a line (#2053). `::` needs no escape here, since it is one only at
+ * the start of a line, and every line starts with katana's own words.
  */
 export const visible = (line) =>
-  line.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, escapeCodePoint);
+  line
+    .replace(/[\p{C}\p{Zl}\p{Zp}]/gu, escapeCodePoint)
+    .replace(/##(?=\[)/g, '#\\x23');
 
 const atStakeCount = (verdict) =>
   verdict.notAssessed.filter((n) => n.atStake).length;
@@ -73,17 +98,25 @@ const atStakeCount = (verdict) =>
 const zeroAreas = (run) =>
   !run.degraded && run.verdict.total === 0 && run.deletions.length > 0;
 
+/** Is there a test file whose deletions may not all have been seen? */
+const unread = (run) =>
+  run.malformed.length > 0 || run.movedOut.some((m) => !m.read);
+
 /**
  * Abstain on an empty diff; on deletions with an empty areas list (a zero
  * denominator, #1246 review); or on no findings when the diff touched an area
- * katana cannot alarm on, where silence means "could not tell". Findings
+ * katana cannot alarm on, where silence means "could not tell", or when a test
+ * file's hunks are malformed, or it was renamed out of the tests and its old
+ * text cannot be read, so that a deletion may have gone unread. Findings
  * outrank the area abstention (ADR 0009): an alarm proves a real check ran.
  */
 export const abstains = (run) =>
   !run.scanned ||
   zeroAreas(run) ||
   (run.verdict.findings.length === 0 &&
-    (atStakeCount(run.verdict) > 0 || untrustedMap(run)));
+    (atStakeCount(run.verdict) > 0 ||
+      untrustedMap(run) ||
+      (!run.degraded && unread(run))));
 
 /** `N deletion(s) captured`, plus the area denominator and map age (#1325). */
 function summaryLine(run) {
@@ -122,6 +155,30 @@ function renderAreas({ total, notAssessed }) {
   ];
 }
 
+/** #1528: the likely new title of a removed test, for a person to check. */
+const hintLine = (d, hint) =>
+  `${logLine(d.file)}: "${logLine(d.name)}" may have been renamed to ` +
+  `"${logLine(hint.possible_rename)}": the body looks the same. Check that ` +
+  'nothing else about the test changed.';
+
+/** Each alarm, with the hint for its test under it, then the other hints. */
+function alarmLines(run) {
+  const lines = [];
+  const hints = new Map(run.hints);
+  for (const f of run.verdict.findings) {
+    lines.push(
+      `  [${f.severity.value}] ${f.file}::${f.test} removed the last coverage of ${f.area}`,
+    );
+    for (const [d, hint] of hints) {
+      if (d.file !== f.file || d.name !== f.test) continue;
+      lines.push(`    ${hintLine(d, hint)}`);
+      hints.delete(d); // once, however many areas alarmed
+    }
+  }
+  for (const [d, hint] of hints) lines.push(`  ${hintLine(d, hint)}`);
+  return lines;
+}
+
 export function renderText(run) {
   // #508: katana's denominator is the DIFF it read, not the deletions it found.
   // Zero deletions in a 500-line diff is a real result; zero deletions in an
@@ -138,11 +195,9 @@ export function renderText(run) {
   const lines = [summaryLine(run), ...freshnessLines(run)];
   if (run.degraded) lines.push(DEGRADED_NOTICE);
   if (zeroAreas(run)) lines.push(zeroAreasLine(run.deletions.length));
-  for (const f of findings) {
-    lines.push(
-      `  [${f.severity.value}] ${f.file}::${f.test} removed the last coverage of ${f.area}`,
-    );
-  }
+  lines.push(...run.movedOut.map(movedOutLine));
+  lines.push(...alarmLines(run));
+  if (run.malformed.length) lines.push(malformedLine(run.malformed));
   lines.push(...renderAreas(run.verdict));
   const atStake = atStakeCount(run.verdict);
   if (!findings.length && atStake) lines.push(notAssessedLine(atStake));

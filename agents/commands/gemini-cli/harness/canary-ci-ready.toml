@@ -85,16 +85,21 @@ The quarantine ledger is canary-katana's `.canary/quarantine.json`, which katana
 and `canary-unquarantine quarantine` write. It decides which quarantines are
 acceptable (classified with `canary-unquarantine`, below), not the flake score.
 `canary ci-ready` scores flakiness from the run-history store: the last 30 runs
-in `test-results/reports/history-v2.jsonl`. Any test flaking in 10% or more of
-its runs fails the check, and any lower flake rate warns.
+in `test-results/reports/history-v2.jsonl`. The check fails when one test is at
+or over a 10% rate **and** has at least two separate events in the window
+(#1523). Any other flaky test only warns, so one bad run cannot turn the check
+red. An event is one run that passed on a retry, or one failure episode:
+failures with no pass between them are a single episode, and a retry and a
+separate failure add up to two. The reason line names the failing test and its
+event count.
 
 Since #604 Phase 2 the threshold is applied to **`max(flake_rate, flip_rate)`**,
 not the flake rate alone. The flip rate is cross-run pass/fail alternation — the
 axis the flake rate is structurally blind to, because `flaky` is a within-run
 retry the vitest reader never writes. A test that goes passed, failed, passed,
-failed across runs has a flake rate of 0 and a flip rate of 100%, and now fails
-the check. The reason line names which axis produced the worst score. A single
-step change (one flip) is not alternation; that is
+failed across runs has a flake rate of 0, a flip rate of 100% and two events, so
+it fails the check. The reason line names which axis produced the worst score. A
+single step change (one flip) is not alternation; that is
 `canary analyze regression-candidates`' subject.
 
 A clean result is only a `pass` when the window is big enough to mean something

@@ -8,6 +8,10 @@
 import { registerUnread } from './model.js';
 import { suitesOf } from './suites.js';
 
+/** @import { SiteFeed, StandardItem, TestResult } from '../contracts/records.d.mts' */
+/** @import { Finding, LogicalRun, StandardRow, SuiteRow } from '../site-kit.types.d.mts' */
+/** @typedef {{ doc: SiteFeed, suites: SuiteRow[], latest: LogicalRun[] }} Facts */
+
 export const STATE_TEXT = {
   reported: 'Reported',
   'partly-reported': 'Partly reported',
@@ -15,7 +19,10 @@ export const STATE_TEXT = {
   'not-applicable': 'Does not apply',
 };
 
-/** Each item's label, and what is lost (or how to add it) while it is missing. */
+/**
+ * Each item's label, and what is lost (or how to add it) while it is missing.
+ * @type {Record<StandardItem, string[]>}
+ */
 const ITEMS = {
   suites: [
     'Declared suites',
@@ -35,20 +42,33 @@ const ITEMS = {
   ],
 };
 
-export const STANDARD_ITEMS = Object.keys(ITEMS);
+export const STANDARD_ITEMS = /** @type {StandardItem[]} */ (
+  Object.keys(ITEMS)
+);
 
 const NO_RUN = 'No suite has reported a run.';
 
-/** "1 suite <one>." or "3 suites <many>.", or null for none. */
+/**
+ * "1 suite <one>." or "3 suites <many>.", or null for none.
+ * @param {number} n
+ * @param {string} one
+ * @param {string} many
+ */
 const suitesThat = (n, one, many) =>
   n ? `${n} suite${n === 1 ? ` ${one}` : `s ${many}`}.` : null;
 
+/**
+ * @param {string} detail
+ * @returns {Finding}
+ */
 const yes = (detail) => ({ state: 'reported', detail, why: null });
 
 /**
  * `have` of `of` things say it. `notes` are reasons other than the reporter;
  * `advice` is how to fix the reporter, given only when something that ran is
  * silent. A part of a suite is never all of it, so any note caps the state.
+ * @param {{ have: number, of: number, noun: string, advice: string | null, notes: string[] }} found
+ * @returns {Finding}
  */
 function counted({ have, of, noun, advice, notes }) {
   const why = [advice, ...notes].filter(Boolean).join(' ') || null;
@@ -60,6 +80,7 @@ function counted({ have, of, noun, advice, notes }) {
   };
 }
 
+/** @param {LogicalRun[]} latest */
 const partial = (latest) =>
   suitesThat(
     latest.filter((r) => r.incomplete).length,
@@ -67,7 +88,14 @@ const partial = (latest) =>
     'are missing shards',
   );
 
-/** Suites whose latest run `says` so; a declared suite that never ran cannot. */
+/**
+ * Suites whose latest run `says` so; a declared suite that never ran cannot.
+ * @param {Facts} facts
+ * @param {(s: SuiteRow) => unknown} says
+ * @param {string} missing
+ * @param {Array<string | null>} [notes]
+ * @returns {Finding}
+ */
 function perSuite({ suites, latest }, says, missing, notes = []) {
   if (latest.length === 0)
     return { state: 'not-reported', detail: null, why: NO_RUN };
@@ -81,11 +109,17 @@ function perSuite({ suites, latest }, says, missing, notes = []) {
     of: suites.length,
     noun: 'suites',
     advice: suites.some((s) => s.latest && !says(s)) ? missing : null,
-    notes: [silent, ...notes].filter(Boolean),
+    notes: /** @type {string[]} */ ([silent, ...notes].filter(Boolean)),
   });
 }
 
-/** Tests of the latest runs for which `says` holds, out of every test run. */
+/**
+ * Tests of the latest runs for which `says` holds, out of every test run.
+ * @param {Facts} facts
+ * @param {(t: TestResult) => boolean} says
+ * @param {string} missing
+ * @returns {Finding}
+ */
 function perTest({ latest }, says, missing) {
   if (latest.length === 0)
     return { state: 'not-reported', detail: null, why: NO_RUN };
@@ -97,11 +131,14 @@ function perTest({ latest }, says, missing) {
     of,
     noun: 'tests',
     advice: have < of || have === 0 ? missing : null,
-    notes: [partial(latest)].filter(Boolean),
+    notes: /** @type {string[]} */ ([partial(latest)].filter(Boolean)),
   });
 }
 
-/** Each item's state from the facts; `missing` is its advice from ITEMS. */
+/**
+ * Each item's state from the facts; `missing` is its advice from ITEMS.
+ * @type {Record<StandardItem, (facts: Facts, missing: string) => Finding>}
+ */
 const FOUND = {
   suites: ({ doc }, missing) =>
     doc.suites?.length
@@ -141,6 +178,8 @@ const FOUND = {
  *
  * A feed is one project. Two projects in one feed are judged together; give
  * each its own feed to tell them apart.
+ * @param {SiteFeed} doc
+ * @returns {StandardRow[]}
  */
 export function standardItems(doc) {
   const suites = suitesOf(doc);
@@ -157,7 +196,7 @@ export function standardItems(doc) {
         label,
         detail: null,
         state: 'not-applicable',
-        why: excused.get(item),
+        why: /** @type {string} */ (excused.get(item)),
       };
     return { item, label, ...found };
   });

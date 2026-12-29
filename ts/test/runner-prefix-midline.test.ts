@@ -41,6 +41,114 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
+describe('arch-verdict.mjs', () => {
+  it.each(MID)('the mode an unexplained failure quotes %j', (mid) => {
+    const path = join(dir, 'arch.json');
+    writeFileSync(
+      path,
+      JSON.stringify({
+        passed: false,
+        mode: `m ${mid}`,
+        newViolations: [],
+        regressions: [],
+        preExisting: [],
+        thresholdViolations: [{ id: 'a' }],
+        totalViolations: 1,
+      }),
+    );
+    const r = runCapture('node', [script('arch-verdict.mjs'), path]);
+    expect(r.output).toMatch(/UNEXPLAINED FAILURE.*forged/);
+    expect(pairs(r.output)).toEqual([]);
+  });
+});
+
+// A value the scripts expect to be a number or a mode, carrying a line break:
+// printed raw it opens a line of its own, which `pairs` would excuse as the
+// script's own annotation. So these look for the forged word at line start.
+const BREAK = 'a\n::error::PWN ##[error]PWN';
+// JSON.parse quotes only a short file whole.
+const SHORT = 'a\n::PWN::';
+const forgedLines = (out: string) =>
+  out.split(/\r\n|\r|\n/).filter((l) => /^::(?:error::)?PWN/.test(l));
+
+describe('report values outside the message fields', () => {
+  const write = (name: string, body: unknown) => {
+    const path = join(dir, name);
+    writeFileSync(path, typeof body === 'string' ? body : JSON.stringify(body));
+    return path;
+  };
+  const run = (name: string, args: string[], env: NodeJS.ProcessEnv = {}) =>
+    runCapture('node', [script(name), ...args], {
+      env: { ...process.env, GITHUB_STEP_SUMMARY: '', ...env },
+    });
+  const clean = { passed: true, newViolations: [], regressions: [] };
+  const inert = (out: string) => {
+    expect(out).toContain('PWN');
+    expect(forgedLines(out)).toEqual([]);
+    expect(pairs(out)).toEqual([]);
+  };
+
+  it('arch-verdict: the mode on the clean line', () => {
+    const path = write('arch.json', { ...clean, mode: BREAK });
+    inert(run('arch-verdict.mjs', [path]).output);
+  });
+
+  it.each(['metric', 'from', 'to'])('arch-verdict: a regression %s', (key) => {
+    const row = { metric: 'm', from: 1, to: 2, [key]: BREAK };
+    const path = write('arch.json', { ...clean, regressions: [row] });
+    inert(run('arch-verdict.mjs', [path]).output);
+  });
+
+  it('arch-verdict: a regression with no metric field', () => {
+    const regressions = [{ category: BREAK }];
+    const path = write('arch.json', { ...clean, regressions });
+    inert(run('arch-verdict.mjs', [path]).output);
+  });
+
+  it.each([
+    ['too old', `10.${BREAK}`],
+    ['unreadable', BREAK],
+  ])('arch-verdict: a CLI version that is %s', (_name, version) => {
+    const regressions = [{ metric: 'm', from: 1, to: 2 }];
+    const path = write('arch.json', { ...clean, regressions });
+    const env = { HARNESS_CLI_VERSION: version };
+    inert(run('arch-verdict.mjs', [path], env).output);
+  });
+
+  it('arch-verdict: a parse error that quotes the file', () => {
+    inert(run('arch-verdict.mjs', [write('arch.json', SHORT)]).output);
+  });
+
+  const report = {
+    checks: [{ name: 'arch', status: 'pass', issues: [], durationMs: 1 }],
+    summary: { passed: 1, failed: 0, warnings: 0, skipped: 0 },
+    exitCode: 0,
+  };
+  it.each<[string, object]>([
+    ['durationMs', { checks: [{ ...report.checks[0], durationMs: BREAK }] }],
+    ['exitCode', { exitCode: BREAK }],
+    ...['passed', 'failed', 'warnings', 'skipped'].map(
+      (k): [string, object] => [
+        `summary.${k}`,
+        { summary: { ...report.summary, [k]: BREAK } },
+      ],
+    ),
+  ])('harness-report-summary: %s', (_name, patch) => {
+    const path = write('report.json', { ...report, ...patch });
+    inert(run('harness-report-summary.mjs', [path]).output);
+  });
+
+  it('harness-report-summary: an arch parse error that quotes the file', () => {
+    const args = [write('report.json', report), '--arch'];
+    const r = run('harness-report-summary.mjs', [
+      ...args,
+      write('arch.json', SHORT),
+    ]);
+    expect(r.status).toBe(3);
+    inert(r.output);
+  });
+});
+
 describe('harness-report-summary.mjs', () => {
   it.each(MID)('an issue message, file and check name %j', (mid) => {
     const path = join(dir, 'report.json');

@@ -6,7 +6,6 @@
 // file-level pass for those, plus a line pass for the local rules (SV003,
 // SV004). See SKILL.md for the fidelity limits this buys.
 
-import fs from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -26,6 +25,9 @@ import {
   mutationPattern,
   phpMutationPattern,
 } from './rules.mjs';
+import { isStepNarration, testBodyLines } from './test-body.mjs';
+import { linesInsideTemplates } from '../../../lib/js-literals.mjs';
+import { iterSourceFiles, readSource } from '../../../lib/source-walk.mjs';
 import {
   analyzeRestoration,
   classifyMutation,
@@ -123,13 +125,15 @@ export function toJson(f) {
 }
 
 /** Module-level mutable declarations that some line later mutates in place. */
-function sv001ModuleMutables(lines, file, isPy, text) {
+function sv001ModuleMutables(lines, file, isPy, text, masked) {
   const declRe = isPy ? PY_MODULE_MUTABLE : JS_MODULE_MUTABLE;
+  // #1389: a line inside a template literal is data, not a module binding.
+  const quoted = isPy ? new Set() : linesInsideTemplates(masked);
   const findings = [];
   lines.forEach((raw, i) => {
     // Module scope == column 0 (unindented). A mutable declared inside a
     // function is local and cannot leak between tests.
-    if (/^\s/.test(raw)) return;
+    if (/^\s/.test(raw) || quoted.has(i)) return;
     const match = declRe.exec(raw.trim());
     if (!match) return;
     const name = match[1];
@@ -242,7 +246,8 @@ const LANGS = {
     pairs: JS_SETUP_TEARDOWN,
     setupHit: (code, setup) =>
       code.startsWith(`${setup}(`) || code.includes(` ${setup}(`),
-    sv001: (lines, file, text) => sv001ModuleMutables(lines, file, false, text),
+    sv001: (lines, file, text, masked) =>
+      sv001ModuleMutables(lines, file, false, text, masked),
   },
   php: {
     pairs: PHP_SETUP_TEARDOWN,
@@ -342,8 +347,16 @@ export function scanTextFull(text, file = '<text>') {
   // be flagged. Computed once per file.
   const restoration = analyzeRestoration(masked, isPhp);
 
-  findings.push(...LANGS[lang].sv001(lines, file, text));
+  findings.push(...LANGS[lang].sv001(lines, file, text, masked));
   findings.push(...sv002MissingTeardown(lines, file, lang, masks));
+
+  const inBody = testBodyLines(masks, lang);
+  const ordersTests = (i) =>
+    SV004_TEXT_PATTERN.test(masks[i]) &&
+    !(
+      inBody[i] &&
+      isStepNarration(masks[i], codeOnly(masks[i]), SV004_TEXT_PATTERN)
+    );
 
   lines.forEach((raw, i) => {
     const stripped = raw.trim();
@@ -363,7 +376,7 @@ export function scanTextFull(text, file = '<text>') {
         stripped,
         ranges,
       ) ||
-      SV004_TEXT_PATTERN.test(view)
+      ordersTests(i)
     ) {
       findings.push(
         makeFinding(file, i + 1, 'SV004-order-coupled-name', stripped),
@@ -407,49 +420,16 @@ export function scanText(text, file = '<text>') {
 
 /** Scan one file. Unreadable files yield nothing. */
 function scanFileFull(filePath) {
-  let text;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch {
-    return { findings: [], suppressed: [] };
-  }
+  const text = readSource(filePath);
+  if (text === null) return { findings: [], suppressed: [] };
   return scanTextFull(text, filePath);
 }
 
-/** Yield the files a path contributes: explicit files win, dirs are filtered. */
-function* iterFiles(root) {
-  let stat;
-  try {
-    stat = fs.statSync(root);
-  } catch {
-    return;
-  }
-  if (stat.isFile()) {
-    if (SUPPORTED_SUFFIXES.includes(path.extname(root))) yield root;
-    return;
-  }
-  const collected = [];
-  const walk = (dir) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      const full = path.join(dir, entry.name);
-      if (SKIP_DIRS.has(entry.name)) continue;
-      if (entry.isDirectory()) walk(full);
-      else if (entry.isFile()) collected.push(full);
-    }
-  };
-  walk(root);
-  collected.sort();
-  for (const f of collected) {
-    if (partsOf(f).some((part) => SKIP_DIRS.has(part))) continue;
-    if (isTestFile(f)) yield f;
-  }
-}
+const WALK_RULES = {
+  suffixes: SUPPORTED_SUFFIXES,
+  skipDirs: SKIP_DIRS,
+  isTestFile,
+};
 
 /** Scan every given file/directory, de-duplicating overlapping paths. */
 export function scanPaths(paths) {
@@ -457,8 +437,9 @@ export function scanPaths(paths) {
   const findings = [];
   let scanned = 0;
   let suppressed = 0;
+  const nestedRepos = [];
   for (const entry of paths) {
-    for (const filePath of iterFiles(entry)) {
+    for (const filePath of iterSourceFiles(entry, WALK_RULES, nestedRepos)) {
       const resolved = path.resolve(filePath);
       if (seen.has(resolved)) continue;
       seen.add(resolved);
@@ -474,5 +455,5 @@ export function scanPaths(paths) {
       a.line - b.line ||
       a.ruleId.localeCompare(b.ruleId),
   );
-  return { findings, filesScanned: scanned, suppressed };
+  return { findings, filesScanned: scanned, suppressed, nestedRepos };
 }

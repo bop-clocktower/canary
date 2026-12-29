@@ -11,7 +11,7 @@
  *   - each suite gets its own last-N window, so the suite-a flake scores 1/19
  *   - the result is independent of file order (timestamps decide)
  *   - a test is scored only over its own suite's runs
- *   - a single-suite history renders byte-for-byte as before (control)
+ *   - a single-suite history names no suite (control)
  */
 import { describe, expect, it } from 'vitest';
 
@@ -134,14 +134,14 @@ describe('ci-ready flakiness window per suite (#1506)', () => {
     expect(f.reason).toContain('suite-b: insufficient history: 4 of 10 runs');
   });
 
-  describe('single-suite control: output is unchanged', () => {
+  describe('single-suite control: no suite is named', () => {
     it('flaky window', () => {
       expect(flakiness(suiteRuns('api', 20, 'login', [3, 9, 15]))).toEqual({
         name: 'flakiness',
         verdict: 'fail',
         reason:
           '1 flaky or alternating test(s) across 20 run(s) (window 30); ' +
-          'worst is login at 15% on retry-flake',
+          'failing on login at 15% on retry-flake, 3 separate events',
         measure: { value: 0.15, unit: 'ratio', denominator: 20 },
       });
     });

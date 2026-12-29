@@ -23,6 +23,6 @@
     "HEAL-001/002 sleep/wait arguments no longer cross a newline (`[^)\\n]*`): a multi-line time.sleep(...) or page.waitForTimeout(...) is now left untouched instead of being collapsed to one line. HEAL-003 keeps its multi-line argument match because it only inserts `await` and never changes the line count.",
     "The line end accepts an optional `\\r` so CRLF files still heal and keep their `\\r`; previously `\\s*` silently stripped it.",
     "Re-baselining the frozen Python-parity golden ts/test/fixtures/core-golden/pattern-healer.json (time_sleep, wait_for_timeout, multi_fix) is accepted: the human-confirmed decision to fix all three defects requires it, and only the blank-line, leading-newline and line-number fields change.",
-    "`HealChange.before` is now exactly the matched line text (it never contains a newline), so the rstripNewlines helper was removed."
+    "`HealChange.before` is now exactly the matched text, so the rstripNewlines helper was removed. For HEAL-001/002 that text is one line; HEAL-003 still matches arguments across lines, so its `before` can contain newlines (the line count is unchanged either way)."
   ]
 }

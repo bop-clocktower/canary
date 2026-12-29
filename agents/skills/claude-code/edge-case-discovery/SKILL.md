@@ -36,7 +36,7 @@ Provide one of:
 - Or nothing — Canary will infer from open files and recent context
 
 If `.canary/critical-areas.json` is present, focus edge case discovery on the
-highest-risk areas first (rank_score ≥ 0.6).
+highest-risk areas first (risk_score ≥ 0.6).
 
 ## The Six Categories
 

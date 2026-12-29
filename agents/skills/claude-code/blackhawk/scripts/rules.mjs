@@ -72,8 +72,11 @@ const LOCAL_TZ =
   /\.toLocale(?:String|DateString|TimeString)\s*\(|strftime\s*\(\s*[frbu]*['"][^'"]*%[zZ]/;
 
 // A comparison against datetime(YYYY, ...) or strptime(...) on either side.
+// Each dotted chain opens with `(?<![\w.])` so a match can only start at the
+// head of a chain: without it the engine re-walked a long `a.a.a...` run from
+// every offset, O(n^2) on one PR-controlled line (audit F5, CWE-1333).
 const NAIVE_COMPARE =
-  /(?:==|!=|<=|>=|<|>)\s*(?:\w+\.)*datetime\s*\(\s*\d{4}|(?:\w+\.)*datetime\s*\(\s*\d{4}[^)]*\)\s*(?:==|!=|<=|>=|<|>)|(?:==|!=|<=|>=|<|>)\s*(?:\w+\.)*strptime\s*\(|(?:\w+\.)*strptime\s*\([^)]*\)\s*(?:==|!=|<=|>=|<|>)/;
+  /(?:==|!=|<=|>=|<|>)\s*(?<![\w.])(?:\w+\.)*datetime\s*\(\s*\d{4}|(?<![\w.])(?:\w+\.)*datetime\s*\(\s*\d{4}[^)]*\)\s*(?:==|!=|<=|>=|<|>)|(?:==|!=|<=|>=|<|>)\s*(?<![\w.])(?:\w+\.)*strptime\s*\(|(?<![\w.])(?:\w+\.)*strptime\s*\([^)]*\)\s*(?:==|!=|<=|>=|<|>)/;
 
 // --- PHP variants (#1107) -----------------------------------------------------
 //

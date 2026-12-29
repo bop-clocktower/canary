@@ -8,15 +8,20 @@ import { readCases } from './case-review/cases.js';
 import { plural, withoutExpectedLine } from './case-review/notes.js';
 import { el } from './panel.js';
 
+/** @import { Choices, Read } from '../case-review.types.d.mts' */
+
 /**
- * @typedef {import('./case-review/cases.js').Read} Read
+
  * @typedef {{ name: string, source: string, fallback: boolean }} Source
  * @typedef {{ source: Source | null, read: Read | null, problem: string | null }} Opened
  */
 
 const MAX_BYTES = 20 * 1000 * 1000; // 20 MB, as the spec says
 
-/** Strict UTF-8, else Windows-1252, and whether it fell back. */
+/**
+ * Strict UTF-8, else Windows-1252, and whether it fell back.
+ * @param {Uint8Array} bytes
+ */
 function decode(bytes) {
   try {
     // A byte order mark is dropped by the decoder itself.
@@ -97,7 +102,11 @@ function fileLines({ source, read, problem }) {
   return lines;
 }
 
-/** Reads the opened text, with the person's choices if there are any. */
+/**
+ * Reads the opened text, with the person's choices if there are any.
+ * @param {Opened} opened
+ * @param {Choices} [choices]
+ */
 function readSource(opened, choices) {
   const { name, source } = /** @type {Source} */ (opened.source);
   const read = readCases(source, choices);
@@ -105,7 +114,12 @@ function readSource(opened, choices) {
   opened.read = read.problem ? null : read;
 }
 
-/** Shows the choices for `read` in `holder`, keeping the person's place. */
+/**
+ * Shows the choices for `read` in `holder`, keeping the person's place.
+ * @param {Element} holder
+ * @param {Read | null} read
+ * @param {(choices: Choices) => void} onChoose
+ */
 function showChoices(holder, read, onChoose) {
   const focused = document.activeElement?.id;
   holder.replaceChildren(
@@ -128,14 +142,16 @@ export function filePart(onChange) {
   let ticket = 0;
   // The last read that worked: a choice that makes the file unreadable keeps
   // its controls, so the person can choose again without reopening the file.
+  /** @type {Read | null} */
   let shown = null;
+  /** @type {(choices?: Choices) => void} */
   const reread = (choices) => {
     readSource(opened, choices);
     shown = opened.read ?? (choices ? shown : null);
     showChoices(holder, shown, reread);
     onChange();
   };
-  const onFile = async (file) => {
+  const onFile = async (/** @type {File} */ file) => {
     const mine = (ticket += 1);
     const { problem, ...source } = await openFile(file);
     if (mine !== ticket) return;

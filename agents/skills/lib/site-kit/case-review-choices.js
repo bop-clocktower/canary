@@ -5,7 +5,13 @@
 import { caseName } from './case-review/notes.js';
 import { el } from './panel.js';
 
-/** Every field readCases reads, in the order a person thinks of them. */
+/** @import { Case, Step } from './case-review/review.d.mts' */
+/** @import { Choices, Columns, Field, Layout, Read } from '../case-review.types.d.mts' */
+
+/**
+ * Every field readCases reads, in the order a person thinks of them.
+ * @type {Array<[Field, string]>}
+ */
 const FIELDS = [
   ['title', 'Title'],
   ['steps', 'Steps'],
@@ -14,14 +20,23 @@ const FIELDS = [
   ['number', 'Step number'],
   ['caseExpected', 'Whole-case result'],
 ];
+/** @type {Set<Field>} */
 const REQUIRED = new Set(['title', 'steps']);
+/** @type {Array<[Layout, string]>} */
 const LAYOUTS = [
   ['steps', 'One row per step'],
   ['cases', 'One row per case'],
 ];
 const PREVIEWED = 3;
 
-/** A labelled <select> of the headers; title and steps cannot be "none". */
+/**
+ * A labelled <select> of the headers; title and steps cannot be "none".
+ * @param {Field} field
+ * @param {string} label
+ * @param {string[]} headers
+ * @param {number} at
+ * @param {(field: Field, value: string) => void} onChange
+ */
 function columnSelect(field, label, headers, at, onChange) {
   const required = REQUIRED.has(field);
   const id = `column-${field}`;
@@ -41,7 +56,11 @@ function columnSelect(field, label, headers, at, onChange) {
   return el('p', {}, el('label', { for: id }, `${named} `), select);
 }
 
-/** The layout as two radio buttons in a fieldset. */
+/**
+ * The layout as two radio buttons in a fieldset.
+ * @param {Layout | undefined} layout
+ * @param {(layout: Layout) => void} onChange
+ */
 function layoutChoice(layout, onChange) {
   const radios = LAYOUTS.map(([value, label]) => {
     const id = `layout-${value}`;
@@ -56,7 +75,10 @@ function layoutChoice(layout, onChange) {
   return el('fieldset', {}, el('legend', {}, 'Layout'), ...radios);
 }
 
-/** A step as read: the action, then what the tester should see. */
+/**
+ * A step as read: the action, then what the tester should see.
+ * @param {Step} s
+ */
 const stepItem = (s) =>
   el(
     'li',
@@ -67,7 +89,10 @@ const stepItem = (s) =>
       : null,
   );
 
-/** The first three cases as read, each its name and numbered steps. */
+/**
+ * The first three cases as read, each its name and numbered steps.
+ * @param {Case[]} cases
+ */
 function preview(cases) {
   const shown = cases.slice(0, PREVIEWED);
   return el(
@@ -90,14 +115,18 @@ function preview(cases) {
  * layout and a preview appear once the cases could be read. Every change
  * calls `onChoose({ columns, layout })`, which goes back to readCases.
  *
- * @param {import('./case-review/cases.js').Read} read
- * @param {(choices: { columns: Record<string, number>, layout?: string }) => void} onChoose
+ * @param {Read} read
+ * @param {(choices: Choices) => void} onChoose
  */
 export function choicesForm(read, onChoose) {
+  /** @type {{ columns: Partial<Columns>, layout: Layout | undefined }} */
   const chosen = { columns: { ...read.columns }, layout: read.layout };
   const send = () =>
     onChoose({ columns: { ...chosen.columns }, layout: chosen.layout });
-  const setColumn = (field, value) => {
+  const setColumn = (
+    /** @type {Field} */ field,
+    /** @type {string} */ value,
+  ) => {
     chosen.columns[field] = value === '' ? -1 : Number(value);
     send();
   };

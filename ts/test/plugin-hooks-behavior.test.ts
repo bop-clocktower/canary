@@ -108,13 +108,15 @@ describe('block-no-verify.mjs', () => {
     expect(p.status).toBe(2);
   });
 
-  it('ignores --no-verify inside a quoted string', () => {
+  // Strict by design (audit F6): quoting is removed before the check, so a
+  // quoted mention blocks too. The accepted cost of failing closed.
+  it('blocks --no-verify even inside a quoted string', () => {
     const p = runHook(
       'block-no-verify.mjs',
       { tool_input: { command: "echo 'git commit --no-verify'" } },
       mkProject(),
     );
-    expect(p.status).toBe(0);
+    expect(p.status).toBe(2);
   });
 
   it('still blocks when the harness counterpart is on disk but unwired (#1974)', () => {

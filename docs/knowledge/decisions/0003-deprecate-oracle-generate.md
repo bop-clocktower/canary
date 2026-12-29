@@ -2,7 +2,7 @@
 number: 3
 title: 'ADR 0003 — Deprecate `oracle generate` CLI and the GitHub Action'
 date: 2026-05-26
-status: accepted
+status: superseded by 0005
 source: adr
 ---
 
@@ -10,12 +10,15 @@ source: adr
 
 # ADR 0003 — Deprecate `oracle generate` CLI and the GitHub Action
 
-**Status:** accepted **Date:** 2026-05-26 **Deciders:** Bri Stevenski (upstream
-maintainer) **Supersedes:** none (the original GitHub Action roadmap entry
-stands as historical record) **Related:**
+**Status:** superseded by 0005 **Date:** 2026-05-26 **Deciders:** Bri Stevenski
+(upstream maintainer) **Supersedes:** none (the original GitHub Action roadmap
+entry stands as historical record) **Related:**
 [ADR 0001](0001-host-llm-generation-for-agents.md),
 [ADR 0002](0002-self-heal-as-slash-command.md), roadmap item _"Migrate all
 LLM-dependent tasks to keyless slash commands"_
+
+> **Superseded 2026-12-28.** ADR 0005 finished this: it records the removal that
+> this ADR scheduled for v3.0.
 
 ## Context
 

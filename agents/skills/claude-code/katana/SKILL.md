@@ -42,8 +42,68 @@ a prettier reflow of a long signature, or a `.skip` lifted in place, was enough
 (#783). The ledger is append-only, so such a row is permanent and cannot be
 corrected without the hand-edit the ledger exists to prevent; and a consumer
 that attributes on the newest matching row would hand every test under a phantom
-removal of a `describe` the wrong ticket. A **rename** is still a removal — the
-old title's coverage really is gone.
+removal of a `describe` the wrong ticket. A **rename** is still a removal:
+katana cannot prove from a diff that nothing else about the test changed.
+
+**A likely rename gets a hint (#1528).** When exactly one test that is new to
+the file has the same body as the removed one, katana names it, beside the alarm
+if that test alarmed:
+
+```text
+  tests/cart.test.ts: "adds" may have been renamed to "adds one": the body looks the same. Check that nothing else about the test changed.
+```
+
+The hint is a guess for a person to check. It never changes the ledger row, the
+alarm, the counts or the exit code. The body is the test's own lines, so a skip
+on the new title, or a changed fixture or mock, does not stop the hint. Two
+possible matches give no hint, and neither does a file on disk that does not
+match the diff.
+
+**A test file renamed out of the tests is a deletion (#2120).** When a diff
+renames a test file to a path that is not a test path (`flow.test.ts` to
+`flow.ts`), none of its tests run any more. An unedited rename has no `-` line,
+so katana reads the old file and records every test in it as `removed`, exactly
+as if the file had been deleted. The rows and the alarm carry the **old** path,
+and the provenance is the commit that renamed it. The text output says why:
+
+```text
+  src/flow.test.ts was renamed to src/flow.ts, which is not a test path, so the 12 test(s) katana found in it no longer run.
+```
+
+- **What a test path is** has one rule here: a file under a `test`, `tests`,
+  `__tests__`, `e2e` or `spec` directory, or named `*.test.*`, `*.spec.*`,
+  `test_*.py` or `*_test.py`. A rename between two such paths records nothing,
+  even when your runner would not collect the new one (`tests/flow.test.ts` to
+  `tests/flow.ts`, or a move into `dist/`). A copy records nothing either: the
+  original still runs.
+- **Edits in the same diff** change nothing: each test of the old file counts
+  once, and a test the diff adds to the new file is not counted.
+- **The old file is read from git** at the base. With `--diff-file`, the base
+  may not be the commit the diff was taken from, so the file on disk, with the
+  diff's edits undone, is read too. If both fit the diff and differ, the tests
+  of both are recorded. An unedited rename has nothing to check the disk
+  against, so without git the renamed file is taken as it is now. Unless the two
+  agree, a mock seen in the old file is reported as `may have mocked it`, and it
+  never cancels an alarm.
+- **A file over 50 MB**, or one that a partial clone lacks, is not read: katana
+  never makes git fetch. Only that file counts as unread.
+- **If neither can be read**, katana records the tests the diff shows, alarms on
+  them as it does for any deletion, and warns `Cannot read <old path> …`.
+  `--strict` then exits `1` on an alarm and `3` without one. A degraded run
+  warns and stays `0`.
+- **A submodule or a binary file** holds no test, so moving one is silent. A
+  text file in which katana finds no test is silent too, which is not proof that
+  it held none: see
+  [Fidelity limits](#fidelity-limits-regexdiff-lite-on-purpose).
+
+**A `--diff-file` can hold a series of patches** (`git format-patch`,
+`git log -p`), oldest or newest first. A test edited in one patch and removed in
+a later one is recorded; one removed and added back later is not, nor is one the
+series itself added. A second test of a title the file already had is not a new
+test: when both go, the title is recorded. If katana cannot read the file as it
+was before the series, it records the title as well. Katana tells the order from
+the blob ids and the dates. When a log shows neither, a test that is gone in
+either order is recorded.
 
 ## The one thing it alarms on
 
@@ -111,19 +171,38 @@ module. Imports are read, not resolved:
 - a `vi.mock`/`jest.mock` of the module is not an import, because a test that
   mocks a module does not exercise it.
 
+A test file that **mocks the area** never covers it, whatever it imports, is
+named or says in its titles (#1333). It mocks the area when it replaces the
+area's module, or its directory's barrel without also importing the module
+directly. These still run the real code, so they do not count as mocks: a
+factory that calls `importActual`, `requireActual` or vitest's `importOriginal`
+parameter for that module, `{ spy: true }`, a file that calls `unmock` on it,
+and a mock of any other module.
+
+A **deleted** test that mocked the area was never its coverage either. It is
+judged by its file as it was before the diff, rebuilt by undoing the diff's
+hunks on the file on disk, so a mock the same diff adds does not excuse the
+deletion. A file the diff renamed to another test path is judged by its old
+path: that is where its imports resolved and what it sat near. The finding names
+the new path, the one you can open, and its evidence gives the old one. When the
+two do not match and a mock of the area is in sight, katana cannot tell, and the
+area is reported as `unlinked`, at stake. Remaining coverage is always read from
+the file as it is now.
+
 With those terms:
 
 1. **The deleted test must have belonged to the area.** Its file is near the
-   area, is named for it, or imported it. Imports of a deleted file are read
-   from the diff, since the file is gone from disk. Deleting an unrelated
-   `engine signal` UI test is not a coverage loss for `src/engine.ts`, even
-   though the names match. A deleted test that imports the area directly is tied
-   to it even when its title only describes behaviour ("creates a link whose
-   page is the run report"), as integration tests usually do (#1253).
+   area, is named for it, or imported it. Its imports are those its file had
+   before the diff; for a deleted file they are read from the diff. Deleting an
+   unrelated `engine signal` UI test is not a coverage loss for `src/engine.ts`,
+   even though the names match. A deleted test that imports the area directly is
+   tied to it even when its title only describes behaviour ("creates a link
+   whose page is the run report"), as integration tests usually do (#1253).
 2. **A remaining test file still covers the area** when it has at least one test
    and either imports the area, or is near it and named for it, whatever its
    titles say. Failing that, it still covers the area if it is near (or imports
-   the area's directory) and a title names the symbol.
+   the area's directory) and a title names the symbol. A file that mocks the
+   area is never coverage.
 
 ### Declared `symbols`
 
@@ -164,12 +243,12 @@ Some areas katana **cannot** alarm on, whatever the diff deletes, and some it
 cannot decide for this particular diff. Each one is reported with a reason, so
 "0 alarms" can be told apart from "unable to tell":
 
-| Reason             | Why the name-matched alarm cannot fire                                                                                                                                                                                                                                                                                                                                                 | Fix                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `symbol-saturated` | a test near the area names its symbol but neither imports the area nor is its own test file (named for it and strongly near). For example, `validator.test.ts` saying "rules" beside `rules.ts`. So the area always reads as covered                                                                                                                                                   | declare narrower `symbols`       |
-| `no-symbol`        | no `symbols` declared and the basename gives no symbol of 4+ letters or digits (`db.ts`, `utils.ts`)                                                                                                                                                                                                                                                                                   | declare `symbols`                |
-| `invalid-area`     | the entry fails the critical-areas contract                                                                                                                                                                                                                                                                                                                                            | fix the entry the evidence names |
-| `unlinked`         | this diff deleted a test related to the area (near it, sharing a significant directory such as the package, or — for an area with `risk_score` ≥ 0.7 — under the root `test/`/`tests/`) that katana cannot tie to it, and no remaining test imports it or is its own test file. Typical: integration tests in a central `test/` that drive a service over HTTP through a server module | add a test that imports the area |
+| Reason             | Why the name-matched alarm cannot fire                                                                                                                                                                                                                                                                                                                                                         | Fix                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `symbol-saturated` | a test near the area names its symbol but neither imports the area nor is its own test file (named for it and strongly near). For example, `validator.test.ts` saying "rules" beside `rules.ts`. So the area always reads as covered. Or every test left on the area only names it through a mock of a module katana cannot resolve (`vi.mock('@pkg/api', () => ({ useGatekeeper }))`) (#1333) | declare narrower `symbols`, or add a test that imports the area |
+| `no-symbol`        | no `symbols` declared and the basename gives no symbol of 4+ letters or digits (`db.ts`, `utils.ts`)                                                                                                                                                                                                                                                                                           | declare `symbols`                                               |
+| `invalid-area`     | the entry fails the critical-areas contract                                                                                                                                                                                                                                                                                                                                                    | fix the entry the evidence names                                |
+| `unlinked`         | this diff deleted a test related to the area (near it, sharing a significant directory such as the package, or — for an area with `risk_score` ≥ 0.7 — under the root `test/`/`tests/`) that katana cannot tie to it, and no remaining test imports it or is its own test file. Typical: integration tests in a central `test/` that drive a service over HTTP through a server module         | add a test that imports the area                                |
 
 Saturation is read from the tree on disk, which is the tree before the diff
 minus what the diff deleted: a deleted test cannot keep anything covered.
@@ -292,6 +371,13 @@ written through.
 
 Re-running on the same change adds nothing (entries de-duplicate); a corrupt
 ledger is a hard error, never silently overwritten.
+
+Older versions wrote a path with a non-ASCII letter as git quotes it, for
+example `"a/src/\303\266.test.ts"`. Such a row is kept as it is. A re-run on the
+same change adds one row beside it under the real path; remove the old one by
+hand. The same goes for a test dropped by an edited rename out of the tests:
+older versions recorded it under the new path (`src/flow.ts`), and a re-run adds
+one row under the old path (`src/flow.test.ts`).
 
 ### `unit`: suites that are not test files (#1323)
 
@@ -723,16 +809,31 @@ a usage request or a typo never mutates the working tree.
 }
 ```
 
+A removal with a [likely new title](#what-it-captures) has that title in an
+optional `possible_rename` on its `captured` entry. It is absent when there is
+no hint, and it is never written to the ledger.
+
+A diff that renames a test file out of the tests adds a `renamed_out` list of
+`{from, to, read, tests}`: `tests` is how many entries of `captured` it accounts
+for, and `read` is `false` when the old file could not be read. A rename whose
+old file was read and in which katana found no test is not listed.
+
 A degraded run adds a top-level `"degraded_notice"` and an empty `findings`, and
 has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 `age_days` is `null` (and `generated` is `null` when the field is missing).
-`abstained` is `true` in four cases, and `--strict` exits `3` exactly then:
+`abstained` is `true` in six cases, and `--strict` exits `3` exactly then:
 
 - the diff was empty;
 - deletions were captured but the critical-areas file lists **0 areas** (a zero
   denominator, not a pass);
 - `findings` is empty and an `at_stake` area is not assessed;
-- `findings` is empty and `map.freshness` is `stale` or `unknown` (#1325).
+- `findings` is empty and `map.freshness` is `stale` or `unknown` (#1325);
+- `findings` is empty and `malformed_files` is present: the hunks of those test
+  files do not match their own line counts (a diff cut off by a size limit, or
+  edited by hand), so a deletion may be missing. A degraded run lists them but
+  stays `0`;
+- `findings` is empty and a `renamed_out` entry has `read: false` (#2120). A
+  degraded run lists it but stays `0`.
 
 A critical-areas file with no `areas` list at all is degraded (recording only,
 exit 0), like a missing file.
@@ -763,7 +864,7 @@ don't let it read as green:
     case "$rc" in
       0) echo "katana: no critical area lost its last coverage." ;;
       1) echo "::error title=Last coverage removed::see the step log"; exit 1 ;;
-      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), or a stale or undated critical-areas map (see map)" ;;
+      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), a renamed test file it cannot read (see renamed_out), or a stale or undated critical-areas map (see map)" ;;
       *) echo "::error title=Katana failed::unexpected exit $rc"; exit "$rc" ;;
     esac
 ```
@@ -771,7 +872,15 @@ don't let it read as green:
 ## Fidelity limits (regex/diff-lite, on purpose)
 
 - **Line-scoped diff parsing.** A declaration split across lines can be missed;
-  katana errs toward recording the clear cases.
+  katana errs toward recording the clear cases. A title on the line after `it(`,
+  and a parametrized `it.each(…)('title', …)`, are not seen, so a file that
+  holds only such tests can be deleted, or renamed out of the tests, without a
+  row or an alarm.
+- **The order of a log can be told wrongly.** Where the blob ids of a `git log`
+  do not show which patch came first, katana goes by the dates. Commits whose
+  dates are out of order, after a rebase or with a wrong clock, can make it read
+  the log backwards, and a test that is gone then looks as if it came back. Use
+  `git format-patch --stdout`, or let katana read the diff from git itself.
 - **Name/dir coverage is heuristic.** "Last coverage" is inferred from test
   names, directory layout and imports, not a real coverage run. Treat
   `heuristic` findings as prompts to look, not verdicts.
@@ -783,6 +892,10 @@ don't let it read as green:
   counts only when a title also names the symbol, since a barrel re-exports many
   modules. A re-export under another name or from another directory is not seen
   at all, so such a test must sit near the area to count.
+- **Mocks are read from the test file only.** `doMock`, a mock in a setup file
+  or in `__mocks__`, and Python's `mock.patch` are not seen. A mocked package
+  that re-exports the area is noticed only when the factory, or an import from
+  that package, names the symbol.
 - **Root test directories are related by risk, not by reading.** katana does not
   follow a test's imports through a server module, so an integration test under
   the root `test/`/`tests/` can't be tied to the `src/` area it exercises. For

@@ -40,33 +40,34 @@ export default defineConfig({
 
 ### Options
 
-| Option             | Env fallback                       | Legacy env (deprecated)        | Default        | Purpose                                                                                                                  |
-| ------------------ | ---------------------------------- | ------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `suite`            | `CANARY_INGEST_SUITE`              | `TESTTRACKER_SUITE`            | — (required)   | Suite name on the dashboard (e.g. `consumer-b-api`, `consumer-a-web`).                                                   |
-| `testFilePrefix`   | `CANARY_INGEST_TEST_FILE_PREFIX`   | `TESTTRACKER_TEST_FILE_PREFIX` | `<cwd>/`       | Prefix stripped from absolute test file paths.                                                                           |
-| `environment`      | `CANARY_INGEST_ENVIRONMENT`        | `TESTTRACKER_ENVIRONMENT`      | (unset)        | Environment label (`stage`, `uat`, `prod`, …).                                                                           |
-| `url`              | `CANARY_INGEST_URL`                | `TESTTRACKER_URL`              | (unset)        | Dashboard base URL; the reporter posts to `<url>/api/ingest/runs`.                                                       |
-| `token`            | `CANARY_INGEST_TOKEN`              | `TESTTRACKER_API_TOKEN`        | (unset)        | Ingest token (scope `ingest:runs`).                                                                                      |
-| `workflow`         | `CANARY_INGEST_WORKFLOW`           | `TESTTRACKER_WORKFLOW`         | `playwright`   | Free-form workflow label.                                                                                                |
-| `areaMap`          | `CANARY_INGEST_AREA_MAP` (JSON)    | —                              | `{}`           | Glob → product area, first match wins. See [Areas](#areas).                                                              |
-| `featureMap`       | `CANARY_INGEST_FEATURE_MAP` (JSON) | —                              | `{}`           | Glob → dashboard feature slug(s), first match wins. See [Features and level](#features-and-level).                       |
-| `level`            | `CANARY_INGEST_LEVEL`              | —                              | (unset)        | The suite's test level, sent as the run's `level`. See [Features and level](#features-and-level).                        |
-| `retryDelaysMs`    | —                                  | —                              | `[1000, 4000]` | Waits before each retry of a 5xx, 429 or network error.                                                                  |
-| `titleFormat`      | `CANARY_INGEST_TITLE_FORMAT`       | —                              | `legacy`       | `legacy` or `clean`. See [Title format](#title-format).                                                                  |
-| `collected`        | `CANARY_INGEST_COLLECTED`          | —                              | `true`         | Send the suite catalog. See [collected](#what-it-sends-besides-results).                                                 |
-| `runFile`          | `CANARY_RUN_FILE`                  | —                              | (unset)        | Also write the run as a `canary.run/1` file. See [The `canary.run/1` file](#the-canaryrun1-file).                        |
-| `scopeId`          | `CANARY_SCOPE_ID`                  | —                              | (unset)        | `canary.run/1` scope id. Required with `runFile`; never inferred.                                                        |
-| `scopeEnv`         | `CANARY_SCOPE_ENV`                 | —                              | (unset)        | `canary.run/1` scope env. Required with `runFile`; falls back to `environment`.                                          |
-| `quarantineLedger` | `CANARY_INGEST_QUARANTINE_LEDGER`  | —                              | (unset)        | canary-katana ledger to publish quarantine state from. See [Quarantine state](#quarantine-state-from-the-katana-ledger). |
+| Option             | Env fallback                       | Legacy env (deprecated)        | Default        | Purpose                                                                                                                       |
+| ------------------ | ---------------------------------- | ------------------------------ | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `suite`            | `CANARY_INGEST_SUITE`              | `TESTTRACKER_SUITE`            | — (required)   | Suite name on the dashboard (e.g. `consumer-b-api`, `consumer-a-web`).                                                        |
+| `testFilePrefix`   | `CANARY_INGEST_TEST_FILE_PREFIX`   | `TESTTRACKER_TEST_FILE_PREFIX` | `<cwd>/`       | Prefix stripped from absolute test file paths.                                                                                |
+| `environment`      | `CANARY_INGEST_ENVIRONMENT`        | `TESTTRACKER_ENVIRONMENT`      | (unset)        | Environment label (`stage`, `uat`, `prod`, …).                                                                                |
+| `url`              | `CANARY_INGEST_URL`                | `TESTTRACKER_URL`              | (unset)        | Dashboard base URL; the reporter posts to `<url>/api/ingest/runs`.                                                            |
+| `token`            | `CANARY_INGEST_TOKEN`              | `TESTTRACKER_API_TOKEN`        | (unset)        | Ingest token (scope `ingest:runs`).                                                                                           |
+| `workflow`         | `CANARY_INGEST_WORKFLOW`           | `TESTTRACKER_WORKFLOW`         | `playwright`   | Free-form workflow label.                                                                                                     |
+| `areaMap`          | `CANARY_INGEST_AREA_MAP` (JSON)    | —                              | `{}`           | Glob → product area, first match wins. See [Areas](#areas).                                                                   |
+| `featureMap`       | `CANARY_INGEST_FEATURE_MAP` (JSON) | —                              | `{}`           | Glob → dashboard feature slug(s), first match wins. See [Features and level](#features-and-level).                            |
+| `level`            | `CANARY_INGEST_LEVEL`              | —                              | (unset)        | The suite's test level, sent as the run's `level`. See [Features and level](#features-and-level).                             |
+| `retryDelaysMs`    | —                                  | —                              | `[1000, 4000]` | Waits before each retry of a 5xx, 429 or network error.                                                                       |
+| `titleFormat`      | `CANARY_INGEST_TITLE_FORMAT`       | —                              | `legacy`       | `legacy` or `clean`. See [Title format](#title-format).                                                                       |
+| `collected`        | `CANARY_INGEST_COLLECTED`          | —                              | `true`         | Send the suite catalog. See [collected](#what-it-sends-besides-results).                                                      |
+| `runFile`          | `CANARY_RUN_FILE`                  | —                              | (unset)        | Also write the run as a `canary.run/1` file. See [The `canary.run/1` file](#the-canaryrun1-file).                             |
+| `scopeId`          | `CANARY_SCOPE_ID`                  | —                              | (unset)        | `canary.run/1` scope id. Required with `runFile`; never inferred.                                                             |
+| `scopeEnv`         | `CANARY_SCOPE_ENV`                 | —                              | (unset)        | `canary.run/1` scope env. Required with `runFile`; falls back to `environment`.                                               |
+| `ranAgainst`       | `CANARY_RAN_AGAINST`               | —                              | (unset)        | What the run ran against: `live`, `fake-backend` or `mocked`. Run file only. See [What it ran against](#what-it-ran-against). |
+| `quarantineLedger` | `CANARY_INGEST_QUARANTINE_LEDGER`  | —                              | (unset)        | canary-katana ledger to publish quarantine state from. See [Quarantine state](#quarantine-state-from-the-katana-ledger).      |
 
 When both a `CANARY_INGEST_*` var and its legacy name are set, the new name
 wins. An empty value counts as unset, so a `${{ secrets.X }}` for a secret that
 does not exist yet never hides a working legacy value.
 
-An invalid optional setting (`titleFormat`, `areaMap`, `featureMap`) falls back
-to its default with a warning; it never turns pushing off. Only a missing
-`suite` disables the reporter, and that is a warning when `url` and `token` are
-set.
+An invalid optional setting (`titleFormat`, `areaMap`, `featureMap`,
+`ranAgainst`) falls back to its default with a warning; it never turns pushing
+off. Only a missing `suite` disables the reporter, and that is a warning when
+`url` and `token` are set.
 
 ### Areas
 
@@ -133,6 +134,34 @@ the same text as `description`. It is redacted, made one line, then cut to 500
 characters. The first non-blank one wins. A test without one sends nothing new.
 Descriptions go on results only, never on `collected`. JUnit has no field for
 them, so `canary testtracker push` sends none.
+
+### What it ran against
+
+Say what the run pointed at with `ranAgainst` or `CANARY_RAN_AGAINST`:
+
+- `live`: the real app and its real backend, in any environment
+- `fake-backend`: the real app, with a stand-in answering for its backend
+- `mocked`: parts of the code under test were replaced inside the test
+
+One test can carry its own label:
+
+```ts
+test(
+  'redeems points',
+  { annotation: { type: 'ran-against', description: 'mocked' } },
+  async ({ page }) => {
+    /* … */
+  },
+);
+```
+
+When the run and the test both have one, the weaker wins, so a test marked
+`live` in a `mocked` run counts as mocked. An annotation that isn't one of the
+three is written as `null`, which reads as unknown.
+
+The label goes in the [`canary.run/1` file](#the-canaryrun1-file) and never in
+the push. `canary coverage-map report --runs <file>` reads it to show
+[which journeys passed live](../guides/coverage-map.md#what-a-result-ran-against).
 
 ### Links to manual test cases
 

@@ -12,6 +12,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { gather } from '../claude-code/batgirl/scripts/inputs.mjs';
 import {
   LIMITS,
   overEntries,
@@ -32,6 +33,28 @@ function tmp(): string {
   dirs.push(d);
   return d;
 }
+
+describe('the default guardian folder', () => {
+  const source = (root: string) => {
+    const { inputs } = gather({}, { root }) as {
+      inputs: Record<string, { source: string }>;
+    };
+    return inputs['coverage-verified-share']?.source;
+  };
+
+  it('follows the rule the guardian writes by', () => {
+    const root = tmp();
+    expect(source(root)).toBe('.canary/analyses');
+    fs.mkdirSync(path.join(root, '.harness'));
+    expect(source(root)).toBe('.harness/analyses');
+  });
+
+  it('counts harness.config.json alone as a harness repo', () => {
+    const root = tmp();
+    fs.writeFileSync(path.join(root, 'harness.config.json'), '{}');
+    expect(source(root)).toBe('.harness/analyses');
+  });
+});
 
 describe('parseJson', () => {
   it('parses JSON', () => {

@@ -37,7 +37,9 @@ import {
   SubprocessTimeoutError,
   type HttpClient,
   type SubprocessRun,
+  WorkflowDiscovery,
 } from './workflow-discovery.js';
+import { JIRA_KEY, resolveJiraBaseUrl } from './jira-origin.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
 import {
   type CommentSurface,
@@ -121,6 +123,10 @@ function quoteValue(value: string): string {
  * succeeded, and only this one is a dry run going to plan (#1413).
  */
 export const DRY_RUN_REASON = 'dry-run';
+
+/** The `reason` when the ticket is a GitHub issue: nothing failed (#1552). */
+export const NO_JIRA_STEP_REASON =
+  'A GitHub ticket has no Jira step, so the transition was skipped.';
 
 /** Python: `TransitionResult` dataclass. */
 export class TransitionResult {
@@ -254,7 +260,16 @@ const FRONTMATTER_PROJECT = /(?:^|(?<=\n))#\s*canary:project:\s*(\S+)/;
 // No `^`/`$` anchors, so `re.MULTILINE` was a no-op -- ported without `/m`.
 const TAG_TICKET = /@(?:ticket|jira):([A-Z][A-Z0-9]*-\d+)/;
 const BRANCH_TICKET = /(?:feature|fix|chore)\/([A-Z][A-Z0-9]*-\d+)/;
-const TICKET_PROJECT = /^([A-Z][A-Z0-9]*)-\d+$/;
+const TICKET_PROJECT = /^([A-Z][A-Z0-9_]*)-\d+$/;
+/** The two ways to name a GitHub issue: `#12` and `12`. */
+const GITHUB_KEY = /^#?\d+$/;
+/**
+ * `OWNER/REPO` only. `gh --repo` also takes a host, but a test file can set this
+ * value, and gh would send that host the comment and GH_ENTERPRISE_TOKEN. The
+ * host comes from the operator's GH_HOST. No part may start with `-` (a flag to
+ * `gh`), and a repo is never `.` or `..`.
+ */
+const GITHUB_REPO = /^[A-Za-z0-9][\w-]*\/(?!-|\.{1,2}$)[\w.-]+$/;
 
 const COMMENT_NO_CREDENTIALS =
   'Jira credentials not configured (ATLASSIAN_URL, ATLASSIAN_USER, ' +
@@ -329,9 +344,7 @@ export class TicketUpdater {
     if (!isTruthy(ticketKey)) {
       messages.push(
         'No ticket linkage found \u2014 skipping comment and transition.\n' +
-          "Add '# canary:ticket: PROJ-123' to the test file frontmatter, " +
-          "a '@ticket:PROJ-123' tag, or run from a branch named " +
-          'feature/PROJ-123.',
+          linkageAdvice(summary.test_file),
       );
       return new UpdateResult({
         ticket_key: null,
@@ -356,49 +369,17 @@ export class TicketUpdater {
       projectKey = m ? m[1]! : null;
     }
 
-    // 3. Build run comment, escaped for the surface it posts to (#1964).
-    const jiraKey = /^[A-Z][A-Z0-9]*-\d+$/.test(ticketKey!);
-    const commentBody = this.buildComment(summary, jiraKey ? 'jira' : 'github');
-
-    // 4. Post comment.
+    // 3-4. Build the run comment and post it.
     let commentPosted = false;
     let commentCredentialsMissing = false;
     if (!transitionOnly) {
-      // Determine surface: Jira for PROJ-NNN keys, GitHub for owner/repo#NNN.
-      if (jiraKey) {
-        // Asked up front, not read off a false return, so a dry run (which
-        // posts nothing and always "succeeds") still learns the real run could
-        // not post. Same project inference as postJiraComment.
-        commentCredentialsMissing = this.jiraCredentialsMissing(ticketKey!);
-        if (commentCredentialsMissing) messages.push(COMMENT_NO_CREDENTIALS);
-        commentPosted = await this.postJiraComment(
-          ticketKey!,
-          commentBody,
-          dryRun,
-        );
-      } else if (/^#\d+$/.test(ticketKey!) || /^\d+$/.test(ticketKey!)) {
-        // GitHub issue -- needs project_key as "owner/repo".
-        const issueRef = isTruthy(projectKey)
-          ? `${projectKey}#${lstripChar(ticketKey!, '#')}`
-          : ticketKey!;
-        commentPosted = this.postGithubComment(issueRef, commentBody, dryRun);
-      } else {
-        messages.push(
-          `Unrecognised ticket key format: ${quoteValue(plain(ticketKey!))}. ` +
-            'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).',
-        );
-      }
-
-      if (dryRun) {
-        // #2000: the key, statuses and project come from frontmatter and Jira,
-        // so each is one inert line; the comment body is already inert.
-        messages.push(
-          `Would post comment to ${plain(ticketKey)} ` +
-            `(${ticketKey!.includes('-') ? 'Jira' : 'GitHub Issue'}):\n` +
-            `${commentBody}`,
-        );
-        commentPosted = true; // flagged as would-post
-      }
+      [commentPosted, commentCredentialsMissing] = await this.postRunComment(
+        summary,
+        ticketKey!,
+        projectKey,
+        dryRun,
+        messages,
+      );
     }
 
     // 5. Transition.
@@ -445,10 +426,65 @@ export class TicketUpdater {
     });
   }
 
-  /** Whether posting to this Jira ticket would stop for lack of credentials. */
-  private jiraCredentialsMissing(ticketKey: string): boolean {
+  /**
+   * Post the run comment where the key says it belongs: Jira for PROJ-NNN,
+   * GitHub for #NNN. Returns `[posted, credentialsMissing]`; a dry run counts a
+   * comment it would post as posted.
+   */
+  private async postRunComment(
+    summary: RunSummary,
+    ticketKey: string,
+    projectKey: string | null,
+    dryRun: boolean,
+    messages: string[],
+  ): Promise<[boolean, boolean]> {
+    // Escaped for the surface it posts to (#1964).
+    if (JIRA_KEY.test(ticketKey)) {
+      const body = this.buildComment(summary, 'jira');
+      return this.postRunCommentToJira(ticketKey, body, dryRun, messages);
+    }
+    // Refused before the dry-run answer: the live run would post nothing.
+    const refusal = githubRefusal(ticketKey, projectKey);
+    if (refusal !== null) {
+      messages.push(refusal);
+      return [false, false];
+    }
+    const body = this.buildComment(summary, 'github');
+    const issueRef = isTruthy(projectKey)
+      ? `${projectKey}#${lstripChar(ticketKey, '#')}`
+      : ticketKey;
+    const posted = this.postGithubComment(issueRef, body, dryRun);
+    if (dryRun && posted) messages.push(wouldPostComment(ticketKey, body));
+    return [posted, false]; // a dry run counts would-post as posted
+  }
+
+  /** The Jira half of {@link postRunComment}. */
+  private async postRunCommentToJira(
+    ticketKey: string,
+    body: string,
+    dryRun: boolean,
+    messages: string[],
+  ): Promise<[boolean, boolean]> {
+    // Asked up front, not read off a false return, so a dry run (which posts
+    // nothing and always "succeeds") still learns the real run could not post.
+    // Same project inference as postJiraComment.
     const pm = TICKET_PROJECT.exec(ticketKey);
-    return this.jiraAuth(pm ? pm[1]! : null, this.canaryDir)[0] === null;
+    const [baseUrl, , refusal] = this.jiraAuth(
+      pm ? pm[1]! : null,
+      this.canaryDir,
+    );
+    // A refused origin is a failure, not an abstention, and a dry run must
+    // not promise a comment the real run will refuse to send.
+    if (refusal) {
+      messages.push(refusal);
+      return [false, false];
+    }
+    const missing = baseUrl === null;
+    if (missing) messages.push(COMMENT_NO_CREDENTIALS);
+    const posted = await this.postJiraComment(ticketKey, body, dryRun);
+    if (!dryRun) return [posted, missing];
+    messages.push(wouldPostComment(ticketKey, body));
+    return [true, missing];
   }
 
   /** Python: `TicketUpdater.detect_linkage`. */
@@ -503,11 +539,13 @@ export class TicketUpdater {
     body: string,
     dryRun: boolean,
   ): Promise<boolean> {
+    // A5: only a Jira-shaped key may reach a Jira URL.
+    if (!JIRA_KEY.test(ticketKey)) return false;
     if (dryRun) {
       return true;
     }
 
-    // Infer project key from ticket key to select the right Atlassian URL.
+    // Infer project key from ticket key to check its stored Atlassian URL.
     const pm = TICKET_PROJECT.exec(ticketKey);
     const projectKey = pm ? pm[1]! : null;
     const [baseUrl, authHeader] = this.jiraAuth(projectKey, this.canaryDir);
@@ -515,7 +553,7 @@ export class TicketUpdater {
       return false;
     }
 
-    const url = `${baseUrl}/rest/api/3/issue/${ticketKey}/comment`;
+    const url = `${baseUrl}/rest/api/3/issue/${encodeURIComponent(ticketKey)}/comment`;
     const payload = ensureAscii(
       jsonWithSpacedSeparators({
         body: {
@@ -551,15 +589,11 @@ export class TicketUpdater {
 
   /** Python: `TicketUpdater._post_github_comment`. */
   postGithubComment(issueRef: string, body: string, dryRun: boolean): boolean {
-    if (dryRun) {
-      return true;
-    }
-
     // Parse owner/repo#NNN or bare NNN.
     const m = /^([^#]+)#(\d+)$/.exec(issueRef);
     let repo: string;
     let number: string;
-    if (m) {
+    if (m && GITHUB_REPO.test(m[1]!)) {
       repo = m[1]!;
       number = m[2]!;
     } else if (/^\d+$/.test(issueRef)) {
@@ -568,6 +602,8 @@ export class TicketUpdater {
     } else {
       return false;
     }
+    // After the parse, so a dry run refuses what the live run would.
+    if (dryRun) return true;
 
     const cmd = ['gh', 'issue', 'comment', number, '--body', body];
     if (isTruthy(repo)) {
@@ -595,6 +631,17 @@ export class TicketUpdater {
     result: string,
     dryRun: boolean,
   ): Promise<TransitionResult> {
+    // Before anything Jira: no credentials are read for a GitHub ticket.
+    if (GITHUB_KEY.test(ticketKey)) {
+      return new TransitionResult(
+        false,
+        false,
+        null,
+        null,
+        NO_JIRA_STEP_REASON,
+      );
+    }
+
     // Block transition on non-PASS results.
     if (result !== 'PASS') {
       return new TransitionResult(
@@ -604,6 +651,19 @@ export class TicketUpdater {
         null,
         `Run result is ${result} \u2014 ticket NOT transitioned to qa_passed. ` +
           'Transition only happens on PASS.',
+      );
+    }
+
+    // A5: a frontmatter key is any non-space run, and it goes into the URL.
+    if (!JIRA_KEY.test(ticketKey)) {
+      return new TransitionResult(
+        false,
+        false,
+        null,
+        null,
+        `\u26A0  ${quoteValue(plain(ticketKey))} is not a Jira issue key ` +
+          '(PROJ-123), so it was not sent to Jira. ' +
+          'Transition was NOT attempted.',
       );
     }
 
@@ -622,8 +682,13 @@ export class TicketUpdater {
       );
     }
 
-    // Need Jira creds -- prefer URL stored in mapping for this project.
-    const [baseUrl, authHeader] = this.jiraAuth(projectKey, this.canaryDir);
+    // Need Jira creds -- sent only to the ATLASSIAN_URL origin (A2).
+    const [baseUrl, authHeader, refusal] = this.jiraAuth(
+      projectKey,
+      this.canaryDir,
+    );
+    // The glyph in a refusal makes it a failure for the CLI, not an abstention.
+    if (refusal) return new TransitionResult(false, false, null, null, refusal);
     if (baseUrl === null) {
       return new TransitionResult(
         false,
@@ -662,6 +727,15 @@ export class TicketUpdater {
       ticketKey,
       targetStatus,
     );
+    if (transitionId === undefined) {
+      return new TransitionResult(
+        false,
+        false,
+        currentStatus,
+        targetStatus,
+        `\u26A0  Could not fetch the available transitions for ${ticketKey}.`,
+      );
+    }
     if (transitionId === null) {
       return new TransitionResult(
         true,
@@ -704,10 +778,7 @@ export class TicketUpdater {
   // -- private: injectable helper seams (Python module functions) ------------
 
   /** Python: module `_jira_auth` (instance-method seam for test injection). */
-  jiraAuth(
-    projectKey: string | null,
-    canaryDir?: string | null,
-  ): [string | null, string | null] {
+  jiraAuth(projectKey: string | null, canaryDir?: string | null): JiraAuth {
     return jiraAuth(projectKey, canaryDir);
   }
 
@@ -717,7 +788,7 @@ export class TicketUpdater {
     authHeader: string,
     ticketKey: string,
   ): Promise<string | null> {
-    const url = `${baseUrl}/rest/api/3/issue/${ticketKey}?fields=status`;
+    const url = `${baseUrl}/rest/api/3/issue/${encodeURIComponent(ticketKey)}?fields=status`;
     try {
       const resp = await this.http({
         url,
@@ -744,14 +815,14 @@ export class TicketUpdater {
     }
   }
 
-  /** Python: module `_jira_find_transition`. */
+  /** Null: Jira does not offer it. Undefined: the list was unreadable (#1552). */
   async jiraFindTransition(
     baseUrl: string,
     authHeader: string,
     ticketKey: string,
     targetStatus: string,
-  ): Promise<string | null> {
-    const url = `${baseUrl}/rest/api/3/issue/${ticketKey}/transitions`;
+  ): Promise<string | null | undefined> {
+    const url = `${baseUrl}/rest/api/3/issue/${encodeURIComponent(ticketKey)}/transitions`;
     let data: Record<string, unknown>;
     try {
       const resp = await this.http({
@@ -761,11 +832,11 @@ export class TicketUpdater {
         timeout: 10,
       });
       if (!resp.ok) {
-        return null;
+        return undefined;
       }
       data = JSON.parse(resp.text) as Record<string, unknown>;
     } catch {
-      return null;
+      return undefined;
     }
 
     for (const t of getOrDefault(data, 'transitions', []) as Record<
@@ -788,7 +859,7 @@ export class TicketUpdater {
     ticketKey: string,
     transitionId: string,
   ): Promise<boolean> {
-    const url = `${baseUrl}/rest/api/3/issue/${ticketKey}/transitions`;
+    const url = `${baseUrl}/rest/api/3/issue/${encodeURIComponent(ticketKey)}/transitions`;
     const payload = ensureAscii(
       jsonWithSpacedSeparators({ transition: { id: transitionId } }),
     );
@@ -825,37 +896,91 @@ function joinCwdCanary(): string {
 }
 
 /**
- * Python: `_jira_auth`. Return `[base_url, auth_header]` for the given
- * `projectKey`, or `[null, null]` when credentials are missing.
+ * `[base_url, auth_header]`, or `[null, null]` when credentials are missing, or
+ * `[null, null, refusal]` when they must not be sent. A refusal is a message
+ * for the operator; the header is never built for a refused origin.
+ */
+export type JiraAuth = [string | null, string | null, (string | null)?];
+
+/**
+ * Python: `_jira_auth`, hardened for audit finding A2 (see jira-origin.ts).
  *
- * Resolution order for base_url:
- *   1. `atlassian_url` stored in the per-project mapping file.
- *   2. `ATLASSIAN_URL` environment variable.
+ * The base URL is always `ATLASSIAN_URL`, which must be https. The
+ * per-project mapping's `atlassian_url` no longer overrides it: it must name
+ * the same origin, or nothing is sent.
  */
 export function jiraAuth(
   projectKey: string | null = null,
   canaryDir?: string | null,
-): [string | null, string | null] {
-  // Prefer the URL stored in the per-project mapping.
-  let baseUrl = '';
+): JiraAuth {
+  let stored: string | null = null;
+  let source = 'the workflow mapping';
   if (isTruthy(projectKey)) {
-    const stored = atlassianUrlFor(projectKey!, canaryDir);
-    if (isTruthy(stored)) {
-      baseUrl = rstripChar(stored!, '/');
-    }
+    stored = atlassianUrlFor(projectKey!, canaryDir);
+    const file = basename(
+      new WorkflowDiscovery(canaryDir).mappingPath(projectKey!),
+    );
+    source = `.canary/${file}`;
   }
-
-  if (!isTruthy(baseUrl)) {
-    baseUrl = rstripChar(process.env['ATLASSIAN_URL'] ?? '', '/');
+  const target = resolveJiraBaseUrl(
+    process.env['ATLASSIAN_URL'] ?? '',
+    stored,
+    source,
+  );
+  if (target.baseUrl === null) {
+    return target.refusal === null
+      ? [null, null]
+      : [null, null, target.refusal];
   }
 
   const user = process.env['ATLASSIAN_USER'] ?? '';
   const token = process.env['ATLASSIAN_TOKEN'] ?? '';
-  if (!isTruthy(baseUrl) || !isTruthy(user) || !isTruthy(token)) {
+  if (!isTruthy(user) || !isTruthy(token)) {
     return [null, null];
   }
   const auth = Buffer.from(`${user}:${token}`).toString('base64');
-  return [baseUrl, `Basic ${auth}`];
+  return [target.baseUrl, `Basic ${auth}`];
+}
+
+/** Only a run with a test file looks at the branch name (#1552). */
+function linkageAdvice(testFile: string): string {
+  return isTruthy(testFile)
+    ? "Add '# canary:ticket: PROJ-123' to the test file frontmatter, " +
+        "a '@ticket:PROJ-123' tag, or run from a branch named feature/PROJ-123."
+    : 'Pass --ticket PROJ-123, or --test-file to read the ticket from ' +
+        'that file or the branch name.';
+}
+
+/** Why a non-Jira key cannot be commented on through `gh`, or null if it can. */
+function githubRefusal(
+  ticketKey: string,
+  projectKey: string | null,
+): string | null {
+  if (!GITHUB_KEY.test(ticketKey)) {
+    return (
+      `Unrecognised ticket key format: ${quoteValue(plain(ticketKey))}. ` +
+      'Expected PROJ-NNN (Jira) or #NNN (GitHub Issue).'
+    );
+  }
+  // `gh` takes a bare number alone, from the checkout's own repository.
+  const repo = projectKey ?? '';
+  if (repo === '' ? !ticketKey.startsWith('#') : GITHUB_REPO.test(repo))
+    return null;
+  const got = repo === '' ? '' : ` (got ${quoteValue(plain(repo))})`;
+  return (
+    `No GitHub repository for ticket ${plain(ticketKey)}${got}: pass --ticket with ` +
+    "--project owner/repo, or add '# canary:project: owner/repo' to the test " +
+    'file next to its ticket. For GitHub Enterprise, name the server in GH_HOST.'
+  );
+}
+
+/** The dry-run line for a comment that would be posted (#2000: inert key). */
+function wouldPostComment(ticketKey: string, body: string): string {
+  return (
+    `Would post comment to ${plain(ticketKey)} ` +
+    `(${ticketKey.includes('-') ? 'Jira' : 'GitHub Issue'}):\n` +
+    `${body}`
+  );
 }
 
 /**
@@ -899,3 +1024,4 @@ export function branchTicket(
 // ---------------------------------------------------------------------------
 
 import { existsSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';

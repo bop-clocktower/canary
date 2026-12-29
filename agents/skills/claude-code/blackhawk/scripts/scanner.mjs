@@ -3,10 +3,10 @@
 // Regex/AST-lite by design -- no parser dependency, standard library only -- so
 // it ships wherever node does. See SKILL.md for the fidelity limits that buys.
 
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { FROZEN_CLOCK_MARKERS, RULES } from './rules.mjs';
+import { iterSourceFiles, readSource } from '../../../lib/source-walk.mjs';
 import {
   stringLiteralRanges,
   execOutsideStrings,
@@ -217,49 +217,16 @@ export function scanText(text, file = '<text>') {
 
 /** Scan one file. Unreadable files yield nothing. */
 function scanFileFull(filePath) {
-  let text;
-  try {
-    text = fs.readFileSync(filePath, 'utf8');
-  } catch {
-    return { findings: [], suppressed: [] };
-  }
+  const text = readSource(filePath);
+  if (text === null) return { findings: [], suppressed: [] };
   return scanTextFull(text, filePath);
 }
 
-/** Yield the files a path contributes: explicit files win, dirs are filtered. */
-function* iterFiles(root) {
-  let stat;
-  try {
-    stat = fs.statSync(root);
-  } catch {
-    return;
-  }
-  if (stat.isFile()) {
-    if (SUPPORTED_SUFFIXES.includes(path.extname(root))) yield root;
-    return;
-  }
-  const collected = [];
-  const walk = (dir) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (SKIP_DIRS.has(entry.name)) continue;
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.isFile()) collected.push(full);
-    }
-  };
-  walk(root);
-  collected.sort();
-  for (const f of collected) {
-    if (partsOf(f).some((part) => SKIP_DIRS.has(part))) continue;
-    if (isTestFile(f)) yield f;
-  }
-}
+const WALK_RULES = {
+  suffixes: SUPPORTED_SUFFIXES,
+  skipDirs: SKIP_DIRS,
+  isTestFile,
+};
 
 /** Scan every given file/directory, de-duplicating overlapping paths. */
 export function scanPaths(paths) {
@@ -267,8 +234,9 @@ export function scanPaths(paths) {
   const findings = [];
   let scanned = 0;
   let suppressed = 0;
+  const nestedRepos = [];
   for (const entry of paths) {
-    for (const filePath of iterFiles(entry)) {
+    for (const filePath of iterSourceFiles(entry, WALK_RULES, nestedRepos)) {
       const resolved = path.resolve(filePath);
       if (seen.has(resolved)) continue;
       seen.add(resolved);
@@ -284,5 +252,5 @@ export function scanPaths(paths) {
       a.line - b.line ||
       a.ruleId.localeCompare(b.ruleId),
   );
-  return { findings, filesScanned: scanned, suppressed };
+  return { findings, filesScanned: scanned, suppressed, nestedRepos };
 }

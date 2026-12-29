@@ -221,6 +221,52 @@ describe('readGitFacts', () => {
     expect(f.candidates).toEqual(['src/a.ts']);
   });
 
+  describe('a partial clone (#1575)', () => {
+    /** Two commits, so the clone is missing objects its history needs. */
+    function partialClone(...args: string[]): string {
+      git(root, ['init', '-q']);
+      git(root, ['config', 'uploadpack.allowFilter', 'true']);
+      commit(root, { 'src/a.ts': '1\n' });
+      commit(root, { 'src/a.ts': '2\n' });
+      const clone = join(root, 'clone');
+      git(dirname(root), ['clone', '-q', ...args, `file://${root}`, clone]);
+      return clone;
+    }
+    const missing = (clone: string): string =>
+      git(clone, ['rev-list', '--objects', '--all', '--missing=print'])
+        .split('\n')
+        .filter((l) => l.startsWith('?'))
+        .join();
+
+    it('reads churn as unmeasured instead of fetching history', () => {
+      const clone = partialClone('--filter=tree:0');
+      const before = missing(clone);
+      expect(before).not.toBe('');
+      const f = facts(clone);
+      expect(f.churn).toBeNull();
+      expect(f.churnAbsentReason).toBe(
+        'git log failed: partial clone, and missing objects are not fetched',
+      );
+      expect(missing(clone)).toBe(before);
+    });
+
+    it('still measures churn when only file contents are missing', () => {
+      const f = facts(partialClone('--filter=blob:none'));
+      expect(f.churn!.get('src/a.ts')).toBe(2);
+    });
+
+    it("does not call HEAD empty when HEAD's own tree is missing", () => {
+      const read = readGitFacts(
+        partialClone('--filter=tree:0', '--no-checkout'),
+      );
+      expect(read).toEqual({
+        ok: false,
+        reason:
+          'git ls-tree failed: partial clone, and missing objects are not fetched',
+      });
+    });
+  });
+
   describe("the user's git config must not change the read", () => {
     it('counts root-commit files under log.showRoot=false', () => {
       git(root, ['init', '-q']);
