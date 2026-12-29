@@ -14,6 +14,31 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Added
+
+- **`canary trace-outline <trace.zip>` shows a trace's page structure without
+  its text.** It prints the last DOM in a Playwright trace with text, labels,
+  values and URLs masked. Text shows only when it is a literal in a file passed
+  with `--known`. A trace with no DOM snapshot exits 3. Numbers in ids and test
+  ids are masked, but a name spelled out in one (`row-jane-doe`) is not.
+
+### Fixed
+
+- **Runs recorded in mixed time zones are ordered by when they happened
+  (#2139).** `canary order`, its time-to-first-failure report, manhunter's
+  latest run, and `--since` on `analyze spikes` and `analyze common-failures`
+  compared timestamps as text, so `23:00-06:00` counted as older than `01:00Z`
+  the next day. A run with no readable time now counts as the oldest. `--since`
+  exits 2 on a value that is not an ISO 8601 date or time.
+- **The test healer and generator are told not to turn a product bug into a
+  green test.** `canary-test-healer` and `canary-test-generator` now stop with
+  `SUSPECTED_SUT_BUG` when the product returns something the test did not
+  expect, and change an expected value only with a cited source.
+- **The test healer no longer reads raw page HTML from a trace.** It unzipped
+  the served HTML into the session, which could include member data, and that
+  HTML was the page as first served, not as it failed. It now uses
+  `canary trace-outline`.
+
 ## [12.0.0] - 2026-12-28
 
 A major release about what a green result proves. Results can now say what they
@@ -104,12 +129,6 @@ says how to migrate.
 
 ### Fixed
 
-- **Runs recorded in mixed time zones are ordered by when they happened
-  (#2139).** `canary order`, its time-to-first-failure report, manhunter's
-  latest run, and `--since` on `analyze spikes` and `analyze common-failures`
-  compared timestamps as text, so `23:00-06:00` counted as older than `01:00Z`
-  the next day. A run with no readable time now counts as the oldest. `--since`
-  exits 2 on a value that is not an ISO 8601 date or time.
 - **`canary ticket-update --dry-run` no longer promises a GitHub comment that the
   live run cannot post (#1552).** Without a usable `owner/repo`, both exit 1 and
   say how to name the repository.
