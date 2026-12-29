@@ -67,7 +67,7 @@ mise-managed tool.
 ```bash
 npm install -g canary-test-cli@latest
 # or one-shot:
-npx canary-test-cli recommend "a login page"
+npx -p canary-test-cli canary vacuity-check path/to/tests
 ```
 
 ### From source

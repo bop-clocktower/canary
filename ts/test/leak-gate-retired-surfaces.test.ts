@@ -76,7 +76,7 @@ describe('retired install and ledger commands on live surfaces', () => {
 
   it.each([
     ['docs/guides/overlays.md', 'npm i -g canary-test-cli\n'],
-    ['action.yml', 'echo "Install: npx canary-test-cli"\n'],
+    ['action.yml', 'echo "Install: npx -p canary-test-cli canary"\n'],
     [
       'agents/skills/claude-code/some-skill/SKILL.md',
       'node scripts/security_ledger.mjs\n',
