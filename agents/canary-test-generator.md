@@ -61,19 +61,29 @@ capability:
    following the framework's naming convention (`*.spec.ts` for
    Playwright/Vitest, `test_*.py` for pytest).
 
-4. Call `canary__run_tests` on the written file. Interpret the result:
-   - `exit_code == 0` — report the passing test path to the user.
-   - `exit_code != 0` — read `output` and decide which side is wrong:
+4. Call `canary__run_tests` on the written file. Report a pass only when
+   `exit_code == 0`, `abstained == false`, `runner_error == false`,
+   `executed > 0`, `passed > 0` and `failed == 0` (an xfail-only run does not
+   count as a generated test passing). Include the path and observed counts.
+   - If `abstained` is true, report `abstention_reason`. Check discovery and
+     skips before retrying. A skipped-only file can exit successfully.
+   - On a runner error or failure, read `error` and `output` and decide which
+     side is wrong:
+     - **The environment or path is broken** — stop and report it. The test
+       cannot fix it.
      - **The test is broken** (syntax, import, setup, wrong call shape) — revise
-       it and repeat from step 3 (up to 3 attempts total).
+       it as in step 5.
      - **The code returned something the test did not expect** — stop with
        `SUSPECTED_SUT_BUG`. Leave the failing test in place and report expected
        against actual. Change the expected value only if you can cite a source
        (the brief, a spec, the code's docs or types) that shows you misread it.
        What the code returned is not a source.
+   - If counts are unknown, report the run as unverified and include the
+     relevant runner output.
 
-5. After 3 failed attempts, report the last failure output verbatim and advise
-   the user to run `canary run <test_file>` manually.
+5. For a broken test, revise the generated test and repeat from step 3
+   (3 attempts total). If it still does not pass, report the last result and
+   suggest running `canary run <test_file>` manually.
 
 6. In your final report, include a **Decisions** section separating what the
    user specified from what you derived autonomously from `canary__analyze_file`

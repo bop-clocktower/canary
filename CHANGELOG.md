@@ -38,6 +38,11 @@ under the project's former name) are documented in the
   the served HTML into the session, which could include member data, and that
   HTML was the page as first served, not as it failed. It now uses
   `canary trace-outline`.
+- **MCP test counts (#1939).** `canary__run_tests` reports the number of
+  executed tests and flags skipped-only runs with `abstained` and a reason.
+  If the tool cannot read a summary, `passed` and `failed` can both be
+  `null`. Check `runner_error` for runner failures, which previously set
+  `failed` to 1. The response still includes the exit code and output.
 
 ## [12.0.0] - 2026-12-28
 
