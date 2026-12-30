@@ -166,8 +166,11 @@ results/
 
 - The result files are `canary.run/1` files or JUnit reports. They don't name
   their CI job, so the folder does.
-- `jobs.json` is optional. It is the job list GitHub's API returns for that run.
-  Other CI systems can come later.
+- `jobs.json` is optional. It is the job list GitHub's API returns for one
+  workflow. One commit starts several workflows, so a run's folder can hold
+  several lists (`jobs*.json`), and they are added up. The
+  [hand count](./audit-hand-count.md) showed why: every repeat in this repo is
+  between two workflows. Other CI systems can come later.
 - A job in `jobs.json` with no matching folder keeps its time and is listed as
   having no results. A folder with no matching job is listed as untimed. Neither
   is dropped.

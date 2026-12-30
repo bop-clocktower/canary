@@ -29,7 +29,8 @@
         "core",
         "ui",
         "util",
-        "coverage-map"
+        "coverage-map",
+        "audit"
       ]
     },
     {
@@ -86,6 +87,11 @@
     {
       "name": "coverage-map",
       "pattern": "ts/src/coverage-map/**",
+      "allowedDependencies": ["core", "util", "history"]
+    },
+    {
+      "name": "audit",
+      "pattern": "ts/src/audit/**",
       "allowedDependencies": ["core", "util", "history"]
     },
     {

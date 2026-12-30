@@ -21,6 +21,12 @@ under the project's former name) are documented in the
   values and URLs masked. Text shows only when it is a literal in a file passed
   with `--known`. A trace with no DOM snapshot exits 3. Numbers in ids and test
   ids are masked, but a name spelled out in one (`row-jane-doe`) is not.
+- **`canary audit <folder>` shows where CI time goes and which tests ran more
+  than once.** It reads downloaded JUnit or `canary.run/1` results and GitHub's
+  job lists, and reports wait time, machine time, tests that several jobs ran,
+  and test time by "ran against" label. `--compare` sets two groups of CI runs
+  side by side, with no verdict on fewer than five. It exits 3 if it read no
+  test results. See [the guide](docs/guides/audit.md).
 
 ### Fixed
 

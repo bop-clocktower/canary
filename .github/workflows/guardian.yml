@@ -51,11 +51,27 @@ jobs:
       # which is the honest trade: a verdict derived from a run that did not
       # complete is not a verdict.
       - name: Produce a coverage report for the guardian
-        run: npm --prefix ts test
+        run: >-
+          npm --prefix ts test -- --reporter=default --reporter=github-actions
+          --reporter=junit --outputFile.junit=/tmp/test-results/ts.xml
       - name: Produce the npm/ coverage report
         run: |
           npm --prefix npm ci
-          npm --prefix npm run test:coverage
+          npm --prefix npm run test:coverage -- \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=../scripts/node-junit-reporter.mjs \
+            --test-reporter-destination=/tmp/test-results/npm.xml
+
+      # What `canary audit` reads: the artifact is named after the job, so a
+      # download lands in the folder audit expects (docs/guides/audit.md).
+      - name: Upload test results for canary audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guardian
+          path: /tmp/test-results
+          if-no-files-found: error
+          retention-days: 7
       # An absent or empty lcov makes pr-check degrade to the heuristic tier and
       # still exit 0 — indistinguishable from the wiring above having worked.
       # Say so instead of inheriting a green (#508).

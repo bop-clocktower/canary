@@ -153,6 +153,14 @@ states, the control catalogue and why an empty control still prints.
 **Best for:** Handing an auditor or a procurement reviewer the record of what
 ran, without claiming a control is met.
 
+### [CI Audit Guide](./audit.md)
+
+`canary audit` reads downloaded CI results and shows wait time, machine time and
+the tests that more than one job ran. Covers the folder layout, how to download
+it from GitHub, comparing before and after, and what it can't catch.
+
+**Best for:** Asking "what is our CI time buying, and what runs twice?"
+
 ### [Coverage Map Guide](./coverage-map.md)
 
 `canary coverage-map report` lists every deployable in the tree from framework
