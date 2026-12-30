@@ -323,6 +323,10 @@ describe('heal-test (injected healer)', () => {
       expect(dry.code).toBe(0);
       expect(dry.stdout).toContain('Pattern fixes for');
       expect(dry.stdout).toContain('ready');
+      // Trimmed, and shown as typed: no quotes around the source line.
+      const lines = dry.stdout.split('\n');
+      expect(lines).toContain('  - before');
+      expect(lines).toContain('  + after');
 
       const applied = await invokeCanary(['heal-test', file], {
         deps: { makeHealer: () => fake({ heal: () => healResult(true) }) },

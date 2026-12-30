@@ -98,6 +98,11 @@ describe('a deploy manifest that is there but cannot be used (#2084)', () => {
       /"skills" is not an object/,
     ],
     [
+      'skills that are a number',
+      () => '{"schemaVersion":1,"skills":5}',
+      /"skills" is not an object/,
+    ],
+    [
       'workflows that are not an object',
       () => '{"schemaVersion":1,"skills":{},"workflows":null}',
       /"workflows" is not an object/,

@@ -15,7 +15,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { plain, md } = require('../../dist/reporters/hardening/text.js');
+const {
+  plain,
+  md,
+  splitCommands,
+  splitLineCommands,
+} = require('../../dist/reporters/hardening/text.js');
 const { visible } = require('../../dist/reporters/hardening/visible.js');
 
 const CORPUS = path.join(
@@ -42,5 +47,28 @@ describe('hardening corpus: npm copy of the policy', () => {
         assert.doesNotMatch(got, TERMINAL);
       });
     }
+  }
+});
+
+describe('runner prefix corpus: npm copy of the policy (#2053, #2079)', () => {
+  const { rows } = JSON.parse(
+    fs.readFileSync(
+      path.join(path.dirname(CORPUS), 'runner-prefix-corpus.json'),
+      'utf8',
+    ),
+  );
+
+  it('reads a non-empty corpus', () => {
+    assert.ok(rows.length > 10);
+  });
+
+  for (const row of rows) {
+    it(`${row.id}: gives the shared module's exact bytes`, () => {
+      assert.equal(splitCommands(plain(row.input)), row.expect.logLine);
+      assert.equal(
+        splitLineCommands(plain(row.input)),
+        row.expect.lineCommands,
+      );
+    });
   }
 });
