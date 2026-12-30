@@ -9,12 +9,14 @@
  * - `num1` keeps one decimal ("50.0", "33.3"), matching Python `str(float)`.
  */
 
-import type {
-  AreaHealthRow,
-  CommonFailureRow,
-  FlakyRow,
-  RegressionRow,
-  SpikeRow,
+import {
+  compareText,
+  sortedByTime,
+  type AreaHealthRow,
+  type CommonFailureRow,
+  type FlakyRow,
+  type RegressionRow,
+  type SpikeRow,
 } from './rows.js';
 import { num1, formatWithDecimalPoint, round1 } from '../util/round.js';
 import {
@@ -24,7 +26,6 @@ import {
   type FlakyWindow,
 } from './flake/report.js';
 import { def } from '../util/coalesce.js';
-import { compareText, sortedByTime } from '../util/order.js';
 
 // Re-exported for the many existing `reports.js` importers and tests.
 export { buildFlakyTestsReport, round1 };

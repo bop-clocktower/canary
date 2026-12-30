@@ -17,7 +17,7 @@
  *     with `rmSync(..., {recursive:true, force:true})` (shutil.rmtree). Neither
  *     end may run through a symlink (see `placeSkillDir`). The deploy manifest
  *     is written (no-follow, `writeFileNoFollow`) as
- *     `JSON.stringify(..., 2) + "\n"` run through {@link ensureAscii} to match
+ *     `JSON.stringify(..., 2) + "\n"` run through `ensureAscii` to match
  *     `json.dumps(indent=2)` (ensure_ascii defaults to True). Python text-mode
  *     writes `\n` verbatim on POSIX; the no-follow writer does the same. The manifest
  *     is round-tripped only by this module, so the file content is an internal
@@ -61,6 +61,7 @@ import {
 
 import { readJsonWithWarning } from './config-validation.js';
 import {
+  manifestText,
   readManifestDoc,
   type Manifest,
   type ManifestDoc,
@@ -102,7 +103,6 @@ import {
   writeFileNoFollow,
 } from './scaffolder.js';
 import { SkillInfo, SkillRegistry } from './skill-registry.js';
-import { ensureAscii } from '../util/ensure-ascii.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -208,8 +208,7 @@ const SKILLS_REL = ['.canary', 'skills'] as const;
 /**
  * Write the manifest. Read-modify-write of the whole document, because the
  * skill-deploy phase and the workflow-install phase each own one section and
- * both write this one file. `workflows` is omitted entirely when empty so a
- * skills-only manifest keeps its historical bytes.
+ * both write this one file.
  */
 function writeManifestDoc(targetRoot: string, doc: ManifestDoc): void {
   // CWE-59: a planted `.canary`, `.canary/skills` or manifest link would put
@@ -218,14 +217,7 @@ function writeManifestDoc(targetRoot: string, doc: ManifestDoc): void {
   const targetSkillsDir = join(targetRoot, ...SKILLS_REL);
   const manifestPath = join(targetSkillsDir, DEPLOY_MANIFEST_NAME);
   mkdirSync(targetSkillsDir, { recursive: true });
-  const payload: Record<string, unknown> = {
-    schemaVersion: 1,
-    skills: doc.skills,
-  };
-  if (Object.keys(doc.workflows).length > 0)
-    payload['workflows'] = doc.workflows;
-  const body = ensureAscii(JSON.stringify(payload, null, 2)) + '\n';
-  writeFileNoFollow(manifestPath, body);
+  writeFileNoFollow(manifestPath, manifestText(doc));
 }
 
 // ---------------------------------------------------------------------------

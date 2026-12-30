@@ -6,11 +6,9 @@
 
 import { readFileSync } from 'node:fs';
 
-import {
-  jsonErrorReason,
-  plain,
-  systemErrorReason,
-} from './hardening/index.js';
+import { ensureAscii } from '../util/ensure-ascii.js';
+import { jsonErrorReason, systemErrorReason } from './hardening/errors.js';
+import { plain } from './hardening/text.js';
 
 type ManifestEntry = { name: string; hash: string };
 export type Manifest = Record<string, ManifestEntry>;
@@ -89,6 +87,20 @@ export function readManifestDoc(path: string): ManifestDoc {
     skills: section<Manifest>(data, 'skills', path),
     workflows: section<WorkflowManifest>(data, 'workflows', path),
   };
+}
+
+/**
+ * The document as canary writes it. `workflows` is omitted when empty, so a
+ * skills-only manifest keeps its historical bytes.
+ */
+export function manifestText(doc: ManifestDoc): string {
+  const payload: Record<string, unknown> = {
+    schemaVersion: 1,
+    skills: doc.skills,
+  };
+  if (Object.keys(doc.workflows).length > 0)
+    payload['workflows'] = doc.workflows;
+  return ensureAscii(JSON.stringify(payload, null, 2)) + '\n';
 }
 
 /** One section; an absent one is empty, since canary omits empty workflows. */

@@ -33,7 +33,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCapture } from './subprocess-testkit.js';
@@ -150,13 +150,7 @@ process.exit(${exitCode});
     // in a temp directory has no sibling docs/roadmap.md — the unreadable
     // condition, reached without touching the real file.
     const orphan = join(dir, 'roadmap-sync.mjs');
-    // Its one import still points at the real file.
-    const lib = new URL('./lib/workflow-command.mjs', pathToFileURL(SCRIPT));
-    const source = readFileSync(SCRIPT, 'utf-8');
-    writeFileSync(
-      orphan,
-      source.replace('./lib/workflow-command.mjs', lib.href),
-    );
+    writeFileSync(orphan, readFileSync(SCRIPT, 'utf-8'));
 
     const { status, output } = runCapture(
       process.execPath,
@@ -213,14 +207,16 @@ process.exit(${exitCode});
     expect(run().status).toBe(3);
   });
 
-  it('names a CLI it cannot run without opening a CI command (#2129)', () => {
+  it('reports a CLI it cannot run without echoing its name (#2129)', () => {
     const bin = join(dir, 'no\n::error::PWN ##[error]PWN ##vso[a.b]PWN');
     const { status, output } = runCapture(process.execPath, [SCRIPT], {
       env: { PATH: dir, HARNESS_BIN: bin },
       failureStatus: 2,
     });
     expect(status).toBe(2);
-    expect(output).toContain('PWN');
-    expect(output).not.toMatch(/^\s*::|##\[|##vso/m);
+    expect(output).toContain(
+      'failed to run harness (from HARNESS_BIN): ENOENT',
+    );
+    expect(output).not.toContain('PWN');
   });
 });

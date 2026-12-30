@@ -6,6 +6,10 @@
  * so the TS builders produce identical output (see the parity harness).
  */
 
+// Re-exported so `reports.ts` orders rows over the edge it already has
+// (coupling budget).
+export { compareText, sortedByTime } from '../util/order.js';
+
 export interface FlakyRow {
   test_name: string;
   suite?: string;

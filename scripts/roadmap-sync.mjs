@@ -26,8 +26,6 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { logLine } from './lib/workflow-command.mjs';
-
 const REQUIRED_FLAG = '--no-state-change';
 const OVERRIDE_FLAG = '--i-know-this-rewrites-bodies';
 const passthrough = process.argv.slice(2);
@@ -153,7 +151,10 @@ const bin = process.env.HARNESS_BIN || 'harness';
 const result = spawnSync(bin, args, { stdio: 'inherit' });
 
 if (result.error) {
-  console.error(`x failed to run harness: ${logLine(result.error.message)}`);
+  // The code, not the message: that one quotes HARNESS_BIN, and a name in it
+  // could open a CI command (#2129).
+  const from = process.env.HARNESS_BIN ? ' (from HARNESS_BIN)' : '';
+  console.error(`x failed to run harness${from}: ${result.error.code}`);
   if (result.error.code === 'ENOENT') {
     console.error('  Install it with: npm install -g @harness-engineering/cli');
   }
