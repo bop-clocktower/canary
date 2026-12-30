@@ -16,6 +16,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import {
   loadTerms,
@@ -146,45 +149,46 @@ function reportImplausible(terms) {
   if (odd.length === 0) return;
   const first = odd[0];
   console.log(
-    `${PREFIX} WARNING: ${odd.length} denylist term(s) do not look like identifiers ` +
-      `(3+ all-lowercase words, e.g. ${first.split(/\s+/).length} words starting ` +
-      `${JSON.stringify(first.slice(0, 3))}). They are still matched; check the ` +
-      `denylist for stray prose.`,
+    logNote(
+      `${PREFIX} WARNING: ${odd.length} denylist term(s) do not look like identifiers ` +
+        `(3+ all-lowercase words, e.g. ${first.split(/\s+/).length} words starting ` +
+        `${JSON.stringify(first.slice(0, 3))}). They are still matched; check the ` +
+        `denylist for stray prose.`,
+    ),
   );
 }
 
 function reportJson(result) {
-  console.log(
-    JSON.stringify(
-      {
-        schema_version: SCHEMA_VERSION,
-        skill: 'canary-strix',
-        abstained: result.abstained ?? null,
-        term_count: result.terms.length,
-        sources: result.sources,
-        files_scanned: result.files?.scanned ?? 0,
-        commits_scanned: result.authorship?.scanned ?? 0,
-        findings: result.findings,
-      },
-      null,
-      2,
-    ),
-  );
+  const doc = {
+    schema_version: SCHEMA_VERSION,
+    skill: 'canary-strix',
+    abstained: result.abstained ?? null,
+    term_count: result.terms.length,
+    sources: result.sources,
+    files_scanned: result.files?.scanned ?? 0,
+    commits_scanned: result.authorship?.scanned ?? 0,
+    findings: result.findings,
+  };
+  console.log(logJson(JSON.stringify(doc, null, 2)));
 }
 
 /** Caveats that qualify an otherwise-clean line. Never silent. */
 function reportCaveats(result) {
   if (result.committedSource) {
     console.error(
-      `${PREFIX} note: terms were read from ${COMPANY_FILE}, which is ` +
-        'COMMITTED. On a public repo that publishes the list of identifiers ' +
-        `you are hiding -- use ${DENYLIST_ENV} or ${DENYLIST_FILE} instead.`,
+      logNote(
+        `${PREFIX} note: terms were read from ${COMPANY_FILE}, which is ` +
+          'COMMITTED. On a public repo that publishes the list of identifiers ' +
+          `you are hiding -- use ${DENYLIST_ENV} or ${DENYLIST_FILE} instead.`,
+      ),
     );
   }
   if (result.authorship?.unavailable) {
     console.error(
-      `${PREFIX} authorship scan could not run: ${result.authorship.unavailable}. ` +
-        'Files were scanned; commits were not.',
+      logNote(
+        `${PREFIX} authorship scan could not run: ${result.authorship.unavailable}. ` +
+          'Files were scanned; commits were not.',
+      ),
     );
   }
 }
@@ -194,9 +198,11 @@ function report(result, json) {
 
   if (result.abstained) {
     console.error(
-      `${PREFIX} ABSTAINED -- ${result.abstained}.\n` +
-        'Nothing was matched, so this is not a clean result. Configure terms in ' +
-        `${DENYLIST_ENV}, ${DENYLIST_FILE}, or ${COMPANY_FILE}.`,
+      logText(
+        `${PREFIX} ABSTAINED -- ${result.abstained}.\n` +
+          'Nothing was matched, so this is not a clean result. Configure terms in ' +
+          `${DENYLIST_ENV}, ${DENYLIST_FILE}, or ${COMPANY_FILE}.`,
+      ),
     );
     return;
   }
@@ -204,15 +210,19 @@ function report(result, json) {
   for (const f of result.findings) {
     const where = f.file ? `${f.file}:${f.line}` : f.commit;
     const what = f.fields ? ` (${f.fields.join('/')})` : '';
-    console.log(`${f.rule}  ${where}${what}\n    ${ARROW} ${f.detail}`);
+    console.log(
+      logText(`${f.rule}  ${where}${what}\n    ${ARROW} ${f.detail}`),
+    );
   }
 
   // The denominators, always -- a verdict without them cannot be checked.
   console.log(
-    `${PREFIX} ${result.findings.length} finding(s) over ` +
-      `${result.files.scanned} file(s) and ` +
-      `${result.authorship?.scanned ?? 0} commit(s), ` +
-      `${result.terms.length} term(s) from ${result.sources.join(' + ')}.`,
+    logNote(
+      `${PREFIX} ${result.findings.length} finding(s) over ` +
+        `${result.files.scanned} file(s) and ` +
+        `${result.authorship?.scanned ?? 0} commit(s), ` +
+        `${result.terms.length} term(s) from ${result.sources.join(' + ')}.`,
+    ),
   );
   reportImplausible(result.implausible);
   reportCaveats(result);

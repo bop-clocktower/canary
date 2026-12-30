@@ -140,7 +140,8 @@ function stubbedBin(dir: string): string {
     join(dir, 'dist', 'cli-common.js'),
     'export class CliExitError extends Error {\n' +
       '  constructor(code) { super(`exit ${code}`); this.code = code; }\n' +
-      '}\n',
+      '}\n' +
+      'export const crashReport = (err) => `inert: ${err.message}`;\n',
   );
   writeFileSync(
     join(dir, 'dist', 'cli.js'),
@@ -238,10 +239,10 @@ describe('canary bin drains stdout/stderr before process.exit (#1284)', () => {
     expect(run.stdout).toBe('{"mode":"usage"}\n');
   });
 
-  it('unexpected crash: the error reaches stderr before exit 1', () => {
+  it('unexpected crash: the error reaches stderr, inert, before exit 1', () => {
     const run = runProbed([bin, 'crash'], dir);
     expect(run.report).toEqual({ pending: 0, code: 1 });
-    expect(run.stderr).toMatch(/boom/);
+    expect(run.stderr).toBe('inert: boom\n');
   });
 
   it('success: no forced exit, output delivered', () => {

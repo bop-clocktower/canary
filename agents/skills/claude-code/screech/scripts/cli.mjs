@@ -24,6 +24,8 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { loadRuns, runsForBranch } from './history.mjs';
 import { assessBranch } from './redness.mjs';
@@ -95,7 +97,7 @@ export function main(argv = []) {
     runs = runsForBranch(loadRuns(args.history), args.branch);
   } catch (exc) {
     // A bad --history path is an error, never "the branch looks fine".
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(logNote(`${PREFIX} ${exc.message}`));
     return 1;
   }
 
@@ -106,13 +108,13 @@ export function main(argv = []) {
       : null;
   const blast = renderBlast({ branch: args.branch, assessment, cluster });
 
-  console.log(blast.markdown);
+  console.log(logText(blast.markdown));
   for (const annotation of blast.annotations) console.log(annotation);
 
   if (args.out) {
     const failure = writeArtifact(args.out, blast.markdown);
     if (failure) {
-      console.error(`${PREFIX} ${failure}`);
+      console.error(logNote(`${PREFIX} ${failure}`));
       return 1;
     }
   }

@@ -12,16 +12,29 @@
  * twins of ts/src/core/hardening/human.ts: change the shapes together.
  */
 
-import { plain } from './reporters/hardening/text.js';
-import { visible } from './reporters/hardening/visible.js';
+import { plain, splitLineCommands } from './reporters/hardening/text.js';
+import { visible as shown } from './reporters/hardening/visible.js';
 
-export { visible };
+/** The runner commands a `##` opens, wherever on a line it sits (text.ts). */
+const HASH_COMMAND = /##(?=\[|vso)/g;
+
+/** The ADR 0051 `visible`, quoted; a runner command is escaped as well. */
+export const visible = (value: unknown): string =>
+  shown(value).replace(HASH_COMMAND, '#\\x23');
+
+/** A `--json` document that holds no runner command and parses the same. */
+export const json = (value: unknown): string =>
+  JSON.stringify(value, null, 2).replace(HASH_COMMAND, '#\\u0023');
 
 /** A terminal line's worth of one value, in code points (as human.ts). */
 const MAX_LINE = 1000;
 
-/** One inert line: the ADR 0051 `plain`, clamped at {@link MAX_LINE}. */
-export const text = (value: unknown): string => plain(value, MAX_LINE);
+/**
+ * One inert line: the ADR 0051 `plain`, clamped at {@link MAX_LINE}, that a CI
+ * runner cannot read as a command (#2079), as human.ts's `text`.
+ */
+export const text = (value: unknown): string =>
+  splitLineCommands(plain(value, MAX_LINE));
 
 /**
  * A multi-line value with its lines kept: CRLF, CR and LF each end a line, so

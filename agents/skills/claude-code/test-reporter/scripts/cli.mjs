@@ -10,7 +10,8 @@
 //                           CANARY_NO_FLAVOR=1 / NO_FLAVOR=1)
 //
 // Exit code: 1 when any test failed; 3 (abstained) when no test executed --
-// zero tests listed, or every one skipped (#1934); else 0.
+// zero tests listed, or every one skipped (#1934) or of unknown status
+// (#2074); else 0.
 //
 // Invoked via `canary skills run canary-test-reporter -- --results <json>`.
 
@@ -21,22 +22,18 @@ import {
   formatUsageError,
   EXIT_USAGE,
 } from '../../../lib/parse-args.mjs';
-import { parseResults } from './parse.mjs';
+import { abstentionReason, parseResults } from './parse.mjs';
 import { renderMarkdown } from './render.mjs';
 import { renderJson } from './json_report.mjs';
 import { DEFAULT_LINES_PATH, voiceFooter } from './voice.mjs';
+import { logJson, logNote, logText } from '../../../lib/ci-log.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
+import { ABSTAINED_LINE } from '../../../lib/playwright-status.mjs';
 
 const PREFIX = 'canary-test-reporter:';
-const DASH = '\u2014'; // em dash
 
 /** Exit code reserved family-wide for "abstained" (ADR 0009, #508 D4). */
 const EXIT_ABSTAINED = 3;
-
-// #508 convention line (the same wording as ts/src/core/gate-result.ts and
-// the other skill CLIs).
-const ABSTAINED_LINE =
-  '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
 
 const USAGE =
   'usage: canary-test-reporter [-h] --results PATH [--markdown-out PATH]\n' +
@@ -75,7 +72,7 @@ export function main(argv = []) {
   }
 
   if (!fs.existsSync(args.results)) {
-    console.error(`${PREFIX} results file not found: ${args.results}`);
+    console.error(logNote(`${PREFIX} results file not found: ${args.results}`));
     return 1;
   }
 
@@ -83,12 +80,13 @@ export function main(argv = []) {
   try {
     data = parseResults(args.results);
   } catch (exc) {
-    console.error(`${PREFIX} ${exc.message}`);
+    console.error(logNote(`${PREFIX} ${exc.message}`));
     return 1;
   }
 
   // Voice is appended to the Markdown only, after every machine output input
   // is fixed: the JSON and the exit code below never see it (#340 invariant).
+  // The files are made inert like the log: a later step may print them.
   const markdown =
     renderMarkdown(data) +
     voiceFooter(data, {
@@ -98,14 +96,14 @@ export function main(argv = []) {
     });
 
   if (args.markdownOut) {
-    fs.writeFileSync(args.markdownOut, markdown, 'utf8');
+    fs.writeFileSync(args.markdownOut, logText(markdown), 'utf8');
   } else if (!args.jsonOut) {
     // Python `print(markdown, end="")` -- no trailing newline is added.
-    process.stdout.write(markdown);
+    process.stdout.write(logText(markdown));
   }
 
   if (args.jsonOut) {
-    fs.writeFileSync(args.jsonOut, renderJson(data), 'utf8');
+    fs.writeFileSync(args.jsonOut, logJson(renderJson(data)), 'utf8');
   }
 
   return exitCodeFor(data);
@@ -114,25 +112,14 @@ export function main(argv = []) {
 /**
  * 1 when any test failed; 3 (abstained) when no test executed, because a run
  * that checked nothing is not a pass (#1934); else 0. The reports are already
- * written, so an abstention still leaves them for the job's artifacts.
+ * written, and say the same thing themselves (#2074).
  */
 function exitCodeFor(data) {
   if (data.failed > 0) return 1;
-  if (data.total - data.skipped > 0) return 0;
-  console.error(`${PREFIX} ${abstainedText(data.total)}`);
+  const reason = abstentionReason(data);
+  if (reason === null) return 0;
+  console.error(logText(`${PREFIX} ABSTAINED: ${reason}.\n${ABSTAINED_LINE}`));
   return EXIT_ABSTAINED;
-}
-
-/** The collapsed denominator, why it collapsed, then the convention line. */
-function abstainedText(total) {
-  const why =
-    total === 0
-      ? 'the results file lists no test'
-      : 'every test in the results file was skipped';
-  return (
-    `ABSTAINED: 0 of ${total} test${total === 1 ? '' : 's'} executed ` +
-    `${DASH} ${why}.\n${ABSTAINED_LINE}`
-  );
 }
 
 // Direct execution (the skill runner execs this file via its shebang).

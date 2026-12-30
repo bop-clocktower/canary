@@ -87,7 +87,12 @@ describe('#1024: a trimmed store still feeds every read-side window', () => {
     expect(store.countRuns()).toBe(60);
 
     const result = trimStoreToNewest(path, FLEET_HEALTH_KEEP);
-    expect(result).toEqual({ before: 60, after: 50, removed: 10 });
+    expect(result).toEqual({
+      before: 60,
+      after: 50,
+      removed: 10,
+      undated: 0,
+    });
 
     // The point of the whole exercise: the 30-run reader is not starved.
     const summary = store.querySummary('ts-engine', ANALYZE_WINDOW);

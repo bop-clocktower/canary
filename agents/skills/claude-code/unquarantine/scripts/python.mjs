@@ -10,7 +10,7 @@
 // audit abstains rather than call a test released.
 
 const PY_DEF = /^(\s*)(?:async\s+)?def\s+(\w+)\s*\(/;
-const PY_CLASS = /^(\s*)class\s+\w+/;
+const PY_CLASS = /^\s*class\s+(\w+)/;
 const PY_SKIP =
   /^\s*@((?:pytest\.)?mark\.(?:skip|skipif|xfail)\b.*|unittest\.(?:skip|skipIf|skipUnless|expectedFailure)\b.*)$/;
 const PYTESTMARK = /^pytestmark\s*=[\s\S]{0,300}?\b(?:skip|skipif|xfail)\b/m;
@@ -70,7 +70,8 @@ function decoratorAt(lines, i) {
  * Every python test function, with the skip decorators that apply to it: its
  * own, then those of the classes it is nested in. `markerLine` is the first
  * own decorator, else the def itself (a class's skip is shared by its methods,
- * so the def keeps each method's marker distinct).
+ * so the def keeps each method's marker distinct). `within` names those
+ * classes, outermost first.
  */
 export function pyDeclarations(source) {
   const lines = source.split('\n');
@@ -96,9 +97,11 @@ export function pyDeclarations(source) {
         line: i + 1,
         markerLine: stack.length ? stack[0].line : i + 1,
         decorators: [...skipsOf(stack), ...classes.flatMap((c) => c.skips)],
+        within: classes.map((c) => c.name),
       });
-    } else if (PY_CLASS.test(text)) {
-      classes.push({ indent, skips: skipsOf(stack) });
+    } else {
+      const cls = PY_CLASS.exec(text);
+      if (cls) classes.push({ indent, name: cls[1], skips: skipsOf(stack) });
     }
     stack = [];
   }

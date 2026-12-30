@@ -44,17 +44,25 @@ canary skills run canary-test-reporter -- --help
 
 **Exit codes:**
 
-| Code | Meaning                                                                       |
-| ---- | ----------------------------------------------------------------------------- |
-| `0`  | At least one test executed and none failed                                    |
-| `1`  | A test failed, or the results file is missing or unreadable                   |
-| `2`  | Usage error: `--results` missing, or an unknown flag                          |
-| `3`  | Abstained: no test executed — zero tests listed, or every one skipped (#1934) |
+| Code | Meaning                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------- |
+| `0`  | At least one test executed and none failed                                                           |
+| `1`  | A test failed, or the results file is missing or unreadable                                          |
+| `2`  | Usage error: `--results` missing, or an unknown flag                                                 |
+| `3`  | Abstained: no test executed — none listed, or every one skipped (#1934) or of unknown status (#2074) |
 
 Flaky tests never affect the exit code, and neither do skipped tests while at
 least one test executed. An abstention still writes every report it was asked
 for, then prints `ABSTAINED: 0 of N tests executed` to stderr: a run that
-checked nothing is not a pass.
+checked nothing is not a pass. Both reports carry the same reason, so an
+uploaded report does not depend on stderr: the Markdown as a quoted `Abstained`
+line under the counts, the JSON as `summary.abstained` and
+`summary.abstention_reason`.
+
+A test of unknown status (no `status`, or `unknown`) counts as not executed, in
+this skill and in `canary-fail-fast` alike: a run of only such tests abstains,
+and beside real results the real results decide. If one of its attempts failed,
+the test did run, and it counts as a failure (or as flaky, if a retry passed).
 
 **Voice footer (#340).** When a run has failures or flakes, the Markdown ends
 with one voiced line in Black Canary's voice, under an attribution line:
@@ -118,7 +126,11 @@ Received: 200
     "failed": 2,
     "flaky": 1,
     "skipped": 1,
-    "duration_ms": 12400
+    "duration_ms": 12400,
+    "unknown": 0,
+    "checked": 17,
+    "abstained": false,
+    "abstention_reason": null
   },
   "results": [
     {
@@ -134,7 +146,10 @@ Received: 200
 ```
 
 The `version` field pins the contract for downstream tooling. `results` includes
-**all** tests so external tools can compute their own views.
+**all** tests so external tools can compute their own views; a `status` is
+`passed`, `failed`, `flaky`, `skipped` or `unknown`. `summary.checked` is the
+number of tests that executed. The Markdown shows an `Unknown status` section
+and count only when there is such a test.
 
 Test titles, files and error text are the suite's, so a pull request's (ADR
 0051, issue 1965). A title becomes its heading through the shared `md`, so it

@@ -17,7 +17,7 @@
  *     with `rmSync(..., {recursive:true, force:true})` (shutil.rmtree). Neither
  *     end may run through a symlink (see `placeSkillDir`). The deploy manifest
  *     is written (no-follow, `writeFileNoFollow`) as
- *     `JSON.stringify(..., 2) + "\n"` run through {@link ensureAscii} to match
+ *     `JSON.stringify(..., 2) + "\n"` run through `ensureAscii` to match
  *     `json.dumps(indent=2)` (ensure_ascii defaults to True). Python text-mode
  *     writes `\n` verbatim on POSIX; the no-follow writer does the same. The manifest
  *     is round-tripped only by this module, so the file content is an internal
@@ -60,6 +60,12 @@ import {
 } from 'node:path';
 
 import { readJsonWithWarning } from './config-validation.js';
+import {
+  manifestText,
+  readManifestDoc,
+  type Manifest,
+  type ManifestDoc,
+} from './deploy-manifest.js';
 import { uncertainDetectionMessage } from './detection.js';
 import {
   CONFIG_PROBES,
@@ -97,7 +103,6 @@ import {
   writeFileNoFollow,
 } from './scaffolder.js';
 import { SkillInfo, SkillRegistry } from './skill-registry.js';
-import { ensureAscii } from '../util/ensure-ascii.js';
 
 // ---------------------------------------------------------------------------
 // Python-compatibility helpers (copied locally per-module, matching reporter.ts)
@@ -126,32 +131,6 @@ const EMDASH = '\u{2014}'; // em dash
 // Lives beside the deployed skills; never a deployable skill itself (leading dot
 // -> skipped by the skill scanner).
 export const DEPLOY_MANIFEST_NAME = '.deploy-manifest.json';
-
-type ManifestEntry = { name: string; hash: string };
-type Manifest = Record<string, ManifestEntry>;
-
-/**
- * Provenance for one installed workflow (#459), keyed by the file name under
- * `.github/workflows/`.
- *
- * `version` is the load-bearing field. Workflow install NEVER overwrites a
- * differing file, so without a recorded version a corrected template could
- * never be pushed to a repo that already adopted a broken one: the report
- * could only say "these differ". With it, the report can distinguish "you have
- * v1, the overlay ships v2, and you have not touched it" (safe to take with
- * `--force`) from "you edited this yourself". #369 is the concrete case -- a
- * shipped guardian template whose gate silently no-ops.
- */
-type WorkflowManifestEntry = {
-  skill: string;
-  template: string;
-  version: string;
-  hash: string;
-};
-type WorkflowManifest = Record<string, WorkflowManifestEntry>;
-
-/** The whole manifest document: skill provenance plus workflow provenance. */
-type ManifestDoc = { skills: Manifest; workflows: WorkflowManifest };
 
 /**
  * A stable sha256 of every file under *skillDir* (component-sorted rel-path +
@@ -223,65 +202,30 @@ function collectRelFiles(dir: string): string[] {
   return out;
 }
 
-/** An object-valued manifest section, or `{}` when absent/malformed. */
-function manifestSection<T>(data: unknown, key: string): T {
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    return {} as T;
-  }
-  const section = (data as Record<string, unknown>)[key];
-  if (
-    section === null ||
-    typeof section !== 'object' ||
-    Array.isArray(section)
-  ) {
-    return {} as T;
-  }
-  return section as T;
-}
-
-/**
- * Read the whole manifest document (skills + workflows). Both sections default
- * to `{}` when the file is absent, unreadable, or malformed -- provenance is
- * best-effort and never blocks a deploy.
- */
-function readManifestDoc(targetSkillsDir: string): ManifestDoc {
-  const manifestPath = join(targetSkillsDir, DEPLOY_MANIFEST_NAME);
-  let data: unknown;
-  try {
-    data = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-  } catch {
-    return { skills: {}, workflows: {} };
-  }
-  return {
-    skills: manifestSection<Manifest>(data, 'skills'),
-    workflows: manifestSection<WorkflowManifest>(data, 'workflows'),
-  };
-}
-
 /** Where deployed skills live, relative to the target root. */
 const SKILLS_REL = ['.canary', 'skills'] as const;
 
 /**
+ * Refuse a linked manifest. Called before each copy too, not only before the
+ * manifest write: files copied first would have no record of who wrote them.
+ */
+function refuseLinkedManifest(targetRoot: string): void {
+  refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, DEPLOY_MANIFEST_NAME));
+}
+
+/**
  * Write the manifest. Read-modify-write of the whole document, because the
  * skill-deploy phase and the workflow-install phase each own one section and
- * both write this one file. `workflows` is omitted entirely when empty so a
- * skills-only manifest keeps its historical bytes.
+ * both write this one file.
  */
 function writeManifestDoc(targetRoot: string, doc: ManifestDoc): void {
   // CWE-59: a planted `.canary`, `.canary/skills` or manifest link would put
   // this write outside the target. Refused by name; the open never follows.
-  refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, DEPLOY_MANIFEST_NAME));
+  refuseLinkedManifest(targetRoot);
   const targetSkillsDir = join(targetRoot, ...SKILLS_REL);
   const manifestPath = join(targetSkillsDir, DEPLOY_MANIFEST_NAME);
   mkdirSync(targetSkillsDir, { recursive: true });
-  const payload: Record<string, unknown> = {
-    schemaVersion: 1,
-    skills: doc.skills,
-  };
-  if (Object.keys(doc.workflows).length > 0)
-    payload['workflows'] = doc.workflows;
-  const body = ensureAscii(JSON.stringify(payload, null, 2)) + '\n';
-  writeFileNoFollow(manifestPath, body);
+  writeFileNoFollow(manifestPath, manifestText(doc));
 }
 
 // ---------------------------------------------------------------------------
@@ -530,6 +474,7 @@ function placeSkillDir(
   // absolute link into the machine that ran migrate. Intra-skill relative
   // links are kept verbatim, so they stay valid inside the copy.
   refuseSymlinkBelow(targetRoot, join(...SKILLS_REL, dirName));
+  refuseLinkedManifest(targetRoot);
   const source = realpathSync(skillDir);
   refuseEscapingLinks(source);
   const dest = join(targetRoot, ...SKILLS_REL, dirName);
@@ -2217,7 +2162,7 @@ export class HarnessMigrator {
     ).coreOverrideRefuser();
 
     const targetSkillsDir = join(targetRoot, '.canary', 'skills');
-    const doc = readManifestDoc(targetSkillsDir);
+    const doc = readManifestDoc(join(targetSkillsDir, DEPLOY_MANIFEST_NAME));
     const manifest = doc.skills;
     let manifestDirty = false;
 
@@ -2352,7 +2297,7 @@ export class HarnessMigrator {
     const results: WorkflowInstallResult[] = [];
     const skills = this.collectOverlaySkills(shapes, overlayPath);
     const targetSkillsDir = join(targetRoot, '.canary', 'skills');
-    const doc = readManifestDoc(targetSkillsDir);
+    const doc = readManifestDoc(join(targetSkillsDir, DEPLOY_MANIFEST_NAME));
     const workflowsDir = join(targetRoot, '.github', 'workflows');
     let manifestDirty = false;
     // #1008: refuse a colliding overlay before anything is written, so a dry
@@ -2460,6 +2405,7 @@ export class HarnessMigrator {
           // CWE-59: a planted `.github` / `workflows` / `<name>.yml` link
           // would carry these bytes outside the target. Refused by name.
           refuseSymlinkBelow(targetRoot, join('.github', 'workflows', name));
+          refuseLinkedManifest(targetRoot);
           mkdirSync(workflowsDir, { recursive: true });
           writeFileNoFollow(dest, templateBytes);
           record();
@@ -2587,7 +2533,9 @@ export class HarnessMigrator {
     const shapes = unionShapes(shape, ctx.workspace);
     const skills = this.collectOverlaySkills(shapes, overlayPath);
     const targetSkillsDir = join(projectRoot, '.canary', 'skills');
-    const manifest = readManifestDoc(targetSkillsDir).skills;
+    const manifest = readManifestDoc(
+      join(targetSkillsDir, DEPLOY_MANIFEST_NAME),
+    ).skills;
 
     const refuse = new SkillRegistry(
       this.home,

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T03:04:46.479Z",
-  "updatedFrom": "c73951814b8828908ed80c744c29d53ae533f25d",
+  "updatedAt": "2026-12-30T08:21:42.130Z",
+  "updatedFrom": "830fdbe5ff3a53d21f7f02b8efdf5865edef3441",
   "metrics": {
     "circular-deps": {
       "value": 0,
@@ -103,7 +103,7 @@
       "violationIds": []
     },
     "module-size": {
-      "value": 75410,
+      "value": 76539,
       "violationIds": [
         "0ce917cfa1195435f48f1a62370fee6d7161d2c77ce70c2ef30109ac3fda89de",
         "9d97cc82b1f999dff3ab991a7e5684bfc82b57d778639978efc29cca6a17b287",

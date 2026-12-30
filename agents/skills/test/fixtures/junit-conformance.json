@@ -1,0 +1,264 @@
+{
+  "about": "One set of JUnit reports for canary's four JUnit readers (#2084): history (ts/src/history/formats/junit-report.ts), the ingest reporter (npm/src/reporters/ingest/junit.ts), canary-unquarantine and canary-savant (both on agents/skills/lib/junit-cases.mjs). Each reader must find exactly `cases`, with these identities and outcomes. `readers` names a reader whose outcome differs, on purpose or as a known gap. The pytest reports are real pytest output with hosts, times and messages removed.",
+  "documents": [
+    {
+      "id": "pytest-xunit2",
+      "note": "pytest --junitxml, the default family: no file attribute; test_td failed and then failed its teardown, so it is reported twice",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><testsuites name=\"pytest tests\"><testsuite name=\"pytest\" errors=\"2\" failures=\"2\" skipped=\"2\" tests=\"15\" time=\"0.010\"><testcase classname=\"tests.test_orders\" name=\"test_plain\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_total[1]\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_total[2]\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[a&amp;b&lt;c&gt;]\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[x.y::z]\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[new\\nline]\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[q&quot;q]\" time=\"0.010\" /><testcase classname=\"tests.test_orders.TestRefund\" name=\"test_full\" time=\"0.010\" /><testcase classname=\"tests.test_orders.TestRefund\" name=\"test_part[1]\" time=\"0.010\" /><testcase classname=\"tests.test_orders.TestRefund\" name=\"test_part[2]\" time=\"0.010\"><failure message=\"m\"></failure></testcase><testcase classname=\"tests.test_orders.TestRefund.TestDeep\" name=\"test_in\" time=\"0.010\"><skipped type=\"pytest.skip\" message=\"m\"></skipped></testcase><testcase classname=\"tests.test_orders\" name=\"test_td\" time=\"0.010\"><failure message=\"m\"></failure></testcase><testcase classname=\"tests.test_orders\" name=\"test_td\" time=\"0.010\"><error message=\"m\"></error></testcase><testcase classname=\"tests.test_orders\" name=\"test_td2\" time=\"0.010\"><error message=\"m\"></error></testcase><testcase classname=\"tests.test_orders\" name=\"test_xf\" time=\"0.010\"><skipped type=\"pytest.xfail\" message=\"m\" /></testcase></testsuite></testsuites>",
+      "cases": [
+        {
+          "classname": "tests.test_orders",
+          "name": "test_plain",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_total[1]",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_total[2]",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[a&b<c>]",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[x.y::z]",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[new\\nline]",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[q\"q]",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund",
+          "name": "test_full",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund",
+          "name": "test_part[1]",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund",
+          "name": "test_part[2]",
+          "file": "",
+          "outcome": "fail"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund.TestDeep",
+          "name": "test_in",
+          "file": "",
+          "outcome": "skipped"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_td",
+          "file": "",
+          "outcome": "fail"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_td2",
+          "file": "",
+          "outcome": "fail"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_xf",
+          "file": "",
+          "outcome": "skipped"
+        }
+      ]
+    },
+    {
+      "id": "pytest-xunit1",
+      "note": "pytest -o junit_family=xunit1: a file attribute on every case",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><testsuites name=\"pytest tests\"><testsuite name=\"pytest\" errors=\"2\" failures=\"2\" skipped=\"2\" tests=\"15\" time=\"0.010\"><testcase classname=\"tests.test_orders\" name=\"test_plain\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_total[1]\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_total[2]\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[a&amp;b&lt;c&gt;]\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[x.y::z]\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[new\\nline]\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders\" name=\"test_text[q&quot;q]\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders.TestRefund\" name=\"test_full\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders.TestRefund\" name=\"test_part[1]\" file=\"tests/test_orders.py\" time=\"0.010\" /><testcase classname=\"tests.test_orders.TestRefund\" name=\"test_part[2]\" file=\"tests/test_orders.py\" time=\"0.010\"><failure message=\"m\"></failure></testcase><testcase classname=\"tests.test_orders.TestRefund.TestDeep\" name=\"test_in\" file=\"tests/test_orders.py\" time=\"0.010\"><skipped type=\"pytest.skip\" message=\"m\"></skipped></testcase><testcase classname=\"tests.test_orders\" name=\"test_td\" file=\"tests/test_orders.py\" time=\"0.010\"><failure message=\"m\"></failure></testcase><testcase classname=\"tests.test_orders\" name=\"test_td\" file=\"tests/test_orders.py\" time=\"0.010\"><error message=\"m\"></error></testcase><testcase classname=\"tests.test_orders\" name=\"test_td2\" file=\"tests/test_orders.py\" time=\"0.010\"><error message=\"m\"></error></testcase><testcase classname=\"tests.test_orders\" name=\"test_xf\" file=\"tests/test_orders.py\" time=\"0.010\"><skipped type=\"pytest.xfail\" message=\"m\" /></testcase></testsuite></testsuites>",
+      "cases": [
+        {
+          "classname": "tests.test_orders",
+          "name": "test_plain",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_total[1]",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_total[2]",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[a&b<c>]",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[x.y::z]",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[new\\nline]",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_text[q\"q]",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund",
+          "name": "test_full",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund",
+          "name": "test_part[1]",
+          "file": "tests/test_orders.py",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund",
+          "name": "test_part[2]",
+          "file": "tests/test_orders.py",
+          "outcome": "fail"
+        },
+        {
+          "classname": "tests.test_orders.TestRefund.TestDeep",
+          "name": "test_in",
+          "file": "tests/test_orders.py",
+          "outcome": "skipped"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_td",
+          "file": "tests/test_orders.py",
+          "outcome": "fail"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_td2",
+          "file": "tests/test_orders.py",
+          "outcome": "fail"
+        },
+        {
+          "classname": "tests.test_orders",
+          "name": "test_xf",
+          "file": "tests/test_orders.py",
+          "outcome": "skipped"
+        }
+      ]
+    },
+    {
+      "id": "pytest-rerunfailures",
+      "note": "pytest --reruns 1: each failed attempt is one more bare <testcase>, so test_f failed once and nothing in the report says so but the repeat",
+      "xml": "<?xml version=\"1.0\" encoding=\"utf-8\"?><testsuites name=\"pytest tests\"><testsuite name=\"pytest\" errors=\"0\" failures=\"1\" skipped=\"0\" tests=\"2\" time=\"0.010\"><testcase classname=\"tests.test_flaky\" name=\"test_f\" time=\"0.010\" /><testcase classname=\"tests.test_flaky\" name=\"test_f\" time=\"0.010\" /><testcase classname=\"tests.test_flaky\" name=\"test_never\" time=\"0.010\" /><testcase classname=\"tests.test_flaky\" name=\"test_never\" time=\"0.010\"><failure message=\"m\"></failure></testcase></testsuite></testsuites>",
+      "cases": [
+        {
+          "classname": "tests.test_flaky",
+          "name": "test_f",
+          "file": "",
+          "outcome": "flaky",
+          "readers": {
+            "history": "pass",
+            "ingest": "pass",
+            "savant": "pass"
+          }
+        },
+        {
+          "classname": "tests.test_flaky",
+          "name": "test_never",
+          "file": "",
+          "outcome": "fail"
+        }
+      ]
+    },
+    {
+      "id": "surefire-retries",
+      "note": "Maven surefire: a retried case is one element with retry children",
+      "xml": "<?xml version=\"1.0\"?><testsuite name=\"com.example.CartTest\"><testcase classname=\"com.example.CartTest\" name=\"retried\"><flakyFailure message=\"m\">at line 1</flakyFailure></testcase><testcase classname=\"com.example.CartTest\" name=\"gaveUp\"><failure message=\"m\"/><rerunFailure message=\"m\"/></testcase></testsuite>",
+      "cases": [
+        {
+          "classname": "com.example.CartTest",
+          "name": "retried",
+          "file": "",
+          "outcome": "flaky",
+          "readers": {
+            "savant": "pass"
+          }
+        },
+        {
+          "classname": "com.example.CartTest",
+          "name": "gaveUp",
+          "file": "",
+          "outcome": "fail"
+        }
+      ]
+    },
+    {
+      "id": "quoting",
+      "note": "Legal XML that a naive scan misreads: single quotes, a raw > in a value, character references, attribute names that end in name, and a case quoted in output or a comment",
+      "xml": "<testsuites><testsuite name=\"s\"><testcase name='single \"quoted\"' classname='tests.test_q'/><testcase data-name=\"wrong\" classname=\"tests.test_q\" name=\"a > b\"/><testcase classname=\"tests.test_q\" name=\"caf&#233;&#x21;&#x110000;\"><failure message=\"m\"/></testcase><testcase classname=\"tests.test_q\" name=\"noisy\"><system-out><![CDATA[<failure/></testcase><testcase classname=\"tests.test_q\" name=\"ghost\"/>]]></system-out></testcase><!-- <testcase classname=\"tests.test_q\" name=\"commented\"/> --></testsuite></testsuites>",
+      "cases": [
+        {
+          "classname": "tests.test_q",
+          "name": "single \"quoted\"",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_q",
+          "name": "a > b",
+          "file": "",
+          "outcome": "pass"
+        },
+        {
+          "classname": "tests.test_q",
+          "name": "café!&#x110000;",
+          "file": "",
+          "outcome": "fail"
+        },
+        {
+          "classname": "tests.test_q",
+          "name": "noisy",
+          "file": "",
+          "outcome": "pass"
+        }
+      ]
+    }
+  ]
+}

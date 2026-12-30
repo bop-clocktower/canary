@@ -73,6 +73,8 @@ const pytest: SilentGate = { gates: ['skipIf(NO_PYTEST)'], reason: PYTEST };
  * condition that is not listed here fails the invariant, also in these files.
  */
 export const SILENT_GATES: Record<string, SilentGate> = {
+  'ts/src/history/retention/trim.test.ts': windowsOnly,
+  'ts/test/coverage-map-root-inert.test.ts': windowsOnly,
   'ts/test/critical-areas-hostile-tree.test.ts': windowsOnly,
   'ts/test/critical-areas-regular-file.test.ts': windowsOnly,
   'ts/test/guardian-workflow.test.ts': windowsOnly,
@@ -99,6 +101,9 @@ export const SILENT_GATES: Record<string, SilentGate> = {
   'ts/test/critical-areas-cli.test.ts': privileged(
     'skipIf(process.getuid?.() === 0)',
     onWindows,
+  ),
+  'ts/test/deploy-manifest-refusal-2084.test.ts': privileged(
+    'skipIf(process.getuid?.() === 0)',
   ),
   'ts/test/ledger-push-jobs.test.ts': {
     gates: ["runIf(c.file === 'harness-security.yml')"],

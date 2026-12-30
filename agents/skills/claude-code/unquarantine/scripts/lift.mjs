@@ -11,6 +11,7 @@
 
 import { md, plain } from '../../../lib/hardening/text.mjs';
 import { pyLine } from './python.mjs';
+import { jiraReach } from './refs.mjs';
 
 /**
  * `test.skip(` -> `test(`, `test.describe.skip(` -> `test.describe(`, `xit(` ->
@@ -214,6 +215,30 @@ export function planQuarantine(lines, decl, { note, tag }) {
 
 const MANIFEST_TAG = 'canary-unquarantine-trial';
 const MANIFEST_RE = new RegExp(`<!-- ${MANIFEST_TAG}\\n([\\s\\S]*?)\\n-->`);
+
+/** What the verdict needs to know about each lift, and nothing else. */
+export const manifestLift = (l) => ({
+  test: l.test,
+  file: l.file,
+  class: l.class,
+  markerLine: l.markerLine,
+  edits: l.edits,
+  // Which case in the run is this test's, and which only looks like it.
+  within: l.within,
+  twins: l.twins,
+  // A Jira blocker keeps what the verdict's commenter needs to reach it.
+  blockers: (l.blockers ?? []).map((b) => ({
+    id: b.id,
+    tracker: b.tracker,
+    state: b.state,
+    url: b.url ?? '',
+    // The chain the audit followed: a blocker the row does not name is settled
+    // as a claimed hand-off only if this runs from a ticket the row does name.
+    via: b.via ?? [],
+    ...jiraReach(b),
+  })),
+  ledgerRows: l.ledgerRows,
+});
 
 /** The plan as an HTML comment. `--` cannot appear inside one, so it is escaped. */
 export function embedManifest(manifest) {

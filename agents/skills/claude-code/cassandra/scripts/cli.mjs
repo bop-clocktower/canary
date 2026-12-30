@@ -24,6 +24,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { loadEngine } from './engine.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
@@ -190,28 +193,23 @@ function renderText(result, outcome) {
 
 /** Exit 1 with a named reason. "Cannot verify" is a finding, not a skip. */
 function fail(message) {
-  console.error(`${PREFIX} ${message}`);
+  console.error(logNote(`${PREFIX} ${message}`));
   return 1;
 }
 
 /** Emit the result in the caller's mode. */
 function report(result, files, outcome, json) {
   if (!json) {
-    console.log(renderText(result, outcome));
+    console.log(logText(renderText(result, outcome)));
     return;
   }
-  console.log(
-    JSON.stringify(
-      {
-        schema_version: SCHEMA_VERSION,
-        findings: result.findings.map(toJson),
-        skipped: result.skipped,
-        summary: summary(result, files.length, outcome),
-      },
-      null,
-      2,
-    ),
-  );
+  const doc = {
+    schema_version: SCHEMA_VERSION,
+    findings: result.findings.map(toJson),
+    skipped: result.skipped,
+    summary: summary(result, files.length, outcome),
+  };
+  console.log(logJson(JSON.stringify(doc, null, 2)));
 }
 
 /**
@@ -226,7 +224,7 @@ function scan(paths) {
   for (const entry of paths) {
     if (!fs.existsSync(entry)) {
       // A missing path is a usage error, not a finding (#955).
-      console.error(`${PREFIX} path not found: ${entry}`);
+      console.error(logNote(`${PREFIX} path not found: ${entry}`));
       return EXIT_USAGE;
     }
   }

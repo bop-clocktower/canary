@@ -17,6 +17,7 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logNote,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { outProblem } from './build.mjs';
@@ -55,11 +56,15 @@ function summarize(args, job, files) {
   if (job.empty.length) {
     // A page of abstentions is honest; a "built" line over it reads as done.
     console.log(
-      `${PREFIX} ABSTAINED: built ${args.out} from ${job.empty.join(', ')} with 0 runs; every run panel will abstain.${job.others ?? ''}`,
+      logNote(
+        `${PREFIX} ABSTAINED: built ${args.out} from ${job.empty.join(', ')} with 0 runs; every run panel will abstain.${job.others ?? ''}`,
+      ),
     );
     return args.strict ? EXIT_ABSTAINED : 0;
   }
-  console.log(`${PREFIX} built ${args.out}: ${files} file(s), ${job.built}`);
+  console.log(
+    logNote(`${PREFIX} built ${args.out}: ${files} file(s), ${job.built}`),
+  );
   return 0;
 }
 
@@ -67,7 +72,7 @@ function summarize(args, job, files) {
 function run(args, job) {
   const blocked = outProblem(args.out);
   if (blocked) {
-    console.error(`${PREFIX} ${blocked}`);
+    console.error(logNote(`${PREFIX} ${blocked}`));
     return 1;
   }
   try {
@@ -75,7 +80,9 @@ function run(args, job) {
   } catch (exc) {
     // e.g. --out under a regular file: ENOTDIR, never a raw stack trace.
     console.error(
-      `${PREFIX} cannot build into ${args.out}: ${systemErrorReason(exc)}`,
+      logNote(
+        `${PREFIX} cannot build into ${args.out}: ${systemErrorReason(exc)}`,
+      ),
     );
     return 1;
   }
@@ -101,8 +108,8 @@ export function main(argv = []) {
   if (!job.write) {
     // An error can quote a list entry (a slug, a feed path); flatten it.
     for (const e of job.errors)
-      console.error(`${PREFIX} invalid feed: ${plain(e, 4000)}`);
-    console.error(`${PREFIX} nothing built`);
+      console.error(logNote(`${PREFIX} invalid feed: ${plain(e, 4000)}`));
+    console.error(logNote(`${PREFIX} nothing built`));
     return 1;
   }
   return run(args, job);

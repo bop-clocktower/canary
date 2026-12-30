@@ -5,11 +5,13 @@
 // emitted Markdown bytes are byte-identical to the Python original:
 //   MIDDOT   U+00B7 MIDDLE DOT         -- status-line separator
 //   ELLIPSIS U+2026 HORIZONTAL ELLIPSIS -- error-truncation marker
-//   EMDASH   U+2014 EM DASH            -- flaky-line separator
+//   EMDASH   U+2014 EM DASH            -- flaky/unknown-line separator
 // Since #1965 a title, location and error line are neutralised first (see
 // formatLocation), so a title holding Markdown punctuation no longer matches.
 import { codeSpan, md, plainSpaced } from '../../../lib/hardening/output.mjs';
 import { fence } from '../../../lib/hardening/workflow-command.mjs';
+import { ABSTAINED_LINE } from '../../../lib/playwright-status.mjs';
+import { abstentionReason } from './parse.mjs';
 
 const MIDDOT = '\u00b7';
 const ELLIPSIS = '\u2026';
@@ -88,16 +90,30 @@ function failedSection(results) {
   return parts;
 }
 
-function flakySection(results) {
-  const flaky = results.filter((r) => r.status === 'flaky');
-  if (!flaky.length) return [];
+/** One line per test of `status`, under its own heading; [] when none. */
+function listSection(results, status, heading) {
+  const listed = results.filter((r) => r.status === status);
+  if (!listed.length) return [];
   return [
-    `\n## Flaky (${flaky.length})\n`,
-    ...flaky.map((r) => {
+    `\n## ${heading} (${listed.length})\n`,
+    ...listed.map((r) => {
       const loc = formatLocation(r);
       return `\n- ${loc ? loc + ` ${EMDASH} ` : ''}${md(r.title, TITLE_MAX)}\n`;
     }),
   ];
+}
+
+/** The abstention, in the report itself: a reader may see nothing else. */
+function abstentionBanner(data) {
+  const reason = abstentionReason(data);
+  return reason === null ? [] : [`\n> **${ABSTAINED_LINE}** ${reason}.\n`];
+}
+
+/** `**2 failed** <MIDDOT> **1 flaky** ...`: one chip per non-zero status. */
+function statusChips(data) {
+  return ['failed', 'flaky', 'passed', 'skipped', 'unknown']
+    .filter((status) => data[status])
+    .map((status) => `**${data[status]} ${status}**`);
 }
 
 /** Render a ReportData to the themed Markdown report. */
@@ -107,18 +123,19 @@ export function renderMarkdown(data) {
   // Status line, e.g.:
   //   **2 failed** <MIDDOT> **1 flaky** <MIDDOT> **14 passed** <MIDDOT>
   //   **1 skipped** <MIDDOT> 18 tests <MIDDOT> 12.4s
-  const chips = [];
-  if (data.failed) chips.push(`**${data.failed} failed**`);
-  if (data.flaky) chips.push(`**${data.flaky} flaky**`);
-  if (data.passed) chips.push(`**${data.passed} passed**`);
-  if (data.skipped) chips.push(`**${data.skipped} skipped**`);
+  const chips = statusChips(data);
   const durationS = formatDurationSeconds(data.duration_ms);
   let statusLine = `${data.total} tests ${MIDDOT} ${durationS}s\n`;
   if (chips.length) {
     statusLine = chips.join(` ${MIDDOT} `) + ` ${MIDDOT} ` + statusLine;
   }
   parts.push(statusLine);
-  parts.push(...failedSection(data.results), ...flakySection(data.results));
+  parts.push(
+    ...abstentionBanner(data),
+    ...failedSection(data.results),
+    ...listSection(data.results, 'flaky', 'Flaky'),
+    ...listSection(data.results, 'unknown', 'Unknown status'),
+  );
 
   // Summary table
   parts.push('\n## Summary\n');
@@ -127,6 +144,7 @@ export function renderMarkdown(data) {
   parts.push(`| Failed | ${data.failed} |\n`);
   parts.push(`| Flaky | ${data.flaky} |\n`);
   parts.push(`| Skipped | ${data.skipped} |\n`);
+  if (data.unknown) parts.push(`| Unknown | ${data.unknown} |\n`);
   parts.push(`| **Total** | **${data.total}** |\n`);
 
   return parts.join('');

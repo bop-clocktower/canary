@@ -482,6 +482,10 @@ than printing help.
   `<p>It's</p>` cannot open a phantom string (#1188). They mirror the engine's
   `ts/src/core/jsx-text.ts` and `js-literals.ts`;
   `ts/test/jsx-mask-conformance.test.ts` fails if the two copies diverge.
+- [`lib/junit-cases.mjs`](lib/junit-cases.mjs) — the `<testcase>` elements of a
+  JUnit XML report, for canary-unquarantine and canary-savant (#2084).
+  `test/fixtures/junit-conformance.json` holds them, the engine's history reader
+  and npm's ingest reporter to the same test identities and outcomes.
 
 ## Related
 

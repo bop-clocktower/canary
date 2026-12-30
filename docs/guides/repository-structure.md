@@ -171,7 +171,8 @@ What each part of the tree does. The short map is in
   (exit 0 in sync / 1 drift / 2 a deployed skill has local edits; `--json` for
   CI). Deployment is one-way: a per-skill content hash in
   `.canary/skills/.deploy-manifest.json` lets `--apply` refresh only unmodified
-  deployed copies, never clobbering local edits.
+  deployed copies, never clobbering local edits. A manifest that exists but
+  cannot be used is refused with exit 2 and nothing written.
 - **Skill Registry:**
   [ts/src/core/skill-registry.ts](../../ts/src/core/skill-registry.ts) —
   Discovers bundled default skills and local project overlay skills (from
@@ -287,8 +288,12 @@ via slash commands.
     together. `canary` human output wraps each repository value in `text`,
     `block` or `runnerOutput` (`human.ts`) where it is interpolated, never the
     whole stream; `ts/test/raw-output-sinks.test.ts` fails on a new raw
-    `deps.out`/`deps.err` interpolation and on a stale allowlist count. MCP tool
-    results go through `mcpResult` (`mcp.ts`, the ADR 0051 addendum, #2044) at
+    `deps.out`/`deps.err` interpolation and on a stale allowlist count. None of
+    them can print a CI runner command (#2079). A skill CLI prints through
+    `agents/skills/lib/ci-log.mjs` (`logText`, `logNote`, `logJson`, #2129) for
+    the same reason; `agents/skills/test/skills-ci-commands.test.ts` fails on a
+    `console.*` or `process.std*.write` that does not. MCP tool results go
+    through `mcpResult` (`mcp.ts`, the ADR 0051 addendum, #2044) at
     `toToolResult`, once for every tool: hidden characters shown as code points,
     the tool's own prose through `plain`, and no Markdown escaping, since the
     agent writes the values back into code.
@@ -469,7 +474,8 @@ Python from the plugin hooks and maintenance scripts. There is no longer a
   and unbounded on write, so nothing a consumer records is dropped behind their
   back; retention is a separate, explicit verb, `canary history trim --keep <n>`
   (local NDJSON stores only — it refuses rather than no-ops when a db-url is
-  configured). `fleet-health` runs it with `--keep 50` between `record` and the
+  configured). A run with no readable timestamp is always kept, with a warning.
+  `fleet-health` runs it with `--keep 50` between `record` and the
   cache save, because cache entries are immutable and each run saves a fresh one
   holding the whole store (~0.125 MB gzipped per recorded run), so an unbounded
   store meant an unbounded entry. 50 sits above both read-side windows — the

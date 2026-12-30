@@ -17,6 +17,7 @@ import { dirname } from 'node:path';
 
 import { maxFlakeOrFlipRate } from '../util/alternation.js';
 import { def } from '../util/coalesce.js';
+import { sortedByTime } from '../util/order.js';
 import { round1 } from '../util/round.js';
 import { SUPPORTED_SCHEMA_VERSIONS, resolveSchemaVersion } from './record.js';
 import type { RunRecord, TestResultRecord, TimelineEntry } from './record.js';
@@ -172,12 +173,8 @@ export class NdjsonHistoryStore implements HistoryStore {
     if (suite) records = records.filter((r) => r.suite === suite);
     // #604 Phase 2: flips are only meaningful in TIME order, and the NDJSON
     // file is in APPEND order -- a backfilled run would otherwise invent or
-    // hide transitions. Sort is stable and `cmp('', '')` is 0, so rows with no
-    // timestamp keep their append order rather than bunching at one end.
-    records = [...records].sort((a, b) =>
-      cmp(def(a.timestamp, ''), def(b.timestamp, '')),
-    );
-    records = records.slice(-window);
+    // hide transitions. Rows with no timestamp come first, in append order.
+    records = sortedByTime(records).slice(-window);
 
     const results: FlakyQueryRow[] = [];
     for (const c of tallyFlaky(records)) {
@@ -206,16 +203,16 @@ export class NdjsonHistoryStore implements HistoryStore {
         if (t.test_name === testName) timeline.push(toTimelineEntry(record, t));
       }
     }
-    return timeline.sort((a, b) => cmp(a.timestamp, b.timestamp));
+    return sortedByTime(timeline);
   }
 
   querySummary(suite: string, runs: number): SummaryResult {
     // "Most recent" means TIME order, not append order: a backfilled older run
     // appended last must not stand in for the latest one (same rule
     // `queryFlaky` applies, #604). Stable sort keeps untimestamped rows in place.
-    const suiteRecords = this.readAll()
-      .filter((r) => r.suite === suite)
-      .sort((a, b) => cmp(def(a.timestamp, ''), def(b.timestamp, '')));
+    const suiteRecords = sortedByTime(
+      this.readAll().filter((r) => r.suite === suite),
+    );
     const recent = runs > 0 ? suiteRecords.slice(-runs) : suiteRecords;
     if (recent.length === 0) {
       return { suite, total_runs: 0, avg_pass_rate: 0.0 };
@@ -272,8 +269,4 @@ function avgPassRate(recent: RunRecord[]): number {
   }
   if (rates.length === 0) return 0.0;
   return round1(rates.reduce((a, b) => a + b, 0) / rates.length);
-}
-
-function cmp(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }

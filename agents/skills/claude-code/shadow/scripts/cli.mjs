@@ -17,6 +17,7 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import {
@@ -94,9 +95,11 @@ function refuseCases(cfg, casesPath) {
   }
   if (cfg.cases.length > 0) return null;
   process.stdout.write(
-    'ABSTAINED: 0 cases -- the cases file lists no case to compare; ' +
-      'add cases to its "cases" array.\n' +
-      `${ABSTAINED_LINE}\n`,
+    logText(
+      'ABSTAINED: 0 cases -- the cases file lists no case to compare; ' +
+        'add cases to its "cases" array.\n' +
+        `${ABSTAINED_LINE}\n`,
+    ),
   );
   return EXIT_ABSTAINED;
 }
@@ -270,12 +273,14 @@ function runCases(cfg, verbose) {
   for (const c of cfg.cases) {
     const { kind, lines } = compareCase(cfg, c, { masks, fired, accept });
     tally[kind]++;
-    if (kind !== 'ok' || verbose) process.stdout.write(lines.join(''));
+    if (kind !== 'ok' || verbose) process.stdout.write(logText(lines.join('')));
   }
   const { ok, accept: accepted, diverge: diverged } = tally;
   process.stdout.write(
-    `\n=== ${ok} ok, ${accepted} accepted, ${diverged} DIVERGE ` +
-      `(${cfg.cases.length} cases) — masks fired: ${[...fired].join(', ') || 'none'} ===\n`,
+    logText(
+      `\n=== ${ok} ok, ${accepted} accepted, ${diverged} DIVERGE ` +
+        `(${cfg.cases.length} cases) — masks fired: ${[...fired].join(', ') || 'none'} ===\n`,
+    ),
   );
   return diverged > 0 ? 1 : 0;
 }

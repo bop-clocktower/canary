@@ -11,6 +11,12 @@
 
 import { load } from 'js-yaml';
 
+import {
+  ENDPOINT,
+  endpointProblem,
+  invisibleProblem,
+} from './permission-endpoint.js';
+
 export type CellValue = 'allow' | 'deny' | 'own-tenant';
 const VALUES: readonly string[] = ['allow', 'deny', 'own-tenant'];
 
@@ -32,10 +38,6 @@ export interface Cell {
   expect: 'allow' | 'deny' | 'undeclared';
 }
 
-// Backtick, `$` and backslash are excluded from paths because the path is
-// spliced into a generated template literal.
-const ENDPOINT = /^([A-Z]+)\s+(\/[^\s`$\\]*)$/;
-
 /**
  * A model the author must fix, as opposed to a bug in canary (#2054). The CLI
  * matches on `name` (exit 2, usage), so this class needs no export; anything
@@ -52,6 +54,10 @@ function stringList(v: unknown, key: string): string[] {
     !v.every((x) => typeof x === 'string')
   ) {
     throw new ModelError(`model needs a non-empty "${key}" list of names`);
+  }
+  for (const name of v as string[]) {
+    const problem = invisibleProblem(key.replace(/s$/, ''), name);
+    if (problem !== null) throw new ModelError(problem);
   }
   return v as string[];
 }
@@ -71,11 +77,8 @@ export function parseMatrix(text: string): MatrixModel {
     );
   }
   for (const key of Object.keys(endpoints)) {
-    if (!ENDPOINT.test(key)) {
-      throw new ModelError(
-        `endpoint "${key}" must be written as "METHOD /path"`,
-      );
-    }
+    const problem = endpointProblem(key);
+    if (problem !== null) throw new ModelError(problem);
   }
   return {
     roles,

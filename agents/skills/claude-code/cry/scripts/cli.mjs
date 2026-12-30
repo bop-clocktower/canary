@@ -1,10 +1,7 @@
 #!/usr/bin/env node
 // canary-cry -- pre-launch "try to break it" sweep of ordinary user flows.
 //
-// P1 shipped the Tier-0 half (deterministic, no network, no agent), P2 the
-// live gate, P3 the executor behind it (execute.mjs, lazily imported), P4
-// its rounds, convergence, --max-wall, checkpoints and --resume, P5 report.
-//
+// Only a confirmed run leaves Tier-0: it lazily imports execute.mjs.
 //   validate  check .canary/cry/flows.json and targets.json; every error names
 //             the JSON path at fault
 //   matrix    the ranked scenario matrix: flows x the abuse-pattern catalog,
@@ -13,9 +10,8 @@
 //             --resume <run-id> --confirm <sha> picks a stopped run back up
 //   report    <run-id>: findings.json ranked into report.md, with replays
 //
-// Exit codes: 0 ok (advisory), 2 usage or input error, 3 --strict and
-// abstained or PARTIAL, 1 --strict and >= 1 corrupted, 4 refused by a safety
-// gate (ADR 0046), and 1 an unexpected exception (issue 1716).
+// Exit codes: 0 ok (advisory), 1 --strict and >= 1 corrupted or an exception,
+// 2 usage or input error, 3 --strict and abstained or PARTIAL, 4 a safety gate.
 //
 // Invoked via `canary skills run canary-cry -- <command> [options]`.
 
@@ -25,6 +21,9 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { validateCriticalAreas } from '../../../lib/contracts/critical-areas.mjs';
@@ -113,10 +112,10 @@ function validateCommand(opts) {
   if (targets.errors.length) return fail(targets.errors);
   const nFlows = flows.doc.flows.length;
   const nTargets = targetNames(targets.doc).length;
-  console.log(
+  const said =
     `${PROG}: valid -- ${nFlows} flow(s) in ${opts.flows}, ` +
-      `${nTargets} target(s) in ${opts.targets}`,
-  );
+    `${nTargets} target(s) in ${opts.targets}`;
+  console.log(logNote(said));
   return 0;
 }
 
@@ -175,7 +174,7 @@ function matrixCommand(opts) {
   const text = opts.json
     ? matrixJson(matrix)
     : renderMatrix(matrix, flows.doc.flows.length);
-  console.log(text);
+  console.log(opts.json ? logJson(text) : logText(text));
   return matrix.status === 'abstained' && opts.strict ? EXIT_ABSTAINED : 0;
 }
 
@@ -186,7 +185,7 @@ function matrixCommand(opts) {
 // parameters), never read back; a matching sha alone lazy-loads the executor.
 
 function refused(reason) {
-  console.error(`${PROG}: refused: ${inertText(reason)}`);
+  console.error(logNote(`${PROG}: refused: ${inertText(reason)}`));
   return EXIT_REFUSED;
 }
 
@@ -214,12 +213,13 @@ function liveCommand(opts, ctx) {
   if (live.exit !== undefined) return live.exit;
   const { plan } = live;
   if (plan.manifest === null) {
-    console.log(renderRunAbstained(plan.matrix, opts.live, live.declared));
+    const why = renderRunAbstained(plan.matrix, opts.live, live.declared);
+    console.log(logText(why));
     return opts.strict ? EXIT_ABSTAINED : 0;
   }
   if (opts.confirm === null) {
     const { file } = newRunDir(opts.flows, plan, ctx.now);
-    console.log(renderManifest(plan.manifest, plan.sha, file));
+    console.log(logText(renderManifest(plan.manifest, plan.sha, file)));
     return 0;
   }
   if (opts.confirm !== plan.sha) {
@@ -251,7 +251,7 @@ function resumeCommand(opts, ctx) {
 function reportCommand(opts, _ctx, [runId]) {
   const r = runReport(opts, runId);
   if (r.errors !== null) return fail(r.errors);
-  console.log(r.text);
+  console.log(opts.json ? logJson(r.text) : logText(r.text));
   return r.exit;
 }
 
@@ -288,7 +288,7 @@ export function main(argv = [], deps = {}) {
   try {
     return COMMANDS[positionals[0]](opts, ctx, positionals.slice(1));
   } catch (exc) {
-    console.error(`${PROG}: ${inertText(exc.message)}`);
+    console.error(logNote(`${PROG}: ${inertText(exc.message)}`));
     return 1;
   }
 }

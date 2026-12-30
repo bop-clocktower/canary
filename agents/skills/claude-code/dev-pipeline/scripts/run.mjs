@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { plain } from '../../../lib/hardening/text.mjs';
+import { logJson, logNote, logText, plain } from '../../../lib/ci-log.mjs';
 import { produce } from './brief.mjs';
 
 const PREFIX = 'canary-dev-pipeline:';
@@ -36,13 +36,13 @@ export function execute(opts, deps) {
     clock: deps.clock ?? (() => globalThis.performance.now()),
     cwd: deps.cwd ?? process.cwd(),
   });
-  console.log(text);
+  console.log(opts.json ? logJson(text) : logText(text));
   // The abstention goes to stderr as well: a brief redirected to a file must
   // still say, where a person will see it, that nothing was checked.
-  if (alert) console.error(`${PREFIX} ${plain(alert, 1000)}`);
+  if (alert) console.error(logNote(`${PREFIX} ${plain(alert, 1000)}`));
   const failure = opts.out ? writeArtifact(opts.out, text) : null;
   if (failure) {
-    console.error(`${PREFIX} ${plain(failure)}`);
+    console.error(logNote(`${PREFIX} ${plain(failure)}`));
     return EXIT_WRITE;
   }
   return alert ? EXIT_ABSTAINED : 0;

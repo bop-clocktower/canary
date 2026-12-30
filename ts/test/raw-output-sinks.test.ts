@@ -21,18 +21,26 @@
  * and lower or delete the file's count to what the failure message reports.
  *
  * Every receiver is scanned (#2015): `deps.out`, `ctx.deps.out`, `sink.out`,
- * `probe.err?.(...)`. A bare argument (`deps.out(report)`) is not composed,
+ * `probe.err?.(...)`, and every other name for one (#2089), as
+ * ./support/output-sinks-testkit.ts follows them. A bare argument (`deps.out(report)`) is not composed,
  * so this file does not count it; ./bare-output-sinks.test.ts does, against
  * a reviewed list of canary-owned identifiers.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-const TS_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+import {
+  ALIASED,
+  TS_ROOT,
+  safeType,
+  scanPlant,
+  scanSource,
+  type SinkScan,
+} from './support/output-sinks-testkit.js';
+
 const ALLOWLIST = join(
   TS_ROOT,
   'test/fixtures/raw-output-sinks-allowlist.json',
@@ -57,22 +65,6 @@ const NEUTRALISERS = new Set([
   // guardian/safe-text.ts: `plain(warning, 2000)`, a config warning's own clamp.
   'configWarning',
 ]);
-
-const SAFE_FLAGS =
-  ts.TypeFlags.NumberLike |
-  ts.TypeFlags.BooleanLike |
-  ts.TypeFlags.BigIntLike |
-  ts.TypeFlags.StringLiteral |
-  ts.TypeFlags.Undefined |
-  ts.TypeFlags.Null;
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return path.endsWith('.ts') && !path.endsWith('.test.ts') ? [path] : [];
-  });
-}
 
 const isPc = (e: ts.Expression): e is ts.CallExpression =>
   ts.isCallExpression(e) &&
@@ -113,12 +105,6 @@ function calleeName(call: ts.CallExpression): string {
   return ts.isPropertyAccessExpression(c) ? c.name.text : '';
 }
 
-function safeType(checker: ts.TypeChecker, e: ts.Expression): boolean {
-  const type = checker.getTypeAtLocation(e);
-  const parts = type.isUnion() ? type.types : [type];
-  return parts.every((t) => (t.flags & SAFE_FLAGS) !== 0);
-}
-
 function isSafe(checker: ts.TypeChecker, e: ts.Expression): boolean {
   if (ts.isNumericLiteral(e)) return true;
   if (ts.isIdentifier(e) && /^[A-Z][A-Z0-9_]*$/.test(e.text)) return true;
@@ -129,15 +115,6 @@ function isSafe(checker: ts.TypeChecker, e: ts.Expression): boolean {
   return safeType(checker, e);
 }
 
-// Any receiver (#2015): `deps.out`, `ctx.deps.out`, `sink.out`, `probe.err?.`.
-// A non-stream `err` (a validator's reporter) holds only literals today, so
-// it passes as one; were it to interpolate, its message would reach a stream.
-const isSink = (n: ts.Node): n is ts.CallExpression =>
-  ts.isCallExpression(n) &&
-  ts.isPropertyAccessExpression(n.expression) &&
-  /^(out|err)$/.test(n.expression.name.text) &&
-  n.arguments.length > 0;
-
 type Scan = {
   files: number;
   sinks: number;
@@ -145,47 +122,22 @@ type Scan = {
   raw: Record<string, string[]>;
 };
 
-/** Count one sink and file each raw value it interpolates under its path. */
-function record(
-  checker: ts.TypeChecker,
-  sf: ts.SourceFile,
-  sink: ts.CallExpression,
-  result: Scan,
-): void {
-  const rel = relative(TS_ROOT, sf.fileName);
-  result.sinks++;
-  for (const value of interpolated(sink.arguments[0]!)) {
-    result.values++;
-    if (isSafe(checker, value)) continue;
-    const line = sf.getLineAndCharacterOfPosition(value.getStart()).line;
-    (result.raw[rel] ??= []).push(`${rel}:${line + 1} ${value.getText()}`);
-  }
-}
-
-function scan(): Scan {
-  const files = sourceFiles(join(TS_ROOT, 'src'));
-  const program = ts.createProgram(files, {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.NodeNext,
-    moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    strict: true,
-    skipLibCheck: true,
-    noEmit: true,
-  });
-  const checker = program.getTypeChecker();
-  const result: Scan = { files: files.length, sinks: 0, values: 0, raw: {} };
-  for (const file of files) {
-    const sf = program.getSourceFile(file)!;
-    const visit = (n: ts.Node): void => {
-      if (isSink(n)) record(checker, sf, n, result);
-      ts.forEachChild(n, visit);
-    };
-    visit(sf);
+/** File each raw value a sink interpolates under its path. */
+function rawValues({ checker, files, sinks }: SinkScan): Scan {
+  const result: Scan = { files, sinks: sinks.length, values: 0, raw: {} };
+  for (const { sf, call } of sinks) {
+    const rel = relative(TS_ROOT, sf.fileName);
+    for (const value of interpolated(call.arguments[0]!)) {
+      result.values++;
+      if (isSafe(checker, value)) continue;
+      const line = sf.getLineAndCharacterOfPosition(value.getStart()).line;
+      (result.raw[rel] ??= []).push(`${rel}:${line + 1} ${value.getText()}`);
+    }
   }
   return result;
 }
 
-const result = scan();
+const result = rawValues(scanSource());
 const allowed = JSON.parse(readFileSync(ALLOWLIST, 'utf8')) as {
   files: Record<string, number>;
 };
@@ -197,27 +149,28 @@ describe('raw output sinks (#1966)', () => {
     expect(result.values).toBeGreaterThan(300);
   });
 
+  /** The raw values a planted source interpolates. */
+  const probe = (src: string): string[] =>
+    Object.values(rawValues(scanPlant(src)).raw)
+      .flat()
+      .map((v) => v.replace(/^\S+ /, ''));
+
   it('flags a planted raw sink and passes its wrapped twin', () => {
-    const probe = (src: string): string[] => {
-      const sf = ts.createSourceFile('p.ts', src, ts.ScriptTarget.ES2022, true);
-      const found: string[] = [];
-      const visit = (n: ts.Node): void => {
-        if (isSink(n))
-          for (const v of interpolated(n.arguments[0]!))
-            if (!NEUTRALISERS.has(ts.isCallExpression(v) ? calleeName(v) : ''))
-              found.push(v.getText());
-        ts.forEachChild(n, visit);
-      };
-      visit(sf);
-      return found;
-    };
-    expect(probe('deps.out(`a ${pc.bold(name)} ${x + y}`)')).toEqual([
+    expect(probe('deps.out(`a ${pc.bold(name)} ${a + b}`)')).toEqual([
       'name',
-      'x',
-      'y',
+      'a',
+      'b',
     ]);
-    expect(probe('deps.err(`a ${pc.bold(text(name))} ${md(x)}`)')).toEqual([]);
+    expect(probe('deps.err(`a ${pc.bold(text(name))} ${md(a)}`)')).toEqual([]);
   });
+
+  it.each(Object.entries(ALIASED))(
+    'sees through %s, and passes its wrapped twin (#2089)',
+    (_how, plant) => {
+      expect(probe(plant('`a ${name}`'))).toEqual(['name']);
+      expect(probe(plant('`a ${text(name)}`'))).toEqual([]);
+    },
+  );
 
   it('lists every file with a raw sink in the allowlist', () => {
     const extra = Object.keys(result.raw).filter((f) => !(f in allowed.files));

@@ -2,9 +2,10 @@
 // behavior-for-behavior from the Python original.
 //
 // Walks the Playwright JSON reporter's nested suites/specs/tests and classifies
-// each test as passed, failed, flaky, or skipped. A failed/unexpected test with
-// a passing retry is flaky and carries no error. Leading non-JSON banners are
-// stripped before parsing (matches the reporter's defensive indexOf('{')).
+// each test as passed, failed, flaky, skipped, or unknown. A failed/unexpected
+// test with a passing retry is flaky and carries no error. Leading non-JSON
+// banners are stripped before parsing (matches the reporter's defensive
+// indexOf('{')).
 
 import fs from 'node:fs';
 
@@ -12,6 +13,7 @@ import {
   jsonErrorReason,
   systemErrorReason,
 } from '../../../lib/hardening/errors.mjs';
+import { nothingRan, testStatus } from '../../../lib/playwright-status.mjs';
 
 /**
  * @typedef {{title: string, status: string, file: (string|null),
@@ -33,11 +35,11 @@ export function TestResult(fields) {
 
 /**
  * @typedef {{total: number, passed: number, failed: number, flaky: number,
- *            skipped: number, duration_ms: number,
+ *            skipped: number, unknown: number, duration_ms: number,
  *            results: TestResult[]}} ReportData
  */
 
-/** Build a ReportData (mirrors the Python dataclass; all fields required). */
+/** Build a ReportData (`unknown` defaults to 0; the rest are required). */
 export function ReportData(fields) {
   return {
     total: fields.total,
@@ -45,6 +47,7 @@ export function ReportData(fields) {
     failed: fields.failed,
     flaky: fields.flaky,
     skipped: fields.skipped,
+    unknown: fields.unknown ?? 0,
     duration_ms: fields.duration_ms,
     results: fields.results,
   };
@@ -81,12 +84,15 @@ function asItems(v) {
 }
 
 /**
- * Classify a raw Playwright status into passed/failed/flaky/skipped. A failure
+ * Classify a raw Playwright status into passed/failed/flaky/skipped/unknown
+ * (#2074: unknown is not executed, so not a failure either). A failure
  * is flaky only when an attempt met the test's `expectedStatus` (default
  * `passed`): a test.fail() whose attempt passed is the failure itself, not a
  * recovered retry (#1194) -- the same call the ingest reporter makes.
  */
-function classify(rawStatus, testResults, test) {
+function classify(status, testResults, test) {
+  const rawStatus = testStatus(status, testResults);
+  if (rawStatus === 'unknown') return 'unknown';
   if (rawStatus === 'skipped' || rawStatus === 'pending') return 'skipped';
   if (rawStatus === 'passed' || rawStatus === 'expected') return 'passed';
   if (rawStatus === 'flaky') return 'flaky';
@@ -109,9 +115,23 @@ function summarize(results) {
     failed: count('failed'),
     flaky: count('flaky'),
     skipped: count('skipped'),
+    unknown: count('unknown'),
     duration_ms: results.reduce((acc, r) => acc + (r.duration_ms || 0), 0),
     results,
   });
+}
+
+/** How many tests ran: every one neither skipped nor of unknown status. */
+export function executedCount(data) {
+  return data.total - data.skipped - data.unknown;
+}
+
+/**
+ * Why the run abstained (no test executed), or null when it did not. The one
+ * answer the exit code and both reports share (#2074).
+ */
+export function abstentionReason(data) {
+  return executedCount(data) > 0 ? null : nothingRan(data);
 }
 
 /** Parse a Playwright JSON results file into a full ReportData. */

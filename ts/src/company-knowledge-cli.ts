@@ -14,6 +14,7 @@ import { Command, Option } from 'commander';
 import pc from 'picocolors';
 
 import {
+  block,
   CliExitError,
   jsonIndent2,
   normalizeUsageExit,
@@ -94,9 +95,8 @@ function ckShowCmd(opts: ShowOptions, deps: MainDeps): void {
       `${pc.bold('OTel endpoint:')}     ${text(ck.otel_exporter_endpoint)}`,
     );
   }
-  if (ck.notes) {
-    deps.out(`${pc.bold('Notes:')} ${plain(ck.notes, 2048)}`);
-  }
+  if (ck.notes)
+    deps.out(`${pc.bold('Notes:')} ${block(plain(ck.notes, 2048))}`);
   if (!ck.brand.isEmpty) {
     const label =
       (ck.brand.assets['company_name'] as string | undefined) || '(unnamed)';

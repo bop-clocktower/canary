@@ -22,6 +22,8 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logNote,
+  logText,
 } from '../../../lib/parse-args.mjs';
 import { DEFAULT_LEDGER, loadLedger, loadRuns } from './sources.mjs';
 import { resolveWindow } from './window.mjs';
@@ -89,10 +91,10 @@ function usageError(message) {
 
 function emit(args, tally) {
   const { markdown } = renderDigest(tally);
-  console.log(markdown);
+  console.log(logText(markdown));
   const failure = args.out ? writeArtifact(args.out, markdown) : null;
   if (failure) {
-    console.error(`${PREFIX} ${failure}`);
+    console.error(logNote(`${PREFIX} ${failure}`));
     return 1;
   }
   return args.strict && tally.state === 'abstained' ? EXIT_ABSTAINED : 0;
@@ -109,7 +111,7 @@ export function main(argv = []) {
   if (resolved.error) return usageError(resolved.error);
   const sources = loadSources(args);
   if (sources.error) {
-    console.error(`${PREFIX} ${sources.error}`);
+    console.error(logNote(`${PREFIX} ${sources.error}`));
     return 1;
   }
   const tally = tallyDigest({

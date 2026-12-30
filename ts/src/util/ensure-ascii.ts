@@ -26,6 +26,12 @@
  *
  * Only the `>= 0x80` range is touched, so the ASCII escapes `JSON.stringify`
  * already produced (`\"`, `\\`, control characters) pass through intact.
+ *
+ * One addition to Python's output (#2079): the second `#` of a CI runner
+ * command, `##[name]` or `##vso[...]`, is written `\u0023`. A runner reads
+ * those anywhere in a log line, and these documents quote repository text.
+ * The parsed value is the same. The pattern is core/hardening/text.ts's
+ * HASH_COMMAND, restated because `util` may import nothing.
  */
 export function ensureAscii(json: string): string {
   let out = '';
@@ -33,5 +39,5 @@ export function ensureAscii(json: string): string {
     const c = json.charCodeAt(i);
     out += c >= 0x80 ? '\\u' + c.toString(16).padStart(4, '0') : json[i];
   }
-  return out;
+  return out.replace(/##(?=\[|vso)/g, '#\\u0023');
 }

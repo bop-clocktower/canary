@@ -110,6 +110,34 @@ describe('canary history trim', () => {
     }
   });
 
+  it('keeps a run it cannot date, and says so on stderr', async () => {
+    const tmp = mkTmp();
+    try {
+      const path = seed(tmp, 3);
+      const undated = JSON.stringify({ run_id: 'undated', timestamp: 'soon' });
+      writeFileSync(path, undated + '\n' + readFileSync(path, 'utf-8'));
+      const args = ['history', 'trim', '--keep', '1'];
+
+      const text = await invokeCanary(args, { cwd: tmp });
+      expect(text.code).toBe(0);
+      expect(runIds(path)).toEqual(['undated', 'run-003']);
+      expect(text.stdout).toContain('trimmed 4 run(s) to 2');
+      expect(text.stderr).toContain('1 run(s) have no readable timestamp');
+
+      // Still over the count, so a second trim must not claim it is within.
+      const again = await invokeCanary(args, { cwd: tmp });
+      expect(again.stdout).toContain('nothing removed');
+      expect(again.stdout).not.toContain('within');
+      expect(again.stderr).toContain('1 run(s) have no readable timestamp');
+
+      const json = await invokeCanary([...args, '--json'], { cwd: tmp });
+      expect(JSON.parse(json.stdout)).toMatchObject({ after: 2, undated: 1 });
+      expect(json.stderr).toContain('1 run(s) have no readable timestamp');
+    } finally {
+      rmTmp(tmp);
+    }
+  });
+
   it('trims a store at a non-default --path', async () => {
     const tmp = mkTmp();
     try {

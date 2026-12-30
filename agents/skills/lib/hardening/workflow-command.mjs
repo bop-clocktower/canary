@@ -13,7 +13,7 @@
 // shared `plain` (ADR 0051), then applies the runner's own escaping: `%`, CR
 // and LF in the message, and `:` and `,` as well in a property.
 
-import { plain } from './text.mjs';
+import { plain, splitLineCommands } from './text.mjs';
 
 const COMMANDS = new Set([
   'error',
@@ -28,7 +28,10 @@ const PROPERTY_KEY = /^[a-z][A-Za-z]*$/;
 /** Annotations keep the twin's 4000-code-point budget, not the skills' 200. */
 const MAX = 4000;
 
-const flat = (/** @type {unknown} */ text) => plain(text, MAX);
+// GitHub reads the `::` first, but Azure Pipelines reads a `##vso[` anywhere,
+// inside an annotation too (#2129).
+const flat = (/** @type {unknown} */ text) =>
+  splitLineCommands(plain(text, MAX));
 const escapeData = (/** @type {string} */ s) =>
   s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 const escapeProperty = (/** @type {string} */ s) =>

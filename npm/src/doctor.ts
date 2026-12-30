@@ -30,7 +30,7 @@ import {
   type ManifestCheck,
   type UrlProbe,
 } from './doctor-manifest.js';
-import { textLines, text } from './inert.js';
+import { json, textLines, text } from './inert.js';
 import {
   cloneHead,
   commandSucceedsHash,
@@ -396,7 +396,7 @@ export async function runDoctor(
       skipped: summary.skipped,
       abstained: summary.abstained,
     };
-    out.write(`${JSON.stringify(report, null, 2)}\n`);
+    out.write(`${json(report)}\n`);
     return summary.exitCode;
   }
 

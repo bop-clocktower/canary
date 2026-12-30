@@ -14,7 +14,7 @@
 import { appendRecords, loadLedger } from './ledger.mjs';
 import { readRun } from './ingest.mjs';
 import { deriveLabels } from './derive.mjs';
-import { plain } from '../../../lib/hardening/text.mjs';
+import { logNote, plain } from '../../../lib/ci-log.mjs';
 
 const PREFIX = 'canary-hawk-dove:';
 const EXIT_WRITE = 1;
@@ -30,7 +30,7 @@ const MAX_EVIDENCE = 300;
 const MAX_NOTE = 500;
 
 const fail = (msg, code = EXIT_REJECTED) => {
-  console.error(`${PREFIX} ${plain(msg, 400)}`);
+  console.error(logNote(`${PREFIX} ${plain(msg, 400)}`));
   return { code };
 };
 
@@ -106,7 +106,7 @@ function open(opts) {
 function commit(opts, led, records, done) {
   const err = appendRecords(opts.repo, opts.ledger, records, led.endsClean);
   if (err) return fail(`ledger ${err}`, EXIT_WRITE);
-  console.log(plain(done, 400));
+  console.log(logNote(plain(done, 400)));
   return { code: 0 };
 }
 

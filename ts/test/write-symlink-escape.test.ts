@@ -303,6 +303,19 @@ posixOnly(
       expect(readdirSync(s.outside)).toEqual([]);
     });
 
+    it('refuses a `.canary` link when only the manifest record is due', () => {
+      const s = probeSetup();
+      mkdirSync(join(s.root, '.github', 'workflows'), { recursive: true });
+      const current = join(s.root, '.github', 'workflows', 'probe.yml');
+      writeFileSync(current, PROBE_YML, 'utf-8');
+      const link = join(s.root, '.canary');
+      symlinkSync(s.outside, link);
+      expect(() =>
+        s.mig.installWorkflows(['api'], s.overlay, s.root, false),
+      ).toThrow(link);
+      expect(readdirSync(s.outside)).toEqual([]);
+    });
+
     it('still deploys into a clean target and writes the manifest', () => {
       const s = probeSetup();
       const results = s.mig.deploySkills(['api'], s.overlay, s.root, false);

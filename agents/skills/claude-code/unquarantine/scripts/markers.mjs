@@ -228,6 +228,7 @@ export function locate(src, row, tags = DEFAULT_TAGS) {
         line: decl.line,
         markerLine,
         context,
+        within: decl.within,
         why: '',
       };
     }

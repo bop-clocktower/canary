@@ -54,14 +54,14 @@ describe('canary history', () => {
     }
   });
 
-  it('push exits 1 when the history file is missing', async () => {
+  it('push exits 2 when the history file is missing', async () => {
     const tmp = mkTmp();
     try {
       const res = await invokeCanary(
         ['history', 'push', join(tmp, 'nope.jsonl')],
         { cwd: tmp },
       );
-      expect(res.code).toBe(1);
+      expect(res.code).toBe(2);
       expect(res.stdout).toContain('Not found:');
     } finally {
       rmTmp(tmp);

@@ -5,14 +5,16 @@
 //   pass     every case for it passed
 //   fail     a case failed
 //   flaky    a case failed and passed on retry
-//   missing  / skipped: the run did not exercise it
+//   missing  / skipped: the run did not exercise it, or no case in it is
+//            certainly this test's (match.mjs says why)
 //
 // Never on ticket state, never on the run's overall conclusion: a green run
 // in which a lifted test did not appear is not a pass for that test.
 // `settle` turns these outcomes into the trial PR's final shape.
 
 import { readManifest } from './lift.mjs';
-import { judge, readCases } from './results.mjs';
+import { judge } from './match.mjs';
+import { readCases } from './results.mjs';
 import { refuseUnit } from './untracked.mjs';
 
 /** The trial PR: its manifest and head. Throws when no trial opened it. */

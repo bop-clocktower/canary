@@ -11,6 +11,7 @@ import {
   block,
   runnerOutput,
   text,
+  visible,
 } from '../src/core/hardening/human.js';
 
 // The planted hostile value: an ESC colour and an OSC 8 link, a bidi
@@ -35,6 +36,14 @@ describe('text: one inert line', () => {
     expect(text('x'.repeat(MAX_LINE))).toHaveLength(MAX_LINE);
     expect(text('x'.repeat(MAX_LINE + 1))).toBe(
       'x'.repeat(MAX_LINE - 3) + '...',
+    );
+  });
+
+  it('counts a surrogate pair as one and never cuts it in half', () => {
+    const bird = '\u{1F426}'; // astral: two UTF-16 units, one code point
+    expect(text(bird.repeat(MAX_LINE))).toBe(bird.repeat(MAX_LINE));
+    expect(text(bird.repeat(MAX_LINE + 1))).toBe(
+      bird.repeat(MAX_LINE - 3) + '...',
     );
   });
 });
@@ -108,5 +117,24 @@ describe('runnerOutput: verbatim runner output, minus what can deceive', () => {
 
   it('keeps a C1-form SGR colour, as an SGR', () => {
     expect(runnerOutput('\u009B31mred')).toBe('\u009B31mred');
+  });
+
+  it('splits a CI runner command, and leaves a test id as typed (#2079)', () => {
+    expect(
+      runnerOutput('ok\r::error::a\n x ##[error]b\n##vso[c.d]e\na.py::test_x'),
+    ).toBe('ok\n: :error::a\n x ## [error]b\n## vso[c.d]e\na.py::test_x');
+    // Dropping a hidden character must not join a pair.
+    expect(runnerOutput(':\u200b:error::a #\u200b#[error]b')).toBe(
+      ': :error::a ## [error]b',
+    );
+  });
+});
+
+describe('visible: one line as typed', () => {
+  it('splits a CI runner command (#2079)', () => {
+    expect(visible('<b> "##[error]a"', { quote: false })).toBe(
+      '<b> "## [error]a"',
+    );
+    expect(visible('  ::error::a', { quote: false })).toBe('  : :error::a');
   });
 });

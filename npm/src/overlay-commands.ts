@@ -12,7 +12,7 @@ import {
   defaultConfirm,
   movedNotice,
 } from './overlay-consent.js';
-import { gitOutput, text } from './inert.js';
+import { gitOutput, json, text } from './inert.js';
 import {
   contenderList,
   detectSkillConflicts,
@@ -506,15 +506,11 @@ export function lint(
 
   if (opts.json) {
     out.write(
-      `${JSON.stringify(
-        {
-          ...result,
-          checked: result.skillsChecked,
-          abstained: outcome.abstained,
-        },
-        null,
-        2,
-      )}\n`,
+      `${json({
+        ...result,
+        checked: result.skillsChecked,
+        abstained: outcome.abstained,
+      })}\n`,
     );
     return errors.length === 0 ? 0 : 1;
   }

@@ -1,12 +1,35 @@
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import {
+  chmodSync,
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NdjsonHistoryStore } from '../ndjson-store.js';
 import { SCHEMA_VERSION } from '../record.js';
 import { trimStoreToNewest } from './trim.js';
+
+// The one seam a crash mid-write needs: everything else is the real fs.
+const fsFail = vi.hoisted(() => ({ rename: false }));
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...real,
+    renameSync: (from: string, to: string) => {
+      if (fsFail.rename) throw new Error('disk full');
+      real.renameSync(from, to);
+    },
+  };
+});
 
 let dir: string;
 
@@ -21,6 +44,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'canary-trim-'));
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -43,6 +67,7 @@ describe('trimStoreToNewest', () => {
       before: 0,
       after: 0,
       removed: 0,
+      undated: 0,
     });
   });
 
@@ -54,6 +79,7 @@ describe('trimStoreToNewest', () => {
       before: 3,
       after: 3,
       removed: 0,
+      undated: 0,
     });
     expect(readFileSync(path, 'utf-8')).toBe(before);
   });
@@ -76,6 +102,7 @@ describe('trimStoreToNewest', () => {
       before: 10,
       after: 10,
       removed: 0,
+      undated: 0,
     });
     expect(readFileSync(path, 'utf-8')).toBe(noisy);
   });
@@ -87,6 +114,7 @@ describe('trimStoreToNewest', () => {
       before: 14,
       after: 10,
       removed: 4,
+      undated: 0,
     });
     expect(new NdjsonHistoryStore(path).readAll().map((r) => r.run_id)).toEqual(
       ['r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11', 'r12', 'r13', 'r14'],
@@ -129,5 +157,116 @@ describe('trimStoreToNewest', () => {
     const path = writeHistory(runsAt(20));
     trimStoreToNewest(path, 12);
     expect(new NdjsonHistoryStore(path).countRuns()).toBe(12);
+  });
+
+  // #2084: compared as text, `+09:00` and `Z` sort by their local digits.
+  describe('orders by instant, not by text', () => {
+    const kept = (keep: number, ...times: unknown[]): string[] => {
+      const path = writeHistory(
+        times.map((timestamp, i) => ({ run_id: `r${i}`, timestamp })),
+      );
+      trimStoreToNewest(path, keep);
+      return readFileSync(path, 'utf-8')
+        .trim()
+        .split('\n')
+        .map((l) => (JSON.parse(l) as { run_id: string }).run_id);
+    };
+
+    it('across offsets', () => {
+      // r0 is 2026-08-31T20:00Z, four hours before r1.
+      expect(
+        kept(1, '2026-09-01T05:00:00+09:00', '2026-09-01T00:00:00Z'),
+      ).toEqual(['r1']);
+    });
+
+    it('across Z, +00:00, fractions and no zone at all', () => {
+      vi.stubEnv('TZ', 'Asia/Tokyo'); // a zoneless time must not read as local
+      expect(kept(1, '2026-09-01T00:00:01Z', '2026-09-01T00:00:00Z')).toEqual([
+        'r0',
+      ]);
+      expect(
+        kept(1, '2026-09-01T00:00:00.500+00:00', '2026-09-01T00:00:00Z'),
+      ).toEqual(['r0']);
+      expect(
+        kept(1, '2026-09-01T00:00:01.123456', '2026-09-01T00:00:00Z'),
+      ).toEqual(['r0']);
+      expect(kept(1, '2026-09-01T00:00:00', '2026-09-01T00:00:01Z')).toEqual([
+        'r1',
+      ]);
+    });
+
+    it('keeps the later line on a tie, however the instant is written', () => {
+      expect(
+        kept(1, '2026-09-01T00:00:00Z', '2026-09-01T00:00:00+00:00'),
+      ).toEqual(['r1']);
+      expect(
+        kept(1, '2026-09-01T00:00:00+00:00', '2026-09-01T00:00:00Z'),
+      ).toEqual(['r1']);
+    });
+
+    // Such a run may be the newest, so its age is never guessed at.
+    it.each([
+      ['20260909T050000Z'],
+      ['2026-09-09T05:00:00+09'],
+      ['2026-09-09T05:00:00,5Z'],
+      ['soon'],
+      [null],
+      [undefined],
+      [7],
+    ])('never drops a run whose time it cannot read: %j', (time) => {
+      const [old, newer] = ['2025-01-01T00:00:00Z', '2025-01-02T00:00:00Z'];
+      expect(kept(1, time, old, newer)).toEqual(['r0', 'r2']);
+      expect(kept(1, time, time, old)).toEqual(['r0', 'r1', 'r2']);
+    });
+
+    it('counts them apart from the runs it ranked', () => {
+      const path = writeHistory([
+        { run_id: 'a', timestamp: 'soon' },
+        { run_id: 'b', timestamp: '2026-09-01T00:00:00Z' },
+        { run_id: 'c', timestamp: '2026-09-02T00:00:00Z' },
+      ]);
+      expect(trimStoreToNewest(path, 1)).toEqual({
+        before: 3,
+        after: 2,
+        removed: 1,
+        undated: 1,
+      });
+    });
+  });
+
+  describe('replaces the store in one step', () => {
+    afterEach(() => {
+      fsFail.rename = false;
+    });
+
+    it('leaves the old store whole, and no temp files, when it cannot', () => {
+      const path = writeHistory(runsAt(3));
+      const before = readFileSync(path, 'utf-8');
+      fsFail.rename = true;
+      expect(() => trimStoreToNewest(path, 1)).toThrow('disk full');
+      expect(readFileSync(path, 'utf-8')).toBe(before);
+      expect(readdirSync(dir)).toEqual(['history-v2.jsonl']);
+    });
+
+    it('leaves no temp files behind, and keeps the mode', () => {
+      const path = writeHistory(runsAt(3));
+      chmodSync(path, 0o640);
+      trimStoreToNewest(path, 1);
+      expect(readdirSync(dir)).toEqual(['history-v2.jsonl']);
+      if (process.platform !== 'win32')
+        expect(statSync(path).mode & 0o777).toBe(0o640);
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'writes through a symlinked store, as it always did',
+      () => {
+        const path = writeHistory(runsAt(3));
+        const link = join(dir, 'link.jsonl');
+        symlinkSync(path, link);
+        expect(trimStoreToNewest(link, 1).removed).toBe(2);
+        expect(lstatSync(link).isSymbolicLink()).toBe(true);
+        expect(new NdjsonHistoryStore(path).countRuns()).toBe(1);
+      },
+    );
   });
 });

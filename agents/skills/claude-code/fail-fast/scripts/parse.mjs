@@ -13,6 +13,7 @@ import {
   jsonErrorReason,
   systemErrorReason,
 } from '../../../lib/hardening/errors.mjs';
+import { testStatus } from '../../../lib/playwright-status.mjs';
 
 /**
  * @typedef {{title: string, status: string, file: (string|null),
@@ -66,18 +67,20 @@ export function parseFailures(resultsPath) {
 }
 
 /**
- * @typedef {{failures: Failure[], total: number, executed: number}} Run
+ * @typedef {{failures: Failure[], total: number, executed: number,
+ *            unknown: number}} Run
  */
 
 /**
  * Parse a Playwright JSON results file into its real failures plus the
  * denominator behind them: tests listed (`total`) and tests that actually ran
- * (`executed`, every test not skipped). "0 failing" means nothing when
- * `executed` is 0, so the digest needs the count, not only the list (#1934).
+ * (`executed`, every test neither skipped nor of `unknown` status, #2074).
+ * "0 failing" means nothing when `executed` is 0, so the digest needs the
+ * count, not only the list (#1934).
  */
 export function parseRun(resultsPath) {
   /** @type {Run} */
-  const run = { failures: [], total: 0, executed: 0 };
+  const run = { failures: [], total: 0, executed: 0, unknown: 0 };
   if (!fs.existsSync(resultsPath)) return run;
 
   let text = fs.readFileSync(resultsPath, 'utf8');
@@ -112,12 +115,15 @@ export function parseRun(resultsPath) {
 }
 
 /**
- * Count one listed test and return its status unchanged. A skipped test
- * (Playwright `skipped`, or the legacy `pending`) is listed but never ran.
+ * Count one listed test and return its status (see `testStatus`). A skipped test
+ * (Playwright `skipped`, or the legacy `pending`) is listed but never ran, and
+ * one of unknown status is not known to have run (#2074).
  */
-function countTest(run, status) {
+function countTest(run, test, results) {
+  const status = testStatus(dget(test, 'status', 'unknown'), results);
   run.total += 1;
-  if (status !== 'skipped' && status !== 'pending') run.executed += 1;
+  if (status === 'unknown') run.unknown += 1;
+  else if (status !== 'skipped' && status !== 'pending') run.executed += 1;
   return status;
 }
 
@@ -139,7 +145,7 @@ function processSuite(suite, run, parentPath, suiteFile) {
       const testLocation = dget(test, 'location', undefined) || {};
       const results = asItems(dget(test, 'results', undefined));
 
-      const status = countTest(run, dget(test, 'status', 'unknown'));
+      const status = countTest(run, test, results);
       if (status !== 'unexpected' && status !== 'failed') continue;
 
       const hasPassingRetry = results.some((r) => {

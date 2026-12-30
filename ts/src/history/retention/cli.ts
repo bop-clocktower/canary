@@ -75,6 +75,14 @@ function trimCmd(opts: TrimOptions, deps: TrimDeps): void {
 
   const storePath = opts.path ?? DEFAULT_HISTORY_FILE;
   const result = trimStoreToNewest(storePath, opts.keep);
+  const overKeep = result.after > opts.keep;
+  if (overKeep) {
+    deps.err(
+      `${pc.yellow('Warning:')} ${result.undated} run(s) have no readable ` +
+        `timestamp and were kept, so the store holds ${result.after} run(s), ` +
+        `more than --keep ${opts.keep}.`,
+    );
+  }
 
   if (opts.json) {
     deps.out(jsonIndent2({ ...result, keep: opts.keep, path: storePath }));
@@ -82,8 +90,9 @@ function trimCmd(opts: TrimOptions, deps: TrimDeps): void {
   }
   if (result.removed === 0) {
     deps.out(
-      `${text(storePath)}: ${result.before} run(s), within the ${opts.keep}-run ` +
-        `retention ${EM_DASH} nothing removed.`,
+      `${text(storePath)}: ${result.before} run(s)` +
+        (overKeep ? '' : `, within the ${opts.keep}-run retention`) +
+        ` ${EM_DASH} nothing removed.`,
     );
     return;
   }

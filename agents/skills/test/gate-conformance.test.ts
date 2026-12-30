@@ -317,6 +317,15 @@ const ROWS: SkillGateRow[] = [
       run(failFastMain, ['--results', playwrightResults(base, ['skipped'])]),
   },
   {
+    // No test is known to have run, so none is known to have passed (#2074).
+    command: 'canary-fail-fast --results (every test of unknown status)',
+    forbid: ['0 failing tests'],
+    require: ['0 of 1 test executed'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) =>
+      run(failFastMain, ['--results', playwrightResults(base, ['unknown'])]),
+  },
+  {
     // The reporter printed no success copy; its false pass was exit 0, which
     // advisoryCode now pins. The JSON goes to a file so stdout stays quiet.
     command: 'canary-test-reporter (zero tests)',
@@ -331,6 +340,13 @@ const ROWS: SkillGateRow[] = [
     require: ['0 of 1 test executed'],
     advisoryCode: EXIT_ABSTAINED,
     run: (base) => run(reporterMain, reporterArgs(base, ['skipped'])),
+  },
+  {
+    command: 'canary-test-reporter (every test of unknown status)',
+    forbid: [],
+    require: ['0 of 1 test executed'],
+    advisoryCode: EXIT_ABSTAINED,
+    run: (base) => run(reporterMain, reporterArgs(base, ['unknown'])),
   },
   {
     // flows.json parses and validates but declares no flow, so the matrix

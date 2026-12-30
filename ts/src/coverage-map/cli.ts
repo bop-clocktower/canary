@@ -124,8 +124,8 @@ function abstention(
   const outcome = gateOutcome({ checked, findings: [] }, 'gate');
   if (!outcome.abstained) return null;
   const say = opts.json === true ? deps.err : deps.out;
-  say(outcome.summaryLine);
-  say(`${why.reason}. First step: ${why.firstStep}.`);
+  say(text(outcome.summaryLine));
+  say(`${block(why.reason)}. First step: ${block(why.firstStep)}.`);
   if (opts.json === true) {
     deps.out(
       jsonIndent2({
@@ -181,7 +181,7 @@ function buildOrAbstain(
     throw abstention(
       0,
       {
-        reason: `Root does not exist or is not a directory: ${root}`,
+        reason: `Root does not exist or is not a directory: ${text(root)}`,
         firstStep: 'point --root at an existing directory',
       },
       NOTHING_READ,
@@ -226,7 +226,7 @@ function nothingToMap(
     (x) => x.exempt && x.ignored === null,
   ).length;
   return {
-    reason: `Nothing to map under ${root} (0 journeys; 0 deployables to map: ${map.files} files listed, ${d.skippedTracked} tracked files skipped in dependency directories; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files)`,
+    reason: `Nothing to map under ${text(root)} (0 journeys; 0 deployables to map: ${map.files} files listed, ${d.skippedTracked} tracked files skipped in dependency directories; ${exempt} exempt, ${d.ignored} ignored, ${d.unclassified} unclassified; ${d.testFiles} test files)`,
     firstStep:
       'declare journeys in .canary/coverage.json, or point --root at the repository root',
   };

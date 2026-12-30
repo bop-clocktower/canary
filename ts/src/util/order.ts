@@ -1,5 +1,5 @@
 /**
- * The shared time ordering for stored runs (#2139).
+ * The shared time ordering for stored runs (#2139, #2084).
  *
  * Timestamps arrive as `Z`, `+00:00` or a local offset, depending on what wrote
  * the run, so comparing them as text can put the wrong run first. Everything
@@ -16,8 +16,8 @@ const ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i;
  * would use the machine's zone, so one history would order differently on two
  * machines.
  */
-export function instantMs(raw: string | null | undefined): number | null {
-  const text = raw?.trim() ?? '';
+export function instantMs(raw: unknown): number | null {
+  const text = typeof raw === 'string' ? raw.trim() : '';
   const isDateTime = ISO_DATE_TIME.test(text);
   if (!isDateTime && !ISO_DATE.test(text)) return null;
   const ms = Date.parse(isDateTime && !ZONE.test(text) ? `${text}Z` : text);
@@ -25,7 +25,7 @@ export function instantMs(raw: string | null | undefined): number | null {
 }
 
 interface Timed {
-  timestamp?: string | null;
+  timestamp?: unknown;
 }
 
 /** A run with no readable time counts as the oldest. */
@@ -46,4 +46,14 @@ export function byRunTime(a: Timed, b: Timed): number {
 /** True when the run happened at or after `cutoffMs`. */
 export function ranSince(run: Timed, cutoffMs: number): boolean {
   return runMs(run) >= cutoffMs;
+}
+
+/** A copy of `rows`, oldest first; ties keep the given order. */
+export function sortedByTime<T extends Timed>(rows: readonly T[]): T[] {
+  return [...rows].sort(byRunTime);
+}
+
+/** Python-style string comparison (code-point order). */
+export function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }

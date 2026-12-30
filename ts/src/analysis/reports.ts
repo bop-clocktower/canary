@@ -9,12 +9,14 @@
  * - `num1` keeps one decimal ("50.0", "33.3"), matching Python `str(float)`.
  */
 
-import type {
-  AreaHealthRow,
-  CommonFailureRow,
-  FlakyRow,
-  RegressionRow,
-  SpikeRow,
+import {
+  compareText,
+  sortedByTime,
+  type AreaHealthRow,
+  type CommonFailureRow,
+  type FlakyRow,
+  type RegressionRow,
+  type SpikeRow,
 } from './rows.js';
 import { num1, formatWithDecimalPoint, round1 } from '../util/round.js';
 import {
@@ -61,7 +63,7 @@ function suiteFailRate(rr: SpikeRow[]): number {
 function detectSpikes(rows: SpikeRow[], deltaPp: number): Spike[] {
   const spikes: Spike[] = [];
   for (const [suite, suiteRows] of groupBySuite(rows)) {
-    const s = [...suiteRows].sort((a, b) => cmp(a.timestamp, b.timestamp));
+    const s = sortedByTime(suiteRows);
     if (s.length < 4) continue;
     const mid = Math.floor(s.length / 2);
     const early = suiteFailRate(s.slice(0, mid));
@@ -124,6 +126,7 @@ export function buildAreaHealthReport(
     else byArea.set(key, [r]);
   }
 
+  // A week label ("2026-W09") is not a time, so a group with one sorts as text.
   const sortKey = (r: AreaHealthRow): string => r.week ?? r.timestamp ?? '';
 
   interface AreaEntry {
@@ -137,7 +140,9 @@ export function buildAreaHealthReport(
   const allAreas: AreaEntry[] = [];
   for (const [key, areaRows] of byArea) {
     const [area, suite] = key.split('\0') as [string, string];
-    const sorted = [...areaRows].sort((a, b) => cmp(sortKey(a), sortKey(b)));
+    const sorted = areaRows.some((r) => r.week != null)
+      ? [...areaRows].sort((a, b) => compareText(sortKey(a), sortKey(b)))
+      : sortedByTime(areaRows);
     const rates = sorted
       .map((r) => r.pass_rate)
       .filter((v): v is number => v !== null && v !== undefined);
@@ -220,7 +225,7 @@ export function buildCommonFailuresReport(
   for (const entry of crossSuite.sort(
     (a, b) => b.suites.size - a.suites.size,
   )) {
-    const suitesStr = md([...entry.suites].sort(cmp).join(', '));
+    const suitesStr = md([...entry.suites].sort(compareText).join(', '));
     const testCount = new Set(entry.tests).size;
     lines.push(`### ${mdCode(`${entry.errorPrefix.slice(0, 80)}…`)}\n`);
     lines.push(`- **Suites:** ${suitesStr}`);
@@ -291,9 +296,4 @@ export function buildDigest(args: {
       buildRegressionCandidatesReport(args.regressionCandidates),
   ];
   return sections.join('\n---\n');
-}
-
-/** Python-style string comparison (code-point order, stable). */
-function cmp(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }

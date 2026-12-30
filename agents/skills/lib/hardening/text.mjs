@@ -25,10 +25,10 @@
 //
 // Source stays ASCII: every special character is written as an escape.
 //
-// `plain` leaves GitHub Actions runner prefixes (`::`, `##[`) alone; repository
+// `plain` leaves CI runner prefixes (`::`, `##[`, `##vso[`) alone; repository
 // text printed in a CI log goes through `logLine` instead (#2053), wherever on
 // the line it lands. ts/src/core/hardening/text.ts is the
-// byte-identical twin of all four helpers.
+// byte-identical twin of all five helpers.
 //
 // The repo scripts' CI annotations use this `plain` too, through
 // scripts/lib/workflow-command.mjs (#1997), so a change here also changes
@@ -92,14 +92,22 @@ export function plain(value, max = MAX_TEXT) {
   return clamp(text, max);
 }
 
+// The runner commands opened by `##`, read wherever on a line they sit:
+// GitHub's legacy `##[name]` (actions/runner ActionCommand.TryParse finds the
+// prefix with IndexOf) and Azure Pipelines' `##vso[area.event]`
+// (azure-pipelines-agent Command.TryParse, the same). Azure also raises a
+// build warning on a bare `##vso`, so the bracket is not required (#2129).
+const HASH_COMMAND = /##(?=\[|vso)/g;
+
 /**
- * Split every GitHub Actions runner command prefix in already-inert text
- * (#2053). The runner reads a log line as a workflow command when, after
- * leading whitespace, it starts with `::` or the legacy `##[`; `plain` keeps
- * both, by design. Every adjacent `::` pair gets a space (a lookahead, so an
- * odd run such as `:::` leaves none behind), and so does every `##[`. Every
- * pair, not only a leading one: a wrapped or chopped value can put any of its
- * words at the start of a line, and with no pair left none can open one.
+ * Split every CI runner command prefix in already-inert text (#2053). GitHub
+ * reads a log line as a workflow command when, after leading whitespace, it
+ * starts with `::`; it and Azure Pipelines read a `##` command anywhere
+ * (HASH_COMMAND). `plain` keeps them all, by design. Every adjacent `::` pair
+ * gets a space (a lookahead, so an odd run such as `:::` leaves none behind),
+ * and so does every `##` command. Every pair, not only a leading one: a
+ * wrapped or chopped value can put any of its words at the start of a line,
+ * and with no pair left none can open one.
  *
  * Run it AFTER the character policy (`plain` or `visible`), so a character
  * the policy deletes, such as a ZWSP or an ESC sequence between the two
@@ -109,7 +117,24 @@ export function plain(value, max = MAX_TEXT) {
  * @returns {string}
  */
 export function splitCommands(text) {
-  return text.replace(/:(?=:)/g, ': ').replace(/##(?=\[)/g, '## ');
+  return text.replace(/:(?=:)/g, ': ').replace(HASH_COMMAND, '## ');
+}
+
+/**
+ * `splitCommands` for text whose lines are final, so nothing wraps or chops
+ * it later (#2079): a `::` run is split only where it opens a line, the one
+ * place GitHub reads it, and `a.py::test_x` or `Foo::bar` stays as typed and
+ * can be copied. A `##` command is split anywhere. Idempotent.
+ *
+ * @param {string} text one line or many
+ * @returns {string}
+ */
+export function splitLineCommands(text) {
+  return text
+    .replace(/^(?:(?![\r\n\u2028\u2029])[\s\u0085])*::+/gm, (lead) =>
+      lead.replace(/:(?=:)/g, ': '),
+    )
+    .replace(HASH_COMMAND, '## ');
 }
 
 /**

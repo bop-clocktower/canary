@@ -246,6 +246,15 @@ describe('buildCommonFailuresReport', () => {
     expect(md).toContain('401 Unauthorized');
   });
 
+  it('lists the suites in name order, whatever order they failed in', () => {
+    const rows = ['web', 'api', 'load'].map((suite) =>
+      failureRow('test A', suite, 'token expired'),
+    );
+    expect(buildCommonFailuresReport(rows, 2)).toContain(
+      '**Suites:** api, load, web',
+    );
+  });
+
   it('excludes single-suite failures', () => {
     const md = buildCommonFailuresReport(
       [failureRow('test A', 'api', 'unique error only in api')],

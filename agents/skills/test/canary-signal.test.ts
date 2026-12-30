@@ -621,8 +621,8 @@ describe('cli', () => {
       // lib/is-main.mjs (#1182) is the shared entry-point check: node:fs
       // realpathSync and node:url only, no network, process or writes.
       // lib/hardening (#1965) is pure string policy: no import of its own
-      // beyond its siblings, no I/O.
-      /^(node:fs|node:path|\.\.\/\.\.\/\.\.\/lib\/(parse-args|is-main|hardening\/(output|errors|workflow-command))\.mjs|\.\/[a-z]+\.mjs)$/;
+      // beyond its siblings, no I/O. lib/ci-log.mjs (#2129) is the same.
+      /^(node:fs|node:path|\.\.\/\.\.\/\.\.\/lib\/(ci-log|parse-args|is-main|hardening\/(output|errors|workflow-command))\.mjs|\.\/[a-z]+\.mjs)$/;
     const writers: string[] = [];
     for (const name of fs.readdirSync(SCRIPTS)) {
       const src = fs.readFileSync(path.join(SCRIPTS, name), 'utf8');

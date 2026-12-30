@@ -1,5 +1,5 @@
 /**
- * Where Jira credentials may be sent, and which ticket keys may reach Jira.
+ * Where Jira credentials may be sent, and which keys may reach Jira.
  *
  * `.canary/workflow-<KEY>.json` is committed to the repository, so anyone who
  * can open a pull request controls its `atlassian_url`. It used to override
@@ -14,6 +14,8 @@
  *     that names a different origin is refused, not followed.
  *   - A stored `atlassian_url` with no `ATLASSIAN_URL` is refused too. Without
  *     an operator-set origin there is nothing to check the file against.
+ *   - A redirect is not followed, not even to the same origin (#2110): see
+ *     `defaultHttpClient` in jira-http.ts.
  *
  * Only `URL.origin` is ever echoed: it is the parser's normalised ASCII form,
  * so a hostile string in the file cannot put control sequences on a terminal.
@@ -21,6 +23,23 @@
 
 /** Jira issue keys: a project key (letter, then letters/digits/_), `-`, digits. */
 export const JIRA_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
+
+/**
+ * What `workflow discover` may ask Jira for: letters, digits and `_`, which
+ * covers every key Jira allows and a numeric project id. Checked, not encoded:
+ * `..` survives encoding, and the key goes into the JQL query as well.
+ */
+const JIRA_PROJECT = /^[A-Za-z0-9_]+$/;
+
+/** Why `key` cannot name a Jira project, or null when it can (#2110). */
+export function projectKeyRefusal(key: string): string | null {
+  if (JIRA_PROJECT.test(key)) return null;
+  return (
+    `${JSON.stringify(key)} is not a Jira project key (letters, digits and ` +
+    'underscores, such as PROJ), so nothing was sent to Jira. For GitHub, ' +
+    'use owner/repo.'
+  );
+}
 
 /** Either the base URL credentials may go to, or why they may not go anywhere. */
 export type JiraBaseUrl =

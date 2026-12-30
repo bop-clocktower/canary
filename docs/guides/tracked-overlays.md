@@ -423,6 +423,7 @@ remediation, and exits `3` instead of `0` (#1207). `--json` carries
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0`  | Applied: at least one overlay skill matched (copied, refreshed, or already current), or no overlay was given and only config was scaffolded. |
 | `1`  | Error: no harness project, unresolvable overlay, or a workflow collision.                                                                    |
+| `2`  | Refused: the deploy manifest exists but cannot be used (see below). Nothing was written.                                                     |
 | `3`  | **Abstained**: an overlay was given and zero of its skills match this project's shapes.                                                      |
 
 An unknown framework is not part of the rule, because `--check` does not consult
@@ -439,6 +440,13 @@ from both the overlay and the recorded deployment, or was hand-placed with no
 provenance — `--apply` skips it and `--check` reports it as `local_edit` (exit
 `2`). An automated update PR can therefore never clobber hand modifications:
 reconcile them first (revert, or upstream the change into the overlay).
+
+A manifest that is **missing** counts as empty. One that exists but cannot be
+used (it does not parse, for example after a merge conflict, cannot be read, or
+is a link to a file that does not exist) stops every mode with exit `2` and a
+message on stderr, and nothing is written. Restore the file from version
+control. If you delete it instead, every deployed skill that differs from the
+overlay is treated as a local edit.
 
 ---
 

@@ -31,10 +31,8 @@ import {
   jiraCommenter,
   jiraTracker,
 } from '../claude-code/unquarantine/scripts/jira.mjs';
-import {
-  judge,
-  junitCases,
-} from '../claude-code/unquarantine/scripts/results.mjs';
+import { junitCases } from '../claude-code/unquarantine/scripts/results.mjs';
+import { judge } from '../claude-code/unquarantine/scripts/match.mjs';
 import { githubTracker } from '../claude-code/unquarantine/scripts/trackers.mjs';
 import {
   applyEdits,

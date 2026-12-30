@@ -30,11 +30,11 @@ import {
 import { selectRows } from '../claude-code/unquarantine/scripts/trial.mjs';
 import {
   downloadResults,
-  judge,
   junitCases,
   playwrightCases,
   readCases,
 } from '../claude-code/unquarantine/scripts/results.mjs';
+import { judge } from '../claude-code/unquarantine/scripts/match.mjs';
 import { commentFailures } from '../claude-code/unquarantine/scripts/notify.mjs';
 import { spawnRunner } from '../claude-code/unquarantine/scripts/exec.mjs';
 import { renderVerdict } from '../claude-code/unquarantine/scripts/report.mjs';

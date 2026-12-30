@@ -39,7 +39,7 @@ const SKIP_DIRS = new Set([
 ]);
 
 /** Test files under `repo`, repo-relative, sorted. */
-function testFiles(repo) {
+export function testFiles(repo) {
   const out = [];
   const walk = (dir) => {
     let entries;

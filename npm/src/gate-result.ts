@@ -31,7 +31,10 @@ export interface SkipEntry {
 
 /** What a gate actually verified: its denominator and what it found. */
 export interface GateResult<F> {
-  /** How many items were actually verified. Skipped items do NOT count. */
+  /**
+   * How many items were actually verified. Skipped items do NOT count. A
+   * count: anything but a positive safe integer makes the gate abstain (#2097).
+   */
   checked: number;
   findings: F[];
   skipped?: SkipEntry[];
@@ -140,6 +143,18 @@ export function skippedSuffix(skipped?: SkipEntry[]): string {
 }
 
 /**
+ * #2097: `checked > 0` alone let Infinity and 0.5 through as a clean pass. A
+ * denominator from a division or unvalidated JSON can be either, or not a
+ * number at all, and none of those is a count of verified items.
+ */
+const isCount = (checked: number): boolean =>
+  Number.isSafeInteger(checked) && checked > 0;
+
+/** Names a denominator that is not a count at all; a plain zero needs none. */
+const invalidCountNote = (checked: number): string =>
+  checked === 0 ? '' : ` (invalid check count: ${oneLine(String(checked))})`;
+
+/**
  * The single summary-line/exit-code path for swept commands.
  *
  * Non-abstained exit codes are helper defaults (findings -> 1 for gates);
@@ -164,15 +179,14 @@ export function gateOutcome<F>(
         `${result.checked} checked${suffix}`,
     };
   }
-  // Negated comparison so 0, negatives, and NaN all abstain: an invalid
-  // denominator must never render as success.
-  if (!(result.checked > 0)) {
+  // An invalid denominator must never render as success.
+  if (!isCount(result.checked)) {
     return {
       exitCode: kind === 'gate' ? EXIT_ABSTAINED : 0,
       abstained: true,
       summaryLine:
         `${WARN} Abstained ${EMDASH} verified zero items; ` +
-        `this is not a pass.${suffix}`,
+        `this is not a pass.${invalidCountNote(result.checked)}${suffix}`,
     };
   }
   return {

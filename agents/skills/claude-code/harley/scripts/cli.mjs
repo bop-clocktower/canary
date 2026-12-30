@@ -17,7 +17,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createParser, EXIT_USAGE } from '../../../lib/parse-args.mjs';
+import {
+  createParser,
+  EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
+} from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { planEmit } from './emit.mjs';
 import { leavesRootBySymlink } from './out-dir.mjs';
@@ -94,7 +100,7 @@ const STDERR_MAX = 2000;
  * so the text after the program name is always one inert line.
  */
 function report(text) {
-  console.error(`${PROG}: ${safe(text, STDERR_MAX)}`);
+  console.error(logNote(`${PROG}: ${safe(text, STDERR_MAX)}`));
 }
 
 function abstain(reason) {
@@ -172,9 +178,9 @@ async function propose(opts, file, ctx) {
   const target = opts.jsonOut;
   if (target !== null && writeFailed(target, () => writeJson(target, proposal)))
     return EXIT_FAILED;
-  const render = opts.json ? renderJson : renderMarkdown;
   // Both renderers end with one newline; console.log would add a second.
-  process.stdout.write(render(proposal));
+  if (opts.json) process.stdout.write(logJson(renderJson(proposal)));
+  else process.stdout.write(logText(renderMarkdown(proposal)));
   return proposal.abstained === null ? 0 : abstain(proposal.abstained);
 }
 
@@ -199,7 +205,7 @@ async function emit(opts, file, ctx) {
   const wrote = plan.files.map(
     (written) => `wrote ${safe(displayPath(written.path, loaded.root))}`,
   );
-  console.log([...wrote, NEXT_STEPS].join('\n'));
+  console.log(logText([...wrote, NEXT_STEPS].join('\n')));
   return 0;
 }
 

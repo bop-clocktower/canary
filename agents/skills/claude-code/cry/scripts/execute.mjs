@@ -25,6 +25,8 @@ import {
   crashLines,
   exitCode,
   renderFindings,
+  logNote,
+  logText,
 } from './findings.mjs';
 import {
   preflight,
@@ -67,7 +69,7 @@ function finish(ctx, { reason, out = null }) {
     stop: out && { reason: out.stop, line: out.line, rounds: out.rounds },
   });
   const findings = writeFindings(ctx.dir, doc);
-  console.log(renderFindings(doc, { dir: ctx.dir, findings }));
+  console.log(logText(renderFindings(doc, { dir: ctx.dir, findings })));
   return exitCode(doc, ctx.strict);
 }
 
@@ -124,7 +126,7 @@ async function execute({ opts, plan, dir, env, pw, now, resume }) {
     maxWall: opts.maxWall ?? null,
   });
   if (out.stop !== 'crashed') return finish(ctx, { out });
-  for (const line of crashLines(out.crash.stderr)) console.error(line);
+  for (const line of crashLines(out.crash.stderr)) console.error(logText(line));
   return finish(ctx, {
     reason: `playwright crashed (exit ${out.crash.code})`,
     out,
@@ -142,7 +144,7 @@ export async function executeRun(input) {
   try {
     return await execute(input);
   } catch (exc) {
-    console.error(`${PROG}: ${exc.message}`);
+    console.error(logNote(`${PROG}: ${exc.message}`));
     return 1;
   }
 }

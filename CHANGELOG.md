@@ -61,6 +61,48 @@ under the project's former name) are documented in the
   If the tool cannot read a summary, `passed` and `failed` can both be
   `null`. Check `runner_error` for runner failures, which previously set
   `failed` to 1. The response still includes the exit code and output.
+- **Text from a repository can no longer act as a CI command in canary's output
+  (#2079, #2129).** A file name, test title or argument holding `::error::`,
+  `##[error]` or `##vso[...]` is now escaped in what `canary` and every skill
+  CLI print, `--json` included, and in the report files `canary-test-reporter`
+  writes. Some other report files are not escaped yet, so do not print those in
+  a CI log. The JSON parses to the same values. This covers the test output
+  `canary run` prints, so annotations your test runner writes for GitHub no
+  longer show up there. Run the test runner directly if you need them.
+- **History is read in time order when a store mixes time zones (#2084).**
+  Timestamps were sorted as text, so the flaky, timeline, summary, spike and
+  area reports could use the wrong runs, and `canary history trim` could drop a
+  newer run and keep an older one. A crash during a trim no longer leaves half a
+  store. A run whose timestamp cannot be read is now always kept, with a warning,
+  and `--json` counts it as `undated`. Trimming needs write access to the
+  store's folder, not only the file.
+- **`canary history push` and `history migrate` handle files they cannot read
+  (#2084).** A missing file now exits 2. `push` refuses a file with a corrupt
+  line, and `migrate` counts corrupt lines as skipped.
+- **`canary analyze` refuses a count that is not a whole number of at least 1
+  (#2084).** A typo in `--weeks`, `--min-suites`, `--min-green` or
+  `--recent-failures` printed a clean report at exit 0. It now exits 2.
+- **`canary migrate` and the skill freshness check stop on a deploy manifest
+  they cannot use (#2084).** A damaged `.deploy-manifest.json` was read as
+  empty, so outdated skills looked like local edits. A damaged one, or a link to
+  a missing file, now exits 2 before anything is written. `--apply` still
+  refuses a working link with exit 1, now before it copies any skill.
+- **`canary-unquarantine` matches pytest class methods and parametrized cases
+  (#2084).** They never matched their ledger row before. When it cannot be sure
+  a result belongs to a test, it says why and leaves the test quarantined.
+- **`canary-fail-fast` and `canary-test-reporter` agree on a test whose status
+  is unknown (#2074).** Both now count it as not run, unless an attempt failed.
+  A run of only unknown tests is reported as abstained instead of passed.
+- **A gate abstains when its check count is not a whole number (#2097).**
+  `Infinity` or `0.5` used to read as a clean pass.
+- **Jira calls time out, and refuse redirects (#2110).** A host that never
+  answered stalled the run, and a comment redirected to a login page was
+  reported as posted. `canary workflow discover --project` also refuses a
+  malformed Jira key or GitHub `owner/repo`.
+- **The permission matrix refuses control and format characters in endpoint,
+  role and tenant names (#2069).** They cannot be seen, and could make the
+  generated tests read differently from what runs. It exits 2 and names the
+  character.
 - **`canary heal-test --pattern` reads regexes after an `if` correctly, and
   heals more page waits (#2127).** It could remove a wait that is the body of
   an `if` when a regex holding a quote or backtick stood above it. It now also

@@ -143,15 +143,21 @@ if (process.env.HARNESS_BIN) {
 // commander offers no inverse that could turn state-change back on.
 const args = ['roadmap', 'sync', REQUIRED_FLAG, ...forwarded];
 
-// HARNESS_BIN lets the contract tests drive a stub offline. Unset in real use,
-// where the command resolves through npx exactly as before.
-const bin = process.env.HARNESS_BIN;
-const result = bin
-  ? spawnSync(bin, args, { stdio: 'inherit' })
-  : spawnSync('npx', ['harness', ...args], { stdio: 'inherit' });
+// The installed CLI, as the other harness scripts here run it. Never a bare
+// `npx harness`: that name belongs to an unrelated npm package, which npx would
+// fetch and run with this environment's token (#1948). HARNESS_BIN lets the
+// contract tests drive a stub offline.
+const bin = process.env.HARNESS_BIN || 'harness';
+const result = spawnSync(bin, args, { stdio: 'inherit' });
 
 if (result.error) {
-  console.error(`x failed to run harness: ${result.error.message}`);
+  // The code, not the message: that one quotes HARNESS_BIN, and a name in it
+  // could open a CI command (#2129).
+  const from = process.env.HARNESS_BIN ? ' (from HARNESS_BIN)' : '';
+  console.error(`x failed to run harness${from}: ${result.error.code}`);
+  if (result.error.code === 'ENOENT') {
+    console.error('  Install it with: npm install -g @harness-engineering/cli');
+  }
   process.exit(2);
 }
 

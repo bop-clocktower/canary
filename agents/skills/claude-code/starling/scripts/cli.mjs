@@ -16,6 +16,7 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logNote,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { composeFeed, gatherInputs } from './feed.mjs';
@@ -55,12 +56,16 @@ function summarize(args, doc) {
   if (doc.runs.length === 0) {
     // A feed of zero runs reads as "all quiet" on a page. It measured nothing.
     console.log(
-      `${PREFIX} ABSTAINED: wrote ${args.out} with 0 runs; the feed measured nothing.`,
+      logNote(
+        `${PREFIX} ABSTAINED: wrote ${args.out} with 0 runs; the feed measured nothing.`,
+      ),
     );
     return args.strict ? EXIT_ABSTAINED : 0;
   }
   console.log(
-    `${PREFIX} wrote ${args.out}: ${doc.runs.length} run(s), ${doc.assessments.length} assessment(s), ${doc.flaky.length} flaky, ${doc.register.length} register row(s)`,
+    logNote(
+      `${PREFIX} wrote ${args.out}: ${doc.runs.length} run(s), ${doc.assessments.length} assessment(s), ${doc.flaky.length} flaky, ${doc.register.length} register row(s)`,
+    ),
   );
   return 0;
 }
@@ -81,26 +86,31 @@ export function main(argv = []) {
   try {
     parts = gatherInputs({ ...args, records: positionals }, notes, now);
   } catch (exc) {
-    console.error(`${PREFIX} ${logLine(exc.message, 4000)}`);
+    console.error(logNote(`${PREFIX} ${logLine(exc.message, 4000)}`));
     return 1;
   }
-  for (const n of notes) console.error(`${PREFIX} ${logLine(n, 4000)}`);
+  for (const n of notes)
+    console.error(logNote(`${PREFIX} ${logLine(n, 4000)}`));
   const { doc, errors, warnings } = composeFeed({ ...parts, now });
   if (errors.length) {
     for (const e of errors)
       console.error(
-        `${PREFIX} invalid feed: ${logLine(`${e.path}: ${e.message}`, 4000)}`,
+        logNote(
+          `${PREFIX} invalid feed: ${logLine(`${e.path}: ${e.message}`, 4000)}`,
+        ),
       );
-    console.error(`${PREFIX} ${args.out} not written`);
+    console.error(logNote(`${PREFIX} ${args.out} not written`));
     return 1;
   }
   for (const w of warnings)
     console.error(
-      `${PREFIX} feed warning: ${logLine(`${w.path}: ${w.message}`, 4000)}`,
+      logNote(
+        `${PREFIX} feed warning: ${logLine(`${w.path}: ${w.message}`, 4000)}`,
+      ),
     );
   const failed = writeJson(args.out, doc);
   if (failed) {
-    console.error(`${PREFIX} ${failed}`);
+    console.error(logNote(`${PREFIX} ${failed}`));
     return 1;
   }
   return summarize(args, doc);

@@ -18,6 +18,7 @@ import pc from 'picocolors';
 
 import { CliExitError, MARKDOWN_VIEW, jsonIndent2 } from './cli-common.js';
 import { gatherAdoptionReport } from './core/adoption.js';
+import { migrateErrorExit } from './core/deploy-manifest.js';
 import { block, runnerOutput, text, visible } from './core/hardening/human.js';
 import { jsonErrorReason, systemErrorReason } from './core/hardening/index.js';
 import {
@@ -497,7 +498,7 @@ function migrateAdoption(
     report = gatherAdoptionReport(migrator, root, overlayPath, deps.home());
   } catch (e) {
     deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(errMessage(e))}`);
-    throw new CliExitError(1);
+    throw new CliExitError(migrateErrorExit(e));
   }
   deps.out(json ? jsonIndent2(report.to_dict()) : block(report.to_markdown()));
   throw new CliExitError(report.exit_code());
@@ -515,10 +516,8 @@ function migrateCheck(
     // #1065: no overlay means no comparison basis, so zero skills were
     // checked -- a strictly larger abstention than the zero-denominator run
     // `FreshnessReport.exit_code()` already reports as 3. Exiting 0 here made
-    // it indistinguishable from "checked and clean", so a caller running
-    // `canary migrate --check && ...` proceeded as though freshness had been
-    // verified. ADR 0009 reserves 3 CLI-wide for exactly this and names
-    // `migrate --check` a gate.
+    // `canary migrate --check && ...` proceed as though freshness had been
+    // verified. ADR 0009 reserves 3 for this and names `migrate --check` a gate.
     //
     // The notice goes to stderr because it is now a diagnostic rather than
     // the report a `--json` caller parses off stdout (#1040's rule). PR #1063
@@ -538,7 +537,7 @@ function migrateCheck(
     report = migrator.checkFreshness(root, { overlayPath, framework });
   } catch (e) {
     deps.err(`\n${pc.bold(pc.red(CROSS))} ${text(errMessage(e))}`);
-    throw new CliExitError(1);
+    throw new CliExitError(migrateErrorExit(e));
   }
 
   if (json) {
@@ -630,7 +629,7 @@ export function migrateCmd(rawOpts: MigrateOptions, deps: MainDeps): void {
     });
   } catch (e) {
     deps.err(`\n${pc.bold(pc.red('Error:'))} ${text(errMessage(e))}`);
-    throw new CliExitError(1);
+    throw new CliExitError(migrateErrorExit(e));
   }
 
   emitMigrateReport(report, opts.json ?? false, dryRun, deps);
@@ -1170,10 +1169,7 @@ export function vacuityCheckCmd(
   // (#1959) each line shows its hidden bytes (`\x1b`). Output only: the
   // baseline keys keep the raw anchor.
   if (bl) {
-    const lines = scanBaseline
-      .renderBaselineText(shownBaseline(bl))
-      .split('\n');
-    deps.out(lines.map((l) => visible(l, { quote: false })).join('\n'));
+    deps.out(block(scanBaseline.renderBaselineText(shownBaseline(bl))));
   }
   if (exitCode !== 0) throw new CliExitError(exitCode);
 }
@@ -1316,9 +1312,11 @@ export function healTestCmd(
     );
     // Raw source lines from the test file (#1966): spacing kept, and a
     // hidden character (a Trojan Source bidi override) shown, not run.
-    deps.out(`  ${pc.red(`- ${visible(c.before.trim(), { quote: false })}`)}`);
     deps.out(
-      `  ${pc.green(`+ ${visible(c.after.trim(), { quote: false })}`)}\n`,
+      `  ${pc.red(`- ${block(visible(c.before.trim(), { quote: false }))}`)}`,
+    );
+    deps.out(
+      `  ${pc.green(`+ ${block(visible(c.after.trim(), { quote: false }))}`)}\n`,
     );
   }
 

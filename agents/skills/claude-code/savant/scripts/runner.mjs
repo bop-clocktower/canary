@@ -11,48 +11,14 @@
 // Phase 3 and are deliberately absent here.
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-// JUnit artifacts go to the OS temp dir, never the user's repo root.
-/**
- * A JUnit report path inside a fresh private (0700) directory, one per run
- * (audit F7, CWE-377/379). A fixed name in the shared temp dir let another
- * local user pre-create the report savant then parsed as this run's outcomes,
- * and let concurrent runs clobber each other.
- */
-export function privateJunitPath(name) {
-  return path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'savant-')), name);
-}
+import { parseJunitXml, privateJunitPath } from './junit.mjs';
+
+export { parseJunitXml, privateJunitPath };
 
 const FAILED = new Set(['failed', 'error']);
-
-/**
- * Parse a pytest JUnit XML string into { "classname::name": outcome }.
- * Outcome is one of passed | failed | error | skipped. JUnit is machine-
- * generated and shallow, so a scan over <testcase> elements is sufficient and
- * keeps the skill dependency-free.
- * @param {string} xml
- * @returns {Record<string,string>}
- */
-export function parseJunitXml(xml) {
-  const outcomes = {};
-  const caseRe = /<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g;
-  let m;
-  while ((m = caseRe.exec(xml)) !== null) {
-    const attrs = m[1];
-    const inner = m[3] || '';
-    const cls = /\bclassname="([^"]*)"/.exec(attrs)?.[1] ?? '';
-    const name = /\bname="([^"]*)"/.exec(attrs)?.[1] ?? '';
-    let outcome = 'passed';
-    if (inner.includes('<failure')) outcome = 'failed';
-    else if (inner.includes('<error')) outcome = 'error';
-    else if (inner.includes('<skipped')) outcome = 'skipped';
-    outcomes[`${cls}::${name}`] = outcome;
-  }
-  return outcomes;
-}
 
 /** Default probe: can the project's python import the given plugin module? */
 function defaultProbe(moduleName) {
