@@ -14,7 +14,7 @@ import {
   type TestSpecification,
   type Vitest,
 } from 'vitest/node';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import CanaryOrderSequencer from '../src/analysis/order/vitest-sequencer.js';
 import { mkTmp, rmTmp } from './canary-cli-testkit.js';
@@ -41,8 +41,13 @@ const TOP = execFileSync('git', ['rev-parse', '--show-toplevel'], {
 const spec = (rel: string): TestSpecification =>
   ({ moduleId: join(TOP, rel) }) as TestSpecification;
 
+// Fleet health runs this suite under a real plan, which must not leak in.
+beforeEach(() => {
+  vi.stubEnv('CANARY_ORDER_PLAN', undefined);
+});
+
 afterEach(() => {
-  delete process.env['CANARY_ORDER_PLAN'];
+  vi.unstubAllEnvs();
   git.fails = false;
   vi.restoreAllMocks();
 });

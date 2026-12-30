@@ -28,3 +28,20 @@ The PR Guardian repeat is deliberate: it needs the coverage report, and
   CI run's folder takes several job lists.
 - Only the skills job uploaded results, in a format audit doesn't read. The six
   jobs that run a suite now upload JUnit, named after the job.
+
+## What audit found
+
+Run on 2026-12-29 on the CI of the PR that adds it (`aaf641ee`), the first
+commit with uploaded results.
+
+| Suite  | By hand | Audit                                                              |
+| ------ | ------- | ------------------------------------------------------------------ |
+| Engine | 3 jobs  | The same 3 jobs, 11,711 tests, 4 min 37 s of extra test time       |
+| npm    | 2 jobs  | 1 job. PR Guardian's engine step failed, so its npm step never ran |
+| Skills | 1 job   | 1 job, plus 15 tests wrongly listed as repeats                     |
+
+- The 15 are in `jsx-text.test.ts`. The engine and the skills each have a file
+  with that path and those test names. The report now says this can happen.
+- Reading the results turned up a test that always fails in Fleet health, where
+  the job hides failures. The job's own `CANARY_ORDER_PLAN` leaked into
+  `order-vitest-sequencer.test.ts`. The test now clears it.

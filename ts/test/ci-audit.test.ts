@@ -110,6 +110,8 @@ describe('repeats (criterion 5)', () => {
     expect(code).toBe(0);
     expect(body.repeats).toHaveLength(1);
     expect(body.repeats[0].jobs).toEqual(['guardian', 'health', 'unit']);
+    expect(body.abstained).toBe(false);
+    expect(body.notes.join()).not.toMatch(/more than one job/);
     expect(body.repeats[0].tests).toEqual([
       {
         file: 'test/pay.test.ts',
@@ -175,6 +177,13 @@ describe('repeats (criterion 5)', () => {
     const { body } = await json('r');
     expect(body.ciRuns).toBe(2);
     expect(body.repeats).toEqual([]);
+  });
+
+  it('says two packages can share a path and a name, only beside a repeat', async () => {
+    write('r/run-1/a/a.xml', junit(['pays', 1]));
+    expect((await audit('r')).out).not.toMatch(/Two packages/);
+    write('r/run-1/b/a.xml', junit(['pays', 1]));
+    expect((await audit('r')).out).toMatch(/Two packages .*file path/);
   });
 
   it('says browser runs may be listed when no report names the browser', async () => {
@@ -339,12 +348,19 @@ describe('compare (criteria 6 and 15)', () => {
     expect(body.compare.wait.verdict).toBe('no clear change');
   });
 
+  it('calls two identical sets no clear change', async () => {
+    set('old', 5, false);
+    set('new', 5, false);
+    const { body } = await json('new', '--compare', 'old');
+    expect(body.compare.test.verdict).toBe('no clear change');
+  });
+
   it('abstains when the other folder holds nothing', async () => {
     set('new', 5, true);
     mkdirSync(join(base, 'old'));
     const { code, out } = await audit('new', '--compare', 'old');
     expect(code).toBe(3);
-    expect(out).toMatch(/Nothing was measured in .*old/);
+    expect(out).toContain('Nothing was measured in old: no test result');
   });
 });
 
@@ -359,6 +375,7 @@ describe('nothing to read (criterion 15)', () => {
     expect(j.code).toBe(3);
     expect(j.body).toMatchObject({ abstained: true, checked: 0 });
     expect(j.body.repeats).toBeNull();
+    expect(j.err).toMatch(/Nothing was measured in r: .*First step/);
   });
 
   it('keeps the job times, but says repeats were not measured', async () => {
@@ -379,6 +396,16 @@ describe('nothing to read (criterion 15)', () => {
     const notes = body.notes.join('\n');
     for (const f of ['broken.xml', 'coverage.json', 'none.json', 'loose.xml'])
       expect(notes).toContain(f);
+  });
+
+  it('names five unused files and counts the rest', async () => {
+    write('r/run-1/unit/a.xml', junit(['pays', 1]));
+    for (let i = 1; i <= 5; i += 1) write(`r/run-1/loose-${i}.xml`, '<a/>');
+    const five = (await json('r')).body.notes.join();
+    expect(five).toContain('loose-5.xml.');
+    write('r/run-1/loose-6.xml', '<a/>');
+    const six = (await json('r')).body.notes.join();
+    expect(six).toContain('loose-5.xml and 1 more.');
   });
 
   it('exits 2 on a missing folder and on a job list it cannot read', async () => {

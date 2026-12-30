@@ -99,7 +99,8 @@ it prints the numbers and no verdict.
   canary's reporter do name it.
 - **Shards in a JUnit report.** It doesn't name those either. A test every shard
   runs, such as a setup test, is listed as a repeat.
-- **Two packages with the same file path and test name.** They read as one test.
+- **Two packages with the same file path and test name.** They read as one test,
+  so it is listed as a repeat when it isn't one. The report says so.
 - **Whether a repeat is worth it.** A second run under coverage may be exactly
   what you want.
 - **What isn't tested.** Audit only sees tests that ran. Ask

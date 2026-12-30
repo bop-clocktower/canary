@@ -75,6 +75,10 @@ const unnamedBrowser = (groups: readonly RepeatGroup[]): boolean =>
 
 function notesOf(set: RunSet, repeats: readonly RepeatGroup[]): string[] {
   const notes = [...jobListNotes(set.runs), ...set.notes];
+  if (repeats.length > 0)
+    notes.push(
+      'Two packages with the same file path and test name read as one test.',
+    );
   if (unnamedBrowser(repeats))
     notes.push(
       "Some reports don't name the browser, so the same test in two browsers may be listed as a repeat.",

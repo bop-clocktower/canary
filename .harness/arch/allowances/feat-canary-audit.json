@@ -1,8 +1,8 @@
 {
-  "reason": "canary audit (slice 2 of docs/changes/proof-first/proposal.md): module-size 74370->75406 (+1036) and coupling 70->71 (+1), measured with `harness check-arch --json` (CLI 14.2.0) by summing the scopes in clean detached worktrees, once on merge base 5eaba16a and once on this branch. The printed module-size delta uses the floor 74092 and overstates the change. The module-size growth is the feature: ts/src/audit/ (readers, times, repeats, comparison, report and render). The one violation id is ts/src/audit/cli.ts at 0.91, a CLI wiring module with ten imports and one importer, the shape .harness/perf-baseline.json already allows for ts/src/**/cli.ts. Coupling findings in folder.ts, render.ts and npm/scripts/coverage.mjs were fixed in code. Written by the change author; not an owner approval.",
+  "reason": "canary audit (slice 2 of docs/changes/proof-first/proposal.md): module-size 74370->75410 (+1040) and coupling 70->71 (+1), measured with `harness check-arch --json` (CLI 14.2.0) by summing the scopes in clean detached worktrees, once on merge base 5eaba16a and once on this branch. The printed module-size delta uses the floor 74092 and overstates the change. The module-size growth is the feature: ts/src/audit/ (readers, times, repeats, comparison, report and render). The one violation id is ts/src/audit/cli.ts at 0.91, a CLI wiring module with ten imports and one importer, the shape .harness/perf-baseline.json already allows for ts/src/**/cli.ts. Coupling findings in folder.ts, render.ts and npm/scripts/coverage.mjs were fixed in code. Written by the change author; not an owner approval.",
   "categories": {
     "coupling": 71,
-    "module-size": 75406
+    "module-size": 75410
   },
   "violationIds": [
     "88e22beb4f7ccdbccba1715aa64c6257e880773662ea48c249df34b1059ea736"
