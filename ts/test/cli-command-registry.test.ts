@@ -60,6 +60,8 @@ const EXPECTED_COMMANDS = [
   'critical-areas',
   'evidence',
   'coverage-map',
+  'trace-outline',
+  'audit',
   'scaling-curve',
   'permission-matrix',
   'ci-ready',

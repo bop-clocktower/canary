@@ -73,6 +73,30 @@ describe('historyToRun (assumption C)', () => {
     expect(validateDocument(run, { layer: 'run' }).errors).toEqual([]);
   });
 
+  it('carries what the run and each test ran against, and adds nothing', () => {
+    const tests = [
+      { test_name: 'a', test_file: 'a.ts', status: 'passed' },
+      {
+        test_name: 'b',
+        test_file: 'a.ts',
+        status: 'passed',
+        ran_against: null,
+      },
+    ];
+    const run = runOf(historyRow({ ran_against: 'live', tests }));
+    expect(run.run.ran_against).toBe('live');
+    expect('ran_against' in run.results[0]).toBe(false);
+    expect(run.results[1].ran_against).toBeNull();
+    expect('ran_against' in runOf(historyRow()).run).toBe(false);
+    expect(validateDocument(run, { layer: 'run' }).errors).toEqual([]);
+  });
+
+  // The contract refuses an empty label, which would cost the whole feed.
+  it('reads a label that is not text as not valid', () => {
+    const run = runOf(historyRow({ ran_against: '' }));
+    expect(run.run.ran_against).toBeNull();
+  });
+
   it.each([
     ['no timestamp', { timestamp: undefined }],
     ['no duration', { duration_ms: null }],
@@ -185,6 +209,23 @@ describe('selectRuns (D15)', () => {
     expect(window.every((r: any) => r.results !== null)).toBe(true);
     for (const r of feed)
       expect(validateDocument(r, { layer: 'run' }).errors).toEqual([]);
+  });
+
+  // An older run loses its test list, and with it the labels that lowered it.
+  it.each([
+    ['a weaker test', 'live', 'mocked', 'mocked'],
+    ['a test whose label was not valid', 'live', null, null],
+    ['nothing weaker', 'mocked', 'live', 'mocked'],
+    ['no label at all', undefined, undefined, undefined],
+  ])('an older run keeps its weakest label: %s', (_why, run, own, kept) => {
+    const [older, newest] = [runAt(1)!, runAt(2)!];
+    if (run) older.run.ran_against = run;
+    if (own !== undefined) older.results![0].ran_against = own;
+    const { feed } = selectRuns([older, newest]);
+    const out = feed.find((r: any) => r.run.id === 'r1')!;
+    expect(out.results).toBeNull();
+    expect(out.run.ran_against).toBe(kept);
+    expect(older.run.ran_against).toBe(run);
   });
 
   it('windows by logical run: every shard of the newest run keeps results', () => {

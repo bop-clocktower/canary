@@ -14,6 +14,10 @@ source: adr
 maintainer) **Related:** #312; `docs/changes/canary-pr-guardian/proposal.md`
 (Decision D2)
 
+> **Path updated 2026-12-28.** The decision stands. The guardian moved from
+> Python to TypeScript, so read `agent/guardian/analysis_emit.py` below as
+> `ts/src/guardian/analysis-emit.ts`.
+
 ## Context
 
 `canary-pr-guardian` sits at a project seam. It is a PR-scoped test-quality gate

@@ -488,7 +488,20 @@ jobs:
         # #1030 assertions are only evidence when they actually ran.
         env:
           CANARY_REQUIRE_PYTEST: '1'
-        run: npm test
+        run: >-
+          npm test -- --reporter=default --reporter=github-actions
+          --reporter=junit --outputFile.junit=/tmp/test-results/ts.xml
+
+      # What `canary audit` reads: the artifact is named after the job, so a
+      # download lands in the folder audit expects (docs/guides/audit.md).
+      - name: Upload test results for canary audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ts-engine-pilot
+          path: /tmp/test-results
+          if-no-files-found: error
+          retention-days: 7
 
       # #930: the base report for guardian's coverage-delta tier (#881). PR
       # Guardian downloads this by its PR's merge-base SHA, so the name carries
@@ -530,7 +543,23 @@ jobs:
       # drift check, plus the floors in npm/.c8rc.json (#1444).
       - name: Test + coverage gate (node:test + gate-abstention drift check)
         working-directory: npm
-        run: npm run test:coverage
+        run: |
+          mkdir -p /tmp/test-results
+          npm run test:coverage -- \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=../scripts/node-junit-reporter.mjs \
+            --test-reporter-destination=/tmp/test-results/npm.xml
+
+      # What `canary audit` reads: the artifact is named after the job, so a
+      # download lands in the folder audit expects (docs/guides/audit.md).
+      - name: Upload test results for canary audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: /tmp/test-results
+          if-no-files-found: error
+          retention-days: 7
 
       # The npm half of guardian's base report, as in ts-validate (#930).
       - name: Upload lcov as the guardian base report
@@ -609,8 +638,20 @@ jobs:
         env:
           CANARY_REQUIRE_PYTEST: '1'
         run:
-          npm test -- --reporter=default --reporter=json
-          --outputFile=/tmp/durations.json
+          npm test -- --reporter=default --reporter=json --reporter=junit
+          --outputFile.json=/tmp/durations.json
+          --outputFile.junit=/tmp/test-results/skills.xml
+
+      # What `canary audit` reads: the artifact is named after the job, so a
+      # download lands in the folder audit expects (docs/guides/audit.md).
+      - name: Upload test results for canary audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: skills-js
+          path: /tmp/test-results
+          if-no-files-found: error
+          retention-days: 7
 
       # Duration ratchet (#760). The 30s testTimeout stops a contended test
       # being reported as a failure, but nothing in this suite runs over ~3.1s

@@ -56,6 +56,7 @@ import { mdCode, mdProse } from './mutation-text.js';
 import { workflowCommandData } from './pr-comment.js';
 import { configWarning } from './safe-text.js';
 import { ensureAscii } from '../util/ensure-ascii.js';
+import { defaultConfigPath, isHarnessConfig } from '../util/project-paths.js';
 
 const HUNK_RE = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
@@ -1951,7 +1952,8 @@ function getOrDefault(
 }
 
 /**
- * Load the `canary.guardian` block, distinguishing absent from malformed.
+ * Load the guardian block, distinguishing absent from malformed. It is
+ * `canary.guardian`, or a top-level `guardian` in canary's own config file.
  *
  * Uses {@link readJsonWithWarning}. Returns `[GuardianConfig, warning]`:
  *
@@ -1964,14 +1966,16 @@ function getOrDefault(
  *     echoes (FIX 4).
  */
 export function loadGuardianConfig(
-  configPath = 'harness.config.json',
+  configPath = defaultConfigPath(),
 ): [GuardianConfig, string | null] {
   const [data, warning] = readJsonWithWarning(configPath);
   if (warning !== null || !isRecord(data)) {
     return [new GuardianConfig(), warning && configWarning(warning)];
   }
 
-  const canary = getOrDefault(data, 'canary', {});
+  // Canary's own file may drop the `canary` wrapper that harness's file needs.
+  const unwrapped = !isHarnessConfig(configPath) && !('canary' in data);
+  const canary = unwrapped ? data : getOrDefault(data, 'canary', {});
   const block: unknown = isRecord(canary)
     ? getOrDefault(canary, 'guardian', {})
     : {};

@@ -1570,6 +1570,25 @@ new file mode 100644
     );
     expect(record.source).toBe('canary-pr-guardian');
   });
+
+  it('emit-analysis in a repo without harness writes to .canary/analyses', async () => {
+    const git = fakeGit({
+      'rev-parse --show-toplevel': { code: 0, stdout: `${tmp}\n` },
+    });
+    const res = await invokeGuardian(
+      ['pr-check', '--diff', '-', '--emit-analysis'],
+      { input: DIFF_NEW_UNIT, cwd: tmp, deps: { runGit: git.runGit } },
+    );
+    expect(res.code).toBe(ABSTAINED);
+    expect(res.stdout).not.toContain('falling back');
+    const record = JSON.parse(
+      readFileSync(
+        join(tmp, '.canary', 'analyses', 'canary-pr-guardian-local.json'),
+        'utf-8',
+      ),
+    );
+    expect(record.source).toBe('canary-pr-guardian');
+  });
 });
 
 describe('mutation report edges', () => {

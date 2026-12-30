@@ -286,6 +286,10 @@ table has (#1703). A test that may be skipped at run time
 The summary line always carries the denominator and the skips. A finding count
 with no denominator is not a result.
 
+A skip is one check on one test, so a test can be counted and still have a check
+it never got. With skips and no findings the line reads
+`No findings in 25 test(s), but not every check ran`, never `All 25 passed`.
+
 Test names, messages and suggestions quote the suite under review, so the text
 report prints each through the shared `plain` (ADR 0051, issue 1965): a test
 name cannot add a line, an escape sequence or a hidden character. `--json`

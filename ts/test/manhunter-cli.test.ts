@@ -6,7 +6,14 @@
  * was read. Worth-your-eyes items never move it -- the dossier grades the
  * evidence, not the product.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -119,6 +126,19 @@ describe('canary manhunter', () => {
     expect(r.code).toBe(1);
     expect(r.stdout).toContain('**Evidence verdict:** INCOMPLETE');
     expect(r.stdout).toContain('## Accessibility sweep: DARK');
+  });
+
+  it('reads guardian records from .canary/analyses without harness', async () => {
+    seedAll();
+    mkdirSync(join(root, '.canary'), { recursive: true });
+    renameSync(
+      join(root, '.harness', 'analyses'),
+      join(root, '.canary', 'analyses'),
+    );
+    rmSync(join(root, '.harness'), { recursive: true });
+    const r = await invokeCanary(['manhunter', '--root', root]);
+    expect(r.stdout).not.toContain('## Coverage tiers: DARK');
+    expect(r.stdout).toContain('.canary/analyses');
   });
 
   it('exits 0 once every source is fed', async () => {

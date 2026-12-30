@@ -1,6 +1,7 @@
 // Ingest reporter: options, env resolution and area mapping.
 import { featureMapFrom, parseFeatureMap } from "./entry/features.js";
 import { checkGlobs, globToRegExp } from "./entry/globs.js";
+import { resolveRanAgainst, type RanAgainst } from "./entry/ran-against.js";
 
 /**
  * Pushes a completed Playwright run to an `/api/ingest` endpoint (a QA
@@ -40,6 +41,12 @@ export interface IngestReporterOptions {
    * the vocabulary and reports back a value it does not know.
    */
   level?: string;
+  /**
+   * What this run's tests ran against: `live`, `fake-backend` or `mocked`. A
+   * test's own `{ type: "ran-against", description }` annotation can say
+   * something weaker. Written to the `runFile` only, never pushed.
+   */
+  ranAgainst?: string;
   /** Waits before each retry of a 5xx/429/network failure. Default `[1000, 4000]` (3 attempts). */
   retryDelaysMs?: number[];
   /**
@@ -85,6 +92,7 @@ export interface ResolvedConfig {
   areaMap: Record<string, string>;
   featureMap: Record<string, string[]>;
   level?: string;
+  ranAgainst?: RanAgainst;
   retryDelaysMs: number[];
   titleFormat: TitleFormat;
   collected: boolean;
@@ -110,6 +118,7 @@ const ENV_NAMES = {
   areaMap: ["CANARY_INGEST_AREA_MAP"],
   featureMap: ["CANARY_INGEST_FEATURE_MAP"],
   level: ["CANARY_INGEST_LEVEL"],
+  ranAgainst: ["CANARY_RAN_AGAINST"],
   titleFormat: ["CANARY_INGEST_TITLE_FORMAT"],
   collected: ["CANARY_INGEST_COLLECTED"],
   runFile: ["CANARY_RUN_FILE"],
@@ -169,6 +178,7 @@ export function resolveConfig(
       configWarnings,
     ),
     level: opts.level || read("level") || undefined,
+    ranAgainst: resolveRanAgainst(opts.ranAgainst ?? read("ranAgainst"), configWarnings),
     retryDelaysMs: opts.retryDelaysMs ?? [1000, 4000],
     titleFormat: parseTitleFormat(opts.titleFormat ?? read("titleFormat"), configWarnings),
     collected: opts.collected ?? read("collected") !== "false",

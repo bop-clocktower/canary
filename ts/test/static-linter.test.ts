@@ -124,6 +124,65 @@ describe('StaticLinter', () => {
     }
   });
 
+  // The proof-first pilot: two awaited timers in Vitest unit tests were called
+  // critical, with advice to use a Playwright call that is not there.
+  describe('FLAKE-002 in a unit test', () => {
+    const UNIT = "import { it, expect } from 'vitest';\n";
+    const BROWSER = "import { test } from '@playwright/test';\n";
+    const flake = (source: string) =>
+      lint('t.test.ts', source).filter((f) => f.rule === 'FLAKE-002');
+
+    const awaited = [
+      'await new Promise(r => setTimeout(r, 0));',
+      'await new Promise((resolve) => setTimeout(resolve, 5));',
+      'await new Promise<void>((r) => window.setTimeout(r, 5));',
+      'await new Promise((r) => { setTimeout(r, 5); });',
+      'await new Promise((r) => {\n  setTimeout(r, 5);\n});',
+    ];
+    it.each(awaited)('does not flag the awaited timer %j', (line) => {
+      expect(flake(UNIT + line)).toEqual([]);
+    });
+
+    it.each(awaited)('still flags %j in a browser test', (line) => {
+      expect(flake(BROWSER + line)).toHaveLength(1);
+    });
+
+    it.each([
+      [
+        'a page fixture',
+        "import { test } from './fixtures';\ntest('x', async ({ page }) => {\n",
+      ],
+      ['a cypress global', "cy.visit('/');\n"],
+    ])('reads %s as a browser test', (_, head) => {
+      expect(flake(head + awaited[0])).toHaveLength(1);
+    });
+
+    it.each([
+      'setTimeout(done, 50);',
+      'new Promise((r) => setTimeout(r, 5));',
+      'await new Promise((r) => setTimeout(r, 5)); setTimeout(fn, 5);',
+      'await new Promise((r) => {\n  setTimeout(r, 5); setTimeout(fn, 5);\n});',
+      'await save();\nsetTimeout(fn, 5);',
+    ])('still flags the timer nothing awaits in %j', (line) => {
+      expect(flake(UNIT + line)).toHaveLength(1);
+    });
+
+    it('gives advice that fits the test it is on', () => {
+      expect(
+        flake(`${UNIT}setTimeout(done, 50);`)[0]!.suggestion,
+      ).not.toContain('page.');
+      expect(flake(`${BROWSER}setTimeout(done, 50);`)[0]!.suggestion).toContain(
+        'page.waitForFunction()',
+      );
+    });
+
+    it('flake-check agrees with review-test', () => {
+      expect(lint('agree.test.ts', UNIT + awaited[1])).toEqual([]);
+      const path = `${project!.root}/agree.test.ts`;
+      expect(new StaticLinter().flakeCheck(path)).toEqual([]);
+    });
+  });
+
   it('flags brittle selectors (class, id, xpath) on locator calls', () => {
     expect(rules(lint('c.spec.ts', "page.locator('.btn').click();"))).toContain(
       'LINT-001',

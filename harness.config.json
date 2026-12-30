@@ -29,7 +29,8 @@
         "core",
         "ui",
         "util",
-        "coverage-map"
+        "coverage-map",
+        "audit"
       ]
     },
     {
@@ -86,6 +87,11 @@
     {
       "name": "coverage-map",
       "pattern": "ts/src/coverage-map/**",
+      "allowedDependencies": ["core", "util", "history"]
+    },
+    {
+      "name": "audit",
+      "pattern": "ts/src/audit/**",
       "allowedDependencies": ["core", "util", "history"]
     },
     {
@@ -282,6 +288,7 @@
       "ts/src/guardian/diff-coverage/lexical/python.ts",
       "ts/src/guardian/effective-operation.ts",
       "ts/src/guardian/identity.ts",
+      "ts/src/util/project-paths.ts",
       "ts/src/util/redact.ts",
       "ts/src/core/scan-baseline.ts",
       "ts/src/core/scan-baseline-run.ts",
@@ -305,6 +312,8 @@
       "ts/src/core/hardening/mcp.ts",
       "ts/src/core/hardening/errors.ts",
       "ts/src/core/md-code.ts",
+      "ts/src/core/mock-patterns.ts",
+      "ts/src/core/ran-against.ts",
       "ts/src/core/ticket-comment.ts",
       "npm/src/voice.ts",
       "npm/scripts/coverage.mjs",
@@ -539,6 +548,7 @@
       "ts/src/guardian/diff-coverage/lexical/python.ts",
       "ts/src/guardian/effective-operation.ts",
       "ts/src/guardian/identity.ts",
+      "ts/src/util/project-paths.ts",
       "ts/src/util/redact.ts",
       "ts/src/core/scan-baseline.ts",
       "ts/src/core/scan-baseline-run.ts",
@@ -562,6 +572,8 @@
       "ts/src/core/hardening/mcp.ts",
       "ts/src/core/hardening/errors.ts",
       "ts/src/core/md-code.ts",
+      "ts/src/core/mock-patterns.ts",
+      "ts/src/core/ran-against.ts",
       "ts/src/core/ticket-comment.ts",
       "npm/src/voice.ts",
       "npm/scripts/coverage.mjs",

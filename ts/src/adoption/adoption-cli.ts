@@ -11,12 +11,13 @@
  * wanting a verdict has to fold the signals together in the open.
  */
 
-import { isAbsolute, join } from 'node:path';
+import { resolve } from 'node:path';
 
 import { Command } from 'commander';
 
 import { block, jsonIndent2, text } from '../cli-common.js';
 import type { MainDeps } from '../main-deps.js';
+import { defaultAnalysesDir } from '../util/project-paths.js';
 import { loadRecords, scanWorkflows, type WorkflowPresence } from './load.js';
 import { resolveMergeState } from './merge-state.js';
 import {
@@ -73,9 +74,10 @@ function buildReport(
 ): AdoptionReport {
   const root = repoRoot(deps);
   // A default dir is repo-relative; a user-typed relative --dir is cwd-relative.
-  const dirArg = opts.dir ?? join('.harness', 'analyses');
-  const base = opts.dir === undefined ? root : deps.cwd();
-  const dir = isAbsolute(dirArg) ? dirArg : join(base, dirArg);
+  const dir =
+    opts.dir === undefined
+      ? defaultAnalysesDir(root)
+      : resolve(deps.cwd(), opts.dir);
   const branch = opts.branch ?? defaultBranch(deps, root);
   const { records, skipped, dirProblem } = loadRecords(dir);
   const merge = resolveMergeState(
@@ -203,7 +205,7 @@ export function buildAdoptionCommand(deps: MainDeps): Command {
     )
     .option(
       '--dir <path>',
-      'analysis records directory (default: <repo root>/.harness/analyses)',
+      'analysis records directory (default: .canary/analyses in the repo root, or .harness/analyses in a harness repo)',
     )
     .option('--branch <name>', 'branch whose history decides merge state')
     .option('--json', 'emit the machine shape instead of the report')

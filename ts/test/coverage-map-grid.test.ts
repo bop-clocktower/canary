@@ -6,6 +6,7 @@ import type {
   GradedRow,
   Grading,
 } from '../src/coverage-map/grading/types.js';
+import { countLabels } from '../src/coverage-map/grading/ran-against.js';
 import { windows } from '../src/coverage-map/inputs/waivers.js';
 import { md } from '../src/core/md-code.js';
 import {
@@ -94,6 +95,7 @@ describe('headlineLines (criterion 2, T3)', () => {
       headlineLines({
         coveredEveryDepth: 0,
         coveredEveryAutomatedDepth: 1,
+        passedLive: null,
         journeys: 2,
         abstained: false,
       }),
@@ -106,6 +108,7 @@ describe('headlineLines (criterion 2, T3)', () => {
     const lines = headlineLines({
       coveredEveryDepth: null,
       coveredEveryAutomatedDepth: null,
+      passedLive: null,
       journeys: 0,
       abstained: true,
     });
@@ -154,6 +157,14 @@ describe('gradingLines (T2: every count says what it counted)', () => {
       unreadable: [{ file: '.gitlab-ci.yml', reason: 'another CI system' }],
       wiredFiles: 3,
     },
+    ranAgainst: {
+      labelled: 0,
+      disputes: [],
+      unreadable: [],
+      unchecked: [],
+      invalid: [],
+      inWindow: countLabels([]),
+    },
     unusedWaivers: [],
   };
 
@@ -190,10 +201,13 @@ describe('gridSection on hostile repository text (#2015)', () => {
   const graded = Object.fromEntries(
     DEPTHS.map((d) => [d, cell({ state: 'unknown', source: HOSTILE })]),
   ) as GradedRow['graded'];
-  graded.unit = cell({
-    state: 'waived',
-    waiver: { reason: 'r', issue: HOSTILE },
-  });
+  graded.unit = {
+    ...cell({
+      state: 'waived',
+      waiver: { reason: 'r', issue: HOSTILE },
+    }),
+    ranAgainst: countLabels([]),
+  };
   const map = {
     journeys: [
       {

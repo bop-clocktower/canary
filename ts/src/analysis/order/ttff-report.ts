@@ -9,6 +9,7 @@
  */
 
 import type { RunRecord } from '../../history/record.js';
+import { byRunTime } from '../../util/order.js';
 
 export const TTFF_WINDOW = 20;
 
@@ -34,7 +35,7 @@ function median(values: number[]): number | null {
 export function ttffReport(runs: RunRecord[], suite: string): TtffReport {
   const ordered = runs
     .filter((r) => r.suite === suite && r.order !== undefined)
-    .sort((a, b) => (a.timestamp ?? '').localeCompare(b.timestamp ?? ''));
+    .sort(byRunTime);
   const measurable = ordered.filter(
     (r) =>
       r.order!.ttff_ordered_ms_estimate !== null &&

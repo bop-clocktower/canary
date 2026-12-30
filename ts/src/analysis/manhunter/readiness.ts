@@ -18,6 +18,7 @@
 
 import {
   retirementNotes,
+  incompleteWhy,
   scoreCiReady,
   workingTreeAt,
   type CiReadyReport,
@@ -85,13 +86,12 @@ function runsOf(read: SourceRead, path: string): RunsInput | Error {
 
 /** A scored ci-ready report as a fed section; skipped checks are raised, not passed. */
 function fedReadiness(report: CiReadyReport, sources: SourceRef[]): Section {
-  const skipped = report.checks.length - report.checked;
   const eyes = report.checks
     .filter((c) => c.verdict === 'fail' || c.verdict === 'warn')
     .map((c) => `${c.name} ${c.verdict}: ${c.reason}`);
   if (report.verdict === 'incomplete') {
     eyes.push(
-      `ci-ready is incomplete: ${skipped} of ${report.checks.length} checks skipped for missing inputs`,
+      `ci-ready is incomplete over ${report.checks.length} checks: ${incompleteWhy(report)}`,
     );
   }
   return fedSection('ci-readiness', {

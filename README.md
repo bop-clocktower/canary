@@ -2,7 +2,7 @@
 
 ![Canary: Describe it. Canary tests it.](docs/assets/readme-banner.jpg)
 
-![version](https://img.shields.io/badge/version-11.0.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
+![version](https://img.shields.io/badge/version-12.0.0-F7C325?style=flat-square&labelColor=121214&color=F7C325)
 ![node](https://img.shields.io/badge/node-22+-F5F5F5?style=flat-square&labelColor=1C1C1C&color=2E2E2E)
 ![tests](https://img.shields.io/badge/tests-passing-2FD27A?style=flat-square&labelColor=1C1C1C&color=1C1C1C&logoColor=2FD27A)
 ![frameworks](https://img.shields.io/badge/playwright_·_vitest_·_pytest-F7C325?style=flat-square&labelColor=DDA00F&color=F7C325)
@@ -67,7 +67,7 @@ mise-managed tool.
 ```bash
 npm install -g canary-test-cli@latest
 # or one-shot:
-npx canary-test-cli recommend "a login page"
+npx -p canary-test-cli canary vacuity-check path/to/tests
 ```
 
 ### From source
@@ -273,6 +273,7 @@ Use, process, escalation) lives in
 | `/canary-heal-test <file> [error output]`      | Claude Code — `canary-test-healer`; consistently-failing tests only.           |
 | `canary flake-check <path>`                    | CLI, deterministic — flags sleeps, random values, timestamp deps, no LLM.      |
 | `canary heal-test <path>`                      | CLI, deterministic — auto-fixes sleeps/missing-awaits; selectors flagged only. |
+| `canary trace-outline <trace.zip>`             | CLI, deterministic — last DOM in a Playwright trace, page text masked.         |
 
 ### I want to review test quality
 
@@ -285,6 +286,7 @@ Use, process, escalation) lives in
 | `canary inventory [testDir]`              | CLI, deterministic — writes `.canary/test-inventory.json` for `ci-ready`.                                                                        |
 | `canary critical-areas`                   | CLI, deterministic — writes `.canary/critical-areas.json` for `canary-katana`.                                                                   |
 | `canary coverage-map report`              | CLI, deterministic — every journey x depth graded from test results (covered, stale, skipped, waived, gap, unknown); lists unmapped deployables. |
+| `canary audit <folder>`                   | CLI, deterministic — where CI time goes and which tests more than one job ran, from downloaded results.                                          |
 | `canary briefing [--diff <f>]`            | CLI, deterministic — a test charter for a human tester; advisory, never a gate.                                                                  |
 | `canary scaling-curve [points]`           | CLI, deterministic — growth exponent of cost vs input size (`--run` drives k6).                                                                  |
 | `canary permission-matrix <model>`        | CLI, deterministic — role × tenant × endpoint authz tests from a declared grid.                                                                  |

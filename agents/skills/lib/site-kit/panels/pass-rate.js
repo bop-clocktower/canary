@@ -2,7 +2,7 @@
 // phase 3, criterion 9). A run that counted no tests renders "—" and is
 // announced; it is never 0%, and no rate rounds up to 100% (model.js).
 
-import { CanaryPanel, el } from '../panel.js';
+import { CanaryPanel, againstNode, el } from '../panel.js';
 import { limited } from '../lists.js';
 import {
   ABSENT,
@@ -43,6 +43,7 @@ function runItem(run) {
         absent ? ABSENT : percent(numerator, denominator),
       ),
       el('span', { class: 'muted num' }, ` (${detail}${notRun})`),
+      againstNode(run),
     ),
   };
 }

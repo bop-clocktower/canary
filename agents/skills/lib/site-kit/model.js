@@ -9,6 +9,8 @@
 // node-side skill scripts. The shard rule below mirrors canary-starling's
 // runs.mjs logicalId (#1148) on purpose.
 
+import { inOrder, labelsOf } from './ran-against.js';
+
 /** @import { Assessment, RegisterEntry, RunRecord, RunStatus, Scope, SiteFeed, Totals } from '../contracts/records.d.mts' */
 /** @import { LogicalRun, TimeProblem } from '../site-kit.types.d.mts' */
 
@@ -103,6 +105,7 @@ function merge(records) {
     carried: lists.filter((l) => l !== null).flat(),
     ciUrl: ciUrlOf(records),
     level: records.find((r) => r.run.level)?.run.level ?? null,
+    ranAgainst: inOrder(records.flatMap(labelsOf)),
     // True when every shard in the feed sent its test list. A run that is
     // `incomplete` lacks whole shards, so check that too.
     collected: records.every((r) => Array.isArray(r.collected)),

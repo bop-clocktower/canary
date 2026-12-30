@@ -7,10 +7,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type CriticalAreasInput,
+  type InventoryInput,
   parseCriticalAreas,
   parseInventory,
-  scoreInventoryChecks,
+  scoreInventoryChecks as scoreAt,
 } from '../src/core/inventory-checks.js';
+import { DEFAULT_MAX_AGE_DAYS, mapAgeCaveat } from '../src/core/map-age.js';
 import type { TestInventory } from '../src/core/test-inventory.js';
 
 type Depth = 0 | 1 | 2;
@@ -33,15 +36,36 @@ function inv(files: { target: string; depths: Depth[] }[]): TestInventory {
   };
 }
 
+const KATANA_AREAS = new URL(
+  '../../agents/skills/claude-code/katana/scripts/areas.mjs',
+  import.meta.url,
+);
+const { mapFreshness } = (await import(KATANA_AREAS.href)) as {
+  mapFreshness: (
+    generated: unknown,
+    now: Date,
+    maxAgeDays: number,
+  ) => { status: string };
+};
+
+const NOW = new Date('2026-12-29T12:00:00Z');
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysAgo = (days: number) =>
+  new Date(NOW.getTime() - days * DAY_MS).toISOString();
+
 const ok = (inventory: TestInventory) => ({ ok: true as const, inventory });
 const areas = (...paths: string[]) => ({
   ok: true as const,
+  generated: daysAgo(1) as unknown,
   areas: paths.map((path, i) => ({ path, risk_score: 1 - i / 10 })),
 });
 const noAreas = {
   ok: false as const,
   reason: 'no .canary/critical-areas.json',
 };
+
+const scoreInventoryChecks = (i: InventoryInput, a: CriticalAreasInput) =>
+  scoreAt(i, a, NOW);
 
 function byName(checks: { name: string }[], name: string) {
   return checks.find((c) => c.name === name) as unknown as {
@@ -85,6 +109,13 @@ describe('parseCriticalAreas', () => {
   it('abstains when missing, and when areas is not a list', () => {
     expect(parseCriticalAreas(null)).toMatchObject({ ok: false });
     expect(parseCriticalAreas('{"areas": 3}')).toMatchObject({ ok: false });
+  });
+
+  it('keeps the `generated` stamp, so a score can say how old the list is', () => {
+    const generated = '2026-06-21T00:00:00Z';
+    expect(
+      parseCriticalAreas(JSON.stringify({ generated, areas: [] })),
+    ).toEqual({ ok: true, areas: [], generated });
   });
 
   it('keeps the path and risk score of each area', () => {
@@ -243,5 +274,73 @@ describe('scoreInventoryChecks', () => {
       byName(scoreInventoryChecks(ok(inventory), six), 'critical-paths')
         .verdict,
     ).toBe('pass');
+  });
+});
+
+// The proof-first pilot: critical-paths passed on a risk list six months old
+// and gave no hint of its age. The list ranks what was risky when it was
+// written, so an old one cannot support an unqualified pass.
+describe('critical-paths and the age of the risk list', () => {
+  const covered = ok(inv([{ target: 'src/a', depths: [2] }]));
+  const score = (generated: unknown, ...paths: string[]) =>
+    byName(
+      scoreInventoryChecks(covered, { ...areas(...paths), generated }),
+      'critical-paths',
+    );
+
+  it('warns instead of passing when the list is old, naming its age and the remedy', () => {
+    const r = score('2026-06-21T00:00:00Z', 'src/a.ts');
+    expect(r.verdict).toBe('warn');
+    expect(r.reason).toContain('0 of the top 1 area(s) uncovered');
+    expect(r.reason).toContain('191 days old');
+    expect(r.reason).toContain('canary critical-areas');
+  });
+
+  it('passes at the 30-day limit and warns one day past it', () => {
+    expect(score(daysAgo(30), 'src/a.ts').verdict).toBe('pass');
+    expect(score(daysAgo(30), 'src/a.ts').reason).not.toContain('old');
+    expect(score(daysAgo(31), 'src/a.ts').verdict).toBe('warn');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['not a date', 'last summer'],
+    ['in the future', daysAgo(-3)],
+  ])('warns when the date is %s, since the age cannot be checked', (_, g) => {
+    const r = score(g, 'src/a.ts');
+    expect(r.verdict).toBe('warn');
+    expect(r.reason).toMatch(/age of the risk list cannot be checked/);
+  });
+
+  it('never prints the raw stamp, which the repository wrote', () => {
+    expect(score('FORGED\nready', 'src/a.ts').reason).not.toContain('FORGED');
+  });
+
+  it('keeps a fail a fail, and still names the age', () => {
+    const r = score('2026-06-21T00:00:00Z', 'src/x.ts', 'src/y.ts');
+    expect(r.verdict).toBe('fail');
+    expect(r.reason).toContain('191 days old');
+  });
+
+  // katana cannot be imported by the engine, so the rule is written twice.
+  // This holds the two together.
+  it.each([
+    undefined,
+    null,
+    7,
+    'Nov 1 2026',
+    '2026-12-01',
+    '2026-12-01T10:00',
+    '2026-12-01T10:00:00+02:00',
+    daysAgo(0),
+    daysAgo(30),
+    daysAgo(31),
+    daysAgo(-0.5),
+    daysAgo(-1.5),
+  ])('agrees with katana about %s', (generated) => {
+    const katana = mapFreshness(generated, NOW, DEFAULT_MAX_AGE_DAYS);
+    expect(mapAgeCaveat(generated, NOW) === null).toBe(
+      katana.status === 'fresh',
+    );
   });
 });

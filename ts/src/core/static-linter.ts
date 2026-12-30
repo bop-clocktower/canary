@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 
+import { drivesBrowser } from './e2e-context.js';
 import { jsDeclarations } from './js-declarations.js';
 import { isJsxPath } from './jsx-text.js';
 import { localDecls } from './local-decls.js';
@@ -39,6 +40,17 @@ const SETTIMEOUT = /(?<!\w)setTimeout\s*\(/;
 // lookbehind to `[\w.]`: `window.setTimeout(f, 1)` is a genuine sleep and must
 // keep firing, and a blanket dot-exclusion would silence it too.
 const TEST_TIMEOUT_BUDGET = /(?<![\w.])test\s*\.\s*setTimeout\s*\(/;
+// A timer the test awaits: `await new Promise((r) => setTimeout(r, 5))`. In a
+// unit test nothing else can run past it, so it is not a missing wait. (A slow
+// real delay is still `canary-blackhawk`'s BH002.) The span is bounded so a
+// long line cannot make it backtrack.
+const AWAITED_PROMISE = String.raw`\bawait\s+new\s+Promise\b[^;=]{0,80}=>`;
+const AWAITED_TIMER = new RegExp(
+  AWAITED_PROMISE +
+    String.raw`\s{0,8}\{?\s{0,8}(?:(?:window|globalThis)\.)?setTimeout\s*\(`,
+);
+const AWAITED_OPENER = new RegExp(AWAITED_PROMISE + String.raw`\s{0,8}\{\s*$`);
+const LEADING_TIMER = /^\s*(?:(?:window|globalThis)\.)?setTimeout\s*\(/;
 const RANDOM =
   /Math\.random\s*\(|random\.random\s*\(|random\.choice\s*\(|random\.randint\s*\(/;
 const TIMESTAMP = /Date\.now\s*\(|datetime\.now\s*\(|datetime\.utcnow\s*\(/;
@@ -213,6 +225,8 @@ interface FlakeRule {
   severity: LintFinding['severity'];
   message: string;
   suggestion: string;
+  /** Advice for a file that drives no browser, when `suggestion` is for one. */
+  unitSuggestion?: string;
   guard?: (line: string) => boolean;
 }
 
@@ -232,6 +246,8 @@ const FLAKINESS_RULES: FlakeRule[] = [
     message: 'setTimeout used without a corresponding waitFor.',
     suggestion:
       'Wrap in page.waitForFunction() or replace with an awaitable assertion.',
+    unitSuggestion:
+      'Use fake timers, or await the condition itself (e.g. vi.waitFor()).',
     guard: (line) =>
       !line.includes('waitFor') && !TEST_TIMEOUT_BUDGET.test(line),
   },
@@ -286,16 +302,30 @@ function blankStrings(line: string): string {
   return detemplated.replace(STRING_LITERAL, '""');
 }
 
-function scanFlakiness(lines: string[], file: string): LintFinding[] {
+/** `line` without the timer it awaits, so any other timer on it still shows. */
+function withoutAwaitedTimer(line: string, previous: string): string {
+  const rest = line.replace(AWAITED_TIMER, '');
+  return AWAITED_OPENER.test(previous) ? rest.replace(LEADING_TIMER, '') : rest;
+}
+
+function scanFlakiness(
+  lines: string[],
+  file: string,
+  browser: boolean,
+): LintFinding[] {
   const out: LintFinding[] = [];
   lines.forEach((raw, idx) => {
     if (isComment(raw)) return;
-    const line = blankStrings(raw);
+    const blanked = blankStrings(raw);
+    const line = browser
+      ? blanked
+      : withoutAwaitedTimer(blanked, blankStrings(lines[idx - 1] ?? ''));
     for (const r of FLAKINESS_RULES) {
       if (r.re.test(line) && (!r.guard || r.guard(line))) {
-        out.push(
-          mk(file, idx + 1, r.rule, r.severity, r.message, r.suggestion),
-        );
+        const advice = browser
+          ? r.suggestion
+          : (r.unitSuggestion ?? r.suggestion);
+        out.push(mk(file, idx + 1, r.rule, r.severity, r.message, advice));
       }
     }
   });
@@ -893,7 +923,7 @@ export class StaticLinter {
     const scanned = blankStringContent(code, options);
     const only = blankNonCode(code, options).split('\n');
     const findings: LintFinding[] = [
-      ...scanFlakiness(lines, path),
+      ...scanFlakiness(lines, path, drivesBrowser(code, scanned)),
       ...scanSelectors(
         lines,
         scanned.split('\n'),
@@ -915,9 +945,10 @@ export class StaticLinter {
   flakeCheck(path: string): LintFinding[] {
     const code = readFileSync(path, 'utf-8');
     // Same blanking as lint(), so the two never disagree on a file.
-    const python = frameworkForPath(path) === 'pytest';
-    const lines = blankMultilineInteriors(code, { python, path }).split('\n');
-    const findings = scanFlakiness(lines, path);
+    const options = { python: frameworkForPath(path) === 'pytest', path };
+    const lines = blankMultilineInteriors(code, options).split('\n');
+    const browser = drivesBrowser(code, blankStringContent(code, options));
+    const findings = scanFlakiness(lines, path, browser);
     findings.sort((a, b) => a.line - b.line);
     return findings;
   }

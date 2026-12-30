@@ -5,16 +5,19 @@
  */
 import { isAbsolute, relative, sep } from 'node:path';
 
+import { labelOf, type LabelRead } from '../../core/ran-against.js';
 import type { RunResult } from '../inputs/runs.js';
 
 /** `blocked` comes from catalog adapters (P6); automated readers never emit it. */
 export type Outcome = 'pass' | 'fail' | 'blocked' | 'skipped';
 
-export interface ResultRow {
+export interface ResultRow extends LabelRead {
   file: string;
   outcome: Outcome;
   /** ISO time the run started, or null when the source did not date it. */
   at: string | null;
+  /** Labelled live, but its test file has a mock (mock-check.ts). */
+  disputed?: true;
 }
 
 /** One results source: a `--results` file or a history store. */
@@ -59,12 +62,30 @@ const OUTCOMES: ReadonlyMap<string, Outcome> = new Map<string, Outcome>([
 export const outcomeOf = (status: string | undefined): Outcome =>
   OUTCOMES.get(status ?? '') ?? 'skipped';
 
+const labelFields = ({ ranAgainst, badLabel }: LabelRead): LabelRead => ({
+  ...(ranAgainst === undefined ? {} : { ranAgainst }),
+  ...(badLabel === undefined ? {} : { badLabel }),
+});
+
 export const fromRunResults = (results: readonly RunResult[]): ResultRow[] =>
   results.map((r) => ({
     file: r.file,
     outcome: outcomeOf(r.status),
     at: r.at ?? null,
+    ...labelFields(r),
   }));
+
+/** One report result: a report has no run label, only each test's own. */
+export const reportRow = (
+  file: string,
+  r: { status?: string; ran_against?: unknown },
+  at: string | null,
+): ResultRow => ({
+  file,
+  outcome: outcomeOf(r.status),
+  at,
+  ...labelOf(undefined, r.ran_against),
+});
 
 export function failedSource(
   path: string,

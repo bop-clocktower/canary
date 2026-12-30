@@ -15,7 +15,7 @@ import {
 } from '../../history/run-recorder.js';
 import {
   failedSource,
-  outcomeOf,
+  reportRow,
   type ResultRow,
   type SourceRead,
 } from './rows.js';
@@ -64,7 +64,7 @@ export function readReportFile(
     // A row with no key joins nothing: its raw path could match a same-named file.
     const rows = built.results.flatMap((r) => {
       const file = toRepoRelative(r.test_file ?? '', base);
-      return file === null ? [] : [{ file, outcome: outcomeOf(r.status), at }];
+      return file === null ? [] : [reportRow(file, r, at)];
     });
     const source: SourceRead = {
       path,
