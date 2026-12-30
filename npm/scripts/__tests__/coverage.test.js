@@ -11,6 +11,10 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const SCRIPT = path.join(__dirname, '..', 'coverage.mjs');
+const JUNIT_REPORTER = path.join(
+  __dirname,
+  '../../../scripts/node-junit-reporter.mjs',
+);
 const TSC = require.resolve('typescript/bin/tsc');
 const CONFIG = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', '..', '.c8rc.json'), 'utf8'),
@@ -82,7 +86,7 @@ function measure(
   });
   const report = path.join(cwd, 'coverage', 'lcov.info');
   const lcov = fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '';
-  const xml = path.join(cwd, 'out', 'npm.xml');
+  const xml = path.join(cwd, 'npm.xml');
   const junit = fs.existsSync(xml) ? fs.readFileSync(xml, 'utf8') : '';
   return { status: run.status, out: run.stdout + run.stderr, lcov, junit };
 }
@@ -108,8 +112,13 @@ test('a file no test loads counts as uncovered', (t) => {
   assert.deepEqual(hits(lcov, 'SF:pkg/src/test-named.ts\n'), ['DA:1,0']);
 });
 
-test('--junit writes each test with its file, and the floors still hold', (t) => {
-  const args = ['--junit', 'out/npm.xml'];
+test('arguments reach node --test, and the floors still hold', (t) => {
+  const args = [
+    '--test-reporter=spec',
+    '--test-reporter-destination=stdout',
+    `--test-reporter=${JUNIT_REPORTER}`,
+    '--test-reporter-destination=npm.xml',
+  ];
   const passed = measure(t, { args });
   assert.equal(passed.status, 0, passed.out);
   assert.match(

@@ -3,10 +3,8 @@
  * says a test should go, because some repeats are there on purpose.
  */
 import { text } from '../core/hardening/human.js';
-import type { Change } from './compare.js';
 import type { RepeatedTest, RepeatGroup } from './repeats.js';
 import type { Audit, Comparison } from './report.js';
-import type { JobTime } from './times.js';
 
 /** How many groups, and tests in each, the text spells out. */
 const GROUPS = 10;
@@ -38,7 +36,7 @@ function columns(rows: readonly string[][]): string[] {
   );
 }
 
-function jobRow(j: JobTime): string[] {
+function jobRow(j: Audit['jobs'][number]): string[] {
   const untimed = j.machineMs === null;
   return [
     text(j.job),
@@ -133,7 +131,7 @@ function labelSection(a: Audit): string[] {
   return ['## What the test time ran against', '', ...columns(rows), ''];
 }
 
-const changeRow = (name: string, c: Change): string[] => [
+const changeRow = (name: string, c: Comparison['wait']): string[] => [
   name,
   duration(c.beforeMs),
   duration(c.nowMs),

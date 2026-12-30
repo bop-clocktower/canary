@@ -3,6 +3,7 @@
  * per CI run. One response covers one workflow, and a commit usually starts
  * several, so every `jobs*.json` in the folder is added up.
  */
+import { readReport, ReportReadError } from '../history/formats/report-file.js';
 import {
   AuditInputError,
   groupBy,
@@ -57,8 +58,18 @@ function pagesOf(raw: unknown, file: string): Obj[] {
 const totalOf = (page: Obj): number =>
   typeof page.total_count === 'number' ? page.total_count : 0;
 
-export function readJobList(raw: unknown, file: string): JobList {
-  const pages = pagesOf(raw, file);
+function parsed(path: string, file: string): unknown {
+  try {
+    return readReport(path);
+  } catch (e) {
+    if (!(e instanceof ReportReadError)) throw e;
+    throw new AuditInputError(`${file}: could not be read as JSON`);
+  }
+}
+
+/** The list at `path`. `file` is what notes and errors call it. */
+export function readJobList(path: string, file: string): JobList {
+  const pages = pagesOf(parsed(path, file), file);
   const all = pages.flatMap((p) => p.jobs as unknown[]);
   const notes: string[] = [];
   const total = Math.max(...pages.map(totalOf));

@@ -181,7 +181,7 @@ describe.each(['guardian.yml', 'guardian-queue.yml'])('%s', (workflow) => {
 
 it('the npm job runs the coverage gate and uploads the base half', () => {
   const npm = steps('harness-quality.yml', 'npm-validate');
-  expect(npm.some((s) => s.run?.startsWith('npm run test:coverage'))).toBe(
+  expect(npm.some((s) => /^npm run test:coverage /m.test(s.run ?? ''))).toBe(
     true,
   );
   const upload = npm.find((s) => s.with?.['path'] === 'npm/coverage/lcov.info');

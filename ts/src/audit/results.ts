@@ -7,6 +7,7 @@ import {
   isJunitReport,
   readJunitReport,
 } from '../history/formats/junit-report.js';
+import { readReport, ReportReadError } from '../history/formats/report-file.js';
 import { isObj, type Obj, type Shard, type TestRow } from './types.js';
 
 /** The JUnit reader wants a run to file rows under; only its rows are used. */
@@ -55,8 +56,7 @@ const runRow = (r: Obj, run: Obj): TestRow => ({
   shard: shardOf(run),
 });
 
-/** The tests that ran, or why the file says nothing about tests. */
-export function readResults(raw: unknown): TestRow[] | string {
+function rowsIn(raw: unknown): TestRow[] | string {
   if (isJunitReport(raw)) return junitRows(raw);
   if (!isObj(raw) || raw.contract !== 'canary.run/1')
     return 'not a results file';
@@ -66,4 +66,14 @@ export function readResults(raw: unknown): TestRow[] | string {
     .filter(isObj)
     .filter((r) => r.status !== 'skipped')
     .map((r) => runRow(r, run));
+}
+
+/** The tests that ran, or why the file says nothing about tests. */
+export function readResults(path: string): TestRow[] | string {
+  try {
+    return rowsIn(readReport(path));
+  } catch (e) {
+    if (!(e instanceof ReportReadError)) throw e;
+    return 'could not be read';
+  }
 }

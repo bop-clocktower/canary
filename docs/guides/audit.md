@@ -113,6 +113,7 @@ it prints the numbers and no verdict.
 | --------------------------------------------- | ---------------------------------------- |
 | [`cli.ts`](../../ts/src/audit/cli.ts)         | The command and its exit codes           |
 | [`folder.ts`](../../ts/src/audit/folder.ts)   | Reads the folders, notes unused files    |
+| [`listing.ts`](../../ts/src/audit/listing.ts) | Lists a folder's reports and folders     |
 | [`jobs.ts`](../../ts/src/audit/jobs.ts)       | Reads job lists, matches folders to jobs |
 | [`results.ts`](../../ts/src/audit/results.ts) | Reads JUnit and `canary.run/1`           |
 | [`times.ts`](../../ts/src/audit/times.ts)     | Wait, machine and test time              |

@@ -68,7 +68,10 @@ jobs:
       - name: Produce the npm/ coverage report
         run: |
           npm --prefix npm ci
-          npm --prefix npm run test:coverage -- --junit /tmp/test-results/npm.xml
+          npm --prefix npm run test:coverage -- \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=../scripts/node-junit-reporter.mjs \
+            --test-reporter-destination=/tmp/test-results/npm.xml
 
       # What `canary audit` reads: the artifact is named after the job, so a
       # download lands in the folder audit expects (docs/guides/audit.md).

@@ -14,7 +14,7 @@ import {
 } from './times.js';
 import { sum, type CiRun, type RunSet } from './types.js';
 
-export const AUDIT_SCHEMA = 'canary.audit/1';
+const AUDIT_SCHEMA = 'canary.audit/1';
 
 /** What no input can show, printed on every report. */
 const HIDDEN_WORK =
