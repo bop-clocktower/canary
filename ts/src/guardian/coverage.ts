@@ -63,6 +63,7 @@ export {
   type ResolvedCoverage,
 } from './diff-coverage/orchestrator.js';
 export {
+  DECLARATION_GLOBS,
   isScriptPath,
   isSourcePath,
   isTestPath,

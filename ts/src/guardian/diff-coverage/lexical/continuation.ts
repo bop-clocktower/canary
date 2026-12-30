@@ -24,6 +24,18 @@ import {
   type LineHits,
   type ReportIndex,
 } from '../types.js';
+import {
+  START,
+  endBodies,
+  enterLate,
+  newCtx,
+  place,
+  stepArrow,
+  stepArrowLiteral,
+  type Ctx,
+  type LineMap,
+  type Scored,
+} from './owner.js';
 
 /** Sources larger than this are not scanned; the caller fails closed. */
 const MAX_SOURCE_CHARS = 2_000_000;
@@ -40,52 +52,27 @@ const EXPR_BEFORE_BRACE = /(?:[=([,:?!&|+]|\breturn|\byield|\bawait)$/;
 /** An open bracket; `{` is split into object-literal (`expr`) vs block. */
 type Frame = '(' | '[' | 'expr' | 'block';
 
-/** The root or one block's inside; `owner`: current statement's first record. */
-interface Ctx {
-  parent: Ctx | null;
-  live: boolean;
-  exprDepth: number;
-  ended: boolean;
-  owner: number | null;
-  pending: number[];
-  /** `runsOn` found a statement, and no line has started in it yet. */
-  late: boolean;
-  /** Such a statement still waits for a record below its opening line. */
-  waits: boolean;
-  /** The record that statement was opened on, if any. */
-  opener: number | null;
-}
-
-type LineMap = Map<number, number>;
-
-interface Pass extends Literals {
+interface Pass extends Literals, Scored {
   frames: Frame[];
   ctx: Ctx;
   before: string;
   lost: boolean; // unbalanced brackets: the grouping is not trusted
 }
 
-/** What a context forgets when a new statement starts in it. */
-const START = {
-  ended: false,
-  owner: null,
-  late: false,
-  waits: false,
-  opener: null,
-};
-const FRESH = { ...START, live: true, exprDepth: 0 };
-const newCtx = (parent: Ctx | null): Ctx => ({ ...FRESH, parent, pending: [] });
-
 /** Consume one line of comment-free code, updating nesting and statement end. */
 function scanLine(code: string, p: Pass): void {
   for (let i = 0; i < code.length && !p.lost; i++) {
     const ch = code[i]!;
+    const at = { block: p.ctx, depth: p.frames.length, record: p.record };
     const literal = stepLiteral(code, i, p);
     if (literal !== null) {
+      stepArrowLiteral(p, at);
       i = literal;
     } else if (startsRegex(ch, p.before)) {
+      stepArrowLiteral(p, at);
       i = skipRegex(code, i);
     } else {
+      stepArrow(code, i, p, at);
       stepCode(ch, p);
       p.before = afterCode(p.before, ch);
     }
@@ -143,38 +130,6 @@ function runsOn(ctx: Ctx, p: Pass, line: string): boolean {
   return p.open.length > 0 || ctx.exprDepth > 0 || !/[;}:]$/.test(line);
 }
 
-/** Score line `ln` within `ctx`'s statement, recording it in `out` if wanted. */
-function place(ln: number, ctx: Ctx, rec: boolean, out: LineMap): void {
-  if (rec) return placeRecord(ln, ctx, out);
-  if (ctx.owner !== null) out.set(ln, ctx.owner);
-  // Without an opener the owner is an earlier statement: a last resort.
-  const guess = ctx.waits && ctx.opener === null;
-  if (ctx.owner === null || guess) ctx.pending.push(ln);
-}
-
-/**
- * A recorded line scores itself, and its statement's lines if it is the first.
- * A statement opened late hands over to its first record below: that may be a
- * callback which never ran, while the opening line did.
- */
-function placeRecord(ln: number, ctx: Ctx, out: LineMap): void {
-  out.set(ln, ln);
-  if (ctx.late) ctx.opener = ln;
-  if (ctx.owner !== null && !ctx.waits) return;
-  ctx.owner = ln;
-  for (const q of ctx.pending) out.set(q, ln);
-  ctx.pending = [];
-  ctx.waits = false;
-}
-
-/** A line starts in `ctx`: from here on a late statement scores by its own. */
-function enterLate(ctx: Ctx): void {
-  if (!ctx.late) return;
-  ctx.late = false;
-  ctx.waits = true;
-  ctx.owner = ctx.opener ?? ctx.owner;
-}
-
 /**
  * One forward pass: every non-blank line mapped to its statement's owner, or
  * to the nearest record above when the lexer is lost.
@@ -191,6 +146,12 @@ function groupStatements(
     open: [],
     whole,
     lost: false,
+    record: null,
+    body: null,
+    scored: null,
+    seen: false,
+    started: null,
+    arrow: null,
   };
   const map: LineMap = new Map();
   let prev = '';
@@ -200,17 +161,21 @@ function groupStatements(
     const start = p.ctx;
     if (!continues(start, p, prev, line)) {
       Object.assign(start, START, { pending: [] });
+      endBodies(p, p.frames.length);
     }
     enterLate(start);
+    p.record = measured.has(ln) ? ln : null;
+    p.scored = p.body;
+    p.seen = false;
     scanLine(code[ln]!, p);
     // A line closing its own block (`})`, `} else {`) joins the enclosing one.
     let ctx = start;
     while (!ctx.live) ctx = ctx.parent!;
-    place(ln, ctx, measured.has(ln), map);
+    place(ln, ctx, p, map);
     if (runsOn(ctx, p, line)) {
       ctx.ended = false;
       ctx.late = true;
-      ctx.opener = measured.has(ln) ? ln : null;
+      ctx.opener = p.record;
     }
     prev = line;
   }

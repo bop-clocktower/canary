@@ -259,8 +259,11 @@ With `--yes`:
    class, and a tag in a Playwright details object, are refused with the reason:
    lifting them safely needs a person. A test file that is not UTF-8 text (an
    encrypted or binary one, or a Latin-1 comment) is refused the same way: the
-   lift reads and writes the file as UTF-8, so its other bytes would change.
-   Duplicate ledger rows lift one marker once.
+   lift reads and writes the file as UTF-8, so its other bytes would change. A
+   parameterised test (`it.skip.each(…)('adds %s')`) is found and audited, but
+   not lifted: a run reports each case under its own title (`adds 1`), so a
+   trial could not match the results to the row. Lift it by hand. Duplicate
+   ledger rows lift one marker once.
 
 3. The branch is pushed and `gh pr create --draft` opens the PR (`--pr-base` to
    choose its base). The trial's plan travels in the PR body as an HTML comment,

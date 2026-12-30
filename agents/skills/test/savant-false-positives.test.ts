@@ -78,3 +78,49 @@ describe('SV004 on a comment narrating one test (#1390)', () => {
     ]);
   });
 });
+
+describe('SV004 on a title where a run is a thing (#2096)', () => {
+  // `@` is `run`: this file's own text must not order tests.
+  const spell = (text: string) => text.replaceAll('@', 'run');
+  const title = (text: string) => found(`it('${spell(text)}', () => {});\n`);
+
+  it.each([
+    'suffixes a sharded @ before the extension',
+    'treats a task @ after its deadline as current',
+    'an aborted @ after midnight is kept',
+  ])('ignores %s', (text) => {
+    expect(title(text)).toEqual([]);
+    expect(found(`test("${spell(text)}", f);\n`)).toEqual([]);
+  });
+
+  it.each([
+    // The verb, and orders in so many words.
+    'the login must @ before the checkout',
+    'a login @s before the checkout',
+    'a login must @ before the checkout',
+    'a login should @ before the checkout',
+    'login and setup @ before the checkout',
+    'a sharded @ before the end, then must @ after login',
+    'a sharded @ before the end, @ning after the login',
+    // A run that this test needs, or that names another test.
+    'needs a login @ before the checkout',
+    'depends on a seed @ after the reset',
+    'a login @ before this',
+    'a login @ before every other',
+    'a smoke test @ before the checkout',
+    'a @ after the login suite',
+    'treats a task @ after its last fire as current',
+    'a second @ after the reset',
+    'the next step, a @ after the reset',
+    '01 a @ before the login',
+    'step 2: a @ before the login',
+  ])('still flags %s', (text) => {
+    expect(title(text)).toEqual(['SV004:1']);
+  });
+
+  it('still flags the same words in a comment or a docstring', () => {
+    const noun = spell('a sharded @ before the extension');
+    expect(found(`// ${noun}\n`)).toEqual(['SV004:1']);
+    expect(found(`"""${noun}"""\n`, 'test_a.py')).toEqual(['SV004:1']);
+  });
+});

@@ -48,3 +48,32 @@ export function isStepNarration(line, code, phrase) {
     !NAMES_TESTS.test(comment)
   );
 }
+
+/** `a sharded run before the `: the run is a noun, so nothing is ordered. */
+const A_RUN =
+  /\ban?\s+(?:[\w-]+\s+){0,2}run\s+(?:before|after)\s+(?=(?:an?|the|its|midnight)\b)/gi;
+const RUNS = /\brun(?:s|ning)?\s+(?:before|after|first|last)\b/i;
+/** Words with which such a title may still order tests, or `run` be a verb. */
+const MAY_ORDER =
+  /\b(?:needs?|requires?|expects?|assumes?|depends?|reli(?:es|ed)|rely|only|first|second|third|last|next|previous|earlier|later|must|should|shall|will|would|can|could|may|might|to|not)\b/i;
+
+/** `01 a run ...`, `step 2: a run ...`: a number that gives the test a place. */
+const NUMBERED = /^\W*\d|\bstep\s*\d/i;
+
+/**
+ * Is the order phrase on this line only a JS/TS test title about a run, a thing
+ * the code handles: "suffixes a sharded run before the extension" (#2096)? Any
+ * word that could make it an order, or that names tests, keeps the finding.
+ * @param {string} line
+ * @returns {boolean}
+ */
+export function namesARun(line) {
+  const title = line.replace(JS_TEST, '');
+  return (
+    title !== line &&
+    !RUNS.test(title.replace(A_RUN, '')) &&
+    !NAMES_TESTS.test(title) &&
+    !MAY_ORDER.test(title) &&
+    !NUMBERED.test(title)
+  );
+}

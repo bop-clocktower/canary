@@ -25,7 +25,7 @@ import {
   mutationPattern,
   phpMutationPattern,
 } from './rules.mjs';
-import { isStepNarration, testBodyLines } from './test-body.mjs';
+import { isStepNarration, namesARun, testBodyLines } from './test-body.mjs';
 import { linesInsideTemplates } from '../../../lib/js-literals.mjs';
 import { iterSourceFiles, readSource } from '../../../lib/source-walk.mjs';
 import {
@@ -329,6 +329,16 @@ const tokenMatches = (ruleId, token) =>
  *            snippet: string, why: string}} Finding
  */
 
+/** SV004: does the line order tests, by its name or in so many words? */
+function ordersTests(named, line, ranges, masked, inBody) {
+  if (namesARun(masked)) return false;
+  if (execOutsideStrings(named, line, ranges)) return true;
+  if (!SV004_TEXT_PATTERN.test(masked)) return false;
+  return !(
+    inBody && isStepNarration(masked, codeOnly(masked), SV004_TEXT_PATTERN)
+  );
+}
+
 /**
  * Scan source text. Returns kept `findings` plus `suppressed` findings
  * silenced by an inline pragma, both ordered by line then rule id.
@@ -351,12 +361,7 @@ export function scanTextFull(text, file = '<text>') {
   findings.push(...sv002MissingTeardown(lines, file, lang, masks));
 
   const inBody = testBodyLines(masks, lang);
-  const ordersTests = (i) =>
-    SV004_TEXT_PATTERN.test(masks[i]) &&
-    !(
-      inBody[i] &&
-      isStepNarration(masks[i], codeOnly(masks[i]), SV004_TEXT_PATTERN)
-    );
+  const named = isPhp ? PHP_SV004_CODE_PATTERN : SV004_CODE_PATTERN;
 
   lines.forEach((raw, i) => {
     const stripped = raw.trim();
@@ -370,14 +375,7 @@ export function scanTextFull(text, file = '<text>') {
     // docstrings, comments) legitimately lives inside strings.
     const ranges = trimmedRanges(raw, masks[i]);
     // SV004 is self-reported ordering: it fires on comments and code alike.
-    if (
-      execOutsideStrings(
-        isPhp ? PHP_SV004_CODE_PATTERN : SV004_CODE_PATTERN,
-        stripped,
-        ranges,
-      ) ||
-      ordersTests(i)
-    ) {
+    if (ordersTests(named, stripped, ranges, masks[i], inBody[i])) {
       findings.push(
         makeFinding(file, i + 1, 'SV004-order-coupled-name', stripped),
       );

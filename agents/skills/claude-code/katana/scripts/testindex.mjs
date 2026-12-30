@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { parseDiff } from './diffparse.mjs';
 import { isTestFile } from './diffscan.mjs';
 import { importsOf, mocksOf } from './imports.mjs';
+import { JS_EXT, jsDeclarations } from './jsdecls.mjs';
 
 // Heavy/ignored directories never worth walking for test files (#395).
 const SKIP_DIRS = new Set([
@@ -70,10 +71,12 @@ const PY_TEST_DEF = /^\s*(?:async\s+)?def\s+(test\w*)\s*\(/gm;
 const JS_TEST_CALL =
   /\b(?:describe|context|it|test)(?:\.\w+)?\s*\(\s*(['"`])(.*?)\1/g;
 
-function testNames(text) {
+function testNames(rel, text) {
   const names = [];
   for (const m of text.matchAll(PY_TEST_DEF)) names.push(m[1]);
   for (const m of text.matchAll(JS_TEST_CALL)) names.push(m[2]);
+  if (JS_EXT.test(rel))
+    for (const d of jsDeclarations(text)) if (d.each) names.push(d.name);
   return names;
 }
 
@@ -100,7 +103,7 @@ function testIndex(repo) {
       if (text === null) continue;
       index.push({
         rel,
-        names: testNames(text),
+        names: testNames(rel, text),
         imports: importsOf(rel, text),
         mocks: mocksOf(rel, text),
       });
@@ -126,6 +129,16 @@ export function undo(text, hunks) {
     lines.splice(at, after.length, ...side('+'));
   }
   return lines.join('\n');
+}
+
+/** The other way: a file as it was, with every hunk applied, or null. */
+export function redo(text, hunks) {
+  const flip = { '+': '-', '-': '+' };
+  const reversed = hunks.map((h) => ({
+    newStart: h.oldStart,
+    lines: h.lines.map((l) => (flip[l[0]] ?? ' ') + l.slice(1)),
+  }));
+  return undo(text, reversed);
 }
 
 const entryFor = (rel, text) => ({

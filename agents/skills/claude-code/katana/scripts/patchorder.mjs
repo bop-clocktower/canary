@@ -162,13 +162,29 @@ function onlyAdded(first, events, name) {
   return !events.some(partial) && events.reduce((n, e) => n + e.by, 0) >= 0;
 }
 
+/**
+ * Does the event only change a test where it stood? Then it does not bring back
+ * one whose file a rename took away: git never shows a rename of a file and an
+ * edit of it in place in one diff, so the edit is from another branch. A log
+ * does not show the merge, which may have thrown that edit away (#2133).
+ */
+const editsInPlace = ({ section, by }, name) =>
+  section.was === section.file &&
+  !section.created &&
+  (by === 0 || says(section, '-', name));
+
 /** What one patch does to a test: the `events` of it that name the test. */
-function step(state, events) {
-  if (events.some((e) => e.added)) return { ...state, here: true };
-  if (events.some((e) => e.back)) return { ...state, here: state.left };
+function step(state, events, name) {
+  const moved = events.some((e) => e.section.moved);
+  const away = state.away || moved;
+  if (events.some((e) => e.added && !(away && editsInPlace(e, name))))
+    return { ...state, here: true, away: false };
+  if (events.some((e) => e.back))
+    return { ...state, here: state.left, away: false };
+  // An edit beside the rename says nothing; a removal there still counts.
+  if (!moved && events.some((e) => e.added)) return state;
   // Its file was renamed out of the tests, and may be renamed back.
-  const left = events.some((e) => e.section.moved) && state.here;
-  return { here: false, left };
+  return { here: false, left: moved && state.here, away };
 }
 
 /** The events of each patch, first patch first, reading in `sign`. */
@@ -183,7 +199,8 @@ function goneAfter(events, name, sign) {
   const patches = byPatch(events, sign);
   // One that the diff itself added first took nothing with it when it went.
   if (patches.length > 1 && onlyAdded(patches[0], events, name)) return false;
-  return !patches.reduce(step, { here: true, left: false }).here;
+  const start = { here: true, left: false, away: false };
+  return !patches.reduce((state, p) => step(state, p, name), start).here;
 }
 
 /**

@@ -31,6 +31,16 @@ any other skill at runtime.
 | `removed` | a `def test_*` / `async def test_*` (Python) or `describe`/`it`/`test('…')` (JS/TS) that left on a `-` line **and did not come back on the `+` side**                     |
 | `skipped` | a `+`-side skip/mute marker: `@pytest.mark.skip` / `skipif` / `xfail`, or `it.skip` / `test.skip` / `describe.skip`, `it.only` / `test.only`, `xit` / `xdescribe` / `fit` |
 
+**Parameterised tests and wrapped titles count too** (JS/TS):
+`it.each(table)('title', …)` and `.for`, with a table given as an array, a
+variable or a tagged template, their `.only`, `.skip`, `.concurrent` and
+`.failing` forms, a title on the line after `it(`, and
+`it.skipIf(cond)('title', …)`. The title or the table may lie outside the hunk,
+so katana compares the whole file before and after the diff. Moving a title onto
+its own line, editing a table or renaming a parameter records nothing, and
+neither does taking a row out of a table: the ledger has one row per title, not
+one per case.
+
 A test flipped in place from `it('x')` to `it.skip('x')` is **one** event, not
 two: the skip supersedes the removal so the ledger never double-counts a
 mute-in-place as both a deletion and a skip.
@@ -536,14 +546,15 @@ canary skills run canary-katana -- --check --json
 **What counts as static.** The patterns are the ones diffscan uses when it
 records a skip, so the check and the recorder agree on what a skip is:
 `it.skip`, `test.skip('title', …)`, `describe.skip`, `test.describe.skip`,
-`test.fixme('title', …)`, `xit`, `xdescribe`, and, on a `def` or `class`, pytest
-`@pytest.mark.skip`, `@pytest.mark.xfail` with no condition, and
-`@pytest.mark.skipif(True, …)`. A "condition" that is a literal is no condition,
-so these are static too: `skipIf(true)`, `skipIf(1)`, `runIf(false)`,
-`test.skip(true, why)`, `test.fixme(!0)`, `test.skip(() => true)`. So is an
-argument-less `test.skip()` / `test.fixme()`, Playwright's mute for a whole test
-or file. A skip with no title of its own is matched by the title of the nearest
-declaration before it (the test it sits in), or `(file)` when there is none.
+`test.fixme('title', …)`, `xit`, `xdescribe`, the same on a parameterised test
+(`it.skip.each(…)`), and, on a `def` or `class`, pytest `@pytest.mark.skip`,
+`@pytest.mark.xfail` with no condition, and `@pytest.mark.skipif(True, …)`. A
+"condition" that is a literal is no condition, so these are static too:
+`skipIf(true)`, `skipIf(1)`, `runIf(false)`, `test.skip(true, why)`,
+`test.fixme(!0)`, `test.skip(() => true)`. So is an argument-less `test.skip()`
+/ `test.fixme()`, Playwright's mute for a whole test or file. A skip with no
+title of its own is matched by the title of the nearest declaration before it
+(the test it sits in), or `(file)` when there is none.
 
 **Focus markers fail on their own.** `.only`, `fit` and `fdescribe` (and
 `test.describe.only`) are reported in a separate `focused` bucket and exit `1`.
@@ -830,8 +841,8 @@ has no `map`. `map.freshness` is `fresh`, `stale` or `unknown`; when `unknown`,
 - `findings` is empty and `map.freshness` is `stale` or `unknown` (#1325);
 - `findings` is empty and `malformed_files` is present: the hunks of those test
   files do not match their own line counts (a diff cut off by a size limit, or
-  edited by hand), so a deletion may be missing. A degraded run lists them but
-  stays `0`;
+  edited by hand), or they take a test away without showing its title, so a
+  deletion may be missing. A degraded run lists them but stays `0`;
 - `findings` is empty and a `renamed_out` entry has `read: false` (#2120). A
   degraded run lists it but stays `0`.
 
@@ -864,18 +875,20 @@ don't let it read as green:
     case "$rc" in
       0) echo "katana: no critical area lost its last coverage." ;;
       1) echo "::error title=Last coverage removed::see the step log"; exit 1 ;;
-      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff (see malformed_files), a renamed test file it cannot read (see renamed_out), or a stale or undated critical-areas map (see map)" ;;
+      3) echo "::warning title=Katana abstained::empty diff, an empty areas list, a touched area katana cannot assess (see areas.not_assessed), a malformed diff or one that hides a test title (see malformed_files), a renamed test file it cannot read (see renamed_out), or a stale or undated critical-areas map (see map)" ;;
       *) echo "::error title=Katana failed::unexpected exit $rc"; exit "$rc" ;;
     esac
 ```
 
 ## Fidelity limits (regex/diff-lite, on purpose)
 
-- **Line-scoped diff parsing.** A declaration split across lines can be missed;
-  katana errs toward recording the clear cases. A title on the line after `it(`,
-  and a parametrized `it.each(…)('title', …)`, are not seen, so a file that
-  holds only such tests can be deleted, or renamed out of the tests, without a
-  row or an alarm.
+- **Line-scoped diff parsing.** Plain tests are read line by line. A
+  parameterised test, or a title on its own line, is read from the whole file
+  before and after the diff. When neither git nor the disk has that file, only
+  the hunks are read, and a test that goes without its title being shown is
+  reported as a diff katana could not read (`malformed_files`, `--strict` exit
+  `3`). A title held in a variable is never seen, so a file that holds only such
+  tests can be deleted, or renamed out of the tests, without a row or an alarm.
 - **The order of a log can be told wrongly.** Where the blob ids of a `git log`
   do not show which patch came first, katana goes by the dates. Commits whose
   dates are out of order, after a rebase or with a wrong clock, can make it read

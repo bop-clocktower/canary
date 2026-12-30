@@ -5,7 +5,7 @@
 //
 //   static     test.skip('t') / it.skip / describe.skip / test.describe.skip /
 //              test.fixme / xit / xdescribe / xtest / it.skipIf(c)('t') /
-//              describe.runIf(c)('t')
+//              describe.runIf(c)('t') / it.skip.each(table)('t')
 //   runtime    a call inside the test body that skips it at run time. The
 //              ledger writes these as `<callee>(condition)`: `test.skip(condition)`
 //              is Playwright's own, `requireOpenWarehouse(condition)` a suite helper.
@@ -23,24 +23,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { commentEnd, literalEnd } from '../../../lib/js-literals.mjs';
+import { jsDeclarations } from './jsdecl.mjs';
 import { pyDeclarations, pyLine, skipsModule } from './python.mjs';
 
 // The scan reads both languages through this module.
-export { pyDeclarations };
+export { jsDeclarations, pyDeclarations };
 
 export const DEFAULT_TAGS = ['@known-failure', '@quarantine'];
 
 export const PY_EXT = /\.py$/;
 
-/** Declarations with a literal title; the title may start on the next line. */
-const JS_DECL =
-  /\b((?:test|it|describe|context|xit|xtest|xdescribe)(?:\.\w+)*)\s*\(\s*(['"`])((?:\\.|(?!\2)[^\\])*?)\2/gs;
-/** Vitest's conditional skips: `it.skipIf(cond)('t', ...)`, `describe.runIf(cond)('t', ...)`. */
-const JS_COND =
-  /\b((?:test|it|describe)\.(?:skipIf|runIf))\([^)]*\)\s*\(\s*(['"`])((?:\\.|(?!\2)[^\\])*?)\2/gs;
-
 export const STATIC_SKIP =
-  /(?:^|\.)(?:skip|fixme|skipIf|runIf)$|^x(?:it|test|describe)$/;
+  /\.(?:skip|fixme|skipIf|runIf)(?:\.|$)|^x(?:it|test|describe)(?:\.|$)/;
 
 /** `code` with each span from..to replaced by spaces, newlines kept. */
 function blankSpan(chars, from, to) {
@@ -68,35 +62,6 @@ export function maskJs(code, { templates = false } = {}) {
     i = end - 1;
   }
   return out.join('');
-}
-
-const lineAt = (text, index) => text.slice(0, index).split('\n').length;
-
-/**
- * The tags in a Playwright details object right after a title:
- * `test('t', { tag: '@x' }, ...)` or `{ tag: ['@x', '@y'] }`. Read up to the
- * test body, so a nested `annotation: {...}` does not cut it short.
- */
-function detailTags(masked, from) {
-  const after = masked.slice(from, from + 400);
-  if (!/^\s*,\s*\{/.test(after)) return [];
-  const head = after.split(/=>|\bfunction\b/)[0];
-  const tag = /\btag\s*:\s*(\[[^\]]*\]|(['"`])[^'"`]*\2)/.exec(head);
-  return tag
-    ? [...tag[1].matchAll(/(['"`])([^'"`]*)\1/g)].map((m) => m[2])
-    : [];
-}
-
-/** Every JS declaration in `masked`: callee, title, details tags, 1-based line. */
-export function jsDeclarations(masked) {
-  return [...masked.matchAll(JS_DECL), ...masked.matchAll(JS_COND)]
-    .sort((a, b) => a.index - b.index)
-    .map((m) => ({
-      callee: m[1],
-      title: m[3],
-      tags: detailTags(masked, m.index + m[0].length),
-      line: lineAt(masked, m.index),
-    }));
 }
 
 /**

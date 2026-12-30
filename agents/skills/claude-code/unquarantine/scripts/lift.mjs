@@ -29,6 +29,9 @@ const STATIC_LIFT = [
 const PYTEST_SKIP =
   /^\s*@(?:(?:pytest\.)?mark\.(?:skip|skipif|xfail)|unittest\.(?:skip|skipIf|skipUnless|expectedFailure))\b/;
 const PY_DEF_LINE = /^\s*(?:async\s+)?def\s/;
+/** A parameterised declaration, before any title on the line. */
+const EACH =
+  /^[^'"`]*\bx?(?:test|it|describe|context)\b[^'"`]*\.(?:each|for)\b/;
 const DETAILS_TAG = /\{[^}]*\btag\s*:/;
 
 /** An eslint directive that exists only to permit the skip being lifted. */
@@ -88,6 +91,8 @@ function liftTag(at, n, tags) {
 function needsPerson(at, tags) {
   if (PY_DEF_LINE.test(at))
     return 'skipped through its class decorator, not its own: lift the class by hand, or every method under it is released';
+  if (EACH.test(at))
+    return 'a parameterised test: a run names each row, not the title the ledger holds, so a trial could not tell whether it passed; lift it by hand';
   if (DETAILS_TAG.test(at) && tags.some((t) => at.includes(t)))
     return 'the tag is in a Playwright details object; removing it leaves an empty or malformed tag, so lift it by hand';
   return '';

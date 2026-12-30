@@ -58,8 +58,8 @@ const untrustedMapAbstainLine =
 
 const malformedLine = (files) =>
   `\u{26A0} The diff is malformed or cut off at ${files.join(', ')}: its hunks ` +
-  'do not match their line counts, so a deleted test may be missing and 0 ' +
-  'alarms is not a pass.';
+  'do not match their line counts, or show a deleted test without its title, ' +
+  'so a deleted test may be missing and 0 alarms is not a pass.';
 
 /** #2120: a rename that stopped a file's tests, or may have. */
 const movedOutLine = ({ from, to, read, tests }) =>
