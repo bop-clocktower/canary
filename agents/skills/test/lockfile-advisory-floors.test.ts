@@ -6,7 +6,8 @@
 // instead of reopening the alert with nobody noticing.
 //
 // minimatch: GHSA-g3hv-75wg-m249 (DoS through globparts amplification) affects
-// >=7.0.0 <11.0.1. eslint 10.14.0 and @eslint/config-array 0.23.5 require
+// >=7.0.0 <11.0.1, and GHSA-p9q2-3w37-w9wr (slow compile) affects
+// >=11.0.0 <11.0.25, so the floor is 11.0.25 (#2143). eslint 10.14.0 and @eslint/config-array 0.23.5 require
 // ^10.x, so the patched 11.x line only arrives through the override (alert #65).
 //
 // ws: GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong
@@ -25,7 +26,7 @@ const lock = JSON.parse(
 );
 
 const FLOORS: Record<string, string> = {
-  minimatch: '11.0.1',
+  minimatch: '11.0.25',
   ws: '8.23.0',
 };
 
