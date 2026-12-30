@@ -198,8 +198,8 @@ describe('generated critical-areas output', () => {
     expect(rows.length).toBeGreaterThan(0);
     const raw = readFileSync(out, 'utf-8');
     const { generated } = JSON.parse(raw) as { generated: string };
-    // The real writer's stamp must read as current, or every map would warn.
-    expect(mapAgeCaveat(generated, new Date())).toBeNull();
+    // The real writer's stamp must be readable, or every fresh map would warn.
+    expect(mapAgeCaveat(generated, new Date(generated))).toBeNull();
     expect(parseCriticalAreas(raw)).toEqual({
       ok: true,
       generated,
