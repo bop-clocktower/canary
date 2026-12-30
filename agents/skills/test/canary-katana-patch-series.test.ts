@@ -526,6 +526,108 @@ it('edits that a merge joined, then a rename out, are a removal', () => {
   }
 });
 
+describe('a merge that threw an edit away (#2133)', () => {
+  /** Two branches off `main`, one commit each; the merge keeps `keep`. */
+  function branches(
+    ours: Files,
+    theirs: Files,
+    keep: 'ours' | 'theirs',
+    { late = 'theirs', start = { [OLD]: file(...FILL, OPENS) } as Files } = {},
+  ) {
+    const s = series([start, ours]);
+    const id = ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com'];
+    const git = (hour: number, ...args: string[]) => {
+      const at = `2026-07-01T${hour}:00:00Z`;
+      const env = {
+        ...process.env,
+        GIT_AUTHOR_DATE: at,
+        GIT_COMMITTER_DATE: at,
+      };
+      const r = spawnSync('git', [...id, ...args], {
+        ...{ cwd: s.tmp, env, encoding: 'utf8' as const },
+      });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout;
+    };
+    git(9, 'checkout', '-qb', 'side', 'main');
+    git(9, 'rm', '-q', ...Object.keys(start));
+    for (const [rel, body] of Object.entries(theirs))
+      fs.writeFileSync(path.join(s.tmp, rel), body.join('\n') + '\n');
+    git(9, 'add', '-A');
+    git(late === 'theirs' ? 15 : 9, 'commit', '-qm', 'side');
+    const [on, off] = keep === 'ours' ? ['topic', 'side'] : ['side', 'topic'];
+    git(16, 'checkout', '-q', on);
+    git(16, 'merge', '-q', '-s', 'ours', '-m', 'merge', off);
+    const log = (...args: string[]) =>
+      git(16, 'log', '-p', ...args, 'main..HEAD');
+    const diffs = {
+      bare: log('--format='),
+      bareOld: log('--format=', '--reverse'),
+      log: log(),
+      logOld: log('--reverse'),
+      mail: git(16, 'format-patch', '--stdout', 'main..HEAD'),
+    };
+    return { s, diffs };
+  }
+  const all = (
+    { s, diffs }: ReturnType<typeof branches>,
+    want: ReturnType<typeof strict>,
+  ) => {
+    for (const [form, diff] of Object.entries(diffs))
+      expect({ form, ...strict(s, diff) }).toEqual({ form, ...want });
+  };
+  const out = { [NEW]: file(...FILL) };
+  const edited = { [OLD]: file(...FILL, EDITED) };
+  const gone = { code: 1, names: ['opens removed'] };
+
+  it.each(['ours', 'theirs'] as const)(
+    'the removal is recorded, with the %s branch the later one',
+    (late) => {
+      all(branches(out, edited, 'ours', { late }), gone);
+      all(branches(edited, out, 'theirs', { late }), gone);
+    },
+  );
+
+  it('so is a muted, a parameterised and a Python one', () => {
+    const each = (n: number, arg: string) =>
+      file(
+        ...FILL,
+        `it.each([${n}])(`,
+        `  'opens',`,
+        `  (${arg}) => {},`,
+        ');',
+      );
+    const muted = { [OLD]: file(...FILL, "it.skip('opens', () => {});") };
+    all(branches(out, muted, 'ours'), gone);
+    const start = { [OLD]: each(1, 'a') };
+    all(branches(out, { [OLD]: each(1, 'b') }, 'ours', { start }), gone);
+    const PY = 'src/test_flow.py';
+    const fill = FILL.map((l) => l.replace('//', '#'));
+    const py = ['from .gatekeeper import g', ...fill];
+    const def = ['def test_opens():', '    pass'];
+    const skipped = { [PY]: [...py, '@pytest.mark.skip', ...def] };
+    const from = { start: { [PY]: [...py, ...def] } };
+    const left = { 'src/flow.py': py };
+    all(branches(left, skipped, 'ours', from), {
+      code: 1,
+      names: ['test_opens removed'],
+    });
+  });
+
+  it('a test that is added again after the file left is there', () => {
+    const start = { [OLD]: file(...FILL, OPENS, KEEP) };
+    const less = { [OLD]: file(...FILL, KEEP) };
+    const left = { [NEW]: file(...FILL, KEEP) };
+    const want = { code: 0, names: [] };
+    each(series([start, left, less, start]), want);
+    each(series([start, left, {}, start]), want);
+    // Edited after it came back with its file.
+    const moved = { [NEW]: file(...FILL, OPENS, KEEP) };
+    const later = { [OLD]: file(...FILL, EDITED, KEEP) };
+    each(series([start, moved, start, later]), want);
+  });
+});
+
 describe('the order of joined diffs, from their paths', () => {
   type Section = Record<string, unknown>;
   const edit = (file: string, more: Section = {}) => ({
