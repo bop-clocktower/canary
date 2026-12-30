@@ -103,7 +103,7 @@ describe('CanaryOrderSequencer fallbacks', () => {
       const dir = mkTmp();
       try {
         const path = plant(dir);
-        process.env['CANARY_ORDER_PLAN'] = path;
+        vi.stubEnv('CANARY_ORDER_PLAN', path);
         const base = stubBaseSort();
         const stderr = vi
           .spyOn(process.stderr, 'write')
@@ -130,7 +130,7 @@ describe('CanaryOrderSequencer fallbacks', () => {
           entries: [{ test_file: 'z.test.ts', score: 1, reasons: [] }],
         }),
       );
-      process.env['CANARY_ORDER_PLAN'] = plan;
+      vi.stubEnv('CANARY_ORDER_PLAN', plan);
       git.fails = true;
       const inCwd = (n: string): TestSpecification =>
         ({ moduleId: join(process.cwd(), n) }) as TestSpecification;
@@ -152,7 +152,7 @@ describe('CanaryOrderSequencer fallbacks', () => {
     try {
       const plan = join(dir, 'plan.json');
       writeFileSync(plan, JSON.stringify({ entries: [] }));
-      process.env['CANARY_ORDER_PLAN'] = plan;
+      vi.stubEnv('CANARY_ORDER_PLAN', plan);
       const first = spec('ts/test/dup.test.ts');
       const second = spec('ts/test/dup.test.ts');
       const out = await new CanaryOrderSequencer({} as Vitest).sort([
@@ -182,7 +182,7 @@ describe('CanaryOrderSequencer', () => {
           ],
         }),
       );
-      process.env['CANARY_ORDER_PLAN'] = plan;
+      vi.stubEnv('CANARY_ORDER_PLAN', plan);
       const files = ['a', 'new', 'c'].map((n) => spec(`ts/test/${n}.test.ts`));
       const sequencer = new CanaryOrderSequencer({} as Vitest);
       const out = await sequencer.sort(files);

@@ -169,6 +169,17 @@ describe('repeats (criterion 5)', () => {
     expect(body.repeats).toEqual([]);
     expect(body.repeatsWithOtherLabel).toHaveLength(1);
     expect(body.repeatsWithOtherLabel[0].labels).toEqual(['live', 'mocked']);
+    const { out } = await audit('r');
+    expect(out).toContain('None with the same label.');
+    expect(out).toMatch(/## Same test, different "ran against" label/);
+  });
+
+  it('puts the repeat that costs most first', async () => {
+    for (const name of ['a', 'b'])
+      write(`r/run-1/${name}/a.xml`, junit(['quick', 1], ['slow', 5]));
+    const { body } = await json('r');
+    const titles = body.repeats[0].tests.map((t: { title: string }) => t.title);
+    expect(titles).toEqual(['slow', 'quick']);
   });
 
   it('never compares two CI runs with each other', async () => {
@@ -256,6 +267,15 @@ describe('time', () => {
     expect(body.time).toMatchObject({ waitMs: null, machineMs: 120_000 });
     expect(body.notes.join('\n')).toMatch(/going.*not finished/);
     expect(body.notes.join('\n')).toMatch(/re-run/);
+  });
+
+  it('says how many CI runs have no job list, and prints hours', async () => {
+    write('r/run-1/jobs.json', jobs(job('unit', 0, 3900)));
+    write('r/run-1/unit/a.xml', junit(['pays', 1]));
+    write('r/run-2/unit/a.xml', junit(['pays', 1]));
+    const { out } = await audit('r');
+    expect(out).toMatch(/No job list in 1 of 2 CI runs/);
+    expect(out).toContain('1h 5m');
   });
 
   it('warns when the job list was cut off', async () => {
@@ -415,6 +435,10 @@ describe('nothing to read (criterion 15)', () => {
     const { code, err } = await audit('r');
     expect(code).toBe(2);
     expect(err).toContain('jobs.json');
+    write('r/run-1/jobs.json', '{not json');
+    expect((await audit('r')).err).toMatch(/jobs\.json: could not be read/);
+    write('r/run-1/jobs.json', { message: 'Not Found' });
+    expect((await audit('r')).err).toMatch(/jobs\.json: .*no "jobs"/);
   });
 });
 

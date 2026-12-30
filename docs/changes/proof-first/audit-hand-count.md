@@ -31,14 +31,15 @@ The PR Guardian repeat is deliberate: it needs the coverage report, and
 
 ## What audit found
 
-Run on 2026-12-29 on the CI of the PR that adds it (`aaf641ee`), the first
-commit with uploaded results.
+Run on 2026-12-29 on the CI of the PR that adds it (`30b4d06e`), the first
+commit where every suite passed and uploaded its results. The time is the extra
+test time.
 
-| Suite  | By hand | Audit                                                              |
-| ------ | ------- | ------------------------------------------------------------------ |
-| Engine | 3 jobs  | The same 3 jobs, 11,711 tests, 4 min 37 s of extra test time       |
-| npm    | 2 jobs  | 1 job. PR Guardian's engine step failed, so its npm step never ran |
-| Skills | 1 job   | 1 job, plus 15 tests wrongly listed as repeats                     |
+| Suite  | By hand | Audit                                          |
+| ------ | ------- | ---------------------------------------------- |
+| Engine | 3 jobs  | The same 3 jobs, 11,714 tests, 5 min 20 s      |
+| npm    | 2 jobs  | The same 2 jobs, 1,042 tests, 41 s             |
+| Skills | 1 job   | 1 job, plus 15 tests wrongly listed as repeats |
 
 - The 15 are in `jsx-text.test.ts`. The engine and the skills each have a file
   with that path and those test names. The report now says this can happen.
