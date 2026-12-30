@@ -63,11 +63,12 @@ under the project's former name) are documented in the
   `failed` to 1. The response still includes the exit code and output.
 - **Text from a repository can no longer act as a CI command in canary's output
   (#2079, #2129).** A file name, test title or argument holding `::error::`,
-  `##[error]` or `##vso[...]` is now escaped in the output of `canary` and every
-  skill CLI, `--json` and report files included. The JSON parses to the same
-  values. This covers the test output `canary run` prints, so annotations your
-  test runner writes for GitHub no longer show up there. Run the test runner
-  directly if you need them.
+  `##[error]` or `##vso[...]` is now escaped in what `canary` and every skill
+  CLI print, `--json` included, and in the report files `canary-test-reporter`
+  writes. Some other report files are not escaped yet, so do not print those in
+  a CI log. The JSON parses to the same values. This covers the test output
+  `canary run` prints, so annotations your test runner writes for GitHub no
+  longer show up there. Run the test runner directly if you need them.
 - **History is read in time order when a store mixes time zones (#2084).**
   Timestamps were sorted as text, so the flaky, timeline, summary, spike and
   area reports could use the wrong runs, and `canary history trim` could drop a
