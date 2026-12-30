@@ -5,7 +5,8 @@
 // simple. A test is its declaration line and the lines indented below it, and
 // what else changed in the file is not looked at.
 
-import { JS_DECL, Kind, PY_DEF_ANY } from './diffscan.mjs';
+import { Kind, PY_DEF_ANY } from './diffscan.mjs';
+import { JS_DECL, JS_EXT, jsDeclarations } from './jsdecls.mjs';
 import { bothTexts } from './testindex.mjs';
 
 const indentOf = (line) => line.length - line.trimStart().length;
@@ -30,22 +31,32 @@ function blockBelow(lines, i) {
   return lines.slice(i + 1, end).map((l) => l.slice(at));
 }
 
+/** The tests whose title is not on the line of the call, less their title. */
+const spreadTests = (text) =>
+  jsDeclarations(text)
+    .filter((d) => d.extra && !d.member)
+    .map(({ name, start, titleAt, titleEnd, end }) => ({
+      name,
+      body: text.slice(start, titleAt) + text.slice(titleEnd, end),
+    }));
+
 /** Every test in `text`: its title, and all that follows the title. */
-function testsIn(text) {
+function testsIn(file, text) {
   const lines = text.split('\n').map((l) => l.trimEnd());
-  return lines.flatMap((line, i) => {
+  const plain = lines.flatMap((line, i) => {
     const test = declaredOn(line);
     if (!test) return [];
     const body = [test.rest, ...blockBelow(lines, i)].join('\n').trimEnd();
     return [{ name: test.name, body }];
   });
+  return JS_EXT.test(file) ? [...plain, ...spreadTests(text)] : plain;
 }
 
 /** The one title a removed test's body has now, or undefined. */
 function newTitle({ file, name }, repo, diff) {
   const texts = bothTexts(repo, diff, file);
   if (!texts) return undefined;
-  const [was, now] = texts.map(testsIn);
+  const [was, now] = texts.map((t) => testsIn(file, t));
   const body = was.find((t) => t.name === name)?.body;
   const same = (t) => t.body === body;
   const added = now

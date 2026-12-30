@@ -73,7 +73,9 @@ The static pass is a scanner with no parser dependency, so it ships anywhere
   ordering note in a comment is exactly the self-reported dependence it looks
   for. The exception is a comment inside a Python or JS/TS test body that names
   no test, spec, suite or `describe`: "the replay runs before the upload"
-  narrates that test's own steps (#1390).
+  narrates that test's own steps (#1390). The other is a JS/TS test title in
+  which a run is a thing, "suffixes a sharded run before the extension", and no
+  word could make it an order (`must`, `needs`, `last`) or names a test (#2096).
 - **String-aware for code anchors.** An `SV003` (or `SV004` name-pattern) match
   that _starts_ inside a string literal on its own line is rejected as fixture
   data. `SV004`'s directive-text alternatives stay unfiltered on purpose: their

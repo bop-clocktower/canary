@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { reportAbstention } from './abstention-testkit.js';
 import { runCapture } from './subprocess-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -442,6 +443,13 @@ describe('gemini-commands-drift — abstains (exit 3), never passes', () => {
 });
 
 const hasHarness = !spawnSync('harness', ['--version']).error;
+if (!hasHarness) {
+  reportAbstention(
+    'gemini-commands-drift',
+    'harness CLI not found — the committed files were not compared with a ' +
+      'fresh generation here. The `validate` job runs the same script.',
+  );
+}
 
 /**
  * The reproducing case for #1249: the committed set against a fresh

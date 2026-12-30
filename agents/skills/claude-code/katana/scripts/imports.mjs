@@ -5,7 +5,7 @@
 // (`vi.mock`/`jest.mock`) is not an import: a test that mocks a module does not
 // exercise it, even when it also imports it (#1333, `mocksOf`).
 
-import { opaqueSpans } from './jsskips.mjs';
+import { opaqueSpans } from './jsdecls.mjs';
 import { dirsOf, moduleKey, stripCodeSuffix } from './nearby.mjs';
 
 // `from '...'`, `import '...'`, `import('...')`, `require('...')`.

@@ -365,6 +365,44 @@ describe('SOUND-003 — a ratio pinned to an integer leaves the contract unpinne
   });
 });
 
+// #2096: the `d/g` that closes a regex literal is not a division.
+describe('SOUND-003 tells a regex from a division', () => {
+  const flags = (actual: string, name = 'a.test.ts') =>
+    rules(
+      soundness(name, `it('a', () => {\n  expect(${actual}).toBe(2);\n});\n`),
+    ).includes('SOUND-003');
+
+  it.each([
+    'text.match(/abstained/g)?.length',
+    'text.match(/\\{noformat/gi).length',
+    'all.filter((m) => /usage/i.test(m)).length',
+    "screen.getAllByText(/a b c/i, { name: 'x' }).length",
+    '(section!.match(/diff --git/g) ?? []).length',
+    'text.match(/[/]a/g).length',
+  ])('stays quiet on %s', (actual) => {
+    expect(flags(actual)).toBe(false);
+  });
+
+  it.each([
+    'total / count',
+    'Math.round((330 / 331) * 100)',
+    'forced / all.length',
+    '(a + b) / 2',
+    'xs[0] / n',
+    'text.match(/ab/g).length / 2',
+    'total / text.match(/ab/g).length',
+    'f(/a/g) / f(/b/g)',
+    'total/count/g',
+  ])('still flags %s', (actual) => {
+    expect(flags(actual)).toBe(true);
+  });
+
+  it('reads JSX text as text', () => {
+    expect(flags('render(<p>a/b</p>).size / 2', 'a.test.tsx')).toBe(true);
+    expect(flags('render(<p>a/b</p>).size', 'a.test.tsx')).toBe(false);
+  });
+});
+
 describe('soundness scanning cannot silently abstain', () => {
   // The rules are new, so the "did they run at all" question has no history to
   // lean on. An empty file must produce zero SOUND findings AND zero of

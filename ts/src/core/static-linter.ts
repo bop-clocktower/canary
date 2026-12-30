@@ -14,6 +14,7 @@ import { isJsxPath } from './jsx-text.js';
 import { localDecls } from './local-decls.js';
 import {
   blankMultilineInteriors,
+  blankNonCode,
   blankStringContent,
 } from './string-literals.js';
 
@@ -31,7 +32,7 @@ export function formatFinding(f: LintFinding): string {
 }
 
 // Flakiness
-const SLEEP = /time\.sleep\s*\(|page\.waitForTimeout\s*\(/;
+const SLEEP = /time\.sleep\s*\(|page(?:\s*!)?\s*\??\.\s*waitForTimeout\s*\(/;
 const SETTIMEOUT = /(?<!\w)setTimeout\s*\(/;
 // Playwright's per-test time BUDGET. It is not a timer, so no waitFor could
 // ever "correspond" to it -- flagging it was a critical-severity false positive
@@ -533,7 +534,7 @@ const PY_BINDING = /^[ \t]*(\w+)\s*=\s*([^=;\n][^;\n]*)/g;
 
 const LEADING_FRACTION = /^\s*-?\d+\.\d+(?![\d.])/;
 const LEADING_INTEGER = /^\s*-?\d+(?![\d.])/;
-/** A division between two operands, e.g. `total / count`. */
+/** `total / count`, in non-code-blanked text: a regex ends in one too (#2096). */
 const DIVISION = /[\w)\]]\s*\/\s*[\w(]/;
 
 /**
@@ -580,6 +581,7 @@ function actualOf(line: string, python: boolean): string | null {
 
 function scanSoundness(
   lines: string[],
+  code: string[],
   file: string,
   python: boolean,
 ): LintFinding[] {
@@ -596,10 +598,7 @@ function scanSoundness(
   lines.forEach((raw, idx) => {
     if (isComment(raw)) return;
     // Data must never read as code: a fixture string carrying `Date.now()` is
-    // the linter's own test suite, not a defect in it. Comments are stripped for
-    // the same reason and it is not cosmetic -- `isComment` only skips a WHOLE
-    // comment line, so a trailing `// seeded from process.pid earlier` was read
-    // as an expectation and blocked the promotion of a correct test.
+    // the linter's own test suite, not a defect in it. Trailing comments go too.
     const line = stripComments(blankStrings(raw));
     const lineNo = idx + 1;
 
@@ -681,7 +680,7 @@ function scanSoundness(
     // operation truncates. This is the realworld S4 integer/fractional
     // precondition, one layer down: the test exercises the input shape the
     // author had in mind and leaves the other one unspecified.
-    const actual = actualOf(line, python);
+    const actual = actualOf(code[idx]!, python);
     if (actual && DIVISION.test(actual) && LEADING_INTEGER.test(expected)) {
       out.push(
         mk(
@@ -708,7 +707,7 @@ function lineOf(code: string, offset: number): number {
 }
 
 // The vacuity scanner reads tables through the module it gets its tests from.
-export { EACH_CALL, tableEnd } from './js-declarations.js';
+export { chainedHeads } from './js-declarations.js';
 
 /** One test declaration and the source span that belongs to it. */
 export interface TestBlock {
@@ -723,8 +722,8 @@ export interface TestBlock {
   /** Offset of the declaration; an `.each` title can sit far below (#1703). */
   declStart: number;
   /**
-   * Never runs, so it cannot pass vacuously: its own `.skip` (or `.skip.each`),
-   * `xit`/`xtest`, or inside a `describe.skip`/`xdescribe` block (#1686).
+   * Never runs, so it cannot pass vacuously: its own `.skip` in any form,
+   * `xit`/`xtest`, or inside a `describe.skip`/`xdescribe` (#1686).
    */
   skipped?: boolean;
 }
@@ -777,7 +776,7 @@ export function enumerateTests(
     // The NAME's line, not the match's: a match starts at the whitespace before
     // `it`/`test`, usually the previous line's newline (#633).
     line: lineOf(code, d.title[0]),
-    body: code.slice(d.bodyStart, decls[i + 1]?.start ?? code.length),
+    body: code.slice(d.bodyStart, decls[i + 1]?.keyword ?? code.length),
     bodyStart: d.bodyStart,
     declStart: d.keyword,
     ...(d.skipped ? { skipped: true } : {}),
@@ -922,6 +921,7 @@ export class StaticLinter {
     const options = { python: fw === 'pytest', path };
     const lines = blankMultilineInteriors(code, options).split('\n');
     const scanned = blankStringContent(code, options);
+    const only = blankNonCode(code, options).split('\n');
     const findings: LintFinding[] = [
       ...scanFlakiness(lines, path, drivesBrowser(code, scanned)),
       ...scanSelectors(
@@ -931,8 +931,8 @@ export class StaticLinter {
         isDomEmulationUnitTest(code),
       ),
       ...scanMissingAwait(lines, path),
-      ...scanMagicNumbers(lines, path),
-      ...scanSoundness(lines, path, fw === 'pytest'),
+      ...scanMagicNumbers(scanned.split('\n'), path),
+      ...scanSoundness(lines, only, path, fw === 'pytest'),
       ...(fw === 'pytest'
         ? scanAssertionFreePy(scanned, path)
         : scanAssertionFreeJs(scanned, path, code)),

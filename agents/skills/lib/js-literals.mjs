@@ -5,7 +5,8 @@
 // or a regex literal (`/you don't/i`) must never be read as a string
 // delimiter, and a `/` or `<` means different things after a value than where
 // an expression may start. A lexer, not a parser: it decides from the
-// previous significant character only. Standard library only, ascii-only;
+// previous significant character, and for a `/` after a `)` from what that
+// paren closes. Standard library only, ascii-only;
 // ts/test/jsx-mask-conformance.test.ts holds it to the engine's reading.
 // hideQuotesInCommentsAndRegexes (#1192) is the one skill-only addition.
 
@@ -24,12 +25,15 @@ export function inExpressionPosition(code, last) {
   return KEYWORD_BEFORE.test(code.slice(Math.max(0, last - 9), last + 1));
 }
 
+/** What ends a `//` comment: a lone `\r` or U+2028 does too (#2127). */
+const LINE_END = /[\n\r\u2028\u2029]/g;
+
 /** If a comment starts at `i`, the index just past it; else null. */
 export function commentEnd(code, i) {
   if (code[i] !== '/') return null;
   if (code[i + 1] === '/') {
-    const nl = code.indexOf('\n', i);
-    return nl === -1 ? code.length : nl;
+    LINE_END.lastIndex = i;
+    return LINE_END.exec(code)?.index ?? code.length;
   }
   if (code[i + 1] !== '*') return null;
   const close = code.indexOf('*/', i + 2);
@@ -41,8 +45,10 @@ export function literalEnd(code, i, last) {
   const ch = code[i];
   if (ch === '"' || ch === "'") return quotedEnd(code, i);
   if (ch === '`') return templateEnd(code, i);
-  if (ch === '/' && inExpressionPosition(code, last)) return regexEnd(code, i);
-  return null;
+  if (ch !== '/') return null;
+  return inExpressionPosition(code, last) || followsHead(code, i)
+    ? regexEnd(code, i)
+    : null;
 }
 
 /** A quoted string ends at its quote, or at a newline it cannot legally cross. */
@@ -154,15 +160,140 @@ export function linesInsideTemplates(code) {
   return inside;
 }
 
-/** A regex literal: to the next unescaped `/` outside a class, on one line. */
+/** Where a regex read from each offset of one stretch of a line would end. */
+let ends = { code: '', from: 0, to: -1, at: new Int32Array(0) };
+
+/**
+ * A regex literal: to the next unescaped `/` outside a class, on one line.
+ *
+ * A line can hold many a `/` that opens no regex, and reading on from each is
+ * quadratic (#2117). So one pass, right to left, works out the end for every
+ * offset, and the rest of the line looks its answers up.
+ */
 function regexEnd(code, i) {
-  let inClass = false;
-  for (let j = i + 1; j < code.length; j += 1) {
-    const c = code[j];
-    if (c === '\\') j += 1;
-    else if (c === '\n') return null;
-    else if (c === '[' || c === ']') inClass = c === '[';
-    else if (c === '/' && !inClass) return j + 1;
+  if (i < ends.from || i >= ends.to || ends.code !== code)
+    ends = regexEnds(code, i);
+  // The same text read from the file again: keep this copy, or every later
+  // question compares the two in full.
+  ends.code = code;
+  return ends.at[i + 1 - ends.from] || null;
+}
+
+function regexEnds(code, from) {
+  const eol = code.indexOf('\n', from);
+  const to = eol === -1 ? code.length : eol;
+  // The end seen from each offset, outside a `[...]` class and in one; 0 for
+  // none. Two spare places, for what an escape at the end of the line skips.
+  const at = new Int32Array(to - from + 2);
+  const inClass = new Int32Array(to - from + 2);
+  for (let k = to - from - 1; k >= 0; k -= 1) {
+    const c = code[from + k];
+    const next = c === '\\' ? k + 2 : k + 1;
+    at[k] = c === '[' ? inClass[next] : at[next];
+    inClass[k] = c === ']' ? at[next] : inClass[next];
+    if (c === '/') at[k] = from + k + 1;
   }
-  return null;
+  return { code, from, to, at };
+}
+
+let memo = { code: '', starts: new Set() };
+
+/**
+ * Is the `/` at `i` the start of a regex because a statement starts there,
+ * after `if (...)`, `while (...)`, `for (...)` or `with (...)` (#2127)? After
+ * any other `)` it divides. Which `(` a `)` closes takes a walk from the top,
+ * so one walk is kept for all the questions about the same source.
+ */
+function followsHead(code, i) {
+  if (memo.code !== code) memo = { code, starts: regexStarts(code) };
+  memo.code = code; // as in regexEnd
+  return memo.starts.has(i);
+}
+
+function regexStarts(code) {
+  // `starts`: the regex offsets. `parens`: for each open `(`, is it a head?
+  // `braces`: for each open `{`, the parens open outside it, and is it a `${`?
+  // `token`, `prior`, `last`: the token before, the one before it, its end.
+  const walk = {
+    code,
+    starts: new Set(),
+    parens: [],
+    braces: [],
+    token: '',
+    prior: '',
+    last: -1,
+    afterHead: false,
+  };
+  let i = 0;
+  while (i < code.length) {
+    if (/\s/.test(code[i])) i += 1;
+    else i = commentEnd(code, i) ?? stepToken(walk, i);
+  }
+  return walk.starts;
+}
+
+/** Read the token at `i`; the index just past it. */
+function stepToken(walk, i) {
+  const c = walk.code[i];
+  const end = stepLiteral(walk, i, c) ?? wordEnd(walk.code, i);
+  walk.afterHead = c === ')' && stepClose(walk);
+  if (c === '(') walk.parens.push(opensHead(walk));
+  if (c === '{')
+    walk.braces.push({ parens: walk.parens.length, interp: false });
+  walk.prior = walk.token;
+  walk.token = walk.code.slice(i, Math.min(end, i + 9));
+  walk.last = end - 1;
+  return end;
+}
+
+/** A string, regex or run of template text; null for any other token. */
+function stepLiteral(walk, i, c) {
+  const { code } = walk;
+  if (c === '"' || c === "'") return quotedEnd(code, i);
+  if (c === '`' || (c === '}' && closeBrace(walk)))
+    return stepText(walk, i + 1);
+  if (c !== '/') return null;
+  if (!walk.afterHead && !inExpressionPosition(code, walk.last)) return null;
+  if (walk.afterHead) walk.starts.add(i);
+  return regexEnd(code, i);
+}
+
+/** Template text from `i`: to just past its closing backtick or next `${`. */
+function stepText(walk, i) {
+  const { code } = walk;
+  for (let j = i; j < code.length; j += 1) {
+    if (code[j] === '\\') j += 1;
+    else if (code[j] === '`') return j + 1;
+    else if (code[j] === '$' && code[j + 1] === '{') {
+      walk.braces.push({ parens: walk.parens.length, interp: true });
+      return j + 2;
+    }
+  }
+  return code.length;
+}
+
+/** Leave the innermost `{`, with any `(` left open in it. Was it a `${`? */
+function closeBrace(walk) {
+  const brace = walk.braces.pop();
+  if (brace === undefined) return false;
+  walk.parens.length = brace.parens;
+  return brace.interp;
+}
+
+/** Leave the innermost `(`, unless a `{` opened since. Was it a head? */
+function stepClose(walk) {
+  if (walk.parens.length <= (walk.braces.at(-1)?.parens ?? 0)) return false;
+  return walk.parens.pop();
+}
+
+/** Does the `(` after these tokens open a head? `x.if (` is a method call. */
+function opensHead({ token, prior }) {
+  if (token === 'await') return prior === 'for';
+  return /^(?:if|while|for|with)$/.test(token) && !/^[.#]$/.test(prior);
+}
+
+function wordEnd(code, i) {
+  let end = i;
+  while (end < code.length && /[\w$]/.test(code[end])) end += 1;
+  return Math.max(end, i + 1);
 }

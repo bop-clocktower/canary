@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reportAbstention } from './abstention-testkit.js';
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const guide = join(repoRoot, 'docs', 'guides', 'order.md');
 
@@ -62,12 +64,12 @@ function gate(name: string, args: string[]): boolean {
   const { ok, reason } = probe(args);
   if (ok) return true;
   const message =
-    `SKIPPED: pytest-executing assertions did not run — ${name} unavailable: ` +
+    `pytest-executing assertions did not run — ${name} unavailable: ` +
     `${reason}. Set CANARY_REQUIRE_PYTEST=1 to make this a failure.`;
   if (process.env['CANARY_REQUIRE_PYTEST'] === '1') {
-    throw new Error(message.replace('SKIPPED', 'FAILED'));
+    throw new Error(`FAILED: ${message}`);
   }
-  console.warn(message);
+  reportAbstention('order conftest', message);
   return false;
 }
 

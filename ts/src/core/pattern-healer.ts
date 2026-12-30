@@ -31,6 +31,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
   findWaits,
   isPython,
+  PAGE_WAIT,
   removableWaits,
   type Removal,
 } from './wait-statements.js';
@@ -92,8 +93,10 @@ const PY_SLEEP =
   /(?:^|(?<=\n))([ \t]*)time\.sleep[ \t]*\([^)\n]*\)[ \t]*(?=\r?\n|$)/g;
 
 // page.waitForTimeout(N) → # TODO: replace with event-based wait
-const PW_WAIT_TIMEOUT =
-  /(?:^|(?<=\n))([ \t]*)(await[ \t]+)?page\.waitForTimeout[ \t]*\([^)\n]*\)[ \t]*;?[ \t]*(?=\r?\n|$)/g;
+const PW_WAIT_TIMEOUT = new RegExp(
+  String.raw`(?:^|(?<=\n))([ \t]*)(await[ \t]+)?${PAGE_WAIT}[ \t]*\([^)\n]*\)[ \t]*;?[ \t]*(?=\r?\n|$)`,
+  'g',
+);
 
 // Missing await before Playwright action — line starts with indentation then
 // page/frame/locator.<action>( without a leading await

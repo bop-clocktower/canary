@@ -9,6 +9,8 @@ import {
   type LintFinding,
 } from '../src/core/static-linter.js';
 import { blankStringContent } from '../src/core/string-literals.js';
+import { SCALING_TIMEOUT_MS, expectScaling } from './scaling-ratio-testkit.js';
+import { PatternHealer } from '../src/core/pattern-healer.js';
 import { makeProject, type TempProject } from './scanner-testkit.js';
 
 let project: TempProject | null = null;
@@ -233,6 +235,23 @@ describe('StaticLinter', () => {
         expect(rules(lint('d.spec.ts', line))).not.toContain('LINT-005');
       });
     }
+
+    // #2128: a title in backticks is as much text as one in quotes.
+    it.each([
+      ['a title', 'test(`reader (#6535): a throttle on page ${at + 1}`, f);'],
+      ['a title over lines', 'test(`reader:\n  timeout #6535 on ${at}`, f);'],
+      ['its first line', 'test(`timeout #6535\n  on ${at}`, f);'],
+    ])('ignores a number in %s in backticks', (_name, code) => {
+      expect(rules(lint('title.spec.ts', code))).not.toContain('LINT-005');
+    });
+
+    it.each([
+      ['an interpolation', 'f(`${sleep(750)}`);'],
+      ['code between two templates', 'f(`a\nb`, { timeout: 750 }, `c\nd`);'],
+      ['a trailing comment', 'f(); // timeout 750'],
+    ])('still flags a timing value in %s', (_name, code) => {
+      expect(rules(lint('value.spec.ts', code))).toContain('LINT-005');
+    });
 
     it('still honours the small-number and HTTP-status allowlists', () => {
       expect(
@@ -1010,5 +1029,66 @@ describe('test declarations the enumerator must not skip', () => {
     const code =
       "test.skip('parked', async () => {});\ntest('b', () => {\n  expect(1).toBe(1);\n});\n";
     expect(rules(lint('parked.spec.ts', code))).not.toContain('LINT-006');
+  });
+});
+
+it.each(['lint', 'flakeCheck'] as const)(
+  '%s is linear in a line of unclosed regex classes (#2117)',
+  (check) => {
+    const files: TempProject[] = [];
+    try {
+      expectScaling((m) => {
+        const made = makeProject({ 'a.test.ts': "'[/".repeat(1_500 * m) });
+        files.push(made);
+        return () => new StaticLinter()[check](`${made.root}/a.test.ts`);
+      });
+    } finally {
+      for (const made of files) made.cleanup();
+    }
+  },
+  SCALING_TIMEOUT_MS,
+);
+
+// #1703 follow-up: the healer reads these spellings (#2127), so a wait it would
+// replace or name must not pass the linter.
+describe('FLAKE-001 reads a page wait however it is spelled', () => {
+  const report = (call: string) => {
+    project = makeProject({ 'a.test.ts': `${call}\n` });
+    const file = `${project.root}/a.test.ts`;
+    const linter = new StaticLinter();
+    const healed = new PatternHealer().heal(file);
+    return {
+      flake: rules(linter.flakeCheck(file)),
+      lint: rules(linter.lint(file)).includes('FLAKE-001'),
+      healer: healed.changes.length + healed.skipped.length,
+    };
+  };
+
+  it.each([
+    'await page.waitForTimeout(750);',
+    'await page?.waitForTimeout(750);',
+    'await page . waitForTimeout(750);',
+    'await page ?. waitForTimeout (750);',
+    'await page\t.\twaitForTimeout(750);',
+    'await page!.waitForTimeout(750);',
+    'await page ! . waitForTimeout(750);',
+    'await this.page?.waitForTimeout(750);',
+  ])('%s', (call) => {
+    expect(report(call)).toEqual({
+      flake: ['FLAKE-001'],
+      lint: true,
+      healer: 1,
+    });
+  });
+
+  it.each([
+    'await page.waitForTimeouts(750);',
+    'await page?.waitForSelector(sel);',
+    'const wait = page?.waitForTimeout;',
+    'page ? waitForTimeout(750) : 0;',
+    "const text = 'page?.waitForTimeout(750)';",
+    '// page?.waitForTimeout(750)',
+  ])('not %s', (call) => {
+    expect(report(call)).toMatchObject({ flake: [], lint: false, healer: 0 });
   });
 });

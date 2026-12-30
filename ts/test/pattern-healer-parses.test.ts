@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { reportAbstention } from './abstention-testkit.js';
+
 import { PatternHealer, type HealResult } from '../src/core/pattern-healer.js';
 
 let tmp: string;
@@ -56,6 +58,12 @@ function pyErrors(source: string): string[] {
 }
 
 const hasPython = !spawnSync('python3', ['--version']).error;
+if (!hasPython) {
+  reportAbstention(
+    'healed python',
+    'python3 not found — no healed Python file was parsed on this run.',
+  );
+}
 
 /** `body` inside an async test, where `await` is legal. */
 const inTest = (body: string) =>
@@ -185,7 +193,6 @@ describe('JS/TS: a wait stays when its line is not the whole statement (#2121)',
   });
 });
 
-// `runIf` reports a skip when python3 is missing, rather than passing.
 describe.runIf(hasPython)('Python: the healed file parses (#2121)', () => {
   it.each([
     ['a ) in a comment', 'time.sleep( # x)\n    5)\n'],
@@ -251,21 +258,26 @@ describe('a wait the lexer cannot see is never silent (#2121)', () => {
   const wait = '  await page.waitForTimeout(5);';
 
   it.each([
-    ['a regex after if (...)', 'x.ts', '  if (f) /\\/*$/.test(f);\n'],
-    ['a backtick in a regex', 'x.ts', '  if (a) /`/.test(b);\n', '\n  f(`x`);'],
+    ['a regex after a block', 'x.ts', '  if (f) {} /\\/*$/.test(f);\n'],
+    [
+      'a backtick in a regex',
+      'x.ts',
+      '  if (a) {} /`/.test(b);\n',
+      '\n  f(`x`);',
+    ],
     [
       'a // in a string',
       'x.ts',
-      "  if (a) /`/.x;\n  u = 'http://y';",
+      "  if (a) {} /`/.x;\n  u = 'http://y';",
       '\n  f(`x`);',
     ],
     ['an open block comment', 'x.ts', '  /* never closed\n'],
     ['a block comment', 'x.ts', '  /*\n', '\n  */'],
-    ['// inside a template', 'x.ts', '  if (a) /`/.x;\n  t = `\n// `;'],
+    ['// inside a template', 'x.ts', '  if (a) {} /`/.x;\n  t = `\n// `;'],
     [
       'a // comment that ends one above',
       'x.ts',
-      '  if (a) /`/.x;\n/*\n// */',
+      '  if (a) {} /`/.x;\n/*\n// */',
       '\n  f(`x`);',
     ],
   ])('names a wait below %s', (_name, file, above, below = '') => {
@@ -325,9 +337,9 @@ describe('a wait the lexer cannot see is never silent (#2121)', () => {
 });
 
 it.each([
-  ['a.ts', 'if (a) /`/.x;\npage.waitForTimeout( // x)\n5);\n'],
-  ['a.ts', 'if (a) /`/.x;\npage.waitForTimeout( /* x)\n*/ 5);\n'],
-  ['a.ts', 'if (a) /`/.x;\nif /* c */ (x)\npage.waitForTimeout(5);\ng();\n'],
+  ['a.ts', 'if (a) {} /`/.x;\npage.waitForTimeout( // x)\n5);\n'],
+  ['a.ts', 'if (a) {} /`/.x;\npage.waitForTimeout( /* x)\n*/ 5);\n'],
+  ['a.ts', 'if (a) {} /`/.x;\nif /* c */ (x)\npage.waitForTimeout(5);\ng();\n'],
   ['a.py', 'x = """\n# (\ntime.sleep(5)\n'],
 ])('heals nothing below text the lexer gave up on: %s', (f, s) => {
   const result = heal(f, s);
@@ -355,7 +367,7 @@ describe('a wait the code around it needs is named (#2121)', () => {
     [
       'a ) whose ( the lexer hid',
       'a.ts',
-      `if (a) /\`/.x;\nif (y /*\`*/)\n${W};\ng();\n`,
+      `if (a) {} /\`/.x;\nif (y /*\`*/)\n${W};\ng();\n`,
     ],
     ['if in .vue', 'a.vue', `<script>\nif (x)\n${W};\ng();\n</script>\n`],
     ['if in .svelte', 'a.svelte', `<script>\nif (x)\n${W};\ng();\n</script>\n`],
@@ -392,5 +404,58 @@ describe('a wait the code around it needs is named (#2121)', () => {
     expect(heal(file, source).patched_content).toMatch(
       /^if x:\n {4}pass {2}# TODO.*\npage\.click\("a"\)\n$/,
     );
+  });
+});
+
+describe('every spelling of a page wait is healed or named (#2127)', () => {
+  it.each([
+    'await this.page.waitForTimeout(5);',
+    'await page?.waitForTimeout(5);',
+    'page . waitForTimeout(5)',
+    'this.page ?. waitForTimeout(5);',
+  ])('heals %s', (line) => {
+    const result = heal('spelling.ts', `f();\n${line}\ng();\n`);
+    expect(result.patched_content).toMatch(/^f\(\);\n\/\/ TODO.*\ng\(\);\n$/);
+    expect(result.unhealed).toBe(0);
+  });
+
+  it.each([
+    ['this.page.waitForTimeout', 'if (a)\nawait this.page.waitForTimeout(5);'],
+    ['page?.waitForTimeout', 'if (a)\nawait page?.waitForTimeout(5);'],
+    ['page!.waitForTimeout', '\nawait page!.waitForTimeout(5);'],
+    ['page.waitForTimeout', '\nawait page\n  .waitForTimeout(5);'],
+    ['page.waitForTimeout', '\nawait app.page.waitForTimeout(5);'],
+  ])('names %s in %j', (name, body) => {
+    const source = `${body}\ng();\n`;
+    const result = heal('spelling.ts', source);
+    expect(result.patched_content).toBe(source);
+    expect(result.skipped).toEqual([
+      expect.stringContaining(`spelling.ts:2: ${name.replace('this.', '')}(`),
+    ]);
+  });
+
+  it.each(['homepage.waitForTimeout(5);', 'a.time.sleep(5);'])(
+    'leaves %s alone',
+    (line) => {
+      expect(heal('other.ts', `${line}\n`).skipped).toEqual([]);
+    },
+  );
+
+  it.each(['\r', '\u2028'])('heals a wait after a // comment and %j', (eol) => {
+    const result = heal('eol.ts', `// c${eol}a();\npage.waitForTimeout(5);\n`);
+    expect(result.unhealed).toBe(0);
+    const same = heal('eol.ts', `// c${eol}page.waitForTimeout(5);\n`);
+    expect(same.unhealed).toBe(1);
+  });
+
+  it.each([
+    'if (a) /`/.test(b);\nif (d) // use ` here\n',
+    'if (a) /`/.test(b);\nif (d) a(); else // use ` here\n',
+    'if (a) /\\(/.test(b); if (total / 2)\n',
+  ])('sees the if a regex after a ) used to hide: %j', (above) => {
+    const source = `${above}  page.waitForTimeout(5);\ng();\n`;
+    const result = heal('regex.ts', source);
+    expect(result.patched_content).toBe(source);
+    expect(result.unhealed).toBe(1);
   });
 });

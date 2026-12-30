@@ -14,13 +14,12 @@
 // text, not markers.
 
 import { PY_SKIP_DEC } from './diffscan.mjs';
-import { jsSkips } from './jsskips.mjs';
+import { JS_EXT, jsSkips } from './jsskips.mjs';
 import { repoTestFiles } from './testindex.mjs';
 import { DEFAULT_QUARANTINE_DIRS, readText, scanUnits } from './units.mjs';
 
 export { DEFAULT_QUARANTINE_DIRS };
 
-const JS_EXT = /\.(?:[cm]?[jt]sx?)$/;
 const PY_EXT = /\.py$/;
 
 /**

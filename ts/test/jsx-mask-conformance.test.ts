@@ -88,6 +88,8 @@ const CORPUS = [
   "const re = /[/`]/;\nrender(<p>It's</p>);\n",
   `render(<Foo{...p}>It's spread</Foo>);\n`,
   "const t = typeof /`/;\nrender(<p>It's</p>);\n",
+  // a division after an element whose text holds `= //` (#2127)
+  "x = <p>y = // z</p>\n/ '/' / 2; f(<p>It's</p>);\n",
   // `=` directly before `>` is not a type-parameter default (`=(?!>)`)
   "render(<T =>It's</T>);\n",
 ];

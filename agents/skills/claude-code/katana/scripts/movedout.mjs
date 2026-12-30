@@ -10,21 +10,21 @@
 import { parseDiff } from './diffparse.mjs';
 import { isTestFile } from './diffscan.mjs';
 import { blobsAt } from './gitblobs.mjs';
-import { holdsNoTest, isBinary, touchedText, undo } from './testindex.mjs';
+import {
+  holdsNoTest,
+  isBinary,
+  redo,
+  touchedText,
+  undo,
+} from './testindex.mjs';
+
+// So loaddiff.mjs takes both over one module edge.
+export { parseDiff };
 
 const leftTheTests = (s) => isTestFile(s.was) && !isTestFile(s.file);
 
 // Past this a file is reported as unread: no test file is so big.
 const MAX_BYTES = 50 * 1024 * 1024;
-
-/** The hunks of the diff that would undo this one. */
-const reversed = (hunks) => {
-  const flip = { '+': '-', '-': '+' };
-  return hunks.map((h) => ({
-    newStart: h.oldStart,
-    lines: h.lines.map((l) => (flip[l[0]] ?? ' ') + l.slice(1)),
-  }));
-};
 
 /**
  * `text` with what other patches of the series did to `path` done (`by` 1, the
@@ -37,16 +37,15 @@ function replay(text, path, { section, all }, by) {
   const others = named.filter((s) => at(s) < at(section));
   others.sort((a, b) => at(a) - at(b));
   return others.reduce(
-    (t, s) =>
-      t === null ? null : undo(t, by > 0 ? reversed(s.hunks) : s.hunks),
+    (t, s) => (t === null ? null : (by > 0 ? redo : undo)(t, s.hunks)),
     text,
   );
 }
 
-/** The first of `texts` that takes the hunks, as `[it, it with them undone]`. */
-function firstFit(texts, hunks) {
+/** The first of `texts` that takes the hunks, as `[it, what they make of it]`. */
+function firstFit(texts, hunks, step = undo) {
   for (const text of texts) {
-    const result = text === null ? null : undo(text, hunks);
+    const result = text === null ? null : step(text, hunks);
     if (result !== null) return [text, result];
   }
   return [null, null];
@@ -75,7 +74,7 @@ function fromBase(section, blob, { all }) {
   if (atBase === null) return null;
   if (section.malformed) return atBase;
   const then = replay(atBase, section.was, { section, all }, 1);
-  return firstFit([then, atBase], reversed(section.hunks))[0];
+  return firstFit([then, atBase], section.hunks, redo)[0];
 }
 
 /**
@@ -96,15 +95,17 @@ function oldTexts(section, atBase, source) {
 const deletionOf = (section, lines, sure) => {
   const hunk = { oldStart: 1, newStart: 0, oldLeft: 0, newLeft: 0 };
   const hunks = [{ ...hunk, lines: lines.map((l) => `-${l}`) }];
+  const texts = [{ before: lines.join('\n'), after: '' }];
   const gone = { file: section.was, deleted: true, malformed: false, hunks };
-  return { ...section, ...gone, moved: section, unsure: !sure };
+  return { ...section, ...gone, texts, moved: section, unsure: !sure };
 };
 
 /** The deletion of the old lines the diff itself shows. */
 function shownDeletion(section) {
   const lines = section.hunks.flatMap((h) => h.lines);
   const old = lines.filter((l) => l[0] !== '+').map((l) => l.slice(1));
-  return deletionOf(section, old, false);
+  // Not a whole text: read as the lines of a hunk (declchanges.mjs).
+  return { ...deletionOf(section, old, false), texts: [] };
 }
 
 /** A rename's deletion: one for each text the old file may have had. */
@@ -164,7 +165,7 @@ export function expandMovedOut(diff, source) {
 /**
  * The renames worth reporting. One is left out when its old file was read and
  * no test was found in it: that is what katana can see, not proof that it held
- * none (an `it.each`, or a title on its own line, is not seen).
+ * none (a title in a variable is not seen).
  */
 export const lossesOf = (movedOut, deletions) =>
   movedOut

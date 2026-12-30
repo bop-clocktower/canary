@@ -171,16 +171,18 @@ describe('a title the file already had when the series adds it again', () => {
     ]);
   };
 
-  it('is gone when the later patch takes both', () => {
-    for (const last of [{ [NEW]: file() }, { [OLD]: file() }, {}] as Files[]) {
-      const s = series([start, twice, last]);
-      for (const diff of bare(s)) {
-        const got = strict(s, diff);
-        // A suite the series itself added is no loss.
-        expect(got).toEqual({ code: 1, names: ['opens removed'] });
-      }
-      each(s, { code: 1, names: ['opens removed'] });
+  it.each<[string, Files]>([
+    ['renames the file', { [NEW]: file() }],
+    ['empties the file', { [OLD]: file() }],
+    ['deletes the file', {}],
+  ])('is gone when the later patch takes both: it %s', (_, last) => {
+    const s = series([start, twice, last]);
+    for (const diff of bare(s)) {
+      const got = strict(s, diff);
+      // A suite the series itself added is no loss.
+      expect(got).toEqual({ code: 1, names: ['opens removed'] });
     }
+    each(s, { code: 1, names: ['opens removed'] });
   });
 
   it('or when the old file cannot be read', () => {
@@ -318,43 +320,46 @@ describe('not gone', () => {
     each(series([kept, { [OLD]: file(KEEP, OPENS) }, kept]), HERE);
   });
 
-  it('a file renamed out of the tests and back', () => {
-    const back = (...tests: string[]) =>
-      series([
-        { [OLD]: file(OPENS, KEEP) },
-        { [NEW]: file(OPENS, KEEP) },
-        { [OLD]: file(...tests) },
-      ]);
+  describe('a file renamed out of the tests and back', () => {
+    const [all, kept] = [file(OPENS, KEEP), file(KEEP)];
+    const there = { [NEW]: all };
     // Bare, nothing shows which rename came first: rows, but no alarm.
     const told = ['mail', 'oldFirst', 'newFirst', 'joined'];
-    const both = { code: 0, names: ['keeps removed', 'opens removed'] };
-    for (const s of [back(OPENS, KEEP), back(EDITED, KEEP)]) {
+    const without = { code: 0, names: ['opens removed'] };
+
+    it.each([
+      ['as it was', OPENS],
+      ['edited', EDITED],
+    ])('keeps a test that came back %s', (_, test) => {
+      const s = series([{ [OLD]: all }, there, { [OLD]: file(test, KEEP) }]);
+      const both = { code: 0, names: ['keeps removed', 'opens removed'] };
       each(s, HERE, told);
       each(s, both, ['bare']);
-    }
-    // One that did not come back with it is gone.
-    const edited = { [NEW]: file(EDITED, KEEP) };
-    const again = { [OLD]: file(EDITED, KEEP) };
-    const there = { [NEW]: file(OPENS, KEEP) };
-    const here = { [OLD]: file(OPENS, KEEP) };
-    each(series([here, there, edited, again]), HERE);
-    const without = { code: 0, names: ['opens removed'] };
-    // Bare, the order is unknown here too, and the wrong test gets the row.
-    each(back(KEEP), without, told);
-    // Bare, the other test may get a row as well.
-    const drops = (s: Series) => {
+    });
+
+    it('keeps a test that was edited while it was away', () => {
+      const edited = { [NEW]: file(EDITED, KEEP) };
+      const again = { [OLD]: file(EDITED, KEEP) };
+      each(series([{ [OLD]: all }, there, edited, again]), HERE);
+    });
+
+    it('records one that did not come back with it', () => {
+      // Bare, the order is unknown here too, and the wrong test gets the row.
+      each(series([{ [OLD]: all }, there, { [OLD]: kept }]), without, told);
+    });
+
+    it.each<[string, Files[]]>([
+      ['as the file left', [{ [NEW]: kept }]],
+      ['while it was away', [{ [NEW]: all }, { [NEW]: kept }]],
+      ['before it left', [{ [OLD]: kept }, { [NEW]: kept }]],
+    ])('records one dropped %s', (_, between) => {
+      const s = series([{ [OLD]: all }, ...between, { [OLD]: kept }]);
       each(s, without, told);
+      // Bare, the other test may get a row as well.
       const { code, names } = strict(s, s.bare);
       expect(code).toBe(0);
       expect(names).toContain('opens removed');
-    };
-    // Nor one dropped as it left, while it was away, or before.
-    const [all, kept] = [file(OPENS, KEEP), file(KEEP)];
-    const start = { [OLD]: all };
-    const end = { [OLD]: kept };
-    drops(series([start, { [NEW]: kept }, end]));
-    drops(series([start, { [NEW]: all }, { [NEW]: kept }, end]));
-    drops(series([start, end, { [NEW]: kept }, end]));
+    });
   });
 });
 
@@ -524,6 +529,108 @@ it('edits that a merge joined, then a rename out, are a removal', () => {
     const got = strict(s, git('log', '-p', ...args, 'main..HEAD'));
     expect(got).toEqual({ code: 1, names: ['opens removed', 'shuts removed'] });
   }
+});
+
+describe('a merge that threw an edit away (#2133)', () => {
+  /** Two branches off `main`, one commit each; the merge keeps `keep`. */
+  function branches(
+    ours: Files,
+    theirs: Files,
+    keep: 'ours' | 'theirs',
+    { late = 'theirs', start = { [OLD]: file(...FILL, OPENS) } as Files } = {},
+  ) {
+    const s = series([start, ours]);
+    const id = ['-c', 'user.name=Ada', '-c', 'user.email=ada@example.com'];
+    const git = (hour: number, ...args: string[]) => {
+      const at = `2026-07-01T${hour}:00:00Z`;
+      const env = {
+        ...process.env,
+        GIT_AUTHOR_DATE: at,
+        GIT_COMMITTER_DATE: at,
+      };
+      const r = spawnSync('git', [...id, ...args], {
+        ...{ cwd: s.tmp, env, encoding: 'utf8' as const },
+      });
+      if (r.status !== 0) throw new Error(r.stderr);
+      return r.stdout;
+    };
+    git(9, 'checkout', '-qb', 'side', 'main');
+    git(9, 'rm', '-q', ...Object.keys(start));
+    for (const [rel, body] of Object.entries(theirs))
+      fs.writeFileSync(path.join(s.tmp, rel), body.join('\n') + '\n');
+    git(9, 'add', '-A');
+    git(late === 'theirs' ? 15 : 9, 'commit', '-qm', 'side');
+    const [on, off] = keep === 'ours' ? ['topic', 'side'] : ['side', 'topic'];
+    git(16, 'checkout', '-q', on);
+    git(16, 'merge', '-q', '-s', 'ours', '-m', 'merge', off);
+    const log = (...args: string[]) =>
+      git(16, 'log', '-p', ...args, 'main..HEAD');
+    const diffs = {
+      bare: log('--format='),
+      bareOld: log('--format=', '--reverse'),
+      log: log(),
+      logOld: log('--reverse'),
+      mail: git(16, 'format-patch', '--stdout', 'main..HEAD'),
+    };
+    return { s, diffs };
+  }
+  const all = (
+    { s, diffs }: ReturnType<typeof branches>,
+    want: ReturnType<typeof strict>,
+  ) => {
+    for (const [form, diff] of Object.entries(diffs))
+      expect({ form, ...strict(s, diff) }).toEqual({ form, ...want });
+  };
+  const out = { [NEW]: file(...FILL) };
+  const edited = { [OLD]: file(...FILL, EDITED) };
+  const gone = { code: 1, names: ['opens removed'] };
+
+  it.each(['ours', 'theirs'] as const)(
+    'the removal is recorded, with the %s branch the later one',
+    (late) => {
+      all(branches(out, edited, 'ours', { late }), gone);
+      all(branches(edited, out, 'theirs', { late }), gone);
+    },
+  );
+
+  it('so is a muted, a parameterised and a Python one', () => {
+    const each = (n: number, arg: string) =>
+      file(
+        ...FILL,
+        `it.each([${n}])(`,
+        `  'opens',`,
+        `  (${arg}) => {},`,
+        ');',
+      );
+    const muted = { [OLD]: file(...FILL, "it.skip('opens', () => {});") };
+    all(branches(out, muted, 'ours'), gone);
+    const start = { [OLD]: each(1, 'a') };
+    all(branches(out, { [OLD]: each(1, 'b') }, 'ours', { start }), gone);
+    const PY = 'src/test_flow.py';
+    const fill = FILL.map((l) => l.replace('//', '#'));
+    const py = ['from .gatekeeper import g', ...fill];
+    const def = ['def test_opens():', '    pass'];
+    const skipped = { [PY]: [...py, '@pytest.mark.skip', ...def] };
+    const from = { start: { [PY]: [...py, ...def] } };
+    const left = { 'src/flow.py': py };
+    all(branches(left, skipped, 'ours', from), {
+      code: 1,
+      names: ['test_opens removed'],
+    });
+  });
+
+  it('a test that is added again after the file left is there', () => {
+    const start = { [OLD]: file(...FILL, OPENS, KEEP) };
+    const less = { [OLD]: file(...FILL, KEEP) };
+    const left = { [NEW]: file(...FILL, KEEP) };
+    const want = { code: 0, names: [] };
+    each(series([start, left, less, start]), want);
+    each(series([start, left, {}, start]), want);
+    // Edited after it came back with its file.
+    const moved = { [NEW]: file(...FILL, OPENS, KEEP) };
+    const later = { [OLD]: file(...FILL, EDITED, KEEP) };
+    each(series([start, moved, start, later]), want);
+  });
 });
 
 describe('the order of joined diffs, from their paths', () => {
