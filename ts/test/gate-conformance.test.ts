@@ -577,6 +577,56 @@ const ROWS: GateRow[] = [
     run: (base) => invokeCanary(['critical-areas', '--root', base]),
   },
   {
+    // Proof-first slice 2: a CI run whose job has a time and no results. The
+    // job's time is real, so it's printed, but no test was read, and "no
+    // repeats" would be a count of nothing.
+    command: 'audit (a job list and no results)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['No test ran in more than one job'],
+    run: (base) => {
+      mkdirSync(join(base, 'run-1'), { recursive: true });
+      const job = {
+        id: 1,
+        name: 'Unit tests',
+        conclusion: 'success',
+        created_at: '2026-01-01T00:00:00Z',
+        started_at: '2026-01-01T00:00:05Z',
+        completed_at: '2026-01-01T00:01:00Z',
+      };
+      writeFileSync(
+        join(base, 'run-1', 'jobs.json'),
+        JSON.stringify({ total_count: 1, jobs: [job] }),
+        'utf-8',
+      );
+      return invokeCanary(['audit', base]);
+    },
+  },
+  {
+    // The other side of `--compare` can be the empty one.
+    command: 'audit --compare (the earlier folder is empty)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['shorter', 'longer'],
+    run: (base) => {
+      mkdirSync(join(base, 'old'), { recursive: true });
+      mkdirSync(join(base, 'new', 'run-1', 'unit'), { recursive: true });
+      writeFileSync(
+        join(base, 'new', 'run-1', 'unit', 'a.xml'),
+        '<testsuite><testcase classname="a.test.ts" name="a" time="1"/></testsuite>',
+        'utf-8',
+      );
+      return invokeCanary([
+        'audit',
+        join(base, 'new'),
+        '--compare',
+        join(base, 'old'),
+      ]);
+    },
+  },
+  {
     // #1857: a root holding no marker and no manifest, so 0 journeys and 0
     // deployables to map. Nothing was mapped; a printed map would be a count
     // of nothing.

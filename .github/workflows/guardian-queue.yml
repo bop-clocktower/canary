@@ -62,11 +62,24 @@ jobs:
       # Same as guardian.yml: a test failure fails this job, and the lcov is
       # what keeps pr-check off the no-coverage abstention (#655, #761).
       - name: Produce a coverage report for the guardian
-        run: npm --prefix ts test
+        run: >-
+          npm --prefix ts test -- --reporter=default --reporter=github-actions
+          --reporter=junit --outputFile.junit=/tmp/test-results/ts.xml
       - name: Produce the npm/ coverage report
         run: |
           npm --prefix npm ci
-          npm --prefix npm run test:coverage
+          npm --prefix npm run test:coverage -- --junit /tmp/test-results/npm.xml
+
+      # What `canary audit` reads: the artifact is named after the job, so a
+      # download lands in the folder audit expects (docs/guides/audit.md).
+      - name: Upload test results for canary audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guardian
+          path: /tmp/test-results
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify the coverage report exists
         run: |
           for report in ts/coverage/lcov.info npm/coverage/lcov.info; do

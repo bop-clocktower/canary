@@ -46,7 +46,10 @@ const PASSING =
   "require('node:test')('t', () => { if (used() !== 1) throw 1; });\n";
 
 /** Run the script in a fresh package; `after` may break it once compiled. */
-function measure(t, { files = SOURCES, tests = PASSING, config, after } = {}) {
+function measure(
+  t,
+  { files = SOURCES, tests = PASSING, config, after, args = [] } = {},
+) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cov-')));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const cwd = path.join(tmp, 'pkg');
@@ -72,14 +75,16 @@ function measure(t, { files = SOURCES, tests = PASSING, config, after } = {}) {
   // Set when the suite itself runs under c8, and c8 would then empty the outer
   // run's data directory. Deleting the key is not enough: node adds it back.
   env.NODE_V8_COVERAGE = undefined;
-  const run = spawnSync(process.execPath, [SCRIPT], {
+  const run = spawnSync(process.execPath, [SCRIPT, ...args], {
     cwd,
     env,
     encoding: 'utf8',
   });
   const report = path.join(cwd, 'coverage', 'lcov.info');
   const lcov = fs.existsSync(report) ? fs.readFileSync(report, 'utf8') : '';
-  return { status: run.status, out: run.stdout + run.stderr, lcov };
+  const xml = path.join(cwd, 'out', 'npm.xml');
+  const junit = fs.existsSync(xml) ? fs.readFileSync(xml, 'utf8') : '';
+  return { status: run.status, out: run.stdout + run.stderr, lcov, junit };
 }
 
 /** The `DA:` lines of one file's record. */
@@ -101,6 +106,18 @@ test('a file no test loads counts as uncovered', (t) => {
   const { lcov } = measure(t);
   assert.deepEqual(hits(lcov, 'SF:pkg/src/deep/untested.ts\n'), ['DA:1,0']);
   assert.deepEqual(hits(lcov, 'SF:pkg/src/test-named.ts\n'), ['DA:1,0']);
+});
+
+test('--junit writes each test with its file, and the floors still hold', (t) => {
+  const args = ['--junit', 'out/npm.xml'];
+  const passed = measure(t, { args });
+  assert.equal(passed.status, 0, passed.out);
+  assert.match(
+    passed.junit,
+    /<testcase name="t" file="[^"]*a\.test\.js" time=/,
+  );
+  assert.match(passed.out, /3 source file\(s\) measured/);
+  assert.notEqual(measure(t, { args, config: { lines: 90 } }).status, 0);
 });
 
 test('coverage under the floor fails', (t) => {

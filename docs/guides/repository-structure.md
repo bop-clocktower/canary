@@ -396,9 +396,10 @@ host Claude Code session via `/canary-write-test` — no API key required.
   history's report readers, path keys and the local NDJSON store rather than
   copies. It never imports `history/store.ts`, which reaches the remote store;
   the Tier-0 closure test (`ts/test/coverage-map-tier0.test.ts`) fails if it
-  does. Its `cli.ts` binds to `cli`, which allows `coverage-map`. No two layers
-  may allow each other (`harness-config-denominator.test.ts`): `adoption` no
-  longer allows `cli`. `briefing <-> cli` is the one named exception, because
+  does. Its `cli.ts` binds to `cli`, which allows `coverage-map`. `audit`
+  (`ts/src/audit/**`) has the same three, for the same report readers. No two
+  layers may allow each other (`harness-config-denominator.test.ts`): `adoption`
+  no longer allows `cli`. `briefing <-> cli` is the one named exception, because
   `briefing/comment.ts` and `briefing/deliver.ts` really do import helpers from
   `guardian/cli.ts` and `cli-common.ts` (#1760). Every pattern is required to
   match at least one git-tracked file and every tracked source file under each

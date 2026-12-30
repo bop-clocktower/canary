@@ -15,13 +15,16 @@
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename } from 'node:path';
+import { basename, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import ts from 'typescript';
 
@@ -40,6 +43,25 @@ function isTypeOnly(file) {
   const code = readFileSync(js, 'utf8');
   const parsed = ts.createSourceFile(js, code, ts.ScriptTarget.Latest);
   return parsed.statements.every((s) => PREAMBLE.test(s.getText(parsed)));
+}
+
+/** `--junit <file>` also writes each test's time, which `canary audit` reads. */
+function junitArgs() {
+  const { junit } = parseArgs({
+    options: { junit: { type: 'string' } },
+  }).values;
+  if (junit === undefined) return [];
+  mkdirSync(dirname(junit), { recursive: true });
+  const reporter = new URL(
+    '../../scripts/node-junit-reporter.mjs',
+    import.meta.url,
+  );
+  return [
+    '--test-reporter=spec',
+    '--test-reporter-destination=stdout',
+    `--test-reporter=${fileURLToPath(reporter)}`,
+    `--test-reporter-destination=${junit}`,
+  ];
 }
 
 /** Problems with the report itself; the floors are c8's to enforce. */
@@ -70,7 +92,7 @@ rmSync(LCOV, { force: true });
 const c8 = createRequire(import.meta.url).resolve('c8/bin/c8.js');
 // An explicit exclude replaces c8's default list, which drops `test-*.ts`.
 const exclude = ['src/**/*.d.ts', ...typeOnly].flatMap((f) => ['--exclude', f]);
-const run = [process.execPath, '--test', TESTS];
+const run = [process.execPath, '--test', ...junitArgs(), TESTS];
 const { status } = spawnSync(process.execPath, [c8, ...exclude, ...run], {
   stdio: 'inherit',
 });
