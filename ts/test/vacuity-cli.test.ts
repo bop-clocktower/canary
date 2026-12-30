@@ -58,6 +58,34 @@ describe('canary vacuity-check', () => {
     }
   });
 
+  // The proof-first pilot: "All 25 run test(s) passed", with 9 of the 25 not
+  // fully checked.
+  it('does not say every test passed when a check was skipped', async () => {
+    const home = mkTmp();
+    try {
+      const dir = join(home, 'tests');
+      mkdirSync(dir, { recursive: true });
+      const blind = `import { it, expect } from 'vitest';\nit('b', () => {\n  expect(run()).toBe(2);\n});\n`;
+      writeFileSync(join(dir, 'a.test.ts'), SOUND, 'utf-8');
+      writeFileSync(join(dir, 'b.test.ts'), blind, 'utf-8');
+      const partial = await invokeCanary(['vacuity-check', dir]);
+      expect(partial.stdout).not.toMatch(/passed/);
+      expect(partial.stdout).toContain(
+        'No findings in 2 test(s), but not every check ran',
+      );
+      expect(partial.stdout).toContain('1 skipped');
+      expect(partial.code).toBe(0);
+
+      const full = await invokeCanary([
+        'vacuity-check',
+        join(dir, 'a.test.ts'),
+      ]);
+      expect(full.stdout).toContain('All 1 run test(s) passed');
+    } finally {
+      rmTmp(home);
+    }
+  });
+
   it('names a nested checkout that a directory scan left out (#1362)', async () => {
     const home = mkTmp();
     try {

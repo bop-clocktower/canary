@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { loadAreas } from '../src/analysis/enrich/area.js';
 import { readRankIndex } from '../src/briefing/inputs.js';
 import { parseCriticalAreas } from '../src/core/inventory-checks.js';
+import { mapAgeCaveat } from '../src/core/map-age.js';
 import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -195,9 +196,13 @@ describe('generated critical-areas output', () => {
   it('reads through parseCriticalAreas (criterion 6)', () => {
     const rows = written();
     expect(rows.length).toBeGreaterThan(0);
-    const parsed = parseCriticalAreas(readFileSync(out, 'utf-8'));
-    expect(parsed).toEqual({
+    const raw = readFileSync(out, 'utf-8');
+    const { generated } = JSON.parse(raw) as { generated: string };
+    // The real writer's stamp must read as current, or every map would warn.
+    expect(mapAgeCaveat(generated, new Date())).toBeNull();
+    expect(parseCriticalAreas(raw)).toEqual({
       ok: true,
+      generated,
       areas: rows.map((a) => ({ path: a.path, risk_score: a.risk_score })),
     });
   });

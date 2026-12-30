@@ -362,7 +362,10 @@ describe('canary ci-ready', () => {
     mkdirSync(join(root, '.canary'), { recursive: true });
     writeFileSync(
       join(root, '.canary', 'critical-areas.json'),
-      JSON.stringify({ areas: [{ path: 'src/cart.ts', risk_score: 0.9 }] }),
+      JSON.stringify({
+        generated: new Date().toISOString(),
+        areas: [{ path: 'src/cart.ts', risk_score: 0.9 }],
+      }),
       'utf-8',
     );
     expect((await invokeCanary(['inventory', '--root', root])).code).toBe(0);
@@ -388,6 +391,31 @@ describe('canary ci-ready', () => {
     }
     expect(report.checked).toBe(3);
     expect(report.verdict).toBe('incomplete');
+    expect(code).toBe(0);
+  });
+
+  it('says a check warned, not that 0 were skipped, when an old risk list is why', async () => {
+    mkdirSync(join(root, 'tests'), { recursive: true });
+    writeFileSync(
+      join(root, 'tests', 'cart.test.ts'),
+      "import { add } from '../src/cart.js';\nit('adds', () => {\n  expect(add(1)).toBe(1);\n});\n",
+      'utf-8',
+    );
+    writeHistory(root, 30, [], Array(30).fill(60_000));
+    mkdirSync(join(root, '.canary'), { recursive: true });
+    writeFileSync(
+      join(root, '.canary', 'critical-areas.json'),
+      JSON.stringify({
+        generated: '2020-01-01T00:00:00Z',
+        areas: [{ path: 'src/cart.ts', risk_score: 0.9 }],
+      }),
+      'utf-8',
+    );
+    expect((await invokeCanary(['inventory', '--root', root])).code).toBe(0);
+    const { stdout, code } = await invokeCanary(['ci-ready', '--root', root]);
+    expect(stdout).toMatch(/warn\s+critical-paths: .*days old/);
+    expect(stdout).toContain('Incomplete: 1 check(s) warned');
+    expect(stdout).not.toContain('0 check(s) skipped');
     expect(code).toBe(0);
   });
 

@@ -314,16 +314,17 @@ tests that depend on each other. `canary-blackhawk` was not run either.
 
 ### Proposed follow-ups
 
-These come from the pilot. None is built or approved, and none is part of the
-three commands until someone decides so.
+These come from the pilot. The three misleading results are fixed. The other two
+are not built or approved, and are not part of the three commands until someone
+decides so.
 
-| Proposal                                                                                     | Pilot finding behind it                          |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Warn when the risk list is old                                                               | `critical-paths` passed on a list six months old |
-| Flag a mocked backend call that nothing checks against the real schema                       | The cloud backup call                            |
-| Show skipped tests in the `vacuity-check` result                                             | 9 of 25 skipped, reported as passed              |
-| Stop `FLAKE-002` flagging awaited timers in unit tests, and drop the Playwright advice there | Two false critical findings                      |
-| Offer deliberate breaks as a check on whether the tests notice                               | 8 of 17 breaks went unnoticed                    |
+| Proposal                                                                                     | Pilot finding behind it                          | Status       |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------ |
+| Warn when the risk list is old                                                               | `critical-paths` passed on a list six months old | Built        |
+| Show skipped tests in the `vacuity-check` result                                             | 9 of 25 skipped, reported as passed              | Built        |
+| Stop `FLAKE-002` flagging awaited timers in unit tests, and drop the Playwright advice there | Two false critical findings                      | Built        |
+| Flag a mocked backend call that nothing checks against the real schema                       | The cloud backup call                            | Not approved |
+| Offer deliberate breaks as a check on whether the tests notice                               | 8 of 17 breaks went unnoticed                    | Not approved |
 
 ## Integration points
 

@@ -193,10 +193,25 @@ function readinessVerdict(checks: CiCheck[]): ReadinessVerdict {
   return 'incomplete';
 }
 
+/**
+ * Why an `incomplete` report is not `ready`: checks that skipped, checks that
+ * warned, or both. Naming only the skips printed "0 check(s) skipped" when a
+ * warning was the whole reason.
+ */
+export function incompleteWhy(report: CiReadyReport): string {
+  const skipped = report.checks.length - report.checked;
+  const warned = report.checks.filter((c) => c.verdict === 'warn').length;
+  return [
+    ...(skipped > 0 ? [`${skipped} check(s) skipped for missing inputs`] : []),
+    ...(warned > 0 ? [`${warned} check(s) warned`] : []),
+  ].join(', ');
+}
+
 export function scoreCiReady(inputs: CiReadyInputs): CiReadyReport {
   const [coverage, assertions, criticalPaths] = scoreInventoryChecks(
     inputs.inventory,
     inputs.criticalAreas,
+    new Date(),
   );
   const flakiness = scoreFlakiness(inputs);
   const checks: CiCheck[] = [

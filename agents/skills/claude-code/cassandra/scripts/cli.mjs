@@ -241,15 +241,7 @@ function scan(paths) {
   // The same helper the engine's own surfaces use, rather than a hand-copied
   // abstention line: this CLI already imports the engine, so the doctrine is
   // enforced by the code instead of by convention.
-  const outcome = ENGINE.gateOutcome(
-    {
-      checked: result.checked,
-      findings: result.findings,
-      skipped: result.skipped,
-    },
-    'advisory',
-    { noun: 'test(s)' },
-  );
+  const outcome = ENGINE.vacuityOutcome(result);
   return { files, result, outcome };
 }
 
