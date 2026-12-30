@@ -14,18 +14,23 @@
  *     shown as `\xHH` / `\u{H}` by `visible`, so nothing is dropped.
  *   - `runnerOutput`: a test runner's own stdout/stderr, which users expect in
  *     colour. Only what can deceive is removed (see below).
- *   - `visible` (re-exported): one line whose exact spacing matters, such as
- *     a source line in a diff, with each hidden character shown.
+ *   - `visible`: one line whose exact spacing matters, such as a source line
+ *     in a diff, with each hidden character shown.
+ *
+ * None of the four can print a CI runner command (#2079).
  *
  * The lint guard ts/test/raw-output-sinks.test.ts counts each interpolation
  * into `deps.out` / `deps.err` that none of these wraps.
  */
 
 import { plain, splitLineCommands } from './text.js';
-import { visible } from './visible.js';
+import { visible as showHidden } from './visible.js';
 
-// One import site for the CLI: `visible` shows a single line as typed.
-export { visible };
+/** A single line as typed, that a CI runner cannot read as a command. */
+export const visible = (
+  value: unknown,
+  options?: Parameters<typeof showHidden>[1],
+): string => splitLineCommands(showHidden(value, options));
 
 /** A terminal line's worth of one value, in code points. */
 export const MAX_LINE = 1000;
@@ -48,7 +53,7 @@ export const block = (value: unknown): string =>
   splitLineCommands(
     String(value ?? '')
       .split(/\r\n|\r|\n/)
-      .map((line) => visible(line, { quote: false }))
+      .map((line) => showHidden(line, { quote: false }))
       .join('\n'),
   );
 
@@ -87,9 +92,13 @@ function keepOrDrop(m: string): string {
  * colour (but not conceal), newlines and tabs are kept; every other escape
  * sequence (OSC links and titles, cursor moves, erases), C0/C1 control, DEL,
  * bidi and format character is removed, and a bare CR becomes a line break so
- * a later line cannot overwrite an earlier one.
+ * a later line cannot overwrite an earlier one. A CI runner command is split
+ * too (#2079): the runner echoes test titles and assertion text, so its own
+ * annotations cannot be told from ones the repository wrote.
  */
 export const runnerOutput = (value: unknown): string =>
-  String(value ?? '')
-    .replace(/\r\n?/g, '\n')
-    .replace(RUNNER, keepOrDrop);
+  splitLineCommands(
+    String(value ?? '')
+      .replace(/\r\n?/g, '\n')
+      .replace(RUNNER, keepOrDrop),
+  );

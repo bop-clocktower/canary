@@ -26,13 +26,15 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import { sortedByTime } from '../../util/order.js';
+import { instantMs, sortedByTime } from '../../util/order.js';
 
 /** What a trim did, in denominators a caller can report honestly. */
 export interface TrimResult {
   before: number;
   after: number;
   removed: number;
+  /** Runs with no readable time. They are always kept, on top of `keep`. */
+  undated: number;
 }
 
 interface RawLine {
@@ -51,38 +53,41 @@ interface RawLine {
  *     not survive while a genuinely newer run is dropped. The times are
  *     compared as instants, since two offsets or `Z` and `+00:00` do not sort
  *     as text (#2084); on a tie the run appended later is the newer. A run with
- *     no readable time counts as the oldest.
+ *     no readable time may be the newest, so it is never dropped.
  *   - Surviving rows are written back as their ORIGINAL bytes, not
  *     re-serialized from a parsed record. Re-serializing would silently drop
  *     any field this version does not model, turning a retention operation
  *     into data loss on a store written by a newer canary.
  *
- * A store at or below `keep` is not rewritten at all, so the file is left
+ * A store with nothing to drop is not rewritten at all, so the file is left
  * byte-identical and the no-op costs nothing. A missing file is zero runs,
  * which is within any keep count -- a no-op, not an error, because CI trims
  * unconditionally after recording.
  */
 export function trimStoreToNewest(path: string, keep: number): TrimResult {
   const lines = readRawLines(path);
-  if (lines.length <= keep) {
-    return { before: lines.length, after: lines.length, removed: 0 };
+  const dated = lines.filter((l) => instantMs(l.timestamp) !== null);
+  const undated = lines.length - dated.length;
+  if (dated.length <= keep) {
+    return { before: lines.length, after: lines.length, removed: 0, undated };
   }
 
-  const survivorIndexes = new Set(
-    sortedByTime(lines)
-      .slice(-keep)
+  const dropped = new Set(
+    sortedByTime(dated)
+      .slice(0, -keep)
       .map((l) => l.index),
   );
   // Restore the file's original order among the survivors: the store is an
   // append log, and readers that do not sort (e.g. `readAll`) should still see
   // it in the order it was written.
-  const survivors = lines.filter((l) => survivorIndexes.has(l.index));
+  const survivors = lines.filter((l) => !dropped.has(l.index));
   replaceFile(path, survivors.map((l) => l.raw).join('\n') + '\n');
 
   return {
     before: lines.length,
     after: survivors.length,
-    removed: lines.length - survivors.length,
+    removed: dropped.size,
+    undated,
   };
 }
 

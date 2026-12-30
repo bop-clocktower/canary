@@ -65,12 +65,16 @@ under the project's former name) are documented in the
   (#2079, #2129).** A file name, test title or argument holding `::error::`,
   `##[error]` or `##vso[...]` is now escaped in the output of `canary` and every
   skill CLI, `--json` and report files included. The JSON parses to the same
-  values.
+  values. This covers the test output `canary run` prints, so annotations your
+  test runner writes for GitHub no longer show up there. Run the test runner
+  directly if you need them.
 - **History is read in time order when a store mixes time zones (#2084).**
   Timestamps were sorted as text, so the flaky, timeline, summary, spike and
   area reports could use the wrong runs, and `canary history trim` could drop a
   newer run and keep an older one. A crash during a trim no longer leaves half a
-  store.
+  store. A run whose timestamp cannot be read is now always kept, with a warning,
+  and `--json` counts it as `undated`. Trimming needs write access to the
+  store's folder, not only the file.
 - **`canary history push` and `history migrate` handle files they cannot read
   (#2084).** A missing file now exits 2. `push` refuses a file with a corrupt
   line, and `migrate` counts corrupt lines as skipped.
@@ -78,8 +82,10 @@ under the project's former name) are documented in the
   (#2084).** A typo in `--weeks`, `--min-suites`, `--min-green` or
   `--recent-failures` printed a clean report at exit 0. It now exits 2.
 - **`canary migrate` and the skill freshness check stop on a deploy manifest
-  they cannot use (#2084).** A damaged or linked `.deploy-manifest.json` was
-  read as empty or refused halfway. They now exit 2 before writing anything.
+  they cannot use (#2084).** A damaged `.deploy-manifest.json` was read as
+  empty, so outdated skills looked like local edits. A damaged one, or a link to
+  a missing file, now exits 2 before anything is written. `--apply` still
+  refuses a working link with exit 1, now before it copies any skill.
 - **`canary-unquarantine` matches pytest class methods and parametrized cases
   (#2084).** They never matched their ledger row before. When it cannot be sure
   a result belongs to a test, it says why and leaves the test quarantined.
@@ -92,9 +98,10 @@ under the project's former name) are documented in the
   answered stalled the run, and a comment redirected to a login page was
   reported as posted. `canary workflow discover --project` also refuses a
   malformed Jira key or GitHub `owner/repo`.
-- **The permission matrix refuses invisible characters in endpoint, role and
-  tenant names (#2069).** They could make the generated tests read differently
-  from what runs. It exits 2 and names the character.
+- **The permission matrix refuses control and format characters in endpoint,
+  role and tenant names (#2069).** They cannot be seen, and could make the
+  generated tests read differently from what runs. It exits 2 and names the
+  character.
 
 ## [12.0.0] - 2026-12-28
 

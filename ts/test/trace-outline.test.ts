@@ -113,6 +113,16 @@ describe('canary trace-outline', () => {
     expect(out).not.toContain('\u202e');
   });
 
+  it('prints no CI runner command held in known text (#2079)', () => {
+    const label = '##[error]pwned';
+    const known = save('command.ts', `const a = '${label}';`);
+    const page = ['BODY', {}, ['BUTTON', {}, label]];
+    const zip = save('command.zip', zipOf('0-trace.trace', event(page)));
+    const { out } = run(zip, '--known', known);
+    expect(out).toContain('"## [error]pwned"');
+    expect(out).not.toContain('##[');
+  });
+
   it('is not switched off by the reporter redaction opt-out', () => {
     process.env['CANARY_INGEST_REDACT'] = '0';
     try {

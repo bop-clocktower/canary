@@ -110,15 +110,32 @@ export function manifestText(doc: ManifestDoc): string {
   return ensureAscii(JSON.stringify(payload, null, 2)) + '\n';
 }
 
-/** One section; an absent one is empty, since canary omits empty workflows. */
+/**
+ * One section; an absent one is empty, since canary omits empty workflows. An
+ * entry without its hash is damage too: it would read as a local edit.
+ */
 function section<T>(
   data: Record<string, unknown>,
   key: string,
   path: string,
 ): T {
   const value = data[key] === undefined ? {} : data[key];
-  if (isObject(value)) return value as T;
-  throw new DeployManifestError(path, `is damaged: "${key}" is not an object`);
+  if (!isObject(value))
+    throw new DeployManifestError(
+      path,
+      `is damaged: "${key}" is not an object`,
+    );
+  const bad = Object.keys(value).find((name) => !hasHash(value[name]));
+  if (bad === undefined) return value as T;
+  throw new DeployManifestError(
+    path,
+    `is damaged: the "${key}" entry "${plain(bad)}" has no hash`,
+  );
+}
+
+function hasHash(entry: unknown): boolean {
+  if (!isObject(entry)) return false;
+  return typeof entry['hash'] === 'string' && entry['hash'] !== '';
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

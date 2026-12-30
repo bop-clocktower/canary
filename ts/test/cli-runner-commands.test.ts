@@ -175,6 +175,24 @@ describe('values the commands above do not reach', () => {
     expect(commands(r.stdout)).toEqual([]);
   });
 
+  // Not the colour lead: a runner's colour is kept, so its bytes never join.
+  const UNCOLOURED = LEADS.filter((lead) => !lead.includes('\u001b'));
+  it.each(UNCOLOURED)(
+    'a test runner run by `canary run` prints no %j',
+    async (v) => {
+      put('test_a.py', '');
+      const makeExecutor = () =>
+        ({ execute: () => [1, `out\n${v}\n`, `err\n${v}\n`] }) as never;
+      const r = await invokeCanary(['run', 'test_a.py', 'pytest'], {
+        cwd: dir,
+        deps: { makeExecutor },
+      });
+      expect(r.stdout).toContain('PWN');
+      expect(r.stderr).toContain('PWN');
+      expect(commands(r.stdout + r.stderr)).toEqual([]);
+    },
+  );
+
   it.each(LEADS)('company-knowledge notes hold no %j', async (lead) => {
     put('.canary/company.json', JSON.stringify({ notes: `n ${lead}` }));
     const r = await invokeCanary(['company-knowledge', 'show'], { cwd: dir });

@@ -67,6 +67,7 @@ describe('trimStoreToNewest', () => {
       before: 0,
       after: 0,
       removed: 0,
+      undated: 0,
     });
   });
 
@@ -78,6 +79,7 @@ describe('trimStoreToNewest', () => {
       before: 3,
       after: 3,
       removed: 0,
+      undated: 0,
     });
     expect(readFileSync(path, 'utf-8')).toBe(before);
   });
@@ -100,6 +102,7 @@ describe('trimStoreToNewest', () => {
       before: 10,
       after: 10,
       removed: 0,
+      undated: 0,
     });
     expect(readFileSync(path, 'utf-8')).toBe(noisy);
   });
@@ -111,6 +114,7 @@ describe('trimStoreToNewest', () => {
       before: 14,
       after: 10,
       removed: 4,
+      undated: 0,
     });
     expect(new NdjsonHistoryStore(path).readAll().map((r) => r.run_id)).toEqual(
       ['r5', 'r6', 'r7', 'r8', 'r9', 'r10', 'r11', 'r12', 'r13', 'r14'],
@@ -200,12 +204,33 @@ describe('trimStoreToNewest', () => {
       ).toEqual(['r1']);
     });
 
-    it('drops a run with no readable time before any dated one', () => {
-      expect(
-        kept(1, '2026-09-01T00:00:00Z', null, undefined, 'soon', 7),
-      ).toEqual(['r0']);
-      expect(kept(2, null, undefined, 'soon')).toEqual(['r1', 'r2']);
-      expect(kept(1, '1999-01-01T00:00:00Z', 7)).toEqual(['r0']);
+    // Such a run may be the newest, so its age is never guessed at.
+    it.each([
+      ['20260909T050000Z'],
+      ['2026-09-09T05:00:00+09'],
+      ['2026-09-09T05:00:00,5Z'],
+      ['soon'],
+      [null],
+      [undefined],
+      [7],
+    ])('never drops a run whose time it cannot read: %j', (time) => {
+      const [old, newer] = ['2025-01-01T00:00:00Z', '2025-01-02T00:00:00Z'];
+      expect(kept(1, time, old, newer)).toEqual(['r0', 'r2']);
+      expect(kept(1, time, time, old)).toEqual(['r0', 'r1', 'r2']);
+    });
+
+    it('counts them apart from the runs it ranked', () => {
+      const path = writeHistory([
+        { run_id: 'a', timestamp: 'soon' },
+        { run_id: 'b', timestamp: '2026-09-01T00:00:00Z' },
+        { run_id: 'c', timestamp: '2026-09-02T00:00:00Z' },
+      ]);
+      expect(trimStoreToNewest(path, 1)).toEqual({
+        before: 3,
+        after: 2,
+        removed: 1,
+        undated: 1,
+      });
     });
   });
 

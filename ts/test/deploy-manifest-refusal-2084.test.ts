@@ -102,6 +102,19 @@ describe('a deploy manifest that is there but cannot be used (#2084)', () => {
       () => '{"schemaVersion":1,"skills":{},"workflows":null}',
       /"workflows" is not an object/,
     ],
+    ...['null', '"x"', '[]', '{}', '{"hash":null}', '{"hash":""}'].map(
+      (entry): [string, () => string, RegExp] => [
+        `a skill entry of ${entry}`,
+        () => `{"schemaVersion":1,"skills":{"one":${entry}}}`,
+        /the "skills" entry "one" has no hash/,
+      ],
+    ),
+    [
+      'a workflow entry with no hash',
+      () =>
+        '{"schemaVersion":1,"skills":{},"workflows":{"one.yml":{"version":"1"}}}',
+      /the "workflows" entry "one.yml" has no hash/,
+    ],
   ];
 
   for (const [label, content, reason] of unusable) {

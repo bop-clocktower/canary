@@ -474,7 +474,8 @@ Python from the plugin hooks and maintenance scripts. There is no longer a
   and unbounded on write, so nothing a consumer records is dropped behind their
   back; retention is a separate, explicit verb, `canary history trim --keep <n>`
   (local NDJSON stores only — it refuses rather than no-ops when a db-url is
-  configured). `fleet-health` runs it with `--keep 50` between `record` and the
+  configured). A run with no readable timestamp is always kept, with a warning.
+  `fleet-health` runs it with `--keep 50` between `record` and the
   cache save, because cache entries are immutable and each run saves a fresh one
   holding the whole store (~0.125 MB gzipped per recorded run), so an unbounded
   store meant an unbounded entry. 50 sits above both read-side windows — the
