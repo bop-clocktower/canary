@@ -57,6 +57,9 @@ const RUNS = /\brun(?:s|ning)?\s+(?:before|after|first|last)\b/i;
 const MAY_ORDER =
   /\b(?:needs?|requires?|expects?|assumes?|depends?|reli(?:es|ed)|rely|only|first|second|third|last|next|previous|earlier|later|must|should|shall|will|would|can|could|may|might|to|not)\b/i;
 
+/** `01 a run ...`, `step 2: a run ...`: a number that gives the test a place. */
+const NUMBERED = /^\W*\d|\bstep\s*\d/i;
+
 /**
  * Is the order phrase on this line only a JS/TS test title about a run, a thing
  * the code handles: "suffixes a sharded run before the extension" (#2096)? Any
@@ -70,6 +73,7 @@ export function namesARun(line) {
     title !== line &&
     !RUNS.test(title.replace(A_RUN, '')) &&
     !NAMES_TESTS.test(title) &&
-    !MAY_ORDER.test(title)
+    !MAY_ORDER.test(title) &&
+    !NUMBERED.test(title)
   );
 }

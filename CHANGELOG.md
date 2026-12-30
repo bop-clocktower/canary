@@ -86,9 +86,9 @@ under the project's former name) are documented in the
 - **Conditional and concurrent tests are counted (#1703).**
   `it.concurrent(...)`, `it.skipIf(...)(...)` and `it.runIf(...)(...)` are now
   tests of their own. You may see a higher test count and a few new findings.
-- **`flake-check` and `review-test` flag a hardcoded page wait however it is
-  spelled (#1703):** `page?.waitForTimeout(...)`, `page!.waitForTimeout(...)`
-  or with spaces around the dot.
+- **`flake-check` and `review-test` flag more spellings of a hardcoded page wait
+  (#1703):** `page?.waitForTimeout(...)`, `page!.waitForTimeout(...)` and spaces
+  around the dot. A call split over two lines is still missed.
 - **The PR guardian reports a changed line in a callback that never ran
   (#2130),** even when the call around it did. The same goes for the later
   lines of a short arrow function (`const f = (x) => ...`) that nothing calls.
@@ -107,9 +107,10 @@ under the project's former name) are documented in the
   reported as unledgered once, and a committed `it.only.each` fails. Run
   `--check --record` to add rows for the skips. `canary-unquarantine` finds
   these tests but does not lift a parameterised one by itself.
-- **`canary-katana` records a removed test that an earlier patch had already
-  skipped (#2133).** In a diff file that holds several patches, a test skipped
-  in one and deleted in a later one was recorded only as skipped.
+- **`canary-katana` records a test that is lost when two branches merge
+  (#2133).** One branch skips or edits the test, and the other renames its file
+  and drops it. Read from `git log -p --format=`, that was recorded only as
+  skipped, or not at all.
 
 ## [12.0.0] - 2026-12-28
 

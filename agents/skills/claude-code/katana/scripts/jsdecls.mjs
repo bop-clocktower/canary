@@ -33,6 +33,19 @@ const CONDITION = new Set(['skipIf', 'runIf']);
 const TYPES = /\s*<[^]{0,1000}?(?<!=)>\s*(?=[(`])/y;
 const MUTES = new Set(['skip', 'only', 'fixme']);
 const NAMES = new Set(['describe', 'context', 'it', 'test']);
+/**
+ * Every `.name` that leaves the call a declaration. `context.request.get('/a')`
+ * is a call on a Playwright fixture and `test.step('s')` a part of a test, so
+ * a name that is not here ends the reading: the line patterns judge the call.
+ */
+const MODIFIERS = new Set([
+  ...TABLE,
+  ...CONDITION,
+  ...MUTES,
+  ...NAMES,
+  ...['todo', 'fail', 'fails', 'failing', 'slow'],
+  ...['concurrent', 'sequential', 'serial', 'parallel', 'shuffle'],
+]);
 /** The end of a table whose start the hunk does not show: `])('title'`. */
 const TABLE_END = /^[ \t]*(?:\][^()\n]*\)|\)|`)\s*\(\s*(?=['"`])/gm;
 
@@ -109,7 +122,7 @@ function readChain(code, i, closes) {
   while (at >= 0 && code[at] === '.') {
     SEGMENT.lastIndex = at;
     const name = SEGMENT.exec(code)?.[1];
-    if (name === undefined) return null;
+    if (!MODIFIERS.has(name)) return null;
     at = SEGMENT.lastIndex;
     if (TABLE.has(name)) chain.each = true;
     else mods.push(name);

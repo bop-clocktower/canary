@@ -253,6 +253,29 @@ describe('what is only text is no test', () => {
   });
 });
 
+describe('a call on a fixture or a loop variable is no test', () => {
+  const calls = [
+    `await context.request.get('/api/gatekeeper');`,
+    `context.log.info('start');`,
+    `it.name.startsWith('foo');`,
+    `await context.route(\n    '**/api/users/very/long',\n    h,\n  );`,
+    `await test.step(\n    'does it',\n    h,\n  );`,
+  ];
+  const holding = (call: string) =>
+    `it('plain', async () => {\n  ${call}\n  expect(g(1)).toBe(1);\n});\n`;
+  it.each(calls)('%s', (call) => {
+    expect(rows(holding(call), PLAIN)).toEqual([]);
+    const c = change(holding(call), PLAIN);
+    expect(own(c).code).toBe(0);
+    expect(alone(c)).toEqual([]);
+  });
+  it('nor when its argument changes', () => {
+    const get = (url: string) =>
+      holding(`await context.request.get('${url}');`);
+    expect(rows(get('/api/v1'), get('/api/v2'))).toEqual([]);
+  });
+});
+
 describe('two tests of one title', () => {
   const suite = (name: string, code: string) =>
     `describe('${name}', () => {\n${code}});\n`;

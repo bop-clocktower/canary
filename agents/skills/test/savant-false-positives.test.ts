@@ -112,6 +112,8 @@ describe('SV004 on a title where a run is a thing (#2096)', () => {
     'treats a task @ after its last fire as current',
     'a second @ after the reset',
     'the next step, a @ after the reset',
+    '01 a @ before the login',
+    'step 2: a @ before the login',
   ])('still flags %s', (text) => {
     expect(title(text)).toEqual(['SV004:1']);
   });

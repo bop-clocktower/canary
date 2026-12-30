@@ -171,16 +171,18 @@ describe('a title the file already had when the series adds it again', () => {
     ]);
   };
 
-  it('is gone when the later patch takes both', () => {
-    for (const last of [{ [NEW]: file() }, { [OLD]: file() }, {}] as Files[]) {
-      const s = series([start, twice, last]);
-      for (const diff of bare(s)) {
-        const got = strict(s, diff);
-        // A suite the series itself added is no loss.
-        expect(got).toEqual({ code: 1, names: ['opens removed'] });
-      }
-      each(s, { code: 1, names: ['opens removed'] });
+  it.each<[string, Files]>([
+    ['renames the file', { [NEW]: file() }],
+    ['empties the file', { [OLD]: file() }],
+    ['deletes the file', {}],
+  ])('is gone when the later patch takes both: it %s', (_, last) => {
+    const s = series([start, twice, last]);
+    for (const diff of bare(s)) {
+      const got = strict(s, diff);
+      // A suite the series itself added is no loss.
+      expect(got).toEqual({ code: 1, names: ['opens removed'] });
     }
+    each(s, { code: 1, names: ['opens removed'] });
   });
 
   it('or when the old file cannot be read', () => {
