@@ -320,43 +320,46 @@ describe('not gone', () => {
     each(series([kept, { [OLD]: file(KEEP, OPENS) }, kept]), HERE);
   });
 
-  it('a file renamed out of the tests and back', () => {
-    const back = (...tests: string[]) =>
-      series([
-        { [OLD]: file(OPENS, KEEP) },
-        { [NEW]: file(OPENS, KEEP) },
-        { [OLD]: file(...tests) },
-      ]);
+  describe('a file renamed out of the tests and back', () => {
+    const [all, kept] = [file(OPENS, KEEP), file(KEEP)];
+    const there = { [NEW]: all };
     // Bare, nothing shows which rename came first: rows, but no alarm.
     const told = ['mail', 'oldFirst', 'newFirst', 'joined'];
-    const both = { code: 0, names: ['keeps removed', 'opens removed'] };
-    for (const s of [back(OPENS, KEEP), back(EDITED, KEEP)]) {
+    const without = { code: 0, names: ['opens removed'] };
+
+    it.each([
+      ['as it was', OPENS],
+      ['edited', EDITED],
+    ])('keeps a test that came back %s', (_, test) => {
+      const s = series([{ [OLD]: all }, there, { [OLD]: file(test, KEEP) }]);
+      const both = { code: 0, names: ['keeps removed', 'opens removed'] };
       each(s, HERE, told);
       each(s, both, ['bare']);
-    }
-    // One that did not come back with it is gone.
-    const edited = { [NEW]: file(EDITED, KEEP) };
-    const again = { [OLD]: file(EDITED, KEEP) };
-    const there = { [NEW]: file(OPENS, KEEP) };
-    const here = { [OLD]: file(OPENS, KEEP) };
-    each(series([here, there, edited, again]), HERE);
-    const without = { code: 0, names: ['opens removed'] };
-    // Bare, the order is unknown here too, and the wrong test gets the row.
-    each(back(KEEP), without, told);
-    // Bare, the other test may get a row as well.
-    const drops = (s: Series) => {
+    });
+
+    it('keeps a test that was edited while it was away', () => {
+      const edited = { [NEW]: file(EDITED, KEEP) };
+      const again = { [OLD]: file(EDITED, KEEP) };
+      each(series([{ [OLD]: all }, there, edited, again]), HERE);
+    });
+
+    it('records one that did not come back with it', () => {
+      // Bare, the order is unknown here too, and the wrong test gets the row.
+      each(series([{ [OLD]: all }, there, { [OLD]: kept }]), without, told);
+    });
+
+    it.each<[string, Files[]]>([
+      ['as the file left', [{ [NEW]: kept }]],
+      ['while it was away', [{ [NEW]: all }, { [NEW]: kept }]],
+      ['before it left', [{ [OLD]: kept }, { [NEW]: kept }]],
+    ])('records one dropped %s', (_, between) => {
+      const s = series([{ [OLD]: all }, ...between, { [OLD]: kept }]);
       each(s, without, told);
+      // Bare, the other test may get a row as well.
       const { code, names } = strict(s, s.bare);
       expect(code).toBe(0);
       expect(names).toContain('opens removed');
-    };
-    // Nor one dropped as it left, while it was away, or before.
-    const [all, kept] = [file(OPENS, KEEP), file(KEEP)];
-    const start = { [OLD]: all };
-    const end = { [OLD]: kept };
-    drops(series([start, { [NEW]: kept }, end]));
-    drops(series([start, { [NEW]: all }, { [NEW]: kept }, end]));
-    drops(series([start, end, { [NEW]: kept }, end]));
+    });
   });
 });
 
