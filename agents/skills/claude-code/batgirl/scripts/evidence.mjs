@@ -113,7 +113,8 @@ function tallyRecords(files) {
 }
 
 /**
- * coverage-verified-share: guardian analysis records (`.harness/analyses`).
+ * coverage-verified-share: guardian analysis records (`.canary/analyses`, or
+ * `.harness/analyses` in a harness repo).
  * The directory read already bounded the record count, so no option is used.
  *
  * @param {Array<{name: string, read: any}>} files

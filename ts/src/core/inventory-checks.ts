@@ -11,6 +11,7 @@
  * only, 2 shaped). "Area depth" is the best depth among tests whose file
  * imports the area, matched on extension-stripped path suffix.
  */
+import { mapAgeCaveat } from './map-age.js';
 import {
   INVENTORY_SCHEMA_VERSION,
   type InventoryFile,
@@ -55,8 +56,10 @@ export interface CriticalArea {
 export type InventoryInput =
   { ok: true; inventory: TestInventory } | { ok: false; reason: string };
 
+/** `generated` is the file's own stamp, unchecked: see `mapAgeCaveat`. */
 export type CriticalAreasInput =
-  { ok: true; areas: CriticalArea[] } | { ok: false; reason: string };
+  | { ok: true; areas: CriticalArea[]; generated?: unknown }
+  | { ok: false; reason: string };
 
 function parseJson(text: string): unknown {
   try {
@@ -107,14 +110,15 @@ function shapeProblem(data: Partial<TestInventory>): string | null {
 /** Parse critical-areas.json's text; `null` means the file does not exist. */
 export function parseCriticalAreas(text: string | null): CriticalAreasInput {
   if (text === null) return { ok: false, reason: `no ${CRITICAL_AREAS}` };
-  const data = parseJson(text) as { areas?: unknown } | undefined;
+  const data = parseJson(text) as
+    { areas?: unknown; generated?: unknown } | undefined;
   if (!data || !Array.isArray(data.areas)) {
     return { ok: false, reason: `${CRITICAL_AREAS} has no areas list` };
   }
   const areas = (data.areas as Partial<CriticalArea>[])
     .filter((a) => typeof a.path === 'string')
     .map((a) => ({ path: a.path!, risk_score: Number(a.risk_score ?? 0) }));
-  return { ok: true, areas };
+  return { ok: true, areas, generated: data.generated };
 }
 
 const stripExt = (p: string): string => p.replace(/\.[^./]+$/, '');
@@ -231,6 +235,7 @@ function scoreAssertionQuality(
 function scoreCriticalPaths(
   inv: TestInventory,
   areas: CriticalAreasInput,
+  now: Date,
 ): CiCheck {
   const name = 'critical-paths';
   if (!areas.ok) return skip(name, areas.reason);
@@ -240,13 +245,16 @@ function scoreCriticalPaths(
     .sort((a, b) => b.risk_score - a.risk_score)
     .slice(0, TOP_AREAS);
   const uncovered = top.filter((a) => areaDepth(inv, a.path) < 1);
+  // An old list cannot support a pass: what is risky now may not be on it.
+  const caveat = mapAgeCaveat(areas.generated, now);
+  const clean = uncovered.length === 0 && caveat === null;
   const verdict: CheckVerdict =
-    uncovered.length === 0 ? 'pass' : uncovered.length === 1 ? 'warn' : 'fail';
+    uncovered.length > 1 ? 'fail' : clean ? 'pass' : 'warn';
   const names = uncovered.map((a) => a.path).join(', ');
   return {
     name,
     verdict,
-    reason: `${uncovered.length} of the top ${top.length} area(s) uncovered${names ? `: ${names}` : ''}`,
+    reason: `${uncovered.length} of the top ${top.length} area(s) uncovered${names ? `: ${names}` : ''}${caveat ? `; ${caveat}` : ''}`,
     measure: {
       value: uncovered.length,
       unit: 'count',
@@ -259,6 +267,7 @@ function scoreCriticalPaths(
 export function scoreInventoryChecks(
   inventory: InventoryInput,
   areas: CriticalAreasInput,
+  now: Date,
 ): CiCheck[] {
   const names = ['coverage-depth', 'assertion-quality', 'critical-paths'];
   if (!inventory.ok) return names.map((n) => skip(n, inventory.reason));
@@ -270,6 +279,6 @@ export function scoreInventoryChecks(
   return [
     scoreCoverageDepth(inv, areas),
     scoreAssertionQuality(inv, areas),
-    scoreCriticalPaths(inv, areas),
+    scoreCriticalPaths(inv, areas, now),
   ];
 }

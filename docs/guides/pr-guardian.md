@@ -28,8 +28,10 @@ the design rationale.
   marker `<!-- canary-pr-guardian -->`, so re-runs replace rather than stack).
   The marker counts only on a comment guardian's own identity wrote; see
   [Sticky-comment identity](#sticky-comment-identity).
-- **Emits a harness analysis** (`--emit-analysis`) so the result surfaces inside
-  the harness gate flow rather than as an orphaned parallel comment.
+- **Saves its findings** (`--emit-analysis`) to `.canary/analyses/`, or to
+  `.harness/analyses/` in a harness repo, where the harness gate flow picks them
+  up. A harness repo is one with a `.harness/` folder or a
+  `harness.config.json`.
 - **Authors tests** at the desk (in-session / pre-commit) when a runtime exists.
 - **Flags weak added tests** — an added test that defines a test function but
   asserts nothing gets an **advisory** `weak-test` finding. It is **never
@@ -72,20 +74,26 @@ the design rationale.
 
 ## Surfaces and how to enable them
 
-Configuration lives in a `canary.guardian` block in `harness.config.json`. Each
-surface toggles independently; a malformed block warns loudly (never silently
-defaults).
+Configuration lives in `canary.config.json` at the root of your repo. Commit it,
+so CI reads the same settings you do. Each surface toggles independently; a
+malformed file warns loudly (never silently defaults).
 
-```jsonc
-"canary": {
+```json
+{
   "guardian": {
-    "pr":        { "enabled": true,  "tier": 0, "gate": "soft" },
+    "pr": { "enabled": true, "tier": 0, "gate": "soft" },
     "preCommit": { "enabled": false, "authorTests": true, "gate": "soft" },
     "coveragePaths": ["coverage.xml", "coverage/lcov.info"],
     "skipGlobs": ["docs/**", "**/*.md"]
   }
 }
 ```
+
+If your repo uses harness, you can keep the same block in `harness.config.json`
+under `canary.guardian`. When both files exist, only `canary.config.json` is
+read. Elsewhere in this guide, `canary.guardian.pr.gate` means
+`guardian.pr.gate` in `canary.config.json`. `--config <path>` picks a file by
+hand.
 
 Three different exclusion knobs, easily confused:
 

@@ -14,6 +14,99 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Added
+
+- **`canary trace-outline <trace.zip>` shows a trace's page structure without
+  its text.** It prints the last DOM in a Playwright trace with text, labels,
+  values and URLs masked. Text shows only when it is a literal in a file passed
+  with `--known`. A trace with no DOM snapshot exits 3. Numbers in ids and test
+  ids are masked, but a name spelled out in one (`row-jane-doe`) is not.
+- **`canary audit <folder>` shows where CI time goes and which tests ran more
+  than once.** It reads downloaded JUnit or `canary.run/1` results and GitHub's
+  job lists, and reports wait time, machine time, tests that several jobs ran,
+  and test time by "ran against" label. `--compare` sets two groups of CI runs
+  side by side, with no verdict on fewer than five. It exits 3 if it read no
+  test results. See [the guide](docs/guides/audit.md).
+
+### Fixed
+
+- **`canary ci-ready` no longer passes `critical-paths` on an old risk list.** A
+  list more than 30 days old, or with no readable `generated` date, now gives
+  `warn` with the reason, so the verdict is `incomplete` instead of `ready`. The
+  `incomplete` line also counts warnings; it used to say "0 check(s) skipped"
+  when a warning was the only cause.
+- **`FLAKE-002` no longer flags a timer a unit test awaits.** A line such as
+  `await new Promise((r) => setTimeout(r, 5))` is reported only in files that
+  drive a browser. A timer nothing awaits is still critical, and in a unit test
+  the advice no longer names a Playwright call.
+- **`canary vacuity-check` no longer says every test passed when it skipped a
+  check on some.** With skips and no findings it now says
+  `No findings in N test(s), but not every check ran`.
+- **Runs recorded in mixed time zones are ordered by when they happened
+  (#2139).** `canary order`, its time-to-first-failure report, manhunter's
+  latest run, and `--since` on `analyze spikes` and `analyze common-failures`
+  compared timestamps as text, so `23:00-06:00` counted as older than `01:00Z`
+  the next day. A run with no readable time now counts as the oldest. `--since`
+  exits 2 on a value that is not an ISO 8601 date or time.
+- **The test healer and generator are told not to turn a product bug into a
+  green test.** `canary-test-healer` and `canary-test-generator` now stop with
+  `SUSPECTED_SUT_BUG` when the product returns something the test did not
+  expect, and change an expected value only with a cited source.
+- **The test healer no longer reads raw page HTML from a trace.** It unzipped
+  the served HTML into the session, which could include member data, and that
+  HTML was the page as first served, not as it failed. It now uses
+  `canary trace-outline`.
+- **MCP test counts (#1939).** `canary__run_tests` reports the number of
+  executed tests and flags skipped-only runs with `abstained` and a reason.
+  If the tool cannot read a summary, `passed` and `failed` can both be
+  `null`. Check `runner_error` for runner failures, which previously set
+  `failed` to 1. The response still includes the exit code and output.
+- **Text from a repository can no longer act as a CI command in canary's output
+  (#2079, #2129).** A file name, test title or argument holding `::error::`,
+  `##[error]` or `##vso[...]` is now escaped in the output of `canary` and every
+  skill CLI, `--json` and report files included. The JSON parses to the same
+  values.
+- **History is read in time order when a store mixes time zones (#2084).**
+  Timestamps were sorted as text, so the flaky, timeline, summary, spike and
+  area reports could use the wrong runs, and `canary history trim` could drop a
+  newer run and keep an older one. A crash during a trim no longer leaves half a
+  store.
+- **`canary history push` and `history migrate` handle files they cannot read
+  (#2084).** A missing file now exits 2. `push` refuses a file with a corrupt
+  line, and `migrate` counts corrupt lines as skipped.
+- **`canary analyze` refuses a count that is not a whole number of at least 1
+  (#2084).** A typo in `--weeks`, `--min-suites`, `--min-green` or
+  `--recent-failures` printed a clean report at exit 0. It now exits 2.
+- **`canary migrate` and the skill freshness check stop on a deploy manifest
+  they cannot use (#2084).** A damaged or linked `.deploy-manifest.json` was
+  read as empty or refused halfway. They now exit 2 before writing anything.
+- **`canary-unquarantine` matches pytest class methods and parametrized cases
+  (#2084).** They never matched their ledger row before. When it cannot be sure
+  a result belongs to a test, it says why and leaves the test quarantined.
+- **`canary-fail-fast` and `canary-test-reporter` agree on a test whose status
+  is unknown (#2074).** Both now count it as not run, unless an attempt failed.
+  A run of only unknown tests is reported as abstained instead of passed.
+- **A gate abstains when its check count is not a whole number (#2097).**
+  `Infinity` or `0.5` used to read as a clean pass.
+- **Jira calls time out, and refuse redirects (#2110).** A host that never
+  answered stalled the run, and a comment redirected to a login page was
+  reported as posted. `canary workflow discover --project` also refuses a
+  malformed Jira key or GitHub `owner/repo`.
+- **The permission matrix refuses invisible characters in endpoint, role and
+  tenant names (#2069).** They could make the generated tests read differently
+  from what runs. It exits 2 and names the character.
+
+## [12.0.0] - 2026-12-28
+
+A major release about what a green result proves. Results can now say what they
+ran against, and canary has its own config file, so it needs no harness. It also
+closes more checks that passed, or said nothing, when they should not have.
+
+Four changes are breaking: three in `canary ticket-update` and
+`canary critical-areas` output or exit codes, and where
+`canary guardian pr-check --emit-analysis` puts its findings. Each entry below
+says how to migrate.
+
 ### Breaking changes
 
 - **`canary ticket-update` with no linked ticket exits 3, not 0 (#1552).** The
@@ -27,6 +120,35 @@ under the project's former name) are documented in the
   passing run on `#12` posted its comment and then exited 1, because `#12` is
   not a Jira key. It now posts the comment and exits 0. With `--transition-only`
   there is nothing to do, so it exits 3.
+- **`canary guardian pr-check --emit-analysis` saves findings without harness.**
+  With no `.harness/` folder it used to post the sticky comment instead. It now
+  writes to `.canary/analyses/` and posts nothing. To migrate, add
+  `--post-comment` if you relied on that comment. A harness repo, one with
+  `.harness/` or `harness.config.json`, sees no change.
+
+### Deprecated
+
+- **`/canary:canary-<x>` slash commands stay through 12.x (#1773).** The 11.0.0
+  notes said they would go in 12.0.0. The CLI has to accept bare names first,
+  and that has not shipped. They are now removed in v13.0.0, and the CLI's
+  `canary-<x>` names in v14.0.0. Use `/canary:<x>`.
+
+### Added
+
+- **Results can say what they ran against.** Label a run `live`, `fake-backend`
+  or `mocked` with `canary history record --ran-against`, the reporter's
+  `ranAgainst` option or a `ran-against` annotation.
+  `canary coverage-map report` then shows how many journeys passed live, and
+  disputes a `live` label when the test file has a mock in it.
+- **The QA site shows what each run ran against.** Pipeline health and Pass rate
+  print the label beside the result, and `unknown` when a run has none.
+  `canary-starling` now carries the labels from the run history into the feed.
+- **`canary.config.json`, so canary needs no harness file.** Put your settings
+  in a top-level `guardian` block at the root of the repo. When it is absent,
+  `harness.config.json` is still read as before.
+- **`manhunter`, `adoption` and `canary-batgirl` find guardian records on their
+  own.** They read `.canary/analyses/`, or `.harness/analyses/` in a harness
+  repo, which is the rule the guardian writes by.
 
 ### Changed
 
@@ -159,6 +281,9 @@ under the project's former name) are documented in the
 - **Text quoted from a feed can no longer forge a CI command or a terminal escape
   (#1151).** This covers the contract validator's text output and
   `canary-starling`'s stderr.
+- **`canary-katana` escapes the file names it prints (#2120).** A crafted file
+  name could be read as a command by the CI log. `--json` output is not covered
+  yet (#2129).
 
 ### Security
 
@@ -7357,7 +7482,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v11.0.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v12.0.0...HEAD
+[12.0.0]: https://github.com/bop-clocktower/canary/compare/v11.0.0...v12.0.0
 [11.0.0]: https://github.com/bop-clocktower/canary/compare/v10.2.0...v11.0.0
 [10.2.0]: https://github.com/bop-clocktower/canary/compare/v10.1.0...v10.2.0
 [10.1.0]: https://github.com/bop-clocktower/canary/compare/v10.0.0...v10.1.0

@@ -88,6 +88,12 @@ count) and lists every one in the check's `subjects` array in
 reached through a testkit or a subprocess reads 0 even when its measured line
 coverage is high — the list says which areas to look at.
 
+critical-paths also reads the list's `generated` date. When the list is more
+than 30 days old, or its date is missing or unreadable, a `pass` becomes a
+`warn` and the reason says why: the list ranks what was risky when it was
+written, so a newer risky area may be missing. Re-run `canary critical-areas` to
+clear it. A `fail` stays a `fail`.
+
 Each check reports `skip` with the reason named, and never passes, in these
 cases:
 

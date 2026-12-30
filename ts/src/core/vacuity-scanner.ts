@@ -69,7 +69,13 @@ import {
   divertE2EInferred,
   importsBrowserDriver,
 } from './e2e-context.js';
-import type { GateResult, SkipEntry } from './gate-result.js';
+import {
+  type GateOutcome,
+  gateOutcome,
+  type GateResult,
+  type SkipEntry,
+  skippedSuffix,
+} from './gate-result.js';
 import {
   isAbsence,
   isAssertion,
@@ -1741,6 +1747,29 @@ export function scanVacuity(path: string): VacuityResult {
  */
 export interface VacuityResult extends GateResult<VacuityFinding> {
   helperAbstained?: number;
+}
+
+/**
+ * The scan's outcome, for both of cassandra's CLIs. A skip is per RULE, so a
+ * test can be counted in `checked` with a check it never got: "All 25 passed"
+ * over 9 of those read as a full pass (the proof-first pilot).
+ *
+ * `suffix` is how the caller renders the skips, when not one by one.
+ */
+export function vacuityOutcome(
+  result: GateResult<VacuityFinding>,
+  suffix: string = skippedSuffix(result.skipped),
+): GateOutcome {
+  const { checked, findings, skipped = [] } = result;
+  const outcome = gateOutcome({ checked, findings }, 'advisory', {
+    noun: 'test(s)',
+  });
+  const partial =
+    !outcome.abstained && findings.length === 0 && skipped.length > 0;
+  const headline = partial
+    ? `No findings in ${checked} test(s), but not every check ran`
+    : outcome.summaryLine;
+  return { ...outcome, summaryLine: headline + suffix };
 }
 
 /** The invariants every block in one file shares. */

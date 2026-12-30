@@ -8,6 +8,7 @@ import { warn, log, errText, PREFLIGHT_TIMEOUT_MS, push, ingestOutcome, retryWai
 import type { IngestReporterOptions, ResolvedConfig } from "./ingest/config.js";
 import type { ResultEntry, CollectedEntry, Shard } from "./ingest/payload.js";
 import { clearRunFile, emitRunFile, toRunRecord, runFilePath, INTERRUPTED_PREFIX } from "./ingest/run-record.js";
+import { TestLabels } from "./ingest/entry/ran-against.js";
 import { redactText, redactTitle } from "./ingest/redact.js";
 import { reporterQuarantine } from "./quarantine/quarantine.js";
 
@@ -26,6 +27,7 @@ export type { IngestResponse } from "./ingest/transport.js";
 
 export default class IngestReporter implements Reporter {
   private results = new Map<string, ResultEntry>();
+  private labels = new TestLabels();
   private startTime = Date.now();
   private cfg: ResolvedConfig | null = null;
   private shard: Shard = null;
@@ -184,12 +186,11 @@ export default class IngestReporter implements Reporter {
     // A reporter hook must never fail the suite — guard the whole body.
     try {
       // Keyed by the session-unique `test.id` (NOT the title) so `--repeat-each`
-      // and duplicate-title executions don't collapse into one entry. Retries
-      // share one TestCase (same id), so last-write-wins for the final status
-      // and first-failing-attempt error preservation both still hold — a
-      // recovered flake keeps the error that shows the SDET why it flaked.
+      // and duplicate titles don't collapse. Retries share an id: the last status
+      // wins, and a recovered flake keeps the first error, which shows why.
       const entry = resultEntry(this.describeTest(test, this.cfg), test, result, this.results.get(test.id));
       this.results.set(test.id, entry);
+      this.labels.note(test.id, entry.full_title, test.annotations);
     } catch (err) {
       log(`skipped a result — ${errText(err)}`);
     }
@@ -221,7 +222,7 @@ export default class IngestReporter implements Reporter {
         result?.status,
         { shard: this.shard, collected: this.collected },
       );
-      emitRunFile(this.cfg, raw, this.shard, result?.status);
+      emitRunFile(this.cfg, raw, this.shard, result?.status, this.labels.forRun(this.cfg.ranAgainst));
       if (!pushing) return writeReporting(raw, log);
       const { payload, warnings } = fitPayload(raw);
       for (const w of warnings) warn(w);

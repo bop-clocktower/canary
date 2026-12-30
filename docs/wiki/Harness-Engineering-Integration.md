@@ -8,7 +8,7 @@ and architectural drift.
 
 Canary uses a `harness.config.json` to enforce strict **Layered Dependency
 Rules**. The layer model it declares is documented in
-[Configuration & Data in AGENTS.md](https://github.com/bop-clocktower/canary/blob/main/AGENTS.md#configuration--data).
+[Configuration & Data](https://github.com/bop-clocktower/canary/blob/main/docs/guides/repository-structure.md#configuration--data).
 
 ## Verification Protocols
 

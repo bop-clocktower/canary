@@ -91,6 +91,8 @@ const NOT_ENTRY_GUARDED: Record<string, string> = {
   'scripts/roadmap_comment_guard.mjs':
     'runs unconditionally; import.meta finds root',
   'scripts/route-queue.mjs': 'runs unconditionally; import.meta finds roadmap',
+  'npm/scripts/coverage.mjs':
+    'runs unconditionally; import.meta finds c8, argv goes to node --test',
   'npm/scripts/engine-runner.mjs':
     'never runs; exports the generated runner as a string',
   'npm/scripts/stage-package-docs.mjs':

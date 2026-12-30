@@ -46,7 +46,8 @@ const USAGE =
   'options:\n' +
   '  -h, --help        show this help message and exit\n' +
   '  --escapes PATH    escape log (default: .canary/escapes.json)\n' +
-  '  --guardian PATH   guardian records (default: .harness/analyses)\n' +
+  '  --guardian PATH   guardian records (default: .canary/analyses,\n' +
+  '                    or .harness/analyses in a harness repo)\n' +
   '  --batwoman PATH   batwoman --json report, or a directory of them\n' +
   '  --ledger PATH     katana ledger (default: .canary/quarantine.json)\n' +
   '  --cassandra PATH  canary-cassandra --json report\n' +

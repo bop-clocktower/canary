@@ -30,7 +30,11 @@ import {
   type SkipEntry,
 } from './core/gate-result.js';
 import { promotionVerdict } from './core/promotion-verdict.js';
-import { scanVacuity, type VacuityFinding } from './core/vacuity-scanner.js';
+import {
+  scanVacuity,
+  type VacuityFinding,
+  vacuityOutcome,
+} from './core/vacuity-scanner.js';
 import * as scanBaseline from './core/scan-baseline-run.js';
 import { ckInitCmd } from './company-knowledge-cli.js';
 import { extractFrameworkHint } from './core/classifier.js';
@@ -1106,17 +1110,17 @@ export function vacuityCheckCmd(
   const groups = [...byReason]
     .map(([reason, n]) => `${n} test(s) [${reason}]`)
     .join('; ');
-  const outcome = gateOutcome({ checked, findings }, 'advisory', {
-    noun: 'test(s)',
-  });
   // #1084: `checked` counts TESTS, so it cannot distinguish "the glob resolved
   // nothing" from "the files it resolved held no runnable test" -- both print
   // zero. Both denominators therefore travel on every verdict, pass or
   // abstention: a collapsed one has to be locatable, not merely loud.
   const denominator = `[${files.length} file(s) resolved, ${checked} test(s) scanned]`;
-  const summaryLine =
-    `${outcome.summaryLine} ${denominator}` +
-    (skipped.length === 0 ? '' : ` (${skipped.length} skipped: ${groups})`);
+  const outcome = vacuityOutcome(
+    { checked, findings, skipped },
+    ` ${denominator}` +
+      (skipped.length === 0 ? '' : ` (${skipped.length} skipped: ${groups})`),
+  );
+  const { summaryLine } = outcome;
   // `advisory` keeps findings at exit 0; the abstention still has to be loud, so
   // the exit code for a zero denominator is taken from the gate contract. A
   // baseline run owns the exit code instead (0 / 1 new / 3 abstained).

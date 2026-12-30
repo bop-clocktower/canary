@@ -1,0 +1,8 @@
+{
+  "reason": "PR #2080: module-size 73695->74092 (+397), measured with `harness check-arch --json` (CLI 14.2.0) by summing the module-size scopes, once on main 33f7e129 and once on this branch. The printed delta uses the floor 73030 and overstates the change. newViolations is [] and the only regression is this aggregate. The growth is the redacting trace reader behind `canary trace-outline`: ts/src/core/trace +331 (zip, snapshots, read-trace, outline), ts/src/trace +64 (the command) and ts/src/commands/audit +2. The healer needs it to read a Playwright trace without raw page HTML reaching the model. Written by the change author under the documented allowance rule; not an owner approval.",
+  "categories": {
+    "module-size": 74092
+  },
+  "violationIds": [],
+  "createdFrom": "33f7e129"
+}

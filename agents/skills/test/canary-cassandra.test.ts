@@ -311,6 +311,12 @@ describe('--json envelope', () => {
     expect(out).toMatch(/1 test\(s\) abstained on VAC-002/);
   });
 
+  it('does not say every test passed when a check was skipped', () => {
+    const out = run([deepHelperDir()]).stdout;
+    expect(out).toContain('No findings in 2 test(s), but not every check ran');
+    expect(out).not.toMatch(/passed/);
+  });
+
   it('marks the payload abstained when nothing was checked', () => {
     const p = JSON.parse(run([mkTmp(), '--json']).stdout);
     expect(p.summary.tests_checked).toBe(0);

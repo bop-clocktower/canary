@@ -62,6 +62,7 @@ import {
 } from './reports.js';
 import type { AsyncHistoryStore } from '../history/async-store.js';
 import { makeStore } from '../history/store.js';
+import { instantMs, ranSince } from '../util/order.js';
 
 const DEFAULT_HISTORY_PATH = 'test-results/reports/history-v2.jsonl';
 
@@ -220,6 +221,20 @@ function parseRuns(flag: string, unit = 'RUNS'): (raw: string) => number {
   };
 }
 
+const SINCE_DESC =
+  'ISO date filter, e.g. 2026-06-01 (UTC unless it has a zone)';
+
+/** A cutoff nobody can read would keep or drop every run, so it is refused. */
+function parseSince(raw: string): number {
+  const ms = instantMs(raw);
+  if (ms === null) {
+    throw new InvalidArgumentError(
+      `--since takes an ISO 8601 date or time (e.g. 2026-06-01); got "${raw}".`,
+    );
+  }
+  return ms;
+}
+
 /**
  * A 0-100 value on a percentage scale (`percent` for a rate, `percentage
  * points` for a delta). Rejecting >100 is what catches the fraction habit from
@@ -367,7 +382,8 @@ async function flakyCmd(opts: FlakyOptions, deps: AnalyzeDeps): Promise<void> {
 // --- spikes ------------------------------------------------------------------
 
 interface SpikesOptions {
-  since?: string;
+  /** Epoch milliseconds. */
+  since?: number;
   deltaPp: number;
   /** Deprecated alias for {@link SpikesOptions.deltaPp}. */
   delta?: number;
@@ -404,7 +420,7 @@ async function spikesCmd(
     total: number;
   }[] = [];
   for (const r of await store.readAll!()) {
-    if (opts.since && (r.timestamp ?? '') < opts.since) continue;
+    if (opts.since !== undefined && !ranSince(r, opts.since)) continue;
     rows.push({
       suite: r.suite ?? '',
       timestamp: r.timestamp ?? '',
@@ -450,7 +466,8 @@ function areaHealthCmd(opts: AreaHealthOptions, deps: AnalyzeDeps): void {
 // --- common-failures ---------------------------------------------------------
 
 interface CommonFailuresOptions {
-  since?: string;
+  /** Epoch milliseconds. */
+  since?: number;
   minSuites: number;
   dbUrl?: string;
   json?: boolean;
@@ -484,7 +501,7 @@ async function commonFailuresCmd(
     run_count: number;
   }[] = [];
   for (const record of await store.readAll!()) {
-    if (opts.since && (record.timestamp ?? '') < opts.since) continue;
+    if (opts.since !== undefined && !ranSince(record, opts.since)) continue;
     rows.push(...failureRowsOf(record));
   }
   if (opts.json) {
@@ -732,7 +749,7 @@ export function createAnalyzeCommand(
   program
     .command('spikes')
     .description('Recent failure spikes across suites.')
-    .option('--since <date>', 'ISO date filter, e.g. 2026-06-01')
+    .option('--since <date>', SINCE_DESC, parseSince)
     .addOption(
       new Option('--delta-pp <points>', DELTA_PP_DESC)
         .default(20.0)
@@ -784,7 +801,7 @@ export function createAnalyzeCommand(
   program
     .command('common-failures')
     .description('Cross-suite failure fingerprinting.')
-    .option('--since <date>', 'ISO date filter, e.g. 2026-06-01')
+    .option('--since <date>', SINCE_DESC, parseSince)
     .addOption(
       new Option(
         '--min-suites <suites>',

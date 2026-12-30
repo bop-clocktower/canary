@@ -3,8 +3,7 @@
 //
 // Reads what canary already persists -- the run-history store and the katana
 // quarantine ledger -- and emits a digest of what testing caught in a window,
-// so the work of testing is legible to people who do not open the code
-// (STRATEGY.md, "Quality made legible").
+// so the work of testing is legible to people who do not open the code.
 //
 // It emits. It does not post: no Slack, no Teams, no webhook, no network.
 // Output is markdown on stdout (with a chat-ready block inside it) and, with

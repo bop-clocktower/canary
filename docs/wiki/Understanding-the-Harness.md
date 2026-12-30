@@ -26,7 +26,7 @@ bigger problems.
 
 **What it checks:** That the code's layer structure is intact. The check
 enforces the layer model declared in `harness.config.json` — see
-[Configuration & Data in AGENTS.md](https://github.com/bop-clocktower/canary/blob/main/AGENTS.md#configuration--data).
+[Configuration & Data](https://github.com/bop-clocktower/canary/blob/main/docs/guides/repository-structure.md#configuration--data).
 This check also validates that markdown links in docs point to files that
 actually exist.
 

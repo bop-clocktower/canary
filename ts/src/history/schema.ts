@@ -11,6 +11,7 @@
  * record carries `schema_version` (#701). See `serializeLocalRecord`.
  */
 
+import type { RanAgainst } from '../core/ran-against.js';
 import { def } from '../util/coalesce.js';
 import { redactFailureText } from '../util/redact.js';
 import { SCHEMA_VERSION } from './record.js';
@@ -37,6 +38,7 @@ export interface RunInput {
   reporter_format?: string | null;
   replay?: ReplayContext; // #461, local-only like reporter_format
   order?: OrderOutcome; // #460, local-only
+  ran_against?: RanAgainst; // ADR 0057, local-only
 }
 
 /**
@@ -62,6 +64,8 @@ export interface TestResultInput {
   duration_ms?: number | null;
   tags?: string[];
   start_index?: number; // #461, local-only (no remote column)
+  /** ADR 0057, local-only. Null: the test's own label was not valid. */
+  ran_against?: RanAgainst | null;
 }
 
 /**
@@ -75,6 +79,8 @@ export interface RecordContext {
   commitSha: string;
   /** Explicit run id; defaults to `makeRunId(suite, commit, epochSeconds)`. */
   runId?: string;
+  /** What the whole run ran against (`--ran-against`). */
+  ranAgainst?: RanAgainst;
   /** Fallback clock for a report with no `startTime` (injected in tests). */
   nowMs: number;
 }
@@ -133,9 +139,12 @@ export function serializeTestResult(
 }
 
 function serializeLocalTest(t: TestResultInput): Record<string, unknown> {
-  const { start_index } = t;
-  const row = serializeTestResult(t);
-  return start_index === undefined ? row : { ...row, start_index };
+  const { start_index, ran_against } = t;
+  return {
+    ...serializeTestResult(t),
+    ...(start_index === undefined ? {} : { start_index }),
+    ...(ran_against === undefined ? {} : { ran_against }),
+  };
 }
 
 /**
@@ -169,6 +178,7 @@ export function serializeLocalRecord(
     ...serializeRun(run),
     ...(run.replay === undefined ? {} : { replay: run.replay }),
     ...(run.order === undefined ? {} : { order: run.order }),
+    ...(run.ran_against === undefined ? {} : { ran_against: run.ran_against }),
     tests: results.map(serializeLocalTest),
   };
 }

@@ -1,5 +1,6 @@
-// Advisory floors for transitive dependencies pinned through `overrides` in
-// ts/package.json. An override is invisible once it works, so a dependency
+// Advisory floors for transitive dependencies held up by `overrides` in
+// ts/package.json and npm/package.json (agents/skills has its own copy of this
+// test). An override is invisible once it works, so a dependency
 // bump that drops it would quietly reinstall the vulnerable version; this
 // reads the committed lockfile so the regression shows up offline, in the
 // normal test run, rather than only in `npm audit` (#1707).
@@ -11,9 +12,15 @@ interface LockPackage {
   version?: string;
 }
 
-const lock = JSON.parse(
-  readFileSync(join(__dirname, '..', 'package-lock.json'), 'utf8'),
-) as { packages: Record<string, LockPackage> };
+/** The packages of the lockfile in `dir`, relative to the repo root. */
+function lockPackages(dir: string): Record<string, LockPackage> {
+  const file = join(__dirname, '..', '..', dir, 'package-lock.json');
+  return (
+    JSON.parse(readFileSync(file, 'utf8')) as {
+      packages: Record<string, LockPackage>;
+    }
+  ).packages;
+}
 
 /** Every resolved version of `name` in the lockfile, keyed by install path. */
 function resolved(
@@ -44,20 +51,21 @@ describe('lockfile advisory floors', () => {
     expect(atLeast('11.0.10', '11.0.9')).toBe(true);
   });
 
-  // 11.0.1 cleared GHSA-g3hv-75wg-m249 (#1707). 11.0.7 clears
-  // GHSA-cf2h-pxjq-68xw and 11.0.8 clears GHSA-c859-jr93-m5j4 (#1810), which
-  // has no 10.x backport, so the floor is 11.0.8.
-  it('resolves every minimatch at or above 11.0.8 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, #1810)', () => {
-    const found = resolved(lock.packages, 'minimatch');
-    // A zero denominator would pass vacuously; Stryker always pulls minimatch.
+  // Each floor is the highest patched release among the advisories that apply:
+  // - minimatch: GHSA-p9q2-3w37-w9wr (11.0.25). Older ones: GHSA-g3hv-75wg-m249
+  //   (#1707), GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 (#1810),
+  //   GHSA-3924-r96c-gp9w (#1854).
+  // - glob: GHSA-qxr8-q827-836c (#2143), no 13.x backport.
+  // - qs: #1706.
+  it.each([
+    ['ts', 'minimatch', '11.0.25'],
+    ['ts', 'qs', '6.16.1'],
+    ['npm', 'minimatch', '11.0.25'],
+    ['npm', 'glob', '14.0.6'],
+  ])('%s resolves every %s at or above %s', (dir, name, floor) => {
+    const found = resolved(lockPackages(dir), name);
+    // A zero denominator would pass vacuously.
     expect(found.length).toBeGreaterThan(0);
-    const below = found.filter(([, v]) => !atLeast(v, '11.0.8'));
-    expect(below).toEqual([]);
-  });
-
-  it('resolves every qs at or above 6.16.1 (#1706 override)', () => {
-    const found = resolved(lock.packages, 'qs');
-    expect(found.length).toBeGreaterThan(0);
-    expect(found.filter(([, v]) => !atLeast(v, '6.16.1'))).toEqual([]);
+    expect(found.filter(([, v]) => !atLeast(v, floor))).toEqual([]);
   });
 });

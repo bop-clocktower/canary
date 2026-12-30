@@ -37,6 +37,23 @@ export function importsBrowserDriver(source: string): boolean {
   return DRIVER_IMPORT.test(source);
 }
 
+/** A call on a browser global: `page.goto`, or Cypress's import-free `cy.visit`. */
+const DRIVER_GLOBAL = /(?<![\w$.])(?:page|browser|driver|cy)\s*\.\s*\w/;
+
+/**
+ * True when a file shows any sign of driving a browser. `code` is `source` with
+ * its strings blanked, so a fixture's `page.goto` is not a sign. The import is
+ * read from `source`, because blanking empties its specifier, so an import
+ * quoted in fixture data does count.
+ */
+export function drivesBrowser(source: string, code: string): boolean {
+  return (
+    importsBrowserDriver(source) ||
+    DRIVER_FIXTURE.test(code) ||
+    DRIVER_GLOBAL.test(code)
+  );
+}
+
 /** True when a test declaration line destructures a driver fixture. */
 export function declaresDriverFixture(declaration: string): boolean {
   return DRIVER_FIXTURE.test(declaration);

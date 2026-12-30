@@ -28,8 +28,8 @@ the whole store; the readable lines are never scored without it. A skip is never
 a pass. Run `canary inventory` first so coverage depth, assertion quality and
 critical paths have their input; flakiness and suite runtime read the
 run-history store that `canary history record` writes. The verdict is `ready`
-(all five passed), `incomplete` (nothing failed, something skipped), `not-ready`
-(exit 1) or `abstained` (nothing scored, exit 3).
+(all five passed), `incomplete` (nothing failed, something skipped or warned),
+`not-ready` (exit 1) or `abstained` (nothing scored, exit 3).
 
 ## When to Use
 
@@ -160,9 +160,11 @@ Only run this check if `.canary/critical-areas.json` is present.
 Cross-reference the top 5 risk-scored areas from `critical-areas.json` against
 `test-inventory.json`:
 
-- **pass** — all top-5 areas have at least one test at depth ≥ 1
+- **pass** — all top-5 areas have at least one test at depth ≥ 1, and the list is
+  at most 30 days old
 
-- **warn** — one area uncovered
+- **warn** — one area uncovered, or the list is older than 30 days or has no
+  readable `generated` date (re-run `canary critical-areas`)
 
 - **fail** — two or more top areas uncovered
 

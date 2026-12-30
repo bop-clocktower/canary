@@ -15,7 +15,12 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseJsonSource, readSource, sourceRef } from './sources.js';
+import {
+  parseJsonSource,
+  readSource,
+  recordsDir,
+  sourceRef,
+} from './sources.js';
 import {
   darkSection,
   fedSection,
@@ -202,7 +207,11 @@ function notCounted(loaded: Loaded, usable: number): string[] {
 }
 
 /** `[coverage-tiers, guardian-findings]`, sharing one read of the records. */
-export function guardianSections(dir: string): [Section, Section] {
+export function guardianSections(
+  root: string,
+  named?: string,
+): [Section, Section] {
+  const dir = recordsDir(root, named);
   const names = recordFiles(dir);
   if (names === null || names.length === 0) {
     return darkBoth(

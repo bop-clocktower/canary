@@ -16,6 +16,7 @@ import { CliExitError, jsonIndent2, text } from './cli-common.js';
 import { EXIT_ABSTAINED, errnoCode } from './core/gate-result.js';
 import {
   retirementNotes,
+  incompleteWhy,
   scoreCiReady,
   workingTreeAt,
   type CiReadyReport,
@@ -88,10 +89,9 @@ function renderText(report: CiReadyReport): string[] {
   // A reason and a retirement note name files and areas read from the repo
   // (#2015): each line is one inert line, so a newline cannot forge another.
   lines.push(...retirementNotes(report.retirement).map((n) => text(n)));
-  const skipped = report.checks.length - report.checked;
   if (report.verdict === 'incomplete') {
     lines.push(
-      `Incomplete: ${skipped} check(s) skipped for missing inputs, so this is not a full readiness result.`,
+      `Incomplete: ${incompleteWhy(report)}, so this is not a full readiness result.`,
     );
   }
   if (report.verdict === 'abstained') {

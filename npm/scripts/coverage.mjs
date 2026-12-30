@@ -70,7 +70,8 @@ rmSync(LCOV, { force: true });
 const c8 = createRequire(import.meta.url).resolve('c8/bin/c8.js');
 // An explicit exclude replaces c8's default list, which drops `test-*.ts`.
 const exclude = ['src/**/*.d.ts', ...typeOnly].flatMap((f) => ['--exclude', f]);
-const run = [process.execPath, '--test', TESTS];
+// Extra arguments go to `node --test`, such as a second reporter.
+const run = [process.execPath, '--test', ...process.argv.slice(2), TESTS];
 const { status } = spawnSync(process.execPath, [c8, ...exclude, ...run], {
   stdio: 'inherit',
 });

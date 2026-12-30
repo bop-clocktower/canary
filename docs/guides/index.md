@@ -153,6 +153,14 @@ states, the control catalogue and why an empty control still prints.
 **Best for:** Handing an auditor or a procurement reviewer the record of what
 ran, without claiming a control is met.
 
+### [CI Audit Guide](./audit.md)
+
+`canary audit` reads downloaded CI results and shows wait time, machine time and
+the tests that more than one job ran. Covers the folder layout, how to download
+it from GitHub, comparing before and after, and what it can't catch.
+
+**Best for:** Asking "what is our CI time buying, and what runs twice?"
+
 ### [Coverage Map Guide](./coverage-map.md)
 
 `canary coverage-map report` lists every deployable in the tree from framework
@@ -162,6 +170,27 @@ deployables, and unplaced tests.
 
 **Best for:** Asking "which journeys have no browser test?" in any repo shape,
 including apps outside the workspace.
+
+### [Repository Structure](./repository-structure.md)
+
+What each module, skill and workflow does, in detail. `AGENTS.md` has the short
+map.
+
+**Best for:** Finding the file that owns a behavior.
+
+### [Harness Dependency Surface](./harness-dependency-surface.md)
+
+Which harness commands CI runs, how the ratchets and baselines work, how to read
+a red check, and the rules for roadmap rows.
+
+**Best for:** Fixing a red harness check or bumping the harness CLI.
+
+### [Contributor Rules in Full](./contributor-rules.md)
+
+The detail and reasons behind the rules in `AGENTS.md`, plus the new-gate
+checklist.
+
+**Best for:** Adding a gate, or asking why a rule exists.
 
 ### [LLM Providers Guide](./llm-providers.md)
 

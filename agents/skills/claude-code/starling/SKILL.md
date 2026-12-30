@@ -92,6 +92,10 @@ the feed validator. An unknown key is ignored and named on stderr:
 | `tagGroups`      | Tag prefixes to group tests by, e.g. `case` for `case:ABC-1`                     |
 | `notApplicable`  | Reporting-standard items that do not apply here, each with a reason a page shows |
 
+What a run or test ran against (`live`, `fake-backend`, `mocked`) comes from the
+run history as recorded. A run whose test list is dropped keeps its weakest
+label, so it never claims more than its tests did.
+
 `featureMap` fills in only results that carry no `features` key. What a suite
 says about its own tests wins, including `[]` ("covers no feature").
 

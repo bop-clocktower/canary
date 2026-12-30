@@ -446,8 +446,19 @@ jobs:
             export CANARY_ORDER_PLAN=/tmp/order-plan.json
             plan_flag=(--order-plan /tmp/order-plan.json)
           fi
-          npm --prefix ts run test -- --reporter=json --outputFile=/tmp/vitest.json || true
-          node ts/bin/canary.js history record /tmp/vitest.json --suite ts-engine "${plan_flag[@]}"
+          npm --prefix ts run test -- --reporter=json --reporter=junit --outputFile.json=/tmp/vitest.json --outputFile.junit=/tmp/test-results/ts.xml || true
+          node ts/bin/canary.js history record /tmp/vitest.json --suite ts-engine --ran-against mocked "${plan_flag[@]}"
+
+      # What `canary audit` reads: the artifact is named after the job, so a
+      # download lands in the folder audit expects (docs/guides/audit.md).
+      - name: Upload test results for canary audit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fleet-health-canary-s-own-runs
+          path: /tmp/test-results
+          if-no-files-found: error
+          retention-days: 7
 
       # #1024: bound the store BEFORE it is cached. Cache entries are immutable
       # and each run saves a fresh one holding the whole store, so an

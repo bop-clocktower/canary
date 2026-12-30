@@ -21,6 +21,7 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
 
+import { JS_MOCK_CALL, PY_PATCH_CALL } from '../../core/mock-patterns.js';
 import type { FrameStatus, RawFrame, ResolvedFrame } from './types.js';
 
 const EXTERNAL = [
@@ -105,11 +106,10 @@ export function resolveFrames(
 }
 
 const JS_EXT = /\.[cm]?[jt]sx?$/;
-const JS_MOCK = /\b(?:vi|jest)\.(?:do)?[mM]ock\(\s*(['"`])([^'"`]+)\1/g;
+const JS_MOCK = new RegExp(`${JS_MOCK_CALL}\\s*(['"\`])([^'"\`]+)\\1`, 'g');
 /** A factory or option that keeps the real implementation. */
 const JS_PARTIAL = /importOriginal|importActual|requireActual|spy:\s*true/;
-const PY_PATCH =
-  /\b(?:mock\.patch|mocker\.patch|patch|monkeypatch\.(?:setattr|delattr))\(\s*(['"])([\w.]+)\1/g;
+const PY_PATCH = new RegExp(`${PY_PATCH_CALL}\\s*(['"])([\\w.]+)\\1`, 'g');
 const PY_OBJECT =
   /\b(patch\.object|monkeypatch\.setattr)\(\s*([A-Za-z_]\w*)\s*,\s*(?:(['"])(\w+)\3)?/g;
 
@@ -149,7 +149,7 @@ function jsMocks(source: string, dir: string, suspect: string): MockHit[] {
     .filter((m) => jsMocksSuspect(m[2]!, dir, stem))
     .map((m) => {
       const rest = text.slice(m.index! + m[0].length);
-      const next = rest.search(/\b(?:vi|jest)\.(?:do)?[mM]ock\(/);
+      const next = rest.search(new RegExp(JS_MOCK_CALL));
       const body = next === -1 ? rest.slice(0, 400) : rest.slice(0, next);
       return { call: `${m[0]})`, target: m[2]!, soft: JS_PARTIAL.test(body) };
     });
