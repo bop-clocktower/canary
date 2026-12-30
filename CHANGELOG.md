@@ -24,6 +24,18 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`canary ci-ready` no longer passes `critical-paths` on an old risk list.** A
+  list more than 30 days old, or with no readable `generated` date, now gives
+  `warn` with the reason, so the verdict is `incomplete` instead of `ready`. The
+  `incomplete` line also counts warnings; it used to say "0 check(s) skipped"
+  when a warning was the only cause.
+- **`FLAKE-002` no longer flags a timer a unit test awaits.** A line such as
+  `await new Promise((r) => setTimeout(r, 5))` is reported only in files that
+  drive a browser. A timer nothing awaits is still critical, and in a unit test
+  the advice no longer names a Playwright call.
+- **`canary vacuity-check` no longer says every test passed when it skipped a
+  check on some.** With skips and no findings it now says
+  `No findings in N test(s), but not every check ran`.
 - **Runs recorded in mixed time zones are ordered by when they happened
   (#2139).** `canary order`, its time-to-first-failure report, manhunter's
   latest run, and `--since` on `analyze spikes` and `analyze common-failures`

@@ -86,10 +86,10 @@ export async function loadEngine(candidates = engineCandidates()) {
     ok: true,
     dir,
     scanVacuity: vacuity.scanVacuity,
+    vacuityOutcome: vacuity.vacuityOutcome,
     collectTestFiles: testFiles.collectTestFiles,
     isDir: testFiles.isDir,
     SCANNABLE_DESC: testFiles.SCANNABLE_DESC,
-    gateOutcome: gate.gateOutcome,
     EXIT_ABSTAINED: gate.EXIT_ABSTAINED,
   };
 }

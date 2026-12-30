@@ -54,7 +54,7 @@ describe('#1960 test-title sinks', () => {
     // flake-check quotes the file, not the title: plant the path instead.
     const body =
       `it('x', async () => {\n` +
-      `  await new Promise((r) => setTimeout(r, 500));\n` +
+      `  setTimeout(() => {}, 500);\n` +
       `  expect(1).toBe(1);\n});\n`;
     const name = 't/e\u001b[2J\u202evil.test.ts';
     const res = await inRepo({ [name]: body }, () => ['flake-check', 't']);
