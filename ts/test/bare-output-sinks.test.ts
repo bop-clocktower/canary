@@ -26,11 +26,10 @@ import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { ALIASED, scanPlant } from './support/output-sinks-plants.js';
 import {
-  ALIASED,
   TS_ROOT,
   safeType,
-  scanPlant,
   scanSource,
   type SinkScan,
 } from './support/output-sinks-testkit.js';
