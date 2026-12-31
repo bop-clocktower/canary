@@ -78,6 +78,45 @@
       "cause": "",
       "issue": "",
       "expiry": ""
+    },
+    {
+      "test": "%s, history=%s, run_suites=%s: %s",
+      "file": "ts/test/site-deploy-workflow.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "62431dcf8431a4da9f05522b2aaaf1a023e5cd94",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T13:56:27-06:00",
+      "reason": "renamed to '%s, %s, history=%s, run_suites=%s: %s' when the table gained a branch column",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    },
+    {
+      "test": "goes on when all three are there",
+      "file": "ts/test/site-deploy-workflow.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "62431dcf8431a4da9f05522b2aaaf1a023e5cd94",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T13:56:27-06:00",
+      "reason": "renamed to 'goes on from %s when all three are there', now run for main and dev",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    },
+    {
+      "test": "runs daily and on dispatch, and on nothing else",
+      "file": "ts/test/site-deploy-workflow.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "62431dcf8431a4da9f05522b2aaaf1a023e5cd94",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T13:56:27-06:00",
+      "reason": "renamed to 'runs daily, on dispatch and on a push to dev, and on nothing else' when dev pushes started deploying",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
     }
   ]
 }

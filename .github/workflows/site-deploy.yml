@@ -25,8 +25,13 @@ name: Site deploy
 # A failing SUITE does not: it is recorded and published as failing. A suite
 # that writes no report is skipped, and its last run ages on the page.
 #
+# A push to `dev` publishes a preview at canary-is-testing.vercel.app. It shows
+# main's last recorded results and records none, so the history stays main's.
+#
 # Never on pull requests: it publishes, and it holds a deploy token.
 on:
+  push:
+    branches: [dev]
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
@@ -91,14 +96,22 @@ jobs:
           MATCHED: ${{ steps.history.outputs.cache-matched-key }}
           EVENT: ${{ github.event_name }}
           RUN_SUITES: ${{ inputs.run_suites }}
+          BRANCH: ${{ github.ref_name }}
         run: |
           run=true
           if [ -s "$HISTORY" ]; then
             echo "restored $(wc -l < "$HISTORY" | tr -d ' ') run(s) from $MATCHED"
-            if [ "$EVENT" = workflow_dispatch ] && [ "$RUN_SUITES" != true ]; then
+            if [ "$BRANCH" != main ]; then
+              run=false
+              echo "::notice title=Site: preview::a preview shows main's last recorded results and records none."
+            elif [ "$EVENT" = workflow_dispatch ] && [ "$RUN_SUITES" != true ]; then
               run=false
               echo "::notice title=Site: suites skipped::a manual run publishes the last recorded results. The daily run records new ones, or tick run_suites."
             fi
+          elif [ "$BRANCH" != main ]; then
+            # Its runs would land in main's store. --strict then stops the build.
+            run=false
+            echo "::warning title=Site: no history::a preview records no runs, and main has none to show yet."
           else
             echo "::warning title=Site: no history::starting from an empty store, so trends begin today."
           fi
@@ -226,14 +239,17 @@ jobs:
     steps:
       # A step, not a job-level `if:`. A skipped job leaves the run green, and
       # green here has to mean published.
-      - name: Require main and the Vercel secrets
+      - name: Require main or dev, and the Vercel secrets
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           why=""
-          [ "$GITHUB_REF" = refs/heads/main ] || why="$GITHUB_REF is not main"
+          case "$GITHUB_REF" in
+            refs/heads/main | refs/heads/dev) ;;
+            *) why="$GITHUB_REF is not main or dev" ;;
+          esac
           for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
             [ -n "${!name}" ] || why="${why:+$why, }$name is missing"
           done
@@ -260,9 +276,16 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        # dev gets a preview deploy, then the preview address moves to it.
         run: |
           set -o pipefail
-          "$RUNNER_TEMP/vercel/node_modules/.bin/vercel" deploy --prebuilt --prod --yes | tee url.txt
+          vercel="$RUNNER_TEMP/vercel/node_modules/.bin/vercel"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            "$vercel" deploy --prebuilt --prod --yes | tee url.txt
+          else
+            "$vercel" deploy --prebuilt --yes | tee url.txt
+            "$vercel" alias set "$(tail -1 url.txt)" canary-is-testing.vercel.app
+          fi
           echo "Deployed: $(tail -1 url.txt)" >> "$GITHUB_STEP_SUMMARY"
 
   # The public site, not the build. No secret and no deploy token. Without
@@ -293,7 +316,9 @@ jobs:
 
       - name: Run every critical journey
         env:
-          SITE_URL: https://meet-canary.vercel.app
+          SITE_URL:
+            ${{ github.ref_name == 'main' && 'https://meet-canary.vercel.app' ||
+            'https://canary-is-testing.vercel.app' }}
         run: node ts/bin/canary.js verify
 
       - name: Keep the traces of failed tests
