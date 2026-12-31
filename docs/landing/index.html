@@ -814,6 +814,16 @@
       </div>
     </footer>
 
+    <!-- Vercel Web Analytics. Vercel serves the script, so only the live site counts visits. -->
+    <script>
+      window.va =
+        window.va ||
+        function () {
+          (window.vaq = window.vaq || []).push(arguments);
+        };
+    </script>
+    <script defer src="/_vercel/insights/script.js"></script>
+
     <script>
       const TITLE = "test('applies the discount', () => {";
       const CALL = "  const total = applyDiscount(100, 'SAVE10');";

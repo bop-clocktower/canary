@@ -130,6 +130,9 @@ replaces the last:
 page's fonts and images beside it. An edit to the landing page goes live with
 the next deploy, and a failed reports build holds it back too.
 
+The landing page counts visits with Vercel Web Analytics, which sets no cookies.
+The report pages don't load it.
+
 Three settings turn it on: the repository secrets `VERCEL_TOKEN`,
 `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Without them it builds the site, keeps
 it as the `qa-site` artifact, says NOT DEPLOYED and fails.

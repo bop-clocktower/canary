@@ -50,7 +50,8 @@ under the project's former name) are documented in the
   stderr. See [the guide](docs/guides/check.md).
 - **The landing page and the QA reports are one site.** The landing page is at
   `meet-canary.vercel.app`, and the reports move to `/reports/` there. The old
-  `canary-reports.vercel.app` address redirects to them.
+  `canary-reports.vercel.app` address redirects to them. The landing page counts
+  visits with Vercel Web Analytics; the reports don't.
 - **`canary-katana --json` says more.** Each row in `captured` has `ledgered`,
   which says if the ledger already recorded it, and `--check --json` lists the
   git checkouts it didn't scan in `nested_repos`.
