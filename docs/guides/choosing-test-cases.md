@@ -4,7 +4,7 @@ You can't try every input, so the skill is picking the few that are most likely
 to find a bug. You may already do most of this. Here's what each approach is
 called.
 
-The examples use one rule: an order can have 1 to 10 of an item.
+The first two use the same rule: an order can have 1 to 10 of an item.
 
 ## Group inputs that behave the same
 
