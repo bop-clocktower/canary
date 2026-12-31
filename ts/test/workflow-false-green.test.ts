@@ -34,6 +34,7 @@
  *    only one finding was real, and the perf delta was never measured at all.
  */
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1489,87 +1490,168 @@ describe('workflow false-green invariants', () => {
   });
 
   /**
-   * #716 — the dogfood loop must actually run the detectors this repo ships.
+   * #716 — the detectors this repo ships must run on its own suites.
    *
-   * `dogfood.yml` exists on the stated premise that "a test-intelligence tool
-   * that has never read its own tests is making a claim it cannot support".
-   * `vacuity-check` shipped in #714 and was never added to the loop, so 101
-   * findings across our own suites gated nothing — the claim outran the CI.
-   *
-   * This asserts the instance, not yet the class: a generic "every check
-   * subcommand is wired or exempt" invariant is the follow-up on #716. What is
-   * pinned here is the pairing that was actually wrong, plus the reason
-   * `promote-check` is correctly NOT in this loop — it is a single-file gate
-   * and abstains (exit 3) on a directory, so wiring it would manufacture a
-   * permanent abstention rather than coverage.
+   * Each has its own job, so a red or noisy one is named by the check itself
+   * and its count is its own. `vacuity-check` is not here: `canary check` runs
+   * it on the tests a PR changes, in canary-check.yml. `promote-check` is a
+   * single-file gate that abstains (exit 3) on a directory.
    */
-  describe('#716 — the dogfood loop runs the suite-scanning detectors', () => {
-    /** Commands that scan a directory of tests and belong in the loop. */
-    const SUITE_SCANNERS = ['review-test', 'flake-check', 'vacuity-check'];
+  describe('#716 — each suite scanner has its own dogfood job', () => {
+    const SUITE_SCANNERS = ['review-test', 'flake-check'];
+    const NOT_SUITE_SCANNERS = ['vacuity-check', 'promote-check'];
+    const jobs =
+      allWorkflows().find(([name]) => name === 'dogfood.yml')?.[1].jobs ?? {};
 
-    /** Single-file gates, which abstain on a directory by design. */
-    const NOT_SUITE_SCANNERS = ['promote-check'];
+    /** Comments dropped: prose naming a command must not count as running it. */
+    const executable = (id: string): string[] =>
+      logicalLines(
+        (jobs[id]?.steps ?? []).map((s) => s.run ?? '').join('\n'),
+      ).filter((line) => !line.trimStart().startsWith('#'));
 
-    const dogfood = allWorkflows().find(([name]) => name === 'dogfood.yml');
+    const runs = (id: string, cmd: string): boolean =>
+      executable(id).some((l) => l.includes(`canary.js ${cmd} `));
 
-    it('finds dogfood.yml to check (zero denominator is an abstention)', () => {
-      expect(dogfood, 'dogfood.yml is missing').toBeDefined();
+    it.each(SUITE_SCANNERS)('%s runs in one job, alone', (cmd) => {
+      expect(Object.keys(jobs).filter((id) => runs(id, cmd))).toEqual([cmd]);
+      const others = [...SUITE_SCANNERS, ...NOT_SUITE_SCANNERS].filter(
+        (c) => c !== cmd,
+      );
+      expect(others.filter((c) => runs(cmd, c))).toEqual([]);
     });
 
-    const scripts = runBlocks(dogfood?.[1] ?? {}).join('\n');
+    /** Run the job's scan step the way GitHub does, with `canary` stubbed. */
+    const scan = (cmd: string, stub: string) => {
+      const step = jobs[cmd]?.steps?.find((s) =>
+        s.run?.includes(`canary.js ${cmd} `),
+      );
+      return spawnSync(
+        'bash',
+        ['-e', '-c', `node() { ${stub}; }\n${step?.run ?? 'exit 99'}`],
+        { encoding: 'utf-8' },
+      );
+    };
+    const json = (body: string): string =>
+      `case "$*" in *--json*) echo '${body}';; esac; return 1`;
 
-    /**
-     * Comments are excluded deliberately. The prose below the step name names
-     * every command in this list, so matching raw text would keep passing if
-     * someone deleted a command from the loop and left the paragraph behind --
-     * a green test measuring documentation instead of behaviour.
-     */
-    const executable = logicalLines(scripts).filter(
-      (line) => !line.trimStart().startsWith('#'),
+    it.each(SUITE_SCANNERS)('%s fails when it scanned no tests', (cmd) => {
+      const r = scan(cmd, 'return 3');
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('Dogfood misconfigured');
+    });
+
+    // The two commands' --json shapes differ, and a count read off the wrong
+    // one folds to 0 in shell arithmetic. No number is not zero (#508).
+    it.each([
+      ['review-test', ''],
+      ['review-test', '[]'],
+      ['review-test', '{}'],
+      ['flake-check', ''],
+      ['flake-check', '{"findings":[]}'],
+    ])('%s fails on the unreadable count %j', (cmd, body) => {
+      const r = scan(cmd, json(body));
+      expect(r.status).toBe(1);
+      expect(r.stdout).toContain('Dogfood count unreadable');
+    });
+
+    it.each([
+      ['review-test', '{"findings":[1,2]}', 6],
+      ['review-test', '{"findings":[]}', 0],
+      ['flake-check', '[1,2]', 6],
+      ['flake-check', '[]', 0],
+    ])('%s reports findings %j without failing', (cmd, body, total) => {
+      const r = scan(cmd, json(body));
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain(`reported ${total} finding(s)`);
+    });
+  });
+
+  /**
+   * Katana alarms only on an area listed in `.canary/critical-areas.json`,
+   * which is git-ignored. Without the step that writes it, the job is green
+   * whatever a PR deletes.
+   */
+  describe('katana gets a critical-areas map before it runs', () => {
+    const steps =
+      allWorkflows().find(([name]) => name === 'dogfood.yml')?.[1].jobs?.katana
+        ?.steps ?? [];
+    const map = steps.findIndex((s) =>
+      /canary\.js critical-areas\b/.test(s.run ?? ''),
+    );
+    const capture = steps.findIndex((s) => /--diff-file/.test(s.run ?? ''));
+
+    it('writes the map first, and fails if it cannot', () => {
+      expect(map).toBeGreaterThanOrEqual(0);
+      expect(capture).toBeGreaterThan(map);
+      expect(steps[map]?.run).not.toMatch(/\|\||set \+e/);
+      expect(steps[map]?.['continue-on-error']).toBeUndefined();
+    });
+  });
+
+  describe('the broken-main alarm reads the run that just finished', () => {
+    const jobs = (allWorkflows().find(([name]) => name === 'dogfood.yml')?.[1]
+      .jobs ?? {}) as Record<
+      string,
+      {
+        if?: string;
+        needs?: string;
+        outputs?: Record<string, string>;
+        steps?: Step[];
+      }
+    >;
+    const job = jobs['broken-main'];
+    const restore = job?.steps?.find((s) =>
+      /^actions\/cache\/restore@/.test(s.uses ?? ''),
     );
 
-    it.each(SUITE_SCANNERS)('dogfood.yml runs %s', (cmd) => {
-      expect(
-        executable.filter((line) => line.includes(cmd)),
-        `${cmd} scans a suite but no executable line in dogfood.yml invokes it`,
-      ).not.toEqual([]);
+    it('runs after fleet-health on main, even when that job failed', () => {
+      expect(job?.needs).toBe('fleet-health');
+      expect(job?.if).toBe(
+        "${{ !cancelled() && github.event_name == 'push' }}",
+      );
     });
 
-    /**
-     * The loop counts findings by parsing `--json`, and the checks do not agree
-     * on a shape: `flake-check` emits a bare array while `review-test` emits
-     * `{files, checked, findings}` (#1748) and `vacuity-check` emits
-     * `{files, checked, abstained, findings, skipped}`. Reading
-     * `.length` off the envelope gives `undefined`, which `$(( ))` silently
-     * folds to 0 -- the check runs, finds 101 things, and reports a clean 0.
-     * A count that cannot be read is an abstention, not a zero (#508).
-     */
-    it('never lets an unreadable finding count fall back to zero', () => {
-      expect(
-        scripts,
-        'a `catch`/fallback that yields 0 turns a broken count into a clean run',
-      ).not.toMatch(/catch\s*\{?\s*console\.log\(\s*0\s*\)/);
+    // An older entry would report an older run's verdict as today's.
+    it('takes the entry fleet-health saved, or fails', () => {
+      expect(restore?.with?.['key']).toBe(
+        '${{ needs.fleet-health.outputs.history-key }}',
+      );
+      expect(restore?.with?.['restore-keys']).toBeUndefined();
+      expect(restore?.with?.['fail-on-cache-miss']).toBe(true);
+      const save = jobs['fleet-health']?.steps?.find((s) =>
+        /^actions\/cache\/save@/.test(s.uses ?? ''),
+      );
+      const squash = (v: unknown): string => String(v).replace(/\s+/g, '');
+      expect(squash(jobs['fleet-health']?.outputs?.['history-key'])).toBe(
+        squash(save?.with?.['key']),
+      );
     });
 
-    it('treats an uncountable --json result as a failure', () => {
-      expect(
-        executable.filter((line) => line.includes('Dogfood count unreadable')),
-        'the counter must emit a non-numeric sentinel the shell can reject',
-      ).not.toEqual([]);
+    // vitest can fail with no failed test: a coverage floor, a stray error.
+    it('fails when the suite failed, even if no test did', () => {
+      expect(jobs['fleet-health']?.outputs?.['suite-exit']).toBe(
+        '${{ steps.record.outputs.suite-exit }}',
+      );
+      const record = jobs['fleet-health']?.steps?.find(
+        (s) => s.id === 'record',
+      )?.run;
+      expect(record).toContain('|| suite_exit=$?');
+      expect(record).not.toMatch(/run test [^\n]*\|\|\s*true/);
+      const verdict = job?.steps?.find((s) => /SUITE_EXIT/.test(s.run ?? ''));
+      const exit = (code: string) =>
+        spawnSync('bash', ['-e', '-c', verdict?.run ?? 'exit 99'], {
+          env: { ...process.env, SUITE_EXIT: code },
+        }).status;
+      expect([exit('0'), exit('1'), exit('')]).toEqual([0, 1, 1]);
     });
 
-    it.each(NOT_SUITE_SCANNERS)(
-      'dogfood.yml does not put %s in a directory loop',
-      (cmd) => {
-        const inDirLoop = executable.some(
-          (line) => line.includes(cmd) && /\$dir\b|\$\{dir\}/.test(line),
-        );
-        expect(
-          inDirLoop,
-          `${cmd} is a single-file gate; a directory makes it abstain, not pass`,
-        ).toBe(false);
-      },
-    );
+    it('runs screech strict, with nothing hiding its exit code', () => {
+      const run =
+        job?.steps?.find((s) => /canary-screech/.test(s.run ?? ''))?.run ?? '';
+      expect(run).toContain('--allow-executable-skills');
+      expect(run).toContain('--strict');
+      expect(run).not.toMatch(/\|\||set \+e/);
+    });
   });
 
   describe('#717 — a wired check is not scoped into silence', () => {

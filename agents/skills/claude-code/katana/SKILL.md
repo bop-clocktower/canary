@@ -871,12 +871,17 @@ exit 0), like a missing file.
 ## CI wiring (GitHub Actions)
 
 Advisory first, then promote to blocking once the ledger is trusted — the same
-path every canary gate takes.
+path every canary gate takes. The map is git-ignored, so write it in the same
+job: without it katana records but never alarms. Canary's own setup is the
+`katana` job of
+[`dogfood.yml`](https://github.com/bop-clocktower/canary/blob/main/.github/workflows/dogfood.yml).
 
 ```yaml
+- name: Map the critical areas
+  run: canary critical-areas
 - name: Quarantine deleted tests (advisory)
   # Reads .canary/critical-areas.json when `canary critical-areas` wrote it.
-  run: canary skills run canary-katana
+  run: canary skills run canary-katana --allow-executable-skills
 ```
 
 Once the ledger is trusted, add `--strict` and branch on the exit code. Exit 3
@@ -887,7 +892,7 @@ don't let it read as green:
 - name: Quarantine deleted tests (blocking)
   run: |
     set +e
-    canary skills run canary-katana -- \
+    canary skills run canary-katana --allow-executable-skills -- \
       --critical-areas .canary/critical-areas.json --strict
     rc=$?
     set -e

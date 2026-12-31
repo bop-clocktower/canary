@@ -96,6 +96,6 @@ when the test step already failed:
 - name: Fail-fast digest
   if: always()
   run: |
-    canary skills run canary-fail-fast -- \
+    canary skills run canary-fail-fast --allow-executable-skills -- \
       --results test-results/results.json
 ```

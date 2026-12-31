@@ -87,11 +87,11 @@ Three parts:
 
 ### What stays advisory, and why
 
-The five `dogfood.yml` jobs run canary against canary and report against a
-409-finding baseline that #544 has not triaged. Promoting before the triage
-would block every PR on findings nobody has confirmed are real — ADR 0010's case
-for waiting, exactly. `Fleet health` has a second reason: it reports on
-accumulated run history, so its verdict is not a function of the change under
+The `dogfood.yml` jobs run canary against canary. The lint jobs report findings
+that #544 has not triaged. Promoting before the triage would block every PR on
+findings nobody has confirmed are real — ADR 0010's case for waiting, exactly.
+`Fleet health` and `Broken-main alarm` have a second reason: they report on
+`main`'s run history, so their verdict is not a function of the change under
 review.
 
 `refresh-arch-baseline.yml` is not a gate at all. It triggers on

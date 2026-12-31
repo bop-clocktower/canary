@@ -304,9 +304,9 @@ signal is trusted — the same path every canary gate takes.
 
 ```yaml
 - name: Temporal-dependency lint (advisory)
-  run: canary skills run canary-blackhawk -- tests
+  run: canary skills run canary-blackhawk --allow-executable-skills -- tests
 # Once clean, add --strict to make new offenders fail the PR:
-# run: canary skills run canary-blackhawk -- tests --strict
+# run: canary skills run canary-blackhawk --allow-executable-skills -- tests --strict
 ```
 
 ## Fixing what it finds

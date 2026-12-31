@@ -38,9 +38,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # --- A: canary's test-quality linter, pointed at canary's tests ------------
-  test-quality:
-    name: Test quality (canary on canary)
+  # --- A: the suite scanners, one job each ----------------------------------
+  # `vacuity-check` is not here: `canary check` runs it on the tests a PR
+  # changes (canary-check.yml). Nor is `promote-check`: it takes one file and
+  # abstains on a directory.
+  review-test:
+    name: Test lint (canary review-test)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -56,89 +59,82 @@ jobs:
           npm --prefix ts ci
           npm --prefix ts run build
 
-      # Exit 3 (abstained) is the interesting failure here: it means the path
-      # matched zero test files, i.e. this step's own configuration broke. That
-      # must NOT read as a clean lint run -- which, before #508, it would have.
-      # Findings themselves (exit 1) are reported and counted, not fatal.
-      #
-      # `vacuity-check` joined this loop in #716. It shipped in #714 and spent
-      # its first days running nowhere, which is the exact claim this workflow's
-      # header says a test-intelligence tool cannot make: it had never read our
-      # own tests. Its contract differs from its neighbours -- findings exit 0
-      # (advisory, per ADR 0009's advisory/gate split) while a collapsed
-      # denominator still exits 3 -- so the abstention guard below covers it
-      # unchanged, and the count comes from `--json` either way. Baseline at
-      # time of wiring: 101 findings (27 ts/test, 2 npm, 72 agents/skills/test),
-      # triage tracked in #705/#706.
-      #
-      # After that triage the vacuity half reads 19 (15 ts/test, 2 npm, 2
-      # agents/skills/test), all `VAC-002` at `import-inferred` fidelity;
-      # `VAC-001`, `VAC-003` and `SOUND-*` are at zero across all three trees.
-      # The bulk of the drop was the inference learning to SEE namespace
-      # imports, dynamic imports and subprocess targets (#705) rather than any
-      # rule being narrowed -- the finding count fell because the false
-      # positives were false, and VAC-002 still fires on the residue.
-      #
-      # NOT ratcheted to strict here, and the reason is mechanical rather than
-      # a lack of appetite: this step counts every rule from three commands into
-      # one number, so there is no per-rule gate to promote `SOUND-*`/`VAC-001`
-      # through while `VAC-002` (per #705) and `review-test`'s LINT-006 backlog
-      # are deliberately still advisory. Promoting needs a per-rule count first.
-      #
-      # `promote-check` is deliberately NOT here. It is a single-file gate and
-      # abstains (exit 3) on a directory, so adding it would manufacture a
-      # permanent "Dogfood misconfigured" error rather than coverage.
-      # `ts/test/workflow-false-green.test.ts` pins both halves of that.
-      - name: review-test + flake-check + vacuity-check over canary's own suites
+      # Findings (exit 1) are counted, not fatal. Exit 3 is: it means a path
+      # matched no test files, so this step's own setup broke. `--json` is an
+      # object with a `findings` list.
+      # A count jq can't read fails too, because a missing number is not zero.
+      - name: canary review-test over canary's own suites
         run: |
           set +e
           broke=0
           total=0
           for dir in ts/test npm/scripts/__tests__ agents/skills/test; do
-            for cmd in review-test flake-check vacuity-check; do
-              echo "::group::canary $cmd $dir"
-              node ts/bin/canary.js "$cmd" "$dir"
-              rc=$?
-              echo "::endgroup::"
-              if [ "$rc" -eq 3 ]; then
-                echo "::error title=Dogfood misconfigured::$cmd ABSTAINED on $dir - it matched zero test files. This is not a clean lint run."
-                broke=1
-                continue
-              fi
-              # Two --json shapes are in play. `flake-check` emits a bare
-              # array; `review-test` emits {files, checked, findings} (#1748)
-              # and `vacuity-check` {files, checked, abstained, findings,
-              # skipped}, envelopes that carry their own denominators (#1084:
-              # files resolved AND tests scanned). Reading `.length` off an envelope yields
-              # `undefined`, which shell arithmetic then quietly treats as 0 --
-              # the check would have run, reported nothing, and looked clean.
-              # An unreadable count now trips `broke` instead of counting zero,
-              # for the same reason exit 3 does: absence of a number is not
-              # evidence of zero findings (#508, #716).
-              n=$(node ts/bin/canary.js "$cmd" "$dir" --json 2>/dev/null \
-                    | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);const f=Array.isArray(j)?j:j.findings;console.log(Array.isArray(f)?f.length:"ERR")}catch{console.log("ERR")}})')
-              case "$n" in
-                '' | *[!0-9]*)
-                  echo "::error title=Dogfood count unreadable::$cmd on $dir yielded no countable findings list. A missing count must not read as zero."
-                  broke=1
-                  continue
-                  ;;
-              esac
-              echo "$cmd $dir: $n finding(s)"
-              total=$((total + n))
-            done
+            echo "::group::canary review-test $dir"
+            node ts/bin/canary.js review-test "$dir"
+            rc=$?
+            echo "::endgroup::"
+            if [ "$rc" -eq 3 ]; then
+              echo "::error title=Dogfood misconfigured::review-test ABSTAINED on $dir - it matched zero test files. This is not a clean run."
+              broke=1
+              continue
+            fi
+            if ! n=$(node ts/bin/canary.js review-test "$dir" --json | jq -e '.findings | if type == "array" then length else error("no findings list") end'); then
+              echo "::error title=Dogfood count unreadable::review-test on $dir yielded no countable findings list. A missing count must not read as zero."
+              broke=1
+              continue
+            fi
+            echo "review-test $dir: $n finding(s)"
+            total=$((total + n))
           done
-          echo "DOGFOOD_TOTAL=$total" >> "$GITHUB_ENV"
+          echo "::warning title=Test lint findings (advisory)::canary review-test reported $total finding(s) across canary's own suites. Non-blocking - see the grouped step log."
           exit "$broke"
 
-      # The count is the point: it is the number this check will be ratcheted
-      # against. Advisory until it is triaged to zero, then promoted -- the
-      # blackhawk/savant path (#485 -> #493 -> strict).
-      - name: Report the finding count
-        run:
-          echo "::warning title=Test-quality findings (advisory)::canary
-          reported $DOGFOOD_TOTAL finding(s) across its own suites. Non-blocking
-          while precision is triaged; see the grouped step logs."
+  flake-check:
+    name: Flake lint (canary flake-check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+
+      - name: Build the engine
+        run: |
+          npm --prefix ts ci
+          npm --prefix ts run build
+
+      # Findings (exit 1) are counted, not fatal. Exit 3 is: it means a path
+      # matched no test files, so this step's own setup broke. `--json` is a
+      # bare list.
+      # A count jq can't read fails too, because a missing number is not zero.
+      - name: canary flake-check over canary's own suites
+        run: |
+          set +e
+          broke=0
+          total=0
+          for dir in ts/test npm/scripts/__tests__ agents/skills/test; do
+            echo "::group::canary flake-check $dir"
+            node ts/bin/canary.js flake-check "$dir"
+            rc=$?
+            echo "::endgroup::"
+            if [ "$rc" -eq 3 ]; then
+              echo "::error title=Dogfood misconfigured::flake-check ABSTAINED on $dir - it matched zero test files. This is not a clean run."
+              broke=1
+              continue
+            fi
+            if ! n=$(node ts/bin/canary.js flake-check "$dir" --json | jq -e 'if type == "array" then length else error("not a list") end'); then
+              echo "::error title=Dogfood count unreadable::flake-check on $dir yielded no countable findings list. A missing count must not read as zero."
+              broke=1
+              continue
+            fi
+            echo "flake-check $dir: $n finding(s)"
+            total=$((total + n))
+          done
+          echo "::warning title=Flake lint findings (advisory)::canary flake-check reported $total finding(s) across canary's own suites. Non-blocking - see the grouped step log."
+          exit "$broke"
 
   # --- B: doctor and the Node floor, from a real consumer install -----------
   # One job, because both need the same packed tarball.
@@ -348,6 +344,13 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    # The entry `Save run history` writes, for broken-main to read. Passed on
+    # rather than rebuilt there: rerunning only that job raises run_attempt.
+    outputs:
+      history-key:
+        fleet-history-${{ github.head_ref || github.ref_name }}-${{
+        github.run_id }}-${{ github.run_attempt }}
+      suite-exit: ${{ steps.record.outputs.suite-exit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -432,15 +435,22 @@ jobs:
             echo "::warning title=canary order failed::exit $rc; this run is unordered and records no TTFF."
           fi
 
+      # `history record` reads the map to say which area each test covers.
+      # Without it the broken-main alarm can't name an owning area.
+      - name: Map the critical areas
+        run: node ts/bin/canary.js critical-areas
+
       - name: Run the suite and record it
         id: record
         run: |
+          suite_exit=0
           plan_flag=()
           if [ -s /tmp/order-plan.json ]; then
             export CANARY_ORDER_PLAN=/tmp/order-plan.json
             plan_flag=(--order-plan /tmp/order-plan.json)
           fi
-          npm --prefix ts run test -- --reporter=json --reporter=junit --outputFile.json=/tmp/vitest.json --outputFile.junit=/tmp/test-results/ts.xml || true
+          npm --prefix ts run test -- --reporter=json --reporter=junit --outputFile.json=/tmp/vitest.json --outputFile.junit=/tmp/test-results/ts.xml || suite_exit=$?
+          echo "suite-exit=$suite_exit" >> "$GITHUB_OUTPUT"
           node ts/bin/canary.js history record /tmp/vitest.json --suite ts-engine --ran-against mocked "${plan_flag[@]}"
 
       # What `canary audit` reads: the artifact is named after the job, so a
@@ -527,6 +537,72 @@ jobs:
       - name: did ordering help (TTFF report)
         run: node ts/bin/canary.js order --report --suite ts-engine
 
+  # --- C2: say so when main is broken ---------------------------------------
+  # Its own job so a broken main shows up under its own name. fleet-health
+  # records failing tests and stays green. Runs when fleet-health failed too,
+  # since the run may already be saved.
+  broken-main:
+    name: Broken-main alarm (canary-screech)
+    needs: fleet-health
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+
+      - name: Build the engine
+        run: |
+          npm --prefix ts ci
+          npm --prefix ts run build
+
+      # Only the run just recorded. An older entry would report an older
+      # verdict as this commit's, so there are no restore-keys.
+      - name: Restore the run fleet-health recorded
+        id: restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test-results/reports/history-v2.jsonl
+          key: ${{ needs.fleet-health.outputs.history-key }}
+          fail-on-cache-miss: true
+
+      - name: Say there is no verdict
+        if: ${{ failure() && steps.restore.outcome == 'failure' }}
+        run: |
+          echo "::error title=No verdict on main::Fleet health saved no run to judge. This does not say main is broken. See the Fleet health job."
+
+      # Exit 1 is failing tests or an unreadable store, 3 is no run to judge.
+      # All of them fail the job.
+      - name: Broken-main siren
+        run: |
+          node ts/bin/canary.js skills run canary-screech --allow-executable-skills -- \
+            --history test-results/reports/history-v2.jsonl \
+            --out test-results/reports/screech.md \
+            --strict
+
+      # Screech counts failed tests. The suite can also fail with none, on a
+      # coverage floor or an unhandled error.
+      - name: The suite itself exited clean
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        env:
+          SUITE_EXIT: ${{ needs.fleet-health.outputs.suite-exit }}
+        run: |
+          if [ "$SUITE_EXIT" != 0 ]; then
+            echo "::error title=The suite failed on main::vitest exited ${SUITE_EXIT:-unknown}. If no test failed, look for a coverage floor or an unhandled error in the Fleet health log."
+            exit 1
+          fi
+
+      - name: Upload the one-pager
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: broken-main-report
+          path: test-results/reports/screech.md
+
   # --- D: deleted-test guard ------------------------------------------------
   katana:
     name: Deleted-test guard (canary-katana)
@@ -540,6 +616,18 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+
+      - name: Build the engine
+        run: |
+          npm --prefix ts ci
+          npm --prefix ts run build
+
+      # Katana alarms only on areas in this map, and the map is git-ignored, so
+      # without this step no deletion could ever set it off. No map fails here.
+      - name: Map the critical areas
+        run: node ts/bin/canary.js critical-areas
 
       - name: Fetch the base branch
         env:
@@ -548,8 +636,8 @@ jobs:
 
       # Advisory: capturing a deleted test is information, not a veto. Run with
       # --strict so a real capture is distinguishable from a clean run, then
-      # handle the two non-zero codes SEPARATELY -- 1 means "a test was
-      # deleted", 3 means "the diff was empty and nothing was examined". Letting
+      # handle the two non-zero codes SEPARATELY -- 1 means "a critical area lost
+      # its last test", 3 means "katana could not give a verdict". Letting
       # `continue-on-error` blur them would annotate an empty diff as a deletion,
       # which is the exact conflation #508 exists to end.
       - name: Capture deleted tests
@@ -563,8 +651,8 @@ jobs:
           rc=$?
           set -e
           case "$rc" in
-            0) echo "katana: no deleted tests in this PR." ;;
-            1) echo "::warning title=Deleted tests (advisory)::canary-katana captured removed test coverage in this PR. Non-blocking - see the step log." ;;
+            0) echo "katana: no critical area lost its last test in this PR." ;;
+            1) echo "::warning title=Last test deleted (advisory)::this PR deletes the last test of a critical area. Non-blocking - see the step log." ;;
             3) echo "::notice title=Katana abstained::katana could not give a verdict: the PR diff was empty, the critical-areas file lists no areas, or the diff touched a critical area katana cannot assess (see the step log for which). Not a clean run." ;;
             *) echo "::error title=Katana failed::unexpected exit $rc"; exit "$rc" ;;
           esac

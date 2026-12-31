@@ -112,7 +112,7 @@ restored from a cache or artifact. A fresh checkout with no store exits `1`
 - name: QA impact digest
   if: always()
   run: |
-    canary skills run canary-signal -- \
+    canary skills run canary-signal --allow-executable-skills -- \
       --history test-results/reports/history-v2.jsonl \
       --out test-results/reports/signal.md
 ```
