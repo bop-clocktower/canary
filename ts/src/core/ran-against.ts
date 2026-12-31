@@ -10,7 +10,7 @@ export type RanAgainst = (typeof RAN_AGAINST)[number];
 export const isRanAgainst = (v: unknown): v is RanAgainst =>
   (RAN_AGAINST as readonly unknown[]).includes(v);
 
-const weakerOf = (a: RanAgainst, b: RanAgainst): RanAgainst =>
+export const weakerOf = (a: RanAgainst, b: RanAgainst): RanAgainst =>
   RAN_AGAINST.indexOf(a) >= RAN_AGAINST.indexOf(b) ? a : b;
 
 /** Neither field: nobody said. `badLabel`: somebody said something else. */

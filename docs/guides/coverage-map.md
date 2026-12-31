@@ -111,6 +111,10 @@ not in the tree, with a stderr warning saying why.
 fails validation; with both, the row reads `excluded` and is not counted. A
 template journey cannot be lowered with `noUi`.
 
+`critical` on a journey and a top-level `verify` block are read only by
+[`canary verify`](./verify.md). A journey can't be both critical and
+`notApplicable`. Neither field changes this report.
+
 `ignore` leaves directories a glob matches (such as committed fixture or example
 apps) out of the unmapped and unclassified counts. It matches deployables and
 unclassified directories alike. Each entry needs a `path` and a `reason`; one
@@ -304,6 +308,10 @@ ADR 0057 the labels.
 
 ### Inputs
 
+- [inputs/repo.ts](../../ts/src/coverage-map/inputs/repo.ts): the repo's files
+  and the deployables found in them
+- [inputs/source.ts](../../ts/src/coverage-map/inputs/source.ts): reads a config
+  file from disk or from a commit
 - [inputs/tree.ts](../../ts/src/coverage-map/inputs/tree.ts): the file list
   discovery reads
 - [inputs/discover.ts](../../ts/src/coverage-map/inputs/discover.ts): deployable
