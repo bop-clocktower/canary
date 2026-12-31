@@ -98,6 +98,7 @@ import {
   ownTargets,
 } from './covers-target.js';
 import { hookWiredNames, type LocalDecl, localDecls } from './local-decls.js';
+import { dataSubjectReader, divertDataSubject } from './data-subject.js';
 import { readTestSource } from './test-source.js';
 import {
   bindAliases,
@@ -1444,6 +1445,26 @@ function readFileReach(
   return out;
 }
 
+/** {@link dataSubjectReader} for one file, built on first use. */
+function dataSubjects(
+  source: string,
+  code: string,
+  blocks: TestBlock[],
+): (block: TestBlock) => boolean {
+  let read: ((block: TestBlock) => boolean) | null = null;
+  const build = () => {
+    const { parens } = scanStructure(code);
+    const spans = blocks.map((b): Span => [b.bodyStart, testEnd(b, parens)]);
+    const shared = localDecls(code, false).filter(
+      (d) => !spans.some(([from, to]) => d.start >= from && d.start < to),
+    );
+    const reads = dataSubjectReader(source, code, shared);
+    // From `declStart`, so an `.each(TABLE)` head counts as part of the test.
+    return (b: TestBlock) => reads(b.declStart, testEnd(b, parens));
+  };
+  return (block) => (read ??= build())(block);
+}
+
 /** One past the test's own closing `)`; its `body` runs on to the next test. */
 function testEnd(block: TestBlock, parens: Map<number, number>): number {
   let end = block.bodyStart + block.body.length;
@@ -1728,6 +1749,7 @@ export function scanVacuity(path: string): VacuityResult {
     sourceLines: source.split('\n'),
     helperAbstentions: [],
     annotated: annotatedTargets(code, blocks, python),
+    dataSubject: python ? () => false : dataSubjects(source, code, blocks),
     siblings: () => false, // Python is not covered by the sibling rule
   };
   const runnable = runnableBlocks(blocks, path, skipped);
@@ -1797,6 +1819,8 @@ interface ScanContext {
   inference: TargetInference | null;
   /** What a `@covers` symbol means to one test (#1982, #1986). */
   annotated: AnnotatedLookup;
+  /** Is this test's subject a tracked file rather than code (#1231)? */
+  dataSubject: (block: TestBlock) => boolean;
   /** Does another test in the same describe prove the target runs (#1363)? */
   siblings: SiblingFinder;
   /** VAC-002 helper abstentions, merged into `skipped` and counted (#1170). */
@@ -1861,11 +1885,17 @@ function scanAllBlocks(
       skipLabel('VAC-002/VAC-003', ctx.path, block),
       skipped,
     );
+    const kept = divertE2EInferred(
+      blockFindings,
+      inE2EContext(ctx, block),
+      skipLabel('VAC-002', ctx.path, block),
+      skipped,
+    );
     findings.push(
-      ...divertE2EInferred(
-        blockFindings,
-        inE2EContext(ctx, block),
-        skipLabel('VAC-002', ctx.path, block),
+      ...divertDataSubject(
+        kept,
+        () => ctx.dataSubject(block),
+        skipLabel('VAC-002/VAC-003', ctx.path, block),
         skipped,
       ),
     );

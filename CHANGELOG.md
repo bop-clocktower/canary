@@ -16,6 +16,10 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`vacuity-check` no longer flags tests about tracked files.** A test that
+  reads a repository file or `git ls-files` and writes nothing was judged
+  against whatever the rest of the file imports. VAC-002 and VAC-003 now skip
+  it and say so; add `// @covers <symbol>` to have it checked (#1231).
 - **The CI examples for six skills work.** `blackhawk`, `fail-fast`,
   `instrument`, `katana`, `screech` and `signal` were missing
   `--allow-executable-skills`, so in CI they exited 3 without running. The
