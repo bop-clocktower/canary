@@ -8,11 +8,15 @@ npm ci --prefix site
 npm run dev --prefix site
 ```
 
-The guides and docs are the Markdown files under [`docs/`](../docs/). Edit
-those, not the copies in `src/content/docs/`, which every build writes again and
-git ignores. To publish another file, add it to
-[`scripts/pages.mjs`](scripts/pages.mjs). A link to a file that isn't published
-goes to GitHub.
+Features, Guides, Docs and Examples are the Markdown files under
+[`docs/`](../docs/). Edit those, not the copies in `src/content/docs/`, which
+every build writes again and git ignores. To publish another file, add it to
+[`scripts/pages.mjs`](scripts/pages.mjs), which also makes the sidebar. A link
+to a file that isn't published goes to GitHub.
+
+Command output on a page is copied from a real run. Leave lines out if you need
+to, but don't reword them. An example says what the app was, what was wrong, how
+Canary helped and how it ended, and links to the pull request.
 
 `npm run build --prefix site` fails on a link to a page, file or heading that
 doesn't exist. [`site-build.yml`](../.github/workflows/site-build.yml) runs it

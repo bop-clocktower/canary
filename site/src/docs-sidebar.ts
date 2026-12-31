@@ -1,6 +1,6 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
 
-/** Shows the Docs pages in Docs and the Guides pages in Guides. */
+/** Shows each section only its own pages: Docs in Docs, Guides in Guides. */
 export const onRequest = defineRouteMiddleware((context) => {
   const route = context.locals.starlightRoute;
   const section = context.url.pathname.split('/')[1];

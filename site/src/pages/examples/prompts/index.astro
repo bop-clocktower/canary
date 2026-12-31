@@ -1,0 +1,83 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+import index from '../../../../../examples/README.md?raw';
+import { readExamples } from '../../../../scripts/examples.mjs';
+import { SECTIONS } from '../../../../scripts/pages.mjs';
+import Command from '../../../components/Command.astro';
+
+const page = SECTIONS.flatMap(({ groups }) =>
+  groups.flatMap(({ pages }) => pages),
+).find(({ slug }) => slug === 'examples/prompts')!;
+
+const prompts = import.meta.glob<string>(
+  '../../../../../examples/*/prompt.txt',
+  { query: '?raw', import: 'default', eager: true },
+);
+const REPO = 'https://github.com/bop-clocktower/canary/tree/main/examples';
+
+const all = readExamples(index);
+const starters = all
+  .filter(({ path }) => !path.includes('/'))
+  .map((example) => {
+    const prompt = prompts[`../../../../../examples/${example.path}/prompt.txt`];
+    if (!prompt) throw new Error(`${example.path} has no prompt.txt`);
+    return { ...example, prompt: prompt.trim() };
+  });
+const functions = all.filter(({ path }) => path.includes('/'));
+---
+
+<StarlightPage
+  frontmatter={{
+    title: page.title,
+    description: page.about,
+    tableOfContents: false,
+    editUrl: false,
+  }}
+>
+  <p>
+    Paste one into Claude Code and Canary writes the test. You’ll need the{' '}
+    <a href="/#install">Claude Code plugin</a>.
+  </p>
+  {
+    starters.map(({ path, framework, about, prompt }) => (
+      <section>
+        <h2>{framework}</h2>
+        <p>
+          {about}. <a href={`${REPO}/${path}`}>Setup and expected output</a>
+        </p>
+        <div class="not-content">
+          <Command text={`/canary-write-test ${prompt}`} />
+        </div>
+      </section>
+    ))
+  }
+
+  <h2>Practice functions</h2>
+  <p>
+    Made-up functions with tricky rules, for trying Canary out. Each has a prompt
+    to paste and a list of what the tests should cover. There are no finished
+    tests in them.
+  </p>
+  <ul>
+    {
+      functions.map(({ name, path, framework, about }) => (
+        <li>
+          <a href={`${REPO}/${path}`}>{name}</a> ({framework}): {about}
+        </li>
+      ))
+    }
+  </ul>
+</StarlightPage>
+
+<style>
+  section {
+    margin-top: 2.5rem;
+  }
+  .not-content {
+    margin-top: 1rem;
+  }
+  li a {
+    overflow-wrap: anywhere;
+  }
+</style>

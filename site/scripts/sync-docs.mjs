@@ -15,14 +15,14 @@ import {
 import { dirname, join } from 'node:path';
 
 import { convertPage } from './convert.mjs';
-import { PAGES } from './pages.mjs';
+import { PAGES, URLS } from './pages.mjs';
 
 const SITE = join(import.meta.dirname, '..');
 const REPO_ROOT = join(SITE, '..');
 const OUT = process.argv[2] ?? join(SITE, 'src', 'content', 'docs');
 
 const context = {
-  urls: new Map(PAGES.map(({ src, slug }) => [src, `/${slug}/`])),
+  urls: URLS,
   kindOf(path) {
     const stat = statSync(join(REPO_ROOT, path), { throwIfNoEntry: false });
     if (!stat) return null;
