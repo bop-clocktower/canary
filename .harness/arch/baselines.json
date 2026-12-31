@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-31T14:49:59.706Z",
-  "updatedFrom": "792dd1214af9a9d8150cf1128800f9bf3d71c385",
+  "updatedAt": "2026-12-31T17:23:31.524Z",
+  "updatedFrom": "9050393b76e122ec06dcc206c7462198ad152eb0",
   "metrics": {
     "circular-deps": {
       "value": 0,
@@ -95,7 +95,7 @@
       ]
     },
     "coupling": {
-      "value": 76,
+      "value": 78,
       "violationIds": []
     },
     "forbidden-imports": {
