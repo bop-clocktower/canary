@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Canary: find the tests that prove nothing</title>
+    <meta
+      name="description"
+      content="Canary reads your test files and finds the ones that would still pass if your code broke. Open source, runs from the command line."
+    />
+    <link rel="icon" href="../assets/favicon.png" />
+    <!--
+      Every test, result and message in the demo is real: canary-test-cli 12.0.0
+      and Vitest 3.2.7, run on these four files with the discount removed from
+      applyDiscount. Re-run them before changing the text. The one exception is
+      "No findings in 1 test(s)", which ships in the release after 12.0.0.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Montserrat';
+        font-weight: 700;
+        font-display: swap;
+        src: url('../../agents/skills/lib/site-kit/fonts/montserrat-700.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        font-display: swap;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-400.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 600;
+        font-display: swap;
+        src: url('../../agents/skills/lib/site-kit/fonts/inter-600.woff2')
+          format('woff2');
+      }
+
+      /* Registered so the cry can animate its reach. */
+      @property --reach {
+        syntax: '<length>';
+        inherits: false;
+        initial-value: 1800px;
+      }
+
+      :root {
+        --canary: #f7c325;
+        --canary-deep: #dda00f;
+        --charcoal: #121214;
+        --charcoal-raised: #1c1c20;
+        --charcoal-line: #3a3a42;
+        --paper: #f6f3ea;
+        --paper-line: #d9d1b8;
+        --paper-muted: #5c5646;
+        --dark-muted: #b3ab92;
+        --pass: #2fd27a;
+        --alert: #e5484d;
+        --alert-text: #ff8a8d;
+        --display: 'Montserrat', 'Inter', system-ui, sans-serif;
+        --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --gutter: clamp(16px, 4vw, 56px);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--charcoal);
+        font: 400 1.0625rem/1.6 var(--body);
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      pre,
+      dl,
+      dd,
+      ol {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-family: var(--display);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: clamp(1.8rem, 3.4vw, 2.75rem);
+        line-height: 1.1;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.2em;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus, var(--charcoal));
+        outline-offset: 3px;
+      }
+      code,
+      pre {
+        font-family: var(--mono);
+      }
+      .wrap {
+        max-width: 1280px;
+        margin-inline: auto;
+        padding-inline: var(--gutter);
+      }
+
+      /* The cry: one set of circles, centred on the faulty line. The hero
+         draws it in deep yellow and the panel continues it in red. */
+      .cry {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-radial-gradient(
+          circle at var(--x, 75%) var(--y, 45%),
+          transparent 0 51px,
+          var(--ring) 52px 55px,
+          transparent 56px
+        );
+        --reach: 1800px;
+        -webkit-mask-image: radial-gradient(
+          circle at var(--x, 75%) var(--y, 45%),
+          #000 0,
+          rgb(0 0 0 / 0.35) var(--reach),
+          transparent calc(var(--reach) + 40px)
+        );
+        mask-image: radial-gradient(
+          circle at var(--x, 75%) var(--y, 45%),
+          #000 0,
+          rgb(0 0 0 / 0.35) var(--reach),
+          transparent calc(var(--reach) + 40px)
+        );
+        transition: --reach 1.3s cubic-bezier(0.16, 0.8, 0.3, 1);
+      }
+      .cry.is-reset {
+        --reach: 0px;
+        transition: none;
+      }
+      .cry.is-silent {
+        opacity: 0;
+      }
+
+      .hero {
+        position: relative;
+        overflow: hidden;
+        background: var(--canary);
+      }
+      .hero > .cry {
+        --ring: var(--canary-deep);
+      }
+      .hero > .wrap {
+        position: relative;
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-block: 20px;
+      }
+      .wordmark {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 700 1.375rem/1 var(--display);
+        letter-spacing: -0.03em;
+        text-decoration: none;
+      }
+      .wordmark img {
+        width: 36px;
+        height: 36px;
+      }
+      .top nav {
+        display: flex;
+        gap: clamp(14px, 3vw, 32px);
+        font-weight: 600;
+        font-size: 1rem;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+        gap: clamp(32px, 5vw, 72px);
+        align-items: center;
+        padding-block: clamp(28px, 5vw, 64px) clamp(48px, 7vw, 96px);
+      }
+      h1 {
+        font-size: clamp(2.35rem, 4.7vw, 4.1rem);
+        line-height: 1.02;
+      }
+      h1 span {
+        display: block;
+      }
+      h1 span + span {
+        margin-top: 0.28em;
+      }
+      .lede {
+        max-width: 34em;
+        margin-top: 28px;
+        font-size: 1.1875rem;
+        line-height: 1.5;
+      }
+
+      .command {
+        display: flex;
+        align-items: stretch;
+        margin-top: 28px;
+        max-width: 100%;
+        background: var(--charcoal);
+        color: var(--paper);
+        border-radius: 8px;
+      }
+      .command code {
+        flex: 1;
+        min-width: 0;
+        padding: 16px 18px;
+        font-size: 0.875rem;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+      }
+      .command button {
+        flex: none;
+        min-width: 86px;
+        border: 0;
+        border-left: 1px solid var(--charcoal-line);
+        border-radius: 0 8px 8px 0;
+        background: none;
+        font-weight: 600;
+        font-size: 0.9375rem;
+      }
+      .command button:hover {
+        background: var(--charcoal-line);
+      }
+      .fine {
+        margin-top: 14px;
+        font-size: 0.9375rem;
+      }
+
+      .demo {
+        --focus: var(--canary);
+        position: relative;
+        overflow: hidden;
+        min-width: 0;
+        border-radius: 20px;
+        background: var(--charcoal);
+        color: var(--paper);
+      }
+      .demo > .cry {
+        --ring: rgb(229 72 77 / 0.38);
+      }
+      .demo > :not(.cry) {
+        position: relative;
+      }
+      .demo-head {
+        padding: 24px 24px 0;
+      }
+      .demo-head p {
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+      .picker {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 16px;
+      }
+      .picker button {
+        min-height: 40px;
+        padding: 6px 12px;
+        border: 1px solid #6a6a74;
+        border-radius: 999px;
+        background: var(--charcoal);
+        font-size: 0.875rem;
+      }
+      .picker button:hover {
+        border-color: var(--paper);
+      }
+      .picker button[aria-pressed='true'] {
+        background: var(--paper);
+        border-color: var(--paper);
+        color: var(--charcoal);
+        font-weight: 600;
+      }
+
+      .source {
+        margin: 20px 0;
+        padding: 0 24px;
+        overflow-x: auto;
+        font-size: 0.9rem;
+        line-height: 1.85;
+      }
+      .line {
+        display: block;
+        width: max-content;
+        min-width: 100%;
+      }
+      .line::before {
+        content: attr(data-n);
+        display: inline-block;
+        width: 2.2em;
+        color: #8c8c94;
+      }
+      .line.is-hit .text {
+        padding: 3px 6px;
+        margin-left: -6px;
+        border-radius: 4px;
+        background: var(--alert);
+        color: #000;
+      }
+
+      .verdicts {
+        display: grid;
+        grid-template-columns: 72px minmax(0, 1fr);
+        column-gap: 18px;
+        padding: 20px 24px 24px;
+        background: var(--charcoal-raised);
+        min-height: 204px;
+        align-content: start;
+      }
+      .runner {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        padding-bottom: 16px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid var(--charcoal-line);
+      }
+      .runner strong,
+      .finding strong {
+        font-weight: 600;
+      }
+      .runner .good {
+        color: var(--pass);
+      }
+      .runner .bad {
+        color: var(--alert-text);
+      }
+      .verdicts img {
+        width: 72px;
+        height: 72px;
+      }
+      .finding {
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+      .finding .where {
+        display: block;
+        margin-top: 8px;
+        font: 0.8125rem/1.55 var(--mono);
+        color: var(--dark-muted);
+        overflow-wrap: anywhere;
+      }
+
+      .band {
+        padding-block: clamp(64px, 9vw, 120px);
+      }
+      .intro {
+        max-width: 38em;
+        margin-top: 18px;
+      }
+
+      .answers {
+        margin-top: 48px;
+        border-top: 2px solid var(--charcoal);
+      }
+      .answer {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 12px clamp(20px, 3.5vw, 48px);
+        align-items: center;
+        padding-block: 24px;
+        border-bottom: 1px solid var(--paper-line);
+      }
+      .answer img {
+        width: 96px;
+        height: 96px;
+      }
+      h3 {
+        font-weight: 600;
+        font-size: 1.1875rem;
+        line-height: 1.35;
+      }
+      .answer p {
+        margin-top: 4px;
+        color: var(--paper-muted);
+      }
+      .answer pre {
+        font-size: 0.8125rem;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+        gap: 40px clamp(32px, 6vw, 96px);
+      }
+      .questions div + div {
+        margin-top: 32px;
+      }
+      .questions dt {
+        font-weight: 600;
+        font-size: 1.1875rem;
+        line-height: 1.35;
+      }
+      .questions dd {
+        margin-top: 4px;
+        max-width: 38em;
+        color: var(--paper-muted);
+      }
+      .questions code {
+        display: inline-block;
+        margin-top: 8px;
+        color: var(--charcoal);
+        font-size: 0.9375rem;
+      }
+
+      .own {
+        --focus: var(--canary);
+        background: var(--charcoal);
+        color: var(--paper);
+      }
+      .own .intro,
+      .own li p {
+        color: var(--dark-muted);
+      }
+      .own ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .own li + li {
+        margin-top: 28px;
+      }
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 28px;
+        margin-top: 28px;
+        font-weight: 600;
+      }
+
+      .install.band {
+        padding-top: 0;
+      }
+      .install dl > div {
+        display: grid;
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+        gap: 8px clamp(32px, 6vw, 96px);
+        padding-block: 24px;
+        border-top: 1px solid var(--paper-line);
+      }
+      .install dl {
+        margin-top: 40px;
+      }
+      .install dt {
+        font-weight: 600;
+      }
+      .install pre {
+        font-size: 0.9375rem;
+        line-height: 1.7;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      footer {
+        background: var(--canary);
+      }
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px 32px;
+        padding-block: 28px;
+      }
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 24px;
+        font-weight: 600;
+      }
+
+      @media (max-width: 960px) {
+        .hero-grid,
+        .split {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 640px) {
+        .demo-head {
+          padding: 18px 16px 0;
+        }
+        .source {
+          padding-inline: 16px;
+          font-size: 0.68rem;
+        }
+        .verdicts {
+          grid-template-columns: 52px minmax(0, 1fr);
+          column-gap: 14px;
+          padding: 16px;
+          min-height: 236px;
+        }
+        .verdicts img {
+          width: 52px;
+          height: 52px;
+        }
+        .answer {
+          grid-template-columns: 64px minmax(0, 1fr);
+        }
+        .answer img {
+          width: 64px;
+          height: 64px;
+        }
+        .answer pre {
+          grid-column: 1 / -1;
+        }
+        .install dl > div {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .cry {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero" id="hero">
+      <div class="cry" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="top">
+          <a class="wordmark" href="#hero">
+            <img src="../assets/favicon.png" alt="" width="36" height="36" />
+            Canary
+          </a>
+          <nav aria-label="Main">
+            <a href="#install">Install</a>
+            <a href="https://canary-reports.vercel.app/">Reports</a>
+            <a href="https://github.com/bop-clocktower/canary">GitHub</a>
+          </nav>
+        </div>
+
+        <div class="hero-grid">
+          <div>
+            <h1>
+              <span>Confidence in what you ship.</span>
+              <span>A cry when it isn’t earned.</span>
+            </h1>
+            <p class="lede">
+              Some tests would still pass if your code broke. Canary reads your
+              test files, finds those tests, and tells you which line to fix.
+            </p>
+            <div class="command">
+              <code id="try"
+                >npx -p canary-test-cli canary vacuity-check path/to/tests</code
+              >
+              <button type="button" data-copy="try">Copy</button>
+            </div>
+            <p class="fine" role="status" id="copy-status">
+              Needs Node 22 or newer. No API key, and it never runs your tests.
+            </p>
+          </div>
+
+          <section class="demo" id="demo" aria-label="Try four tests">
+            <div class="cry" aria-hidden="true"></div>
+            <div class="demo-head">
+              <p>
+                We broke <code>applyDiscount</code> so it takes nothing off.
+                Pick a test and see if it notices.
+              </p>
+              <div class="picker" role="group" aria-label="Pick a test">
+                <button type="button" data-case="self" aria-pressed="true">
+                  Checks itself
+                </button>
+                <button type="button" data-case="never" aria-pressed="false">
+                  Skips the code
+                </button>
+                <button type="button" data-case="nothing" aria-pressed="false">
+                  Checks nothing
+                </button>
+                <button type="button" data-case="real" aria-pressed="false">
+                  Checks the price
+                </button>
+              </div>
+            </div>
+            <!-- prettier-ignore -->
+            <pre class="source" id="source" tabindex="0" aria-label="Test source"><span class="line" data-n="4"><span class="text">test('applies the discount', () =&gt; {</span></span><span class="line" data-n="5"><span class="text">  const total = applyDiscount(100, 'SAVE10');</span></span><span class="line is-hit" data-n="6">  <span class="text">expect(total).toBe(total);</span></span><span class="line" data-n="7"><span class="text">});</span></span></pre>
+            <div class="verdicts" aria-live="polite">
+              <p class="runner">
+                <strong>Vitest</strong>
+                <span id="runner" class="good">✓ 1 passed</span>
+              </p>
+              <img
+                id="mood"
+                src="../branding/mascot/canary-cry.png"
+                alt=""
+                width="72"
+                height="72"
+              />
+              <p class="finding">
+                <strong id="says">This compares a value with itself.</strong>
+                <span id="fix"
+                  >No code can make it fail. Check for the price you expect
+                  instead.</span
+                >
+                <span class="where" id="where"
+                  >canary vacuity-check: tests/cart.test.ts:6 (VAC-001)</span
+                >
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="band">
+        <div class="wrap">
+          <h2>Quiet means it looked</h2>
+          <p class="intro">
+            A tool that checked nothing can look just like a tool that found
+            nothing. Canary tells you which one happened, and how many tests it
+            read.
+          </p>
+          <div class="answers">
+            <div class="answer">
+              <img
+                src="../branding/mascot/canary-cry.png"
+                alt=""
+                width="96"
+                height="96"
+              />
+              <div>
+                <h3>It found a problem</h3>
+                <p>You get the file, the line and a way to fix it.</p>
+              </div>
+              <!-- prettier-ignore -->
+              <pre>1 finding(s) across 1 checked
+[1 file(s) resolved, 1 test(s) scanned]</pre>
+            </div>
+            <div class="answer">
+              <img
+                src="../branding/mascot/canary-all-clear.png"
+                alt=""
+                width="96"
+                height="96"
+              />
+              <div>
+                <h3>It looked and found nothing</h3>
+                <p>The count shows what it read.</p>
+              </div>
+              <!-- prettier-ignore -->
+              <pre>No findings in 1 test(s)
+[1 file(s) resolved, 1 test(s) scanned]</pre>
+            </div>
+            <div class="answer">
+              <img
+                src="../branding/mascot/canary-napping.png"
+                alt=""
+                width="96"
+                height="96"
+              />
+              <div>
+                <h3>It had nothing to look at</h3>
+                <p>
+                  A wrong path or an empty folder exits with code 3, so CI can’t
+                  mistake it for a pass.
+                </p>
+              </div>
+              <!-- prettier-ignore -->
+              <pre>⚠ Abstained — verified zero items; this is not a pass.
+[0 file(s) resolved, 0 test(s) scanned]</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="own band">
+        <div class="wrap split">
+          <div>
+            <h2>It happened to us first</h2>
+            <p class="intro">
+              Three of Canary’s own tests passed against the bugs they were
+              written to catch. CI was green the whole time.
+            </p>
+            <p class="intro">
+              We fixed or replaced all three, then built checks for tests like
+              these into Canary. They run on our own tests in every pull
+              request, and we keep hardening them.
+            </p>
+            <p class="links">
+              <a href="https://github.com/bop-clocktower/canary/issues/486"
+                >Read the issue</a
+              >
+              <a href="https://canary-reports.vercel.app/"
+                >See our test reports</a
+              >
+            </p>
+          </div>
+          <ul>
+            <li>
+              <h3>The command quit too early</h3>
+              <p>
+                The test checked that no file was written. The command had
+                already stopped before it could write one.
+              </p>
+            </li>
+            <li>
+              <h3>The code was never reached</h3>
+              <p>
+                The test’s input could never get to the branch it was named
+                after.
+              </p>
+            </li>
+            <li>
+              <h3>The words matched either way</h3>
+              <p>
+                The test looked for a phrase that also appears when the step is
+                skipped.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="band">
+        <div class="wrap split">
+          <div>
+            <h2>More questions it can answer</h2>
+            <p class="intro">
+              These run on fixed rules, so the same files give the same answer.
+              No AI model decides.
+            </p>
+          </div>
+          <dl class="questions">
+            <div>
+              <dt>Will this test fail at random?</dt>
+              <dd>
+                Looks for patterns that cause flaky tests, like fixed waits.
+              </dd>
+              <dd><code>canary flake-check path/to/tests</code></dd>
+            </div>
+            <div>
+              <dt>What should we test first?</dt>
+              <dd>
+                Ranks files by how often they change, how much depends on them
+                and how well they’re covered.
+              </dd>
+              <dd><code>canary critical-areas</code></dd>
+            </div>
+            <div>
+              <dt>Is this suite ready for CI?</dt>
+              <dd>
+                Scores five checks. A check with no data is marked skipped, not
+                passed.
+              </dd>
+              <dd><code>canary ci-ready</code></dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="install band" id="install">
+        <div class="wrap">
+          <h2>Install Canary</h2>
+          <dl>
+            <div>
+              <dt>Command line</dt>
+              <dd><pre>npm install -g canary-test-cli@latest</pre></dd>
+            </div>
+            <div>
+              <dt>Claude Code plugin, which can also write tests</dt>
+              <!-- prettier-ignore -->
+              <dd><pre>/plugin marketplace add https://github.com/bop-clocktower/canary#latest
+/plugin install canary@bop-clocktower</pre></dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>Canary is open source under the MIT license.</p>
+        <nav aria-label="Footer">
+          <a href="https://github.com/bop-clocktower/canary">GitHub</a>
+          <a href="https://github.com/bop-clocktower/canary/tree/main/docs/wiki"
+            >Docs</a
+          >
+          <a href="https://github.com/bop-clocktower/canary/issues"
+            >Report a bug</a
+          >
+        </nav>
+      </div>
+    </footer>
+
+    <script>
+      const TITLE = "test('applies the discount', () => {";
+      const CALL = "  const total = applyDiscount(100, 'SAVE10');";
+      const CASES = {
+        self: {
+          lines: [TITLE, CALL, '  expect(total).toBe(total);', '});'],
+          hit: 6,
+          passed: true,
+          says: 'This compares a value with itself.',
+          fix: 'No code can make it fail. Check for the price you expect instead.',
+          where: 'canary vacuity-check: tests/cart.test.ts:6 (VAC-001)',
+        },
+        never: {
+          lines: [
+            TITLE,
+            '  const total = 100 * 0.9;',
+            '  expect(total).toBe(90);',
+            '});',
+          ],
+          hit: 4,
+          passed: true,
+          says: 'This never calls your code.',
+          fix: 'It does its own math and checks that. Call applyDiscount and check what comes back.',
+          where: 'canary vacuity-check: tests/cart.test.ts:4 (VAC-002)',
+        },
+        nothing: {
+          lines: [TITLE, CALL, '  console.log(total);', '});'],
+          hit: 4,
+          passed: true,
+          says: 'This has no checks in it.',
+          fix: 'It passes unless the code throws an error. Add an expect() call.',
+          where: 'canary review-test: tests/cart.test.ts:4 (LINT-006)',
+        },
+        real: {
+          lines: [TITLE, CALL, '  expect(total).toBe(90);', '});'],
+          hit: null,
+          passed: false,
+          says: 'This one does its job.',
+          fix: 'The code is broken and the test says so. Canary has nothing to add.',
+          where: 'canary review-test: No issues found (1 file(s) checked).',
+        },
+      };
+
+      const byId = (id) => document.getElementById(id);
+      const cries = [...document.querySelectorAll('.cry')];
+
+      function aimCry() {
+        const hit = document.querySelector('.line.is-hit .text');
+        if (!hit) return;
+        const from = hit.getBoundingClientRect();
+        for (const cry of cries) {
+          const box = cry.getBoundingClientRect();
+          const x = Math.min(
+            from.right,
+            byId('demo').getBoundingClientRect().right,
+          );
+          cry.style.setProperty('--x', `${x - box.left}px`);
+          cry.style.setProperty(
+            '--y',
+            `${from.top + from.height / 2 - box.top}px`,
+          );
+        }
+      }
+
+      function sendCry(silent) {
+        for (const cry of cries) {
+          cry.classList.toggle('is-silent', silent);
+          cry.classList.add('is-reset');
+        }
+        aimCry();
+        void document.body.offsetWidth; // apply the reset before animating out
+        for (const cry of cries) cry.classList.remove('is-reset');
+      }
+
+      function show(name) {
+        const c = CASES[name];
+        const rows = c.lines.map((line, i) => {
+          const n = i + 4;
+          const row = document.createElement('span');
+          const text = document.createElement('span');
+          const indent = line.match(/^ */)[0];
+          row.className = n === c.hit ? 'line is-hit' : 'line';
+          row.dataset.n = n;
+          text.className = 'text';
+          text.textContent = line.trimStart();
+          row.append(indent, text);
+          return row;
+        });
+        byId('source').replaceChildren(...rows);
+        byId('runner').textContent = c.passed
+          ? '✓ 1 passed'
+          : '× 1 failed: expected 100 to be 90';
+        byId('runner').className = c.passed ? 'good' : 'bad';
+        byId('mood').src =
+          `../branding/mascot/canary-${c.hit ? 'cry' : 'all-clear'}.png`;
+        byId('says').textContent = c.says;
+        byId('fix').textContent = c.fix;
+        byId('where').textContent = c.where;
+        for (const b of document.querySelectorAll('[data-case]')) {
+          b.setAttribute('aria-pressed', String(b.dataset.case === name));
+        }
+        sendCry(!c.hit);
+      }
+
+      for (const b of document.querySelectorAll('[data-case]')) {
+        b.addEventListener('click', () => show(b.dataset.case));
+      }
+
+      for (const b of document.querySelectorAll('[data-copy]')) {
+        b.addEventListener('click', async () => {
+          const text = byId(b.dataset.copy).textContent.replace(/\s+/g, ' ');
+          try {
+            await navigator.clipboard.writeText(text.trim());
+            b.textContent = 'Copied';
+            setTimeout(() => (b.textContent = 'Copy'), 2000);
+          } catch {
+            byId('copy-status').textContent =
+              'Your browser blocked copying. Select the command and copy it.';
+          }
+        });
+      }
+
+      new ResizeObserver(aimCry).observe(byId('hero'));
+      document.fonts.ready.then(() => sendCry(false));
+    </script>
+  </body>
+</html>
