@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "test": "#716 — the dogfood loop runs the suite-scanning detectors",
+      "file": "ts/test/workflow-false-green.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "38e61351ce631867881a676078f3ff3e53c908e3",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T10:14:52-06:00",
+      "reason": "ci(dogfood): run each canary check the way its guide says",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    },
+    {
+      "test": "dogfood.yml does not put %s in a directory loop",
+      "file": "ts/test/workflow-false-green.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "38e61351ce631867881a676078f3ff3e53c908e3",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T10:14:52-06:00",
+      "reason": "ci(dogfood): run each canary check the way its guide says",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    },
+    {
+      "test": "dogfood.yml runs %s",
+      "file": "ts/test/workflow-false-green.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "38e61351ce631867881a676078f3ff3e53c908e3",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T10:14:52-06:00",
+      "reason": "ci(dogfood): run each canary check the way its guide says",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    },
+    {
+      "test": "finds dogfood.yml to check (zero denominator is an abstention)",
+      "file": "ts/test/workflow-false-green.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "38e61351ce631867881a676078f3ff3e53c908e3",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T10:14:52-06:00",
+      "reason": "ci(dogfood): run each canary check the way its guide says",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    },
+    {
+      "test": "never lets an unreadable finding count fall back to zero",
+      "file": "ts/test/workflow-false-green.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "38e61351ce631867881a676078f3ff3e53c908e3",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T10:14:52-06:00",
+      "reason": "ci(dogfood): run each canary check the way its guide says",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    },
+    {
+      "test": "treats an uncountable --json result as a failure",
+      "file": "ts/test/workflow-false-green.test.ts",
+      "kind": "removed",
+      "marker": "",
+      "commit": "38e61351ce631867881a676078f3ff3e53c908e3",
+      "author": "ahhrealmonster",
+      "date": "2026-12-31T10:14:52-06:00",
+      "reason": "ci(dogfood): run each canary check the way its guide says",
+      "cause": "",
+      "issue": "",
+      "expiry": ""
+    }
+  ]
+}

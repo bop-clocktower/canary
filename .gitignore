@@ -10,6 +10,8 @@ tests/generated/
 !/.canary/
 /.canary/*
 !/.canary/coverage.json
+# The record of deleted and skipped tests, which `canary check` reads on PRs.
+!/.canary/quarantine.json
 
 # Harness tooling scratch
 temp_harness/

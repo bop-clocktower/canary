@@ -1604,7 +1604,7 @@ describe('workflow false-green invariants', () => {
       /^actions\/cache\/restore@/.test(s.uses ?? ''),
     );
 
-    it('runs after fleet-health on main, even when that job failed', () => {
+    it('needs fleet-health, and still runs on main when that job failed', () => {
       expect(job?.needs).toBe('fleet-health');
       expect(job?.if).toBe(
         "${{ !cancelled() && github.event_name == 'push' }}",
