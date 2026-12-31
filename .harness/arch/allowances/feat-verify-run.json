@@ -1,0 +1,13 @@
+{
+  "reason": "canary verify phase 2 (docs/changes/verify/proposal.md), the part that runs the tests: module-size 79230->80217 (+987) and coupling 75->76 (+1), measured with `harness check-arch --json` (CLI 14.2.0) in a clean detached worktree on main at 8827cac2 and on this branch with that main merged in. The recorded floor is 79214, so 16 of the 1003 lines over it were already on main. The growth is the feature: ts/src/verify/ starts the command, stops all of it at the time limit, reads its report, hides the values of the variables it needs and gives each journey a verdict. Two violation ids are coupling: ts/src/verify/run.ts at 0.80 is the orchestrator and ts/src/verify/render-run.ts at 0.86 prints its result; both have a named entry in .harness/perf-baseline.json. The third is ts/src/verify holding 15 files against a threshold of 12, one job per file. Three functions that reached complexity 11 were simplified in code. Written by the change author; not an owner approval.",
+  "categories": {
+    "coupling": 76,
+    "module-size": 80217
+  },
+  "violationIds": [
+    "d3eae3b5e288c598e556de9ba7131f78c6510d4ea72b518d0ede5e85eb47a0a5",
+    "8a78f7ea8b8292e6ab9a120f17db52d71d86b47bff7caf9061d2e6d142813507",
+    "b2eb66dc52a64b4819a08bc32dd345d120bfa259e1c4e5f03bf2283b97dde8cf"
+  ],
+  "createdFrom": "8827cac2"
+}
