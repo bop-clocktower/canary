@@ -117,9 +117,22 @@ browser, against a small shop its tests start themselves. The labels are in
 
 [`site-deploy.yml`](../../.github/workflows/site-deploy.yml) builds canary's
 results and the demo every day and publishes them. It also runs on demand, and
-never on a pull request. Three settings turn it on: the repository secrets
-`VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Without them it builds
-the site, keeps it as the `qa-site` artifact, says NOT DEPLOYED and fails.
+never on a pull request. One deploy holds the whole site, because each deploy
+replaces the last:
+
+| Address                           | Shows                                     |
+| --------------------------------- | ----------------------------------------- |
+| `meet-canary.vercel.app/`         | The [landing page](../landing/index.html) |
+| `meet-canary.vercel.app/reports/` | The results and the demo                  |
+| `canary-reports.vercel.app/`      | Redirects to the same page in `/reports/` |
+
+[`landing-bundle.mjs`](../../scripts/landing-bundle.mjs) copies the landing
+page's fonts and images beside it. An edit to the landing page goes live with
+the next deploy, and a failed reports build holds it back too.
+
+Three settings turn it on: the repository secrets `VERCEL_TOKEN`,
+`VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Without them it builds the site, keeps
+it as the `qa-site` artifact, says NOT DEPLOYED and fails.
 
 A failing suite is published as failing. A feed with no runs is not published,
 and neither is a site that the leak check did not pass.

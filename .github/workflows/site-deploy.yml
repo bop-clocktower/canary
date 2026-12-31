@@ -143,13 +143,15 @@ jobs:
           key: site-history-${{ github.run_id }}-${{ github.run_attempt }}
 
       # --strict on both: a feed with no runs exits 3 and nothing is published
-      # (criterion 23).
+      # (criterion 23). One site, because each deploy replaces the whole of the
+      # last one: the landing page at the root, the reports under /reports/.
       - name: Build the site
         run: |
           cp .github/site/sites.json "$SITE/sites.json"
           node agents/skills/claude-code/starling/scripts/cli.mjs --strict --config .github/site/canary-site.config.json --history "$HISTORY" --out "$SITE/canary.site.json"
           node scripts/demo-feed.mjs --out "$SITE/demo.site.json"
-          node agents/skills/claude-code/barda/scripts/cli.mjs --strict --sites "$SITE/sites.json" --out "$SITE/.vercel/output/static"
+          node scripts/landing-bundle.mjs --out "$SITE/.vercel/output/static"
+          node agents/skills/claude-code/barda/scripts/cli.mjs --strict --sites "$SITE/sites.json" --out "$SITE/.vercel/output/static/reports"
           cp .github/site/vercel-output.json "$SITE/.vercel/output/config.json"
 
       - name: Leak check

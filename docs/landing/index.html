@@ -553,7 +553,7 @@
           </a>
           <nav aria-label="Main">
             <a href="#install">Install</a>
-            <a href="https://canary-reports.vercel.app/">Reports</a>
+            <a href="https://meet-canary.vercel.app/reports/">Reports</a>
             <a href="https://github.com/bop-clocktower/canary">GitHub</a>
           </nav>
         </div>
@@ -611,6 +611,8 @@
               <img
                 id="mood"
                 src="../branding/mascot/canary-cry.png"
+                data-cry-src="../branding/mascot/canary-cry.png"
+                data-clear-src="../branding/mascot/canary-all-clear.png"
                 alt=""
                 width="72"
                 height="72"
@@ -710,7 +712,7 @@
               <a href="https://github.com/bop-clocktower/canary/issues/486"
                 >Read the issue</a
               >
-              <a href="https://canary-reports.vercel.app/"
+              <a href="https://meet-canary.vercel.app/reports/"
                 >See our test reports</a
               >
             </p>
@@ -905,8 +907,8 @@
           ? '✓ 1 passed'
           : '× 1 failed: expected 100 to be 90';
         byId('runner').className = c.passed ? 'good' : 'bad';
-        byId('mood').src =
-          `../branding/mascot/canary-${c.hit ? 'cry' : 'all-clear'}.png`;
+        const mood = byId('mood');
+        mood.src = c.hit ? mood.dataset.crySrc : mood.dataset.clearSrc;
         byId('says').textContent = c.says;
         byId('fix').textContent = c.fix;
         byId('where').textContent = c.where;

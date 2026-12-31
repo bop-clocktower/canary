@@ -80,7 +80,7 @@ function pipeline(...days: Reports[]) {
   const site = step('Build the site');
   const out = path.join(env.SITE, '.vercel', 'output');
   const leaks = step('Leak check');
-  const feedFile = path.join(out, 'static', 'canary', 'site.json');
+  const feedFile = path.join(out, 'static', 'reports', 'canary', 'site.json');
   const runs = fs.existsSync(feedFile)
     ? JSON.parse(fs.readFileSync(feedFile, 'utf8')).runs
     : [];
@@ -110,6 +110,11 @@ describe('site-deploy.yml, the build job', () => {
     expect(r.runs).toHaveLength(1);
     expect(latest(r.runs, 'reporter')).toBe('failed');
     expect(fs.existsSync(path.join(r.out, 'config.json'))).toBe(true);
+    const page = (rel: string) =>
+      fs.readFileSync(path.join(r.out, 'static', rel, 'index.html'), 'utf8');
+    // One site: the landing page at the root, and the reports it links to.
+    expect(page('')).toContain('https://meet-canary.vercel.app/reports/');
+    expect(page('reports')).toContain('sites.json');
     expect(r.leaks.status, r.leaks.out).toBe(0);
     expect(r.summary).toMatch(/clean, \d+ file\(s\) checked/);
   });

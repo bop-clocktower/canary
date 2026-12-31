@@ -349,7 +349,8 @@ feature, unmapped tests, a tag group, and a measure that was not assessed.
    ts-engine (unit) · skills (unit) · reporter (unit) · skills-e2e (e2e)
    ─► canary-starling ─► refuse if invalid or zero runs
  demo-feed ─► validate
-   ─► canary-barda --sites ─► leak check over the output (0 files = fail)
+   ─► landing-bundle (site root) ─► canary-barda --sites (reports/)
+   ─► leak check over the output (0 files = fail)
    ─► vercel deploy --prebuilt --prod
 ```
 
