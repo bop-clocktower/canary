@@ -130,10 +130,10 @@ should return 201 and an order ID
 See [Writing Good Prompts](Writing-Good-Prompts.md) for more guidance on
 avoiding this.
 
-## Harness CI Check Failing
+## A Check Fails on Your Pull Request to Canary
 
-See [Understanding the Harness](Understanding-the-Harness.md) for a breakdown of
-each check and what to do when it fails.
+The [contributor guide to our checks](Understanding-the-Harness.md) explains
+each one and what to do when it fails.
 
 The most common CI failures:
 

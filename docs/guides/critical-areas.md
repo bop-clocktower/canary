@@ -5,7 +5,7 @@ coverage, and write the map `canary-katana` alarms against. Katana records only
 without this file, so a fresh worktree runs degraded until something writes it.
 
 This is #1529 ([proposal](../changes/1529-critical-areas-cli/proposal.md)). It
-is deterministic: no LLM, and no harness MCP server.
+is deterministic: no LLM and no MCP server.
 
 ## What it does
 

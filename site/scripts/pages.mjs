@@ -230,11 +230,6 @@ export const SECTIONS = [
             'Install your own skills from a git repo and keep them up to date.',
             'Exit code 2 for a deploy manifest that cannot be used needs a version of Canary newer than 12.0.0.',
           ),
-          guide(
-            'harness-canary-integration',
-            'Use Canary with Harness',
-            'Which tool owns which setting when both are installed.',
-          ),
         ],
       },
     ],
