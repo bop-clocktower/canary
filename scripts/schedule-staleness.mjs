@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Turns a cron that stopped firing into a red job instead of silence.
 //
-// Two weekly Monday crons, `harness-architecture.yml` ('0 6 * * 1') and
-// `arch-snapshot.yml` ('0 7 * * 1'), last fired on 2026-09-07 and then missed
+// Two weekly Monday crons, `arch-snapshot.yml` ('0 7 * * 1') and a workflow
+// since deleted ('0 6 * * 1'), last fired on 2026-09-07 and then missed
 // four Mondays in a row. GitHub kept reporting both workflows as `active`, and
 // nothing anywhere went red. A schedule that never fires produces no failed
 // run, so the only symptom is an absence, and an absence makes no sound. This is
@@ -23,7 +23,7 @@
 //       None of these is evidence the schedule is alive, so none is a pass.
 //
 //   node scripts/schedule-staleness.mjs --repo OWNER/NAME --max-age-days 8 \
-//     harness-architecture.yml arch-snapshot.yml
+//     harness-security.yml arch-snapshot.yml
 //
 // Needs `gh` on PATH with a token that can read Actions (in CI,
 // `GITHUB_TOKEN` with `actions: read`). The watchdog that runs this must not

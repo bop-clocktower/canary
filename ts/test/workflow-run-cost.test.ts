@@ -90,7 +90,6 @@ const PER_EVENT_GROUP =
 /** The #1979 workflows that also report a required check on merge_group. */
 const MERGE_GROUP_KEYED = [
   'docs-lint.yml',
-  'harness-architecture.yml',
   'harness-quality.yml',
   'harness-security.yml',
   'harness.yml',
@@ -101,7 +100,6 @@ const GROUPED_BY_1979 = [
   'changelog-entry.yml',
   'docs-lint.yml',
   'dogfood.yml',
-  'harness-architecture.yml',
   'harness-quality.yml',
   'harness-security.yml',
   'validate-plugin.yml',
@@ -174,7 +172,7 @@ describe('#1979 a superseded PR push is cancelled', () => {
   it('finds the PR workflows that also run on push (zero would pass vacuously)', () => {
     const names = pushPrWorkflows.map(([f]) => f);
     expect(names).toEqual(
-      expect.arrayContaining(['browser-e2e.yml', 'harness.yml']),
+      expect.arrayContaining(['browser-e2e.yml', 'harness-quality.yml']),
     );
   });
 
@@ -187,7 +185,7 @@ describe('#1979 a superseded PR push is cancelled', () => {
 
   // browser-e2e.yml also runs on workflow_dispatch. A dispatch has no PR
   // number, so it keys on its SHA, and the cancel expression is false for it.
-  it.each(['browser-e2e.yml', 'harness.yml'])(
+  it.each(['browser-e2e.yml', 'harness-quality.yml'])(
     '%s uses the per-PR, PR-only-cancel form (#2024)',
     (f) => {
       const wf = workflows.find(([name]) => name === f)![1];
@@ -209,7 +207,6 @@ const CACHED = [
   'browser-e2e.yml e2e',
   'dogfood.yml doctor',
   'dogfood.yml fleet-health',
-  'dogfood.yml node-floor',
   'dogfood.yml skill-surfaces',
   'dogfood.yml test-quality',
   'guardian-precision.yml precision',
@@ -270,7 +267,7 @@ function holdsWrite(wf: Workflow, job: Job): boolean {
 
 describe('#1979 npm installs restore a cache unless the job is sensitive', () => {
   it('finds every job that runs npm ci (zero would pass vacuously)', () => {
-    expect(npmCiJobs.length).toBe(18);
+    expect(npmCiJobs.length).toBe(17);
   });
 
   it('classifies every npm ci job exactly once', () => {

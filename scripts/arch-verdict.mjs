@@ -95,7 +95,7 @@ function unmeasuredLines(unmeasured) {
   return [
     `  NOT MEASURED: ${unmeasured.join(', ')} — this report shows no analysis behind these (no \`measurements\` from` +
       ` harness <= 12.x, Intense-Visions/harness-engineering#2235, or a zero denominator), so this verdict says nothing about` +
-      ` them. Layers, forbidden imports and cycles are also gated by \`harness check-deps\` (the deps-and-validate check and the \`deps\` step of \`harness ci check\`).`,
+      ` them. Layers, forbidden imports and cycles are also gated by \`harness check-deps\` (the security check and the \`deps\` step of \`harness ci check\`).`,
   ];
 }
 

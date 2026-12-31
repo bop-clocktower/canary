@@ -1,7 +1,8 @@
 name: Schedule watchdog
 
 # A cron that stops firing produces no failed run, only an absence, so nothing
-# goes red. `harness-architecture.yml` and `arch-snapshot.yml` last fired on
+# goes red. `harness-architecture.yml` (since deleted; its weekly sweep is now
+# in `harness-security.yml`) and `arch-snapshot.yml` last fired on
 # 2026-09-07 (runs 34116676696, 34125362300) and then missed four Mondays while
 # both reported `state: active`. This job turns that absence into a red X:
 # `scripts/schedule-staleness.mjs` fails when a watched workflow's last
@@ -67,8 +68,8 @@ jobs:
           set +e
           node scripts/schedule-staleness.mjs \
             --repo "$GITHUB_REPOSITORY" --max-age-days 8 \
-            harness-architecture.yml arch-snapshot.yml guardian-precision.yml \
-            site-deploy.yml \
+            harness-security.yml arch-snapshot.yml guardian-precision.yml \
+            site-deploy.yml branch-prune.yml \
             > report.txt 2>&1
           code=$?
           set -e

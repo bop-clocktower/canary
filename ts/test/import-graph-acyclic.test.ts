@@ -4,7 +4,7 @@
  * Companion to `harness-config-denominator.test.ts`. That file proves the
  * architecture rules *match* real files; this one proves the property those
  * rules exist to protect actually holds — and it is the invariant
- * `harness check-deps` enforces in `.github/workflows/harness-architecture.yml`,
+ * `harness check-deps` enforces in `.github/workflows/harness-security.yml`,
  * reproduced locally so the graph is checked at desk speed rather than only
  * after a push.
  *

@@ -1,7 +1,7 @@
 /**
  * Contract tests for `scripts/schedule-staleness.mjs`, the weekly-cron watchdog.
  *
- * Two Monday crons (`harness-architecture.yml`, `arch-snapshot.yml`) stopped
+ * Two Monday crons (`arch-snapshot.yml` and a since-deleted one) stopped
  * firing after 2026-09-07 and nothing went red for four weeks. A schedule that
  * never fires never fails, so a missing run makes no sound at all. This
  * watchdog makes that absence a red job.
@@ -674,9 +674,10 @@ describe('schedule-watchdog.yml wiring', () => {
 
   it('watches every other workflow that declares a cron', () => {
     expect(command).toBeDefined();
-    // Zero denominator guard: the incident's own two crons must be found.
+    // Zero denominator guard: `arch-snapshot.yml` is one of the incident's own
+    // crons, and `harness-security.yml` carries the other one's weekly sweep.
     expect(watched.map((s) => s.file)).toEqual(
-      expect.arrayContaining(['harness-architecture.yml', 'arch-snapshot.yml']),
+      expect.arrayContaining(['harness-security.yml', 'arch-snapshot.yml']),
     );
     // Exact tokens, not substrings: `snapshot.yml` must not pass for
     // `arch-snapshot.yml`.
@@ -774,17 +775,4 @@ describe('schedule-watchdog.yml wiring', () => {
       expect(written).toMatch(/STUB REPORT/);
     },
   );
-
-  it('keeps the arch snapshot after the validation run', () => {
-    const at = (file: string) => {
-      const [min, hour] = watched
-        .find((s) => s.file === file)!
-        .crons[0]!.split(/\s+/)
-        .map(Number);
-      return hour! * 60 + min!;
-    };
-    expect(at('arch-snapshot.yml')).toBeGreaterThan(
-      at('harness-architecture.yml'),
-    );
-  });
 });

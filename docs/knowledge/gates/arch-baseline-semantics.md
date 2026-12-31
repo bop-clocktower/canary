@@ -122,13 +122,13 @@ match, and no pattern matches `npm/src`, so its module count does not move.
 in a temp dir at test time (committed, they would trip these same ratchets).
 
 So layer direction and cycles are now gated twice: by the arch ratchet, and by
-`harness check-deps` in the `deps-and-validate` job (`harness-architecture.yml`)
-and the `deps` step of `harness ci check` (`harness.yml`). The arch ratchet is
-the wider of the two. `scripts/arch-verdict.mjs` no longer assumes the
-abstention: it reads the `measurements` block harness 13 emits and prints a
-`NOT MEASURED` line only for a dependency metric whose denominator is zero,
-which reports `skipped`, or which is missing — and for all three when the report
-has no `measurements` at all, as every 12.x report does.
+`harness check-deps` in the `security` job (`harness-security.yml`) and the
+`deps` step of `harness ci check` (`harness.yml`). The arch ratchet is the wider
+of the two. `scripts/arch-verdict.mjs` no longer assumes the abstention: it
+reads the `measurements` block harness 13 emits and prints a `NOT MEASURED` line
+only for a dependency metric whose denominator is zero, which reports `skipped`,
+or which is missing — and for all three when the report has no `measurements` at
+all, as every 12.x report does.
 
 ## `coupling` was a hollow 0 until harness 14
 

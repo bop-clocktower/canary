@@ -206,7 +206,7 @@ describe('node version pin (#785)', () => {
         .map((v) => ({ rel, text: String(v) })),
     );
     const offenders = literals
-      // A `${{ … }}` expression is computed at run time (the node-floor job
+      // A `${{ … }}` expression is computed at run time (the dogfood doctor job
       // derives an intentionally-unsupported version); nothing to pin. And a
       // major below the floor is a deliberate old-runtime job, not the skew.
       .filter((l) => !l.text.includes('${{') && majorOf(l.text) >= published)

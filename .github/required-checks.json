@@ -117,18 +117,34 @@
     },
     "postMergeDetection": {
       "$comment": [
-        "Defence in depth, and still wanted now that `strict` is true: every",
-        "workflow producing a required check also runs on `push: main`, so a",
-        "stale green — from `strict` regressing, an actor being added to a",
-        "currently empty `bypass_actors`, or the required-checks rule being",
-        "edited — is caught on `main` within one run rather than surfacing as",
-        "the NEXT PR's failure. (No bypass exists today: `bypass_actors` is",
-        "empty and `enforcement` is active, so even a direct push from",
-        "`github-actions[bot]` is rejected.)",
-        "`guardian.yml` is the sole exemption — it reviews a pull-request diff",
-        "and has nothing to say about a push."
+        "Defence in depth, and still wanted now that `strict` is true: a",
+        "required check also runs on `push: main` unless it is listed below, so",
+        "a stale green is caught on `main` within one run rather than surfacing",
+        "as the NEXT PR's failure.",
+        "",
+        "`prOnlyByNature`: `guardian.yml` reviews a pull-request diff and has",
+        "nothing to say about a push."
       ],
-      "prOnlyByNature": ["guardian.yml"]
+      "prOnlyByNature": ["guardian.yml"],
+      "queueTested": {
+        "$comment": [
+          "Required checks that do NOT run again on `push: main`. The merge",
+          "queue fast-forwards `main` to the exact commit it tested, so a push",
+          "run repeats the same check on the same SHA. Read 2026-12-31: each of",
+          "the last 30 commits on `main` had a completed queue run.",
+          "",
+          "This holds only while the queue is the one way onto `main`:",
+          "`strict` true, `ALLGREEN` grouping, and an empty `bypass_actors`.",
+          "Adding a bypass actor means putting the push runs back first. The",
+          "tests check the first two as recorded here. Nothing offline can see",
+          "`bypass_actors`; read it with the `gh api` line in the header.",
+          "",
+          "`TS engine (pilot)` and `npm package` stay on push because guardian",
+          "reads their coverage artifact from a `main` run, and `security`",
+          "because the ledger push needs it."
+        ],
+        "checks": ["harness", "validate", "Skills (JS)"]
+      }
     }
   },
 
@@ -174,40 +190,20 @@
       ]
     },
     {
-      "check": "deps-and-validate",
-      "workflow": "harness-architecture.yml",
+      "check": "security",
+      "workflow": "harness-security.yml",
       "$comment": [
-        "RENAMED from `enforce` by #698; the workflow's display name changed",
-        "from `Architecture Enforcer` to `Dependency & project validation` in",
-        "the same commit. The old name asserted a job that does NOT exist: the",
-        "steps are `harness check-deps` and `harness validate`, and neither",
-        "reads `.harness/arch/baselines.json`. The architecture ratchet lives in",
-        "the `harness` check above, via `harness ci check` plus the `check-arch`",
-        "detail report that `scripts/arch-verdict.mjs` classifies. That is why",
-        "this job could be green while a local `harness check-arch` exited 1",
-        "with 21 threshold violations (#678): different commands, not one gate",
-        "disagreeing with itself. The previous entry here annotated the lie",
-        "(#697); this one removes it.",
+        "Its `check-deps` step is the layer, forbidden-import and cycle gate,",
+        "and its `validate` step is the project validation gate. A separate",
+        "required check, `deps-and-validate`, ran the same two commands until",
+        "2026-12-31. Neither command reads `.harness/arch/baselines.json`: the",
+        "architecture ratchet is the `harness` check above, so this one can be",
+        "green while a local `harness check-arch` exits 1 (#678).",
         "",
-        "The context string is the JOB ID, because the job sets no `name:`. It",
-        "is also an entry in ruleset 16189198, which this file does not edit —",
-        "the swap was applied by hand with the `gh api -X PUT` line in the",
-        "header. A required context that no longer reports blocks every PR",
-        "forever, so the workflow, this file, and the ruleset must never be",
-        "allowed to disagree about this string.",
-        "",
-        "The more ambitious fix — making the name true by adding `harness",
-        "check-arch` here — was considered and rejected in #698: the ratchet",
-        "reports 21 pre-existing threshold violations, so requiring it would",
-        "block every merge until those are allowanced. That is a separate",
-        "decision and must not ride along with a rename.",
-        "",
-        "This job's `check-deps` is the layer, forbidden-import and cycle gate",
-        "(#1164): under harness 12.10.1 the arch ratchet reports those metrics",
-        "as 0 by construction (Intense-Visions/harness-engineering#2235)."
+        "Dropping a required check takes two edits, this file and ruleset",
+        "16189198. A required context that no longer reports blocks every PR."
       ]
     },
-    { "check": "security", "workflow": "harness-security.yml" },
     {
       "check": "Validate plugin.json against schema",
       "workflow": "validate-plugin.yml"
@@ -222,24 +218,14 @@
       "reason": "Advisory by design until the #486 exit criterion is met on measured evidence: 20 consecutive mutant-producing PRs at a false-survivor rate <= 10% with p90 runtime inside the 10-minute budget (spec D5). Today it can only abstain, and does so loudly: @stryker-mutator/vitest-runner 10.0.0 runs zero tests per mutant on vitest 5 (stryker-js#6210), so a run under it would report every covered mutant as survived. Note the job exits 0 on survivors BUT the command itself exits 1, and an abstention exits 3 rather than passing -- what is advisory is the blocking, never the denominator."
     },
     {
-      "check": "Branch prune (dry-run)",
-      "workflow": "dogfood.yml",
-      "reason": "Reports only (#836, ADR 0022): it prints the remote branch deletion set and deletes nothing, so there is nothing to block on. It depends on the GitHub API for PR state, and an API flake must not read as a code failure. It still fails loudly when it abstains (exit 3), because that means the checkout had no remote refs to classify."
-    },
-    {
       "check": "Test quality (canary on canary)",
       "workflow": "dogfood.yml",
       "reason": "Precision not yet known (ADR 0010). The dogfood jobs run canary against canary and currently report a 409-finding baseline that #544 has not triaged. Promoting before the triage would block every PR on findings nobody has confirmed are real."
     },
     {
-      "check": "Doctor (from a packed install)",
+      "check": "Doctor and Node floor (from a packed install)",
       "workflow": "dogfood.yml",
-      "reason": "Same dogfood baseline as above (#544). Also exercises a packed npm install, which depends on registry availability — a network flake would read as a code failure."
-    },
-    {
-      "check": "Node floor is enforced (unsupported runtime)",
-      "workflow": "dogfood.yml",
-      "reason": "Same dogfood baseline as above (#544). Promote alongside the other dogfood jobs once the baseline is triaged rather than one at a time."
+      "reason": "Same dogfood baseline as above (#544). Also exercises a packed npm install, which depends on registry availability, so a network flake would read as a code failure."
     },
     {
       "check": "Skill surface integrity",
@@ -249,7 +235,7 @@
     {
       "check": "Fleet health (canary's own runs)",
       "workflow": "dogfood.yml",
-      "reason": "Reports on accumulated run history, so its verdict depends on prior runs rather than on this PR's diff. A required check must be a function of the change under review."
+      "reason": "Not a gate, and skipped on PRs. It reports on accumulated run history, so its verdict depends on prior runs rather than on one PR's diff. It runs on push to main, which is where that history is kept."
     },
     {
       "check": "Deleted-test guard (canary-katana)",
@@ -523,7 +509,7 @@
         "blocking": true,
         "parameters": {
           "strict_required_status_checks_policy": true,
-          "contexts": 14
+          "contexts": 13
         },
         "reason": [
           "The `required` list above IS this rule's context set, and unlike",
@@ -533,7 +519,7 @@
           "explained in `mergePolicy` above; it is an observation, not a",
           "declaration, which is how it drifted for three weeks.",
           "",
-          "`contexts` is a COUNT, not a list, so that the 14 strings live in",
+          "`contexts` is a COUNT, not a list, so that the 13 strings live in",
           "exactly one place in this file and cannot disagree with themselves."
         ]
       },
@@ -552,7 +538,7 @@
         "reason": [
           "Applied 2026-12-23, after #2090 made every required check report",
           "on `merge_group`. A PR merges only through the queue, as a commit",
-          "built on `main` plus every entry ahead of it, and only once all 14",
+          "built on `main` plus every entry ahead of it, and only once all 13",
           "required checks pass on that combined commit, so the absolute",
           "ratchets measure what actually lands (#660, #678). The parameters",
           "mirror `mergePolicy.mergeQueue`; the ruleset is authoritative.",
