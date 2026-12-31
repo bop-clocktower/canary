@@ -74,6 +74,11 @@ describe('VAC-002/VAC-003: a test whose subject is a tracked file', () => {
       `function tmp() { const dir = mkdtempSync('x'); return dir; }\n` +
         `it('t', () => { const dir = P; expect(readdirSync(dir)).not.toContain('x'); });\n`,
     ],
+    [
+      'mocks fs but keeps the real one',
+      `vi.mock('node:fs', async (importOriginal) => await importOriginal());\n` +
+        `it('t', () => { expect(readFileSync(P, 'utf8')).toContain('x'); });\n`,
+    ],
   ])('abstains and says so when it %s', (_how, tests) => {
     const r = scan(tests);
     expect(r.findings).toEqual([]);
@@ -97,6 +102,21 @@ describe('VAC-002/VAC-003: a test whose subject is a tracked file', () => {
       'only probes that a path is absent',
       `it('t', () => { run(); expect(existsSync(P)).toBe(false); });\n`,
     ],
+    [
+      'reads a temp dir a hook wrote',
+      `let dir: string;\n` +
+        `beforeEach(() => { dir = mkdtempSync('x'); });\n` +
+        `it('t', () => { expect(readFileSync(join(dir, 'a'), 'utf8')).toBe('x'); });\n`,
+    ],
+    [
+      'sets up a mocked fs and calls nothing',
+      `vi.mock('node:fs');\n` +
+        `it('t', () => { vi.mocked(readFileSync).mockReturnValue('{}'); expect(1).toBe(1); });\n`,
+    ],
+    [
+      'deletes what it then lists',
+      `it('t', () => { rmSync(out); expect(readdirSync(dir)).toEqual([]); });\n`,
+    ],
   ])('still reports a test that %s', (_how, tests) => {
     expect(rules(tests)).toContain('VAC-002');
   });
@@ -115,6 +135,34 @@ describe('VAC-002/VAC-003: a test whose subject is a tracked file', () => {
       `function load() { const doc = readFileSync(P, 'utf8'); return doc; }\n` +
       `it('b', () => { const doc = 'x'; expect(doc).toBe('x'); });\n`;
     expect(rules(tests)).toContain('VAC-002');
+  });
+
+  it.each([
+    [
+      'a loop in another test',
+      `it('a', () => {\n` +
+        `  const names: string[] = [];\n` +
+        `  for (const f of readdirSync(D)) names.push(f);\n` +
+        `  expect(names).toContain('x');\n` +
+        `});\n`,
+    ],
+    [
+      'a sibling describe',
+      `describe('one', () => {\n` +
+        `  const names = readFileSync(P, 'utf8');\n` +
+        `  it('a', () => { expect(names).toContain('x'); });\n` +
+        `});\n`,
+    ],
+  ])('does not borrow a name the test declares from %s', (_from, other) => {
+    const tests =
+      other +
+      `it('b', () => {\n` +
+      `  const names = ['x'];\n` +
+      `  expect(names).toContain('x');\n` +
+      `});\n`;
+    expect(scan(tests).findings.map((f) => `${f.rule} ${f.test}`)).toEqual([
+      'VAC-002 b',
+    ]);
   });
 
   it('still checks an annotated target', () => {

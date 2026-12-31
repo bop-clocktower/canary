@@ -8,8 +8,12 @@
 
 import type { SkipEntry } from './gate-result.js';
 import { scanStructure } from './js-literals.js';
-import type { LocalDecl } from './local-decls.js';
-import { closeOverLocals, mentionsAny } from './target-reach.js';
+import { type LocalDecl, localDecls } from './local-decls.js';
+import {
+  closeOverLocals,
+  mentionsAny,
+  unresolvedNames,
+} from './target-reach.js';
 
 const READS = [
   'readFileSync',
@@ -33,7 +37,20 @@ const WRITES = [
   'writeFile',
   'mkdir',
   'mkdtemp',
+  'rmSync',
 ];
+
+/** `dir = mkdtempSync(...)`: how a hook hands a test its temp directory. */
+const TEMP_DIR_ASSIGN =
+  /(?<![\w$.])([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?mkdtemp(?:Sync)?\(/g;
+
+/**
+ * A mocked `fs` reads nothing from the repository. A partial mock that keeps
+ * the real module still can.
+ */
+const FS_MOCK =
+  /\b(?:vi|jest)\.(?:doMock|mock)\(\s*['"`](?:node:)?fs(?:\/promises)?['"`]/;
+const KEEPS_REAL = /\b(?:importOriginal|importActual|requireActual)\b/;
 
 /**
  * `git ls-files` / `ls-tree`: the tracked tree as data. Other subcommands are
@@ -101,6 +118,7 @@ export function dataSubjectReader(
   code: string,
   shared: LocalDecl[],
 ): (from: number, to: number) => boolean {
+  if (FS_MOCK.test(source) && !KEEPS_REAL.test(source)) return () => false;
   const top = shared.filter(
     (d) => !shared.some((o) => o !== d && contains(o, d.start)),
   );
@@ -113,12 +131,19 @@ export function dataSubjectReader(
   let readers = closeOverLocals(top, seeds);
   for (const name of filledByReads(code, top, readers)) seeds.add(name);
   readers = closeOverLocals(top, seeds);
-  const writers = closeOverLocals(top, new Set(WRITES));
+  const hookSet = unresolvedNames(code, top);
+  const tempDirs = [...code.matchAll(TEMP_DIR_ASSIGN)]
+    .map((m) => m[1]!)
+    .filter((n) => hookSet.has(n));
+  const writers = closeOverLocals(top, new Set([...WRITES, ...tempDirs]));
   return (from, to) => {
     const body = code.slice(from, to);
     if (mentionsAny(body, writers)) return false;
+    // A name the test declares itself is not the file-level one it shadows.
+    const own = new Set(localDecls(body, false).flatMap((d) => d.names));
+    const visible = new Set([...readers].filter((n) => !own.has(n)));
     return (
-      mentionsAny(body, readers) || GIT_LISTING.test(source.slice(from, to))
+      mentionsAny(body, visible) || GIT_LISTING.test(source.slice(from, to))
     );
   };
 }
