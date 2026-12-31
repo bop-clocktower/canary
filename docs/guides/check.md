@@ -76,7 +76,7 @@ For a deleted test, commit the deletion first, run the command, then commit the
 file:
 
 ```bash
-BASE_REF=origin/main canary skills run canary-katana
+BASE_REF=origin/main canary skills run canary-katana --allow-executable-skills
 ```
 
 - **Deleted tests need `--base`,** because only a diff shows them. Without one

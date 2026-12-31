@@ -22,6 +22,11 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **The command `check` prints to record a removed test now runs in CI.** It
+  passes `--allow-executable-skills`, which `canary skills run` needs when there
+  is no terminal. Before, pasting it into CI or an agent's shell was refused.
+  The same goes for katana's own `--check --record` command.
+
 - **`review-test` and `flake-check` skip `fixtures/` folders.** Planted defects
   in test data were reported as real. Folders named `fixtures` or `__fixtures__`
   under the path you pass are left out and counted on stderr. If nothing else is
@@ -35,8 +40,8 @@ under the project's former name) are documented in the
   result is no longer BH001. A one-sided bound still reports (#2096).
 - **`vacuity-check` no longer flags tests about tracked files.** A test that
   reads a repository file or `git ls-files` and writes nothing was judged
-  against whatever the rest of the file imports. VAC-002 and VAC-003 now skip
-  it and say so; add `// @covers <symbol>` to have it checked (#1231).
+  against whatever the rest of the file imports. VAC-002 and VAC-003 now skip it
+  and say so; add `// @covers <symbol>` to have it checked (#1231).
 - **`canary check --base` fails only on findings the PR added.** Before, every
   finding in a changed file counted as new, so a one-line edit to an old test
   file failed on findings that were already there. Now it scans the base copy of
