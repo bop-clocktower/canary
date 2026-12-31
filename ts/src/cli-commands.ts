@@ -1019,6 +1019,9 @@ export function flakeCheckCmd(
 
 // --- vacuity-check (canary-cassandra, #612) ----------------------------------
 
+const VACUITY_NOTICE =
+  'Note: `canary check --only vacuity` runs this same scan and can fail a PR on new findings only. This command still works.';
+
 /** The exit-code table `canary vacuity-check --help` prints (#1322). */
 export const VACUITY_EXIT_HELP = scanBaseline.BASELINE_EXIT_HELP;
 
@@ -1074,6 +1077,8 @@ export function vacuityCheckCmd(
   opts: { json?: boolean; verbose?: boolean } & scanBaseline.BaselineOpts,
   deps: MainDeps,
 ): void {
+  // stderr, so `--json` on stdout still parses.
+  deps.err(VACUITY_NOTICE);
   const json = opts.json === true;
   const verbose = opts.verbose === true;
   const nested: string[] = [];

@@ -70,7 +70,8 @@ export function identityOf(
   };
 }
 
-const keyOf = (id: FindingIdentity): string =>
+/** One string per identity, for maps and sets. */
+export const identityKey = (id: FindingIdentity): string =>
   `${id.file}\u0000${id.rule}\u0000${id.anchor}`;
 
 // Code-unit order, not localeCompare: the file must sort the same on every
@@ -86,7 +87,7 @@ const byIdentity = (a: FindingIdentity, b: FindingIdentity): number =>
 function tally(identities: FindingIdentity[]): Map<string, BaselineEntry> {
   const counts = new Map<string, BaselineEntry>();
   for (const id of identities) {
-    const key = keyOf(id);
+    const key = identityKey(id);
     const seen = counts.get(key);
     if (seen) seen.count += 1;
     else counts.set(key, { ...id, count: 1 });
@@ -141,7 +142,7 @@ function findingsProblem(findings: unknown[]): string | null {
   for (const [i, e] of findings.entries()) {
     const bad = entryProblem(e);
     if (bad) return `entry ${i} ${bad}`;
-    const key = keyOf(e as FindingIdentity);
+    const key = identityKey(e as FindingIdentity);
     if (seen.has(key)) return `entry ${i} is a duplicate identity`;
     seen.add(key);
   }
@@ -187,7 +188,7 @@ export function compareBaseline(
   baseline: Baseline,
   identities: FindingIdentity[],
 ): BaselineComparison {
-  const base = new Map(baseline.findings.map((e) => [keyOf(e), e]));
+  const base = new Map(baseline.findings.map((e) => [identityKey(e), e]));
   const head = tally(identities);
   const added = excess(head, base);
   const fixed = excess(base, head);

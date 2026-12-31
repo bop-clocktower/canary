@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-30T08:21:42.130Z",
-  "updatedFrom": "830fdbe5ff3a53d21f7f02b8efdf5865edef3441",
+  "updatedAt": "2026-12-31T08:03:39.629Z",
+  "updatedFrom": "4afcf1b1d97dd04f2f807963c9271b628e448359",
   "metrics": {
     "circular-deps": {
       "value": 0,
@@ -95,7 +95,7 @@
       ]
     },
     "coupling": {
-      "value": 71,
+      "value": 72,
       "violationIds": []
     },
     "forbidden-imports": {
@@ -103,7 +103,7 @@
       "violationIds": []
     },
     "module-size": {
-      "value": 76539,
+      "value": 77541,
       "violationIds": [
         "0ce917cfa1195435f48f1a62370fee6d7161d2c77ce70c2ef30109ac3fda89de",
         "9d97cc82b1f999dff3ab991a7e5684bfc82b57d778639978efc29cca6a17b287",

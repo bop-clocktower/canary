@@ -1,0 +1,101 @@
+# canary check
+
+Did this PR add a test that proves nothing? `canary check` scans your tests and
+fails only on problems in files the PR changed. Older ones are one count, so a
+suite with a backlog can turn it on today. It makes no network calls and calls
+no model.
+
+## Run it
+
+```bash
+canary check tests --base origin/main
+canary check tests --base origin/main --json
+canary check tests
+```
+
+| Exit | Meaning                                                              |
+| ---- | -------------------------------------------------------------------- |
+| 0    | No new finding. Older ones may be counted                            |
+| 1    | A new finding                                                        |
+| 2    | A usage error, a missing path, or a baseline file that can't be read |
+| 3    | No test was read, or a check crashed. That is not a pass             |
+
+A new finding wins over 3: if one check crashes and another finds something new,
+the exit code is 1 and the crash is still named.
+
+## What it checks
+
+| Name      | Finds                                    | Same scan as                                        |
+| --------- | ---------------------------------------- | --------------------------------------------------- |
+| `vacuity` | Tests that pass without proving anything | [`canary vacuity-check`](./repository-structure.md) |
+
+`--only vacuity` picks checks by name, separated by commas. There is one today,
+and more are planned in the
+[proof-first spec](../changes/proof-first/proposal.md#canary-check).
+
+Each finding says what is wrong, why it matters and what to do. A test it could
+read but not fully judge is counted as "Only partly checked", and `--json` says
+which and why.
+
+## With a base
+
+- It compares your files with the commit where the branch left the base. Work
+  that landed on the base since then isn't counted as yours. Uncommitted and
+  untracked files are.
+- It always scans the whole path. `--base` only decides what can fail.
+- A renamed or moved test file counts as changed.
+- If a lockfile or a test config changed, it says so. That can affect tests in
+  files the PR didn't change, but those findings still don't fail the run.
+- **If it can't use the base, every finding counts.** It says why. Without
+  `--base`, every finding counts too.
+
+### In CI
+
+Most CI checkouts have one commit and no base. In GitHub Actions, fetch the
+history:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- run: npx canary check tests --base "origin/$GITHUB_BASE_REF"
+```
+
+An empty `--base` is a usage error, because it usually means a variable wasn't
+set. `GITHUB_BASE_REF` is empty on a push, so run this on pull requests.
+
+## Baselines
+
+A baseline is a file of findings you already know about. `--baseline <file>`
+lets those pass, even in a changed file. It takes the files
+`canary vacuity-check --update-baseline` writes, and can be given more than
+once. `check` reads a baseline and never writes one.
+
+A file that is missing, unreadable or written by a tool `check` doesn't run is
+exit 2, and the message names the file.
+
+## What this can't catch
+
+- **A PR that breaks a test it didn't change,** by editing the code or a helper
+  the test uses. The finding shows up as an older one. Run `canary check tests`
+  on `main` to catch it.
+- **A wrong test that does check something.** It finds tests that can't fail for
+  the right reason, not tests that expect the wrong value.
+- **A target imported through a TypeScript path alias.** Those tests are only
+  partly checked. Name the target with `// @covers <symbol>`.
+
+## How it works
+
+| File                                              | What it does                             |
+| ------------------------------------------------- | ---------------------------------------- |
+| [`cli.ts`](../../ts/src/check/cli.ts)             | The command and its options              |
+| [`run.ts`](../../ts/src/check/run.ts)             | Runs the checks, decides what is new     |
+| [`changes.ts`](../../ts/src/check/changes.ts)     | What the change touched, from git        |
+| [`baselines.ts`](../../ts/src/check/baselines.ts) | Opens the `--baseline` files             |
+| [`vacuity.ts`](../../ts/src/check/vacuity.ts)     | Calls the scanner behind `vacuity-check` |
+| [`render.ts`](../../ts/src/check/render.ts)       | Prints the report, and builds the JSON   |
+| [`types.ts`](../../ts/src/check/types.ts)         | Shared shapes                            |
+
+The reasons behind it are in
+[ADR 0058](../knowledge/decisions/0058-check-fails-only-on-changed-files.md) and
+[ADR 0059](../knowledge/decisions/0059-check-runs-the-shipped-detectors.md).
