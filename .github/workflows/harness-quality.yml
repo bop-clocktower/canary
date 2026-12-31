@@ -708,11 +708,11 @@ jobs:
       - name: Temporal-dependency findings (canary-blackhawk, strict)
         run:
           node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test
-          agents/skills/test --strict
+          ts/src agents/skills/test npm/scripts/__tests__ site/e2e --strict
       - name: Order-dependence findings (canary-savant, strict)
         run:
-          node agents/skills/claude-code/savant/scripts/cli.mjs ts/test
-          agents/skills/test --strict
+          node agents/skills/claude-code/savant/scripts/cli.mjs ts/test ts/src
+          agents/skills/test npm/scripts/__tests__ site/e2e --strict
 
       # Rehearsal (#834, ADR 0018). Every detector and ratchet above reports
       # green by reporting zero or a number, and zero is indistinguishable from

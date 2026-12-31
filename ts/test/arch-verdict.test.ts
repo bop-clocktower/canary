@@ -33,6 +33,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCapture } from './subprocess-testkit.js';
+import {
+  commandLines,
+  loadWorkflow,
+  stepsOf,
+} from './required-checks-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VERDICT = join(REPO_ROOT, 'scripts', 'arch-verdict.mjs');
@@ -657,21 +662,28 @@ describe('#968 — the summariser blocks new arch violations', () => {
 describe('#626 wiring — the summary in CI actually gets the split', () => {
   // A classifier nothing calls would leave the next author reading `arch FAIL`
   // exactly as they did on #584, #598 and #621.
-  const workflow = readFileSync(
-    join(REPO_ROOT, '.github', 'workflows', 'harness.yml'),
-    'utf-8',
-  );
+  // Parsed, not substring-matched (#2098): the file name also appears in the
+  // capture command and in comments, so a whole-file match cannot fail.
+  const workflow = loadWorkflow('harness.yml');
 
   it('captures the check-arch detail report', () => {
-    expect(workflow).toMatch(/harness check-arch --json > arch-report\.json/);
+    expect(commandLines(workflow)).toContainEqual(
+      expect.stringMatching(/harness check-arch --json > arch-report\.json/),
+    );
   });
 
   it('hands that report to the summariser', () => {
-    expect(workflow).toMatch(/--arch arch-report\.json/);
+    expect(commandLines(workflow)).toContainEqual(
+      expect.stringMatching(/--arch arch-report\.json/),
+    );
   });
 
   it('uploads the detail report alongside the ci-check report', () => {
-    expect(workflow).toContain('arch-report.json');
+    const uploaded = stepsOf(workflow)
+      .filter((s) => s.uses?.startsWith('actions/upload-artifact@'))
+      .flatMap((s) => String(s.with?.path ?? '').split('\n'))
+      .map((path) => path.trim());
+    expect(uploaded).toContain('arch-report.json');
   });
 });
 
