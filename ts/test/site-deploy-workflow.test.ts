@@ -8,6 +8,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -217,6 +218,45 @@ describe('the deploy job (criterion 23)', () => {
     };
     expect(run(1).status).toBe(1);
     expect(run(0).summary).toContain('Deployed: https://x.example');
+  });
+});
+
+describe('the product site', () => {
+  const body = bodyOf(build, 'Build the product site');
+
+  it('is built, then put at the root of what is deployed', () => {
+    const cwd = tmp();
+    mkdirSync(join(cwd, 'site', 'dist', 'guides'), { recursive: true });
+    writeFileSync(join(cwd, 'site', 'dist', 'index.html'), 'home');
+    writeFileSync(join(cwd, 'site', 'dist', 'guides', 'index.html'), 'guides');
+    const calls = join(cwd, 'calls');
+    const stub = `echo "$(basename "$0") $*" >> "${calls}"`;
+    const r = runStep(
+      body,
+      { SITE: join(cwd, 'out') },
+      { node: stub, npm: stub },
+      cwd,
+    );
+    expect(r.status, r.out).toBe(0);
+    expect(readFileSync(calls, 'utf8')).toContain(
+      'npm run build --prefix site',
+    );
+    const root = join(cwd, 'out', '.vercel', 'output', 'static');
+    expect(existsSync(join(root, 'index.html'))).toBe(true);
+    expect(existsSync(join(root, 'guides', 'index.html'))).toBe(true);
+  });
+
+  it('stops the deploy when its build fails', () => {
+    const cwd = tmp();
+    mkdirSync(join(cwd, 'site', 'dist'), { recursive: true });
+    const r = runStep(
+      body,
+      { SITE: join(cwd, 'out') },
+      { node: 'exit 0', npm: 'exit 1' },
+      cwd,
+    );
+    expect(r.status).toBe(1);
+    expect(existsSync(join(cwd, 'out'))).toBe(false);
   });
 });
 

@@ -135,8 +135,9 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
   function sendCry(silent) {
     for (const cry of cries) {
       cry.classList.toggle('is-silent', silent);
-      cry.classList.add('is-reset');
+      cry.classList.toggle('is-reset', !silent);
     }
+    if (silent) return; // fades where it is
     aimCry();
     void document.body.offsetWidth; // apply the reset before animating out
     for (const cry of cries) cry.classList.remove('is-reset');
@@ -213,7 +214,9 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
       rgb(0 0 0 / 0.35) var(--reach),
       transparent calc(var(--reach) + 40px)
     );
-    transition: --reach 1.3s cubic-bezier(0.16, 0.8, 0.3, 1);
+    transition:
+      --reach 1.3s cubic-bezier(0.16, 0.8, 0.3, 1),
+      opacity 0.18s ease-out;
   }
   .cry.is-reset {
     --reach: 0px;
@@ -269,13 +272,13 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
     background: var(--paper);
     border-color: var(--paper);
     color: var(--charcoal);
-    font-weight: 600;
   }
 
   .source {
     margin: 20px 0;
     padding: 0 24px;
     overflow-x: auto;
+    outline-offset: -3px;
     font-size: 0.9rem;
     line-height: 1.85;
   }

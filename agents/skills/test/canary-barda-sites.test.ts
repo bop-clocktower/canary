@@ -141,6 +141,15 @@ describe('canary-barda --sites (criterion 17)', () => {
     expect(build(entries, ['--strict']).code).toBe(3);
   });
 
+  // Nothing links to an unlisted site, so nobody would notice it was empty.
+  it('exits 3 under --strict when the empty site is unlisted', () => {
+    const entries = [
+      two[0],
+      { ...two[1], feed: feedOf('empty'), unlisted: true },
+    ];
+    expect(build(entries, ['--strict']).code).toBe(3);
+  });
+
   // A null title makes page() throw, here after the picker and the first site
   // are already written.
   it('removes what it wrote when a later site fails, and nothing else', () => {
@@ -224,6 +233,27 @@ describe('--home', () => {
       expect(logo(read(`${p}index.html`))?.[1], p).toBe(
         'https://example.com/?a=1&#38;b=&#34;2&#34;',
       );
+  });
+
+  it('links it on a single-feed build too', () => {
+    const { out } = build([two[0]]);
+    const dir = path.join(out, '..', 'one');
+    const r = spawnSync(
+      process.execPath,
+      [
+        CLI,
+        '--feed',
+        path.join(out, 'web', 'site.json'),
+        '--home',
+        '/',
+        '--out',
+        dir,
+      ],
+      { encoding: 'utf8', timeout: 20_000 },
+    );
+    expect(r.status, r.stderr).toBe(0);
+    const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+    expect(logo(html)?.[1]).toBe('/');
   });
 
   it('leaves the logo as plain text when not given', () => {

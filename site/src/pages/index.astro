@@ -253,7 +253,7 @@ const ANSWERS = [
     color: var(--paper-muted);
   }
   .answer pre {
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -265,7 +265,7 @@ const ANSWERS = [
     gap: 40px clamp(32px, 6vw, 96px);
   }
   .questions div + div {
-    margin-top: 32px;
+    margin-top: 28px;
   }
   .questions dt {
     font-weight: 600;
@@ -288,6 +288,9 @@ const ANSWERS = [
   .own li p {
     color: var(--dark-muted);
   }
+  .own li p {
+    max-width: 38em;
+  }
   .own ul {
     padding: 0;
     list-style: none;
@@ -301,8 +304,7 @@ const ANSWERS = [
   }
 
   .install.band {
-    padding-top: 0;
-    scroll-margin-top: 48px;
+    border-top: 1px solid var(--paper-line);
   }
   .install dl {
     margin-top: 40px;
@@ -312,11 +314,13 @@ const ANSWERS = [
     grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     gap: 8px clamp(32px, 6vw, 96px);
     align-items: center;
-    padding-block: 20px;
+    padding-block: 24px;
     border-top: 1px solid var(--paper-line);
   }
   .install dt {
     font-weight: 600;
+    font-size: 1.1875rem;
+    line-height: 1.35;
   }
   .install dd {
     display: grid;
@@ -324,6 +328,7 @@ const ANSWERS = [
   }
 
   @media (max-width: 960px) {
+    .install dl > div,
     .split {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -338,9 +343,6 @@ const ANSWERS = [
     }
     .answer pre {
       grid-column: 1 / -1;
-    }
-    .install dl > div {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

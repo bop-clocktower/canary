@@ -8,28 +8,41 @@ const { text } = Astro.props;
 <div class="command">
   <code>{text}</code>
   <button type="button" aria-label={`Copy: ${text}`}>Copy</button>
+  <span role="status"></span>
 </div>
 
 <script>
   for (const box of document.querySelectorAll('.command')) {
     const button = box.querySelector('button')!;
     const code = box.querySelector('code')!;
+    const status = box.querySelector('[role="status"]')!;
+    let timer: ReturnType<typeof setTimeout>;
+    // The button's name stays fixed, so the status says the result aloud.
+    const say = (label: string, spoken: string) => {
+      button.textContent = label;
+      status.textContent = spoken;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.textContent = 'Copy';
+        status.textContent = '';
+      }, 2000);
+    };
     button.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(code.textContent!);
-        button.textContent = 'Copied';
+        say('Copied', 'Copied');
       } catch {
         // Blocked by the browser: select it, so one keypress copies it.
         getSelection()!.selectAllChildren(code);
-        button.textContent = 'Selected';
+        say('Selected', 'Selected. Press Ctrl+C or Command+C to copy.');
       }
-      setTimeout(() => (button.textContent = 'Copy'), 2000);
     });
   }
 </script>
 
 <style>
   .command {
+    position: relative;
     --focus: var(--canary-deep);
     display: flex;
     align-items: stretch;
@@ -46,6 +59,15 @@ const { text } = Astro.props;
     line-height: 1.55;
     overflow-wrap: anywhere;
   }
+  /* For screen readers only. */
+  [role='status'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   button {
     flex: none;
     min-width: 92px;
@@ -56,6 +78,7 @@ const { text } = Astro.props;
     font-weight: 600;
     font-size: 0.9375rem;
   }
+  button:active,
   button:hover {
     background: var(--charcoal-line);
   }

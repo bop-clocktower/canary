@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { load as loadYaml } from 'js-yaml';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..');
@@ -47,6 +48,22 @@ function run(name: string, ...args: string[]) {
     encoding: 'utf8',
   });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+/** The ids Starlight gives a page's headings: GitHub's rules. */
+function headingIds(markdown: string): Set<string> {
+  const ids = new Set<string>();
+  for (const [, raw] of markdown.matchAll(/^#{2,6} +(.+?) *#*$/gm)) {
+    const base = raw!
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '')
+      .replaceAll(' ', '-');
+    let id = base;
+    for (let n = 1; ids.has(id); n += 1) id = `${base}-${n}`;
+    ids.add(id);
+  }
+  return ids;
 }
 
 const GITHUB = 'https://github.com/bop-clocktower/canary';
@@ -112,6 +129,8 @@ describe('convertPage', () => {
     ['inline code', '`[x](gone.md)`'],
     ['fenced code', '```md\n# Not a title\n[x](gone.md)\n```'],
     ['a longer fence', '````md\n```\n[x](gone.md)\n```\n````'],
+    // A closing fence has no language, so the second line here is still code.
+    ['a fence that shows a fence', '```md\n```js\n[x](gone.md)\n```'],
   ])('leaves a link shown in %s alone', (_what, code) => {
     expect(convert(code)).toContain(code);
   });
@@ -161,11 +180,60 @@ describe("the repo's own docs", () => {
     expect(written.sort()).toEqual(PAGES.map((p: any) => p.slug).sort());
   });
 
-  it('list the examples, each with its prompt', () => {
-    const examples = readExamples(
-      readFileSync(join(REPO_ROOT, 'examples', 'README.md'), 'utf8'),
+  it('replace the last build, so a page that was dropped is gone', () => {
+    const out = tree({ 'guides/dropped.md': 'old' });
+    expect(run('sync-docs.mjs', out).status).toBe(0);
+    expect(existsSync(join(out, 'guides', 'dropped.md'))).toBe(false);
+  });
+
+  // The real check is check-links, on the built site. This one is required on
+  // every PR, and it catches a heading renamed in a published doc.
+  it('link only to headings that exist', () => {
+    const out = tree();
+    expect(run('sync-docs.mjs', out).status).toBe(0);
+    const prose = new Map<string, string>(
+      PAGES.map((p: any) => [
+        `/${p.slug}/`,
+        readFileSync(join(out, `${p.slug}.md`), 'utf8').replace(
+          /^ *(`{3,}|~{3,}).*\n[\s\S]*?^ *\1 *$/gm,
+          '',
+        ),
+      ]),
     );
-    expect(examples.length).toBeGreaterThan(3);
+    const headings = new Map(
+      [...prose].map(([url, text]) => [url, headingIds(text)]),
+    );
+    const broken: string[] = [];
+    let checked = 0;
+    for (const [url, text] of prose)
+      for (const [, path, id] of text.matchAll(
+        /\]\((\/[^)#\s]*)?#([^)\s]+)\)/g,
+      )) {
+        checked += 1;
+        if (!headings.get(path ?? url)?.has(decodeURIComponent(id!)))
+          broken.push(`${url} -> ${path ?? ''}#${id}`);
+      }
+    expect(broken).toEqual([]);
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('list the examples, each with its prompt', () => {
+    const readme = readFileSync(
+      join(REPO_ROOT, 'examples', 'README.md'),
+      'utf8',
+    );
+    const examples = readExamples(readme);
+    // A row the parser cannot read would be missing from the site, silently.
+    const rows = readme.match(/^\|(?! *(Example |-)).*$/gm)!;
+    expect(examples.length).toBe(rows.length);
+    // The site prints the prompt of each top-level example.
+    const top = examples.filter(({ path }: any) => !path.includes('/'));
+    expect(top.length).toBeGreaterThan(3);
+    for (const { path } of top)
+      expect(
+        existsSync(join(REPO_ROOT, 'examples', path, 'prompt.txt')),
+        path,
+      ).toBe(true);
     for (const { path } of examples)
       expect(existsSync(join(REPO_ROOT, 'examples', path)), path).toBe(true);
   });
@@ -184,6 +252,7 @@ describe('check-links', () => {
         'index.html': html + COUNTER,
         'guides/a/index.html': `<h2 id="one">One</h2>${counter}`,
         'page.css': '',
+        'a file.txt': '',
       }),
     );
 
@@ -200,6 +269,7 @@ describe('check-links', () => {
   it.each([
     ['a missing page', '/guides/b/', 'is not on the site'],
     ['a missing heading', '/guides/a/#two', 'has no such heading'],
+    ['a folder with no page', '/guides/', 'is not on the site'],
     // Canary's own results are public, and the site does not advertise them.
     ["canary's own report", '/reports/canary/', 'is not on the site'],
     ['the reports front page', '/reports/', 'is not on the site'],
@@ -207,6 +277,10 @@ describe('check-links', () => {
     const r = check(`<a href="${href}"></a>`);
     expect(r.status).toBe(1);
     expect(r.out).toContain(`/: ${href} ${message}`);
+  });
+
+  it('reads an address with a space in it', () => {
+    expect(check('<a href="/a%20file.txt"></a>').status).toBe(0);
   });
 
   it('fails on a page that does not count visits', () => {
@@ -226,6 +300,36 @@ describe('check-links', () => {
   it('exits 2 without a built site', () => {
     expect(run('check-links.mjs').status).toBe(2);
     expect(run('check-links.mjs', join(tree(), 'gone')).status).toBe(2);
+  });
+});
+
+describe('when the site is checked', () => {
+  it('is on every build, after the pages are made', () => {
+    const { scripts } = JSON.parse(
+      readFileSync(join(SITE, 'package.json'), 'utf8'),
+    );
+    expect(scripts.build).toBe(
+      'node scripts/sync-docs.mjs && astro build && node scripts/check-links.mjs dist',
+    );
+  });
+
+  it('is on every PR that can change a page', () => {
+    const wf = loadYaml(
+      readFileSync(join(REPO_ROOT, '.github/workflows/site-build.yml'), 'utf8'),
+    ) as any;
+    expect(wf.on.pull_request.paths).toEqual(
+      expect.arrayContaining([
+        'site/**',
+        'docs/**',
+        'examples/**',
+        'agents/skills/lib/site-kit/fonts/**',
+      ]),
+    );
+    expect(wf.jobs.build.steps.map((s: any) => s.run)).toContain(
+      'npm run build --prefix site',
+    );
+    // Every published page comes from a path that starts the workflow.
+    for (const { src } of PAGES) expect(src).toMatch(/^(docs|examples)\//);
   });
 });
 

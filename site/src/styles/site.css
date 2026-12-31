@@ -85,6 +85,10 @@ pre {
   font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
+  transition: background-color 0.12s;
+}
+.button:active {
+  transform: translateY(1px);
 }
 .button:hover {
   background: var(--charcoal-line);
