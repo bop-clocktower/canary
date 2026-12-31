@@ -286,6 +286,11 @@
       "check": "canary verify on Windows",
       "workflow": "verify-windows.yml",
       "reason": "Path-filtered by design: it runs only the suite that starts and stops real commands, and the Windows half of that lives in ts/src/verify. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). The same suite runs on Linux in the required ts job."
+    },
+    {
+      "check": "site journeys",
+      "workflow": "site-journeys.yml",
+      "reason": "Path-filtered by design: it builds the site and opens it in a real Chromium, which only means something when the site, the pages it publishes or the reports changed. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). It also depends on the Playwright browser CDN, and it's new: we want to see how often it's wrong first. The required site build still fails on a broken page or link."
     }
   ],
 

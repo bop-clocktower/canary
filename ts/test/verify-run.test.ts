@@ -365,6 +365,28 @@ describe('verify: proved, failed, not proved', () => {
     expect(p.labels.unchecked).toEqual([flow]);
     expect((await verify()).stdout).toContain(flow);
   });
+
+  it("doesn't count a live pass from a test file that is gone", async () => {
+    app({ command: ['node', 'gone.cjs'] });
+    put(
+      'gone.cjs',
+      `require('fs').rmSync('${PAY}');\nrequire('./runner.cjs');\n`,
+    );
+    const { code, stdout } = await verify();
+    expect(code).toBe(1);
+    expect(stdout).toContain(
+      `${PAY} can't be read, so "live" doesn't count there`,
+    );
+    expect(stdout).toMatch(/^NOT PROVED +checkout/m);
+  });
+
+  it("names a file with a label it doesn't know", async () => {
+    app({}, { tests: { [PAY]: [{ label: 'staging' }], [LOGIN]: [{}] } });
+    const { code, stdout } = await verify();
+    expect(code).toBe(1);
+    expect(stdout).toContain(`${PAY} has a label canary doesn't know`);
+    expect(stdout).toMatch(/^NOT PROVED +checkout/m);
+  });
 });
 
 describe('verify: which report it believes', () => {
@@ -522,6 +544,13 @@ describe('verify: the command', () => {
     expect(res.code).toBe(2);
     expect(res.stderr).toContain("can't start");
     expect(res.stderr).toContain('no-such-program-here');
+  });
+
+  it("exits 2 when the system won't take the command at all", async () => {
+    app({ command: ['node', 'a\0b'] });
+    const res = await verify();
+    expect(res.code).toBe(2);
+    expect(res.stderr).toContain("can't start");
   });
 
   it('escapes a path for Playwright, which reads it as a pattern', async () => {

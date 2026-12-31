@@ -154,6 +154,17 @@ files. That includes a value written for a URL, JSON, HTML or base64. A hash of
 it, or a value the tests split up, isn't recognised. List only variables with
 distinctive values. A value such as `1` hides every `1` in that text.
 
+## A real example
+
+This repo runs it on its own site, with three journeys: the home page, a guide
+and a report.
+
+- [`.canary/coverage.json`](../../.canary/coverage.json) has the journeys.
+- [`site-journeys.yml`](../../.github/workflows/site-journeys.yml) builds the
+  site on a PR and runs the journeys that PR needs.
+- [`site-deploy.yml`](../../.github/workflows/site-deploy.yml) runs all three
+  against the public site after each deploy.
+
 ## Login and test data
 
 Your suite handles both. What works well:

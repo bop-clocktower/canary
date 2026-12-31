@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "node scripts/sync-docs.mjs && astro dev",
     "build": "node scripts/sync-docs.mjs && astro build && node scripts/check-links.mjs dist",
+    "demo-report": "node scripts/demo-report.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
@@ -18,5 +19,8 @@
     "css-select": "7.0.0",
     "css-what": "8.1.0",
     "domutils": "4.1.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
   }
 }
