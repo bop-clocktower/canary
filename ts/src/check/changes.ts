@@ -8,8 +8,7 @@
  * counts as changed.
  */
 
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 import { nulList, readGit } from '../core/safe-git.js';
@@ -30,10 +29,15 @@ export interface Changes {
   /** The file's path from the top of the checkout, or null outside it. */
   fromTop(file: string): string | null;
   /**
-   * Write the tree where the change starts into the empty folder `dir`.
-   * False when git or tar could not.
+   * Lay out the tree where the change starts in the empty folder `dir`: the
+   * alias configs with their text, every other file empty. False when git
+   * could not.
    */
-  unpackBase(dir: string): boolean;
+  sketchBase(dir: string): boolean;
+  /** A file's text where the change starts, by its `fromTop` path, or null. */
+  baseText(path: string): string | null;
+  /** The text of each line the change added to `file`, or null if git can't say. */
+  addedLines(file: string): string[] | null;
   /** Where the change starts, or null when the base could not be used. */
   since: Since | null;
 }
@@ -43,7 +47,9 @@ const unusable = (problem: string): Changes => ({
   paths: [],
   touches: () => true,
   fromTop: () => null,
-  unpackBase: () => false,
+  sketchBase: () => false,
+  baseText: () => null,
+  addedLines: () => null,
   since: null,
 });
 
@@ -137,25 +143,77 @@ export function changesSince(ref: string, path: string): Changes {
       ? null
       : path;
   };
-  const since = { ref, start };
-  const unpackBase = (dir: string): boolean => unpack(top, start, dir);
-  return { problem: null, paths, touches, fromTop, unpackBase, since };
+  // `cat-file` hands back the stored bytes, so no smudge filter (git-lfs, say)
+  // runs, and nothing is fetched.
+  const baseText = (file: string): string | null =>
+    readGit(top, ['cat-file', 'blob', `${start}:${file}`]);
+  return {
+    problem: null,
+    paths,
+    touches,
+    fromTop,
+    sketchBase: (dir) => sketch(top, start, dir, baseText),
+    baseText,
+    addedLines: (file) => {
+      const path = fromTop(file);
+      return path === null ? null : addedLines(top, start, path);
+    },
+    since: { ref, start },
+  };
 }
 
-/** `git archive` into a tar file beside the tree, then `tar` reads it back. */
-function unpack(top: string, start: string, dir: string): boolean {
-  const tar = join(dir, '.base.tar');
-  const tree = join(dir, 'tree');
-  if (readGit(top, ['archive', '--format=tar', '-o', tar, start]) === null) {
-    return false;
+/** The configs a path alias is read from; see `path-aliases.ts`. */
+const ALIAS_CONFIG = /^(?:tsconfig|jsconfig)(?:\.[\w-]+)*\.json$/;
+
+/**
+ * The base tree as the detectors need it. Path aliases are read from the
+ * configs and only checked to exist elsewhere, so the rest are empty files:
+ * no file's text is copied that no one reads. A config that `extends` one
+ * by another name finds it empty, so its aliases are lost at the base.
+ */
+function sketch(
+  top: string,
+  start: string,
+  dir: string,
+  baseText: (file: string) => string | null,
+): boolean {
+  const out = readGit(top, ['ls-tree', '-r', '-z', '--full-tree', start]);
+  if (out === null) return false;
+  // The alias lookup stops at the top of a checkout, which it knows by this.
+  writeFileSync(join(dir, '.git'), '');
+  const made = new Set<string>([dir]);
+  for (const entry of nulList(out)) {
+    const tab = entry.indexOf('\t');
+    const [mode, type] = entry.slice(0, tab).split(' ');
+    const path = entry.slice(tab + 1);
+    // Links and submodules have no base copy. Neither does a path git would
+    // refuse to check out.
+    if (type !== 'blob' || mode === '120000') continue;
+    if (isAbsolute(path) || path.split('/').includes('..')) continue;
+    const file = join(dir, path);
+    const folder = dirname(file);
+    if (!made.has(folder)) mkdirSync(folder, { recursive: true });
+    made.add(folder);
+    const text = ALIAS_CONFIG.test(basename(path)) ? baseText(path) : '';
+    if (text === null) return false;
+    writeFileSync(file, text);
   }
-  try {
-    mkdirSync(tree);
-    const run = spawnSync('tar', ['-xf', tar, '-C', tree], { stdio: 'ignore' });
-    return !run.error && run.status === 0;
-  } finally {
-    rmSync(tar, { force: true });
+  return true;
+}
+
+/** The text of each line `path` gained since `start`, working tree included. */
+function addedLines(top: string, start: string, path: string): string[] | null {
+  const diff = ['diff', '-U0', '--no-renames', '--no-ext-diff', '--no-color'];
+  const out = readGit(top, [...diff, '--no-textconv', start, '--', path]);
+  if (out === null) return null;
+  const lines: string[] = [];
+  let inHunk = false;
+  for (const line of out.split('\n')) {
+    if (line.startsWith('@@')) inHunk = true;
+    else if (line.startsWith('diff --git')) inHunk = false;
+    else if (inHunk && line.startsWith('+')) lines.push(line.slice(1));
   }
+  return lines;
 }
 
 const LOCKFILE =

@@ -23,8 +23,8 @@ under the project's former name) are documented in the
 - **`canary check --base` fails only on findings the PR added.** Before, every
   finding in a changed file counted as new, so a one-line edit to an old test
   file failed on findings that were already there. Now it scans the base copy of
-  each changed file and counts a finding it had as older. `removed-tests` still
-  counts every skip in a changed file.
+  each changed file and counts a finding it had as older, unless the PR added a
+  line that holds it. `removed-tests` still counts every skip in a changed file.
 - **The CI examples for six skills work.** `blackhawk`, `fail-fast`,
   `instrument`, `katana`, `screech` and `signal` were missing
   `--allow-executable-skills`, so in CI they exited 3 without running. The

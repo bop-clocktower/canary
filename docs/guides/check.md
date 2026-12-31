@@ -103,8 +103,16 @@ BASE_REF=origin/main canary skills run canary-katana
 - It always scans the whole path. `--base` only decides what can fail.
 - **Only findings the PR added fail it.** In a changed file, it scans the file's
   copy at the base too, and a finding that was already there is counted as
-  older. A finding is matched by its rule and its test, not its line, so moving
-  a test doesn't make it new. A second copy of an old finding is new.
+  older. A finding is matched by its rule and what it's on, not its line number.
+  For `vacuity` that is the test's name. For `isolation` and `time-dep` it is
+  the text of the line. A second copy of an old finding is new.
+- Each line the PR added that holds that name or text means one fewer can be
+  older. So an old test fixed and a new one written under its name fails. An old
+  test moved within its file can count as new too, when git shows it as added.
+  An old line moved into another test can stay older, when git shows the lines
+  around it as the change.
+- It reads the base with `git cat-file`, so no git filter runs and nothing is
+  fetched. Only the changed files and the `tsconfig`/`jsconfig` files are read.
 - A renamed or moved test file counts as changed, and all its findings as new.
 - `removed-tests` reads the checkout itself, so every skip it finds in a changed
   file counts as new.

@@ -107,13 +107,13 @@ describe('a base copy that cannot be scanned', () => {
     );
   });
 
-  it('throws when the base tree could not be unpacked', () => {
+  it('throws when the base tree could not be laid out', () => {
     const changes = {
       fromTop: () => 'tests/a.test.ts',
-      unpackBase: () => false,
+      sketchBase: () => false,
     } as unknown as Changes;
     let tries = 0;
-    changes.unpackBase = () => {
+    changes.sketchBase = () => {
       tries += 1;
       return false;
     };
@@ -139,7 +139,11 @@ describe('a base copy that cannot be scanned', () => {
         error: 'half done',
       }),
     };
-    const base = { copyOf: (f: string) => f, close: () => {} };
+    const base = {
+      copyOf: (f: string) => f,
+      addedLines: () => [],
+      close: () => {},
+    };
     expect(() => alreadyThere(detector, [finding('/a', 'x')], base)).toThrow(
       'half done',
     );
@@ -153,10 +157,7 @@ describe('a file that is new in the change', () => {
     writeFileSync(added, 'x\n');
     const tree = baseTree({
       fromTop: () => 'tests/b.test.ts',
-      unpackBase: (dir: string) => {
-        mkdirSync(join(dir, 'tree'));
-        return true;
-      },
+      sketchBase: () => true,
     } as unknown as Changes);
     try {
       expect(tree.copyOf(added)).toBeNull();
