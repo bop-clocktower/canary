@@ -16,6 +16,11 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **Our own CI timings go to Honeycomb.** `ci-traces.yml` sends each finished
+  run of the four main checks as a trace: the run, its jobs and their steps, with
+  names, timings, results, branch and SHA. Commit messages, names and emails are
+  not sent. This is for this repo only; nothing in the published package sends
+  data.
 - **`canary trace-outline <trace.zip>` shows a trace's page structure without
   its text.** It prints the last DOM in a Playwright trace with text, labels,
   values and URLs masked. Text shows only when it is a literal in a file passed
