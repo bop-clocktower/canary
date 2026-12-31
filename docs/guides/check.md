@@ -134,8 +134,10 @@ exit 2, and the message names the file.
   on `main` to catch it.
 - **A wrong test that does check something.** It finds tests that can't fail for
   the right reason, not tests that expect the wrong value.
-- **A target imported through a TypeScript path alias.** Those tests are only
-  partly checked. Name the target with `// @covers <symbol>`.
+- **A target imported through a workspace package or a bundler-only alias.**
+  Those tests are only partly checked. Aliases in `tsconfig.json` or
+  `jsconfig.json` are followed. For the rest, name the target with
+  `// @covers <symbol>`.
 
 - **Some deleted tests.** A test whose title is a variable isn't seen. A record
   of an earlier deletion also excuses a later one of the same test in the same

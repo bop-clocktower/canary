@@ -380,6 +380,21 @@ describe('a script that gives no usable answer', () => {
     expect(out).not.toContain('No new findings');
   });
 
+  it('says a file was too large to read', () => {
+    put(A, source('stays'));
+    put('fake.mjs', answer({ ...okSkips, oversize: [A] }, {}));
+    const report = runCheck({
+      path: join(root, 'tests'),
+      cwd: root,
+      detectors: [removedTestsDetector(join(root, 'fake.mjs'))],
+      baselines: [],
+      base: 'main',
+    });
+    expect(report.detectors[0]!.skipped).toEqual([
+      { name: A, reason: 'the file is too large to read' },
+    ]);
+  });
+
   it('keeps the skipped tests it found when the diff half stops', () => {
     branch();
     put(A, source('stays'));
