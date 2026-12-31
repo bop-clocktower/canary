@@ -169,6 +169,14 @@ codes and what it can't catch.
 
 **Best for:** Stopping new weak tests without fixing every old one first.
 
+### [Verify Guide](./verify.md)
+
+`canary verify --list` shows which critical journeys a PR touches and which
+tests can prove they still work. It can't run them yet. Covers the config, what
+a PR can and can't change, and exit codes.
+
+**Best for:** Asking "which of the flows that matter does this PR touch?"
+
 ### [Coverage Map Guide](./coverage-map.md)
 
 `canary coverage-map report` lists every deployable in the tree from framework

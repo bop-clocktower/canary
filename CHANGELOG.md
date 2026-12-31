@@ -52,7 +52,15 @@ under the project's former name) are documented in the
   `.canary/quarantine.json`, and any left on `.only`. A renamed test counts as
   deleted. Deleted tests need `--base`. It exits 3 if a check read no tests or
   didn't finish. `vacuity-check` still works, and now names `canary check` on
-  stderr. See [the guide](docs/guides/check.md).
+  stderr. With `--base` it also sees a submodule that moved when the repo tells
+  git to ignore submodules. See [the guide](docs/guides/check.md).
+- **`canary verify --list` shows which critical journeys a PR needs.** Mark a
+  journey `"critical": true` in `.canary/coverage.json` and add a `verify` block
+  that says how its tests run. With `--base <ref>` the list names the journeys
+  the change touches, why, and the tests that can prove them. The journeys and
+  their rules come from the base, so a PR can't lower its own bar, and the list
+  names what the PR changes. It starts no tests yet. It exits 3 if no journey is
+  critical or the base can't be used. See [the guide](docs/guides/verify.md).
 - **Canary has a product site.** `meet-canary.vercel.app` has a home page,
   Features, Guides, Docs and Examples, with search. The guides and docs come from
   the Markdown in this repo. The QA reports move to `/reports/` there, and the

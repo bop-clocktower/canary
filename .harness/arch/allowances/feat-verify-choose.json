@@ -1,0 +1,13 @@
+{
+  "reason": "canary verify phase 1 (docs/changes/verify/proposal.md): module-size 78469->79230 (+761) and coupling 72->75 (+3), measured with `harness check-arch --json` (CLI 14.2.0) once in a clean detached worktree on main at 881c84d7 and once on this branch with that main merged in. The recorded floor is 78346, so 123 of the 884 lines over it were already on main. The growth is the feature: ts/src/verify/ and the config source and shared repo reader in ts/src/coverage-map/inputs/. The three violation ids are coupling. ts/src/verify/cli.ts at 0.86 is a CLI wiring module, the shape .harness/perf-baseline.json already allows for ts/src/**/cli.ts. ts/src/verify/plan.ts at 0.82 is the orchestrator, and ts/src/verify/tests.ts at 0.86 calls coverage-map's own discovery and placement so the two commands can't disagree; both have a named entry in that file. The complexity, function-length and coupling findings in config.ts, settings.ts and inputs/repo.ts were fixed in code. Written by the change author; not an owner approval.",
+  "categories": {
+    "coupling": 75,
+    "module-size": 79230
+  },
+  "violationIds": [
+    "d677a65e03001e52073a1f512a09daadb5d70ac5afb6677359d2d4e3ada4afe1",
+    "aab5157a6f45fd2270782d1a11912bc627e1790de7bfe8599433362e47aaa385",
+    "65df152d10b93a8b896205cda4cd10248d8c7ec88e9744eb201b7400acf1c16b"
+  ],
+  "createdFrom": "881c84d7"
+}

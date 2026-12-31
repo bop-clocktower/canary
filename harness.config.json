@@ -31,7 +31,8 @@
         "util",
         "coverage-map",
         "audit",
-        "check"
+        "check",
+        "verify"
       ]
     },
     {
@@ -99,6 +100,11 @@
       "name": "check",
       "pattern": "ts/src/check/**",
       "allowedDependencies": ["core", "util"]
+    },
+    {
+      "name": "verify",
+      "pattern": "ts/src/verify/**",
+      "allowedDependencies": ["check", "coverage-map", "core", "util"]
     },
     {
       "name": "guardian",
@@ -435,6 +441,16 @@
       "ts/src/check/time-dep.ts",
       "ts/src/check/types.ts",
       "ts/src/check/vacuity.ts",
+      "ts/src/coverage-map/inputs/repo.ts",
+      "ts/src/coverage-map/inputs/source.ts",
+      "ts/src/verify/choose.ts",
+      "ts/src/verify/cli.ts",
+      "ts/src/verify/combine.ts",
+      "ts/src/verify/config.ts",
+      "ts/src/verify/plan.ts",
+      "ts/src/verify/render.ts",
+      "ts/src/verify/settings.ts",
+      "ts/src/verify/tests.ts",
       "ts/src/core/covers-target.ts",
       "ts/src/core/safe-git.ts",
       "ts/src/core/path-aliases.ts",
@@ -726,6 +742,16 @@
       "ts/src/check/time-dep.ts",
       "ts/src/check/types.ts",
       "ts/src/check/vacuity.ts",
+      "ts/src/coverage-map/inputs/repo.ts",
+      "ts/src/coverage-map/inputs/source.ts",
+      "ts/src/verify/choose.ts",
+      "ts/src/verify/cli.ts",
+      "ts/src/verify/combine.ts",
+      "ts/src/verify/config.ts",
+      "ts/src/verify/plan.ts",
+      "ts/src/verify/render.ts",
+      "ts/src/verify/settings.ts",
+      "ts/src/verify/tests.ts",
       "ts/src/core/covers-target.ts",
       "ts/src/core/safe-git.ts",
       "ts/src/core/path-aliases.ts",

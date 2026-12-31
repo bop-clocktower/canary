@@ -14,12 +14,8 @@
  * rows; `ci/` reads the `wired` level; `grading/` sets cell states and the
  * headline; `report/` counts and prints it.
  */
-import { join } from 'node:path';
-
-import { readTextOrNull } from '../core/fs-glob.js';
 import { wireFiles } from './ci/wired.js';
 import { gradeMap } from './grading/grade-map.js';
-import { discover } from './inputs/discover.js';
 import { CORE_FINDERS } from './inputs/endpoints.js';
 import {
   directoryPaths,
@@ -28,7 +24,7 @@ import {
 } from './inputs/journeys.js';
 import { buildMap } from './map.js';
 import { loadManifest } from './inputs/manifest.js';
-import { loadMarkers } from './markers.js';
+import { readRepo } from './inputs/repo.js';
 import { readRuns, suiteFeatures } from './inputs/runs.js';
 import {
   loadTemplates,
@@ -38,7 +34,6 @@ import {
 import {
   headCommit,
   isDirectory,
-  listTreeFiles,
   rootPrefix,
   type GitRunner,
 } from './inputs/tree.js';
@@ -107,9 +102,7 @@ function readInputs(root: string, opts: BuildOptions) {
     manifest: manifest.manifest,
     features: suiteFeatures(runs.results),
   });
-  const tree = listTreeFiles(root, opts.git);
-  const read = (rel: string): string | null => readTextOrNull(join(root, rel));
-  const discovery = discover(tree.files, loadMarkers(), read);
+  const { tree, read, discovery } = readRepo(root, opts.git);
   return {
     manifest,
     templates,

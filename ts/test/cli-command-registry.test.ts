@@ -63,6 +63,7 @@ const EXPECTED_COMMANDS = [
   'trace-outline',
   'audit',
   'check',
+  'verify',
   'scaling-curve',
   'permission-matrix',
   'ci-ready',

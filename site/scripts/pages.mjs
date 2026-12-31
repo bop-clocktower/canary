@@ -117,6 +117,12 @@ export const SECTIONS = [
             'canary check needs a version of Canary newer than 12.0.0.',
           ),
           guide(
+            'verify',
+            'See which journeys a PR needs',
+            'List the critical user journeys a pull request touches, with canary verify --list.',
+            'canary verify needs a version of Canary newer than 12.0.0.',
+          ),
+          guide(
             'pr-guardian',
             'Review coverage on every PR',
             'Set up PR Guardian to report changed code that no test covers.',
