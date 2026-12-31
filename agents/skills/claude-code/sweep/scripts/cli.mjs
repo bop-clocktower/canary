@@ -7,13 +7,14 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 const SKILL = 'canary-sweep';
 const PACKAGE = 'canary-test-cli@latest';
 const NOTE = `${SKILL}: running the published copy from ${PACKAGE}`;
-const NO_NPX = `${SKILL}: could not start npx. Install the CLI: npm install -g ${PACKAGE}`;
+const NOT_RUN = `${SKILL}: could not get ${PACKAGE}, so nothing was checked. Install it: npm install -g ${PACKAGE}`;
+const EXIT_NOT_RUN = 3;
 
 const complete = existsSync(
   new URL('../../../lib/hardening/output.mjs', import.meta.url),
@@ -24,28 +25,53 @@ const skill = complete ? await import('./main.mjs') : null;
 export const CLI_SPEC = skill?.CLI_SPEC;
 export const main = skill?.main;
 
-function runPublished(argv) {
-  console.error(NOTE);
-  const args = ['-y', '-p', PACKAGE, 'canary', 'skills', 'run', SKILL];
-  args.push('--allow-executable-skills', '--', ...argv);
+// npx only fetches the package and says where it is. Running the skill with
+// `canary skills run` would let a .canary/skills folder in the current repo
+// replace it, and starting npx here would read the repo's .npmrc.
+function publishedCli() {
+  const args = ['-y', '-p', PACKAGE, 'node', '-p', 'process.env.PATH'];
   // Windows can't start npx.cmd without a shell, so run its script.
   const npx = path.join(
     path.dirname(process.execPath),
     'node_modules/npm/bin/npx-cli.js',
   );
-  const run =
-    process.platform === 'win32'
-      ? spawnSync(process.execPath, [npx, ...args], { stdio: 'inherit' })
-      : spawnSync('npx', args, { stdio: 'inherit' });
-  if (run.error) console.error(NO_NPX);
-  return run.status ?? 1;
+  const [command, first] =
+    process.platform === 'win32' ? [process.execPath, [npx]] : ['npx', []];
+  const run = spawnSync(command, [...first, ...args], {
+    cwd: os.homedir(),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  if (run.status !== 0) return undefined;
+  return run.stdout
+    .trim()
+    .split(path.delimiter)
+    .map((bin) => path.join(bin, '../canary-test-cli/agents/skills'))
+    .filter((skills) =>
+      existsSync(path.join(skills, 'lib/hardening/output.mjs')),
+    )
+    .map((skills) =>
+      path.join(skills, 'claude-code', SKILL.slice(7), 'scripts/cli.mjs'),
+    )
+    .find((cli) => existsSync(cli));
+}
+
+function runPublished(argv) {
+  console.error(NOTE);
+  const cli = publishedCli();
+  if (!cli) {
+    console.error(NOT_RUN);
+    return EXIT_NOT_RUN;
+  }
+  const run = spawnSync(process.execPath, [cli, ...argv], { stdio: 'inherit' });
+  return run.status ?? EXIT_NOT_RUN;
 }
 
 const entry = process.argv[1];
 if (
   entry &&
   existsSync(entry) &&
-  realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  realpathSync(entry) === realpathSync(new URL(import.meta.url))
 ) {
   const argv = process.argv.slice(2);
   // Not process.exit(): it cuts off output still in the pipe (#791).

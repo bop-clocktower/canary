@@ -479,9 +479,13 @@ than printing help.
 
 `cli.mjs` is a small starter and `main.mjs` holds the skill's code.
 `npx skills add` copies one skill folder without the shared `lib/`, so
-`main.mjs` can't load there. The starter notices and runs the published CLI's
-copy through `npx` instead (#2194). `test/skill-standalone.test.ts` keeps every
-starter identical apart from its name and exports.
+`main.mjs` can't load there. The starter notices, has `npx` fetch the published
+CLI, and runs that package's own copy (#2194). It doesn't use
+`canary skills run`, which would let a `.canary/skills/` folder in the current
+repo replace the skill without anyone agreeing to it. If the package can't be
+fetched, it exits 3, because nothing was checked.
+`test/skill-standalone.test.ts` keeps every starter identical apart from its
+name and exports.
 
 ### Other shared modules
 
