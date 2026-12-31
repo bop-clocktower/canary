@@ -19,8 +19,9 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { familyOf } from '../src/verify/processes.js';
 import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
 import { useQuietFixtureGit } from './git-fixture-testkit.js';
 
@@ -51,8 +52,7 @@ const toTest = ({ title = 'works', status = 'expected', label, error, tries }) =
   }],
 });
 if (fake.output) console.log(fake.output);
-if (fake.raw !== undefined) fs.writeFileSync('results.json', fake.raw);
-else if (!fake.noReport) {
+const write = () => {
   fs.writeFileSync('results.json', JSON.stringify({
     config: { rootDir: process.cwd() },
     stats: { startTime: fake.startTime ?? new Date().toISOString() },
@@ -61,6 +61,14 @@ else if (!fake.noReport) {
       title: file, file, specs: list.map(toTest),
     })),
   }));
+};
+if (fake.raw !== undefined) fs.writeFileSync('results.json', fake.raw);
+else if (!fake.noReport) write();
+if (fake.leftBehind) {
+  // It holds the output open after the command has ended.
+  const left = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'inherit', detached: true });
+  fs.writeFileSync('left.pid', String(left.pid));
+  left.unref();
 }
 if (fake.hang) {
   const beat = (name) => "setInterval(() => require('fs').writeFileSync('" + name + "', String(Date.now())), 50)";
@@ -68,6 +76,7 @@ if (fake.hang) {
   spawn(process.execPath, ['-e', beat('child.beat')], { stdio: 'ignore' });
   spawn(process.execPath, ['-e', beat('detached.beat')], { stdio: 'ignore', detached: true });
   if (fake.ignoreSignals) process.on('SIGINT', () => {});
+  if (fake.reportOnStop) process.on('SIGINT', () => { write(); process.exit(0); });
   setInterval(() => {}, 1000);
 } else process.exitCode = fake.exit ?? 0;
 `;
@@ -135,6 +144,8 @@ interface Fake {
   errors?: string[];
   hang?: boolean;
   ignoreSignals?: boolean;
+  reportOnStop?: boolean;
+  leftBehind?: boolean;
   exit?: number;
 }
 const fake = (what: Fake = {}): void => put('fake.json', JSON.stringify(what));
@@ -408,6 +419,48 @@ describe('verify: which report it believes', () => {
     expect(row(p, 'checkout').verdict).toBe(verdict);
   });
 
+  it('ignores a recent report the command did not touch', async () => {
+    app({}, { noReport: true });
+    put(
+      REPORT,
+      JSON.stringify({
+        config: { rootDir: root },
+        stats: { startTime: new Date().toISOString() },
+        suites: [],
+      }),
+    );
+    expect((await json(1)).run.problem).toContain('earlier run');
+  });
+
+  it('ignores an old file moved into place, whatever time it claims', async () => {
+    app({
+      command: [
+        'node',
+        '-e',
+        "require('fs').renameSync('cached.json', 'results.json')",
+      ],
+    });
+    put(
+      'cached.json',
+      JSON.stringify({
+        config: { rootDir: root },
+        stats: { startTime: new Date(Date.now() + 60_000).toISOString() },
+        suites: [],
+      }),
+    );
+    const old = new Date('2020-01-01T00:00:00Z');
+    utimesSync(join(root, 'cached.json'), old, old);
+    expect((await json(1)).run.problem).toContain('earlier run');
+  });
+
+  it('shows the end of long output, not the start', async () => {
+    const output = Array.from({ length: 40 }, (_, i) => `step ${i + 100}`);
+    app({}, { noReport: true, output: output.join('\n') });
+    const { stdout } = await verify();
+    expect(stdout).toContain('step 139');
+    expect(stdout).not.toContain('step 109');
+  });
+
   it.each([
     ['was not written', { noReport: true, output: 'no browser found' }],
     ['is not JSON', { raw: '{', output: 'no browser found' }],
@@ -506,6 +559,48 @@ describe('verify: the command', () => {
     expect(asked()).toEqual([PAY, LOGIN]);
   });
 
+  it.each([
+    ['any other runner', 'runner.cjs', './-pay.spec.ts'],
+    ['Playwright', 'bin/playwright.cjs', '/-pay\\.spec\\.ts'],
+  ])(
+    'does not pass a file that starts with a dash as an option to %s',
+    async (_, runner, argument) => {
+      app();
+      put(runner, RUNNER);
+      put('-pay.spec.ts', spec());
+      config({ command: ['node', runner] }, [
+        { id: 'checkout', critical: true, paths: ['-pay.spec.ts'] },
+      ]);
+      await verify();
+      expect(asked()).toEqual([argument]);
+    },
+  );
+
+  it('does not wait for a process that keeps the output open', async () => {
+    app({}, { leftBehind: true });
+    const started = Date.now();
+    try {
+      await json(0);
+      expect(Date.now() - started).toBeLessThan(15_000);
+    } finally {
+      process.kill(Number(read('left.pid')), 'SIGKILL');
+    }
+  });
+
+  it('does not time out at once on a very long limit', async () => {
+    app({ minutes: 1e9 });
+    expect((await json(0)).run.timedOut).toBe(false);
+  });
+
+  it('leaves no signal handler behind', async () => {
+    const counts = (): number[] =>
+      ['SIGINT', 'SIGTERM', 'SIGHUP'].map((s) => process.listenerCount(s));
+    const before = counts();
+    app();
+    await json(0);
+    expect(counts()).toEqual(before);
+  });
+
   it.each([[undefined], [''], ['  ']])(
     'exits 3 and starts nothing when a variable is %j',
     async (value) => {
@@ -588,6 +683,77 @@ describe('verify: secrets', () => {
   });
 });
 
+describe('verify: forms of a secret', () => {
+  it.each([
+    ['one value starts another', ['zq', 'zq-rest9'], 'zq-rest9', 'rest9'],
+    ['escaped as JSON', ['ab"cd9'], 'ab\\"cd9', 'cd9'],
+    ['encoded as a form', ['ab cd&9'], 'ab+cd%269', 'cd%269'],
+    ['spaced twice', ['open  sesame'], 'open  sesame', 'sesame'],
+    ['full of pattern characters', ['a+b(9'], 'a+b(9', 'b(9'],
+    ['with one line quoted', ['{\nzebra9\n}'], 'got zebra9', 'zebra9'],
+    [
+      'half removed by the report reader',
+      ['me@shop.test:zebra9'],
+      'me@shop.test:zebra9',
+      'zebra9',
+    ],
+  ])('hides a value %s', async (_, values, printed, never) => {
+    const env = Object.fromEntries(values.map((v, i) => [`E2E_${i}`, v]));
+    const bad = { status: 'unexpected', error: `Error: ${printed}` };
+    app(
+      { env: Object.keys(env) },
+      { exit: 1, tests: { [PAY]: [bad], [LOGIN]: [{}] } },
+    );
+    for (const args of [[], ['--json']]) {
+      const { stdout } = await verify(args, env);
+      expect(stdout).toContain('***');
+      expect(stdout).not.toContain(never);
+    }
+  });
+
+  it("applies canary's own redaction to what the tests printed", async () => {
+    const token = 'abc123'.repeat(7);
+    app({}, { noReport: true, output: `got ${token}` });
+    const { stdout } = await verify();
+    expect(stdout).toContain('got <token>');
+    expect(stdout).not.toContain(token);
+  });
+
+  it('hides a value before it cuts a long line', async () => {
+    const env = { E2E_KEY: 'zebra-crossing' };
+    const output = `${'y '.repeat(147)}${env.E2E_KEY}`;
+    app({ env: ['E2E_KEY'] }, { noReport: true, output });
+    expect((await verify([], env)).stdout).not.toContain('zebra');
+  });
+
+  it('drops the line that the output limit cut in half', async () => {
+    const env = { E2E_KEY: 'zebra-crossing' };
+    // The last 64 KB start five characters into the value.
+    const first = `${env.E2E_KEY} said`;
+    const rest = 'y'.repeat(64 * 1024 - first.length - 1 + 5 - 1);
+    app({ env: ['E2E_KEY'] }, { noReport: true, output: `${first}\n${rest}` });
+    const { stdout } = await verify([], env);
+    expect(stdout).toContain('yyy');
+    expect(stdout).not.toContain('crossing');
+  });
+
+  it('hides a value the report reader would cut in half', async () => {
+    const env = { E2E_KEY: 'zebra-crossing' };
+    const head = 'Error: boom\n';
+    // The reader keeps 2000 characters, which ends inside the value.
+    const filler = 'y '.repeat(1000).slice(0, 2000 - head.length - 8);
+    const error = `${head}${filler}\n${env.E2E_KEY}`;
+    const bad = { status: 'unexpected', error };
+    app(
+      { env: ['E2E_KEY'] },
+      { exit: 1, tests: { [PAY]: [bad], [LOGIN]: [{}] } },
+    );
+    const { stdout } = await verify([], env);
+    expect(stdout).toContain('Error: boom');
+    expect(stdout).not.toContain('zebra');
+  });
+});
+
 describe('verify: the time limit', () => {
   // A new node process takes far longer to start on Windows, and both of the
   // runner's children have to be up before the limit.
@@ -620,6 +786,63 @@ describe('verify: the time limit', () => {
     },
   );
 
+  it.skipIf(process.platform === 'win32')(
+    'reads what a runner wrote when told to stop, and still fails',
+    async () => {
+      app(
+        { minutes: 0.05 },
+        { hang: true, noReport: true, reportOnStop: true },
+      );
+      const p = await json(1);
+      expect(p.run).toMatchObject({
+        exitCode: 0,
+        timedOut: true,
+        problem: null,
+      });
+      expect(p.status).toBe('not-proved');
+      expect(verdicts(p)).toEqual({
+        checkout: 'not-proved',
+        'sign-in': 'not-proved',
+      });
+    },
+  );
+
+  // Where there is no /proc, the list of processes comes from `ps`.
+  it.skipIf(process.platform === 'win32')(
+    'stops the group even when processes cannot be listed',
+    async () => {
+      app(
+        { minutes: 0.05, command: [process.execPath, 'runner.cjs'] },
+        { hang: true, ignoreSignals: true },
+      );
+      vi.stubEnv('PATH', '');
+      try {
+        await json(1);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+      expect(await beating('child.beat')).toBe(false);
+    },
+  );
+
+  it('does not prove a journey with a file the limit never reached', async () => {
+    app({ minutes: 0.05 }, { hang: true, tests: { [PAY]: [{}] } });
+    put('e2e/checkout/refund.spec.ts', spec());
+    config({ minutes: 0.05 }, [
+      { id: 'checkout', critical: true, paths: ['e2e/checkout/**'] },
+    ]);
+    expect(verdicts(await json(1))).toEqual({ checkout: 'not-proved' });
+  });
+
+  it('shows the output of a cut-off run even with a failed test', async () => {
+    const bad = { status: 'unexpected' };
+    app(
+      { minutes: 0.05 },
+      { hang: true, output: 'last words', tests: { [PAY]: [bad] } },
+    );
+    expect((await verify()).stdout).toContain('last words');
+  });
+
   it('does not prove a journey with tests that were cut off', async () => {
     const cut = { title: 'pays by card', status: 'skipped' };
     app(
@@ -632,6 +855,35 @@ describe('verify: the time limit', () => {
     expect(stdout).toContain('time limit');
   });
 
+  const started = async (): Promise<void> => {
+    while (!existsSync(join(root, 'detached.beat'))) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  };
+
+  it.each([
+    ['SIGINT', 130],
+    ['SIGHUP', 129],
+  ] as const)('stops the tests on %s too', async (signal, code) => {
+    app({}, { hang: true });
+    const running = verify();
+    await started();
+    process.emit(signal, signal);
+    expect((await running).code).toBe(code);
+  });
+
+  it('does not wait for the grace period on a second signal', async () => {
+    app({}, { hang: true, ignoreSignals: true });
+    const running = verify();
+    await started();
+    const told = Date.now();
+    process.emit('SIGTERM', 'SIGTERM');
+    await new Promise((r) => setTimeout(r, 200));
+    process.emit('SIGTERM', 'SIGTERM');
+    expect((await running).code).toBe(143);
+    expect(Date.now() - told).toBeLessThan(9000);
+  });
+
   it('stops the tests when canary itself is told to stop', async () => {
     app({}, { hang: true });
     const running = verify();
@@ -642,6 +894,24 @@ describe('verify: the time limit', () => {
     expect((await running).code).toBe(143);
     expect(await beating('child.beat')).toBe(false);
     expect(await beating('detached.beat')).toBe(false);
+  });
+});
+
+describe('verify: which processes it stops', () => {
+  const proc = (pid: number, parent: number, group: number) => ({
+    pid,
+    parent,
+    group,
+  });
+  const found = (all: ReturnType<typeof proc>[]) =>
+    familyOf(10, all, [proc(10, 1, 10), proc(20, 10, 20)]).map((p) => p.pid);
+
+  it('leaves alone a new process that reuses a pid', () => {
+    expect(found([proc(20, 1, 99)])).toEqual([]);
+  });
+
+  it('stops what joined a group whose leader has ended', () => {
+    expect(found([proc(21, 1, 20)])).toEqual([21]);
   });
 });
 
