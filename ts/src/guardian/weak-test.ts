@@ -17,6 +17,7 @@ import {
   walkDiff,
 } from './pr-check.js';
 import { hasAssertion, isAssertionFreeTest } from '../core/quality-scorer.js';
+import { blankMultilineInteriors } from '../core/string-literals.js';
 
 // Test-file extension -> the quality scorer's framework. Unknown -> pytest.
 const TEST_FRAMEWORK_BY_EXT: Record<string, string> = {
@@ -120,14 +121,44 @@ function fileAtRoot(root: string, path: string): VisibleFile | null {
   }
 }
 
+/**
+ * The lines that sit wholly inside a multi-line string, so a `test(` there is
+ * sample text (#2150). It needs the whole file: the diff when it adds the file,
+ * else the file on disk when it agrees with every line the diff adds. Without
+ * either, no line is skipped.
+ */
+function linesInStrings(
+  file: VisibleFile,
+  disk: VisibleFile | null,
+  path: string,
+): Set<number> {
+  // Added lines only: the diff walk reads a phantom blank line past its end.
+  const agrees = (whole: VisibleFile): boolean =>
+    [...file.added].every((n) => whole.text.get(n) === file.text.get(n));
+  const whole = file.eof !== null ? file : disk && agrees(disk) ? disk : null;
+  if (whole?.eof == null) return new Set();
+  const lines = Array.from(
+    { length: whole.eof },
+    (_, i) => whole.text.get(i + 1) ?? '',
+  );
+  const python = path.endsWith('.py');
+  const code = blankMultilineInteriors(lines.join('\n'), { python, path });
+  const inside = new Set<number>();
+  code.split('\n').forEach((line, i) => {
+    if (line.trim() === '' && lines[i]!.trim() !== '') inside.add(i + 1);
+  });
+  return inside;
+}
+
 /** The enclosing test's declaration line in the contiguous visible run, or null. */
 function enclosingTestDecl(
   file: VisibleFile,
   lineNo: number,
   declRe: RegExp,
+  inStrings: Set<number>,
 ): number | null {
   for (let n = lineNo; file.text.has(n); n--) {
-    if (declRe.test(file.text.get(n)!)) return n;
+    if (!inStrings.has(n) && declRe.test(file.text.get(n)!)) return n;
   }
   return null;
 }
@@ -231,12 +262,13 @@ function weakBlocksIn(
   unit: ChangedUnit,
   framework: string,
   helpers: string[],
+  inStrings: Set<number>,
 ): LineRange[] {
   const declRe = framework === 'pytest' ? TEST_DECL_PY : TEST_DECL_JS;
   const seen = new Set<number>();
   const weak: LineRange[] = [];
   for (const lineNo of linesInRanges(unit.added_ranges)) {
-    const start = enclosingTestDecl(file, lineNo, declRe);
+    const start = enclosingTestDecl(file, lineNo, declRe, inStrings);
     if (start === null || seen.has(start)) continue;
     seen.add(start);
     const end = blockEnd(file, start, framework === 'pytest');
@@ -276,7 +308,9 @@ export function buildWeakTestFindings(
     const framework = frameworkForTestPath(unit.path);
     const disk = fileAtRoot(repoRoot, unit.path);
     const helpers = assertingHelpers(disk ? [file, disk] : [file], framework);
-    for (const [start, end] of weakBlocksIn(file, unit, framework, helpers)) {
+    const inStrings = linesInStrings(file, disk, unit.path);
+    const blocks = weakBlocksIn(file, unit, framework, helpers, inStrings);
+    for (const [start, end] of blocks) {
       const title = testTitle(file.text.get(start)!);
       findings.push(
         new GuardianFinding({
