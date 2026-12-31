@@ -68,6 +68,9 @@ under the project's former name) are documented in the
   checked. The journeys and their rules come from the base, so a PR can't lower
   its own bar. `--list` shows what would run and starts nothing. See
   [the guide](docs/guides/verify.md).
+- **`canary verify` runs on canary's own site.** Three journeys open the home
+  page, a guide and the demo report in a real browser. They run on PRs that
+  change the site, and on the public site after each deploy.
 - **Canary has a product site.** `meet-canary.vercel.app` has a home page,
   Features, Guides, Docs and Examples, with search. The guides and docs come from
   the Markdown in this repo. The QA reports move to `/reports/` there, and the

@@ -25,3 +25,23 @@ doesn't exist. [`site-build.yml`](../.github/workflows/site-build.yml) runs it
 on every PR and has to pass before a merge, and
 [`site-deploy.yml`](../.github/workflows/site-deploy.yml) publishes the site
 every day. See [QA site](../docs/wiki/QA-Site.md) for the reports beside it.
+
+## Critical journeys
+
+[`e2e/`](e2e/) opens the site in a real browser: the home page, a guide and the
+demo report. [`canary verify`](../docs/guides/verify.md) runs them on PRs that
+change the site, and on the public site after each deploy. The journeys are in
+[`.canary/coverage.json`](../.canary/coverage.json).
+
+To run them here, install Chromium once, build, then verify. They open the last
+build, so build again after a change:
+
+```bash
+npm ci --prefix ts && npm run build --prefix ts
+site/node_modules/.bin/playwright install chromium
+npm run build --prefix site && npm run demo-report --prefix site
+node ts/bin/canary.js verify
+```
+
+Set `SITE_URL=https://meet-canary.vercel.app` on the last line to open the
+public site instead.

@@ -1,0 +1,71 @@
+{
+  "schema": "canary.coverage-config/1",
+  "journeys": [
+    {
+      "id": "home-page",
+      "critical": true,
+      "paths": [
+        "site/e2e/home.spec.mjs",
+        "site/src/pages/index.astro",
+        "site/src/components/**",
+        "site/src/layouts/**",
+        "site/src/styles/**",
+        "site/public/**",
+        "site/astro.config.mjs",
+        "docs/assets/**",
+        "docs/branding/mascot/**",
+        "agents/skills/lib/site-kit/fonts/**"
+      ]
+    },
+    {
+      "id": "read-a-guide",
+      "critical": true,
+      "paths": [
+        "site/e2e/guides.spec.mjs",
+        "site/src/**",
+        "site/scripts/**",
+        "site/astro.config.mjs",
+        "agents/skills/lib/site-kit/fonts/**",
+        "docs/assets/**",
+        "docs/branding/mascot/**",
+        "docs/examples/**",
+        "docs/features/**",
+        "docs/guides/**",
+        "docs/wiki/**"
+      ]
+    },
+    {
+      "id": "open-a-report",
+      "critical": true,
+      "paths": [
+        "site/e2e/report.spec.mjs",
+        "site/scripts/demo-report.mjs",
+        ".github/site/**",
+        "agents/skills/claude-code/barda/**",
+        "agents/skills/lib/**",
+        "scripts/demo-feed.mjs",
+        "scripts/lib/**"
+      ]
+    }
+  ],
+  "verify": {
+    "command": [
+      "node",
+      "site/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config",
+      "site/playwright.config.mjs"
+    ],
+    "report": "site/playwright-report/journeys.json",
+    "ranAgainst": "live",
+    "minutes": 10,
+    "unrelated": [
+      "*.md",
+      "ts/**",
+      "npm/**",
+      "agents/skills/test/**",
+      "docs/changes/**",
+      "docs/knowledge/**"
+    ]
+  }
+}

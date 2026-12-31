@@ -215,6 +215,8 @@ const CACHED = [
   'harness-quality.yml skills-validate',
   'harness-quality.yml ts-validate',
   'site-build.yml build',
+  'site-deploy.yml journeys',
+  'site-journeys.yml journeys',
   'verify-windows.yml windows',
 ];
 
@@ -267,7 +269,7 @@ function holdsWrite(wf: Workflow, job: Job): boolean {
 
 describe('#1979 npm installs restore a cache unless the job is sensitive', () => {
   it('finds every job that runs npm ci (zero would pass vacuously)', () => {
-    expect(npmCiJobs.length).toBe(17);
+    expect(npmCiJobs.length).toBe(19);
   });
 
   it('classifies every npm ci job exactly once', () => {

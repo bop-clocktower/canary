@@ -356,7 +356,9 @@ We stop after each phase to look at the results.
 3. **The base is where the PR left the base branch.** A journey marked critical
    since then isn't required until the PR is updated. Using the newest commit
    would fail PRs for tests they don't have yet.
-4. **The time limit is 10 minutes.** It's a guess. We check it against the
-   canary site's real run time in phase 3.
+4. **The time limit is 10 minutes.** It was a guess. The canary site's three
+   journeys take about 5 seconds, on a build and on the public site, so it holds
+   there. `anti-kragle`'s journeys log in and use a database, so check it again
+   in phase 4.
 5. **A PR that affects no critical journey exits 0.** Exit 3 would block every
    docs PR wherever `verify` is a required check.

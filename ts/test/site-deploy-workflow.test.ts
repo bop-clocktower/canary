@@ -41,9 +41,9 @@ interface Job {
 const text = read('.github/workflows/site-deploy.yml');
 const wf = loadYaml(text) as {
   on: Record<string, unknown>;
-  jobs: Record<'build' | 'deploy', Job>;
+  jobs: Record<'build' | 'deploy' | 'journeys', Job>;
 };
-const { build, deploy } = wf.jobs;
+const { build, deploy, journeys } = wf.jobs;
 const bodyOf = (job: Job, name: string) => {
   const step = job.steps.find((s) => s.name === name);
   if (!step?.run) throw new Error(`no step "${name}"`);
@@ -110,6 +110,17 @@ describe('site-deploy.yml triggers and secrets', () => {
     expect(deploy.needs).toBe('build');
   });
 
+  it('runs every critical journey on the public site, after the deploy', () => {
+    expect(journeys.needs).toBe('deploy');
+    expect(JSON.stringify(journeys)).not.toContain('secrets.');
+    const run = journeys.steps.find(
+      (s) => s.name === 'Run every critical journey',
+    );
+    // With `--base` it would run only what one change needs.
+    expect(run?.run).toBe('node ts/bin/canary.js verify');
+    expect(run?.env).toEqual({ SITE_URL: 'https://meet-canary.vercel.app' });
+  });
+
   it('checks for leaks after building and before uploading', () => {
     const names = build.steps.map((s) => s.name);
     const order = [
@@ -153,7 +164,7 @@ describe('site-deploy.yml triggers and secrets', () => {
   ];
 
   it('lets nothing step around a failed check', () => {
-    for (const job of [build, deploy]) {
+    for (const job of [build, deploy, journeys]) {
       expect(job).not.toHaveProperty('continue-on-error');
       expect(job.if).toBeUndefined();
       for (const s of job.steps) {
@@ -161,7 +172,9 @@ describe('site-deploy.yml triggers and secrets', () => {
         expect(s.if, s.name).toBe(
           job === build && SUITE_STEPS.includes(s.name ?? '')
             ? "steps.suites.outputs.run == 'true'"
-            : undefined,
+            : s.name === 'Keep the traces of failed tests'
+              ? 'failure()'
+              : undefined,
         );
       }
     }
