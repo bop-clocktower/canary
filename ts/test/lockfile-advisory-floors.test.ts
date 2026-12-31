@@ -55,13 +55,14 @@ describe('lockfile advisory floors', () => {
   // - minimatch: GHSA-p9q2-3w37-w9wr (11.0.25). Older ones: GHSA-g3hv-75wg-m249
   //   (#1707), GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 (#1810),
   //   GHSA-3924-r96c-gp9w (#1854).
-  // - glob: GHSA-qxr8-q827-836c (#2143), no 13.x backport.
+  // - glob: GHSA-w4g8-mp59-hhc3 (15.0.14). Older ones: GHSA-ph72-6qx5-m2gq,
+  //   GHSA-qxr8-q827-836c (#2143).
   // - qs: #1706.
   it.each([
     ['ts', 'minimatch', '11.0.25'],
     ['ts', 'qs', '6.16.1'],
     ['npm', 'minimatch', '11.0.25'],
-    ['npm', 'glob', '14.0.6'],
+    ['npm', 'glob', '15.0.14'],
   ])('%s resolves every %s at or above %s', (dir, name, floor) => {
     const found = resolved(lockPackages(dir), name);
     // A zero denominator would pass vacuously.
