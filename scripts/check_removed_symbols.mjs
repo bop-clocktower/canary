@@ -98,7 +98,7 @@ const REMOVED_SYMBOLS = [
 const INCLUDE_PATHS = [
   'README.md',
   'AGENTS.md',
-  'CLAUDE.md',
+  '.claude/CLAUDE.md',
   // The removed-action stub prints install advice to every pinned consumer.
   'action.yml',
   'docs/wiki',

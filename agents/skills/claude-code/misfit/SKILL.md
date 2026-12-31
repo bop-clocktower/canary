@@ -12,6 +12,10 @@ requires: [node>=20]
 
 # Canary Misfit
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Inject faults at Playwright's `route` layer — no application change needed — and
 report which flows **degrade gracefully** and which **shatter**.
 

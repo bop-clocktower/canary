@@ -27,6 +27,10 @@ requires: [node>=20]
 
 # Canary Cry
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A demo that dies on a double-click was never tested the way a nervous buyer
 clicks. canary-cry sweeps **ordinary user flows** with the abuse real people
 commit, and its success criterion is **state corruption**: the platform left in

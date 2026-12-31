@@ -26,6 +26,10 @@ requires: [node>=20]
 
 # Canary: Mission Briefing
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A charter is a short plan for a person doing manual or exploratory verification.
 It says what to verify by hand, which edge cases this particular diff invites,
 which existing tests already touch the changed code, and which changed lines

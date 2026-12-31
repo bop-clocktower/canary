@@ -1,0 +1,288 @@
+// canary-savant -- order-dependence and isolation detector (Tier-1 static scan).
+//
+// The always-on static tier flags, with no test execution, the shared-state
+// smells that predict order-dependent tests: module-level mutables, setup
+// without teardown, mutated process singletons, order-coupled names.
+//
+//   <paths>    files or directories to scan (default: the current directory).
+//   --json     emit machine-readable findings instead of human text.
+//   --strict   exit 1 when there are findings (default is advisory: exit 0).
+//
+// Tier-0: no LLM, no network, no secrets, no dependency on any other skill.
+// Invoked via `canary skills run canary-savant -- [paths] [--json] [--strict]`.
+
+import fs from 'node:fs';
+import { scanPaths, toJson } from './scanner.mjs';
+import { confirm, locatePolluters, realPolluterSeams } from './runner.mjs';
+import { RULES } from './rules.mjs';
+import {
+  createParser,
+  formatUsageError,
+  EXIT_USAGE,
+  logJson,
+  logNote,
+  logText,
+} from '../../../lib/parse-args.mjs';
+import * as baseline from '../../../lib/scan-baseline-run.mjs';
+import { unreadableNote } from '../../../lib/source-walk.mjs';
+
+export const SCHEMA_VERSION = 1;
+
+// --- no-silent-abstention (#508 D2, skill-CLI convention half) ---------------
+//
+// Skill CLIs never import the engine, so they cannot call `gateOutcome`. They
+// honour the doctrine by CONVENTION, emitting the same greppable line it does.
+// agents/skills/test/gate-conformance.test.ts holds them to it: a row whose
+// fixture collapses the denominator and asserts the loud outcome.
+//
+// U+26A0 / U+2014 are written as escapes so this source stays ASCII, matching
+// ts/src/core/gate-result.ts.
+const ABSTAINED_LINE =
+  '\u{26A0} Abstained \u{2014} verified zero items; this is not a pass.';
+
+const PREFIX = 'canary-savant:';
+
+// The rules block is GENERATED from RULES, never hand-typed, so a new rule
+// appears in --help the moment it is registered.
+const USAGE =
+  'usage: canary-savant [-h] [--json] [--strict] [--confirm] [--seed N]\n' +
+  '                     [--baseline FILE | --update-baseline FILE\n' +
+  '                     [--allow-growth]] [--] [path ...]\n' +
+  '\n' +
+  'Order-dependence and isolation detector: flags the shared-state smells that\n' +
+  'predict order-dependent tests, and optionally confirms them dynamically.\n' +
+  '\n' +
+  'positional arguments:\n' +
+  '  path        files or directories to scan (default: the current directory)\n' +
+  '\n' +
+  'options:\n' +
+  '  -h, --help  show this help message and exit\n' +
+  '  --json      emit machine-readable findings instead of human text\n' +
+  '  --strict    exit 1 when there are findings (default is advisory: exit 0)\n' +
+  '  --confirm   run the opt-in Tier-2 dynamic confirmer (executes the suite)\n' +
+  '  --seed N    shuffle seed for --confirm (default: random)\n' +
+  '\n' +
+  baseline.BASELINE_HELP +
+  '\n\n' +
+  'rules:\n' +
+  RULES.map((r) => `  ${r.ruleId} (${r.severity})`).join('\n');
+
+function summary(result) {
+  const bySeverity = {};
+  for (const f of result.findings) {
+    bySeverity[f.severity] = (bySeverity[f.severity] || 0) + 1;
+  }
+  return {
+    files_scanned: result.filesScanned,
+    findings: result.findings.length,
+    by_severity: bySeverity,
+    suppressed: result.suppressed ?? 0,
+    skipped_nested_repos: result.nestedRepos ?? [],
+    unreadable_files: result.unreadable ?? [],
+  };
+}
+
+// What the total leaves out: inline-ignored lines, and files it can't read.
+function leftOutNote(result) {
+  const n = result.suppressed ?? 0;
+  const ignored = n ? `\n${n} suppressed (inline savant-ignore).` : '';
+  return ignored + unreadableNote(result);
+}
+
+function renderText(result) {
+  const count = result.findings.length;
+  const files = result.filesScanned;
+  const fp = files === 1 ? '' : 's';
+  // #508: zero suspects over zero scanned files is an ABSENT result, not a
+  // clean one. Findings outrank abstention, so this is the no-findings path.
+  if (!count && !files) {
+    return (
+      `${ABSTAINED_LINE} No file matched the given paths, so there is ` +
+      'nothing to report. Point at a directory that holds test files, or ' +
+      'pass a file directly.' +
+      leftOutNote(result)
+    );
+  }
+  if (!count) {
+    return (
+      `No order-dependence suspects (${files} file${fp} scanned).` +
+      leftOutNote(result)
+    );
+  }
+  const sp = count === 1 ? '' : 's';
+  const lines = [
+    `${count} order-dependence suspect${sp} in ${files} file${fp}:`,
+    '',
+  ];
+  for (const f of result.findings) {
+    const file = baseline.oneLine(f.file); // #2042: a path is one line
+    lines.push(`  ${file}:${f.line}  [${f.severity}] ${f.ruleId}`);
+    lines.push(`      ${f.snippet}`);
+    lines.push(`      why: ${f.why}`);
+  }
+  lines.push('');
+  lines.push(
+    'Advisory by default. Re-run with --strict to fail the step on findings.',
+  );
+  return lines.join('\n') + leftOutNote(result);
+}
+
+/**
+ * savant takes paths, so it gets the `--` end-of-options terminator and treats
+ * a lone `-` as a positional, as argparse does.
+ *
+ * `--seed` is the flag that made the shared int type worth having: a bad value
+ * used to decay to `Math.floor(Math.random() * 1e6)` at exit 0, silently
+ * randomizing the one flag whose entire purpose is reproducibility. The shared
+ * parser rejects a non-integer AND an integer past the safe range (#479).
+ */
+export const CLI_SPEC = {
+  prog: 'canary-savant',
+  booleans: {
+    '--json': 'json',
+    '--strict': 'strict',
+    '--confirm': 'confirm',
+    ...baseline.BASELINE_FLAGS.booleans,
+  },
+  values: {
+    '--seed': { key: 'seed', type: 'int' },
+    ...baseline.BASELINE_FLAGS.values,
+  },
+  positionals: { key: 'paths', defaults: ['.'] },
+};
+
+const parseArgs = createParser(CLI_SPEC);
+
+const SKIPPED_STATUSES = ['no_plugin', 'baseline_red', 'unknown_framework'];
+
+function victimLines(v) {
+  const lines = [`  order-dependent: ${v.victim}`];
+  if (v.polluter) {
+    lines.push(`    polluted by: ${v.polluter}`);
+    if (v.reproduce) lines.push(`    reproduce: ${v.reproduce}`);
+  } else if (v.note) {
+    lines.push(`    ${v.note}`);
+  } else if (v.exhausted) {
+    lines.push(
+      `    no single culprit isolated; smallest reproducing prefix: ` +
+        `${v.minimalPrefix?.length ?? '?'} test(s)`,
+    );
+  }
+  return lines;
+}
+
+function victimsLines(dyn) {
+  if (!dyn.victims.length) {
+    return ['  No order-dependence confirmed under this seed.'];
+  }
+  const lines = dyn.victims.flatMap(victimLines);
+  if (dyn.reproduce && !dyn.victims.some((v) => v.polluter)) {
+    lines.push(`  reproduce: ${dyn.reproduce}`);
+  }
+  if (dyn.framework === 'vitest') {
+    lines.push('  (vitest: victims detected; polluter bisect is pytest-only)');
+  }
+  return lines;
+}
+
+export function renderConfirm(dyn) {
+  if (SKIPPED_STATUSES.includes(dyn.status)) {
+    return `\nTier 2 (dynamic): skipped - ${dyn.message}`;
+  }
+  const lines = [`Tier 2 (dynamic): seed ${dyn.seed}`, ...victimsLines(dyn)];
+  if (dyn.nondeterministic.length) {
+    lines.push(
+      `  (${dyn.nondeterministic.length} nondeterministic flake(s) - not order, handed off)`,
+    );
+  }
+  return `\n${lines.map(baseline.oneLine).join('\n')}`; // #2042
+}
+
+function runConfirm(paths, opts) {
+  const seed = Number.isFinite(opts.seed)
+    ? opts.seed
+    : Math.floor(Math.random() * 1e6);
+  const dyn = confirm(paths, { seed });
+  // Phase 3: name the polluter behind each victim. pytest only - vitest has
+  // no CLI-driven ordered per-test run, so it gets victims but no bisection.
+  if (dyn.status === 'ok' && dyn.victims.length && dyn.framework === 'pytest') {
+    dyn.victims = locatePolluters(
+      dyn.victims,
+      dyn.order,
+      realPolluterSeams(paths),
+    );
+  }
+  return dyn;
+}
+
+function emit(opts, result, dyn, bl) {
+  if (!opts.json) {
+    const text = renderText(result) + (dyn ? renderConfirm(dyn) : '');
+    console.log(logText(baseline.withBaselineText(text, bl)));
+    return;
+  }
+  const payload = {
+    schema_version: SCHEMA_VERSION,
+    findings: result.findings.map(toJson),
+    summary: summary(result),
+  };
+  if (dyn) {
+    payload.dynamic = {
+      status: dyn.status,
+      seed: dyn.seed,
+      victims: dyn.victims,
+      nondeterministic: dyn.nondeterministic,
+      reproduce: dyn.reproduce,
+      ...(dyn.message ? { message: dyn.message } : {}),
+    };
+  }
+  if (bl) payload.baseline = baseline.baselineJson(bl);
+  console.log(logJson(JSON.stringify(payload, null, 2)));
+}
+
+// Baseline owns the static exit (#1322); --confirm victims stay --strict's.
+const baselineExit = (bl, strictVictims) =>
+  bl.exitCode === 0 && strictVictims ? 1 : bl.exitCode;
+
+function exitCodeFor(opts, result, dyn, bl) {
+  const victims = Boolean(dyn?.victims.length);
+  if (bl) return baselineExit(bl, opts.strict && victims);
+  if (!opts.strict) return 0; // advisory by default (D3)
+  if (!result.filesScanned) return 3; // abstained, distinct from 1 (real)
+  return result.findings.length || victims ? 1 : 0;
+}
+
+export function main(argv = []) {
+  const parsed = parseArgs(argv);
+  const { positionals: paths, opts, help } = parsed;
+  const error = parsed.error ?? baseline.baselineFlagError(opts);
+
+  // Usage and parse errors resolve before any filesystem work, so `--help`
+  // never reports a missing path and a typo never half-runs a scan.
+  if (help) {
+    console.log(USAGE);
+    return 0;
+  }
+  if (error) {
+    console.error(formatUsageError(CLI_SPEC.prog, error));
+    return EXIT_USAGE;
+  }
+
+  for (const entry of paths) {
+    if (!fs.existsSync(entry)) {
+      console.error(logNote(`${PREFIX} path not found: ${entry}`));
+      // A missing path is a usage error, not a finding (#955).
+      return EXIT_USAGE;
+    }
+  }
+
+  const result = scanPaths(paths);
+  const bl = baseline.skillBaseline(CLI_SPEC.prog, opts, result);
+  if (bl?.error) {
+    console.error(logNote(`${PREFIX} ${baseline.oneLine(bl.error)}`));
+    return EXIT_USAGE;
+  }
+  const dyn = opts.confirm ? runConfirm(paths, opts) : undefined;
+  emit(opts, result, dyn, bl);
+  return exitCodeFor(opts, result, dyn, bl);
+}

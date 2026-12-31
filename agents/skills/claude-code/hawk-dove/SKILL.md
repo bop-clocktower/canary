@@ -15,6 +15,10 @@ requires: [node>=20]
 
 # Canary Hawk-Dove
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A gate tuned too hawkish blocks good PRs and gets muted; too dovish and defects
 walk through. Tuning that balance needs to know, for past findings, which were
 real. Nobody records that, so this skill records it first. It is the

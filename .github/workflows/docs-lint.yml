@@ -45,11 +45,12 @@ jobs:
       # serves that day, on every PR. Bump it deliberately.
       # `.harness/learnings.md` is named explicitly (#1447): the `**/*.md` glob
       # skips dot-directories, so without it the file drifted past 80 columns.
+      # `.claude/CLAUDE.md` is named for the same reason (#2194).
       - name: Run markdownlint
         run:
           npx --yes markdownlint-cli@0.50.1 "**/*.md" .harness/learnings.md
-          --ignore node_modules --ignore plugins --ignore agents/agents --ignore
-          agents/commands
+          .claude/CLAUDE.md --ignore node_modules --ignore plugins --ignore
+          agents/agents --ignore agents/commands
 
   fences:
     name: Code fences open and close correctly

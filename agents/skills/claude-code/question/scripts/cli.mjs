@@ -1,149 +1,79 @@
 #!/usr/bin/env node
-// canary-question -- test defect, product defect, or environment? (#613)
+// Starts canary-question. The code is in main.mjs.
 //
-// For ONE failing test, assemble the evidence canary already persists (the
-// run-history store, optionally a git diff of the culprit range and one Tier-0
-// detector envelope) into a brief: three hypotheses in a fixed order, the
-// evidence for and against each, what could not be read, and what would tell
-// them apart. It never picks one. A wrong triage is worse than none: calling a
-// real product defect a flaky test is how defects escape.
-//
-// Advisory only (D10): exit 0 for every brief, abstention included. 1 = a
-// named input could not be read or --out could not be written. 2 = usage.
-// There is no --strict: this tool must never fail a job on its own reading.
-//
-// Invoked via `canary skills run canary-question -- --test NAME [...]`.
+// `npx skills add` copies only this folder, without the shared code main.mjs
+// imports (#2194). Then this runs the published CLI's copy instead. Every skill
+// needs its own starter, because nothing outside the folder is there to share.
 
-import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-import {
-  createParser,
-  formatUsageError,
-  EXIT_USAGE,
-  logReport,
-  logNote,
-} from '../../../lib/parse-args.mjs';
-import {
-  DEFAULT_HISTORY,
-  buildTimeline,
-  readStore,
-  selectTarget,
-} from './history.mjs';
-import { diffEvidence } from './diff.mjs';
-import { loadFindings } from './findings.mjs';
-import { abstentionFor, assembleBrief } from './brief.mjs';
-import { renderJson, renderMarkdown } from './render.mjs';
-import { isMain } from '../../../lib/is-main.mjs';
-import { systemErrorReason } from '../../../lib/hardening/output.mjs';
+const SKILL = 'canary-question';
+const PACKAGE = 'canary-test-cli@latest';
+const NOTE = `${SKILL}: running the published copy from ${PACKAGE}`;
+const NOT_RUN = `${SKILL}: could not get ${PACKAGE}, so nothing was checked. Install it: npm install -g ${PACKAGE}`;
+const EXIT_NOT_RUN = 3;
 
-const PREFIX = 'canary-question:';
+const complete = existsSync(
+  new URL('../../../lib/hardening/output.mjs', import.meta.url),
+);
+/** @type {typeof import('./main.mjs')} */
+const skill = complete ? await import('./main.mjs') : null;
 
-const USAGE =
-  'usage: canary-question [-h] --test NAME [--suite NAME] [--history PATH]\n' +
-  '                       [--findings PATH] [--repo DIR] [--json] [--out PATH]\n' +
-  '\n' +
-  'Evidence brief for one failing test: test defect, product defect, or\n' +
-  'environment -- the evidence for and against each. It does not choose.';
+export const CLI_SPEC = skill?.CLI_SPEC;
+export const main = skill?.main;
 
-// `--history` has no default ON PURPOSE: null is how main tells a dark default
-// store from a typo'd path (spec D9; same device as canary-signal --ledger).
-export const CLI_SPEC = {
-  prog: 'canary-question',
-  booleans: { '--json': 'json' },
-  values: {
-    '--test': { key: 'test' },
-    '--suite': { key: 'suite' },
-    '--history': { key: 'history' },
-    '--findings': { key: 'findings' },
-    '--repo': { key: 'repo' },
-    '--out': { key: 'out' },
-  },
-  defaults: { repo: '.' },
-  required: ['--test'],
-};
-
-const parseArgs = createParser(CLI_SPEC);
-
-/** @returns {string|null} null on success */
-function writeArtifact(out, text) {
-  try {
-    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    fs.writeFileSync(out, text, 'utf8');
-    return null;
-  } catch (exc) {
-    return `cannot write artifact: ${systemErrorReason(exc)}`;
-  }
-}
-
-function loadInputs(args) {
-  try {
-    return {
-      store: readStore(args.history ?? DEFAULT_HISTORY, args.history !== null),
-      findings: args.findings === null ? null : loadFindings(args.findings),
-    };
-  } catch (exc) {
-    return { error: exc.message };
-  }
-}
-
-/** Everything assembleBrief needs; the git diff is read only when not abstaining. */
-function gather(args, { store, findings }) {
-  const timeline = buildTimeline(store.runs, {
-    test: args.test,
-    suite: args.suite,
+// npx only fetches the package and says where it is. Running the skill with
+// `canary skills run` would let a .canary/skills folder in the current repo
+// replace it, and starting npx here would read the repo's .npmrc.
+function publishedCli() {
+  const args = ['-y', '-p', PACKAGE, 'node', '-p', 'process.env.PATH'];
+  // Windows can't start npx.cmd without a shell, so run its script.
+  const npx = path.join(
+    path.dirname(process.execPath),
+    'node_modules/npm/bin/npx-cli.js',
+  );
+  const [command, first] =
+    process.platform === 'win32' ? [process.execPath, [npx]] : ['npx', []];
+  const run = spawnSync(command, [...first, ...args], {
+    cwd: os.homedir(),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const { target, lastPass } = selectTarget(timeline.observations);
-  const abstained = abstentionFor(timeline, target, args.suite);
-  const diff = abstained
-    ? null
-    : diffEvidence({ repo: args.repo, target, lastPass });
-  return {
-    test: args.test,
-    suite: args.suite,
-    historyDark: store.dark,
-    timeline,
-    target,
-    lastPass,
-    abstained,
-    diff,
-    findings,
-  };
+  if (run.status !== 0) return undefined;
+  return run.stdout
+    .trim()
+    .split(path.delimiter)
+    .map((bin) => path.join(bin, '../canary-test-cli/agents/skills'))
+    .filter((skills) =>
+      existsSync(path.join(skills, 'lib/hardening/output.mjs')),
+    )
+    .map((skills) =>
+      path.join(skills, 'claude-code', SKILL.slice(7), 'scripts/cli.mjs'),
+    )
+    .find((cli) => existsSync(cli));
 }
 
-function emit(args, brief) {
-  const text = args.json ? renderJson(brief) : renderMarkdown(brief);
-  console.log(logReport(text, args.json));
-  const failure = args.out
-    ? writeArtifact(args.out, logReport(text, args.json))
-    : null;
-  if (failure) {
-    console.error(logNote(`${PREFIX} ${failure}`));
-    return 1;
+function runPublished(argv) {
+  console.error(NOTE);
+  const cli = publishedCli();
+  if (!cli) {
+    console.error(NOT_RUN);
+    return EXIT_NOT_RUN;
   }
-  return 0;
+  const run = spawnSync(process.execPath, [cli, ...argv], { stdio: 'inherit' });
+  return run.status ?? EXIT_NOT_RUN;
 }
 
-export function main(argv = []) {
-  const { opts: args, help, error } = parseArgs(argv);
-  if (help) {
-    console.log(USAGE);
-    return 0;
-  }
-  if (error) {
-    console.error(formatUsageError(CLI_SPEC.prog, error));
-    return EXIT_USAGE;
-  }
-  const inputs = loadInputs(args);
-  if (inputs.error) {
-    console.error(logNote(`${PREFIX} ${inputs.error}`));
-    return 1;
-  }
-  return emit(args, assembleBrief(gather(args, inputs)));
-}
-
-// `process.exitCode`, not `process.exit()`: a large payload exceeds the pipe
-// buffer and `process.exit` truncates it while still exiting 0 (#791).
-if (isMain(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+const entry = process.argv[1];
+if (
+  entry &&
+  existsSync(entry) &&
+  realpathSync(entry) === realpathSync(new URL(import.meta.url))
+) {
+  const argv = process.argv.slice(2);
+  // Not process.exit(): it cuts off output still in the pipe (#791).
+  process.exitCode = skill ? await skill.main(argv) : runPublished(argv);
 }

@@ -1,130 +1,79 @@
 #!/usr/bin/env node
-// canary-signal -- QA impact digest (#609).
+// Starts canary-signal. The code is in main.mjs.
 //
-// Reads what canary already persists -- the run-history store and the katana
-// quarantine ledger -- and emits a digest of what testing caught in a window,
-// so the work of testing is legible to people who do not open the code.
-//
-// It emits. It does not post: no Slack, no Teams, no webhook, no network.
-// Output is markdown on stdout (with a chat-ready block inside it) and, with
-// --out, the same markdown on disk -- the same contract as canary-screech.
-//
-// Advisory by default (#508 D3): exit 0. Under --strict: 3 = abstained (zero
-// runs in the window), 0 otherwise. There is no exit 1 "red" state -- a
-// digest has nothing to fail on. Read errors exit 1, usage errors 2.
-//
-// Invoked via `canary skills run canary-signal -- --history <jsonl> [...]`.
+// `npx skills add` copies only this folder, without the shared code main.mjs
+// imports (#2194). Then this runs the published CLI's copy instead. Every skill
+// needs its own starter, because nothing outside the folder is there to share.
 
-import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
-import {
-  createParser,
-  formatUsageError,
-  EXIT_USAGE,
-  logNote,
-  logText,
-} from '../../../lib/parse-args.mjs';
-import { DEFAULT_LEDGER, loadLedger, loadRuns } from './sources.mjs';
-import { resolveWindow } from './window.mjs';
-import { tallyDigest } from './tally.mjs';
-import { renderDigest } from './digest.mjs';
-import { isMain } from '../../../lib/is-main.mjs';
-import { systemErrorReason } from '../../../lib/hardening/output.mjs';
+const SKILL = 'canary-signal';
+const PACKAGE = 'canary-test-cli@latest';
+const NOTE = `${SKILL}: running the published copy from ${PACKAGE}`;
+const NOT_RUN = `${SKILL}: could not get ${PACKAGE}, so nothing was checked. Install it: npm install -g ${PACKAGE}`;
+const EXIT_NOT_RUN = 3;
 
-const PREFIX = 'canary-signal:';
+const complete = existsSync(
+  new URL('../../../lib/hardening/output.mjs', import.meta.url),
+);
+/** @type {typeof import('./main.mjs')} */
+const skill = complete ? await import('./main.mjs') : null;
 
-/** Exit code reserved family-wide for "abstained" (#508 D4). */
-const EXIT_ABSTAINED = 3;
+export const CLI_SPEC = skill?.CLI_SPEC;
+export const main = skill?.main;
 
-const USAGE =
-  'usage: canary-signal [-h] --history PATH [--ledger PATH] [--branch NAME]\n' +
-  '                     [--days N] [--until ISO] [--out PATH] [--strict]\n' +
-  '\n' +
-  'QA impact digest: what testing caught, every number beside its denominator.';
-
-// `--ledger` has no default ON PURPOSE: null is how main knows the caller did
-// not name one, which separates a dark source from a typo (spec D10).
-export const CLI_SPEC = {
-  prog: 'canary-signal',
-  booleans: { '--strict': 'strict' },
-  values: {
-    '--history': { key: 'history' },
-    '--ledger': { key: 'ledger' },
-    '--branch': { key: 'branch' },
-    '--days': { key: 'days', type: 'int' },
-    '--until': { key: 'until' },
-    '--out': { key: 'out' },
-  },
-  defaults: { branch: 'main', days: 7 },
-  required: ['--history'],
-};
-
-const parseArgs = createParser(CLI_SPEC);
-
-/** @returns {string|null} null on success */
-function writeArtifact(out, markdown) {
-  try {
-    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    fs.writeFileSync(out, markdown, 'utf8');
-    return null;
-  } catch (exc) {
-    return `cannot write artifact: ${systemErrorReason(exc)}`;
-  }
-}
-
-function loadSources(args) {
-  try {
-    return {
-      runs: loadRuns(args.history),
-      ledger: loadLedger(args.ledger ?? DEFAULT_LEDGER, args.ledger !== null),
-    };
-  } catch (exc) {
-    return { error: exc.message };
-  }
-}
-
-function usageError(message) {
-  console.error(formatUsageError(CLI_SPEC.prog, message));
-  return EXIT_USAGE;
-}
-
-function emit(args, tally) {
-  const { markdown } = renderDigest(tally);
-  console.log(logText(markdown));
-  const failure = args.out ? writeArtifact(args.out, logText(markdown)) : null;
-  if (failure) {
-    console.error(logNote(`${PREFIX} ${failure}`));
-    return 1;
-  }
-  return args.strict && tally.state === 'abstained' ? EXIT_ABSTAINED : 0;
-}
-
-export function main(argv = []) {
-  const { opts: args, help, error } = parseArgs(argv);
-  if (help) {
-    console.log(USAGE);
-    return 0;
-  }
-  if (error) return usageError(error);
-  const resolved = resolveWindow(args.days, args.until);
-  if (resolved.error) return usageError(resolved.error);
-  const sources = loadSources(args);
-  if (sources.error) {
-    console.error(logNote(`${PREFIX} ${sources.error}`));
-    return 1;
-  }
-  const tally = tallyDigest({
-    runs: sources.runs,
-    ledger: sources.ledger,
-    branch: args.branch,
-    window: resolved.window,
+// npx only fetches the package and says where it is. Running the skill with
+// `canary skills run` would let a .canary/skills folder in the current repo
+// replace it, and starting npx here would read the repo's .npmrc.
+function publishedCli() {
+  const args = ['-y', '-p', PACKAGE, 'node', '-p', 'process.env.PATH'];
+  // Windows can't start npx.cmd without a shell, so run its script.
+  const npx = path.join(
+    path.dirname(process.execPath),
+    'node_modules/npm/bin/npx-cli.js',
+  );
+  const [command, first] =
+    process.platform === 'win32' ? [process.execPath, [npx]] : ['npx', []];
+  const run = spawnSync(command, [...first, ...args], {
+    cwd: os.homedir(),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'inherit'],
   });
-  return emit(args, tally);
+  if (run.status !== 0) return undefined;
+  return run.stdout
+    .trim()
+    .split(path.delimiter)
+    .map((bin) => path.join(bin, '../canary-test-cli/agents/skills'))
+    .filter((skills) =>
+      existsSync(path.join(skills, 'lib/hardening/output.mjs')),
+    )
+    .map((skills) =>
+      path.join(skills, 'claude-code', SKILL.slice(7), 'scripts/cli.mjs'),
+    )
+    .find((cli) => existsSync(cli));
 }
 
-// `process.exitCode`, not `process.exit()`: a large payload exceeds the pipe
-// buffer and `process.exit` truncates it while still exiting 0 (#791).
-if (isMain(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+function runPublished(argv) {
+  console.error(NOTE);
+  const cli = publishedCli();
+  if (!cli) {
+    console.error(NOT_RUN);
+    return EXIT_NOT_RUN;
+  }
+  const run = spawnSync(process.execPath, [cli, ...argv], { stdio: 'inherit' });
+  return run.status ?? EXIT_NOT_RUN;
+}
+
+const entry = process.argv[1];
+if (
+  entry &&
+  existsSync(entry) &&
+  realpathSync(entry) === realpathSync(new URL(import.meta.url))
+) {
+  const argv = process.argv.slice(2);
+  // Not process.exit(): it cuts off output still in the pipe (#791).
+  process.exitCode = skill ? await skill.main(argv) : runPublished(argv);
 }

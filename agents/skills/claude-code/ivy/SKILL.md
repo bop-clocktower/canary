@@ -12,6 +12,10 @@ requires: [node>=20]
 
 # Canary Ivy
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A suite that grows every month, or copies the same setup into a dozen files, has
 a real cost that no single PR shows. Ivy makes that growth visible. It reports
 three suite-level facts and stops there:

@@ -23,7 +23,7 @@ const CLI = path.join(
   'claude-code',
   'harley',
   'scripts',
-  'cli.mjs',
+  'main.mjs',
 );
 
 const CODEC_TS = `export function encodeToken(text: string): Uint8Array {

@@ -23,6 +23,10 @@ requires: [node>=20, gh]
 
 # Canary Unquarantine
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 `canary-katana` puts tests into quarantine; nothing took them out. Its own rule
 — "remove the row when the test passes live" — had no step that acted on it. And
 a skipped test never runs, so it can never pass live: a quarantine with no

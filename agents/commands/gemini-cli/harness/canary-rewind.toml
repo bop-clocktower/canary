@@ -29,6 +29,10 @@ requires: [node>=20, git]
 
 # Canary Rewind
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A past failure is only evidence if you can tell how faithfully it was
 reproduced. `canary rewind` reruns the failed test at its recorded commit and
 reports every dimension of the original run as `restored`, `not-restored`, or

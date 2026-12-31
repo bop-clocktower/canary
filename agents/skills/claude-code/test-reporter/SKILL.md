@@ -12,6 +12,10 @@ requires: [node>=20]
 
 # Canary Test Reporter
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Turn a Playwright JSON results file into a human-readable **Markdown** report
 and/or a machine-readable **JSON** artifact. Designed to run after the
 Playwright step in CI (`if: always()`) and upload both files as job artifacts.
@@ -195,8 +199,7 @@ canary history record test-results/results.json --suite e2e
 ```
 
 Run `canary history gaps` afterwards to see which of those consumers the
-recorded fields actually feed — see
-[canary-clocktower](../clocktower/SKILL.md).
+recorded fields actually feed — see [canary-clocktower](../clocktower/SKILL.md).
 
 ## Related skills
 

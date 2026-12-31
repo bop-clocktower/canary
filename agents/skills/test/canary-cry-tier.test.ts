@@ -5,7 +5,7 @@
  * `validate` and `matrix` are deterministic, offline and agent-free by
  * contract (spec "Capability axes"; ADR 0015). Nothing else enforces it: an
  * `import 'node:http'` or a bare global fetch added under scripts/ would keep
- * every other gate green. This walks the STATIC import closure of cli.mjs --
+ * every other gate green. This walks the STATIC import closure of main.mjs --
  * every relative specifier, transitively, the method of
  * ts/test/gen-data-model-free.test.ts -- and forbids network, process and
  * model-SDK modules anywhere in it, plus the network globals that need no
@@ -17,12 +17,15 @@
  * and writes report.md, deterministic and offline, so report.mjs and the
  * pure findings module it takes its exit code from are in the closure too.
  * The P3 executor needs a socket and a child
- * process, so it arrives through ONE lazy dynamic import, in cli.mjs, of one
+ * process, so it arrives through ONE lazy dynamic import, in main.mjs, of one
  * module (execute.mjs), loaded only after a matching --confirm. Dynamic
  * imports are LISTED with their specifiers, never skipped: a second one, a
  * different target, or a non-literal `import(x)` fails here and forces that
  * review. The executor's own closure is walked too, to prove the split is
  * real (it does reach a process module) rather than vacuous.
+ *
+ * cli.mjs only starts main.mjs. It reaches npx when the skill was copied out
+ * without the shared lib/, which skill-standalone.test.ts covers (#2194).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,7 +36,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILLS = path.join(HERE, '..');
-const CLI = path.join(SKILLS, 'claude-code', 'cry', 'scripts', 'cli.mjs');
+const CLI = path.join(SKILLS, 'claude-code', 'cry', 'scripts', 'main.mjs');
 
 /** Bare specifiers that reach a network, a process, or a model. */
 const FORBIDDEN = [
@@ -101,7 +104,7 @@ describe('canary-cry Tier-0 import closure (SC6)', () => {
   it('walks the modules it claims to (a vacuous walk would pass anything)', () => {
     expect(c.files).toEqual(
       expect.arrayContaining([
-        'claude-code/cry/scripts/cli.mjs',
+        'claude-code/cry/scripts/main.mjs',
         'claude-code/cry/scripts/schema.mjs',
         'claude-code/cry/scripts/schema-core.mjs',
         'claude-code/cry/scripts/schema-targets.mjs',
@@ -142,9 +145,9 @@ describe('canary-cry Tier-0 import closure (SC6)', () => {
     expect(r.files).not.toContain('claude-code/cry/scripts/rundir.mjs');
   });
 
-  it('reaches the executor only through one lazy import, in cli.mjs', () => {
+  it('reaches the executor only through one lazy import, in main.mjs', () => {
     expect(c.dynamic).toEqual([
-      'claude-code/cry/scripts/cli.mjs -> ./execute.mjs',
+      'claude-code/cry/scripts/main.mjs -> ./execute.mjs',
     ]);
     expect(c.files).not.toContain('claude-code/cry/scripts/execute.mjs');
   });

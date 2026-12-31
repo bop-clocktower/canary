@@ -32,10 +32,10 @@ under the project's former name) are documented in the
 ### Added
 
 - **Our own CI timings go to Honeycomb.** `ci-traces.yml` sends each finished
-  run of the four main checks as a trace: the run, its jobs and their steps, with
-  names, timings, results, branch and SHA. Commit messages, names and emails are
-  not sent. This is for this repo only; nothing in the published package sends
-  data.
+  run of the four main checks as a trace: the run, its jobs and their steps,
+  with names, timings, results, branch and SHA. Commit messages, names and
+  emails are not sent. This is for this repo only; nothing in the published
+  package sends data.
 - **`canary trace-outline <trace.zip>` shows a trace's page structure without
   its text.** It prints the last DOM in a Playwright trace with text, labels,
   values and URLs masked. Text shows only when it is a literal in a file passed
@@ -49,16 +49,16 @@ under the project's former name) are documented in the
   test results. See [the guide](docs/guides/audit.md).
 - **`canary check` fails a PR only on new test problems.** With `--base <ref>`
   it scans the whole path, fails on findings in files the change touched, and
-  gives older ones as one count. It runs four checks. Three take the
-  baseline files you already have: `vacuity`, the same scan as
-  `canary vacuity-check`, `isolation`, the static scan of `canary-savant`, and
-  `time-dep`, the same scan as `canary-blackhawk`. The fourth, `removed-tests`,
-  finds tests that were deleted or skipped with no row in
-  `.canary/quarantine.json`, and any left on `.only`. A renamed test counts as
-  deleted. Deleted tests need `--base`. It exits 3 if a check read no tests or
-  didn't finish. `vacuity-check` still works, and now names `canary check` on
-  stderr. With `--base` it also sees a submodule that moved when the repo tells
-  git to ignore submodules. See [the guide](docs/guides/check.md).
+  gives older ones as one count. It runs four checks. Three take the baseline
+  files you already have: `vacuity`, the same scan as `canary vacuity-check`,
+  `isolation`, the static scan of `canary-savant`, and `time-dep`, the same scan
+  as `canary-blackhawk`. The fourth, `removed-tests`, finds tests that were
+  deleted or skipped with no row in `.canary/quarantine.json`, and any left on
+  `.only`. A renamed test counts as deleted. Deleted tests need `--base`. It
+  exits 3 if a check read no tests or didn't finish. `vacuity-check` still
+  works, and now names `canary check` on stderr. With `--base` it also sees a
+  submodule that moved when the repo tells git to ignore submodules. See
+  [the guide](docs/guides/check.md).
 - **`canary verify` proves the critical journeys a PR touches.** Mark a journey
   `"critical": true` in `.canary/coverage.json` and add a `verify` block that
   says how its tests run. With `--base <ref>` it runs the tests of the journeys
@@ -72,9 +72,9 @@ under the project's former name) are documented in the
   page, a guide and the demo report in a real browser. They run on PRs that
   change the site, and on the public site after each deploy.
 - **Canary has a product site.** `meet-canary.vercel.app` has a home page,
-  Features, Guides, Docs and Examples, with search. The guides and docs come from
-  the Markdown in this repo. The QA reports move to `/reports/` there, and the
-  old `canary-reports.vercel.app` address redirects to them. The site counts
+  Features, Guides, Docs and Examples, with search. The guides and docs come
+  from the Markdown in this repo. The QA reports move to `/reports/` there, and
+  the old `canary-reports.vercel.app` address redirects to them. The site counts
   visits with Vercel Web Analytics; the reports don't.
 - **`canary-barda --sites` can leave a site off its front page.** An entry with
   `"unlisted": true` is built at its address, with no link to it and a request
@@ -87,10 +87,18 @@ under the project's former name) are documented in the
 
 ### Fixed
 
-- **Tests that import their target through a `tsconfig` path alias are checked in
-  full.** `canary check`, `canary vacuity-check` and `canary-cassandra` read only
-  relative imports, so `@/cart` left a test partly checked, or judged it on its
-  fixture import alone. `canary inventory` dropped those imports too, so
+- **A skill installed on its own now runs.** `npx skills add` copies one skill
+  folder without the code the skills share, so all 23 executable skills crashed
+  on their first import. They now notice and run the published CLI's copy, which
+  `npx` downloads the first time. If it can't, they exit 3. Skills that call
+  `canary` also say how to run it without installing it (#2194).
+- **`claude plugin validate` passes with no warnings.** The plugin has an icon,
+  and files that were not part of it moved: the skills guide is now
+  `docs/guides/agent-skills.md` (#2194).
+- **Tests that import their target through a `tsconfig` path alias are checked
+  in full.** `canary check`, `canary vacuity-check` and `canary-cassandra` read
+  only relative imports, so `@/cart` left a test partly checked, or judged it on
+  its fixture import alone. `canary inventory` dropped those imports too, so
   `ci-ready` called covered code untested. Both now follow `paths` and `baseUrl`
   in the nearest `tsconfig.json` or `jsconfig.json`. A suite that uses aliases
   can show new findings, because more of it is checked (#2134, #1915).
@@ -134,10 +142,10 @@ under the project's former name) are documented in the
   HTML was the page as first served, not as it failed. It now uses
   `canary trace-outline`.
 - **MCP test counts (#1939).** `canary__run_tests` reports the number of
-  executed tests and flags skipped-only runs with `abstained` and a reason.
-  If the tool cannot read a summary, `passed` and `failed` can both be
-  `null`. Check `runner_error` for runner failures, which previously set
-  `failed` to 1. The response still includes the exit code and output.
+  executed tests and flags skipped-only runs with `abstained` and a reason. If
+  the tool cannot read a summary, `passed` and `failed` can both be `null`.
+  Check `runner_error` for runner failures, which previously set `failed` to 1.
+  The response still includes the exit code and output.
 - **Text from a repository can no longer act as a CI command in canary's output
   (#2079, #2129).** A file name, test title or argument holding `::error::`,
   `##[error]` or `##vso[...]` is now escaped in what `canary` and every skill
@@ -154,9 +162,9 @@ under the project's former name) are documented in the
   Timestamps were sorted as text, so the flaky, timeline, summary, spike and
   area reports could use the wrong runs, and `canary history trim` could drop a
   newer run and keep an older one. A crash during a trim no longer leaves half a
-  store. A run whose timestamp cannot be read is now always kept, with a warning,
-  and `--json` counts it as `undated`. Trimming needs write access to the
-  store's folder, not only the file.
+  store. A run whose timestamp cannot be read is now always kept, with a
+  warning, and `--json` counts it as `undated`. Trimming needs write access to
+  the store's folder, not only the file.
 - **`canary history push` and `history migrate` handle files they cannot read
   (#2084).** A missing file now exits 2. `push` refuses a file with a corrupt
   line, and `migrate` counts corrupt lines as skipped.
@@ -185,8 +193,8 @@ under the project's former name) are documented in the
   generated tests read differently from what runs. It exits 2 and names the
   character.
 - **`canary heal-test --pattern` reads regexes after an `if` correctly, and
-  heals more page waits (#2127).** It could remove a wait that is the body of
-  an `if` when a regex holding a quote or backtick stood above it. It now also
+  heals more page waits (#2127).** It could remove a wait that is the body of an
+  `if` when a regex holding a quote or backtick stood above it. It now also
   handles `this.page.waitForTimeout(...)` and `page?.waitForTimeout(...)`, and
   lists waits on any other object's `page`.
 - **Tests below a regex that holds quotes and follows a comment are no longer
@@ -197,12 +205,12 @@ under the project's former name) are documented in the
 - **`review-test` no longer reads a regex as a ratio (#2096).**
   `text.match(/word/g).length` was reported as a ratio pinned to an integer
   (SOUND-003).
-- **`canary-savant` allows a test title that only talks about a run (#2096).**
-  A JavaScript or TypeScript title such as "suffixes a sharded run before the
+- **`canary-savant` allows a test title that only talks about a run (#2096).** A
+  JavaScript or TypeScript title such as "suffixes a sharded run before the
   extension" was reported as depending on order (SV004).
-- **Very long lines with many unclosed regex brackets no longer slow canary
-  down sharply (#2117).** This affected `review-test`, `flake-check`,
-  `vacuity-check` and `heal-test`.
+- **Very long lines with many unclosed regex brackets no longer slow canary down
+  sharply (#2117).** This affected `review-test`, `flake-check`, `vacuity-check`
+  and `heal-test`.
 - **Skipped tables are read as skipped (#1703).** Tests under `xit.each`,
   `xtest.each`, `describe.skip.each` or `xdescribe.each` were read as part of
   the test above, or checked as if they ran.
@@ -213,18 +221,18 @@ under the project's former name) are documented in the
   (#1703):** `page?.waitForTimeout(...)`, `page!.waitForTimeout(...)` and spaces
   around the dot. A call split over two lines is still missed.
 - **The PR guardian reports a changed line in a callback that never ran
-  (#2130),** even when the call around it did. The same goes for the later
-  lines of a short arrow function (`const f = (x) => ...`) that nothing calls.
-  Both read as covered before, so you may see new findings on code that was
-  never tested.
+  (#2130),** even when the call around it did. The same goes for the later lines
+  of a short arrow function (`const f = (x) => ...`) that nothing calls. Both
+  read as covered before, so you may see new findings on code that was never
+  tested.
 - **The PR guardian no longer asks for tests for `.d.mts` and `.d.cts` files
-  (#2130).** They hold only type declarations, like `.d.ts`. If you set your
-  own `heuristicExclude` list, add `**/*.d.mts` and `**/*.d.cts` to it.
+  (#2130).** They hold only type declarations, like `.d.ts`. If you set your own
+  `heuristicExclude` list, add `**/*.d.mts` and `**/*.d.cts` to it.
 - **`canary-katana` sees parameterised tests, and titles on their own line
-  (#2126).** Deleting or skipping an `it.each(...)('title')` or `test.for`
-  test, or one whose title is on the next line, was not recorded and raised no
-  alarm. A deleted `it.skipIf(...)('title')` is now recorded too. Reformatting
-  a title, editing a table or renaming a parameter records nothing.
+  (#2126).** Deleting or skipping an `it.each(...)('title')` or `test.for` test,
+  or one whose title is on the next line, was not recorded and raised no alarm.
+  A deleted `it.skipIf(...)('title')` is now recorded too. Reformatting a title,
+  editing a table or renaming a parameter records nothing.
 - **`canary-katana --check` reads the same forms (#2126).** A repo that already
   has skipped `.each` tests, or skips such as `it.concurrent.skip`, sees them
   reported as unledgered once, and a committed `it.only.each` fails. Run
@@ -298,8 +306,8 @@ says how to migrate.
 
 ### Changed
 
-- **Parameterised tests are counted (#1703).** `vacuity-check`, `review-test` and
-  `inventory` left out `it.each`, `test.each`, `it.for` and tagged-template
+- **Parameterised tests are counted (#1703).** `vacuity-check`, `review-test`
+  and `inventory` left out `it.each`, `test.each`, `it.for` and tagged-template
   tables, and reported their findings on the test above. Expect higher test
   counts, and possibly new findings.
 - **`canary-katana` points out a removed test that may only have been renamed
@@ -325,18 +333,18 @@ says how to migrate.
   the same target, the test is a guard. It becomes a `skipped` entry marked
   `"sibling_positive": true`, so fewer tests are reported and the rest can still
   be audited. JS/TS only.
-- **The `canary.site/1` validator warns about records that disagree (#1151).** It
-  warns when a run's scope is missing from `scopes`, when a suite's latest run
-  has no results, and when `flaky_runs` is more than `window_runs`. The exit code
-  stays 0. `--json` gains `warnings`, and `canary-starling` prints them.
+- **The `canary.site/1` validator warns about records that disagree (#1151).**
+  It warns when a run's scope is missing from `scopes`, when a suite's latest
+  run has no results, and when `flaky_runs` is more than `window_runs`. The exit
+  code stays 0. `--json` gains `warnings`, and `canary-starling` prints them.
 
 ### Fixed
 
-- **`canary ticket-update --dry-run` no longer promises a GitHub comment that the
-  live run cannot post (#1552).** Without a usable `owner/repo`, both exit 1 and
-  say how to name the repository.
-- **`review-test` and `flake-check` no longer go blind after a quoted backtick or
-  triple quote (#1313).** A delimiter inside a string or comment, such as
+- **`canary ticket-update --dry-run` no longer promises a GitHub comment that
+  the live run cannot post (#1552).** Without a usable `owner/repo`, both exit 1
+  and say how to name the repository.
+- **`review-test` and `flake-check` no longer go blind after a quoted backtick
+  or triple quote (#1313).** A delimiter inside a string or comment, such as
   `'```'`, was read as opening a multi-line string, so real sleeps and magic
   timings below it were reported as "No issues found". An unterminated `'` or
   `"` now ends at its own line instead of hiding the code after it.
@@ -371,23 +379,24 @@ says how to migrate.
   a test file's hunks do not match their line counts, `--strict` exits 3 and
   `--json` lists it in `malformed_files`.
 - **`canary-katana` notices a test file renamed to a name that is no longer a
-  test (#2120).** After `flow.test.ts` becomes `flow.ts`, its tests stop running.
-  Each one katana finds in the old file is recorded as removed and can raise the
-  last-coverage alarm, as if the file had been deleted. If the old file cannot be
-  read, katana says so and works from what the diff shows. With a critical-areas
-  map and no alarm, `--strict` then exits 3 instead of 0. A test an older version
-  recorded under the new path gains one row under the old path on a rerun.
-- **`canary-katana --diff-file` reads a series of patches in order (#2120).** With
-  `git format-patch` or `git log -p` output, a test edited in one patch and
-  removed in a later one was missed. A test that is added back later is still not
-  reported.
-- **`canary-katana` reads file names with non-ASCII letters or a space at the end
-  (#2120).** Deleting `test_ö.py` recorded nothing, and a test in `ö.test.ts` was
-  recorded under a garbled path that could not raise its alarm. A ledger row
-  already saved that way stays. Running katana again on the same change adds a row
-  under the real path, and you can delete the old one.
-- **The PR guardian reads each language by its own comment rules (#2119).** A `/*`
-  or `//` in a Python comment or string hid the changed lines below it. An
+  test (#2120).** After `flow.test.ts` becomes `flow.ts`, its tests stop
+  running. Each one katana finds in the old file is recorded as removed and can
+  raise the last-coverage alarm, as if the file had been deleted. If the old
+  file cannot be read, katana says so and works from what the diff shows. With a
+  critical-areas map and no alarm, `--strict` then exits 3 instead of 0. A test
+  an older version recorded under the new path gains one row under the old path
+  on a rerun.
+- **`canary-katana --diff-file` reads a series of patches in order (#2120).**
+  With `git format-patch` or `git log -p` output, a test edited in one patch and
+  removed in a later one was missed. A test that is added back later is still
+  not reported.
+- **`canary-katana` reads file names with non-ASCII letters or a space at the
+  end (#2120).** Deleting `test_ö.py` recorded nothing, and a test in
+  `ö.test.ts` was recorded under a garbled path that could not raise its alarm.
+  A ledger row already saved that way stays. Running katana again on the same
+  change adds a row under the real path, and you can delete the old one.
+- **The PR guardian reads each language by its own comment rules (#2119).** A
+  `/*` or `//` in a Python comment or string hid the changed lines below it. An
   untested first statement in a Python function no longer counts as covered
   because its `def` line ran. In every language, a statement that starts after a
   `;` on the same line is followed to its end. In a language the guardian cannot
@@ -399,16 +408,16 @@ says how to migrate.
   now counts if either reading keeps it. A multi-line template could also get a
   module with runtime code treated as type-only. A long run of empty statements
   no longer makes that check quadratic.
-- **`canary heal-test --pattern` no longer breaks the file it heals (#2121).** It
-  could cut a call in half, empty a Python block, or make the next line depend on
-  an `if`. It now replaces a sleep or wait only when that is a whole statement,
-  and keeps a `pass` in a Python block that held nothing else. `.vue` and
-  `.svelte` files are read as JavaScript, and `.pyw` files as Python.
+- **`canary heal-test --pattern` no longer breaks the file it heals (#2121).**
+  It could cut a call in half, empty a Python block, or make the next line
+  depend on an `if`. It now replaces a sleep or wait only when that is a whole
+  statement, and keeps a `pass` in a Python block that held nothing else. `.vue`
+  and `.svelte` files are read as JavaScript, and `.pyw` files as Python.
 - **`heal-test` lists the sleeps and waits it leaves in place (#1743, #2121).**
   It skipped a call that spans lines, or takes a nested call, and printed "No
   auto-fixable patterns found". It now gives the file, line and reason for each
-  `time.sleep(...)` and `page.waitForTimeout(...)` it does not replace, including
-  one that looks like it is inside a comment or string.
+  `time.sleep(...)` and `page.waitForTimeout(...)` it does not replace,
+  including one that looks like it is inside a comment or string.
 - **`vacuity-check` no longer reads a file name handed to a parser as a script
   handle (#1231).** `parse('x.sh', text)`, or a file name that is only compared,
   made every other test in the file look vacuous. It also follows a
@@ -424,8 +433,8 @@ says how to migrate.
 - **The security ledger reads "not measured" for impossible counts and for a
   tracked `bun.lockb` or `deno.lock` (#1567).** Its freshness check names a
   leftover local audit file.
-- **Text quoted from a feed can no longer forge a CI command or a terminal escape
-  (#1151).** This covers the contract validator's text output and
+- **Text quoted from a feed can no longer forge a CI command or a terminal
+  escape (#1151).** This covers the contract validator's text output and
   `canary-starling`'s stderr.
 - **`canary-katana` escapes the file names it prints (#2120).** A crafted file
   name could be read as a command by the CI log. `--json` output is not covered
@@ -433,11 +442,11 @@ says how to migrate.
 
 ### Security
 
-- **A test file can no longer choose the GitHub server that `canary ticket-update`
-  posts to (#1552).** With `# canary:project: some.host/owner/repo` in the file,
-  `gh` sent the comment to that host, along with `GH_ENTERPRISE_TOKEN` if it was
-  set. Only `owner/repo` is accepted now, from `--project` too. For GitHub
-  Enterprise, set `GH_HOST`.
+- **A test file can no longer choose the GitHub server that
+  `canary ticket-update` posts to (#1552).** With
+  `# canary:project: some.host/owner/repo` in the file, `gh` sent the comment to
+  that host, along with `GH_ENTERPRISE_TOKEN` if it was set. Only `owner/repo`
+  is accepted now, from `--project` too. For GitHub Enterprise, set `GH_HOST`.
 
 ## [11.0.0] - 2026-12-23
 

@@ -15,6 +15,10 @@ requires: [node>=20]
 
 # Canary Savant
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A test that only passes because of the tests that ran before it is a lie that
 passes CI. Savant finds shared-state leakage and names the culprit. The **static
 pass** is the cheap half that runs on every PR and points at the _suspects_. The

@@ -17,6 +17,10 @@ requires: [node>=20]
 
 # Canary Judomaster
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 An escaped defect should leave behind a test that would have caught it. The
 usual shortcut produces a regression test that passes against the very bug it
 was written for, and a test nobody watched failing is indistinguishable from a

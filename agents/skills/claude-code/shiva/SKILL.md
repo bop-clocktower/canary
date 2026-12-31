@@ -14,6 +14,10 @@ requires: [node>=20, git]
 
 # Canary Shiva
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Lady Shiva reads a fighter and anticipates the next move. This skill reads a
 suite's history and the change in front of it, and schedules the files most
 likely to fail first. `canary order` computes the plan; this skill sets it up,

@@ -13,6 +13,10 @@ requires: [node>=20]
 
 # Canary Starling
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A QA page that reads "0 flaky, all suites green" over a feed that carried no
 runs says the opposite of the truth. `canary-starling` composes the one
 `site.json` the canary QA site loads, validates it against the

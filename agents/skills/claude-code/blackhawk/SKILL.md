@@ -14,6 +14,10 @@ requires: [node>=20]
 
 # Canary Blackhawk
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A test that reads the wall clock is a test with a scheduled outage. It passes
 every run you watch, then fails at 23:59:59, on the Sunday the clocks move, or
 on Feb 29. Blackhawk finds those lines before the calendar does.

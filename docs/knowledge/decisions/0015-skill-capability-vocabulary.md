@@ -101,7 +101,7 @@ capability claim:
 - `canary-savant`'s frontmatter and body no longer claim a tier. Its discovery
   description says what it does — a static scan, and an opt-in confirming pass —
   which is more informative than a number a reader had to look up.
-- `agents/skills/README.md` matches the skills it summarises.
+- `docs/guides/agent-skills.md` matches the skills it summarises.
 - New skills state the three axes and do not re-litigate the scale.
   `canary-batwoman` — written here under its pre-rename name `canary-manhunter`,
   see `docs/naming-registry.md` — now describes itself honestly in exactly those

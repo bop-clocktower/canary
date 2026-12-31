@@ -96,7 +96,7 @@ Canary ships as a Claude Code plugin: agents, skills, and a suite of `/canary-*`
 slash commands, plus the `canary-mcp` MCP server. The exact list is
 [.claude-plugin/plugin.json](.claude-plugin/plugin.json). See [Usage](#-usage)
 below for the full surface organized by use case, or the exhaustive catalog in
-[agents/skills/README.md](agents/skills/README.md). Add it as a local
+[docs/guides/agent-skills.md](docs/guides/agent-skills.md). Add it as a local
 marketplace:
 
 ```bash
@@ -228,7 +228,7 @@ Every top-level CLI command supports `--help`; run `canary --help` for the full
 tree. The tables below group the real surface — CLI, Claude Code slash commands,
 and bundled skills — by what you're trying to do. Full per-skill detail (When to
 Use, process, escalation) lives in
-[agents/skills/README.md](agents/skills/README.md).
+[docs/guides/agent-skills.md](docs/guides/agent-skills.md).
 
 ### I want to write a test
 

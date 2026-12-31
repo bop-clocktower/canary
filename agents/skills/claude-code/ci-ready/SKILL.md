@@ -10,6 +10,10 @@ description: >
 
 # Canary: CI Ready
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Analyses a test suite across five dimensions and produces a readiness score. Use
 this before promoting a suite to CI, or as the convergence gate in
 `/canary-test-pipeline`.
@@ -160,8 +164,8 @@ Only run this check if `.canary/critical-areas.json` is present.
 Cross-reference the top 5 risk-scored areas from `critical-areas.json` against
 `test-inventory.json`:
 
-- **pass** — all top-5 areas have at least one test at depth ≥ 1, and the list is
-  at most 30 days old
+- **pass** — all top-5 areas have at least one test at depth ≥ 1, and the list
+  is at most 30 days old
 
 - **warn** — one area uncovered, or the list is older than 30 days or has no
   readable `generated` date (re-run `canary critical-areas`)

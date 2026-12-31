@@ -17,6 +17,10 @@ requires: [node>=20, gh]
 
 # Canary Batwoman
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 GitHub closes an issue when a merged PR body matches `Closes #N`. That is a
 **string match with no denominator**: nothing checks that the fix works, and
 nothing checks that the fix ever ran. The issue moves to `CLOSED` on the

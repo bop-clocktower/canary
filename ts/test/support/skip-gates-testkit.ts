@@ -73,6 +73,7 @@ const pytest: SilentGate = { gates: ['skipIf(NO_PYTEST)'], reason: PYTEST };
  * condition that is not listed here fails the invariant, also in these files.
  */
 export const SILENT_GATES: Record<string, SilentGate> = {
+  'agents/skills/test/skill-standalone.test.ts': windowsOnly,
   'ts/src/history/retention/trim.test.ts': windowsOnly,
   'ts/test/coverage-map-root-inert.test.ts': windowsOnly,
   'ts/test/critical-areas-hostile-tree.test.ts': windowsOnly,

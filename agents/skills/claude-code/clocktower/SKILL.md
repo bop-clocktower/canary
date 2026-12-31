@@ -16,6 +16,10 @@ requires: [node>=20]
 
 # Canary Clocktower
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 The run-history store has one writer and many readers. Each reader needs
 particular fields, and a reader whose field no run carries does not fail — it
 prints an empty table or a single `other` bucket, which reads like a quiet week.

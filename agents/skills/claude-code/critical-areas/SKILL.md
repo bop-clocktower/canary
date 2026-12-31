@@ -9,6 +9,10 @@ description: >
 
 # Canary: Critical Areas
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Identifies the highest-risk areas of a codebase so test effort goes where it
 matters most. Uses multiple signals, degrades gracefully when advanced tooling
 is unavailable.
