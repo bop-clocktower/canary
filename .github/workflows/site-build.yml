@@ -1,36 +1,34 @@
-# Builds the product site (`site/`) on a PR that could change it, so a broken
-# page or link is found before the merge and not by the daily deploy in
+# Builds the product site (`site/`) on every PR, so a broken page, link or
+# dependency is found before the merge and not by the daily deploy in
 # site-deploy.yml. It publishes nothing.
 #
-# NOT required, on purpose: a required check behind a `paths:` filter never
+# REQUIRED, so it has no `paths:` filter: a required check behind one never
 # reports on a PR outside those paths, and that PR could never merge (#542,
-# ADR 0011). It is listed as advisory in .github/required-checks.json. The
-# required half is ts/test/site-docs.test.ts, which converts every published
-# guide without installing Astro.
+# ADR 0011). It was advisory until an Astro update that needed a newer Node
+# than `.nvmrc` merged with this check red (#2186) and stopped the deploy.
 name: Site build
 
 on:
+  # Merge queue (ADR 0011 addendum): every required check must report on the
+  # queue commit, or the entry waits out its timeout and fails.
+  merge_group:
+    types: [checks_requested]
   pull_request:
-    paths:
-      - 'site/**'
-      - 'docs/**'
-      - 'examples/**'
-      - 'agents/skills/lib/site-kit/fonts/**'
-      - '.nvmrc'
-      - 'scripts/retry-fetch.mjs'
-      - 'scripts/lib/is-main.mjs'
-      - 'scripts/lib/workflow-command.mjs'
-      - '.github/workflows/site-build.yml'
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 # #2024: a new push to a PR cancels that PR's superseded run. Pinned by
-# ts/test/workflow-run-cost.test.ts.
+# ts/test/workflow-run-cost.test.ts. The event is in the key because a queue
+# run and the push run after it share a SHA (#2090).
 concurrency:
   group:
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+    ${{ github.workflow }}-${{ github.event_name }}-${{
+    github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
