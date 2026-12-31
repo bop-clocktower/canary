@@ -14,6 +14,12 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Added
+
+- **The report pages on the canary site count visits too.** The deploy adds
+  Vercel Web Analytics to them, as the product site already had. Barda's own
+  output is unchanged, and the review page is left out.
+
 ### Fixed
 
 - **`review-test` and `flake-check` skip `fixtures/` folders.** Planted defects

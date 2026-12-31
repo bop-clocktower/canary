@@ -141,8 +141,12 @@ back to the product site.
 An edit to the product site goes live with the next deploy, and a failed reports
 build holds it back too.
 
-The product site counts visits with Vercel Web Analytics, which sets no cookies.
-The report pages don't load it.
+The site counts visits with Vercel Web Analytics, which sets no cookies. The
+product site loads it from `site/src/components/Analytics.astro`. The deploy adds
+it to the report pages with `scripts/site-analytics.mjs`, so barda's own output
+stays free of it. The review page never loads it: nothing written there leaves
+the browser. Visits only count once Web Analytics is turned on in the Vercel
+project; until then Vercel answers 404 for the script.
 
 Three settings turn it on: the repository secrets `VERCEL_TOKEN`,
 `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Without them it builds the site, keeps
