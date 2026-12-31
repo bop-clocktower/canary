@@ -27,6 +27,7 @@ import {
 } from './rules.mjs';
 import { isStepNarration, namesARun, testBodyLines } from './test-body.mjs';
 import { linesInsideTemplates } from '../../../lib/js-literals.mjs';
+import { oneLine } from '../../../lib/scan-baseline-run.mjs';
 import { iterSourceFiles, readSource } from '../../../lib/source-walk.mjs';
 import {
   analyzeRestoration,
@@ -416,11 +417,11 @@ export function scanText(text, file = '<text>') {
   return scanTextFull(text, file).findings;
 }
 
-/** Scan one file. Unreadable files yield nothing. */
-function scanFileFull(filePath) {
-  const text = readSource(filePath);
-  if (text === null) return { findings: [], suppressed: [] };
-  return scanTextFull(text, filePath);
+/** The files that could not be read, named: they were not scanned. */
+export function unreadableNote({ unreadable = [] }) {
+  if (!unreadable.length) return '';
+  const names = unreadable.map((f) => `\n  ${oneLine(f)}`).join('');
+  return `\nCould not read, so not scanned (${unreadable.length}):${names}`;
 }
 
 const WALK_RULES = {
@@ -436,13 +437,19 @@ export function scanPaths(paths) {
   let scanned = 0;
   let suppressed = 0;
   const nestedRepos = [];
+  const unreadable = [];
   for (const entry of paths) {
     for (const filePath of iterSourceFiles(entry, WALK_RULES, nestedRepos)) {
       const resolved = path.resolve(filePath);
       if (seen.has(resolved)) continue;
       seen.add(resolved);
+      const text = readSource(filePath);
+      if (text === null) {
+        unreadable.push(filePath);
+        continue;
+      }
       scanned += 1;
-      const r = scanFileFull(filePath);
+      const r = scanTextFull(text, filePath);
       findings.push(...r.findings);
       suppressed += r.suppressed.length;
     }
@@ -453,5 +460,11 @@ export function scanPaths(paths) {
       a.line - b.line ||
       a.ruleId.localeCompare(b.ruleId),
   );
-  return { findings, filesScanned: scanned, suppressed, nestedRepos };
+  return {
+    findings,
+    filesScanned: scanned,
+    suppressed,
+    nestedRepos,
+    unreadable,
+  };
 }

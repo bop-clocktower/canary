@@ -48,7 +48,7 @@ function heldFindings(
   const ids = result.findings.map((f) => ({
     file: f.file,
     rule: f.rule,
-    anchor: f.test,
+    anchor: f.anchor,
   }));
   const answers = baselines
     .filter((b) => b.tool === detector.baselineTool)
@@ -77,19 +77,19 @@ function runOne(
   request: CheckRequest,
   changes: Changes | null,
 ): Ran {
-  const { name } = detector;
+  const { name, unit } = detector;
   let result: DetectorResult;
   try {
     result = detector.run(request.path);
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    const summary = { name, checked: 0, skipped: [], error };
+    const summary = { name, unit, checked: 0, skipped: [], error };
     return { summary, findings: [], notScanned: [] };
   }
   const { checked, skipped, notScanned } = result;
   const held = heldFindings(detector, result, request.baselines);
   return {
-    summary: { name, checked, skipped, error: null },
+    summary: { name, unit, checked, skipped, error: null },
     findings: result.findings.map((f, i) => ({
       ...f,
       detector: name,

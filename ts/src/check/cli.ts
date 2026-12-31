@@ -21,6 +21,7 @@ import {
 } from '../cli-common.js';
 import type { MainDeps } from '../main-deps.js';
 import { openBaseline } from './baselines.js';
+import { isolation } from './isolation.js';
 import { checkJson, renderCheck } from './render.js';
 import { exitCodeOf, runCheck } from './run.js';
 import type { Detector, OpenBaseline } from './types.js';
@@ -35,7 +36,7 @@ interface CheckOpts {
   json?: boolean;
 }
 
-const DETECTORS: readonly Detector[] = [vacuity];
+const DETECTORS: readonly Detector[] = [vacuity, isolation];
 const NAMES = DETECTORS.map((d) => d.name).join(', ');
 
 const EXIT_HELP =
