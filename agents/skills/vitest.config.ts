@@ -114,6 +114,7 @@ export default defineConfig({
         'claude-code/ivy/scripts/**/*.mjs',
         'claude-code/hawk-dove/scripts/*.mjs',
         'claude-code/batgirl/scripts/**/*.mjs',
+        'claude-code/strix/scripts/**/*.mjs',
       ],
       exclude: ['**/*.test.*'],
       // Fresh-code floor, matching the ts/ engine port. Ratchets up over time.

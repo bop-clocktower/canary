@@ -16,6 +16,7 @@
  *    A hardcoded copy would be a fourth place to drift (manifest, README badge,
  *    README prose, guard) and the whole point of #559 was that those diverge.
  *
+ * savant-ignore SV004 -- order of two statements in bin/canary.js, not of tests
  * 2. The guard runs BEFORE the entry point requires the bundled engine.
  *    `bin/canary.js` requires `../dist/router.js` at module load; the engine is
  *    compiled for Node 22, so on Node 20 that require can throw SyntaxError

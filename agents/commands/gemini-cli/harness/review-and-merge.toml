@@ -117,8 +117,10 @@ from the repo root. Build `ts/` first, because `canary.js` runs the built copy:
 ```bash
 node ts/bin/canary.js check --base origin/main <test-dir>
 node agents/skills/claude-code/cassandra/scripts/cli.mjs --strict -- <changed-test-files>
-node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test agents/skills/test --strict
-node agents/skills/claude-code/savant/scripts/cli.mjs ts/test agents/skills/test --strict
+node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test ts/src agents/skills/test \
+  npm/scripts/__tests__ site/e2e --strict
+node agents/skills/claude-code/savant/scripts/cli.mjs ts/test ts/src agents/skills/test \
+  npm/scripts/__tests__ site/e2e --strict
 git diff origin/main...HEAD > <scratch-dir>/pr.diff
 node agents/skills/claude-code/katana/scripts/cli.mjs --diff-file <scratch-dir>/pr.diff --no-write --strict
 ```

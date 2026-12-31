@@ -45,72 +45,30 @@ import {
   readRequiredChecksManifest,
   requiredEntries,
 } from './required-checks-testkit.js';
+import {
+  WORKFLOW_DIR,
+  type Job,
+  type Step,
+  type Trigger,
+  type Workflow,
+  loadWorkflow,
+  logicalLines,
+  runBlocks,
+} from './workflow-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const WORKFLOW_DIR = join(REPO_ROOT, '.github', 'workflows');
-
-interface Step {
-  id?: string;
-  name?: string;
-  run?: string;
-  uses?: string;
-  if?: string;
-  with?: Record<string, unknown>;
-  'continue-on-error'?: boolean;
-}
-interface Job {
-  steps?: Step[];
-}
-interface Trigger {
-  paths?: string[];
-  /** `push.branches`, read by the post-merge-detection assertions below. */
-  branches?: string[];
-}
-interface Workflow {
-  on?: Record<string, Trigger | unknown>;
-  /** YAML 1.1 parses the bare `on:` key as boolean true. */
-  true?: Record<string, Trigger | unknown>;
-  jobs?: Record<string, Job>;
-}
 
 /** Every workflow file, as `[basename, parsed]`. */
 function allWorkflows(): Array<[string, Workflow]> {
   return readdirSync(WORKFLOW_DIR)
     .filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'))
     .sort()
-    .map((f) => [
-      f,
-      loadYaml(readFileSync(join(WORKFLOW_DIR, f), 'utf-8')) as Workflow,
-    ]);
+    .map((f) => [f, loadWorkflow(f)]);
 }
 
 /** The trigger block, accounting for YAML folding `on:` into `true`. */
 function triggers(wf: Workflow): Record<string, unknown> {
   return (wf.true ?? wf.on ?? {}) as Record<string, unknown>;
-}
-
-/** Every `run:` script in the workflow, as raw text. */
-function runBlocks(wf: Workflow): string[] {
-  const blocks: string[] = [];
-  for (const job of Object.values(wf.jobs ?? {})) {
-    for (const step of job.steps ?? []) {
-      if (typeof step.run === 'string') blocks.push(step.run);
-    }
-  }
-  return blocks;
-}
-
-/**
- * Join continuation lines so a `git push … || \n  echo …` pair reads as one
- * logical line. Without this the swallow check misses every wrapped instance —
- * which is how all of them were written.
- */
-function logicalLines(script: string): string[] {
-  return script
-    .replace(/\\\r?\n\s*/g, ' ')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
 }
 
 /** Every job in the workflow, as `[jobId, job]`. */

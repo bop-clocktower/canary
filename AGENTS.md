@@ -166,8 +166,10 @@ The four gates don't cover everything CI blocks on:
 - Changed tests? From the repo root, run both strict linters:
 
   ```bash
-  node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test agents/skills/test --strict
-  node agents/skills/claude-code/savant/scripts/cli.mjs ts/test agents/skills/test --strict
+  node agents/skills/claude-code/blackhawk/scripts/cli.mjs ts/test ts/src agents/skills/test \
+    npm/scripts/__tests__ site/e2e --strict
+  node agents/skills/claude-code/savant/scripts/cli.mjs ts/test ts/src agents/skills/test \
+    npm/scripts/__tests__ site/e2e --strict
   ```
 
 - Changed `npm/`? Run `npm run test:coverage` there.

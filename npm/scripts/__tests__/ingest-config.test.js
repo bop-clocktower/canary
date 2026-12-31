@@ -128,10 +128,14 @@ test("run timing comes from FullResult, not the reporter's wall clock", async ()
 });
 
 test("run timing falls back to the wall clock when FullResult has no startTime", async () => {
+  // blackhawk-ignore BH001 -- baseline for comparison only, no calendar dependence
   const before = Date.now();
   const t = fakeTest({ title: "a" });
   const { payload } = await runReporter({ tests: [[t, fakeResult("passed")]], fullResult: { status: "passed" } });
+  // blackhawk-ignore BH001 -- upper bound of the same bracket
+  const after = Date.now();
   assert.ok(Date.parse(payload.started_at) >= before - 1000);
+  assert.ok(Date.parse(payload.started_at) <= after);
   assert.ok(Date.parse(payload.finished_at) >= Date.parse(payload.started_at));
 });
 
