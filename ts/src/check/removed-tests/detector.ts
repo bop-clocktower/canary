@@ -6,14 +6,11 @@
  * deleted test is only visible in a diff, so that half needs `--base`.
  */
 
-import { join, relative, sep } from 'node:path';
-
 import {
-  checkoutOf,
   diffSince,
-  folderOf,
-  onDisk,
+  scopeOf,
   type Changes,
+  type Scope,
   type Since,
 } from '../changes.js';
 import { expiredIn, RECORD, type Dated } from './expired.js';
@@ -28,33 +25,6 @@ import type { Detector, DetectorFinding, DetectorResult } from '../types.js';
 
 const NO_BASE = 'Deleted tests were not checked: that needs --base.';
 const BASE_UNUSABLE = "it can't look for deleted tests without the base";
-
-/** The scanned path, and how paths from the top of the checkout map onto it. */
-interface Scope {
-  /** The top of the checkout, where the ledger is. */
-  top: string;
-  /** The scanned path from `top`, or '' when it is `top`. */
-  inside: string;
-  has(file: string): boolean;
-  /** Its absolute path, spelled the way the scanned path was given. */
-  full(file: string): string;
-}
-
-function scopeOf(path: string): Scope {
-  const top = checkoutOf(path) ?? folderOf(path);
-  const inside = relative(onDisk(top), onDisk(path)).split(sep).join('/');
-  const folder = inside === '' ? '' : `${inside}/`;
-  const name = (file: string): string => file.normalize('NFC');
-  return {
-    top,
-    inside,
-    has: (file) => name(file) === inside || name(file).startsWith(folder),
-    full: (file) =>
-      name(file) === inside
-        ? path
-        : join(path, name(file).slice(folder.length)),
-  };
-}
 
 const SAFE_WORD = /^[\w@%+=:,./-]+$/;
 const quote = (word: string): string =>
