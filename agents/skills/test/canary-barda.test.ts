@@ -47,6 +47,7 @@ describe('canary-barda page', () => {
     expect(band).toContain('<h1 slot="project">QA</h1>');
     expect(band).toContain('<header class="brand" slot="top">');
     expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html).toMatch(/<main>\s*<canary-verdict/);
   });
 
   it('leaves tag groups off a page whose project configures none', () => {
@@ -233,14 +234,17 @@ describe('canary-barda build', () => {
     ];
     for (const f of ['index.html', 'site.json', ...kit.map((k) => `kit/${k}`)])
       expect(fs.existsSync(path.join(out, f)), f).toBe(true);
-    expect(fs.readdirSync(path.join(out, 'kit/panels'))).toHaveLength(
-      PANEL_TAGS.length,
+    // Panels are split over several files, so compare with the kit itself.
+    expect(fs.readdirSync(path.join(out, 'kit/panels')).sort()).toEqual(
+      fs
+        .readdirSync(new URL('../lib/site-kit/panels/', import.meta.url))
+        .sort(),
     );
     expect(
       JSON.parse(fs.readFileSync(path.join(out, 'site.json'), 'utf8')),
     ).toEqual(doc);
-    // index.html + site.json, 36 kit files (five in fonts/, eight in case-review/), then panels.
-    expect(count).toBe(2 + 36 + PANEL_TAGS.length);
+    // index.html + site.json, 40 kit files (five in fonts/, eight in case-review/), 11 in panels/.
+    expect(count).toBe(2 + 40 + 11);
   });
 });
 
@@ -270,7 +274,7 @@ describe('canary-barda cli', () => {
       'Canary QA',
     ]);
     expect(r.code).toBe(0);
-    expect(r.stdout).toMatch(/built .*: 46 file\(s\), 7 panels, 2 run\(s\)/);
+    expect(r.stdout).toMatch(/built .*: 53 file\(s\), 7 panels, 2 run\(s\)/);
     expect(fs.readFileSync(path.join(out, 'index.html'), 'utf8')).toContain(
       '<title>Canary QA</title>',
     );

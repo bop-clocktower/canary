@@ -16,13 +16,14 @@ export const count = (n, one, many = `${one}s`) =>
   `${num(n)} ${n === 1 ? one : many}`;
 
 /**
- * "a", "a and b", "a, b and c"; past `most`, "a, b and 4 more".
+ * "a", "a and b", "a, b and c"; past `most`, "a, b and 4 more". One name over
+ * is printed: "1 more" would take the same room and say less.
  * @param {string[]} words
  * @param {number} [most]
  */
 export function list(words, most = Infinity) {
   const shown =
-    words.length > most
+    words.length > most + 1
       ? [...words.slice(0, most), `${words.length - most} more`]
       : words;
   if (shown.length < 2) return shown.join('');

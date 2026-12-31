@@ -1,9 +1,9 @@
 // suites -- each suite, its latest run, and whether that run counts (#1151).
 //
 // The panels that count tests by feature or tag ask `countable`, and the
-// attention list and the picker ask `notCounted`, so a suite that is dark,
-// cancelled or missing parts is left out of all of them and named, rather than left out of one
-// number and folded into the next (S5). Old green is not current green.
+// attention list and the picker ask `notCounted`. So a suite that is dark,
+// cancelled or missing parts is left out of every number and named, never left
+// out of one and folded into the next (S5). Old green is not current green.
 
 import {
   DARK_AFTER_DAYS,
@@ -16,7 +16,7 @@ import {
   timeProblem,
 } from './model.js';
 
-/** @import { DeclaredSuite, RunStatus, Scope, SiteFeed, TestRef, TestStatus } from '../contracts/records.d.mts' */
+/** @import { DeclaredSuite, RunStatus, Scope, SiteFeed, TestRef, TestResult, TestStatus } from '../contracts/records.d.mts' */
 /** @import { CountableSuite, LogicalRun, ReportedSuite, StateText, SuiteRow, SuiteState, TimeProblem } from '../site-kit.types.d.mts' */
 
 /** @type {Record<RunStatus, SuiteState>} */
@@ -45,13 +45,13 @@ export function stateOf(latest, now) {
   if (isDark(latest.finished, now))
     return {
       state: 'dark',
-      text: `dark: no run in ${DARK_AFTER_DAYS} days`,
+      text: `no run in ${DARK_AFTER_DAYS} days`,
     };
   // A run missing shards measured part of the suite: never "passing" (#1200).
   if (latest.incomplete)
     return {
       state: 'incomplete',
-      text: `incomplete: ${latest.shards.reported} of ${latest.shards.total} parts reported`,
+      text: `only ${latest.shards.reported} of ${latest.shards.total} parts reported`,
     };
   const state = BY_STATUS[latest.status];
   return { state, text: state };
@@ -73,8 +73,19 @@ export function provenState(latest, now) {
   return why ? { state: 'dark', text: why } : found;
 }
 
-/** @param {LogicalRun} run */
-export const failedOf = (run) => run.totals.failed + run.totals.timed_out;
+/** @type {TestStatus[]} */
+const BROKE = ['failed', 'timed_out'];
+
+/** @param {Pick<TestResult, 'status'>} test */
+export const broke = (test) => BROKE.includes(test.status);
+
+/**
+ * How many tests failed. The contract does not hold the counts to the test
+ * list, so a listed failure counts even when the totals miss it.
+ * @param {LogicalRun} run
+ */
+export const failedOf = ({ totals, carried }) =>
+  Math.max(totals.failed + totals.timed_out, carried.filter(broke).length);
 
 /**
  * The contract lets a run say `passed` over failed tests; that still counts.
@@ -86,7 +97,7 @@ export const hasFailed = ({ latest }, state) =>
   (state === 'passing' && failedOf(/** @type {LogicalRun} */ (latest)) > 0);
 
 /**
- * One suite's row: its name, level, and runs newest first.
+ * One suite's row: its level, and runs newest first.
  * @param {Scope} scope
  * @param {string} suite
  * @param {DeclaredSuite | null} declared
@@ -98,7 +109,6 @@ function rowOf(scope, suite, declared, runs = []) {
   return {
     scope,
     suite,
-    name: `${scopeLabel(scope)} · ${suite}`,
     level: latest?.level ?? declared?.level ?? null,
     runs,
     latest,
@@ -107,7 +117,7 @@ function rowOf(scope, suite, declared, runs = []) {
 
 /**
  * Every suite: declared ones first, then any that reported undeclared, as
- * `{scope, suite, name, level, runs, latest}`. `level` is the run's, else the
+ * `{scope, suite, level, runs, latest}`. `level` is the run's, else the
  * declared one, else null (S2).
  * @param {SiteFeed} doc
  */
@@ -155,7 +165,7 @@ export const descriptionsOf = (doc) =>
 export function notCounted(s, now) {
   const { state, text } = stateOf(s.latest, now);
   if (state === 'dark')
-    return `dark, last run ${ago(/** @type {LogicalRun} */ (s.latest).finished, now)}`;
+    return `${text}, last run ${ago(/** @type {LogicalRun} */ (s.latest).finished, now)}`;
   if (state !== 'passing' && state !== 'failing') return text;
   return rateProblem(/** @type {LogicalRun} */ (s.latest));
 }
@@ -188,14 +198,12 @@ export function countable(doc, now) {
   };
 }
 
-/** @type {TestStatus[]} */
-const BROKE = ['failed', 'timed_out'];
-
 /**
+ * A test as the register names it.
  * @param {Scope} scope
  * @param {TestRef} test
  */
-const registerKey = (scope, { file, title }) =>
+export const registerKey = (scope, { file, title }) =>
   [scope.id, scope.env, file, title].join('\u0000');
 
 /**
@@ -214,7 +222,7 @@ export const quarantinedOf = (doc) =>
  */
 export const brokenIn = ({ scope, latest }, quarantined) =>
   (latest?.results ?? []).filter(
-    (t) => BROKE.includes(t.status) && !quarantined.has(registerKey(scope, t)),
+    (t) => broke(t) && !quarantined.has(registerKey(scope, t)),
   );
 
 /**

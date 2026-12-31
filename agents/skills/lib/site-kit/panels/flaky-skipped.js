@@ -9,34 +9,29 @@
 
 import { CanaryPanel, el } from '../panel.js';
 import { limited, rowsList } from '../lists.js';
-import { ageDays, isExpired, registerUnread } from '../model.js';
-import { descriptionsOf, testKey, prefixOf } from '../suites.js';
-import { capital, count, title } from '../words.js';
+import { flakyTests, skippedTests } from '../unreliable.js';
+import { count } from '../words.js';
 
-/** @import { FlakyTest, RegisterEntry, SiteFeed } from '../../contracts/records.d.mts' */
+/** @import { SiteFeed } from '../../contracts/records.d.mts' */
 /** @import { Built } from '../../site-kit.types.d.mts' */
 
-/**
- * @param {FlakyTest} f
- * @param {string | null | undefined} about
- * @param {string} prefix
- */
-const flakyRow = (f, about, prefix) =>
+/** @param {ReturnType<typeof flakyTests>[number]} test */
+const flakyRow = ({ title, about, often, file }) =>
   el(
     'li',
     { 'data-state': 'degraded', class: 'pair' },
     el(
       'div',
       {},
-      el('strong', {}, f.title),
+      el('strong', {}, title),
       about ? el('p', { class: 'about' }, about) : null,
     ),
     el(
       'div',
       {},
       el('span', { class: 'state' }, 'Flaky'),
-      ` in ${f.flaky_runs} of ${f.window_runs} runs of ${prefix}${f.suite}`,
-      el('p', {}, el('code', {}, f.file)),
+      ` in ${often}`,
+      el('p', {}, el('code', {}, file)),
     ),
   );
 
@@ -63,78 +58,33 @@ function flaky(doc) {
       abstentions: [],
     };
   }
-  const about = descriptionsOf(doc);
-  const prefix = prefixOf(doc);
-  const rows = [...doc.flaky]
-    .sort(
-      (a, b) => b.flaky_runs - a.flaky_runs || a.title.localeCompare(b.title),
-    )
-    .map((f) =>
-      flakyRow(f, about.get(testKey(f.scope, f.suite, f)), prefix(f.scope)),
-    );
+  const rows = flakyTests(doc).map(flakyRow);
   return { nodes: limited(rows, 'flaky tests', rowsList), abstentions: [] };
 }
 
-/**
- * The row's age as text; a date the reader's clock cannot age says why.
- * @param {RegisterEntry} r
- * @param {number} now
- */
-function age(r, now) {
-  const days = ageDays(r.recorded_at, now);
-  if (!Number.isFinite(days)) return 'on no real date';
-  if (days < 0) return 'on a date in the future (clock skew)';
-  return days === 0 ? 'today' : `${count(days, 'day')} ago`;
-}
-
-/**
- * @param {RegisterEntry} r
- * @param {number} now
- */
-const unageable = (r, now) => !(ageDays(r.recorded_at, now) >= 0);
-
-/**
- * Oldest first; a row with no real date sorts last.
- * @param {RegisterEntry} r
- */
-const sortKey = (r) => {
-  const t = Date.parse(r.recorded_at);
-  return Number.isFinite(t) ? t : Infinity;
-};
-
-/**
- * @param {RegisterEntry} r
- * @param {number} now
- * @param {string} prefix
- */
-function registerRow(r, now, prefix) {
-  const expired = isExpired(r, now);
-  const extra = [r.cause && `Cause: ${r.cause}`, r.issue]
-    .filter(Boolean)
-    .join(', ');
-  const due = r.expires_on
-    ? `, ${expired ? 'was due back' : 'due back'} ${r.expires_on}`
-    : '';
+/** @param {ReturnType<typeof skippedTests>['rows'][number]} row */
+function skippedRow(row) {
+  const { title, expired, reason, extra, kind, when, prefix, file } = row;
   return el(
     'li',
     { 'data-state': expired ? 'degraded' : 'dark', class: 'pair' },
     el(
       'div',
       {},
-      el('strong', {}, r.title),
-      el('p', { class: 'about' }, capital(r.reason.replace(/^test: /, ''))),
+      el('strong', {}, title),
+      el('p', { class: 'about' }, reason),
       extra ? el('p', { class: 'about' }, extra) : null,
     ),
     el(
       'div',
       {},
-      el('span', { class: 'state' }, title(r.kind)),
-      ` ${age(r, now)}${due}`,
+      el('span', { class: 'state' }, kind),
+      when,
       el(
         'p',
         {},
         prefix ? el('span', { class: 'muted' }, prefix) : null,
-        el('code', {}, r.file),
+        el('code', {}, file),
       ),
     ),
   );
@@ -146,8 +96,8 @@ function registerRow(r, now, prefix) {
  * @returns {Built}
  */
 function skipped(doc, now) {
-  if (doc.register.length === 0) {
-    const unread = registerUnread(doc);
+  const { rows, unread, undatable } = skippedTests(doc, now);
+  if (rows.length === 0)
     return unread
       ? {
           nodes: [],
@@ -159,19 +109,11 @@ function skipped(doc, now) {
           nodes: [el('p', { class: 'note' }, 'No skipped or removed tests.')],
           abstentions: [],
         };
-  }
-  const prefix = prefixOf(doc);
-  const rows = [...doc.register].sort((a, b) => sortKey(a) - sortKey(b));
-  const skewed = rows.filter((r) => unageable(r, now)).length;
   return {
-    nodes: limited(
-      rows.map((r) => registerRow(r, now, prefix(r.scope))),
-      'skipped or removed tests',
-      rowsList,
-    ),
-    abstentions: skewed
+    nodes: limited(rows.map(skippedRow), 'skipped or removed tests', rowsList),
+    abstentions: undatable
       ? [
-          `${count(skewed, 'skipped or removed test has', 'skipped or removed tests have')} a date this page cannot age (clock skew or no real date).`,
+          `${count(undatable, 'skipped or removed test has', 'skipped or removed tests have')} a date this page cannot age (clock skew or no real date).`,
         ]
       : [],
   };

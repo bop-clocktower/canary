@@ -26,11 +26,11 @@ function card(site, now) {
     'li',
     { 'data-site': site.slug, 'data-tone': tone, class: 'band' },
     el(
-      'p',
+      'h3',
       { class: 'project' },
       site.title + (site.sample ? ' (sample data)' : ''),
     ),
-    el('h3', {}, title),
+    el('p', { class: 'title' }, title),
     ...lines.map((line) => el('p', {}, line)),
     missing.length ? el('p', {}, `Not measured: ${missing.join('; ')}.`) : null,
     el(

@@ -6,7 +6,7 @@
 // panel into blanking all six, interrupted tests counted as failures, clock
 // skew rendered as a negative age, a live region re-inserted on each render,
 // and panels added after the load that never got the feed.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 import { CanaryPanel, el, pageFeed } from '../lib/site-kit/panel.js';
 import {
   formatMeasure,
@@ -157,10 +157,10 @@ describe('panel base', () => {
 describe('a panel added after the feed loaded', () => {
   it('adopts the loaded feed', async () => {
     document.head.innerHTML = '<meta name="canary-feed" content="site.json">';
-    // Judged against the real clock, as on a page.
-    const doc = siteFeed({
-      runs: [runRecord({ finished: iso(Date.now() - DAY) })],
-    });
+    // The panel reads the clock itself here, so the clock is frozen.
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const doc = siteFeed({ runs: [runRecord()] });
     await loadFeed(
       document,
       vi.fn(async () => ({ ok: true, status: 200, json: async () => doc })),

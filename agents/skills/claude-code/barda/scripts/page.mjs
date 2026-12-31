@@ -127,13 +127,13 @@ export function page({ title, doc, inPicker = false, review = '' }) {
     title,
     meta: '<meta name="canary-feed" content="site.json">',
     script: 'canary-site.js',
-    body: `    <${verdict} id="${verdict}">
+    body: `    <main>
+    <${verdict} id="${verdict}">
 ${brand({ nav, slot: 'top' })}
       <h1 slot="project">${escape(title)}</h1>
       ${FALLBACK}
     </${verdict}>
-${doc.sample === true ? BANNER : ''}    <main>
-${elements(rest)}
+${doc.sample === true ? BANNER : ''}${elements(rest)}
     </main>`,
   });
 }

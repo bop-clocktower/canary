@@ -25,9 +25,10 @@ panels follow a reader's questions:
 | How good are the tests?             | test quality                              |
 | What does this project not measure? | not measured, or only partly              |
 
-The band is yellow when every suite's latest run passed, red when one failed,
-and gray when there is no current result to say either. The words always say
-what the color says.
+The band is yellow only when the project declares its suites and every one has a
+current run that passed. It is red when at least one failed, and gray for
+everything else: no declared list, or a suite with no current result. The words
+always say what the color says.
 
 Every panel says what it could not show instead of rendering an empty "all
 clear". A suite whose latest run is dark, cancelled or missing shards adds
@@ -131,10 +132,10 @@ exactly what it was before the option existed.
 ## Theming
 
 Panels read only the custom properties in `kit/tokens.css`. Redefine them on
-`:root` (or set `data-theme="dark"` / `"light"`) to re-theme. Each state color
-(`--canary-ok`, `-fail`, `-warn`, `-dark`) has a matching `-tint`; redefine the
-pair together, or a light tint lands behind light text. Each answer has a band
-color and a text color for it (`--canary-band-pass` / `--canary-on-band-pass`,
-and the same for `-fail` and `-unproven`); redefine those together too.
-`--canary-page` follows `--canary-bg` unless set. Embedding panels in an
-existing site is `canary-vixen`'s job (phase 4).
+`:root` (or set `data-theme="dark"` / `"light"`) to re-theme. The state colors
+(`--canary-ok`, `-fail`, `-warn`, `-dark`) are used for text, so keep them
+readable on `--canary-page`. Each answer has a band color and a text color for
+it (`--canary-band-pass` / `--canary-on-band-pass`, and the same for `-fail` and
+`-unproven`); redefine those together, and `--canary-band-fail-ring` with the
+failing pair. `--canary-page` follows `--canary-bg` unless set. Embedding panels
+in an existing site is `canary-vixen`'s job (phase 4).

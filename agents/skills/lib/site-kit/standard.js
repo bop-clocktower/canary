@@ -5,7 +5,7 @@
 // total across items (ADR 0036). The keys are the contract's `standardItem`
 // enum, held equal by a test.
 
-import { registerUnread } from './model.js';
+import { isRegisterMarker, registerUnread } from './model.js';
 import { suitesOf } from './suites.js';
 
 /** @import { SiteFeed, StandardItem, TestResult } from '../contracts/records.d.mts' */
@@ -167,7 +167,7 @@ const FOUND = {
       ? yes(`${doc.register.length} listed`)
       : { state: 'not-reported', detail: null, why: missing },
   measures: ({ doc }, missing) => {
-    const all = doc.assessments.filter((a) => a.source !== 'canary.katana');
+    const all = doc.assessments.filter((a) => !isRegisterMarker(a));
     const have = all.filter((a) => a.status !== 'not-assessed').length;
     return have
       ? yes(`${have} of ${all.length} assessed`)

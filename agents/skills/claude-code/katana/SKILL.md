@@ -409,7 +409,7 @@ a manifest. A row for one carries an optional `unit` field, `collection` or
 
 `kind` keeps its meaning (`removed` or `skipped`), and the ticket goes in
 `issue`, as for any row. Because the name is in `test`, the readers keyed on
-`(test, file)` work unchanged: starling's register, the site's register panel,
+`(test, file)` work unchanged: starling's register, the site's skipped tests,
 manhunter's tally and the supersede rule below. `unit` is part of a row's
 identity, so two units in one file stay apart. Only `collection` and `flow` make
 a row a unit: any other value (a typo, an empty string) is kept as written but

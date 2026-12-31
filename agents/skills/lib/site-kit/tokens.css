@@ -8,15 +8,15 @@
  * --canary-page defaults to --canary-bg, so a host that re-themes with only
  * the original token set still moves the page and table-header surface.
  *
- * Each state has a strong color (text, borders, the left rule on a card) and
- * a tint (pill and tile backgrounds); the pair must stay readable together.
- * The brand's own Pass, Alert and Flaky are too light for text on the light
- * page (Pass is 1.98:1 on white), so the light theme uses darker shades of the
- * same hues; every strong/tint and strong/surface pair is at least 4.5:1. The
- * dark theme uses the brand colors as they are.
+ * Each state has one color, for text and marks. The brand's own Pass, Alert
+ * and Flaky are too light for text on the light page (Pass is 1.98:1 on
+ * white), so the light theme uses darker shades of the same hues; each is at
+ * least 4.5:1 on the page and on a surface. The dark theme uses the brand
+ * colors as they are. --canary-warn-tint is behind the sample-data notice.
  *
  * A band is one solid color with its own text color, the same in both themes:
- * the answer a page opens with. Every band/on-band pair is at least 4.5:1.
+ * the answer a page opens with. Every band/on-band pair is at least 4.5:1, and
+ * so is that text on the rings a failing band draws.
  *
  * Fonts are bundled in fonts/ (SIL OFL 1.1, licences alongside) so a page
  * needs no network: Montserrat Bold for the wordmark and headings, Inter for
@@ -59,25 +59,20 @@
   --canary-text: #121214;
   --canary-muted: #5c5646;
   --canary-border: #e6e0cc;
-  --canary-track: #efe9d6;
   --canary-shadow: 0 1px 2px rgba(18, 18, 20, 0.06);
   --canary-brand: #121214;
   --canary-on-brand: #f6f3ea;
   --canary-accent: #f7c325;
-  --canary-accent-tint: #fdf3d3;
   --canary-ok: #137a44;
-  --canary-ok-tint: #e3f7ec;
   --canary-fail: #b8262c;
-  --canary-fail-tint: #fdecec;
   --canary-warn: #985300;
   --canary-warn-tint: #fef1dd;
   --canary-dark: #5a5a62;
-  --canary-dark-tint: #efeff1;
   --canary-abstain: #5c5646;
   --canary-band-pass: #f7c325;
   --canary-on-band-pass: #121214;
   --canary-band-fail: #b8262c;
-  --canary-band-fail-ring: #d2474c;
+  --canary-band-fail-ring: #cb4147;
   --canary-on-band-fail: #ffffff;
   --canary-band-unproven: #34343b;
   --canary-on-band-unproven: #f6f3ea;
@@ -90,17 +85,12 @@
     --canary-text: #f6f3ea;
     --canary-muted: #b3ab92;
     --canary-border: #2e2e34;
-    --canary-track: #26262b;
     --canary-shadow: none;
-    --canary-accent-tint: #3a2f0e;
     --canary-ok: #2fd27a;
-    --canary-ok-tint: #0f2a1b;
     --canary-fail: #f06a6e;
-    --canary-fail-tint: #3a1617;
     --canary-warn: #f59e2b;
     --canary-warn-tint: #33230c;
     --canary-dark: #a3a3ab;
-    --canary-dark-tint: #26262b;
     --canary-abstain: #b3ab92;
   }
 }
@@ -111,16 +101,11 @@
   --canary-text: #f6f3ea;
   --canary-muted: #b3ab92;
   --canary-border: #2e2e34;
-  --canary-track: #26262b;
   --canary-shadow: none;
-  --canary-accent-tint: #3a2f0e;
   --canary-ok: #2fd27a;
-  --canary-ok-tint: #0f2a1b;
   --canary-fail: #f06a6e;
-  --canary-fail-tint: #3a1617;
   --canary-warn: #f59e2b;
   --canary-warn-tint: #33230c;
   --canary-dark: #a3a3ab;
-  --canary-dark-tint: #26262b;
   --canary-abstain: #b3ab92;
 }

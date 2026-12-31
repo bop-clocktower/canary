@@ -242,7 +242,7 @@ const LEFT_OUT: [string, RunRecord[], RegExp][] = [
   [
     'dark',
     [run('gone', 'unit', [test], { finished: iso(NOW - 12 * DAY) })],
-    /gone \(dark, last run 12d ago\)/,
+    /gone \(no run in 7 days, last run 12d ago\)/,
   ],
   [
     'cancelled',
@@ -257,7 +257,7 @@ const LEFT_OUT: [string, RunRecord[], RegExp][] = [
         shard: { index: 1, total: 2 },
       }),
     ],
-    /gone \(incomplete: 1 of 2 parts reported\)/,
+    /gone \(only 1 of 2 parts reported\)/,
   ],
   [
     'run without per-test results',

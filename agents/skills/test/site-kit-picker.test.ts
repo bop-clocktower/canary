@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe('<canary-sites>', () => {
-  const titleOf = (card: Element) => card.querySelector('h3')!.textContent;
+  const titleOf = (card: Element) => card.querySelector('.title')!.textContent;
   const toneOf = (card: Element) => card.getAttribute('data-tone');
 
   it("shows the site's verdict and the way in", () => {
@@ -46,6 +46,10 @@ describe('<canary-sites>', () => {
       'See the report for Shop full',
     );
     expect(card.textContent).not.toContain('sample data');
+  });
+
+  it('heads each card with the project, so a list of headings tells them apart', () => {
+    expect(cardOf('full').querySelector('h3')!.textContent).toBe('Shop full');
   });
 
   it.each(SHAPE_NAMES)('%s: says what its own page says', (name) => {

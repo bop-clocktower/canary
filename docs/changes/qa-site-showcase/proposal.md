@@ -296,11 +296,13 @@ description when there is one.
 
 **Page order** follows the reader's questions, not the data source:
 
-1. _What needs attention?_ attention, summary
-2. _What is tested?_ feature matrix, tag groups
-3. _Are the suites healthy?_ suites, pass rate, failures by area, measures
-4. _What is unreliable or switched off?_ flaky, register
-5. _What does this project report?_ the reporting standard
+1. _Did the tests pass?_ verdict
+2. _What needs attention?_ attention
+3. _How is each suite?_ suites
+4. _What is tested?_ feature matrix, tag groups
+5. _What is unreliable or switched off?_ flaky and skipped tests
+6. _How good are the tests?_ test quality
+7. _What does this project not measure?_ the reporting standard
 
 ### Picker (`canary-barda --sites`)
 
@@ -319,9 +321,10 @@ description when there is one.
 - Every feed is validated before anything is written. One invalid feed builds
   nothing, and the error names the feed.
 - `sites.json` holds, per site, its slug, title, a trimmed `canary.site/1` feed
-  (the latest run per suite, without results) and its standard items, worked out
-  at build time by the panel's own function. The card therefore uses the same
-  dark and shard rules as the panels, against the reader's clock.
+  (the latest run per suite, with only the tests and register rows its verdict
+  reads) and its standard items, worked out at build time by the panel's own
+  function. The card therefore uses the same dark and shard rules as the panels,
+  against the reader's clock.
 - Below the cards, a table lists the reporting standard with one column per
   site.
 - A card shows suites passing out of suites declared, the last run, and what was

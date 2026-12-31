@@ -308,12 +308,13 @@ via slash commands.
     Shared rules live beside the panels: `verdict.js` answers whether the tests
     passed, `suites.js` decides whether a suite's latest run counts,
     `attention.js` what needs a person, `standard.js` what a project reports,
-    `lists.js` the ten-row limit. Use them; do not re-decide. The kit and
-    `lib/contracts/` are typed in JSDoc under `strict` (#1593). Give a
-    `new Map()` or an empty list its type, or what is read from it is `any`. A
-    new contract field goes in the schema and in `lib/contracts/records.d.mts`;
-    a test holds the two equal. Shared types live in `lib/*.types.d.mts`,
-    outside the kit `canary-barda` copies.
+    `run-words.js`, `suite-facts.js`, `measures.js` and `unreliable.js` what the
+    panels say (no DOM; a panel only draws it), `lists.js` the ten-row limit.
+    Use them; do not re-decide. The kit and `lib/contracts/` are typed in JSDoc
+    under `strict` (#1593). Give a `new Map()` or an empty list its type, or
+    what is read from it is `any`. A new contract field goes in the schema and
+    in `lib/contracts/records.d.mts`; a test holds the two equal. Shared types
+    live in `lib/*.types.d.mts`, outside the kit `canary-barda` copies.
   - `agents/skills/lib/site-kit/case-review/` (#1884, ADR 0054): the rules for
     reviewing manual test cases, published as `canary-test-cli/case-review`.
     Advice only, ES builtins only. Judge any new way to find duplicates on

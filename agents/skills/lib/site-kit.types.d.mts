@@ -47,7 +47,6 @@ interface RunFacts {
 
 /** One suite: its latest run, if it has reported, and all of them. */
 export interface SuiteRow extends DeclaredSuite {
-  name: string;
   level: string | null;
   runs: LogicalRun[];
   latest: LogicalRun | undefined;

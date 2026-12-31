@@ -55,6 +55,9 @@ details > .rows { margin-top: 0; }
 .suite .name { font-size: 1.1875rem; }
 .suite small { display: block; color: var(--canary-muted); font-size: 0.9375rem; }
 .more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   justify-self: end;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -62,6 +65,16 @@ details > .rows { margin-top: 0; }
   text-underline-offset: 0.2em;
 }
 .suite:hover .more { text-decoration-thickness: 2px; }
+/* Points down when closed and up when open. */
+.more::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+[open] > .suite .more::after { transform: translateY(2px) rotate(225deg); }
 .opened { padding: 4px 0 24px; }
 .strip { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
 .strip i { flex: 0 0 4px; height: 100%; background: var(--canary-ok); }
@@ -69,7 +82,7 @@ details > .rows { margin-top: 0; }
 .strip i[data-run='failed'] { height: 55%; background: var(--canary-fail); }
 .strip i[data-run='cancelled'], .strip i[data-run='incomplete'] { height: 25%; background: var(--canary-warn); }
 /* Old green must not read as current green. */
-[data-state='dark'] .strip i[data-run='passed'] { background: var(--canary-dark); }
+:is([data-state='dark'], [data-state='undated'], [data-state='future']) .strip i[data-run='passed'] { background: var(--canary-dark); }
 .rows + .rows { margin-top: 0; border-top: 0; }
 h2 + div > .muted:first-child { margin-top: 8px; }
 section > h3 { margin-top: 28px; }
@@ -78,7 +91,9 @@ section > .scroll { margin-top: 8px; }
 .broken { margin-bottom: 20px; padding-left: 16px; border-left: 4px solid var(--canary-fail); overflow-wrap: anywhere; }
 .broken li + li { margin-top: 12px; }
 
-.scroll { overflow-x: auto; margin-top: 20px; }
+/* A table too wide for the page scrolls; its words never break to fit. */
+.scroll { overflow-x: auto; margin-top: 20px; overflow-wrap: normal; }
+.opened :is(th, td) { white-space: nowrap; }
 .opened .scroll, details > .scroll { margin-top: 0; }
 table { width: 100%; border-collapse: collapse; }
 th, td {
@@ -129,17 +144,17 @@ thead th { border-bottom: 2px solid var(--canary-text); }
    heading for them, so theirs is for screen readers. */
 :host(canary-sites) h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :host(canary-sites) .abstain { margin-inline: var(--canary-gutter); }
-.bands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.bands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 2px; }
 .bands > li { padding: clamp(28px, 4vw, 52px) var(--canary-gutter); }
-.bands .project { font-weight: 600; }
-.bands h3 {
+.bands .project { font-size: 1.1875rem; }
+.bands p { max-width: 34em; }
+.bands .title {
   margin: 6px 0 14px;
   font: 700 clamp(1.9rem, 3.6vw, 3rem)/1.05 var(--canary-display);
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
-.bands p { max-width: 34em; }
-.bands h3 ~ p + p { margin-top: 8px; }
+.bands .title ~ p + p { margin-top: 8px; }
 .bands a { display: inline-block; margin-top: 24px; font-weight: 600; }
 /* The whole band is the target; the link's words are its name. */
 .bands a::after { content: ''; position: absolute; inset: 0; }
@@ -150,6 +165,10 @@ thead th { border-bottom: 2px solid var(--canary-text); }
   .suite, details > .suite { grid-template-columns: minmax(0, 1fr) auto; }
   .suite > :is(.who, .strip, .counts, .against) { grid-column: 1; }
   .suite > .more { grid-column: 2; grid-row: 1; }
+  :host([data-tone='fail'])::before, .band[data-tone='fail']::before {
+    -webkit-mask-image: linear-gradient(90deg, transparent 70%, currentColor);
+    mask-image: linear-gradient(90deg, transparent 70%, currentColor);
+  }
 }
 @media (max-width: 620px) {
   .rows > .flag, .rows > .pair { grid-template-columns: minmax(0, 1fr); }

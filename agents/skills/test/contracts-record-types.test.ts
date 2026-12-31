@@ -51,7 +51,7 @@ interface Planted {
 /** One misspelled field per record, each read a different way from the feed. */
 const PLANTED: Planted[] = [
   {
-    file: 'lib/site-kit/panels/flaky-skipped.js',
+    file: 'lib/site-kit/unreliable.js',
     from: 'f.flaky_runs} of',
     to: 'f.flaky_run} of',
     error: "Property 'flaky_run' does not exist on type 'FlakyTest'",
@@ -70,18 +70,18 @@ const PLANTED: Planted[] = [
   },
   {
     file: 'lib/site-kit/suites.js',
-    from: 'run.totals.timed_out',
-    to: 'run.totals.timedOut',
+    from: 'totals.timed_out',
+    to: 'totals.timedOut',
     error: "Property 'timedOut' does not exist on type 'Totals'",
   },
   {
-    file: 'lib/site-kit/panels/flaky-skipped.js',
+    file: 'lib/site-kit/unreliable.js',
     from: 'r.recorded_at',
     to: 'r.recorded',
     error: "Property 'recorded' does not exist on type 'RegisterEntry'",
   },
   {
-    file: 'lib/site-kit/panels/pillars.js',
+    file: 'lib/site-kit/measures.js',
     from: 'a.metric',
     to: 'a.metrics',
     error: "Property 'metrics' does not exist on type 'Assessment'",

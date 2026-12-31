@@ -16,7 +16,7 @@ a {
 /* Every block keeps the same edges; a band fills the width behind them. */
 .brand,
 .sample,
-main > * {
+main > :not(canary-verdict) {
   padding-inline: max(
     var(--canary-gutter),
     (100% - 1200px) / 2 + var(--canary-gutter)
@@ -74,13 +74,15 @@ main {
 }
 main > * {
   min-width: 0;
+}
+main > :not(canary-verdict, .sample) {
   margin-top: clamp(48px, 6vw, 72px);
   scroll-margin-top: 16px;
 }
 main > .page-head {
   margin-top: clamp(12px, 2vw, 24px);
 }
-.page-head + * {
+main > .page-head + * {
   margin-top: clamp(28px, 4vw, 44px);
 }
 .page-head h1 {

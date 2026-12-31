@@ -167,10 +167,11 @@ export class FeatureMatrix extends CanaryPanel {
     const levels = [...new Set(suites.map((s) => s.level))].sort(byLevel);
     const draw = (
       /** @type {FeatureRow[]} */ some,
-      /** @type {Node[]} */ extra = [],
+      /** @type {Node[]} */ extra,
+      /** @type {string} */ more,
     ) =>
       table(
-        this.heading,
+        this.heading + more,
         ['Feature', ...levels.map((l) => l ?? UNSPECIFIED), 'Levels'],
         [
           ...some.map((r) =>
@@ -182,12 +183,9 @@ export class FeatureMatrix extends CanaryPanel {
     const last = unmapped.cells.size
       ? [rowNode(unmapped, levels, 'not a feature')]
       : [];
-    let first = true;
-    const nodes = limited(rows.sort(worstFirst), 'features', (some) => {
-      const extra = first ? last : [];
-      first = false;
-      return draw(some, extra);
-    });
+    const nodes = limited(rows.sort(worstFirst), 'features', (some, more) =>
+      draw(some, more ? [] : last, more),
+    );
     return { nodes: [caption(count), ...nodes], abstentions: notes };
   }
 }

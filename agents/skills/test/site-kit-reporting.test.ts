@@ -103,6 +103,11 @@ const CASES: Record<StandardItem, { all: Over; some?: Over; none: Over }> = {
 };
 
 describe('standardItems (criterion 27)', () => {
+  it('does not count the unread-register note as a quality measure', () => {
+    const doc = siteFeed({ assessments: [assessment(), unread] });
+    expect(item(doc, 'measures').detail).toBe('1 of 1 assessed');
+  });
+
   it('has exactly the contract’s items, in its order', () => {
     expect(STANDARD_ITEMS).toEqual(schema.$defs.standardItem.enum);
     expect(Object.keys(CASES)).toEqual(STANDARD_ITEMS);
@@ -123,7 +128,8 @@ describe('standardItems (criterion 27)', () => {
         });
       const missing = item(siteFeed(none), name);
       expect(missing).toMatchObject({ state: 'not-reported', detail: null });
-      expect(missing.why).not.toBe('');
+      // A sentence, not null or a stray word.
+      expect(missing.why).toMatch(/\S+ \S+ \S+/);
       expect(item(siteFeed({ ...none, not_applicable }), name)).toMatchObject({
         state: 'not-applicable',
         why: 'Not for us.',
