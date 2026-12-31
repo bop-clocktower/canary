@@ -1,0 +1,70 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+import { SECTIONS } from '../../scripts/pages.mjs';
+
+interface Props {
+  slug: string;
+}
+const section = SECTIONS.find(({ slug }) => slug === Astro.props.slug)!;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: section.title,
+    description: section.about,
+    tableOfContents: false,
+    editUrl: false,
+  }}
+>
+  <p>{section.about}</p>
+  {
+    section.groups.map(({ label, pages }) => (
+      <section>
+        <h2>{label}</h2>
+        <ul class="not-content pages">
+          {pages.map(({ slug, title, about }) => (
+            <li>
+              <a href={`/${slug}/`}>{title}</a>
+              <p>{about}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</StarlightPage>
+
+<style>
+  section {
+    margin-top: 2.5rem;
+  }
+  h2 {
+    font-size: var(--sl-text-2xl);
+  }
+  .pages {
+    margin-top: 0.5rem;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0 24px;
+    padding-block: 14px;
+    border-top: 1px solid var(--paper-line);
+  }
+  li a {
+    font-weight: 600;
+    color: var(--charcoal);
+    text-underline-offset: 0.2em;
+  }
+  li p {
+    color: var(--paper-muted);
+  }
+  @media (max-width: 600px) {
+    li {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

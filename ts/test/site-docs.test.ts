@@ -1,0 +1,224 @@
+/**
+ * The product site publishes the repo's own docs (site/scripts/). These checks
+ * need no Astro install, so they run on every PR: a doc that moves, or a link
+ * in a published guide that breaks, fails here.
+ */
+
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+const REPO_ROOT = join(import.meta.dirname, '..', '..');
+const SITE = join(REPO_ROOT, 'site');
+const script = (name: string) => join(SITE, 'scripts', name);
+const load = (name: string) => import(pathToFileURL(script(name)).href);
+
+const { convertPage } = await load('convert.mjs');
+const { PAGES } = await load('pages.mjs');
+const { readExamples } = await load('examples.mjs');
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+});
+function tree(files: Record<string, string> = {}): string {
+  const root = mkdtempSync(join(tmpdir(), 'site-docs-'));
+  roots.push(root);
+  for (const [rel, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    writeFileSync(join(root, rel), body);
+  }
+  return root;
+}
+function run(name: string, ...args: string[]) {
+  const r = spawnSync(process.execPath, [script(name), ...args], {
+    encoding: 'utf8',
+  });
+  return { status: r.status, out: `${r.stdout}${r.stderr}` };
+}
+
+const GITHUB = 'https://github.com/bop-clocktower/canary';
+
+describe('convertPage', () => {
+  const kinds: Record<string, string> = {
+    'docs/guides/other.md': 'file',
+    'docs/private.md': 'file',
+    'ts/src': 'dir',
+  };
+  const convert = (body: string, page = {}): string =>
+    convertPage(
+      `# Old title\n\n${body}`,
+      {
+        src: 'docs/guides/a.md',
+        title: 'New "title"',
+        about: 'About',
+        ...page,
+      },
+      {
+        urls: new Map([['docs/guides/other.md', '/guides/other/']]),
+        kindOf: (path: string) => kinds[path] ?? null,
+      },
+    );
+
+  it('puts the title in frontmatter and drops the heading and old frontmatter', () => {
+    const page = convertPage(
+      '---\nowner: us\n---\n\n# Old title\n\nBody\n',
+      { src: 'docs/guides/a.md', title: 'New "title"', about: 'About' },
+      { urls: new Map(), kindOf: () => null },
+    );
+    expect(page).toBe(
+      '---\ntitle: "New \\"title\\""\ndescription: "About"\n' +
+        `editUrl: "${GITHUB}/edit/main/docs/guides/a.md"\n---\n\nBody\n`,
+    );
+  });
+
+  it.each([
+    ['a published page', '[x](other.md)', '[x](/guides/other/)'],
+    ['its heading', '[x](other.md#top)', '[x](/guides/other/#top)'],
+    [
+      'an unpublished file',
+      '[x](../private.md)',
+      `[x](${GITHUB}/blob/main/docs/private.md)`,
+    ],
+    ['a directory', '[x](../../ts/src/)', `[x](${GITHUB}/tree/main/ts/src)`],
+    ['a reference', '[x]: other.md', '[x]: /guides/other/'],
+    ['this page', '[x](#top)', '[x](#top)'],
+    ['another site', '[x](https://a.test/b.md)', '[x](https://a.test/b.md)'],
+  ])('points a link to %s at the right place', (_what, from, to) => {
+    expect(convert(from)).toContain(`\n\n${to}`);
+  });
+
+  it.each([
+    ['inline code', '`[x](gone.md)`'],
+    ['fenced code', '```md\n# Not a title\n[x](gone.md)\n```'],
+    ['a longer fence', '````md\n```\n[x](gone.md)\n```\n````'],
+  ])('leaves a link shown in %s alone', (_what, code) => {
+    expect(convert(code)).toContain(code);
+  });
+
+  it('refuses a link to a file that is not in the repo, naming each one', () => {
+    expect(() => convert('[x](gone.md) [y](../../../out.md)')).toThrow(
+      'docs/guides/a.md: gone.md is not in the repo\n' +
+        'docs/guides/a.md: ../../../out.md is not in the repo',
+    );
+  });
+
+  it('refuses a file with no heading to replace', () => {
+    expect(() =>
+      convertPage(
+        'Body',
+        { src: 'a.md', title: 'T', about: 'A' },
+        { urls: new Map(), kindOf: () => null },
+      ),
+    ).toThrow('a.md: does not start with a # heading');
+  });
+
+  it('says when a page needs a version newer than the last release', () => {
+    expect(convert('Body', { newerThan: '12.0.0' })).toContain(
+      ':::note\nThis needs a version of Canary newer than 12.0.0.\n:::\n\nBody',
+    );
+    expect(convert('Body')).not.toContain(':::note');
+  });
+});
+
+describe("the repo's own docs", () => {
+  it('all convert, one page each', () => {
+    const out = tree();
+    const r = run('sync-docs.mjs', out);
+    expect(r.status, r.out).toBe(0);
+    expect(PAGES.length).toBeGreaterThan(20);
+    const written = readdirSync(out, { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => f.replaceAll('\\', '/').replace(/\.md$/, ''));
+    expect(written.sort()).toEqual(PAGES.map((p: any) => p.slug).sort());
+  });
+
+  it('list the examples, each with its prompt', () => {
+    const examples = readExamples(
+      readFileSync(join(REPO_ROOT, 'examples', 'README.md'), 'utf8'),
+    );
+    expect(examples.length).toBeGreaterThan(3);
+    for (const { path } of examples)
+      expect(existsSync(join(REPO_ROOT, 'examples', path)), path).toBe(true);
+  });
+
+  it('refuses an examples page with no table', () => {
+    expect(() => readExamples('# Examples\n')).toThrow('no example table rows');
+  });
+});
+
+describe('check-links', () => {
+  const check = (html: string) =>
+    run(
+      'check-links.mjs',
+      tree({
+        'index.html': html,
+        'guides/a/index.html': '<h2 id="one">One</h2>',
+        'page.css': '',
+      }),
+    );
+
+  it('passes links to a page, a heading, a file, the demo and other sites', () => {
+    const r = check(
+      '<a href="/guides/a/"></a><a href="guides/a/#one"></a>' +
+        '<link href="/page.css"><a href="/reports/demo/"></a>' +
+        '<a href="https://github.com/x"></a>',
+    );
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain('4 links on 2 pages');
+  });
+
+  it.each([
+    ['a missing page', '/guides/b/', 'is not on the site'],
+    ['a missing heading', '/guides/a/#two', 'has no such heading'],
+    // Canary's own results are public, and the site does not advertise them.
+    ["canary's own report", '/reports/canary/', 'is not on the site'],
+    ['the reports front page', '/reports/', 'is not on the site'],
+  ])('fails on %s', (_what, href, message) => {
+    const r = check(`<a href="${href}"></a>`);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(`/: ${href} ${message}`);
+  });
+
+  it('fails when it found no links to check', () => {
+    const r = check('<p>Hello</p>');
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('no links found');
+  });
+
+  it('exits 2 without a built site', () => {
+    expect(run('check-links.mjs').status).toBe(2);
+    expect(run('check-links.mjs', join(tree(), 'gone')).status).toBe(2);
+  });
+});
+
+describe('what every page must carry', () => {
+  it('loads Vercel Web Analytics at the address Vercel serves', () => {
+    expect(
+      readFileSync(join(SITE, 'src/components/Analytics.astro'), 'utf8'),
+    ).toContain('<script is:inline defer src="/_vercel/insights/script.js">');
+  });
+
+  it.each(['Inter', 'Montserrat'])('ships the %s font licence', (font) => {
+    const kit = join(REPO_ROOT, 'agents/skills/lib/site-kit');
+    const licence = readdirSync(kit, {
+      recursive: true,
+      encoding: 'utf8',
+    }).find((f) => f.endsWith(`OFL-${font}.txt`))!;
+    expect(
+      readFileSync(join(SITE, `public/licenses/OFL-${font}.txt`), 'utf8'),
+    ).toBe(readFileSync(join(kit, licence), 'utf8'));
+  });
+});

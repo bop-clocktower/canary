@@ -1,0 +1,38 @@
+import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
+
+import { SECTIONS } from './scripts/pages.mjs';
+
+export default defineConfig({
+  site: 'https://meet-canary.vercel.app',
+  trailingSlash: 'always',
+  integrations: [
+    starlight({
+      title: 'Canary',
+      disable404Route: true,
+      favicon: '/favicon.png',
+      customCss: ['./src/styles/tokens.css', './src/styles/docs.css'],
+      components: {
+        Header: './src/components/starlight/Header.astro',
+        ThemeProvider: './src/components/starlight/ThemeProvider.astro',
+        ThemeSelect: './src/components/starlight/ThemeSelect.astro',
+      },
+      head: [
+        {
+          tag: 'script',
+          attrs: { defer: true, src: '/_vercel/insights/script.js' },
+        },
+      ],
+      expressiveCode: { themes: ['github-dark'] },
+      // Each section shows its own part of this: see docs-sidebar.ts.
+      sidebar: SECTIONS.map(({ title, groups }) => ({
+        label: title,
+        items: groups.map(({ label, pages }) => ({
+          label,
+          items: pages.map(({ slug, title: page }) => ({ slug, label: page })),
+        })),
+      })),
+      routeMiddleware: './src/docs-sidebar.ts',
+    }),
+  ],
+});

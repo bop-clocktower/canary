@@ -40,9 +40,18 @@ canary-verdict .brand {
   padding-block: 20px;
   font-weight: 600;
 }
+.home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  text-decoration: none;
+}
 .brand-inner > span {
   margin-right: auto;
   margin-left: -10px;
+}
+.brand-inner span {
   font: 700 1.375rem/1 var(--canary-display);
   letter-spacing: -0.03em;
 }

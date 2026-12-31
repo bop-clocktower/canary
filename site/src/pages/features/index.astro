@@ -1,0 +1,234 @@
+---
+import Site from '../../layouts/Site.astro';
+import { PAGES } from '../../../scripts/pages.mjs';
+
+const titles = new Map(PAGES.map(({ slug, title }) => [slug, title]));
+const guide = (name: string) => {
+  const slug = `guides/${name}`;
+  const title = titles.get(slug);
+  if (!title) throw new Error(`/features/ links to ${slug}, which is not a page`);
+  return { href: `/${slug}/`, title };
+};
+
+// Every output below is copied from a real run. Lines may be left out, never
+// reworded.
+const jobs = [
+  {
+    id: 'write',
+    title: 'Write tests from a sentence',
+    body: 'Describe what should happen, and Canary picks a framework and writes the test: Playwright for the browser, Vitest or Pytest for units and APIs, k6 for load. The recommendation runs on your machine without a model. Writing the test happens in Claude Code.',
+    command:
+      "canary recommend 'load test our checkout API at 50 requests a second'",
+    output: `✅ Canary Recommendation
+
+Test Type: performance
+Framework: k6`,
+    links: [
+      { href: '/examples/', title: 'Prompts to try' },
+      { href: '/docs/writing-good-prompts/', title: 'Writing good prompts' },
+      guide('property-test-generation'),
+    ],
+  },
+  {
+    id: 'empty-passes',
+    title: 'Catch tests that prove nothing',
+    body: 'A test can pass on every run and still check nothing. Canary reads your test files and points at the ones no bug could ever fail, along with fixed waits and selectors that break easily.',
+    command: 'canary vacuity-check tests',
+    output: `[CRITICAL] tests/cart.spec.ts:5 (VAC-001)
+  adds an item to the cart: Assertion compares a value with
+  itself; no implementation can fail it.
+  → Assert the value the code under test should have
+    produced, not the input.`,
+    links: [guide('check'), guide('test-inventory')],
+  },
+  {
+    id: 'fix',
+    title: 'Fix the ones that break',
+    body: 'Canary replaces the patterns it can fix safely and shows you the change first. It leaves anything that needs a look at the page, like a selector, for you or Claude Code.',
+    command: 'canary heal-test tests/checkout.spec.ts --dry-run',
+    output: `line 5 (HEAL-002) Replaced page.waitForTimeout() with a TODO comment.
+  - await page.waitForTimeout(3000);
+  + // TODO(canary): replace with an event-based wait (e.g.
+    await expect(locator).toBeVisible())
+
+1 fix(es) ready. Re-run without --dry-run to apply.`,
+    links: [
+      guide('rewind'),
+      guide('incident-to-regression-test'),
+      {
+        href: '/docs/self-healing-and-feedback-loop/',
+        title: titles.get('docs/self-healing-and-feedback-loop')!,
+      },
+    ],
+  },
+  {
+    id: 'gaps',
+    title: 'Find what nobody has tested',
+    body: 'Start with the files that change often and that everything else depends on. Then map the journeys your users take, and see which ones have no test at all.',
+    command: 'canary critical-areas',
+    output: `ts/src/core/gate-result.ts
+  4 commits in 90 days, 43 importers, coverage not measured
+ts/src/guardian/cli.ts
+  23 commits in 90 days, 4 importers, coverage not measured`,
+    caption: 'From the map it writes, run on Canary’s own code.',
+    links: [guide('critical-areas'), guide('coverage-map'), guide('mission-briefing')],
+  },
+  {
+    id: 'pull-requests',
+    title: 'Check every pull request',
+    body: 'Stop new test problems at review without cleaning up the old ones first. Canary fails only on files the pull request changed, and counts the rest.',
+    command: 'canary check tests --base origin/main',
+    output: `tests/cart.spec.ts:5  adds an item to the cart
+  Problem: Assertion compares a value with itself; no
+  implementation can fail it.
+  Why it matters: It passes whatever the code does, so it
+  can never catch a bug.
+  What to do: Assert the value the code under test should
+  have produced, not the input.`,
+    caption: 'canary check needs a version newer than 12.0.0.',
+    links: [guide('check'), guide('pr-guardian'), guide('order')],
+  },
+  {
+    id: 'report',
+    title: 'Show people what the tests say',
+    body: 'Turn your results into a small website that answers the first question anyone asks: did it pass? If nothing ran, the page says that, rather than showing green.',
+    demo: true,
+    links: [guide('release-dossier'), guide('audit-evidence-export'), guide('audit')],
+  },
+];
+---
+
+<Site
+  title="Features | Canary"
+  description="Write tests from a sentence, catch tests that prove nothing, find what nobody has tested, and check every pull request."
+>
+  <section class="band top">
+    <div class="wrap">
+      <h1>What Canary does</h1>
+      <p class="intro">
+        Use the parts you need. The commands on this page run on your machine,
+        with no API key.
+      </p>
+      <nav aria-label="On this page">
+        {jobs.map(({ id, title }) => <a href={`#${id}`}>{title}</a>)}
+      </nav>
+    </div>
+  </section>
+
+  <div class="wrap jobs">
+    {
+      jobs.map((job) => (
+        <section id={job.id}>
+          <div>
+            <h2>{job.title}</h2>
+            <p class="intro">{job.body}</p>
+            <ul>
+              {job.links.map(({ href, title }) => (
+                <li>
+                  <a href={href}>{title}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {job.demo ? (
+            <div class="demo">
+              <p>
+                See one for a made-up shop, with failing, flaky and skipped tests
+                to click through.
+              </p>
+              <a class="button" href="/reports/demo/">
+                Open the demo report
+              </a>
+            </div>
+          ) : (
+            <figure>
+              {/* One line: a pre keeps every space between its tags. */}
+              <pre tabindex="0" aria-label={`Output of ${job.command}`}><b>$ {job.command}</b>{`\n\n${job.output}`}</pre>
+              {job.caption && <figcaption>{job.caption}</figcaption>}
+            </figure>
+          )}
+        </section>
+      ))
+    }
+  </div>
+</Site>
+
+<style>
+  .top {
+    padding-block: clamp(48px, 6vw, 80px) clamp(40px, 5vw, 64px);
+  }
+  h1 {
+    font-size: clamp(2.4rem, 5.6vw, 4rem);
+    line-height: 1.04;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin-top: 32px;
+    font-weight: 600;
+  }
+  .jobs {
+    padding-bottom: clamp(64px, 9vw, 120px);
+  }
+  section[id] {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 32px clamp(32px, 6vw, 96px);
+    padding-block: clamp(40px, 5vw, 72px);
+    border-top: 2px solid var(--charcoal);
+    scroll-margin-top: 0;
+  }
+  h2 {
+    font-size: clamp(1.6rem, 2.8vw, 2.25rem);
+  }
+  ul {
+    margin-top: 24px;
+    padding: 0;
+    list-style: none;
+    font-weight: 600;
+  }
+  li + li {
+    margin-top: 8px;
+  }
+  figure {
+    margin: 0;
+  }
+  pre {
+    --focus: var(--canary-deep);
+    padding: 24px;
+    border-radius: 8px;
+    background: var(--charcoal);
+    color: var(--dark-muted);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  pre b {
+    color: var(--canary);
+    font-weight: 400;
+  }
+  figcaption {
+    margin-top: 10px;
+    color: var(--paper-muted);
+    font-size: 0.9375rem;
+  }
+  .demo {
+    padding: clamp(24px, 4vw, 48px);
+    border-radius: 8px;
+    background: var(--canary);
+  }
+  .demo p {
+    max-width: 28em;
+    margin-bottom: 24px;
+    font-size: 1.1875rem;
+  }
+
+  @media (max-width: 960px) {
+    section[id] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

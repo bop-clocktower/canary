@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.astro/
+# Written by scripts/sync-docs.mjs.
+src/content/docs/

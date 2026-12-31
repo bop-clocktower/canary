@@ -152,7 +152,6 @@ const CASES: Record<string, Case> = {
     output: /usage:/,
   },
   'scripts/install-siren.mjs': usage,
-  'scripts/landing-bundle.mjs': usage,
   'scripts/lib/workflow-command.mjs': usage,
   'scripts/refresh-arch-baseline.mjs': usage,
   'scripts/rehearse.mjs': {

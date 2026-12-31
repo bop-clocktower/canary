@@ -1,0 +1,20 @@
+{
+  "name": "canary-site",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "dev": "node scripts/sync-docs.mjs && astro dev",
+    "build": "node scripts/sync-docs.mjs && astro build && node scripts/check-links.mjs dist",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.4.1"
+  },
+  "overrides": {
+    "@astrojs/markdown-satteri": "0.4.4"
+  }
+}

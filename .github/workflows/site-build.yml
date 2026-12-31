@@ -1,0 +1,56 @@
+# Builds the product site (`site/`) on a PR that could change it, so a broken
+# page or link is found before the merge and not by the daily deploy in
+# site-deploy.yml. It publishes nothing.
+#
+# NOT required, on purpose: a required check behind a `paths:` filter never
+# reports on a PR outside those paths, and that PR could never merge (#542,
+# ADR 0011). It is listed as advisory in .github/required-checks.json. The
+# required half is ts/test/site-docs.test.ts, which converts every published
+# guide without installing Astro.
+name: Site build
+
+on:
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'docs/**'
+      - 'examples/**'
+      - 'agents/skills/lib/site-kit/fonts/**'
+      - '.nvmrc'
+      - 'scripts/retry-fetch.mjs'
+      - 'scripts/lib/is-main.mjs'
+      - 'scripts/lib/workflow-command.mjs'
+      - '.github/workflows/site-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# #2024: a new push to a PR cancels that PR's superseded run. Pinned by
+# ts/test/workflow-run-cost.test.ts.
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: product site builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run:
+          node scripts/retry-fetch.mjs -- npm ci --prefix site --no-audit
+          --no-fund
+
+      - name: Build, and check every link
+        run: npm run build --prefix site

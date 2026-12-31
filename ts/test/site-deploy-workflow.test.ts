@@ -111,7 +111,12 @@ describe('site-deploy.yml triggers and secrets', () => {
 
   it('checks for leaks after building and before uploading', () => {
     const names = build.steps.map((s) => s.name);
-    const order = ['Build the site', 'Leak check', 'Upload the site'];
+    const order = [
+      'Build the product site',
+      'Build the site',
+      'Leak check',
+      'Upload the site',
+    ];
     const at = order.map((n) => names.indexOf(n));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -256,17 +261,18 @@ describe('the suites (criterion 22)', () => {
 });
 
 describe('the Vercel output config', () => {
-  const { version, routes } = JSON.parse(
+  interface Redirect {
+    src: string;
+    status: number;
+    headers: { Location: string };
+    has?: { type: string; value: string }[];
+  }
+  const { version, routes: all } = JSON.parse(
     read('.github/site/vercel-output.json'),
-  ) as {
-    version: number;
-    routes: {
-      src: string;
-      status: number;
-      headers: { Location: string };
-      has?: { type: string; value: string }[];
-    }[];
-  };
+  ) as { version: number; routes: Record<string, unknown>[] };
+  // A `handle` starts a later phase. Before it, every route is a redirect.
+  const handle = all.findIndex((r) => 'handle' in r);
+  const routes = all.slice(0, handle) as unknown as Redirect[];
   /** Where the first matching route sends a request, or null. */
   const to = (path: string, host = 'meet-canary.vercel.app') => {
     const route = routes.find(
@@ -306,5 +312,13 @@ describe('the Vercel output config', () => {
     expect(to('/demo/', old)).toBe(`${now}demo/`);
     expect(to('/demo/site.json', old)).toBe(`${now}demo/site.json`);
     expect(routes.every((r) => r.status === 308)).toBe(true);
+  });
+
+  it("answers an address nothing is at with the site's own 404 page", () => {
+    expect(all.slice(handle)).toEqual([
+      { handle: 'error' },
+      { src: '^/.*$', status: 404, dest: '/404.html' },
+    ]);
+    expect(read('site/src/pages/404.astro')).toContain('<Site');
   });
 });

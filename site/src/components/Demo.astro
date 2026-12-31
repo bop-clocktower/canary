@@ -1,0 +1,392 @@
+---
+// Every test, result and message here is real: canary-test-cli 12.0.0 and
+// Vitest 3.2.7, run on these four files with the discount removed from
+// applyDiscount. Re-run them before changing the text.
+import { getImage } from 'astro:assets';
+
+import clearPng from '../../../docs/branding/mascot/canary-all-clear.png';
+import cryPng from '../../../docs/branding/mascot/canary-cry.png';
+
+const cry = await getImage({ src: cryPng, width: 192 });
+const clear = await getImage({ src: clearPng, width: 192 });
+const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies the discount', () =&gt; {</span></span><span class="line" data-n="5"><span class="text">  const total = applyDiscount(100, 'SAVE10');</span></span><span class="line is-hit" data-n="6">  <span class="text">expect(total).toBe(total);</span></span><span class="line" data-n="7"><span class="text">});</span></span>`;
+---
+
+<section class="demo" id="demo" aria-label="Try four tests">
+  <div class="cry" aria-hidden="true"></div>
+  <div class="demo-head">
+    <p>
+      We broke <code>applyDiscount</code> so it takes nothing off.
+      Pick a test and see if it notices.
+    </p>
+    <div class="picker" role="group" aria-label="Pick a test">
+      <button type="button" data-case="self" aria-pressed="true">
+        Checks itself
+      </button>
+      <button type="button" data-case="never" aria-pressed="false">
+        Skips the code
+      </button>
+      <button type="button" data-case="nothing" aria-pressed="false">
+        Checks nothing
+      </button>
+      <button type="button" data-case="real" aria-pressed="false">
+        Checks the price
+      </button>
+    </div>
+  </div>
+  <pre
+    class="source"
+    id="source"
+    tabindex="0"
+    aria-label="Test source"
+    set:html={SOURCE}
+  />
+  <div class="verdicts" aria-live="polite">
+    <p class="runner">
+      <strong>Vitest</strong>
+      <span id="runner" class="good">✓ 1 passed</span>
+    </p>
+    <img
+      id="mood"
+      src={cry.src}
+      data-cry-src={cry.src}
+      data-clear-src={clear.src}
+      alt=""
+      width="72"
+      height="72"
+    />
+    <p class="finding">
+      <strong id="says">This compares a value with itself.</strong>{' '}
+      <span id="fix"
+        >No code can make it fail. Check for the price you expect
+        instead.</span
+      >
+      <span class="where" id="where"
+        >canary vacuity-check: tests/cart.test.ts:6 (VAC-001)</span
+      >
+    </p>
+  </div>
+</section>
+
+<script is:inline>
+  const TITLE = "test('applies the discount', () => {";
+  const CALL = "  const total = applyDiscount(100, 'SAVE10');";
+  const CASES = {
+    self: {
+      lines: [TITLE, CALL, '  expect(total).toBe(total);', '});'],
+      hit: 6,
+      passed: true,
+      says: 'This compares a value with itself.',
+      fix: 'No code can make it fail. Check for the price you expect instead.',
+      where: 'canary vacuity-check: tests/cart.test.ts:6 (VAC-001)',
+    },
+    never: {
+      lines: [
+        TITLE,
+        '  const total = 100 * 0.9;',
+        '  expect(total).toBe(90);',
+        '});',
+      ],
+      hit: 4,
+      passed: true,
+      says: 'This never calls your code.',
+      fix: 'It does its own math and checks that. Call applyDiscount and check what comes back.',
+      where: 'canary vacuity-check: tests/cart.test.ts:4 (VAC-002)',
+    },
+    nothing: {
+      lines: [TITLE, CALL, '  console.log(total);', '});'],
+      hit: 4,
+      passed: true,
+      says: 'This has no checks in it.',
+      fix: 'It passes unless the code throws an error. Add an expect() call.',
+      where: 'canary review-test: tests/cart.test.ts:4 (LINT-006)',
+    },
+    real: {
+      lines: [TITLE, CALL, '  expect(total).toBe(90);', '});'],
+      hit: null,
+      passed: false,
+      says: 'This one does its job.',
+      fix: 'The code is broken and the test says so. Canary has nothing to add.',
+      where: 'canary review-test: No issues found (1 file(s) checked).',
+    },
+  };
+
+  const byId = (id) => document.getElementById(id);
+  const cries = [...document.querySelectorAll('.cry')];
+
+  function aimCry() {
+    const hit = document.querySelector('.line.is-hit .text');
+    if (!hit) return;
+    const from = hit.getBoundingClientRect();
+    for (const cry of cries) {
+      const box = cry.getBoundingClientRect();
+      const x = Math.min(
+        from.right,
+        byId('demo').getBoundingClientRect().right,
+      );
+      cry.style.setProperty('--x', `${x - box.left}px`);
+      cry.style.setProperty(
+        '--y',
+        `${from.top + from.height / 2 - box.top}px`,
+      );
+    }
+  }
+
+  function sendCry(silent) {
+    for (const cry of cries) {
+      cry.classList.toggle('is-silent', silent);
+      cry.classList.add('is-reset');
+    }
+    aimCry();
+    void document.body.offsetWidth; // apply the reset before animating out
+    for (const cry of cries) cry.classList.remove('is-reset');
+  }
+
+  function show(name) {
+    const c = CASES[name];
+    const rows = c.lines.map((line, i) => {
+      const n = i + 4;
+      const row = document.createElement('span');
+      const text = document.createElement('span');
+      const indent = line.match(/^ */)[0];
+      row.className = n === c.hit ? 'line is-hit' : 'line';
+      row.dataset.n = n;
+      text.className = 'text';
+      text.textContent = line.trimStart();
+      row.append(indent, text);
+      return row;
+    });
+    byId('source').replaceChildren(...rows);
+    byId('runner').textContent = c.passed
+      ? '✓ 1 passed'
+      : '× 1 failed: expected 100 to be 90';
+    byId('runner').className = c.passed ? 'good' : 'bad';
+    const mood = byId('mood');
+    mood.src = c.hit ? mood.dataset.crySrc : mood.dataset.clearSrc;
+    byId('says').textContent = c.says;
+    byId('fix').textContent = c.fix;
+    byId('where').textContent = c.where;
+    for (const b of document.querySelectorAll('[data-case]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.case === name));
+    }
+    sendCry(!c.hit);
+  }
+
+  for (const b of document.querySelectorAll('[data-case]')) {
+    b.addEventListener('click', () => show(b.dataset.case));
+  }
+
+  new ResizeObserver(aimCry).observe(byId('hero'));
+  document.fonts.ready.then(() => sendCry(false));
+</script>
+
+<style is:global>
+  /* Registered so the cry can animate its reach. */
+  @property --reach {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 1800px;
+  }
+
+  /* The cry: one set of circles, centred on the faulty line. The hero
+     draws it in deep yellow and the panel continues it in red. */
+  .cry {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-radial-gradient(
+      circle at var(--x, 75%) var(--y, 45%),
+      transparent 0 51px,
+      var(--ring) 52px 55px,
+      transparent 56px
+    );
+    --reach: 1800px;
+    -webkit-mask-image: radial-gradient(
+      circle at var(--x, 75%) var(--y, 45%),
+      #000 0,
+      rgb(0 0 0 / 0.35) var(--reach),
+      transparent calc(var(--reach) + 40px)
+    );
+    mask-image: radial-gradient(
+      circle at var(--x, 75%) var(--y, 45%),
+      #000 0,
+      rgb(0 0 0 / 0.35) var(--reach),
+      transparent calc(var(--reach) + 40px)
+    );
+    transition: --reach 1.3s cubic-bezier(0.16, 0.8, 0.3, 1);
+  }
+  .cry.is-reset {
+    --reach: 0px;
+    transition: none;
+  }
+  .cry.is-silent {
+    opacity: 0;
+  }
+
+  .demo {
+    --focus: var(--canary);
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    max-width: 1080px;
+    margin-inline: auto;
+    border-radius: 20px;
+    background: var(--charcoal);
+    color: var(--paper);
+    text-align: left;
+  }
+  .demo > .cry {
+    --ring: rgb(229 72 77 / 0.38);
+  }
+  .demo > :not(.cry) {
+    position: relative;
+  }
+  .demo-head {
+    padding: 24px 24px 0;
+  }
+  .demo-head p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .picker button {
+    min-height: 40px;
+    padding: 6px 12px;
+    border: 1px solid #6a6a74;
+    border-radius: 999px;
+    background: var(--charcoal);
+    font-size: 0.875rem;
+  }
+  .picker button:hover {
+    border-color: var(--paper);
+  }
+  .picker button[aria-pressed='true'] {
+    background: var(--paper);
+    border-color: var(--paper);
+    color: var(--charcoal);
+    font-weight: 600;
+  }
+
+  .source {
+    margin: 20px 0;
+    padding: 0 24px;
+    overflow-x: auto;
+    font-size: 0.9rem;
+    line-height: 1.85;
+  }
+  .line {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+  }
+  .line::before {
+    content: attr(data-n);
+    display: inline-block;
+    width: 2.2em;
+    color: #8c8c94;
+  }
+  .line.is-hit .text {
+    padding: 3px 6px;
+    margin-left: -6px;
+    border-radius: 4px;
+    background: var(--alert);
+    color: #000;
+  }
+
+  .verdicts {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    column-gap: 18px;
+    padding: 20px 24px 24px;
+    background: var(--charcoal-raised);
+    min-height: 204px;
+    align-content: start;
+  }
+  .runner {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--charcoal-line);
+  }
+  .runner strong,
+  .finding strong {
+    font-weight: 600;
+  }
+  .runner .good {
+    color: var(--pass);
+  }
+  .runner .bad {
+    color: var(--alert-text);
+  }
+  .verdicts img {
+    width: 72px;
+    height: 72px;
+  }
+  .finding {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .finding .where {
+    display: block;
+    margin-top: 8px;
+    font: 0.8125rem/1.55 var(--mono);
+    color: var(--dark-muted);
+    overflow-wrap: anywhere;
+  }
+
+
+  /* Wide enough for the test and the verdict side by side. */
+  @media (min-width: 900px) {
+    .demo {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .demo-head {
+      padding: 32px 32px 0;
+    }
+    .source {
+      align-self: center;
+      padding-inline: 32px;
+    }
+    .verdicts {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      min-height: 320px;
+      align-content: center;
+      padding: 32px;
+    }
+  }
+  @media (max-width: 640px) {
+    .demo-head {
+      padding: 18px 16px 0;
+    }
+    .source {
+      padding-inline: 16px;
+      font-size: 0.68rem;
+    }
+    .verdicts {
+      grid-template-columns: 52px minmax(0, 1fr);
+      column-gap: 14px;
+      padding: 16px;
+      min-height: 236px;
+    }
+    .verdicts img {
+      width: 52px;
+      height: 52px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cry {
+      transition: none;
+    }
+  }
+</style>
