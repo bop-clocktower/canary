@@ -113,6 +113,10 @@ describe('site-deploy.yml, the build job', () => {
     const page = (rel: string) =>
       fs.readFileSync(path.join(r.out, 'static', rel, 'index.html'), 'utf8');
     expect(page('reports')).toContain('sites.json');
+    // Our deploy adds Web Analytics; barda's own output stays host-neutral.
+    for (const rel of ['reports', 'reports/canary', 'reports/demo']) {
+      expect(page(rel)).toContain('src="/_vercel/insights/script.js"');
+    }
     // Canary's own results are public and not advertised: built at their
     // address, off the picker, and out of search results.
     const listed = JSON.parse(

@@ -193,6 +193,7 @@ jobs:
           node scripts/demo-feed.mjs --out "$SITE/demo.site.json"
           node agents/skills/claude-code/barda/scripts/cli.mjs --strict --home / --sites "$SITE/sites.json" --out "$SITE/.vercel/output/static/reports"
           cp .github/site/vercel-output.json "$SITE/.vercel/output/config.json"
+          node scripts/site-analytics.mjs "$SITE/.vercel/output/static/reports"
 
       - name: Leak check
         env:
