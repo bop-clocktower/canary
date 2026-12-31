@@ -120,6 +120,9 @@ history:
 - run: npx canary check tests --base "origin/$GITHUB_BASE_REF"
 ```
 
+This repo runs it on its own PRs, in
+[`canary-check.yml`](../../.github/workflows/canary-check.yml).
+
 An empty `--base` is a usage error, because it usually means a variable wasn't
 set. `GITHUB_BASE_REF` is empty on a push, so run this on pull requests.
 

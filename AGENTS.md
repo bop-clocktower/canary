@@ -117,6 +117,12 @@ Two traps:
 Adding a gate? It isn't done until the
 [new-gate checklist](docs/guides/contributor-rules.md) is.
 
+## Dogfood every new feature
+
+A new command or skill isn't done until canary uses it on itself, the way its
+guide tells users to. In CI, that means its own workflow or job. Follow the
+[dogfooding checklist](docs/guides/contributor-rules.md#dogfooding-every-new-feature).
+
 ## Test design
 
 Test first. Then four rules, each learned the hard way

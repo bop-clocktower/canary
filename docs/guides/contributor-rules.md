@@ -170,6 +170,28 @@ Registry files, one per runtime layer:
 Skill CLIs are self-contained and cannot import the helper; they mirror its
 wording via a local `ABSTAINED_LINE` and are held to it by their registry.
 
+## Dogfooding every new feature
+
+A new command or skill isn't done until canary uses it on itself. Set that up in
+the PR that ships the feature. If it can't be done yet, link an issue in that PR
+that says what is in the way.
+
+- [ ] **It runs the way its guide tells users to run it:** same command, same
+      trigger, same options. A PR check runs on PRs, against the base. A
+      scheduled report runs on a schedule. A skill that people start by hand is
+      used by hand on real canary work, and the PR says what it found.
+- [ ] **If it runs in CI, it has its own workflow or job.** Don't add it to a
+      loop with other commands or add its findings to a shared count. That hides
+      which one failed, and it isn't how anyone else runs it.
+- [ ] **A new CI check starts as advisory,** with a reason in
+      `.github/required-checks.json`. Make it required once we know how often
+      it's wrong.
+- [ ] **It fails when it checked nothing.** Exit 3 is never swallowed.
+- [ ] **The feature's guide links to it,** so users can copy a real setup.
+
+Two examples: [`canary-check.yml`](../../.github/workflows/canary-check.yml) and
+[`site-journeys.yml`](../../.github/workflows/site-journeys.yml).
+
 ## Git measurement traps (merge status and commit ranges)
 
 Two git numbers look authoritative and are not. Both bit an agent pruning stale

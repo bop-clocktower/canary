@@ -1,0 +1,56 @@
+# `canary check` on canary's own tests, run the way docs/guides/check.md tells
+# users to run it: on a PR, against the base, so only tests the PR changed can
+# fail it. It has its own workflow so it runs on its own trigger, like a user's.
+#
+# ADVISORY and PATH-FILTERED, so it is never a required check (#542, ADR 0011).
+# It is listed as advisory in .github/required-checks.json with that reason.
+name: Canary check
+
+on:
+  pull_request:
+    paths:
+      - '**/*.test.*'
+      - '**/*.spec.*'
+      - '**/test_*.py'
+      - '**/*_test.py'
+      - '.canary/quarantine.json'
+      - 'ts/src/check/**'
+      - 'ts/src/core/vacuity-scanner.ts'
+      - 'agents/skills/claude-code/blackhawk/scripts/**'
+      - 'agents/skills/claude-code/katana/scripts/**'
+      - 'agents/skills/claude-code/savant/scripts/**'
+      - '.github/workflows/canary-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: canary check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check compares the PR with where it branched off.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+
+      - name: Build canary
+        run: |
+          node scripts/retry-fetch.mjs -- npm ci --prefix ts --no-audit --no-fund
+          npm run build --prefix ts
+
+      # Any exit code but 0 fails, and that includes 3, "it didn't finish".
+      - name: Check the tests this PR changed
+        run: node ts/bin/canary.js check . --base "origin/$GITHUB_BASE_REF"

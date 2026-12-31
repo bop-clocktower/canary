@@ -205,6 +205,7 @@ describe('#1979 a superseded PR push is cancelled', () => {
 const CACHED = [
   'batwoman.yml audit',
   'browser-e2e.yml e2e',
+  'canary-check.yml check',
   'dogfood.yml doctor',
   'dogfood.yml fleet-health',
   'dogfood.yml skill-surfaces',
@@ -269,7 +270,7 @@ function holdsWrite(wf: Workflow, job: Job): boolean {
 
 describe('#1979 npm installs restore a cache unless the job is sensitive', () => {
   it('finds every job that runs npm ci (zero would pass vacuously)', () => {
-    expect(npmCiJobs.length).toBe(19);
+    expect(npmCiJobs.length).toBe(20);
   });
 
   it('classifies every npm ci job exactly once', () => {
