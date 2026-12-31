@@ -875,6 +875,20 @@ when a workflow's last `schedule` run is older than its window. It abstains
 scheduler. A new cron must be added to that workflow's list;
 `ts/test/schedule-staleness.test.ts` fails if one is missing.
 
+**CI timings go to Honeycomb.** `ci-traces.yml` runs after each finished run of
+PR Guardian, PR Guardian (merge queue), Harness Checks and Quality & Integrity.
+[`scripts/ci-trace-export.mjs`](../../scripts/ci-trace-export.mjs) sends that run
+as one trace in the `canary-ci` dataset: the run, its jobs, and their steps, with
+names, timings, results, branch and SHA. It sends no commit messages, names or
+emails. Each watched run costs one extra short run. The workflow is not a
+required check, so a Honeycomb outage blocks no PR. It exits 3 when there was
+nothing it could send, and 1 when Honeycomb refused. To see exactly what would be
+sent, with no key:
+
+```bash
+node scripts/ci-trace-export.mjs --repo bop-clocktower/canary --dry-run <run-id>
+```
+
 **Ledger updates land on a standing branch, never on `main` directly (#548).**
 Both workflows above commit to a fixed branch (`chore/arch-timeline`,
 `chore/security-ledger`), force-update it each run, and write a compare link to

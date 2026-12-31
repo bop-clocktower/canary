@@ -159,6 +159,7 @@ const CASES: Record<string, Case> = {
     status: 3,
     output: /0 fired of \d+ expected/,
   },
+  'scripts/ci-trace-export.mjs': usage,
   'scripts/schedule-staleness.mjs': usage,
   'scripts/source-visibility.mjs': {
     args: ['--print-skip-dirs'],
