@@ -9,7 +9,7 @@
  */
 
 import { realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 
 import { nulList, readGit } from '../core/safe-git.js';
 
@@ -41,7 +41,7 @@ const unusable = (problem: string): Changes => ({
  * The name on disk: links resolved, letter case and accents as stored. A path
  * that is gone is named from the nearest folder that is still there.
  */
-export function onDisk(path: string): string {
+function onDisk(path: string): string {
   try {
     return realpathSync.native(path).normalize('NFC');
   } catch {
@@ -52,13 +52,40 @@ export function onDisk(path: string): string {
 }
 
 /** The folder git is asked about `path` from. */
-export const folderOf = (path: string): string =>
+const folderOf = (path: string): string =>
   statSync(path).isFile() ? dirname(path) : path;
 
 /** The top of the checkout holding `path`, or null outside one. */
-export function checkoutOf(path: string): string | null {
+function checkoutOf(path: string): string | null {
   const shown = readGit(folderOf(path), ['rev-parse', '--show-toplevel']);
   return shown?.replace(/\r?\n$/, '') || null;
+}
+
+/** The scanned path, and how paths from the top of the checkout map onto it. */
+export interface Scope {
+  /** The top of the checkout, where the ledger is. */
+  top: string;
+  /** The scanned path from `top`, or '' when it is `top`. */
+  inside: string;
+  has(file: string): boolean;
+  /** Its absolute path, spelled the way the scanned path was given. */
+  full(file: string): string;
+}
+
+export function scopeOf(path: string): Scope {
+  const top = checkoutOf(path) ?? folderOf(path);
+  const inside = relative(onDisk(top), onDisk(path)).split(sep).join('/');
+  const folder = inside === '' ? '' : `${inside}/`;
+  const name = (file: string): string => file.normalize('NFC');
+  return {
+    top,
+    inside,
+    has: (file) => name(file) === inside || name(file).startsWith(folder),
+    full: (file) =>
+      name(file) === inside
+        ? path
+        : join(path, name(file).slice(folder.length)),
+  };
 }
 
 /** Tracked and untracked paths that differ from `start`, or null. */
