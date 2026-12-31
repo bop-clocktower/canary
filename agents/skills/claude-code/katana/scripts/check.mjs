@@ -64,7 +64,8 @@ function fixCommand(args, file) {
   if (args.quarantineDirs != null)
     argv.push('--quarantine-dirs', quarantineDirs(args).join(','));
   argv.push(file);
-  return `canary skills run canary-katana -- ${argv.map(quote).join(' ')}`;
+  // The flag lets the command run in CI and shells with no terminal too.
+  return `canary skills run canary-katana --allow-executable-skills -- ${argv.map(quote).join(' ')}`;
 }
 
 function toEntry(skip, c) {

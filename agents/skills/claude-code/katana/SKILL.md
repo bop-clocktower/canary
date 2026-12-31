@@ -587,7 +587,7 @@ not count, because it records a deletion and the test is still in the file.
 
 ```text
 ✗ tests/cart.test.ts:8  "parks the cart"  (it.skip) has no ledger row
-  fix: canary skills run canary-katana -- --check --record tests/cart.test.ts
+  fix: canary skills run canary-katana --allow-executable-skills -- --check --record tests/cart.test.ts
 ```
 
 `--record` appends one causeless `skipped` row per unledgered skip, as a
@@ -626,7 +626,7 @@ mode alike.
       "line": 8,
       "test": "parks the cart",
       "marker": "it.skip",
-      "fix": "canary skills run canary-katana -- --check --record tests/cart.test.ts"
+      "fix": "canary skills run canary-katana --allow-executable-skills -- --check --record tests/cart.test.ts"
     }
   ],
   "focused": [],
@@ -673,7 +673,7 @@ An unledgered unit fails the check (exit `1`), named by file and unit:
 
 ```text
 ✗ api/deferred/checkout.postman_collection.json  "Checkout API"  (collection in deferred/) has no ledger row
-  fix: canary skills run canary-katana -- --check --record api/deferred/checkout.postman_collection.json
+  fix: canary skills run canary-katana --allow-executable-skills -- --check --record api/deferred/checkout.postman_collection.json
 ```
 
 `--record` writes its row: `unit`, `test` (the unit's name), `file`,

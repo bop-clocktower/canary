@@ -94,12 +94,16 @@ async function check(args: string[], cwd = root) {
 const text = (...args: string[]) =>
   invokeCanary(['check', ...args, '--only', 'removed-tests'], { cwd: root });
 
-/** Runs a printed command the way a shell would, with this repo's katana. */
+/**
+ * Runs a printed command the way a shell would, with this repo's katana. The
+ * command must opt in to executable skills, or `skills run` refuses it in CI
+ * and any shell without a terminal.
+ */
+const PRINTED_RUN =
+  /canary skills run canary-katana --allow-executable-skills(?: --)?/;
 function runPrinted(command: string): void {
-  const at = command.replace(
-    /canary skills run canary-katana(?: --)?/,
-    `'${process.execPath}' '${KATANA}'`,
-  );
+  expect(command).toMatch(PRINTED_RUN);
+  const at = command.replace(PRINTED_RUN, `'${process.execPath}' '${KATANA}'`);
   const res = spawnSync('/bin/sh', ['-c', at], {
     cwd: root,
     encoding: 'utf-8',

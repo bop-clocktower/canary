@@ -66,7 +66,7 @@ const deleted = (t: Deleted, file: string, ref: string): DetectorFinding => ({
   why: 'What it checked may not be checked by anything now.',
   fix:
     'Put it back. If it was renamed or should go, commit, then record it from ' +
-    `the top of the repo: BASE_REF=${quote(ref)} canary skills run canary-katana`,
+    `the top of the repo: BASE_REF=${quote(ref)} canary skills run canary-katana --allow-executable-skills`,
 });
 
 const expired = (t: Dated, file: string): DetectorFinding => ({

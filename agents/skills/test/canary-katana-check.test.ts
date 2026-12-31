@@ -529,10 +529,14 @@ describe('katana --check --record: the printed fix works', () => {
     const dir = repoWith({ 'tests/cart.test.ts': CART });
     const first = checkJson(dir);
     expect(first.code).toBe(1);
-    // Run the fix exactly as printed, minus the runner prefix.
+    // Run the fix exactly as printed, minus the runner prefix. The prefix must
+    // opt in, or `skills run` refuses it in CI and shells with no terminal.
     const fix: string = first.doc.unledgered[0].fix;
+    const prefix =
+      /^canary skills run canary-katana --allow-executable-skills -- /;
+    expect(fix).toMatch(prefix);
     const argv = fix
-      .replace(/^canary skills run canary-katana -- /, '')
+      .replace(prefix, '')
       .split(' ')
       .map((t) => (t === '.' ? dir : t));
     const rec = run([...argv, '--repo', dir]);
