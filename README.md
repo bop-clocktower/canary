@@ -1,4 +1,4 @@
-# Canary
+# Canary: open source AI agent for test automation
 
 ![Canary: Describe it. Canary tests it.](docs/assets/readme-banner.jpg)
 
@@ -8,8 +8,10 @@
 ![frameworks](https://img.shields.io/badge/playwright_·_vitest_·_pytest-F7C325?style=flat-square&labelColor=DDA00F&color=F7C325)
 ![license](https://img.shields.io/badge/license-MIT-555?style=flat-square&labelColor=1C1C1C&color=2E2E2E)
 
-**Canary** is an AI-powered test automation agent that transforms natural
-language requirements into high-quality, framework-aware test code.
+**Canary** is an open source AI agent for test automation and QA. It turns plain
+English into tests for Playwright, Vitest, Pytest and k6, reviews and fixes the
+tests you have, tracks down flaky ones, and catches AI-generated tests that
+prove nothing. Use it as a CLI, an MCP server or a Claude Code plugin.
 
 ## 🚀 Features
 
