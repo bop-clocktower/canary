@@ -918,8 +918,10 @@ describe('packaging', () => {
   });
 
   it('is self-contained: no engine (agent/) imports', () => {
-    for (const name of fs.readdirSync(SCRIPTS)) {
-      if (!name.endsWith('.mjs')) continue;
+    const names = fs.readdirSync(SCRIPTS).filter((n) => n.endsWith('.mjs'));
+    // Positive control: the loop below is silent over an empty listing too.
+    expect(names).toContain('scanner.mjs');
+    for (const name of names) {
       const text = fs.readFileSync(path.join(SCRIPTS, name), 'utf8');
       expect(text.includes('agent/') || text.includes('agent.')).toBe(false);
     }
