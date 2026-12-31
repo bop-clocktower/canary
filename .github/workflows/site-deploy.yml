@@ -103,7 +103,7 @@ jobs:
             echo "restored $(wc -l < "$HISTORY" | tr -d ' ') run(s) from $MATCHED"
             if [ "$BRANCH" != main ]; then
               run=false
-              echo "::notice title=Site: preview::$BRANCH shows main's last recorded results and records none."
+              echo "::notice title=Site: preview::a preview shows main's last recorded results and records none."
             elif [ "$EVENT" = workflow_dispatch ] && [ "$RUN_SUITES" != true ]; then
               run=false
               echo "::notice title=Site: suites skipped::a manual run publishes the last recorded results. The daily run records new ones, or tick run_suites."
@@ -111,7 +111,7 @@ jobs:
           elif [ "$BRANCH" != main ]; then
             # Its runs would land in main's store. --strict then stops the build.
             run=false
-            echo "::warning title=Site: no history::$BRANCH records no runs, and main has none to show yet."
+            echo "::warning title=Site: no history::a preview records no runs, and main has none to show yet."
           else
             echo "::warning title=Site: no history::starting from an empty store, so trends begin today."
           fi
