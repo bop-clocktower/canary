@@ -19,14 +19,14 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Changes } from './changes.js';
+import type { Added, Changes } from './changes.js';
 import type { Detector, DetectorFinding } from './types.js';
 
 export interface BaseTree {
   /** The base copy of `file`, or null when it had none. Throws if git failed. */
   copyOf(file: string): string | null;
-  /** The text of each line the change added to `file`, or null if unknown. */
-  addedLines(file: string): string[] | null;
+  /** The lines the change added to `file`, or null if unknown. */
+  addedLines(file: string): Added | null;
   close(): void;
 }
 
@@ -75,6 +75,7 @@ const key = (f: DetectorFinding): string => JSON.stringify([f.rule, f.anchor]);
  * For each finding, whether the base copy of its file has the same one. A
  * finding is known there by its rule and anchor, never its line, and each
  * base finding answers for one finding only, so a second copy counts as new.
+ * A finding on a line the change added is new whatever the base had.
  *
  * Of the findings that share a rule and anchor, each line the change added
  * holding that anchor means one fewer can be old. Without that, an old test
@@ -108,16 +109,19 @@ export function alreadyThere(
         anchors.set(key(f), f.anchor);
       }
       for (const [k, anchor] of anchors) {
-        const written = added.filter((l) => l.includes(anchor)).length;
+        const written = added.texts.filter((l) => l.includes(anchor)).length;
         const untouched = (here.get(`${file}\0${k}`) ?? 0) - written;
         counts.set(k, Math.max(0, Math.min(counts.get(k) ?? 0, untouched)));
       }
     }
+    lines.set(file, added);
     left.set(file, counts);
     return counts;
   };
+  const lines = new Map<string, Added | null>();
   return findings.map((f) => {
     const counts = countsFor(f.file);
+    if (lines.get(f.file)?.at.has(f.line) !== false) return false;
     const n = counts.get(key(f)) ?? 0;
     if (n > 0) counts.set(key(f), n - 1);
     return n > 0;

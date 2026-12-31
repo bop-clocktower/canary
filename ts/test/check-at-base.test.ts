@@ -141,7 +141,7 @@ describe('a base copy that cannot be scanned', () => {
     };
     const base = {
       copyOf: (f: string) => f,
-      addedLines: () => [],
+      addedLines: () => ({ at: new Set<number>(), texts: [] }),
       close: () => {},
     };
     expect(() => alreadyThere(detector, [finding('/a', 'x')], base)).toThrow(

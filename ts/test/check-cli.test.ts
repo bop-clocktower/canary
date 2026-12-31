@@ -247,6 +247,43 @@ describe('canary check --base', () => {
     expect(body.counts).toEqual({ new: 1, older: 0, baselined: 0 });
   });
 
+  it('fails when a fix and a new finding share a test name', async () => {
+    repo();
+    const group = (name: string, test: string) =>
+      `describe('${name}', () => {\n${test}});\n`;
+    git('checkout', '-q', 'main');
+    put(
+      'tests/old.test.ts',
+      `${group('add', vacuous('works'))}${group('sub', sound('works'))}`,
+    );
+    commit();
+    git('checkout', '-q', 'pr');
+    git('merge', '-q', '--ff-only', 'main');
+    const broken = `it('works', () => {\n  expect(false).toBe(false);\n});\n`;
+    put(
+      'tests/old.test.ts',
+      `${group('add', sound('works'))}${group('sub', broken)}`,
+    );
+    commit();
+    const { code, body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(code).toBe(1);
+    expect(body.counts).toEqual({ new: 1, older: 0, baselined: 0 });
+  });
+
+  it('keeps an old finding older when only line endings changed', async () => {
+    repo();
+    git('checkout', '-q', 'main');
+    put('tests/old.test.ts', vacuous('old').replaceAll('\n', '\r\n'));
+    commit();
+    git('checkout', '-q', 'pr');
+    git('merge', '-q', '--ff-only', 'main');
+    put('tests/old.test.ts', vacuous('old'));
+    commit();
+    const { code, body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(code).toBe(0);
+    expect(body.counts.older).toBe(1);
+  });
+
   it('resolves path aliases at the base the way it does now', async () => {
     repo();
     const nothing =

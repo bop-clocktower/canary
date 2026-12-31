@@ -20,6 +20,12 @@ export interface Since {
   start: string;
 }
 
+/** The lines a change added to a file: their numbers now, and their text. */
+export interface Added {
+  at: Set<number>;
+  texts: string[];
+}
+
 export interface Changes {
   /** Why the base could not be used, or null when it was. */
   problem: string | null;
@@ -36,8 +42,8 @@ export interface Changes {
   sketchBase(dir: string): boolean;
   /** A file's text where the change starts, by its `fromTop` path, or null. */
   baseText(path: string): string | null;
-  /** The text of each line the change added to `file`, or null if git can't say. */
-  addedLines(file: string): string[] | null;
+  /** The lines the change added to `file`, or null if git can't say. */
+  addedLines(file: string): Added | null;
   /** Where the change starts, or null when the base could not be used. */
   since: Since | null;
 }
@@ -201,19 +207,34 @@ function sketch(
   return true;
 }
 
-/** The text of each line `path` gained since `start`, working tree included. */
-function addedLines(top: string, start: string, path: string): string[] | null {
+const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)/;
+
+/** The lines `path` gained since `start`, working tree included. */
+function addedLines(top: string, start: string, path: string): Added | null {
   const diff = ['diff', '-U0', '--no-renames', '--no-ext-diff', '--no-color'];
-  const out = readGit(top, [...diff, '--no-textconv', start, '--', path]);
+  // A file that only went from CRLF to LF gained nothing.
+  const plain = ['--no-textconv', '--ignore-cr-at-eol'];
+  const out = readGit(top, [
+    ...diff,
+    ...plain,
+    start,
+    '--',
+    `:(literal)${path}`,
+  ]);
   if (out === null) return null;
-  const lines: string[] = [];
-  let inHunk = false;
+  const added: Added = { at: new Set(), texts: [] };
+  let next: number | null = null;
   for (const line of out.split('\n')) {
-    if (line.startsWith('@@')) inHunk = true;
-    else if (line.startsWith('diff --git')) inHunk = false;
-    else if (inHunk && line.startsWith('+')) lines.push(line.slice(1));
+    const hunk = HUNK.exec(line);
+    if (hunk) next = Number(hunk[1]);
+    else if (line.startsWith('diff --git')) next = null;
+    else if (next !== null && line.startsWith('+')) {
+      added.at.add(next);
+      added.texts.push(line.slice(1));
+      next += 1;
+    }
   }
-  return lines;
+  return added;
 }
 
 const LOCKFILE =
