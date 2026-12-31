@@ -77,7 +77,7 @@ it('renders every panel of a built site from its own kit and feed', async () => 
       'could not render',
     );
     // The light-DOM fallback (page.mjs) stays hidden only while the shadow
-    // root has no slot to project it into.
-    expect(panel.shadowRoot!.querySelector('slot'), tag).toBeNull();
+    // root has no default slot to project it into.
+    expect(panel.shadowRoot!.querySelector('slot:not([name])'), tag).toBeNull();
   }
 });

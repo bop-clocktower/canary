@@ -33,9 +33,15 @@ const ITEMS = {
     'Features',
     'Add a featureMap, or feature annotations, to the reporter.',
   ],
-  collected: ['Full test list', 'Tests that did not run cannot be counted.'],
+  collected: [
+    'Full test list',
+    'A test that never ran cannot be noticed. The ingest reporter sends the list unless it is turned off: remove --no-collected, or set CANARY_INGEST_COLLECTED to 1.',
+  ],
   descriptions: ['Descriptions', 'Add description annotations to the tests.'],
-  quarantine: ['Quarantine list', 'Skipped tests are not tracked.'],
+  quarantine: [
+    'Quarantine list',
+    'Skipped and removed tests are not tracked. Run canary-katana to record them, and give its ledger to canary-starling with --ledger.',
+  ],
   measures: [
     'Quality measures',
     'Run canary ci-ready --json and pass its report.',
@@ -84,8 +90,8 @@ function counted({ have, of, noun, advice, notes }) {
 const partial = (latest) =>
   suitesThat(
     latest.filter((r) => r.incomplete).length,
-    'is missing shards',
-    'are missing shards',
+    'is missing parts',
+    'are missing parts',
   );
 
 /**
@@ -201,3 +207,13 @@ export function standardItems(doc) {
     return { item, label, ...found };
   });
 }
+
+/** @param {Pick<StandardRow, 'state'>} item */
+export const isGap = ({ state }) =>
+  state === 'not-reported' || state === 'partly-reported';
+
+/**
+ * The items a page must admit to: not reported, or only in part.
+ * @param {SiteFeed} doc
+ */
+export const gapsOf = (doc) => standardItems(doc).filter(isGap);

@@ -1,12 +1,11 @@
 // suites -- each suite, its latest run, and whether that run counts (#1151).
 //
-// The panels that count tests by feature or tag ask `countable`, and summary
-// and attention ask `notCounted`, so a suite that is dark, cancelled or missing
-// shards is left out of all of them and named, rather than left out of one
+// The panels that count tests by feature or tag ask `countable`, and the
+// attention list and the picker ask `notCounted`, so a suite that is dark,
+// cancelled or missing parts is left out of all of them and named, rather than left out of one
 // number and folded into the next (S5). Old green is not current green.
 
 import {
-  ABSENT,
   DARK_AFTER_DAYS,
   ago,
   isDark,
@@ -17,8 +16,8 @@ import {
   timeProblem,
 } from './model.js';
 
-/** @import { DeclaredSuite, RunStatus, Scope, SiteFeed, TestRef } from '../contracts/records.d.mts' */
-/** @import { CountableSuite, LogicalRun, ReportedSuite, StateText, SuiteRow, SuiteState, Tile, TimeProblem } from '../site-kit.types.d.mts' */
+/** @import { DeclaredSuite, RunStatus, Scope, SiteFeed, TestRef, TestStatus } from '../contracts/records.d.mts' */
+/** @import { CountableSuite, LogicalRun, ReportedSuite, StateText, SuiteRow, SuiteState, TimeProblem } from '../site-kit.types.d.mts' */
 
 /** @type {Record<RunStatus, SuiteState>} */
 const BY_STATUS = {
@@ -52,7 +51,7 @@ export function stateOf(latest, now) {
   if (latest.incomplete)
     return {
       state: 'incomplete',
-      text: `incomplete: ${latest.shards.reported} of ${latest.shards.total} shards reported`,
+      text: `incomplete: ${latest.shards.reported} of ${latest.shards.total} parts reported`,
     };
   const state = BY_STATUS[latest.status];
   return { state, text: state };
@@ -178,43 +177,56 @@ export function countable(doc, now) {
       (s.latest.results === null ? 'no per-test results' : null),
   }));
   const left = judged.filter((j) => j.why);
+  const prefix = prefixOf(doc);
   return {
     suites: /** @type {CountableSuite[]} */ (
       judged.filter((j) => !j.why).map((j) => j.s)
     ),
     left: left.length
-      ? `Not counted: ${left.map((j) => `${j.s.name} (${j.why})`).join(', ')}.`
+      ? `Not counted: ${left.map((j) => `${prefix(j.s.scope)}${j.s.suite} (${j.why})`).join(', ')}.`
       : null,
   };
 }
 
+/** @type {TestStatus[]} */
+const BROKE = ['failed', 'timed_out'];
+
 /**
- * "n of m suite(s) passing" over the declared suites, or ABSENT with why. The
- * one source for pipeline health's line and <canary-summary>'s tile, so the
- * two can never disagree. With nothing declared (null or []) there is no
- * denominator to count against (D12). Red only when a suite is failing: a
- * dark or never-reported suite, or one whose run counted no tests, is unproven,
- * not failed, so it reads grey.
- * @param {SiteFeed} doc
- * @param {number} now
- * @returns {Tile}
+ * @param {Scope} scope
+ * @param {TestRef} test
  */
-export function suitesPassing(doc, now) {
-  if (!doc.suites?.length)
-    return {
-      value: ABSENT,
-      why: 'No expected suites are declared, so suites passing has no denominator.',
-    };
-  const states = suitesOf(doc).map((s) => {
-    const { state } = provenState(s.latest, now);
-    return hasFailed(s, state) ? 'failing' : state;
-  });
-  const passing = states.filter((s) => s === 'passing').length;
-  const state =
-    passing === states.length
-      ? 'passing'
-      : states.includes('failing')
-        ? 'failing'
-        : 'dark';
-  return { value: `${passing} of ${states.length}`, state };
+const registerKey = (scope, { file, title }) =>
+  [scope.id, scope.env, file, title].join('\u0000');
+
+/**
+ * Tests in the register. The register does not name a suite, so neither does
+ * the key.
+ * @param {SiteFeed} doc
+ */
+export const quarantinedOf = (doc) =>
+  new Set(doc.register.map((r) => registerKey(r.scope, r)));
+
+/**
+ * The failed tests a suite's latest run lists, less the quarantined ones: a
+ * quarantine is never read as a failure.
+ * @param {SuiteRow} s
+ * @param {Set<string>} quarantined
+ */
+export const brokenIn = ({ scope, latest }, quarantined) =>
+  (latest?.results ?? []).filter(
+    (t) => BROKE.includes(t.status) && !quarantined.has(registerKey(scope, t)),
+  );
+
+/**
+ * The scope as a prefix, only when the feed has more than one to tell apart.
+ * @param {SiteFeed} doc
+ * @returns {(scope: Scope) => string}
+ */
+export function prefixOf(doc) {
+  const scopes = new Set(
+    [...suitesOf(doc), ...doc.flaky, ...doc.register, ...doc.assessments].map(
+      (x) => scopeLabel(x.scope),
+    ),
+  );
+  return (scope) => (scopes.size > 1 ? `${scopeLabel(scope)} · ` : '');
 }

@@ -1,69 +1,89 @@
 // <canary-pillars> -- every assessment side by side, never a composite (#1151
-// phase 3, D6, ADR 0036, criterion 20). A not-assessed pillar shows its
+// phase 3, D6, ADR 0036, criterion 20). A not-assessed measure shows its
 // reason as text and announces it; an absent value is "—", never 0.
 
 import { CanaryPanel, el } from '../panel.js';
-import { ABSENT, formatMeasure, scopeLabel } from '../model.js';
+import { limited, rowsList } from '../lists.js';
+import { formatMeasure, isRegisterMarker } from '../model.js';
+import { prefixOf } from '../suites.js';
+import { count, title } from '../words.js';
 
 /** @import { Assessment, SiteFeed } from '../../contracts/records.d.mts' */
 
+/** @type {Record<Assessment['status'], string>} */
+const SAID = {
+  critical: 'Critical',
+  degraded: 'Degraded',
+  observed: 'Observed',
+  healthy: 'Healthy',
+  'not-assessed': 'Not assessed',
+};
+const WORST_FIRST = Object.keys(SAID);
+
 /** @param {Assessment['evidence']} e */
 const evidence = (e) =>
-  `evidence: ${e.tier ?? ABSENT}${e.denominator === null ? '' : ` over ${e.denominator}`}`;
+  `evidence: ${e.tier ?? 'not graded'}${e.denominator === null ? '' : ` over ${e.denominator}`}`;
 
 /**
  * @param {Assessment} a
  * @param {Assessment} b
  */
 const order = (a, b) =>
-  scopeLabel(a.scope).localeCompare(scopeLabel(b.scope)) ||
-  a.source.localeCompare(b.source) ||
-  a.metric.localeCompare(b.metric);
+  WORST_FIRST.indexOf(a.status) - WORST_FIRST.indexOf(b.status) ||
+  a.metric.localeCompare(b.metric) ||
+  a.source.localeCompare(b.source);
 
-/** @param {Assessment} a */
-function card(a) {
-  const detail =
-    a.status === 'not-assessed'
-      ? el('p', { class: 'abstain' }, a.reason)
-      : el(
-          'p',
-          {},
-          el('strong', {}, formatMeasure(a.value, a.unit)),
-          el('span', { class: 'muted' }, evidence(a.evidence)),
-        );
+/**
+ * @param {Assessment} a
+ * @param {string} prefix
+ */
+function row(a, prefix) {
+  const silent = a.status === 'not-assessed';
   return el(
     'li',
-    { 'data-state': a.status, class: 'card' },
-    el('h3', {}, a.metric),
+    { 'data-state': a.status, class: 'pair' },
+    el('strong', {}, prefix + title(a.metric)),
     el(
-      'p',
-      { class: 'muted' },
-      `${a.source} · ${scopeLabel(a.scope)} · ${a.status}`,
+      'div',
+      {},
+      el('span', { class: 'state' }, SAID[a.status]),
+      silent
+        ? `: ${a.reason}`
+        : el('span', { class: 'num' }, `, ${formatMeasure(a.value, a.unit)}`),
+      el(
+        'p',
+        { class: 'about' },
+        silent ? a.source : `${a.source}, ${evidence(a.evidence)}`,
+      ),
     ),
-    detail,
   );
 }
 
 export class Pillars extends CanaryPanel {
-  get bodyClass() {
-    return '';
-  }
-
   get heading() {
-    return 'Pillars';
+    return 'Test quality';
   }
 
   /** @param {SiteFeed} doc */
   build(doc) {
-    if (doc.assessments.length === 0)
+    // <canary-flaky-skipped> says why the register was not read.
+    const measures = doc.assessments.filter((a) => !isRegisterMarker(a));
+    if (measures.length === 0)
       return { nodes: [], abstentions: ['No assessments in the feed.'] };
-    const sorted = [...doc.assessments].sort(order);
-    const abstentions = sorted
-      .filter((a) => a.status === 'not-assessed')
-      .map((a) => `${a.metric}: not assessed (${a.reason}).`);
+    const prefix = prefixOf(doc);
+    const sorted = measures.sort(order);
+    const silent = sorted.filter((a) => a.status === 'not-assessed').length;
     return {
-      nodes: [el('ul', { class: 'cards tiles' }, ...sorted.map(card))],
-      abstentions,
+      nodes: limited(
+        sorted.map((a) => row(a, prefix(a.scope))),
+        'measures',
+        rowsList,
+      ),
+      abstentions: silent
+        ? [
+            `${count(silent, 'measure was', 'measures were')} not assessed; the reason is beside each.`,
+          ]
+        : [],
     };
   }
 }

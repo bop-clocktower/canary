@@ -5,9 +5,22 @@
 import { CanaryPanel, el } from '../panel.js';
 import { attentionOf } from '../attention.js';
 import { limited, rowsList } from '../lists.js';
+import { count } from '../words.js';
 
 /** @import { SiteFeed } from '../../contracts/records.d.mts' */
 /** @import { AttentionItem } from '../../site-kit.types.d.mts' */
+
+/** What kind of trouble, in a word; the text beside it says which. */
+const KIND = /** @type {Record<string, string>} */ ({
+  failed: 'Failed',
+  critical: 'Critical',
+  'never-reported': 'Never ran',
+  dark: 'Stopped',
+  partial: 'Unfinished',
+  expired: 'Overdue',
+  degraded: 'Degraded',
+  flaky: 'Flaky',
+});
 
 /**
  * Where an item leads: its CI run, else its panel when that is on the page.
@@ -30,7 +43,9 @@ function itemNode(item, page) {
   return el(
     'li',
     { 'data-kind': item.kind, 'data-state': item.state, class: 'flag' },
-    to ? el('a', { href: to }, item.text) : item.text,
+    el('span', { class: 'state' }, KIND[item.kind]),
+    ' ',
+    el('span', {}, to ? el('a', { href: to }, item.text) : item.text),
   );
 }
 
@@ -43,7 +58,7 @@ export class Attention extends CanaryPanel {
   build(doc) {
     const { items, measured, notes } = attentionOf(doc, this.now());
     const page = this.ownerDocument;
-    const clear = `Nothing needs attention in ${measured} suite(s) measured.`;
+    const clear = `Nothing needs attention in the ${count(measured, 'suite')} measured.`;
     const nodes = items.length
       ? limited(
           items.map((i) => itemNode(i, page)),
@@ -51,7 +66,7 @@ export class Attention extends CanaryPanel {
           rowsList,
         )
       : measured
-        ? [el('p', {}, clear)]
+        ? [el('p', { class: 'note' }, clear)]
         : [];
     return { nodes, abstentions: notes };
   }

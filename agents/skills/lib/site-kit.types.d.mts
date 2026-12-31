@@ -83,11 +83,19 @@ export interface Cell {
   ran: number;
 }
 
-/** A count for a tile; `why` says what it leaves out, or why it is absent. */
-export interface Tile {
-  value: string;
-  state?: SuiteState | 'degraded';
-  why?: string;
+/** A suite with its state in words, as verdict.js judges it. */
+export type JudgedSuite = SuiteRow & StateSaid;
+interface StateSaid {
+  state: SuiteState;
+  said: string;
+}
+
+/** The answer a page leads with, and every suite it cannot speak for. */
+export interface Verdict {
+  tone: 'pass' | 'fail' | 'unproven';
+  title: string;
+  lines: string[];
+  unproven: string[];
 }
 
 export type ItemState =

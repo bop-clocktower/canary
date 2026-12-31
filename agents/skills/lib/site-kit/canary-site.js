@@ -10,15 +10,12 @@
 
 import { Attention } from './panels/attention.js';
 import { FeatureMatrix } from './panels/feature-matrix.js';
-import { PipelineHealth } from './panels/pipeline-health.js';
-import { PassRate } from './panels/pass-rate.js';
-import { FailuresByArea } from './panels/failures-by-area.js';
-import { Flaky } from './panels/flaky.js';
+import { FlakySkipped } from './panels/flaky-skipped.js';
 import { Pillars } from './panels/pillars.js';
-import { Register } from './panels/register.js';
 import { Reporting } from './panels/reporting.js';
-import { Summary } from './panels/summary.js';
+import { Suites } from './panels/suites.js';
 import { TagGroups } from './panels/tag-groups.js';
+import { Verdict } from './panels/verdict.js';
 import { pageFeed } from './panel.js';
 
 /** @import { SiteFeed } from '../contracts/records.d.mts' */
@@ -28,16 +25,13 @@ const CONTRACT = 'canary.site/1';
 
 /** Every panel, by tag. Tests read this, so a new panel is covered at once. */
 export const PANELS = {
+  'canary-verdict': Verdict,
   'canary-attention': Attention,
-  'canary-summary': Summary,
+  'canary-suites': Suites,
   'canary-feature-matrix': FeatureMatrix,
   'canary-tag-groups': TagGroups,
-  'canary-pipeline-health': PipelineHealth,
-  'canary-pass-rate': PassRate,
-  'canary-failures-by-area': FailuresByArea,
+  'canary-flaky-skipped': FlakySkipped,
   'canary-pillars': Pillars,
-  'canary-flaky': Flaky,
-  'canary-register': Register,
   'canary-reporting': Reporting,
 };
 

@@ -147,8 +147,7 @@ export function logicalRuns(runs) {
 
 /**
  * A recovered flake is a pass (its run is `passed`). Skipped and interrupted
- * tests did not run (failures-by-area files both as "not run"), so neither is
- * counted for or against the rate.
+ * tests did not run, so neither is counted for or against the rate.
  * @param {Totals} t
  */
 export const passCounts = (t) => ({
@@ -164,7 +163,7 @@ export const passCounts = (t) => ({
  */
 export function rateProblem(run) {
   if (run.incomplete)
-    return `${run.shards.reported} of ${run.shards.total} shards reported`;
+    return `${run.shards.reported} of ${run.shards.total} parts reported`;
   if (!(passCounts(run.totals).denominator > 0)) return 'no tests counted';
   return null;
 }
@@ -243,14 +242,17 @@ export function ago(finishedMs, now) {
  * @param {Pick<SiteFeed, 'assessments'>} doc
  */
 export function registerUnread(doc) {
-  const marker = doc.assessments.find(
-    (a) =>
-      a.source === 'canary.katana' &&
-      a.metric === 'register' &&
-      a.status === 'not-assessed',
-  );
-  return marker ? marker.reason : null;
+  return doc.assessments.find(isRegisterMarker)?.reason ?? null;
 }
+
+/**
+ * The marker above: a note about the register, not a quality measure.
+ * @param {Assessment} a
+ */
+export const isRegisterMarker = (a) =>
+  a.source === 'canary.katana' &&
+  a.metric === 'register' &&
+  a.status === 'not-assessed';
 
 /**
  * A quarantine is past its day once that day has ended in UTC.

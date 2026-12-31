@@ -116,13 +116,12 @@ const KNOWN_BROWSER = [
   'site-kit/case-review/wording.js',
   'site-kit/model.js',
   'site-kit/panel.js',
-  'site-kit/panels/failures-by-area.js',
-  'site-kit/panels/flaky.js',
-  'site-kit/panels/pass-rate.js',
+  'site-kit/panels/flaky-skipped.js',
   'site-kit/panels/pillars.js',
-  'site-kit/panels/pipeline-health.js',
-  'site-kit/panels/register.js',
-  'site-kit/panels/summary.js',
+  'site-kit/panels/suites.js',
+  'site-kit/panels/verdict.js',
+  'site-kit/verdict.js',
+  'site-kit/words.js',
 ].map((f) => f.split('/').join(path.sep));
 
 describe('agents/skills/lib is portable to a consumer lint config', () => {

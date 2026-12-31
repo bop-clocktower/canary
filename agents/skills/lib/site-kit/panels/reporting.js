@@ -1,45 +1,69 @@
-// <canary-reporting> -- what this project reports, one row per item of the
-// reporting standard (#1151, S13). A difference between projects is a row with
-// a fix here, instead of a blank panel nobody can explain.
+// <canary-reporting> -- what this project does not report, or only in part,
+// each with its fix, then what it does (#1151, S13). A difference between
+// projects is a row with a fix here, instead of a blank panel nobody can
+// explain.
 
 import { CanaryPanel, el } from '../panel.js';
-import { standardItems, STATE_TEXT } from '../standard.js';
+import { rowsList } from '../lists.js';
+import { isGap, standardItems, STATE_TEXT } from '../standard.js';
 
 /** @import { SiteFeed } from '../../contracts/records.d.mts' */
-/** @import { StandardRow } from '../../site-kit.types.d.mts' */
+/** @import { ItemState, StandardRow } from '../../site-kit.types.d.mts' */
 
 /** @param {StandardRow} found */
-const row = ({ item, label, state, detail, why }) =>
+const gap = ({ item, label, state, detail, why }) =>
   el(
-    'tr',
-    { 'data-item': item },
-    el('th', { scope: 'row' }, label),
+    'li',
+    { 'data-item': item, 'data-state': state, class: 'pair' },
+    el('strong', {}, label),
     el(
-      'td',
+      'div',
       {},
-      el('strong', { class: 'pill', 'data-state': state }, STATE_TEXT[state]),
-      ' ',
-      // One cell, so the row fits a phone without a third column.
-      el('span', { class: 'muted' }, [detail, why].filter(Boolean).join('. ')),
+      el('span', { class: 'state' }, STATE_TEXT[state]),
+      detail ? `: ${detail}` : null,
+      why ? el('p', { class: 'about' }, why) : null,
     ),
   );
 
+/**
+ * Every item in one state, in one sentence.
+ * @param {StandardRow[]} items
+ * @param {ItemState} state
+ */
+function together(items, state) {
+  const some = items.filter((i) => i.state === state);
+  if (some.length === 0) return [];
+  const parts = some.flatMap(({ item, label, detail, why }, i) => [
+    i ? ', ' : '',
+    el(
+      'span',
+      { 'data-item': item, 'data-state': state },
+      `${label} (${why ?? detail})`,
+    ),
+  ]);
+  return [el('p', { class: 'note' }, `${STATE_TEXT[state]}: `, ...parts, '.')];
+}
+
 export class Reporting extends CanaryPanel {
   get heading() {
-    return 'What this project reports';
+    return 'Not measured, or only partly';
   }
 
   /** @param {SiteFeed} doc */
   build(doc) {
-    const head = ['Item', 'State'].map((h) => el('th', { scope: 'col' }, h));
+    const items = standardItems(doc);
+    const gaps = items.filter(isGap);
     return {
       nodes: [
-        el(
-          'table',
-          { class: 'facts' },
-          el('thead', {}, el('tr', {}, ...head)),
-          el('tbody', {}, ...standardItems(doc).map(row)),
-        ),
+        gaps.length
+          ? rowsList(gaps.map(gap))
+          : el(
+              'p',
+              { class: 'note' },
+              'Nothing is missing: this project reports every item that applies to it.',
+            ),
+        ...together(items, 'reported'),
+        ...together(items, 'not-applicable'),
       ],
       abstentions: doc.runs.length
         ? []

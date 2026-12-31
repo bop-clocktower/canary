@@ -16,33 +16,31 @@ import { cardFacts } from './site-card.js';
 const CONTRACT = 'canary.sites/1';
 
 /**
- * One site: suites passing, last run, what was not measured.
+ * One site: the same verdict its own page opens with, and what it left out.
  * @param {SiteEntry} site
  * @param {number} now
  */
 function card(site, now) {
-  const { passing, state, lastRun, failed, missing } = cardFacts(site, now);
+  const { tone, title, lines, missing } = cardFacts(site, now);
   return el(
     'li',
-    { 'data-site': site.slug, 'data-state': state, class: 'card' },
+    { 'data-site': site.slug, 'data-tone': tone, class: 'band' },
     el(
-      'div',
-      { class: 'row' },
-      el('a', { href: `${site.slug}/` }, el('strong', {}, site.title)),
-      site.sample
-        ? el(
-            'span',
-            { class: 'pill', 'data-state': 'partly-reported' },
-            'Sample data',
-          )
-        : null,
+      'p',
+      { class: 'project' },
+      site.title + (site.sample ? ' (sample data)' : ''),
     ),
-    el('p', {}, `${passing} suites passing`),
-    failed.length ? el('p', {}, `Failing: ${failed.join(', ')}`) : null,
-    el('p', { class: 'muted' }, `Last run: ${lastRun}`),
-    missing.length
-      ? el('p', { class: 'muted' }, `Not measured: ${missing.join('; ')}.`)
-      : null,
+    el('h3', {}, title),
+    ...lines.map((line) => el('p', {}, line)),
+    missing.length ? el('p', {}, `Not measured: ${missing.join('; ')}.`) : null,
+    el(
+      'a',
+      {
+        href: `${site.slug}/`,
+        'aria-label': `See the report for ${site.title}`,
+      },
+      'See the report',
+    ),
   );
 }
 
@@ -50,15 +48,12 @@ export class Sites extends CanaryPanel {
   get heading() {
     return 'Sites';
   }
-  get bodyClass() {
-    return '';
-  }
 
   /** @param {SitesIndex} doc */
   build({ sites }) {
     const now = this.now();
     return {
-      nodes: [el('ul', { class: 'cards' }, ...sites.map((s) => card(s, now)))],
+      nodes: [el('ul', { class: 'bands' }, ...sites.map((s) => card(s, now)))],
       abstentions: sites.length ? [] : ['No sites were built.'],
     };
   }
@@ -76,8 +71,8 @@ export class Standards extends CanaryPanel {
       el(
         'td',
         { 'data-cell': state },
-        el('span', { class: 'pill', 'data-state': state }, STATE_TEXT[state]),
-        detail ? ` ${detail}` : null,
+        el('span', { class: 'state', 'data-state': state }, STATE_TEXT[state]),
+        detail ? el('div', { class: 'muted num' }, detail) : null,
         // Without it, "Partly reported 25 of 25 tests" reads as a mistake.
         state === 'partly-reported' && why
           ? el('div', { class: 'muted' }, why)
@@ -92,8 +87,13 @@ export class Standards extends CanaryPanel {
       ),
     );
     const head = ['Item', ...sites.map((s) => s.title)];
+    const node = table(this.heading, head, rows);
+    // Equal columns, each wide enough to read; past that the table scrolls.
+    /** @type {HTMLTableElement} */ (
+      node.querySelector('table')
+    ).style.minWidth = `${head.length * 11}rem`;
     return {
-      nodes: rows.length ? [table(this.heading, head, rows)] : [],
+      nodes: rows.length ? [node] : [],
       abstentions: rows.length ? [] : ['No sites were built.'],
     };
   }

@@ -40,8 +40,8 @@ the directory.
    canary skills run canary-barda -- --feed site.json --out site-out
    ```
 
-The last panel, _What this project reports_, lists what is still missing and how
-to add it. Nothing on it is required.
+The last panel, _Not measured, or only partly_, lists what is still missing and
+how to add it. Nothing on it is required.
 
 ## Worth adding next
 
@@ -60,18 +60,18 @@ The keys are described in the `canary-starling` skill.
 
 ## What a result ran against
 
-Pipeline health and Pass rate print `ran against:` beside each run: `live`,
-`fake-backend` or `mocked`. A run nobody labelled reads `unknown`. When its
-tests differ, every label is listed. An older run has no test list in the feed,
-so it shows only its weakest label. The site prints what the team said and
+Suites says what each run ran against: a live system (`live`), a fake backend
+(`fake-backend`) or mocks (`mocked`). A run nobody labelled reads unknown. When
+its tests differ, every label is listed. An older run has no test list in the
+feed, so it shows only its weakest label. The site prints what the team said and
 doesn't check it.
 [`canary coverage-map`](../guides/coverage-map.md#what-a-result-ran-against) has
 the ways to set a label, and it does check `live` ones.
 
 ## Several projects in one build
 
-`--sites` builds a front page with a card per project, the reporting standard
-side by side, and one complete site in a directory per project:
+`--sites` builds a front page with a colored band per project, the reporting
+standard side by side, and one complete site in a directory per project:
 
 ```json
 [
@@ -137,7 +137,7 @@ publishing.
   its results are left out of the counts and named.
 - **Show an empty panel.** It says what is missing instead.
 - **Hide that data is invented.** A feed with `sample: true` puts a banner on
-  its page and a label on its card.
+  its page and a label on its band.
 
 Everything in the feed is readable by anyone who can open the page: test titles,
 file paths, error messages and descriptions. The reporter redacts known secret
@@ -151,11 +151,12 @@ patterns, which is not a guarantee. Read a feed before you publish it.
   [`sites.mjs`](../../agents/skills/claude-code/barda/scripts/sites.mjs),
   [`build.mjs`](../../agents/skills/claude-code/barda/scripts/build.mjs) and
   [`page.mjs`](../../agents/skills/claude-code/barda/scripts/page.mjs).
-- Does a suite's latest run count?
-  [`suites.js`](../../agents/skills/lib/site-kit/suites.js). What needs a
-  person? [`attention.js`](../../agents/skills/lib/site-kit/attention.js). What
-  does a project report?
-  [`standard.js`](../../agents/skills/lib/site-kit/standard.js).
+- Did the tests pass?
+  [`verdict.js`](../../agents/skills/lib/site-kit/verdict.js). Does a suite's
+  latest run count? [`suites.js`](../../agents/skills/lib/site-kit/suites.js).
+  What needs a person?
+  [`attention.js`](../../agents/skills/lib/site-kit/attention.js). What does a
+  project report? [`standard.js`](../../agents/skills/lib/site-kit/standard.js).
 - Counting tests into a cell:
   [`tally.js`](../../agents/skills/lib/site-kit/tally.js). Ten rows at a time:
   [`lists.js`](../../agents/skills/lib/site-kit/lists.js).

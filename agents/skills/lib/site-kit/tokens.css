@@ -15,6 +15,9 @@
  * same hues; every strong/tint and strong/surface pair is at least 4.5:1. The
  * dark theme uses the brand colors as they are.
  *
+ * A band is one solid color with its own text color, the same in both themes:
+ * the answer a page opens with. Every band/on-band pair is at least 4.5:1.
+ *
  * Fonts are bundled in fonts/ (SIL OFL 1.1, licences alongside) so a page
  * needs no network: Montserrat Bold for the wordmark and headings, Inter for
  * everything else.
@@ -49,6 +52,7 @@
   --canary-space-2: 12px;
   --canary-space-3: 24px;
   --canary-radius: 8px;
+  --canary-gutter: clamp(16px, 4vw, 56px);
   --canary-bg: #f6f3ea;
   --canary-page: var(--canary-bg);
   --canary-surface: #ffffff;
@@ -70,6 +74,13 @@
   --canary-dark: #5a5a62;
   --canary-dark-tint: #efeff1;
   --canary-abstain: #5c5646;
+  --canary-band-pass: #f7c325;
+  --canary-on-band-pass: #121214;
+  --canary-band-fail: #b8262c;
+  --canary-band-fail-ring: #d2474c;
+  --canary-on-band-fail: #ffffff;
+  --canary-band-unproven: #34343b;
+  --canary-on-band-unproven: #f6f3ea;
 }
 
 @media (prefers-color-scheme: dark) {

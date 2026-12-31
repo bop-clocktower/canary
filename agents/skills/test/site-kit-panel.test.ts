@@ -97,15 +97,15 @@ describe('CanaryPanel (#1151 phase 3)', () => {
     expect(hides).toEqual([]);
   });
 
-  it('wraps the body in a card unless the panel lays out its own cards', () => {
-    const plain = class extends Probe {
+  it('gives the body the class a panel asks for, and none otherwise', () => {
+    const band = class extends Probe {
       get bodyClass() {
-        return '';
+        return 'answer';
       }
     };
     const body = (root: ShadowRoot) =>
       root.querySelector('[part="body"]')!.getAttribute('class');
-    expect(body(mount(Probe, siteFeed()))).toBe('card');
-    expect(body(mount(plain, siteFeed()))).toBe('');
+    expect(body(mount(Probe, siteFeed()))).toBe('');
+    expect(body(mount(band, siteFeed()))).toBe('answer');
   });
 });

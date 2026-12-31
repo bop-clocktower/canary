@@ -4,10 +4,11 @@
 // same reasoning as ADR 0036. One rule per source, in the order shown.
 
 import {
+  DARK_AFTER_DAYS,
   ago,
   isExpired,
+  isRegisterMarker,
   registerUnread,
-  scopeLabel,
   suiteKey,
 } from './model.js';
 import {
@@ -16,16 +17,12 @@ import {
   notCounted,
   stateOf,
   suitesOf,
+  prefixOf,
 } from './suites.js';
+import { count, title } from './words.js';
 
 /** @import { Assessment, FlakyTest, SiteFeed } from '../contracts/records.d.mts' */
 /** @import { AttentionItem, Found, ReportedSuite, SuiteRow, SuiteState } from '../site-kit.types.d.mts' */
-
-/**
- * @param {number} n
- * @param {string} one
- */
-const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
  * One item per suite `when` holds for, said by `say`. Only a suite that has
@@ -34,12 +31,12 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
  */
 const suitesWhen =
   (when, say, withRun = false) =>
-  ({ suites, now }) =>
+  ({ suites, now, prefix }) =>
     /** @type {ReportedSuite[]} */ (
       suites.filter((s) => when(s, stateOf(s.latest, now).state))
     ).map((s) => ({
-      text: `${s.name}: ${say(s, now)}`,
-      panel: 'canary-pipeline-health',
+      text: `${prefix(s.scope)}${s.suite}: ${say(s, now)}`,
+      panel: 'canary-suites',
       url: withRun ? s.latest.ciUrl : null,
     }));
 
@@ -52,11 +49,11 @@ const inState =
 /** @type {(status: Assessment['status']) => (facts: Facts) => Found[]} */
 const measures =
   (status) =>
-  ({ doc }) =>
+  ({ doc, prefix }) =>
     doc.assessments
       .filter((a) => a.status === status)
       .map((a) => ({
-        text: `${scopeLabel(a.scope)} · ${a.metric} is ${status} (${a.source})`,
+        text: `${prefix(a.scope)}${title(a.metric)} is ${status} (${a.source})`,
         panel: 'canary-pillars',
       }));
 
@@ -64,7 +61,7 @@ const measures =
 function failedText({ latest }) {
   const n = failedOf(latest);
   if (!n) return 'latest run failed, with no failing test recorded';
-  const of = `${n} of ${plural(latest.totals.total, 'test')}`;
+  const of = `${n} of ${count(latest.totals.total, 'test')}`;
   return latest.status === 'failed'
     ? `latest run failed, ${of}`
     : `latest run reported ${latest.status}, but ${of} failed`;
@@ -78,7 +75,7 @@ function failedText({ latest }) {
 function partialText({ latest }, now) {
   const n = failedOf(latest);
   const what = `latest run is ${stateOf(latest, now).text}`;
-  if (n) return `${what}, ${plural(n, 'failed test')} so far`;
+  if (n) return `${what}, ${count(n, 'failed test')} so far`;
   return latest.status === 'failed'
     ? `${what}, and it failed with no failing test recorded`
     : what;
@@ -90,23 +87,23 @@ function partialText({ latest }, now) {
  */
 const staleText = ({ latest }, now) =>
   Number.isFinite(latest.finished) && latest.finished <= now
-    ? `dark, last run ${ago(latest.finished, now)}`
+    ? `no run in ${DARK_AFTER_DAYS} days, last run ${ago(latest.finished, now)}`
     : stateOf(latest, now).text;
 
 /** @param {Facts} facts */
-const expired = ({ doc, now }) =>
+const expired = ({ doc, now, prefix }) =>
   doc.register
     .filter((r) => isExpired(r, now))
     .map((r) => ({
-      text: `${scopeLabel(r.scope)} · ${r.title}: quarantine expired on ${r.expires_on}`,
-      panel: 'canary-register',
+      text: `${prefix(r.scope)}${r.title}: quarantine expired on ${r.expires_on}`,
+      panel: 'canary-flaky-skipped',
     }));
 
 /**
  * Grouped from the flaky rows, so one whose suite has no run is not lost.
  * @param {Facts} facts
  */
-function flaky({ doc }) {
+function flaky({ doc, prefix }) {
   /** @type {Map<string, FlakyTest[]>} */
   const groups = new Map();
   for (const f of doc.flaky) {
@@ -114,8 +111,8 @@ function flaky({ doc }) {
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
   return [...groups.values()].map((rows) => ({
-    text: `${scopeLabel(rows[0].scope)} · ${rows[0].suite}: ${plural(rows.length, 'flaky test')}`,
-    panel: 'canary-flaky',
+    text: `${prefix(rows[0].scope)}${rows[0].suite}: ${count(rows.length, 'flaky test')}`,
+    panel: 'canary-flaky-skipped',
   }));
 }
 
@@ -144,14 +141,15 @@ const RULES = [
   ['flaky', 'degraded', flaky],
 ];
 
-/** @typedef {{ doc: SiteFeed, now: number, suites: SuiteRow[] }} Facts */
+/** @typedef {{ doc: SiteFeed, now: number, suites: SuiteRow[], prefix: ReturnType<typeof prefixOf> }} Facts */
 
 /**
  * Suites whose latest run does not count, naming any that is not an item.
  * @param {SuiteRow[]} suites
  * @param {number} now
+ * @param {ReturnType<typeof prefixOf>} prefix
  */
-function uncounted(suites, now) {
+function uncounted(suites, now, prefix) {
   const left = suites.filter((s) => notCounted(s, now) !== null);
   if (left.length === 0) return [];
   if (left.length === suites.length)
@@ -160,9 +158,9 @@ function uncounted(suites, now) {
     ];
   const unlisted = left
     .filter((s) => inState('passing')(s, stateOf(s.latest, now).state))
-    .map((s) => `${s.name}: ${notCounted(s, now)}.`);
+    .map((s) => `${prefix(s.scope)}${s.suite}: ${notCounted(s, now)}.`);
   return [
-    `${left.length} of ${suites.length} suites have no run that counts.`,
+    `${left.length} of ${count(suites.length, 'suite')} ${left.length === 1 ? 'has' : 'have'} no run that counts.`,
     ...unlisted,
   ];
 }
@@ -172,9 +170,7 @@ function uncounted(suites, now) {
  * @param {SiteFeed} doc
  */
 function unread(doc) {
-  const isLedger = (/** @type {Assessment} */ a) =>
-    a.source === 'canary.katana' && a.metric === 'register';
-  const asked = doc.assessments.filter((a) => !isLedger(a));
+  const asked = doc.assessments.filter((a) => !isRegisterMarker(a));
   const silent = asked.filter((a) => a.status === 'not-assessed').length;
   return [
     doc.suites?.length
@@ -184,7 +180,9 @@ function unread(doc) {
       ? null
       : 'No run carries per-test results, so flakiness was not measured.',
     asked.length ? null : 'No quality measures are in the feed.',
-    silent ? `${silent} measure(s) were not assessed.` : null,
+    silent
+      ? `${count(silent, 'measure was', 'measures were')} not assessed.`
+      : null,
     registerUnread(doc) && doc.register.length === 0
       ? 'No quarantine ledger was read.'
       : null,
@@ -200,8 +198,9 @@ function unread(doc) {
  */
 export function attentionOf(doc, now) {
   const suites = suitesOf(doc);
+  const prefix = prefixOf(doc);
   const items = RULES.flatMap(([kind, state, rule]) =>
-    rule({ doc, now, suites }).map((item) => ({
+    rule({ doc, now, suites, prefix }).map((item) => ({
       kind,
       state,
       url: null,
@@ -211,7 +210,7 @@ export function attentionOf(doc, now) {
   const measured = suites.filter((s) => notCounted(s, now) === null).length;
   // With no suite at all, nothing was measured either.
   const notes = suites.length
-    ? uncounted(suites, now)
+    ? uncounted(suites, now, prefix)
     : [
         'No suite is in the feed, so this page cannot say that nothing is wrong.',
       ];

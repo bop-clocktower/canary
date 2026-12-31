@@ -15,13 +15,19 @@ requires: [node>=20]
 `canary-starling` writes the feed; `canary-barda` turns it into a page. The
 panels follow a reader's questions:
 
-| Question                            | Panels                                                |
-| ----------------------------------- | ----------------------------------------------------- |
-| What needs attention?               | needs attention, summary                              |
-| What is tested?                     | features tested by level, tests by tag                |
-| Are the suites healthy?             | pipeline health, pass rate, failures by area, pillars |
-| What is unreliable or switched off? | flaky tests, skipped and removed tests                |
-| What does this project report?      | the reporting standard                                |
+| Question                            | Panel                                     |
+| ----------------------------------- | ----------------------------------------- |
+| Did the tests pass?                 | the band at the top of the page           |
+| What needs attention?               | needs attention                           |
+| How is each suite?                  | suites: recent runs, failed tests, target |
+| What is tested?                     | features tested by level, tests by tag    |
+| What is unreliable or switched off? | flaky and skipped tests                   |
+| How good are the tests?             | test quality                              |
+| What does this project not measure? | not measured, or only partly              |
+
+The band is yellow when every suite's latest run passed, red when one failed,
+and gray when there is no current result to say either. The words always say
+what the color says.
 
 Every panel says what it could not show instead of rendering an empty "all
 clear". A suite whose latest run is dark, cancelled or missing shards adds
@@ -80,13 +86,13 @@ Serve the directory from any static host. `index.html` declares the feed with
 
 `--sites` writes a picker (`index.html`, `sites.json`, `kit/`) and a complete
 site in each `<slug>/`. A slug is lowercase letters, digits and hyphens, unique,
-and not `kit`; a feed path is relative to the list. The picker has a card per
-site (suites passing, last run, what was not measured) and the reporting
-standard with one column per site. One invalid feed builds nothing, and the
-error names it.
+and not `kit`; a feed path is relative to the list. The picker has a colored
+band per site (did its suites pass, how old the results are, what was not
+measured) and the reporting standard with one column per site. One invalid feed
+builds nothing, and the error names it.
 
 A feed with `sample: true` puts a "Sample data" banner on its page and a label
-on its card. The feed carries the flag, so a copy keeps it.
+on its band. The feed carries the flag, so a copy keeps it.
 
 ### The review page
 
@@ -126,9 +132,9 @@ exactly what it was before the option existed.
 
 Panels read only the custom properties in `kit/tokens.css`. Redefine them on
 `:root` (or set `data-theme="dark"` / `"light"`) to re-theme. Each state color
-(`--canary-ok`, `-fail`, `-warn`, `-dark`) has a matching `-tint` used behind
-pills and tiles; redefine the pair together, or a light tint lands behind light
-text. `--canary-page` follows `--canary-bg` unless set; `--canary-track`,
-`--canary-shadow`, `--canary-brand` / `--canary-on-brand` (the header bar) and
-`--canary-accent-tint` complete the set. Embedding panels in an existing site is
-`canary-vixen`'s job (phase 4).
+(`--canary-ok`, `-fail`, `-warn`, `-dark`) has a matching `-tint`; redefine the
+pair together, or a light tint lands behind light text. Each answer has a band
+color and a text color for it (`--canary-band-pass` / `--canary-on-band-pass`,
+and the same for `-fail` and `-unproven`); redefine those together too.
+`--canary-page` follows `--canary-bg` unless set. Embedding panels in an
+existing site is `canary-vixen`'s job (phase 4).
