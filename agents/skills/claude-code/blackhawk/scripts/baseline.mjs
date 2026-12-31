@@ -3,106 +3,145 @@
 //   const before = Date.now();
 //   const row = save();
 //   expect(row.at).toBeGreaterThanOrEqual(before);
+//   expect(row.at).toBeLessThanOrEqual(Date.now());
 //
-// The assertion holds on any date, so there is nothing to freeze. The bar is
-// deliberately narrow, because `expect(FIXTURE.expiresAt).toBeGreaterThan(now)`
-// looks almost the same and IS a calendar bomb.
+// Only BOTH ends count. A value held between two reads of this run was made by
+// this run, so no date can change the answer. One end alone is the shape of a
+// calendar bomb: `expect(FIXTURE.expiresAt).toBeGreaterThan(now)`.
 
-// The whole right-hand side is one clock read: an offset is not a baseline.
-const BASELINE =
-  /^\s*(?:(?:const|let|var)\s+)?([A-Za-z_]\w*)\s*=\s*(?:Date\.now\(\)|new Date\(\)(?:\.getTime\(\))?|time\.time\(\)|(?:datetime\.)?datetime\.(?:now|utcnow)\([\w.]*\))\s*;?\s*$/;
-
-// Names bound to the result of a call, which is what a bracket surrounds.
-const PRODUCED = [
-  /\b(?:const|let|var)\s+([A-Za-z_]\w*)\s*=[^=].*(?:\(|\bawait\b)/,
-  /\b(?:const|let|var)\s*[{[]([^}\]]*)[}\]]\s*=.*(?:\(|\bawait\b)/,
-  /^\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*=[^=].*(?:\(|\bawait\b)/,
+const READ = String.raw`(?:Date\.now\(\)|new Date\(\)(?:\.getTime\(\))?|time\.time\(\)|(?:datetime\.)?datetime\.(?:now|utcnow)\([\w.]*\))`;
+// A JS name needs a declaration: a bare `now = Date.now()` sets state that
+// other blocks read. The whole right-hand side is the read, with no offset.
+const BASELINE = new RegExp(
+  String.raw`^\s*(?:(?:const|let|var)\s+([A-Za-z_]\w*)\s*=\s*${READ}\s*;?|([A-Za-z_]\w*)\s*=\s*(?:time|datetime)\.[\w.]*\([\w.]*\))\s*$`,
+);
+const CLOCK = new RegExp(`^${READ}$`);
+const MATCHER =
+  /^\s*expect\((.*)\)\s*\.toBe(Greater|Less)Than(?:OrEqual)?\((.*?),?\s*\)\s*;?\s*$/;
+// `assert x`, `assert(x)` and `assert.ok(x)`, each with an optional message.
+const ASSERTED = [
+  /^\s*assert(?:\.ok)?\((.*?)(?:,\s*(['"`])[^'"`]*\2)?\)\s*;?$/,
+  /^\s*assert\s+(.*?)(?:,\s*(['"])[^'"]*\2)?$/,
 ];
+// Past these the block is generated or module-level code: leave it reported.
+const MAX_BLOCK = 200;
+const MAX_LINE = 500;
 
-const ORDERED = String.raw`(?:<=|>=|(?<![=<>-])[<>](?![<>=]))`;
-const MATCHER = String.raw`\.toBe(?:Greater|Less)Than(?:OrEqual)?\s*\(`;
-const STATEMENT_LINES = 5;
-
-/** The line with strings and trailing comments dropped. */
-const bare = (line) =>
-  line
-    .replace(/(['"`])(?:\\.|(?!\1)[^\\])*\1/g, '""')
-    .replace(/(?:\/\/|#).*$/, '');
+/** The line without its comment. `this.#field` is not one. */
+const uncommented = (line) =>
+  line.replace(/(?:\/\/|(?<![\w.$])#(?![\w$])).*$/, '').trimEnd();
 
 const indentOf = (line) => line.length - line.trimStart().length;
 
-/** Line indexes of the block holding line `i`: nothing indented less than it. */
+/** The lines of the block holding line `i`: nothing indented less than it. */
 function blockAround(lines, i) {
   const depth = indentOf(lines[i]);
-  const inside = (j) => !lines[j].trim() || indentOf(lines[j]) >= depth;
+  const inside = (j) => !uncommented(lines[j]) || indentOf(lines[j]) >= depth;
   let start = i;
-  while (start > 0 && inside(start - 1)) start -= 1;
+  while (start > 0 && i - start <= MAX_BLOCK && inside(start - 1)) start -= 1;
   let end = i + 1;
-  while (end < lines.length && inside(end)) end += 1;
-  return { start, end };
+  while (end < lines.length && end - i <= MAX_BLOCK && inside(end)) end += 1;
+  return lines.slice(start, end);
 }
 
-/** The line, plus the earlier ones of a statement prettier wrapped. */
-function statementAt(lines, j) {
-  let from = j;
-  while (
-    from > 0 &&
-    j - from < STATEMENT_LINES &&
-    (/[([,&|]\s*$/.test(bare(lines[from - 1])) ||
-      /^\s*[.)\]<>=]/.test(lines[from]))
-  ) {
-    from -= 1;
+/** Lines joined back into statements, as prettier wraps them. */
+function statements(block) {
+  const out = [];
+  for (const line of block.map(uncommented)) {
+    const wrapped =
+      out.length > 0 &&
+      (/[([,&|]$/.test(out.at(-1)) || /^\s*[.)\]<>=]/.test(line));
+    if (wrapped) out[out.length - 1] += ` ${line.trim()}`;
+    else if (line) out.push(line);
   }
-  return lines
-    .slice(from, j + 1)
-    .map(bare)
-    .join(' ');
+  return out;
 }
 
-/** True when every mention of `name` is an operand of an ordered comparison. */
-function onlyCompared(statement, name) {
-  const id = String.raw`(?<![\w$.])${name}(?![\w$])`;
-  const offset = String.raw`(?:\s*[-+]\s*[\w.]+)?`;
-  const operand = [
-    String.raw`${ORDERED}\s*${id}${offset}`,
-    String.raw`${id}${offset}\s*${ORDERED}`,
-    String.raw`${MATCHER}\s*${id}${offset}\s*,?\s*\)`,
-    String.raw`\bexpect\(\s*${id}\s*\)\s*(?=${MATCHER})`,
-  ].join('|');
-  const rest = statement.replace(new RegExp(operand, 'g'), ' ');
-  return rest !== statement && !new RegExp(id).test(rest);
+/** `[smaller, larger]` for each ordered comparison a statement asserts. */
+function orderings(statement) {
+  const matcher = MATCHER.exec(statement);
+  if (matcher) {
+    const [, subject, direction, operand] = matcher;
+    const pair = [operand.trim(), subject.trim()];
+    return direction === 'Greater' ? [pair] : [pair.reverse()];
+  }
+  const asserted = ASSERTED.map((re) => re.exec(statement)).find(Boolean);
+  if (!asserted) return [];
+  const terms = asserted[1].split(/\s*(<=|>=|<|>)\s*/);
+  const pairs = [];
+  for (let k = 1; k < terms.length; k += 2) {
+    const pair = [terms[k - 1], terms[k + 1]];
+    pairs.push(terms[k].startsWith('<') ? pair : pair.reverse());
+  }
+  return pairs;
+}
+
+/** Is `term` a clock value, allowing only a small slack in the safe direction? */
+function isClock(term, names, sign) {
+  const slack = new RegExp(`\\s*[${sign}]\\s*\\d{1,5}$`);
+  const core = term.replace(slack, '');
+  return names.has(core) || CLOCK.test(core);
 }
 
 const mentions = (text, name) =>
-  new RegExp(String.raw`(?<![\w$])${name}(?![\w$])`).test(text);
+  (text.match(new RegExp(String.raw`(?<![\w$])${name}(?![\w$])`, 'g')) ?? [])
+    .length;
 
-function producedNames(lines, from, to) {
-  return lines.slice(from, to).flatMap((line) => {
-    if (BASELINE.test(line)) return [];
-    const hit = PRODUCED.map((re) => re.exec(bare(line))).find(Boolean);
-    return hit ? hit[1].match(/[A-Za-z_]\w*/g) : [];
-  });
+/**
+ * Is every mention of `name` in the statement an end of a bracket? `held` has
+ * the values asserted to lie between two clock reads.
+ */
+function onlyBrackets(statement, name, held) {
+  const ends = orderings(statement)
+    .flat()
+    .filter((term, k, all) => {
+      const other = all[k % 2 ? k - 1 : k + 1];
+      return held.has(other) && mentions(term, name) > 0;
+    });
+  // A chain repeats its middle term, never the clock at either end.
+  return ends.length === mentions(statement, name);
 }
 
-/** Is the clock read on line `i` kept only to order a later result against? */
+/** The baseline names, and the values the block holds between two clocks. */
+function brackets(all) {
+  const names = new Set(
+    all.map((s) => BASELINE.exec(s)).flatMap((m) => m?.[1] ?? m?.[2] ?? []),
+  );
+  const pairs = all.flatMap(orderings);
+  const lower = pairs.filter(([small]) => isClock(small, names, '-'));
+  const upper = new Set(
+    pairs.filter(([, big]) => isClock(big, names, '+')).map(([small]) => small),
+  );
+  const held = new Set(
+    lower.map(([, big]) => big).filter((big) => upper.has(big)),
+  );
+  return { names, held };
+}
+
+/** An inline read that closes a bracket: `toBeLessThanOrEqual(Date.now())`. */
+function closesBracket(statement, held) {
+  const reads = statement.match(new RegExp(READ, 'g')) ?? [];
+  const closing = orderings(statement).filter(
+    ([small, big]) => held.has(small) && CLOCK.test(big),
+  );
+  return reads.length > 0 && reads.length === closing.length;
+}
+
+/** Is the clock read on line `i` only there to bracket a later result? */
 export function isComparisonBaseline(lines, i) {
-  const name = BASELINE.exec(bare(lines[i]))?.[1];
-  if (!name) return false;
-  const { start, end } = blockAround(lines, i);
-  // The upper end of a bracket follows the call, so count from the lower end.
-  const opening = lines
-    .slice(start, i + 1)
-    .findIndex((line) => BASELINE.test(bare(line)));
-  let compared = false;
-  for (let j = i + 1; j < end; j += 1) {
-    if (BASELINE.exec(bare(lines[j]))?.[1] === name) break;
-    if (!mentions(bare(lines[j]), name)) continue;
-    const statement = statementAt(lines, j);
-    if (!/\b(?:expect|assert)/.test(statement)) return false;
-    if (!onlyCompared(statement, name)) return false;
-    const produced = producedNames(lines, start + opening, j + 1);
-    if (!produced.some((other) => mentions(statement, other))) return false;
-    compared = true;
+  const own = uncommented(lines[i]);
+  const block = blockAround(lines, i);
+  if (block.length > MAX_BLOCK || block.some((l) => l.length > MAX_LINE)) {
+    return false;
   }
-  return compared;
+  const all = statements(block);
+  const { names, held } = brackets(all);
+  const declared = BASELINE.exec(own);
+  if (!declared) {
+    const statement = all.find((s) => s.includes(own.trim()));
+    return statement !== undefined && closesBracket(statement, held);
+  }
+  const name = declared[1] ?? declared[2];
+  const using = all.filter((s) => !BASELINE.test(s) && mentions(s, name) > 0);
+  return using.length > 0 && using.every((s) => onlyBrackets(s, name, held));
 }

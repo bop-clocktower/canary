@@ -25,8 +25,8 @@ under the project's former name) are documented in the
   `expect(add(0.1, 0.2)).toBe(0.3)` and values computed on an earlier line are
   no longer reported (#2096).
 - **`blackhawk` allows a baseline captured only for comparison.**
-  `const before = Date.now()`, followed only by ordered assertions against a
-  later result, is no longer BH001 (#2096).
+  `const before = Date.now()` used only as one end of a bracket around a later
+  result is no longer BH001. A one-sided bound still reports (#2096).
 - **`vacuity-check` no longer flags tests about tracked files.** A test that
   reads a repository file or `git ls-files` and writes nothing was judged
   against whatever the rest of the file imports. VAC-002 and VAC-003 now skip

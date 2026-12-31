@@ -261,6 +261,16 @@ describe('SOUND-002 — exact equality against an inexact fractional literal', (
     expect(rules(findings)).toContain('SOUND-002');
   });
 
+  it('reads arithmetic behind a non-null assertion', () => {
+    const src = `it('a', () => { expect(price! * qty).toBe(0.3); });\n`;
+    expect(rules(soundness('a.test.ts', src))).toContain('SOUND-002');
+  });
+
+  it('ignores arithmetic that only picks an element', () => {
+    const src = `it('a', () => { expect(rows[rows.length - 1].price).toBe(0.1); });\n`;
+    expect(rules(soundness('a.test.ts', src))).not.toContain('SOUND-002');
+  });
+
   it('flags pytest exact equality on an inexact float', () => {
     const findings = soundness(
       'test_a.py',

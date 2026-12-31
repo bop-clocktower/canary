@@ -1244,15 +1244,6 @@ describe('BH001 on a baseline captured only for comparison', () => {
       .filter((f) => f.ruleId === 'BH001-wall-clock')
       .map((f) => f.line);
 
-  it('allows a lower bound on a value produced after the baseline', () => {
-    const src = body(
-      'const before = Date.now();',
-      'const { payload } = await run();',
-      'assert.ok(Date.parse(payload.started_at) >= before - 1000);',
-    );
-    expect(wall(src)).toEqual([]);
-  });
-
   it('allows both ends of a bracket', () => {
     const src = body(
       'const before = Date.now();',
@@ -1264,21 +1255,92 @@ describe('BH001 on a baseline captured only for comparison', () => {
     expect(wall(src)).toEqual([]);
   });
 
-  it('reads a comparison prettier wrapped', () => {
+  it('reads a bracket prettier wrapped', () => {
     const src = body(
       'const before = Date.now();',
       'const row = save();',
       'expect(',
       '  row.at,',
       ').toBeGreaterThanOrEqual(before);',
+      'expect(',
+      '  row.at,',
+      ').toBeLessThanOrEqual(Date.now());',
     );
     expect(wall(src)).toEqual([]);
   });
 
-  it('reads the pytest form', () => {
-    const src =
-      'def test_a():\n    before = time.time()\n    row = save()\n    assert row.at >= before\n';
-    expect(wall(src, 'test_a.py')).toEqual([]);
+  it.each(['row = save()\n    assert before <= row.at <= time.time()'])(
+    'reads the pytest form',
+    (rest) => {
+      const src = `def test_a():\n    before = time.time()\n    ${rest}\n`;
+      expect(wall(src, 'test_a.py')).toEqual([]);
+    },
+  );
+
+  const bracket = [
+    'const row = save();',
+    'expect(row.at).toBeGreaterThanOrEqual(before);',
+    'expect(row.at).toBeLessThanOrEqual(Date.now());',
+  ];
+  it.each([
+    [
+      'a one-sided bound on a date literal',
+      [
+        "const expires = new Date('2030-01-01');",
+        'expect(expires > before).toBe(true);',
+      ],
+    ],
+    [
+      'a one-sided bound on a loaded value',
+      ["const t = load('a.json');", 'expect(t.exp).toBeGreaterThan(before);'],
+    ],
+    [
+      'a window reaching far past now',
+      [
+        'expect(FIXTURE.exp).toBeGreaterThan(before);',
+        'expect(FIXTURE.exp).toBeLessThan(before + YEAR);',
+      ],
+    ],
+    [
+      'a use inside a template string',
+      [...bracket, "expect(render(`${before}`)).toBe('2026');"],
+    ],
+    [
+      'a later one-sided use after a column-0 comment',
+      [...bracket].concat(
+        '\n// note\n  expect(FIXTURE.exp).toBeGreaterThan(before);',
+      ),
+    ],
+    ['a use through a private method', [...bracket, 'this.#seed(before);']],
+  ])('still flags %s', (_why, rest) => {
+    const src = body('const before = Date.now();', ...rest);
+    expect(wall(src)).toContain(2);
+  });
+
+  it('reads a node:assert bracket with slack under the lower end', () => {
+    const src = body(
+      'const before = Date.now();',
+      'const { payload } = await run();',
+      'const after = Date.now();',
+      'assert.ok(Date.parse(payload.at) >= before - 1000);',
+      "assert.ok(Date.parse(payload.at) <= after, 'late');",
+    );
+    expect(wall(src)).toEqual([]);
+  });
+
+  it('still flags a one-sided node:assert', () => {
+    const src = body('const now = Date.now();', 'assert(FIXTURE.exp > now);');
+    expect(wall(src)).toEqual([2]);
+  });
+
+  it('still flags an inline upper bound with no lower one', () => {
+    const src = body('expect(FIXTURE.exp).toBeLessThan(Date.now());');
+    expect(wall(src)).toEqual([2]);
+  });
+
+  it('still flags a clock assigned in a hook', () => {
+    const src = body('before = Date.now();', ...bracket);
+    expect(wall(src)).toContain(2);
   });
 
   it.each([

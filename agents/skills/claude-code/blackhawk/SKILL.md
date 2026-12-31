@@ -97,10 +97,11 @@ Two deliberate choices inside that:
   it stays flagged.
 
 `BH001` also stays quiet on a baseline captured only for comparison: a bare
-clock read (`const before = Date.now()`) whose every later use is an ordered
-assertion (`>=`, `toBeLessThan`) against something a call produced after it
-(#2096). Using it as an input, pinning it with equality, or comparing it with a
-value that already existed still reports.
+clock read (`const before = Date.now()`) whose every later use is one end of a
+bracket (#2096). The same value must be asserted at or after it and at or before
+a later clock read. A one-sided bound still reports, because
+`expect(FIXTURE.expiresAt).toBeGreaterThan(now)` is a calendar bomb of the same
+shape.
 
 ## Inline suppression (per-line escape hatch)
 

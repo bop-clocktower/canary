@@ -537,11 +537,13 @@ const LEADING_INTEGER = /^\s*-?\d+(?![\d.])/;
 /** `total / count`, in non-code-blanked text: a regex ends in one too (#2096). */
 const DIVISION = /[\w)\]]\s*\/\s*[\w(]/;
 /** A binary operator, in non-code-blanked text: something computed here. */
-const ARITHMETIC = /[\w$)\]]\s*(?:\*\*|\/\/|[-+*/%])\s*[\w$([.-]/;
+const ARITHMETIC = /[\w$)\]!]\s*(?:\*\*|\/\/|[-+*/%])\s*[\w$([.-]/;
 /** Words an operator can follow without being binary: `await -x`. */
 const OPERATOR_PREFIX = /\b(?:assert|await|return|yield|not)\b/g;
 /** How far back a wrapped `expect(` is looked for. */
 const WRAPPED_LINES = 10;
+/** An index picks an element; arithmetic inside it computes no value. */
+const INDEX = /(?<=[\w$)\]])\[[^[\]]*\]/g;
 
 /**
  * True iff a decimal literal has an exact binary-float representation.
@@ -599,7 +601,9 @@ function computesActual(code: string[], idx: number, python: boolean): boolean {
       if (code[i]!.includes('expect(')) break;
     }
   }
-  return ARITHMETIC.test(actual.replace(OPERATOR_PREFIX, ','));
+  return ARITHMETIC.test(
+    actual.replace(OPERATOR_PREFIX, ',').replace(INDEX, '[]'),
+  );
 }
 
 function scanSoundness(

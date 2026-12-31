@@ -6,7 +6,6 @@
 import path from 'node:path';
 
 import { FROZEN_CLOCK_MARKERS, RULES } from './rules.mjs';
-import { isComparisonBaseline } from './baseline.mjs';
 import { iterSourceFiles, readSource } from '../../../lib/source-walk.mjs';
 import {
   stringLiteralRanges,
@@ -191,10 +190,7 @@ export function scanTextFull(text, file = '<text>') {
       const variant = php ? rule.php : rule;
       const match = execOutsideStrings(variant.pattern, code, ranges);
       if (!match) continue;
-      if (variant.keep && !variant.keep(match)) continue;
-      // #2096: a clock read kept only to bracket a call depends on no date.
-      if (rule.ruleId === 'BH001-wall-clock' && isComparisonBaseline(masks, i))
-        continue;
+      if (variant.keep?.(match) === false || rule.exempt?.(masks, i)) continue;
       const finding = {
         file,
         line: i + 1,
