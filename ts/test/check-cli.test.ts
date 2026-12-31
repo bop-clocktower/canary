@@ -3,11 +3,12 @@
  * and what a run that can't give an answer says instead.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { changesSince } from '../src/check/changes.js';
 import { invokeCanary, mkTmp, rmTmp } from './canary-cli-testkit.js';
 import { useQuietFixtureGit } from './git-fixture-testkit.js';
 
@@ -122,6 +123,15 @@ describe('canary check without a base', () => {
     expect(JSON.stringify(body)).toContain('no recognised assertion');
   });
 
+  it('names a nested git checkout it did not scan', async () => {
+    put('tests/fine.test.ts', sound('fine'));
+    put('tests/vendored/.git', 'gitdir: elsewhere\n');
+    put('tests/vendored/old.test.ts', vacuous('old'));
+    const r = await check('tests');
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('Not scanned: 1 git checkout inside tests.');
+  });
+
   it('reports what the detector reports on its own', async () => {
     put('tests/old.test.ts', vacuous('old') + sound('fine'));
     const own = JSON.parse(
@@ -181,6 +191,15 @@ describe('canary check --base', () => {
     repo();
     change();
     expect((await json('--base', 'main')).body.counts.new).toBe(1);
+  });
+
+  it('counts a file deleted since the base as changed', () => {
+    repo();
+    rmSync(join(root, 'tests/old.test.ts'));
+    const { problem, touches } = changesSince('main', root);
+    expect(problem).toBeNull();
+    expect(touches(join(root, 'tests/old.test.ts'))).toBe(true);
+    expect(touches(join(root, 'tests/fine.test.ts'))).toBe(false);
   });
 
   it('ignores what landed on the base after the branch started', async () => {
