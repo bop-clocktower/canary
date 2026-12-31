@@ -44,6 +44,7 @@ describe('aliasResolver', () => {
   it.each([
     ['a wildcard', AT, '@/add', 'src/add'],
     ['a .js import of a .ts file', AT, '@/add.js', 'src/add.js'],
+    ['a .mjs import of a .mts file', AT, '@/esm.mjs', 'src/esm.mjs'],
     ['an exact key', { paths: { adder: ['./src/add.ts'] } }, 'adder', 'src/add.ts'], // prettier-ignore
     ['a suffix', { paths: { '*/lib': ['./src/*'] } }, 'add/lib', 'src/add'],
     ['the second place', { paths: { '@/*': ['./gone/*', './src/*'] } }, '@/add', 'src/add'], // prettier-ignore
@@ -51,6 +52,7 @@ describe('aliasResolver', () => {
     ['baseUrl alone', { baseUrl: '.' }, 'src/add', 'src/add'],
     ['configDir', { paths: { '@/*': ['${configDir}/src/*'] } }, '@/add', 'src/add'], // prettier-ignore
   ])('follows %s', (_, options, specifier, expected) => {
+    put('src/esm.mts', '');
     put('tsconfig.json', config(options));
     expect(target(specifier)).toBe(join(root, expected));
   });
@@ -74,6 +76,7 @@ describe('aliasResolver', () => {
     ['a package', AT, 'vitest'],
     ['a scoped package', AT, '@scope/pkg'],
     ['a file that is not there', AT, '@/gone'],
+    ['a .json file that is not there', AT, '@/add.json'],
     ['a relative path', AT, './add'],
     ['a name too long for a file', AT, `@/${'x'.repeat(5000)}`],
     ['a mapping into node_modules', { paths: { react: ['./node_modules/react'] } }, 'react'], // prettier-ignore
@@ -82,6 +85,7 @@ describe('aliasResolver', () => {
   ])('does not follow %s', (_, options, specifier) => {
     put('node_modules/react/index.js', '');
     put('src/events.ts', '');
+    put('src/addon.ts', '');
     put('tsconfig.json', config(options));
     expect(target(specifier)).toBeNull();
   });
@@ -102,11 +106,31 @@ describe('aliasResolver', () => {
   it.each([
     ['one parent', '../base'],
     ['a list of parents', ['../other.json', '../base.json']],
+    [
+      'a list whose last parent has no paths',
+      ['../base.json', '../other.json'],
+    ],
   ])('follows extends: %s', (_, parent) => {
     put('base.json', config(AT));
     put('other.json', config({}));
     put('test/tsconfig.json', config({}, { extends: parent }));
     expect(target('@/add')).toBe(join(root, 'src/add'));
+  });
+
+  it('keeps a baseUrl it extends when a later parent has none', () => {
+    put('base.json', config({ baseUrl: '.' }));
+    put('other.json', config({}));
+    put(
+      'test/tsconfig.json',
+      config({}, { extends: ['../base.json', '../other.json'] }),
+    );
+    expect(target('src/add')).toBe(join(root, 'src/add'));
+  });
+
+  it('does not read extends from a package as a local file', () => {
+    put('shared/base.json', config({ paths: { '@/*': ['../src/*'] } }));
+    put('tsconfig.json', config({}, { extends: 'shared/base.json' }));
+    expect(target('@/add')).toBeNull();
   });
 
   it('lets a child replace the paths it extends', () => {

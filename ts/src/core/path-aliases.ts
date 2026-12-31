@@ -171,7 +171,7 @@ function mapped(specifier: string, paths: Aliases['paths']): string[] {
     const star = starOf(specifier, key);
     if (star === null || key.indexOf('*') <= longest) continue;
     longest = key.indexOf('*');
-    found = places.map((place) => place.replace('*', () => star));
+    found = places.map((place) => place.replaceAll('*', () => star));
   }
   return found;
 }
