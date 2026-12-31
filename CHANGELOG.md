@@ -26,6 +26,11 @@ under the project's former name) are documented in the
 
 ### Added
 
+- **Our own CI timings go to Honeycomb.** `ci-traces.yml` sends each finished
+  run of the four main checks as a trace: the run, its jobs and their steps, with
+  names, timings, results, branch and SHA. Commit messages, names and emails are
+  not sent. This is for this repo only; nothing in the published package sends
+  data.
 - **`canary trace-outline <trace.zip>` shows a trace's page structure without
   its text.** It prints the last DOM in a Playwright trace with text, labels,
   values and URLs masked. Text shows only when it is a literal in a file passed
@@ -56,10 +61,16 @@ under the project's former name) are documented in the
   their rules come from the base, so a PR can't lower its own bar, and the list
   names what the PR changes. It starts no tests yet. It exits 3 if no journey is
   critical or the base can't be used. See [the guide](docs/guides/verify.md).
-- **The landing page and the QA reports are one site.** The landing page is at
-  `meet-canary.vercel.app`, and the reports move to `/reports/` there. The old
-  `canary-reports.vercel.app` address redirects to them. The landing page counts
+- **Canary has a product site.** `meet-canary.vercel.app` has a home page,
+  Features, Guides, Docs and Examples, with search. The guides and docs come from
+  the Markdown in this repo. The QA reports move to `/reports/` there, and the
+  old `canary-reports.vercel.app` address redirects to them. The site counts
   visits with Vercel Web Analytics; the reports don't.
+- **`canary-barda --sites` can leave a site off its front page.** An entry with
+  `"unlisted": true` is built at its address, with no link to it and a request
+  that search engines skip it. It is still public.
+- **`canary-barda --home URL` links the logo on every page to your site's home
+  page.** Without it the logo stays plain text.
 - **`canary-katana --json` says more.** Each row in `captured` has `ledgered`,
   which says if the ledger already recorded it, and `--check --json` lists the
   git checkouts it didn't scan in `nested_repos`.

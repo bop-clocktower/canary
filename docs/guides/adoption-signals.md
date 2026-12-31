@@ -13,10 +13,9 @@ API. The `--json` output says so in a field: `"egress": "none"`.
 
 These numbers describe **your** repository's behaviour. Sending any of them
 anywhere would be telemetry, so a future sharing feature must be a separate,
-explicit opt-in. It must follow the consent pattern that
-`.harness/hooks/telemetry-reporter.js` already sets (opt-in plus a one-time
-notice) and the `canary feedback` privacy stance (never environment variables or
-file contents). No such feature exists today.
+explicit opt-in with a one-time notice. It must also follow the
+`canary feedback` privacy stance (never environment variables or file contents).
+No such feature exists today.
 
 ## How to turn it off
 
@@ -73,4 +72,4 @@ Things to know when you read the numbers:
   counted as `unresolved`. The report does not guess. Non-PR refs (a short SHA,
   `local`) are always `unresolved`.
 - Files in the directory that are not guardian records are listed as `skipped`
-  with a reason. Harness keeps its own records there too.
+  with a reason.

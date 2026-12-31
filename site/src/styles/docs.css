@@ -1,0 +1,97 @@
+/* Starlight in the site's colours. Light only, under the same dark header. */
+:root,
+:root[data-theme] {
+  --sl-font: var(--body);
+  --sl-font-mono: var(--mono);
+  --sl-color-white: var(--charcoal);
+  --sl-color-gray-1: var(--charcoal);
+  --sl-color-gray-2: #2c2a26;
+  --sl-color-gray-3: var(--paper-muted);
+  --sl-color-gray-4: #857d66;
+  --sl-color-gray-5: var(--paper-line);
+  --sl-color-gray-6: #ebe5d2;
+  --sl-color-gray-7: #f1ecdd;
+  --sl-color-black: var(--paper);
+  --sl-color-accent-low: #fbe08a;
+  --sl-color-accent: #7a5600;
+  --sl-color-accent-high: #4a3500;
+  --sl-color-text-accent: #6b4b00;
+  --sl-color-text-invert: var(--paper);
+  --sl-color-bg-nav: var(--charcoal);
+  --sl-color-bg-sidebar: var(--paper);
+  --sl-color-bg-accent: var(--canary);
+  --sl-color-hairline-light: var(--paper-line);
+  --sl-color-hairline: var(--paper-line);
+  --sl-color-hairline-shade: var(--paper-line);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.02em;
+}
+h1 {
+  font-family: var(--display);
+}
+:root {
+  --sl-text-h1: 2.5rem;
+  --sl-text-h2: 1.75rem;
+  --sl-text-h3: 1.3125rem;
+  --sl-text-h4: 1.125rem;
+}
+
+/* Where you are in the sidebar: the same yellow as the nav. */
+nav.sidebar a[aria-current='page'] {
+  background: var(--canary);
+  color: var(--charcoal);
+}
+
+/* The header's own controls sit on charcoal. */
+header.header {
+  --sl-color-gray-1: var(--paper);
+  --sl-color-gray-2: var(--paper);
+  --sl-color-gray-3: var(--dark-muted);
+  --sl-color-gray-5: var(--charcoal-line);
+  --sl-color-white: var(--paper);
+  --sl-color-black: var(--charcoal);
+}
+
+/* Two rows on a phone, with the menu button on the first. */
+@media (max-width: 49.99rem) {
+  :root {
+    --sl-nav-height: 6.75rem;
+  }
+  header.header .github {
+    display: none;
+  }
+  nav.sidebar .sl-menu-button {
+    top: 0.875rem;
+  }
+}
+
+/* The search box's shortcut badge, and its dialog, which opens on paper. */
+header.header button > kbd {
+  background: var(--charcoal-line);
+  color: var(--paper);
+}
+header.header dialog {
+  --sl-color-white: var(--charcoal);
+  --sl-color-black: var(--paper);
+  --sl-color-gray-1: var(--charcoal);
+  --sl-color-gray-2: #2c2a26;
+  --sl-color-gray-3: var(--paper-muted);
+  --sl-color-gray-5: var(--paper-line);
+  color: var(--charcoal);
+}
+
+/* "On this page" on a phone: its text is charcoal, so its bar is paper. */
+mobile-starlight-toc nav {
+  background: var(--paper);
+}
+
+/* Notes in our yellow instead of Starlight's blue. */
+.starlight-aside--note {
+  --sl-color-asides-text-accent: var(--charcoal);
+  --sl-color-asides-border: var(--canary);
+  background: var(--sl-color-gray-7);
+}

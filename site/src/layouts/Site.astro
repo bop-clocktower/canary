@@ -1,0 +1,72 @@
+---
+import '../styles/tokens.css';
+import '../styles/site.css';
+
+import favicon from '../../../docs/assets/favicon.png';
+import Analytics from '../components/Analytics.astro';
+import SiteNav from '../components/SiteNav.astro';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {
+      !Astro.url.pathname.startsWith('/404') && (
+        <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+      )
+    }
+    <link rel="icon" href={favicon.src} />
+  </head>
+  <body>
+    <header class="bar dark">
+      <div class="wrap"><SiteNav /></div>
+    </header>
+    <main><slot /></main>
+    <footer>
+      <div class="wrap">
+        <p>Canary is open source under the MIT license.</p>
+        <nav aria-label="Footer">
+          <a href="https://github.com/bop-clocktower/canary">GitHub</a>
+          <a href="https://www.npmjs.com/package/canary-test-cli">npm</a>
+          <a href="https://github.com/bop-clocktower/canary/issues"
+            >Report a bug</a
+          >
+          <a href="/reports/canary/">Canary’s test report</a>
+        </nav>
+      </div>
+    </footer>
+    <Analytics />
+  </body>
+</html>
+
+<style>
+  .bar {
+    padding-block: 14px;
+  }
+  footer {
+    background: var(--canary);
+  }
+  footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px 32px;
+    padding-block: 28px;
+  }
+  footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    font-weight: 600;
+  }
+</style>

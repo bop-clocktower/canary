@@ -11,6 +11,8 @@
       "src": "^/((?!_vercel/)(?:[^/]+/)*[^/\\.]+)$",
       "status": 308,
       "headers": { "Location": "/$1/" }
-    }
+    },
+    { "handle": "error" },
+    { "src": "^/.*$", "status": 404, "dest": "/404.html" }
   ]
 }

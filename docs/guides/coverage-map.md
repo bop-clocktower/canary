@@ -1,11 +1,14 @@
 # canary coverage-map
 
-Is every journey covered at every depth? `coverage-map` (codename `wildcat`,
-[spec](../changes/wildcat/proposal.md), #1857) answers per journey, not per
-file. This guide covers phases 1 and 2: discovery, journeys, and the report
-graded from test results. The PR ratchet (`baseline`, `check`) and gap hand-off
-arrive in later phases. A cell measures coverage, not health: whether a test at
-that depth ran, not whether it passed
+A user journey is something a person comes to your app to do, like signing in or
+paying. The config and the report call it a `journey` for short.
+
+Is every user journey covered at every depth? `coverage-map` (codename
+`wildcat`, [spec](../changes/wildcat/proposal.md), #1857) answers per journey,
+not per file. This guide covers phases 1 and 2: discovery, journeys, and the
+report graded from test results. The PR ratchet (`baseline`, `check`) and gap
+hand-off arrive in later phases. A cell measures coverage, not health: whether a
+test at that depth ran, not whether it passed
 ([ADR 0056](../knowledge/decisions/0056-one-depth-vocabulary-coverage-not-health.md)).
 
 ## Run it

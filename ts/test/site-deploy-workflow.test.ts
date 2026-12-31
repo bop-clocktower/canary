@@ -8,6 +8,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -111,7 +112,12 @@ describe('site-deploy.yml triggers and secrets', () => {
 
   it('checks for leaks after building and before uploading', () => {
     const names = build.steps.map((s) => s.name);
-    const order = ['Build the site', 'Leak check', 'Upload the site'];
+    const order = [
+      'Build the product site',
+      'Build the site',
+      'Leak check',
+      'Upload the site',
+    ];
     const at = order.map((n) => names.indexOf(n));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -215,6 +221,45 @@ describe('the deploy job (criterion 23)', () => {
   });
 });
 
+describe('the product site', () => {
+  const body = bodyOf(build, 'Build the product site');
+
+  it('is built, then put at the root of what is deployed', () => {
+    const cwd = tmp();
+    mkdirSync(join(cwd, 'site', 'dist', 'guides'), { recursive: true });
+    writeFileSync(join(cwd, 'site', 'dist', 'index.html'), 'home');
+    writeFileSync(join(cwd, 'site', 'dist', 'guides', 'index.html'), 'guides');
+    const calls = join(cwd, 'calls');
+    const stub = `echo "$(basename "$0") $*" >> "${calls}"`;
+    const r = runStep(
+      body,
+      { SITE: join(cwd, 'out') },
+      { node: stub, npm: stub },
+      cwd,
+    );
+    expect(r.status, r.out).toBe(0);
+    expect(readFileSync(calls, 'utf8')).toContain(
+      'npm run build --prefix site',
+    );
+    const root = join(cwd, 'out', '.vercel', 'output', 'static');
+    expect(existsSync(join(root, 'index.html'))).toBe(true);
+    expect(existsSync(join(root, 'guides', 'index.html'))).toBe(true);
+  });
+
+  it('stops the deploy when its build fails', () => {
+    const cwd = tmp();
+    mkdirSync(join(cwd, 'site', 'dist'), { recursive: true });
+    const r = runStep(
+      body,
+      { SITE: join(cwd, 'out') },
+      { node: 'exit 0', npm: 'exit 1' },
+      cwd,
+    );
+    expect(r.status).toBe(1);
+    expect(existsSync(join(cwd, 'out'))).toBe(false);
+  });
+});
+
 describe('the suites (criterion 22)', () => {
   it.each([
     ['ts-engine', 'npx'],
@@ -256,17 +301,18 @@ describe('the suites (criterion 22)', () => {
 });
 
 describe('the Vercel output config', () => {
-  const { version, routes } = JSON.parse(
+  interface Redirect {
+    src: string;
+    status: number;
+    headers: { Location: string };
+    has?: { type: string; value: string }[];
+  }
+  const { version, routes: all } = JSON.parse(
     read('.github/site/vercel-output.json'),
-  ) as {
-    version: number;
-    routes: {
-      src: string;
-      status: number;
-      headers: { Location: string };
-      has?: { type: string; value: string }[];
-    }[];
-  };
+  ) as { version: number; routes: Record<string, unknown>[] };
+  // A `handle` starts a later phase. Before it, every route is a redirect.
+  const handle = all.findIndex((r) => 'handle' in r);
+  const routes = all.slice(0, handle) as unknown as Redirect[];
   /** Where the first matching route sends a request, or null. */
   const to = (path: string, host = 'meet-canary.vercel.app') => {
     const route = routes.find(
@@ -306,5 +352,13 @@ describe('the Vercel output config', () => {
     expect(to('/demo/', old)).toBe(`${now}demo/`);
     expect(to('/demo/site.json', old)).toBe(`${now}demo/site.json`);
     expect(routes.every((r) => r.status === 308)).toBe(true);
+  });
+
+  it("answers an address nothing is at with the site's own 404 page", () => {
+    expect(all.slice(handle)).toEqual([
+      { handle: 'error' },
+      { src: '^/.*$', status: 404, dest: '/404.html' },
+    ]);
+    expect(read('site/src/pages/404.astro')).toContain('<Site');
   });
 });

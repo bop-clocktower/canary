@@ -342,6 +342,8 @@
       "scripts/backfill-type-labels.mjs",
       "scripts/route-queue.mjs",
       "scripts/schedule-staleness.mjs",
+      "scripts/ci-trace-export.mjs",
+      "scripts/lib/ci-trace.mjs",
       "scripts/branch-prune.mjs",
       "scripts/gemini-commands-drift.mjs",
       "scripts/agent-definitions-drift.mjs",
@@ -353,7 +355,6 @@
       "scripts/check_removed_symbols.mjs",
       "scripts/brand-assets.mjs",
       "scripts/demo-feed.mjs",
-      "scripts/landing-bundle.mjs",
       "scripts/node-junit-reporter.mjs",
       "scripts/site-leak-check.mjs",
       "scripts/site-record.mjs",
@@ -500,7 +501,13 @@
       "ts/src/core/fixture-scanner.ts",
       "ts/src/core/mcp-validator.ts",
       "ts/src/core/metadata-scanner.ts",
-      "ts/src/core/reporter.ts"
+      "ts/src/core/reporter.ts",
+      "site/astro.config.mjs",
+      "site/scripts/check-links.mjs",
+      "site/scripts/examples.mjs",
+      "site/scripts/sync-docs.mjs",
+      "site/src/content.config.ts",
+      "site/src/docs-sidebar.ts"
     ],
     "drift": {
       "checkApiSignatures": false,
@@ -636,6 +643,8 @@
       "scripts/backfill-type-labels.mjs",
       "scripts/route-queue.mjs",
       "scripts/schedule-staleness.mjs",
+      "scripts/ci-trace-export.mjs",
+      "scripts/lib/ci-trace.mjs",
       "scripts/branch-prune.mjs",
       "scripts/gemini-commands-drift.mjs",
       "scripts/agent-definitions-drift.mjs",
@@ -647,7 +656,6 @@
       "scripts/check_removed_symbols.mjs",
       "scripts/brand-assets.mjs",
       "scripts/demo-feed.mjs",
-      "scripts/landing-bundle.mjs",
       "scripts/node-junit-reporter.mjs",
       "scripts/site-leak-check.mjs",
       "scripts/site-record.mjs",
@@ -794,7 +802,13 @@
       "ts/src/core/fixture-scanner.ts",
       "ts/src/core/mcp-validator.ts",
       "ts/src/core/metadata-scanner.ts",
-      "ts/src/core/reporter.ts"
+      "ts/src/core/reporter.ts",
+      "site/astro.config.mjs",
+      "site/scripts/check-links.mjs",
+      "site/scripts/examples.mjs",
+      "site/scripts/sync-docs.mjs",
+      "site/src/content.config.ts",
+      "site/src/docs-sidebar.ts"
     ]
   },
   "knowledge": {

@@ -61,6 +61,7 @@ canary skills run canary-barda -- --help
 | `--sites`       | this or `--feed`       | a JSON list of sites; builds a picker and one site each    |
 | `--out`         | required               | a new or empty directory to build into                     |
 | `--title`       | `QA site` / `QA sites` | page title and heading                                     |
+| `--home`        | no link                | where the logo on every page links: `/` or an http(s) URL  |
 | `--strict`      | off                    | exit 3 when a feed carries zero runs                       |
 | `--case-review` | off                    | add a "Review cases" page and a link to it from every page |
 
@@ -91,6 +92,10 @@ and not `kit`; a feed path is relative to the list. The picker has a colored
 band per site (did its suites pass, how old the results are, what was not
 measured) and the reporting standard with one column per site. One invalid feed
 builds nothing, and the error names it.
+
+`"unlisted": true` on a site builds it at its address but leaves it off the
+picker, and asks search engines to skip it. Anyone with the address can still
+open it, so it is not a way to keep results private.
 
 A feed with `sample: true` puts a "Sample data" banner on its page and a label
 on its band. The feed carries the flag, so a copy keeps it.

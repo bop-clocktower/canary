@@ -88,6 +88,9 @@ Feed paths are relative to the list. One invalid feed builds nothing, and the
 error names it. The sites share no data, but anyone who can open the front page
 can open all of them: do not put two clients in one build.
 
+If the reports sit inside a larger site, `--home /` makes the logo on every page
+a link to that site's home page. It also takes a full `https://` address.
+
 ## Reviewing manual test cases
 
 `--case-review` adds a "Review cases" page to the build:
@@ -120,17 +123,23 @@ results and the demo every day and publishes them. It also runs on demand, and
 never on a pull request. One deploy holds the whole site, because each deploy
 replaces the last:
 
-| Address                           | Shows                                     |
-| --------------------------------- | ----------------------------------------- |
-| `meet-canary.vercel.app/`         | The [landing page](../landing/index.html) |
-| `meet-canary.vercel.app/reports/` | The results and the demo                  |
-| `canary-reports.vercel.app/`      | Redirects to the same page in `/reports/` |
+| Address                                  | Shows                                     |
+| ---------------------------------------- | ----------------------------------------- |
+| `meet-canary.vercel.app/`                | The [product site](../../site/README.md)  |
+| `meet-canary.vercel.app/reports/`        | The demo                                  |
+| `meet-canary.vercel.app/reports/canary/` | Canary's own results                      |
+| `canary-reports.vercel.app/`             | Redirects to the same page in `/reports/` |
 
-[`landing-bundle.mjs`](../../scripts/landing-bundle.mjs) copies the landing
-page's fonts and images beside it. An edit to the landing page goes live with
-the next deploy, and a failed reports build holds it back too.
+Canary's own results are public, but nothing links to them. Their entry in
+[`sites.json`](../../.github/site/sites.json) has `"unlisted": true`, which
+keeps them off the front page of `/reports/` and asks search engines to skip
+them. The demo is the report we show people. The logo on every report page links
+back to the product site.
 
-The landing page counts visits with Vercel Web Analytics, which sets no cookies.
+An edit to the product site goes live with the next deploy, and a failed reports
+build holds it back too.
+
+The product site counts visits with Vercel Web Analytics, which sets no cookies.
 The report pages don't load it.
 
 Three settings turn it on: the repository secrets `VERCEL_TOKEN`,

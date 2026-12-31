@@ -58,9 +58,10 @@ const pageFiles = (dataName, caseReview) => [
 ];
 
 /** case-review/index.html; it uses the kit already at out/kit/ (#1884). */
-function writeReview(out) {
+function writeReview(out, home) {
   fs.mkdirSync(path.join(out, REVIEW_SLUG));
-  fs.writeFileSync(path.join(out, REVIEW_SLUG, 'index.html'), reviewPage());
+  const file = path.join(out, REVIEW_SLUG, 'index.html');
+  fs.writeFileSync(file, reviewPage({ home }));
 }
 
 /** The link to the review page from `up` above a page, or none. */
@@ -100,10 +101,10 @@ function build(out, names, write) {
  * rethrowing, so a retry is not refused over barda's own half-built output
  * (review S1).
  */
-export const buildSite = (doc, out, { title, caseReview = false }) =>
+export const buildSite = (doc, out, { title, caseReview = false, home = '' }) =>
   build(out, pageFiles('site.json', caseReview), () => {
-    writeSite(doc, out, { title, review: linkFrom(caseReview, '') });
-    if (caseReview) writeReview(out);
+    writeSite(doc, out, { title, home, review: linkFrom(caseReview, '') });
+    if (caseReview) writeReview(out, home);
   });
 
 /**
@@ -114,20 +115,22 @@ export const buildSite = (doc, out, { title, caseReview = false }) =>
 export const buildSites = (
   { sites, index },
   out,
-  { title, caseReview = false },
+  { title, caseReview = false, home = '' },
 ) =>
   build(
     out,
     [...pageFiles('sites.json', caseReview), ...sites.map((s) => s.slug)],
     () => {
       const review = linkFrom(caseReview, '');
-      writeDir(out, 'sites.json', index, pickerPage({ title, review }));
-      for (const { slug, title: name, doc } of sites)
+      writeDir(out, 'sites.json', index, pickerPage({ title, review, home }));
+      for (const { slug, title: name, doc, unlisted = false } of sites)
         writeSite(doc, path.join(out, slug), {
           title: name,
-          inPicker: true,
+          inPicker: !unlisted,
+          unlisted,
+          home,
           review: linkFrom(caseReview, '../'),
         });
-      if (caseReview) writeReview(out);
+      if (caseReview) writeReview(out, home);
     },
   );

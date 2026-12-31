@@ -1,0 +1,319 @@
+---
+import { Image } from 'astro:assets';
+
+import clear from '../../../docs/branding/mascot/canary-all-clear.png';
+import cry from '../../../docs/branding/mascot/canary-cry.png';
+import napping from '../../../docs/branding/mascot/canary-napping.png';
+import uhOh from '../../../docs/branding/mascot/canary-uh-oh.png';
+import watching from '../../../docs/branding/mascot/canary-watching.png';
+import Command from '../components/Command.astro';
+import Demo from '../components/Demo.astro';
+import Site from '../layouts/Site.astro';
+
+// Output from canary-test-cli. "No findings in 1 test(s)" ships in the release
+// after 12.0.0; the first and last are unchanged from 12.0.0. The napping line
+// is the pull request comment's heading, from ts/src/guardian/pr-check.ts.
+const ANSWERS = [
+  {
+    image: cry,
+    title: 'Dinah found something',
+    text: 'You get the file, the line and a way to fix it.',
+    output:
+      '1 finding(s) across 1 checked\n[1 file(s) resolved, 1 test(s) scanned]',
+  },
+  {
+    image: clear,
+    title: 'All clear',
+    text: 'Dinah read your tests and found nothing to fix. The count shows how many.',
+    output:
+      'No findings in 1 test(s)\n[1 file(s) resolved, 1 test(s) scanned]',
+  },
+  {
+    image: napping,
+    title: 'Nothing to test, so she’s napping',
+    text: 'The pull request only changed docs, for example. Dinah says so in a comment and goes back to sleep.',
+    output:
+      '🐤 Canary PR Guardian — ✅ nothing to test: no source files changed',
+  },
+  {
+    image: uhOh,
+    title: 'Uh oh, something’s off',
+    text: 'A wrong path or an empty folder means no tests were read. You get exit code 3, not a pass.',
+    output:
+      '⚠ Abstained — verified zero items; this is not a pass.\n[0 file(s) resolved, 0 test(s) scanned]',
+  },
+];
+---
+
+<Site
+  title="Canary: find the tests that prove nothing"
+  description="Canary reads your test files and finds the ones that would still pass if your code broke. Open source, runs from the command line."
+>
+  <section class="hero" id="hero">
+    <div class="cry" aria-hidden="true"></div>
+    <div class="wrap">
+      <div>
+        <h1>Every coal mine needs a canary</h1>
+        <p class="lede">
+          Miners took canaries underground because the birds noticed bad air
+          first. Your test suite can have bad air too: failures hiding behind a
+          green check.
+        </p>
+        <div class="meet">
+          <Image
+            src={watching}
+            alt="Dinah, a round yellow bird in a black mask, with her wings open"
+            width={160}
+            height={160}
+            densities={[1, 2]}
+            loading="eager"
+          />
+          <p class="lede">
+            Meet Dinah. She reads your tests, finds the ones that would let a
+            failure through, and makes a lot of noise about it. You get the
+            file, the line and what to fix.
+          </p>
+        </div>
+        <Command
+          text="npx -p canary-test-cli canary vacuity-check path/to/tests"
+        />
+        <p class="fine">
+          Needs Node 22 or newer. No API key. Dinah reads your tests and never
+          runs them.
+        </p>
+      </div>
+      <Demo />
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Found nothing, or checked nothing?</h2>
+      <p class="intro">Those look the same in most tools. Not here.</p>
+      <div class="answers">
+        {
+          ANSWERS.map(({ image, title, text, output }) => (
+            <div class="answer">
+              <Image src={image} alt="" width={96} height={96} densities={[1, 2]} />
+              <div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+              <pre>{output}</pre>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="band dark">
+    <div class="wrap split">
+      <div>
+        <h2>What else can Canary tell you?</h2>
+        <p class="intro">
+          These run on fixed rules, so the same files give the same answer. No
+          AI model decides.
+        </p>
+        <p class="more"><a href="/features/">See all features</a></p>
+      </div>
+      <dl class="questions">
+        <div>
+          <dt>Will this test fail at random?</dt>
+          <dd>Looks for patterns that cause flaky tests, like fixed waits.</dd>
+          <dd><code>canary flake-check path/to/tests</code></dd>
+        </div>
+        <div>
+          <dt>What should we test first?</dt>
+          <dd>
+            Ranks files by how often they change, how much depends on them and
+            how well they’re covered.
+          </dd>
+          <dd><code>canary critical-areas</code></dd>
+        </div>
+        <div>
+          <dt>Is this suite ready for CI?</dt>
+          <dd>
+            Scores five checks. A check with no data is marked skipped, not
+            passed.
+          </dd>
+          <dd><code>canary ci-ready</code></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="install band" id="install">
+    <div class="wrap">
+      <h2>Install Canary</h2>
+      <p class="intro">You ship. Let Dinah watch the tunnels.</p>
+      <dl>
+        <div>
+          <dt>Command line</dt>
+          <dd><Command text="npm install -g canary-test-cli@latest" /></dd>
+        </div>
+        <div>
+          <dt>Claude Code plugin, which can also write tests</dt>
+          <dd>
+            <Command
+              text="/plugin marketplace add https://github.com/bop-clocktower/canary#latest"
+            />
+            <Command text="/plugin install canary@bop-clocktower" />
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</Site>
+
+<style>
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--canary);
+  }
+  .hero > .cry {
+    --ring: var(--canary-deep);
+  }
+  .hero > .wrap {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    gap: 40px clamp(32px, 5vw, 72px);
+    align-items: center;
+    padding-block: clamp(48px, 7vw, 88px) clamp(48px, 7vw, 96px);
+  }
+  h1 {
+    font-size: clamp(2.4rem, 5vw, 4rem);
+    line-height: 1.02;
+  }
+  .lede {
+    max-width: 34em;
+    margin-top: 24px;
+    font-size: 1.1875rem;
+    line-height: 1.5;
+  }
+  .meet {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 24px;
+    align-items: center;
+    margin-block: 24px 28px;
+  }
+  .meet img {
+    width: 100%;
+    height: auto;
+  }
+  .meet .lede {
+    margin-top: 0;
+  }
+  .fine {
+    margin-top: 12px;
+    font-size: 0.9375rem;
+  }
+
+  .answers {
+    margin-top: 48px;
+    border-top: 2px solid var(--charcoal);
+  }
+  .answer {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 12px clamp(20px, 3.5vw, 48px);
+    align-items: center;
+    padding-block: 24px;
+    border-bottom: 1px solid var(--paper-line);
+  }
+  .answer img {
+    width: 96px;
+    height: 96px;
+  }
+  .answer p {
+    margin-top: 4px;
+    color: var(--paper-muted);
+  }
+  .answer pre {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 40px clamp(32px, 6vw, 96px);
+  }
+  .questions div + div {
+    margin-top: 28px;
+  }
+  .questions dt {
+    font-weight: 600;
+    font-size: 1.1875rem;
+    line-height: 1.35;
+  }
+  .questions dd {
+    margin-top: 4px;
+    max-width: 38em;
+    color: var(--dark-muted);
+  }
+  .questions code {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--paper);
+    font-size: 0.9375rem;
+  }
+
+  .dark .intro {
+    color: var(--dark-muted);
+  }
+  .more {
+    margin-top: 28px;
+    font-weight: 600;
+  }
+
+  .install dl {
+    margin-top: 40px;
+  }
+  .install dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 8px clamp(32px, 6vw, 96px);
+    align-items: center;
+    padding-block: 24px;
+    border-top: 1px solid var(--paper-line);
+  }
+  .install dt {
+    font-weight: 600;
+    font-size: 1.1875rem;
+    line-height: 1.35;
+  }
+  .install dd {
+    display: grid;
+    gap: 10px;
+  }
+
+  @media (max-width: 960px) {
+    .hero > .wrap,
+    .install dl > div,
+    .split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 640px) {
+    .meet {
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 16px;
+    }
+    .answer {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+    .answer img {
+      width: 64px;
+      height: 64px;
+    }
+    .answer pre {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

@@ -50,6 +50,16 @@ updates:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
 
+  # The product site.
+  - package-ecosystem: 'npm'
+    directory: '/site'
+    schedule:
+      interval: 'weekly'
+    groups:
+      site-dependencies:
+        patterns:
+          - '*'
+
   # The skill runtimes and their vitest harness.
   - package-ecosystem: 'npm'
     directory: '/agents/skills'

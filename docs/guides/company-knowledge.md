@@ -82,7 +82,7 @@ canary company-knowledge show --env uat
     "https://acme.atlassian.net/wiki/spaces/QA/pages/1/Test-Conventions"
   ],
   "internal_domains": ["acme.example.com", "partner.example.com"],
-  "mcp_servers": ["plugin_atlassian_atlassian", "harness"],
+  "mcp_servers": ["plugin_atlassian_atlassian", "playwright"],
   "claude_code_skills": ["acme:ui", "acme:e2e"],
   "coverage_report_path": "build/reports/jacoco/test/jacocoTestReport.xml",
   "sut_controllers_path": "src/main/java/com/acme/controllers",
@@ -233,7 +233,7 @@ Project files then only need to declare what's specific to that repo.
 ```json
 // ~/.canary/company.json — shared team baseline
 {
-  "mcp_servers": ["plugin_atlassian_atlassian", "harness"],
+  "mcp_servers": ["plugin_atlassian_atlassian", "playwright"],
   "internal_domains": ["acme.example.com"]
 }
 ```

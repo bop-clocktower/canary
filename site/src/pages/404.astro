@@ -1,0 +1,27 @@
+---
+import { Image } from 'astro:assets';
+
+import uhOh from '../../../docs/branding/mascot/canary-uh-oh.png';
+import Site from '../layouts/Site.astro';
+---
+
+<Site title="Page not found | Canary" description="This page is not here.">
+  <section class="band">
+    <div class="wrap">
+      <Image src={uhOh} alt="" width={160} height={160} densities={[1, 2]} />
+      <h1>This page isn’t here</h1>
+      <p class="intro">
+        Try the <a href="/docs/">docs</a>, the <a href="/guides/">guides</a>, or
+        start from the <a href="/">home page</a>.
+      </p>
+    </div>
+  </section>
+</Site>
+
+<style>
+  h1 {
+    margin-top: 20px;
+    font-size: clamp(2.2rem, 5vw, 3.5rem);
+    line-height: 1.05;
+  }
+</style>

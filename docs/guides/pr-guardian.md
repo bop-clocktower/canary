@@ -134,7 +134,7 @@ The first (#565): a file that is _test support by name_ — a pytest `conftest`
 (`conftest.py`, `conftest_otel.py`), or a module with a `fixture` / `fixtures`
 basename component (`playwright-fixture.ts`, `fixture_helpers.py`,
 `user.fixtures.ts`) — is dropped before any tier runs, alongside test paths
-themselves. Such a file _is_ the harness the tests run inside, so "write a test
+themselves. Such a file _is_ the setup the tests run inside, so "write a test
 covering it" inverts the relationship the gate exists to check, at every
 fidelity. Matching is on `-`/`_`/`.`-separated basename components, so
 `conftestimonial.py` and `prefixtures.ts` are ordinary source and still judged.
@@ -297,10 +297,9 @@ Canary's own `.github/workflows/guardian.yml` is the self-hosted version, not a
 drop-in template. It builds canary from `ts/` (`npm --prefix ts ci` and
 `run build`), runs canary's own test suite to produce `ts/coverage/lcov.info`,
 looks up base coverage in a `ts-coverage-lcov-<sha>` artifact that only canary's
-`harness-quality.yml` uploads, and calls
-`node ts/bin/canary.js guardian pr-check`. Copied into another repo, it fails at
-the build step. A fork of canary keeps `ts/` and can copy it as is. Any other
-project adapts the copy:
+own CI uploads, and calls `node ts/bin/canary.js guardian pr-check`. Copied into
+another repo, it fails at the build step. A fork of canary keeps `ts/` and can
+copy it as is. Any other project adapts the copy:
 
 - install the published CLI (`npm i -g canary-test-cli`) instead of building
   `ts/`, and call `canary guardian pr-check --post-comment`
@@ -312,9 +311,7 @@ project adapts the copy:
 - drop the advisory `mutation` job, which also builds `ts/`
 
 Keep the job id `guardian` if the check is required, since that is the check
-name a required-checks ruleset matches. The
-[canary-setup-harness skill](../../agents/skills/claude-code/setup-harness/SKILL.md)
-gives the same adaptation as its "Wire up `guardian.yml`" step.
+name a required-checks ruleset matches.
 
 #### Sticky-comment identity
 
@@ -675,8 +672,6 @@ Then set `gate: hard` in config, confirm a few PRs behave, and you're promoted.
 - [Mission Briefing Guide](mission-briefing.md) — `canary briefing` writes an
   advisory test charter from the same Tier-0 scoping. It is **not** guardian
   output and never a gate; the guardian's sticky comment is the gate.
-- [Harness + Canary Integration Guide](harness-canary-integration.md) —
-  disambiguation matrix (guardian vs `canary-test-pipeline` vs harness gates)
 - [ADR 0007](../knowledge/decisions/0007-guardian-agent-capability-boundary.md)
   — agent capability boundary
 - [ADR 0008](../knowledge/decisions/0008-guardian-canary-owned.md) —

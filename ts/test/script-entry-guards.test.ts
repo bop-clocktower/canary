@@ -152,7 +152,6 @@ const CASES: Record<string, Case> = {
     output: /usage:/,
   },
   'scripts/install-siren.mjs': usage,
-  'scripts/landing-bundle.mjs': usage,
   'scripts/lib/workflow-command.mjs': usage,
   'scripts/refresh-arch-baseline.mjs': usage,
   'scripts/rehearse.mjs': {
@@ -160,6 +159,7 @@ const CASES: Record<string, Case> = {
     status: 3,
     output: /0 fired of \d+ expected/,
   },
+  'scripts/ci-trace-export.mjs': usage,
   'scripts/schedule-staleness.mjs': usage,
   'scripts/source-visibility.mjs': {
     args: ['--print-skip-dirs'],

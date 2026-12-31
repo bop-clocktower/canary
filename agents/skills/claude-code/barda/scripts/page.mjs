@@ -77,22 +77,32 @@ ${body}
 `;
 
 /**
- * The wordmark and the links after it. `slot` puts it in the verdict's band.
- * @param {{ kit?: string, nav?: string, slot?: string }} parts
+ * The wordmark and the links after it. `slot` puts it in the verdict's band,
+ * and `home` makes the wordmark a link there.
+ * @param {{ kit?: string, nav?: string, slot?: string, home?: string }} parts
  */
-const brand = ({ kit = 'kit/', nav = '', slot = '' }) =>
-  `    <header class="brand"${slot && ` slot="${slot}"`}>
+const brand = ({ kit = 'kit/', nav = '', slot = '', home = '' }) => {
+  const mark = `<img src="${kit}mark.png" alt="" width="36" height="36">
+        <span>Canary</span>`;
+  return `    <header class="brand"${slot && ` slot="${slot}"`}>
       <div class="brand-inner">
-        <img src="${kit}mark.png" alt="" width="36" height="36">
-        <span>Canary</span>${nav}
+        ${home ? `<a class="home" href="${escape(home)}" aria-label="Canary home">${mark}</a>` : mark}${nav}
       </div>
     </header>`;
+};
 
 /**
  * A page that opens with a plain heading instead of a verdict.
- * @param {{ title: string, lead: string, body: string, kit?: string, nav?: string }} parts
+ * @param {{ title: string, lead: string, body: string, kit?: string, nav?: string, home?: string }} parts
  */
-const headed = ({ title, lead, body, kit, nav }) => `${brand({ kit, nav })}
+const headed = ({
+  title,
+  lead,
+  body,
+  kit,
+  nav,
+  home,
+}) => `${brand({ kit, nav, home })}
     <main>
       <div class="page-head">
         <h1>${escape(title)}</h1>
@@ -115,21 +125,31 @@ const BANNER =
 
 /**
  * One site's page. The banner follows from the feed's own `sample` flag, so a
- * page built from a copied demo feed still carries it (S10).
- * @param {{ title: string, doc: Pick<SiteFeed, 'sample' | 'tag_groups'>, inPicker?: boolean, review?: string }} options
+ * page built from a copied demo feed still carries it (S10). `unlisted` asks
+ * search engines to leave the page out.
+ * @param {{ title: string, doc: Pick<SiteFeed, 'sample' | 'tag_groups'>, inPicker?: boolean, unlisted?: boolean, review?: string, home?: string }} options
  */
-export function page({ title, doc, inPicker = false, review = '' }) {
+export function page({
+  title,
+  doc,
+  inPicker = false,
+  unlisted = false,
+  review = '',
+  home = '',
+}) {
   const [verdict, ...rest] = panelsFor(doc);
   const nav =
     (inPicker ? '\n        <nav><a href="../">All sites</a></nav>' : '') +
     review;
   return shell({
     title,
-    meta: '<meta name="canary-feed" content="site.json">',
+    meta:
+      '<meta name="canary-feed" content="site.json">' +
+      (unlisted ? '\n    <meta name="robots" content="noindex">' : ''),
     script: 'canary-site.js',
     body: `    <main>
     <${verdict} id="${verdict}">
-${brand({ nav, slot: 'top' })}
+${brand({ nav, slot: 'top', home })}
       <h1 slot="project">${escape(title)}</h1>
       ${FALLBACK}
     </${verdict}>
@@ -140,9 +160,9 @@ ${doc.sample === true ? BANNER : ''}${elements(rest)}
 
 /**
  * The front page of a build with several sites.
- * @param {{ title: string, review?: string }} options
+ * @param {{ title: string, review?: string, home?: string }} options
  */
-export const pickerPage = ({ title, review = '' }) =>
+export const pickerPage = ({ title, review = '', home = '' }) =>
   shell({
     title,
     meta: '<meta name="canary-sites" content="sites.json">',
@@ -152,6 +172,7 @@ export const pickerPage = ({ title, review = '' }) =>
       lead: 'Pick a project to see its latest test results.',
       body: elements(['canary-sites', 'canary-standards']),
       nav: review,
+      home,
     }),
   });
 
@@ -173,8 +194,11 @@ const REVIEW_FALLBACK =
   'kit/ could not run. Serve this directory over http(s); a file:// page ' +
   'cannot load it.</p></div>';
 
-/** case-review/index.html: its own policy, the top kit, and a way back. */
-export const reviewPage = () =>
+/**
+ * case-review/index.html: its own policy, the top kit, and a way back.
+ * @param {{ home?: string }} options
+ */
+export const reviewPage = ({ home = '' } = {}) =>
   shell({
     title: 'Review cases',
     meta: `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,
@@ -186,5 +210,6 @@ export const reviewPage = () =>
       body: REVIEW_FALLBACK,
       kit: '../kit/',
       nav: '\n        <nav><a href="../">Back to the site</a></nav>',
+      home,
     }),
   });

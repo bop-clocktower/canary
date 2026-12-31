@@ -294,6 +294,19 @@ describe('verify usage and config errors', () => {
     expect(res.stderr).toContain('"buy"');
   });
 
+  it('exits 2 on a template it extends that cannot be read', async () => {
+    repo({ extends: ['acme:shop'] }, () =>
+      putJson(TEMPLATE, {
+        schema: 'canary.coverage-template/1',
+        id: 'acme:other',
+      }),
+    );
+    const res = await verify('--list');
+    expect(res.code).toBe(2);
+    expect(res.stderr).toContain('"id" must be "acme:shop"');
+    expect(res.stderr).not.toContain('not found');
+  });
+
   it('exits 2 on a config that is not JSON', async () => {
     repo();
     put(CONFIG, '{');
@@ -327,6 +340,8 @@ describe('verify --list --base: which journeys a change needs', () => {
       files: ['src/checkout/cart.ts'],
     });
     expect(row(p, 'sign-in').why).toBe('not-affected');
+    const { stdout } = await verify('--list', '--base', 'main');
+    expect(stdout).toContain('Why: changed: src/checkout/cart.ts');
   });
 
   it('needs all of them when a file belongs to no journey, and names it', async () => {
@@ -395,6 +410,8 @@ describe('verify --list --base: which journeys a change needs', () => {
     const p = await listed();
     expect(needed(p)).toEqual(['search']);
     expect(row(p, 'search').why).toBe('no-paths');
+    const { stdout } = await verify('--list', '--base', 'main');
+    expect(stdout).toContain('Why: it has no "paths"');
   });
 
   it('does not let the paths of a journey left out claim a file', async () => {
