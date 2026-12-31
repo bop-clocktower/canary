@@ -1,8 +1,8 @@
 // picker -- the front page of a build with several sites (#1151, S9).
 //
 // Reads sites.json, which canary-barda writes: per site its slug, title, a
-// trimmed feed (each suite's latest run, without results) and its reporting
-// standard, worked out at build time. The cards judge that feed with the same
+// trimmed feed (each suite's latest run, with only the tests its verdict reads)
+// and its reporting standard, worked out at build time. The cards judge that feed with the same
 // rules as the panels, against the reader's clock, so a site that stopped
 // reporting turns dark here too. No score (ADR 0036).
 

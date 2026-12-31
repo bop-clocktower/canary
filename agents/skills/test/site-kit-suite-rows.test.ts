@@ -204,3 +204,19 @@ describe('what the panel says it cannot show', () => {
     );
   });
 });
+
+describe('a failed test the totals miss', () => {
+  it.each([
+    ['all passed', { passed: 3, total: 3 }],
+    ['nothing counted', { passed: 0, skipped: 1, total: 1 }],
+  ])('%s: the row says failed and gives no pass rate', (_what, totals) => {
+    const results = [result({ status: 'failed' })];
+    // The builder counts totals from `results`, so the list goes on after it.
+    const root = suites({ runs: [{ ...runRecord({ totals }), results }] });
+    expect(root.querySelector('.counts .state')!.textContent).toBe('Failed');
+    expect(small(root)).toContain(
+      '1 failed test listed, but not in the totals',
+    );
+    expect(root.textContent).not.toMatch(/100\.0%|3 passed/);
+  });
+});

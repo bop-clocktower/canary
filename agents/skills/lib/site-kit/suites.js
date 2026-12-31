@@ -59,7 +59,8 @@ export function stateOf(latest, now) {
 
 /**
  * stateOf, except that a run which counted no tests (all skipped, or none) is
- * grey and says so: its `passed` status proves nothing (#2084).
+ * grey and says so: its `passed` status proves nothing (#2084). A failure in
+ * its test list is still a failure, so that run is left to `hasFailed`.
  * @param {LogicalRun | undefined} latest
  * @param {number} now
  * @returns {StateText}
@@ -67,7 +68,7 @@ export function stateOf(latest, now) {
 export function provenState(latest, now) {
   const found = stateOf(latest, now);
   const why =
-    found.state === 'passing'
+    found.state === 'passing' && !hasFailed({ latest }, found.state)
       ? rateProblem(/** @type {LogicalRun} */ (latest))
       : null;
   return why ? { state: 'dark', text: why } : found;
@@ -86,6 +87,14 @@ export const broke = (test) => BROKE.includes(test.status);
  */
 export const failedOf = ({ totals, carried }) =>
   Math.max(totals.failed + totals.timed_out, carried.filter(broke).length);
+
+/**
+ * True when the test list has failures the totals do not count. The counts are
+ * then wrong, so no pass rate may be made from them.
+ * @param {LogicalRun} run
+ */
+export const undercounted = (run) =>
+  failedOf(run) > run.totals.failed + run.totals.timed_out;
 
 /**
  * The contract lets a run say `passed` over failed tests; that still counts.

@@ -130,7 +130,7 @@ export interface SiteEntry {
   slug: string;
   title: string;
   sample: boolean;
-  /** Trimmed: each suite's latest run, without results. */
+  /** Trimmed: each suite's latest run, with only the tests its verdict reads. */
   latest: SiteFeed;
   has_results: boolean;
   standard: StandardRow[];

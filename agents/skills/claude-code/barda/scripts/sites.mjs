@@ -62,7 +62,7 @@ export function readSites(file, { reserved = {} } = {}) {
     : { sites, index: sitesDoc(sites), errors };
 }
 
-/** What the picker reads: no test lists, and the panel's own standard items. */
+/** What the picker reads: trimmed feeds, and the panel's own standard items. */
 const sitesDoc = (sites) => ({
   contract: 'canary.sites/1',
   sites: sites.map(({ slug, title, doc }) => ({

@@ -9,8 +9,10 @@ import { trimFeed } from '../lib/site-kit/site-card.js';
 import { verdictOf } from '../lib/site-kit/verdict.js';
 import { list } from '../lib/site-kit/words.js';
 import {
+  DAY,
   NOW,
   SCOPE,
+  iso,
   live,
   mount,
   registerRow,
@@ -40,6 +42,10 @@ const failed = (over: object = {}) =>
     results: [result({ status: 'failed' })],
     ...over,
   });
+/** Totals say all passed; the list has a failure. The contract allows it. */
+const missed = (totals: object = { passed: 1, total: 1 }) =>
+  // The builder counts totals from `results`, so the list goes on after it.
+  ({ ...runRecord({ totals }), results: [result({ status: 'failed' })] });
 const half = (over: object = {}) =>
   runRecord({ id: 'r-s1of2', shard: { index: 1, total: 2 }, ...over });
 
@@ -93,7 +99,14 @@ describe('what failed', () => {
   it('a listed failure counts in a run that says it passed', () => {
     const root = verdict({
       suites: declare('ts-engine'),
-      runs: [runRecord({ results: [result({ status: 'failed' })] })],
+      runs: [missed()],
+    });
+    expect(root.host.getAttribute('data-tone')).toBe('fail');
+  });
+
+  it('a listed failure counts when the totals counted nothing', () => {
+    const root = verdict({
+      runs: [missed({ passed: 0, skipped: 1, total: 1 })],
     });
     expect(root.host.getAttribute('data-tone')).toBe('fail');
   });
@@ -218,9 +231,29 @@ describe('the picker card, from the trimmed feed', () => {
       'a second scope only the register has',
       { runs: [failed()], register: [registerRow({ scope: OTHER })] },
     ],
+    ['a failed test the totals miss', { runs: [missed()] }],
     [
-      'a failed test the totals miss',
-      { runs: [runRecord({ results: [result({ status: 'failed' })] })] },
+      'two failures with one label, the first quarantined',
+      {
+        runs: [
+          runRecord({
+            status: 'failed',
+            results: ['a', 'b'].map((title) =>
+              result({ title, status: 'failed' }),
+            ),
+          }),
+        ],
+        register: [registerRow({ title: 'a' })],
+      },
+    ],
+    [
+      'an undeclared suite that first reported in an old run',
+      {
+        runs: [
+          runRecord({ suite: 'a', id: 'old', finished: iso(NOW - 3 * DAY) }),
+          ...['b', 'c', 'd', 'e', 'a'].map((suite) => failed({ suite })),
+        ],
+      },
     ],
     ['no per-test results', { runs: [runRecord({ results: null })] }],
     ['a missing part', { suites: declare('z'), runs: [half()] }],

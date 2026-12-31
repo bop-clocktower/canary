@@ -5,7 +5,7 @@
 // or 40/40 (#1200).
 
 import { ABSENT, ago, passCounts, percent, rateProblem } from './model.js';
-import { failedOf } from './suites.js';
+import { failedOf, undercounted } from './suites.js';
 import { against, count, num } from './words.js';
 
 /** @import { JudgedSuite, LogicalRun, ReportedSuite } from '../site-kit.types.d.mts' */
@@ -33,6 +33,8 @@ export function resultOf(r) {
  * @param {LogicalRun} run
  */
 function tested(run) {
+  if (undercounted(run))
+    return `${count(failedOf(run), 'failed test')} listed, but not in the totals`;
   const why = rateProblem(run);
   if (why) return why;
   const { numerator, denominator } = passCounts(run.totals);
@@ -58,7 +60,10 @@ export function runFacts(r) {
     ...RUN[resultOf(r)],
     at: Number.isFinite(r.finished) ? new Date(r.finished).toISOString() : null,
     tests: tested(r) + notRun(r),
-    rate: rateProblem(r) ? ABSENT : percent(numerator, denominator),
+    rate:
+      rateProblem(r) || undercounted(r)
+        ? ABSENT
+        : percent(numerator, denominator),
     target: against(r.ranAgainst),
   };
 }
@@ -81,7 +86,9 @@ export function underState(s) {
   const { numerator, denominator } = passCounts(s.latest.totals);
   const failed = streak(s.runs);
   const what =
-    s.state === 'passing' && numerator === denominator
+    s.state === 'passing' &&
+    numerator === denominator &&
+    !undercounted(s.latest)
       ? count(numerator, 'test')
       : tested(s.latest);
   const parts = [

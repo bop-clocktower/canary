@@ -54,7 +54,6 @@ const oneEach = (rows) => [
  */
 export function trimFeed(doc) {
   const suites = suitesOf(doc);
-  const latest = new Set(suites.flatMap((s) => s.latest?.records ?? []));
   const failed = new Set(
     suites.flatMap((s) =>
       brokenIn(s, new Set()).map((t) => registerKey(s.scope, t)),
@@ -63,8 +62,10 @@ export function trimFeed(doc) {
   const scopes = new Set(oneEach(doc.register));
   return {
     ...doc,
-    runs: doc.runs
-      .filter((r) => latest.has(r))
+    // In the page's suite order: a suite with no declared place is listed where
+    // it first reported, which may be a run this drops.
+    runs: suites
+      .flatMap((s) => s.latest?.records ?? [])
       .map((r) => ({ ...r, results: read(r), collected: null })),
     flaky: oneEach(doc.flaky),
     register: doc.register.filter(
