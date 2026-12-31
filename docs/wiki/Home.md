@@ -1,4 +1,4 @@
-# Canary — AI-Powered Test Generation
+# Canary: open source AI agent for test automation
 
 Canary turns plain-English descriptions of what you want to test
 into working test code. You describe the behavior; Canary writes
@@ -16,6 +16,15 @@ right away.
 
 No boilerplate hunting. No framework wiring. Just describe the
 test you need.
+
+It also reviews and fixes the tests you already have, tracks down
+flaky ones, and catches AI-generated tests that prove nothing. Use
+it as a CLI, an MCP server or a Claude Code plugin.
+
+The code is on
+[GitHub](https://github.com/bop-clocktower/canary), and the package
+is [canary-test-cli](https://www.npmjs.com/package/canary-test-cli)
+on npm.
 
 ## Who It's For
 
