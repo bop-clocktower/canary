@@ -1,5 +1,6 @@
 /**
- * Fails when a built page links to a page, file or heading that is not there.
+ * Fails when a built page links to a page, file or heading that is not there,
+ * or does not load the script that counts visits.
  *
  *   node check-links.mjs <dist>
  *
@@ -9,7 +10,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-const ADDED_LATER = new Set(['/reports/demo/', '/_vercel/insights/script.js']);
+const ANALYTICS = '/_vercel/insights/script.js';
+const ADDED_LATER = new Set(['/reports/demo/', ANALYTICS]);
 const ORIGIN = 'https://meet-canary.vercel.app';
 
 const root = process.argv[2];
@@ -41,6 +43,8 @@ const idsOf = new Map(
 const problems = [];
 let checked = 0;
 for (const [url, html] of pages) {
+  if (!html.includes(`src="${ANALYTICS}"`))
+    problems.push(`${url}: does not load ${ANALYTICS}`);
   for (const [, raw] of html.matchAll(/\s(?:href|src)="([^"]*)"/g)) {
     const target = new URL(decode(raw), ORIGIN + url);
     if (target.origin !== ORIGIN) continue;

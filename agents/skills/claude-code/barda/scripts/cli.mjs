@@ -93,8 +93,9 @@ function run(args, job) {
 }
 
 // Pages sit at different depths, so a relative path would name a different
-// place on each; and a link must not be able to run code.
-const HOME = /^(\/(?![/\\])|https?:\/\/[^/])/i;
+// place on each; and a link must not be able to run code. Browsers drop tabs and
+// line breaks from an address, so `/<tab>/host` would leave the site.
+const HOME = /^(\/(?![/\\])|https?:\/\/[^/\s])\S*$/i;
 
 function usageError({ feed, sites, home }) {
   if (Boolean(feed) === Boolean(sites))

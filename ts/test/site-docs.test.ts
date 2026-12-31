@@ -50,11 +50,13 @@ function run(name: string, ...args: string[]) {
 }
 
 const GITHUB = 'https://github.com/bop-clocktower/canary';
+const RAW = 'https://raw.githubusercontent.com/bop-clocktower/canary/main';
 
 describe('convertPage', () => {
   const kinds: Record<string, string> = {
     'docs/guides/other.md': 'file',
     'docs/private.md': 'file',
+    'docs/shot.png': 'file',
     'ts/src': 'dir',
   };
   const convert = (body: string, page = {}): string =>
@@ -93,6 +95,12 @@ describe('convertPage', () => {
       `[x](${GITHUB}/blob/main/docs/private.md)`,
     ],
     ['a directory', '[x](../../ts/src/)', `[x](${GITHUB}/tree/main/ts/src)`],
+    ['an image', '![x](../shot.png)', `![x](${RAW}/docs/shot.png)`],
+    [
+      'an image that is itself a link',
+      '[![x](../shot.png)](other.md)',
+      `[![x](${RAW}/docs/shot.png)](/guides/other/)`,
+    ],
     ['a reference', '[x]: other.md', '[x]: /guides/other/'],
     ['this page', '[x](#top)', '[x](#top)'],
     ['another site', '[x](https://a.test/b.md)', '[x](https://a.test/b.md)'],
@@ -106,6 +114,14 @@ describe('convertPage', () => {
     ['a longer fence', '````md\n```\n[x](gone.md)\n```\n````'],
   ])('leaves a link shown in %s alone', (_what, code) => {
     expect(convert(code)).toContain(code);
+  });
+
+  it('sends a diagram to GitHub, which draws it', () => {
+    const page = convert('Before\n\n```mermaid\nA --> B\n```\n\nAfter');
+    expect(page).toContain(
+      `Before\n\n[See this diagram on GitHub](${GITHUB}/blob/main/docs/guides/a.md)\n\nAfter`,
+    );
+    expect(page).not.toContain('A --> B');
   });
 
   it('refuses a link to a file that is not in the repo, naming each one', () => {
@@ -125,9 +141,9 @@ describe('convertPage', () => {
     ).toThrow('a.md: does not start with a # heading');
   });
 
-  it('says when a page needs a version newer than the last release', () => {
-    expect(convert('Body', { newerThan: '12.0.0' })).toContain(
-      ':::note\nThis needs a version of Canary newer than 12.0.0.\n:::\n\nBody',
+  it('puts the note about unreleased parts first', () => {
+    expect(convert('Body', { note: 'Needs the next release.' })).toContain(
+      ':::note\nNeeds the next release.\n:::\n\nBody',
     );
     expect(convert('Body')).not.toContain(':::note');
   });
@@ -160,12 +176,13 @@ describe("the repo's own docs", () => {
 });
 
 describe('check-links', () => {
-  const check = (html: string) =>
+  const COUNTER = '<script defer src="/_vercel/insights/script.js"></script>';
+  const check = (html: string, counter = COUNTER) =>
     run(
       'check-links.mjs',
       tree({
-        'index.html': html,
-        'guides/a/index.html': '<h2 id="one">One</h2>',
+        'index.html': html + COUNTER,
+        'guides/a/index.html': `<h2 id="one">One</h2>${counter}`,
         'page.css': '',
       }),
     );
@@ -177,7 +194,7 @@ describe('check-links', () => {
         '<a href="https://github.com/x"></a>',
     );
     expect(r.status, r.out).toBe(0);
-    expect(r.out).toContain('4 links on 2 pages');
+    expect(r.out).toContain('6 links on 2 pages');
   });
 
   it.each([
@@ -192,8 +209,16 @@ describe('check-links', () => {
     expect(r.out).toContain(`/: ${href} ${message}`);
   });
 
+  it('fails on a page that does not count visits', () => {
+    const r = check('', '');
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(
+      '/guides/a/: does not load /_vercel/insights/script.js',
+    );
+  });
+
   it('fails when it found no links to check', () => {
-    const r = check('<p>Hello</p>');
+    const r = run('check-links.mjs', tree({ 'index.html': '<p>Hello</p>' }));
     expect(r.status).toBe(1);
     expect(r.out).toContain('no links found');
   });

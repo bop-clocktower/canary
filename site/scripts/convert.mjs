@@ -5,12 +5,17 @@
 import { posix } from 'node:path';
 
 const REPO = 'https://github.com/bop-clocktower/canary';
+const RAW = 'https://raw.githubusercontent.com/bop-clocktower/canary/main';
 const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 const FENCE_OPEN = /^\s*(`{3,}|~{3,})/;
 
-// Inline code comes first, so a link shown as an example is left alone.
+// Inline code comes first, so a link shown as an example is left alone. An image
+// comes before a link, because GitHub's page for a file is not the image.
 const TOKENS =
-  /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(\]\()([^)\s]+)|^( {0,3}\[[^\]\n]+\]:\s+)(\S+)/gm;
+  /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)|(!\[[^\]\n]*\]\()([^)\s]+)|(\]\()([^)\s]+)|^( {0,3}\[[^\]\n]+\]:\s+)(\S+)/gm;
+
+/** Starlight would print a diagram's source. GitHub draws it. */
+const isDiagram = (text) => /^\s*(`{3,}|~{3,})\s*mermaid\b/.test(text);
 
 /** Splits into runs of prose and fenced code, keeping every line. */
 function splitFences(markdown) {
@@ -40,7 +45,7 @@ function splitFences(markdown) {
 export function convertPage(markdown, page, { urls, kindOf }) {
   const problems = [];
 
-  const resolve = (target) => {
+  const resolve = (target, image = false) => {
     if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) return target;
     const [path, hash] = target.split('#');
     const file = posix
@@ -54,19 +59,26 @@ export function convertPage(markdown, page, { urls, kindOf }) {
       problems.push(`${page.src}: ${target} is not in the repo`);
       return target;
     }
+    if (image) return `${RAW}/${file}`;
     return `${REPO}/${kind === 'dir' ? 'tree' : 'blob'}/main/${file}${anchor}`;
   };
 
   const body = splitFences(markdown.replace(FRONTMATTER, ''))
-    .map(({ code, text }) =>
-      code
-        ? text
-        : text.replace(TOKENS, (all, _ticks, open, inline, label, ref) => {
-            if (open) return open + resolve(inline);
-            if (label) return label + resolve(ref);
-            return all;
-          }),
-    )
+    .map(({ code, text }) => {
+      if (code)
+        return isDiagram(text)
+          ? `[See this diagram on GitHub](${REPO}/blob/main/${page.src})`
+          : text;
+      return text.replace(
+        TOKENS,
+        (all, _ticks, img, src, open, inline, label, ref) => {
+          if (img) return img + resolve(src, true);
+          if (open) return open + resolve(inline);
+          if (label) return label + resolve(ref);
+          return all;
+        },
+      );
+    })
     .join('\n');
 
   // Starlight prints the title, so the file's own heading would be a second one.
@@ -84,8 +96,6 @@ export function convertPage(markdown, page, { urls, kindOf }) {
   const yaml = Object.entries(frontmatter)
     .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
     .join('\n');
-  const note = page.newerThan
-    ? `:::note\nThis needs a version of Canary newer than ${page.newerThan}.\n:::\n\n`
-    : '';
+  const note = page.note ? `:::note\n${page.note}\n:::\n\n` : '';
   return `---\n${yaml}\n---\n\n${note}${withoutTitle}`;
 }

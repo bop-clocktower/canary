@@ -12,13 +12,16 @@ const wiki = (name, title, about) => ({
   title,
   about,
 });
-/** `newerThan` is the last release without the command the guide is about. */
-const guide = (name, title, about, newerThan) => ({
+/**
+ * Guides follow main, and people install the last release. `note` says which
+ * parts that release does not have yet. Drop it once they ship.
+ */
+const guide = (name, title, about, note) => ({
   src: `docs/guides/${name}.md`,
   slug: `guides/${name}`,
   title,
   about,
-  newerThan,
+  note,
 });
 
 export const SECTIONS = [
@@ -87,12 +90,13 @@ export const SECTIONS = [
             'check',
             'Check a pull request',
             'Fail a pull request that adds a test problem, with canary check.',
-            '12.0.0',
+            'canary check needs a version of Canary newer than 12.0.0.',
           ),
           guide(
             'pr-guardian',
             'Review coverage on every PR',
             'Set up PR Guardian to report changed code that no test covers.',
+            'Scoring the body of an arrow function without braces on its own needs a version of Canary newer than 12.0.0.',
           ),
         ],
       },
@@ -118,6 +122,7 @@ export const SECTIONS = [
             'test-inventory',
             'Take a test inventory',
             'Write the inventory that canary ci-ready scores your suite from.',
+            'Path aliases and the warning about an old critical-areas list need a version of Canary newer than 12.0.0.',
           ),
           guide(
             'order',
@@ -158,7 +163,7 @@ export const SECTIONS = [
             'audit',
             'See where CI time goes',
             'Find slow and repeated tests in downloaded results with canary audit.',
-            '12.0.0',
+            'canary audit needs a version of Canary newer than 12.0.0.',
           ),
         ],
       },
@@ -199,6 +204,7 @@ export const SECTIONS = [
             'tracked-overlays',
             'Share private skills',
             'Install your own skills from a git repo and keep them up to date.',
+            'Exit code 2 for a deploy manifest that cannot be used needs a version of Canary newer than 12.0.0.',
           ),
           guide(
             'harness-canary-integration',

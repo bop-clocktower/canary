@@ -239,6 +239,8 @@ describe('--home', () => {
     '../',
     '//example.com',
     '/\\example.com',
+    '/\t/example.com',
+    '/\n/example.com',
     '',
   ])('refuses %j and builds nothing', (home) => {
     const { code, stderr, out } = build(two, [`--home=${home}`]);
