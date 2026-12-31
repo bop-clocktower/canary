@@ -46,10 +46,8 @@ describe('MCP server identity', () => {
     expect(data.mcpServers[CANONICAL]!.command).toBe(CANONICAL);
   });
 
-  it('plugin.json carries the canonical-name "//" comment', () => {
-    const data = readJson('.claude-plugin/plugin.json') as { '//'?: string };
-    expect(data['//']).toBeDefined();
-    expect(data['//']).toContain(CANONICAL);
+  it('plugin.json has no "//" comment, which `claude plugin validate` warns about', () => {
+    expect(readJson('.claude-plugin/plugin.json')).not.toHaveProperty('//');
   });
 
   it('.mcp.json lists the canonical server', () => {

@@ -14,6 +14,10 @@ requires: [node>=20]
 
 # Canary Signal
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A digest reading "1 run, 0 escapes" says "QA did nothing this week". That
 undersells the work and inverts the point of a digest. `canary-signal` states
 its sample before it states anything else, and it declines to print a number it

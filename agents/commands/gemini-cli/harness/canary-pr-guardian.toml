@@ -23,6 +23,10 @@ description: >
 
 # Canary: PR Guardian
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Guards a change's test quality before it lands. Composes the deterministic
 Tier-0 diff-coverage engine with two native agents — `canary-test-reviewer`
 (read-only audit) and `canary-test-author` (authoring) — under a strict

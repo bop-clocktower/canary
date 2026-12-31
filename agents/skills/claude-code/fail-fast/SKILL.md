@@ -12,6 +12,10 @@ requires: [node>=20]
 
 # Canary Fail-Fast
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Make test failures **fast** (abort a broken run early) and **loud** (surface in
 the CI log + Checks, not a file). Two halves:
 

@@ -16,6 +16,10 @@ requires: [node>=20]
 
 # canary-strix
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A public repository leaks who you work for in two places, and only one of them
 is a file.
 

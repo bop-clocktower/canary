@@ -14,6 +14,10 @@ requires: [node>=20]
 
 # Canary Question
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Every red build asks: is this a defect in the test or in the product? A wrong
 answer is worse than none. "Just a flaky test" stamped on a real product defect
 is how defects escape. So `canary-question` does not answer. It lays out the

@@ -4,7 +4,7 @@ Practical, focused guides to Canary's components and contracts. Each guide
 explains _what_ a piece does, _how_ it plugs into the pipeline, and _how to
 drive it_ from the CLI or programmatically. For agent-invokable workflows
 (generate a test, promote a test, add a framework), see
-[Agent Skills](../../agents/skills/README.md).
+[Agent Skills](agent-skills.md).
 
 ## Available Guides
 
@@ -217,8 +217,8 @@ current model.
 
 ## Related
 
-- [Agent Skills](../../agents/skills/README.md) — agent-invokable workflows in
-  the SKILL.md format
+- [Agent Skills](agent-skills.md) — agent-invokable workflows in the SKILL.md
+  format
 - [Architecture Deep-Dive](../wiki/Architecture-Deep-Dive.md) — module-by-module
   internals
 - [Harness Engineering Integration](../wiki/Harness-Engineering-Integration.md)

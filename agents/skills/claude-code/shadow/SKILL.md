@@ -18,6 +18,10 @@ requires: [node>=20]
 
 > Run one invocation through two implementations, normalize the noise, diff the
 > rest. Every un-accepted divergence is a behavior change to explain or fix.
+>
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
 
 ## When to Use
 

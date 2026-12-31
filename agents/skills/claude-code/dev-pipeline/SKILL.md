@@ -17,6 +17,10 @@ requires: [node>=20]
 
 # Canary Dev Pipeline
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 `canary-test-pipeline` asks "is this suite good enough to ship?" and
 `canary-pr-guardian` asks "may this diff merge?". Neither fits the middle of a
 half-written feature, where the useful questions are "what am I going to miss",

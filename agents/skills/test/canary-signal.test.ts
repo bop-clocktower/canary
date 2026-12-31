@@ -616,7 +616,7 @@ describe('cli', () => {
     expect(res.code).toBe(1);
     expect(res.stderr).toContain('cannot write artifact');
   });
-  it('SC8: no network or process modules, and only cli.mjs writes', () => {
+  it('SC8: no network or process modules, and only main.mjs writes', () => {
     const allowed =
       // lib/is-main.mjs (#1182) is the shared entry-point check: node:fs
       // realpathSync and node:url only, no network, process or writes.
@@ -624,7 +624,9 @@ describe('cli', () => {
       // beyond its siblings, no I/O. lib/ci-log.mjs (#2129) is the same.
       /^(node:fs|node:path|\.\.\/\.\.\/\.\.\/lib\/(ci-log|parse-args|is-main|hardening\/(output|errors|workflow-command))\.mjs|\.\/[a-z]+\.mjs)$/;
     const writers: string[] = [];
-    for (const name of fs.readdirSync(SCRIPTS)) {
+    // cli.mjs only starts main.mjs; skill-standalone.test.ts covers it (#2194).
+    const modules = fs.readdirSync(SCRIPTS).filter((n) => n !== 'cli.mjs');
+    for (const name of modules) {
       const src = fs.readFileSync(path.join(SCRIPTS, name), 'utf8');
       for (const [, spec] of src.matchAll(/from '([^']+)'/g)) {
         expect(spec, `${name} imports ${spec}`).toMatch(allowed);
@@ -636,7 +638,7 @@ describe('cli', () => {
         writers.push(name);
       }
     }
-    expect(writers).toEqual(['cli.mjs']);
+    expect(writers).toEqual(['main.mjs']);
   });
   it('SC8: without --out, nothing on disk changes', () => {
     const storeDir = tmp();

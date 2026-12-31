@@ -116,14 +116,16 @@ describe.each(ROWS)('$name', (row) => {
     // process still exits 0. Asserted statically for every discovered row so
     // the eighth CLI cannot reintroduce it; the behavioural proof is below.
     const src = fs.readFileSync(row.cli, 'utf8');
-    expect(
-      src,
-      `${row.name} must not call process.exit(main(...))`,
-    ).not.toMatch(/process\.exit\(main\(/);
+    for (const file of ['cli.mjs', 'main.mjs']) {
+      expect(
+        fs.readFileSync(path.join(path.dirname(row.cli), file), 'utf8'),
+        `${row.name} ${file} must not call process.exit(...)`,
+      ).not.toMatch(/\bprocess\.exit\((?!\))/);
+    }
     // `await` is allowed: a CLI whose main() can return a Promise (canary-cry's
     // confirmed run, #608 P3) still sets exitCode, just after it settles.
     expect(src).toMatch(
-      /process\.exitCode = (await )?main\(process\.argv\.slice\(2\)\)/,
+      /process\.exitCode = skill \? await skill\.main\(argv\)/,
     );
   });
 
@@ -316,7 +318,10 @@ describe.each(['canary-savant', 'canary-blackhawk', 'canary-cassandra'])(
     const dir = path.join(SKILL_ROOT, name.replace(/^canary-/, ''));
 
     it('the CLI returns EXIT_USAGE on a missing path', () => {
-      const src = fs.readFileSync(path.join(dir, 'scripts', 'cli.mjs'), 'utf8');
+      const src = fs.readFileSync(
+        path.join(dir, 'scripts', 'main.mjs'),
+        'utf8',
+      );
       expect(src).toMatch(
         /path not found[^\n]*\n\s*(?:\/\/[^\n]*\n\s*)?return EXIT_USAGE/,
       );

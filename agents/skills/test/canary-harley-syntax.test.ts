@@ -19,7 +19,7 @@ import { buildProposal } from '../claude-code/harley/scripts/proposal.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = path.join(HERE, '..', 'claude-code', 'harley', 'scripts');
 const CLI = path.join(SCRIPTS, 'cli.mjs');
-const SCRIPT_COUNT = 22;
+const SCRIPT_COUNT = 23;
 
 const KINDS = [
   'commutativity',
@@ -164,7 +164,7 @@ const pythonMissing = (error: Error | undefined) =>
 const inCi = () => !['', '0', 'false'].includes(process.env.CI ?? '');
 
 describe('canary-harley syntax: shipped scripts', () => {
-  it('are ASCII, all twenty-two of them', () => {
+  it('are ASCII, all twenty-three of them', () => {
     const files = fs.readdirSync(SCRIPTS).filter((n) => n.endsWith('.mjs'));
     // Counted first, so an empty listing cannot pass.
     expect(files).toHaveLength(SCRIPT_COUNT);

@@ -17,6 +17,10 @@ requires: [node>=20]
 
 # Canary Manhunter
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 A release sign-off is only as good as the evidence behind it, and the most
 common way that goes wrong is silence: a source nobody read renders like one
 that found nothing. `canary manhunter` reads the evidence canary's producers

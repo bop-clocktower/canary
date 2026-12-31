@@ -17,6 +17,10 @@ description: >
 > Reviews the test for correctness, drops the generation header, relocates it
 > under the appropriate suite directory, and confirms it runs in the project's
 > normal test flow.
+>
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
 
 ## When to Use
 

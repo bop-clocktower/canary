@@ -9,6 +9,10 @@ description: >
 
 # Canary: Failure Impact
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Answers "what actually breaks if this code fails and no test catches it?"
 Produces a severity label and a concrete description of downstream effects to
 help prioritise where to invest test coverage.

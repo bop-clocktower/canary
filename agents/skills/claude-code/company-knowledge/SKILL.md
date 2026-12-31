@@ -13,6 +13,10 @@ description: >
 
 # Canary: Company Knowledge Init
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Wraps `canary company-knowledge init` to scaffold `.canary/company.json` — the
 _pointers-only_ file that lets Canary skills reach into your org's internal
 tooling (Confluence, Jira, internal docs, MCP servers, a user catalog) without
@@ -20,10 +24,10 @@ ever committing proprietary content to this open-core repo.
 
 This file is silently assumed to exist by
 [`canary-ci-ready`](../ci-ready/SKILL.md) (user-catalog investigation for
-auth/config failures) and
-[`canary-failure-impact`](../failure-impact/SKILL.md) (same). If neither
-has ever been run with a populated `company.json`, both degrade to a generic
-"check your user catalog if you have one" message. This skill closes that gap.
+auth/config failures) and [`canary-failure-impact`](../failure-impact/SKILL.md)
+(same). If neither has ever been run with a populated `company.json`, both
+degrade to a generic "check your user catalog if you have one" message. This
+skill closes that gap.
 
 ## When to Use
 
@@ -192,7 +196,7 @@ auth test to confirm the lookup now fires.
 
 ## Related Skills
 
-- [`canary-ci-ready`](../ci-ready/SKILL.md) — consumes
-  `user_catalog_skill` for auth/config failure investigation
-- [`canary-failure-impact`](../failure-impact/SKILL.md) — same
-  investigation pattern, different trigger context
+- [`canary-ci-ready`](../ci-ready/SKILL.md) — consumes `user_catalog_skill` for
+  auth/config failure investigation
+- [`canary-failure-impact`](../failure-impact/SKILL.md) — same investigation
+  pattern, different trigger context

@@ -97,4 +97,4 @@ placeholder endpoints. To make them useful for **your project**:
 
 - [Getting Started](../docs/wiki/Getting-Started.md)
 - [Writing Good Prompts](../docs/wiki/Writing-Good-Prompts.md)
-- [Plugin agents and skills](../agents/skills/README.md)
+- [Plugin agents and skills](../docs/guides/agent-skills.md)

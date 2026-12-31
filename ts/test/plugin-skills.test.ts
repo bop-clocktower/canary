@@ -80,6 +80,19 @@ function auditSkill(dir: string): string[] {
   return problems;
 }
 
+/**
+ * `npx skills add` copies only a skill's own folder, so a skill that shells out
+ * to `canary` depends on a CLI the user may not have (#2194). The skill has to
+ * give a form that works anyway, or the first command dies with "command not
+ * found". Compared with line breaks removed, because prettier wraps the note.
+ */
+const CLI_NOTE =
+  'If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in ' +
+  'front of each `canary` command here. It runs the same CLI without installing it.';
+const unwrapped = (text: string) => text.replace(/\n> /g, ' ');
+const usesCanaryCli = (text: string) =>
+  /^cli:/m.test(text) || /(?:^|`)canary [a-z]/m.test(text);
+
 const skillDirs = readdirSync(join(REPO_ROOT, SKILLS_ROOT))
   .filter((n) => statSync(join(REPO_ROOT, SKILLS_ROOT, n)).isDirectory())
   .sort();
@@ -153,6 +166,20 @@ describe('plugin.json skills (#1210)', () => {
   it('every registered skill loads', () => {
     const problems = registered.flatMap((p) => auditSkill(join(REPO_ROOT, p)));
     expect(problems).toEqual([]);
+  });
+
+  it('every registered skill that runs canary says how to run it without installing (#2194)', () => {
+    const users = registered
+      .map((p) => ({
+        name: basename(p),
+        text: readFileSync(join(REPO_ROOT, p, 'SKILL.md'), 'utf-8'),
+      }))
+      .filter(({ text }) => usesCanaryCli(text));
+    expect(users.length).toBeGreaterThanOrEqual(30);
+    const silent = users.filter(
+      ({ text }) => !unwrapped(text).includes(CLI_NOTE),
+    );
+    expect(silent.map(({ name }) => name)).toEqual([]);
   });
 });
 

@@ -15,6 +15,10 @@ requires: [node>=20]
 
 # Canary Sweep
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 One bad button in a shared header, reported on forty pages, is forty rows of
 noise — and noise is how accessibility tooling gets muted. `canary-sweep`
 collapses a per-page axe dump into a per-component finding list.

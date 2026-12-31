@@ -183,9 +183,9 @@ describe('#1978 browser-e2e.yml gates every file its job reads', () => {
       expect.arrayContaining([
         // path.join(HERE, …) to a spawned CLI, then its imports
         'agents/skills/claude-code/barda/scripts/cli.mjs',
+        'agents/skills/claude-code/barda/scripts/main.mjs',
         'agents/skills/lib/contracts/document.mjs',
         'agents/skills/lib/parse-args.mjs',
-        'agents/skills/lib/is-main.mjs',
         // `npm ci` in agents/skills
         'agents/skills/package.json',
         'agents/skills/package-lock.json',

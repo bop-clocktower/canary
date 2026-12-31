@@ -19,6 +19,10 @@ requires: [node>=20]
 # Canary Cassandra
 
 > Cassandra Cain reads the fake. So does this skill.
+>
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
 
 A test with no assertions is easy to find and everybody already looks for it.
 The dangerous test is the one with assertions that **cannot fail** — it has

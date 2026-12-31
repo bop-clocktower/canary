@@ -1,115 +1,54 @@
 #!/usr/bin/env node
-// canary-batgirl -- team quality scorecard from evidence that is expensive to
-// fake (#619).
+// Starts canary-batgirl. The code is in main.mjs.
 //
-// Six dimensions, each read from an artifact another canary tool writes:
-// escaped defects, coverage-verified share, closure exercise share,
-// unexplained switch-offs, vacuous tests and red mainline commits. Every one
-// was admitted because its cheapest gaming path is NOT adding green or
-// assertion-free tests (spec "Signals considered"). Team-level only: nothing
-// is per person, and nothing is grouped by author. No composite score.
-//
-// Never a gate (spec D8): 0 whenever any dimension was assessed, whatever its
-// value; 3 when none was (abstained, ADR 0009); 1 only for I/O (a named input
-// that cannot be read, --out that cannot be written); 2 for usage.
-//
-// Invoked via `canary skills run canary-batgirl -- [flags]`.
+// `npx skills add` copies only this folder, without the shared code main.mjs
+// imports (#2194). Then this runs the published CLI's copy instead. Every skill
+// needs its own starter, because nothing outside the folder is there to share.
 
-import {
-  createParser,
-  formatUsageError,
-  EXIT_USAGE,
-  logReport,
-  logNote,
-} from '../../../lib/parse-args.mjs';
-import { plain } from '../../../lib/hardening/text.mjs';
-import { isMain } from '../../../lib/is-main.mjs';
-import { gather } from './inputs.mjs';
-import { produce, writeArtifact } from './output.mjs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
-const PREFIX = 'canary-batgirl:';
+const SKILL = 'canary-batgirl';
+const PACKAGE = 'canary-test-cli@latest';
+const NOTE = `${SKILL}: running the published copy from ${PACKAGE}`;
+const NO_NPX = `${SKILL}: could not start npx. Install the CLI: npm install -g ${PACKAGE}`;
 
-/** Exit code reserved family-wide for "abstained" (ADR 0009). */
-const EXIT_ABSTAINED = 3;
+const complete = existsSync(
+  new URL('../../../lib/hardening/output.mjs', import.meta.url),
+);
+/** @type {typeof import('./main.mjs')} */
+const skill = complete ? await import('./main.mjs') : null;
 
-const USAGE =
-  'usage: canary-batgirl [-h] [--escapes PATH] [--guardian PATH]\n' +
-  '                      [--batwoman PATH] [--ledger PATH]\n' +
-  '                      [--cassandra PATH] [--history PATH]\n' +
-  '                      [--branch NAME] [--json] [--out PATH]\n' +
-  '\n' +
-  'Team quality scorecard. Six dimensions read from evidence other canary\n' +
-  'tools record, each chosen because adding green tests cannot raise it.\n' +
-  'Team-level only, no composite, report only: never a gate.\n' +
-  '\n' +
-  'options:\n' +
-  '  -h, --help        show this help message and exit\n' +
-  '  --escapes PATH    escape log (default: .canary/escapes.json)\n' +
-  '  --guardian PATH   guardian records (default: .canary/analyses,\n' +
-  '                    or .harness/analyses in a harness repo)\n' +
-  '  --batwoman PATH   batwoman --json report, or a directory of them\n' +
-  '  --ledger PATH     katana ledger (default: .canary/quarantine.json)\n' +
-  '  --cassandra PATH  canary-cassandra --json report\n' +
-  '  --history PATH    run-history store\n' +
-  '                    (default: test-results/reports/history-v2.jsonl)\n' +
-  '  --branch NAME     mainline branch for red commits (default: main)\n' +
-  '  --json            print the JSON report instead of Markdown\n' +
-  '  --out PATH        also write the printed report to PATH\n' +
-  '\n' +
-  'Every path is read inside the working directory; symlinks are not\n' +
-  'followed.\n' +
-  '\n' +
-  'exit: 0 report printed, 3 no dimension assessed (abstained), 1 I/O\n' +
-  'error, 2 usage. Values never change the exit code.';
+export const CLI_SPEC = skill?.CLI_SPEC;
+export const main = skill?.main;
 
-// No parser default for the six inputs ON PURPOSE: null is how inputs.mjs
-// tells a dark default path from a typo'd named one (canary-ivy's device).
-export const CLI_SPEC = {
-  prog: 'canary-batgirl',
-  booleans: { '--json': 'json' },
-  values: {
-    '--escapes': { key: 'escapes' },
-    '--guardian': { key: 'guardian' },
-    '--batwoman': { key: 'batwoman' },
-    '--ledger': { key: 'ledger' },
-    '--cassandra': { key: 'cassandra' },
-    '--history': { key: 'history' },
-    '--branch': { key: 'branch' },
-    '--out': { key: 'out' },
-  },
-  defaults: { branch: 'main' },
-};
-
-const parseArgs = createParser(CLI_SPEC);
-
-function fail(message) {
-  console.error(logNote(`${PREFIX} ${plain(message, 400)}`));
-  return 1;
+function runPublished(argv) {
+  console.error(NOTE);
+  const args = ['-y', '-p', PACKAGE, 'canary', 'skills', 'run', SKILL];
+  args.push('--allow-executable-skills', '--', ...argv);
+  // Windows can't start npx.cmd without a shell, so run its script.
+  const npx = path.join(
+    path.dirname(process.execPath),
+    'node_modules/npm/bin/npx-cli.js',
+  );
+  const run =
+    process.platform === 'win32'
+      ? spawnSync(process.execPath, [npx, ...args], { stdio: 'inherit' })
+      : spawnSync('npx', args, { stdio: 'inherit' });
+  if (run.error) console.error(NO_NPX);
+  return run.status ?? 1;
 }
 
-export function main(argv = []) {
-  const { opts: args, help, error } = parseArgs(argv);
-  if (help) {
-    console.log(USAGE);
-    return 0;
-  }
-  if (error) {
-    console.error(formatUsageError(CLI_SPEC.prog, plain(error, 400)));
-    return EXIT_USAGE;
-  }
-  const { inputs, error: readError } = gather(args);
-  if (readError) return fail(readError);
-  const { abstained, text } = produce(inputs, args);
-  console.log(logReport(text, args.json));
-  const failure = args.out
-    ? writeArtifact(args.out, logReport(text, args.json))
-    : null;
-  if (failure) return fail(failure);
-  return abstained ? EXIT_ABSTAINED : 0;
-}
-
-// `process.exitCode`, not `process.exit()`: a large payload exceeds the pipe
-// buffer and `process.exit` truncates it while still exiting 0 (#791).
-if (isMain(import.meta.url)) {
-  process.exitCode = main(process.argv.slice(2));
+const entry = process.argv[1];
+if (
+  entry &&
+  existsSync(entry) &&
+  realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+) {
+  const argv = process.argv.slice(2);
+  // Not process.exit(): it cuts off output still in the pipe (#791).
+  process.exitCode = skill ? await skill.main(argv) : runPublished(argv);
 }

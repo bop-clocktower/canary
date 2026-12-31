@@ -12,6 +12,10 @@ description: >
 
 # Canary: Fleet Health
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Wraps `canary analyze` (fleet-wide flake/spike/regression analytics) and the
 run-history store to answer "how's the whole fleet doing?" in one chat-turn
 summary. Today, [`canary-flake-hunter`](../../../canary-flake-hunter.md) only
@@ -34,11 +38,11 @@ over-build this one.
   [`canary-flake-hunter`](../../../canary-flake-hunter.md) to diagnose root
   cause and propose a fix
 - NOT for scoring one suite's CI readiness — use
-  [`canary-ci-ready`](../ci-ready/SKILL.md) (coverage depth, assertion
-  quality, runtime for _one_ suite)
+  [`canary-ci-ready`](../ci-ready/SKILL.md) (coverage depth, assertion quality,
+  runtime for _one_ suite)
 - NOT a substitute for `.canary/critical-areas.json` risk ranking — use
-  [`canary-critical-areas`](../critical-areas/SKILL.md) for code-level
-  risk, this skill is history-data-level health
+  [`canary-critical-areas`](../critical-areas/SKILL.md) for code-level risk,
+  this skill is history-data-level health
 
 ## Process
 
@@ -147,8 +151,8 @@ specific downstream skill:
 
 - Single suspicious test → point at
   [`canary-flake-hunter`](../../../canary-flake-hunter.md)
-- Whole suite trending down → point at
-  [`canary-ci-ready`](../ci-ready/SKILL.md) for that suite
+- Whole suite trending down → point at [`canary-ci-ready`](../ci-ready/SKILL.md)
+  for that suite
 - Systemic cross-suite pattern (e.g. the same connection error in 3 suites) →
   this is infrastructure/environment, not a test bug; say so instead of
   suggesting a test fix
@@ -227,7 +231,7 @@ clear" — absence of data is not evidence of health.
 
 - [`canary-flake-hunter`](../../../canary-flake-hunter.md) — single-test
   root-cause diagnosis once fleet health points at a candidate
-- [`canary-ci-ready`](../ci-ready/SKILL.md) — single-suite CI readiness
-  scoring (coverage, assertions, runtime)
+- [`canary-ci-ready`](../ci-ready/SKILL.md) — single-suite CI readiness scoring
+  (coverage, assertions, runtime)
 - [`canary-critical-areas`](../critical-areas/SKILL.md) — code-level risk
   ranking, a different signal from history-based health

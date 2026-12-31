@@ -14,6 +14,10 @@ requires: [node>=20]
 
 # Canary Katana
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Named for Tatsu Yamashiro's Soultaker — the blade that captures the soul of
 whatever it cuts. A deleted test is coverage that leaves without a trace: the
 suite still goes green, the gap is invisible, and nobody notices until the bug

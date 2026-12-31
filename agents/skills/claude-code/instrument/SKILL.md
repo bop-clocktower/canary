@@ -12,6 +12,10 @@ requires: [node>=20]
 
 # Canary Instrument
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Correlate every outbound HTTP request in a Playwright run to the test that made
 it, using OTel span parent/child relationships. Zero required external
 dependencies to produce output — default file-based span export, no OTel

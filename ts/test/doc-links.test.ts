@@ -14,7 +14,7 @@
  * 2. **`slugifyHeading` trims before hyphenating.** `## 📖 Usage` slugs to
  *    `usage`, where GitHub strips the emoji and turns the orphaned leading
  *    space into a hyphen: `#-usage`. The three links to it in
- *    `agents/skills/README.md` work in a browser and are reported broken. 3
+ *    `docs/guides/agent-skills.md` work in a browser and are reported broken. 3
  *    of the 27.
  *
  * The upstream fix is filed. Until it ships, 27 is a floor (ADR 0012), and a
@@ -134,7 +134,7 @@ describe('check_doc_links', () => {
       // three working links as broken.
       write('README.md', '## 📖 Usage\n\ntext\n');
       write(
-        'agents/skills/README.md',
+        'docs/guides/agent-skills.md',
         'See [Usage](../../README.md#-usage).\n',
       );
 

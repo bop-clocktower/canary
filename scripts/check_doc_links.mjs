@@ -15,7 +15,7 @@
 //   Class B (3) — `slugifyHeading` runs `.trim()` before hyphenating, so the
 //   heading `## 📖 Usage` slugs to `usage`. GitHub strips the emoji and turns
 //   the orphaned leading space into a hyphen: `#-usage`. The three links in
-//   `agents/skills/README.md` work in a browser and are reported broken.
+//   `docs/guides/agent-skills.md` work in a browser and are reported broken.
 //
 // Both are filed upstream. Until they ship, the 27 stand (ADR 0012), and a
 // standing floor of 27 is the real cost: finding #28 — an actually dead link,

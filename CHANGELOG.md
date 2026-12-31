@@ -84,6 +84,14 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **A skill installed on its own now runs.** `npx skills add` copies one skill
+  folder without the code the skills share, so all 23 executable skills crashed
+  on their first import. They now notice and run the published CLI's copy through
+  `npx`, which needs network access the first time. Skills that call `canary`
+  also say how to run it without installing it (#2194).
+- **`claude plugin validate` passes with no warnings.** The plugin has an icon,
+  and files that were not part of it moved: the skills guide is now
+  `docs/guides/agent-skills.md` (#2194).
 - **Tests that import their target through a `tsconfig` path alias are checked in
   full.** `canary check`, `canary vacuity-check` and `canary-cassandra` read only
   relative imports, so `@/cart` left a test partly checked, or judged it on its

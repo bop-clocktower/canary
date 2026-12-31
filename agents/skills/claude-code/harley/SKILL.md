@@ -10,6 +10,10 @@ requires: [node>=20]
 
 # Canary Harley
 
+> If `canary` is not on the PATH, put `npx -y -p canary-test-cli@latest` in
+> front of each `canary` command here. It runs the same CLI without installing
+> it.
+
 Canary Harley works in two steps with a human between them.
 
 1. `propose` reads the function signatures in one source file and prints a
