@@ -209,7 +209,7 @@ export function main(argv = []) {
 
   const markdown = emit(assessed.artifact, args);
   if (args.out) {
-    const failure = writeReport(args.out, markdown);
+    const failure = writeReport(args.out, logText(markdown));
     if (failure) {
       console.error(logNote(`${PREFIX} ${failure}`));
       return 1;

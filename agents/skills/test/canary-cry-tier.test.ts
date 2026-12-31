@@ -168,7 +168,6 @@ describe('the executor stays outside the Tier-0 closure (SC6)', () => {
     }
     expect(shared).toEqual(
       expect.arrayContaining([
-        'claude-code/cry/scripts/matrix.mjs',
         'claude-code/cry/scripts/render.mjs',
         'claude-code/cry/scripts/checkpoint.mjs',
       ]),

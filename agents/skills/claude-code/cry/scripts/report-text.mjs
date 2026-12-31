@@ -10,7 +10,7 @@
 // (report.mjs has checked the id's shape), never read from the file.
 
 import { fileStem } from './codegen.mjs';
-import { exitCode } from './findings.mjs';
+import { exitCode, logText } from './findings.mjs';
 import { ABSTAINED_LINE } from './render.mjs';
 
 const REPORT_FORMAT = 'canary.cry-report/1';
@@ -149,5 +149,9 @@ function renderReport(r) {
  */
 export function reportOf(doc, { dir, file, strict }) {
   const report = buildReport(doc, dir, file);
-  return { report, md: renderReport(report), exit: exitCode(report, strict) };
+  return {
+    report,
+    md: logText(renderReport(report)),
+    exit: exitCode(report, strict),
+  };
 }

@@ -21,9 +21,8 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
-  logJson,
+  logReport,
   logNote,
-  logText,
 } from '../../../lib/parse-args.mjs';
 import {
   DEFAULT_HISTORY,
@@ -114,8 +113,10 @@ function gather(args, { store, findings }) {
 
 function emit(args, brief) {
   const text = args.json ? renderJson(brief) : renderMarkdown(brief);
-  console.log(args.json ? logJson(text) : logText(text));
-  const failure = args.out ? writeArtifact(args.out, text) : null;
+  console.log(logReport(text, args.json));
+  const failure = args.out
+    ? writeArtifact(args.out, logReport(text, args.json))
+    : null;
   if (failure) {
     console.error(logNote(`${PREFIX} ${failure}`));
     return 1;

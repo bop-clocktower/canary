@@ -286,6 +286,53 @@ describe('two tests of one title', () => {
     expect(rows(both, one)).toEqual(['adds removed']);
     expect(rows(one, both)).toEqual([]);
   });
+
+  /** The 1-based line of the nth line with `part`, below HEAD. */
+  const at = (text: string, part: string, nth: number) => {
+    const all = (HEAD + text).split('\n');
+    return all.flatMap((l, i) => (l.includes(part) ? [i + 1] : []))[nth];
+  };
+  /** The lines of the rows for `adds`: own diff, --diff-file, the diff alone. */
+  const lines = (before: string, after: string, context = 3) => {
+    const c = change(before, after, context);
+    return [
+      own(c).captured,
+      parse(fromFile(c, '--json')).captured,
+      findDeletions(c.diff),
+    ].map((found: Row[]) =>
+      found.filter((d) => d.name === 'adds').map((d) => d.line),
+    );
+  };
+  const thrice = (n: number) => [[n], [n], [n]];
+
+  it('the line is that of the one that went', () => {
+    const both = suite('a', code) + PAD + suite('b', code);
+    const second = at(both, 'it.each', 1);
+    expect(second).toBeGreaterThan(at(both, 'it.each', 0));
+    for (const context of [0, 3, 30]) {
+      expect(lines(both, suite('a', code) + PAD, context)).toEqual(
+        thrice(second),
+      );
+      expect(lines(both, PAD + suite('b', code), context)).toEqual(
+        thrice(at(both, 'it.each', 0)),
+      );
+    }
+  });
+
+  it('even when the diff also edits the one that stays', () => {
+    const both = suite('a', code) + PAD + suite('b', code);
+    const edited = suite('a', code.replace('[1]', '[1, 2]')) + PAD;
+    expect(lines(both, edited)).toEqual(thrice(at(both, 'it.each', 1)));
+  });
+
+  it('a new skip has its own line, not that of an old one', () => {
+    const skip = code.replace('it.each', 'it.skip.each');
+    const before = suite('a', code) + PAD + suite('b', skip);
+    const after = suite('a', skip) + PAD + suite('b', skip);
+    expect(lines(before, after, 30)).toEqual(
+      thrice(at(after, 'it.skip.each', 0)),
+    );
+  });
 });
 
 describe('a skip that arrives', () => {

@@ -5,7 +5,7 @@
 import { loadLedger } from './ledger.mjs';
 import { ABSTAINED_LINE, buildReport, renderMarkdown } from './report.mjs';
 import { writeOut } from './files.mjs';
-import { logJson, logNote, logText, plain } from '../../../lib/ci-log.mjs';
+import { logReport, logNote, plain } from '../../../lib/ci-log.mjs';
 
 const PREFIX = 'canary-hawk-dove:';
 const EXIT_WRITE = 1;
@@ -27,7 +27,7 @@ export function report(opts) {
   const text = opts.json
     ? JSON.stringify(result, null, 2)
     : renderMarkdown(result);
-  console.log(opts.json ? logJson(text) : logText(text));
+  console.log(logReport(text, opts.json));
   // Mirrored to stderr: a report redirected to a file must still say, where a
   // person will see it, that it measured nothing worth a number.
   if (result.abstained) {
@@ -35,7 +35,9 @@ export function report(opts) {
       logNote(`${PREFIX} ${ABSTAINED_LINE} ${plain(result.reason, 300)}`),
     );
   }
-  const failure = opts.out ? writeOut(opts.out, text) : null;
+  const failure = opts.out
+    ? writeOut(opts.out, logReport(text, opts.json))
+    : null;
   if (failure) {
     console.error(logNote(`${PREFIX} ${plain(failure, 400)}`));
     return { code: EXIT_WRITE };

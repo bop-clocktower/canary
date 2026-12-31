@@ -169,8 +169,8 @@ async function orderCmd(
   } catch (err) {
     usage(deps, (err as Error).message);
   }
-  const json = JSON.stringify(plan, null, 2);
-  if (opts.out !== undefined) writeFileSync(opts.out, `${json}\n`, 'utf-8');
+  if (opts.out !== undefined)
+    writeFileSync(opts.out, `${jsonIndent2(plan)}\n`, 'utf-8');
   deps.out(opts.json === true ? jsonIndent2(plan) : block(renderText(plan)));
 }
 

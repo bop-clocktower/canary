@@ -167,7 +167,7 @@ function writeFailed(target, write) {
  */
 function writeJson(target, proposal) {
   fs.mkdirSync(path.dirname(path.resolve(target)), { recursive: true });
-  fs.writeFileSync(target, renderJson(proposal), 'utf8');
+  fs.writeFileSync(target, logJson(renderJson(proposal)), 'utf8');
 }
 
 async function propose(opts, file, ctx) {

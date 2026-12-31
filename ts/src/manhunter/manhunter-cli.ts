@@ -29,6 +29,7 @@ import { Command } from 'commander';
 import {
   block,
   CliExitError,
+  jsonIndent2,
   normalizeUsageExit,
   text,
 } from '../cli-common.js';
@@ -135,7 +136,7 @@ function exitCodeFor(dossier: Dossier): number {
 function emit(deps: MainDeps, dossier: Dossier, opts: DossierOpts): void {
   const markdown = renderDossier(dossier);
   if (opts.jsonOut !== undefined) {
-    writeFileSync(opts.jsonOut, `${JSON.stringify(dossier, null, 2)}\n`);
+    writeFileSync(opts.jsonOut, `${jsonIndent2(dossier)}\n`);
   }
   // #2000: the renderer flattens each field; `block` is the last line of
   // defence for the file and the terminal alike.

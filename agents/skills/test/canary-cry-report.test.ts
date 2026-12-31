@@ -19,6 +19,11 @@ import {
   buildFindings,
   exitCode,
 } from '../claude-code/cry/scripts/findings.mjs';
+import {
+  mergeResults,
+  scenarioFiles,
+  writeFindings,
+} from '../claude-code/cry/scripts/rundir.mjs';
 
 const RUN_ID = '20261125T143333Z-0123abcd';
 const REPLAY = 'npx playwright test -c playwright.config.mjs';
@@ -158,6 +163,27 @@ const reportOf = (dir: string) =>
   fs.readFileSync(path.join(dir, 'report.md'), 'utf8');
 
 describe('cry report: report.md', () => {
+  it('holds no CI command, nor do the files it is made from', () => {
+    const pwn = '##[error]PWN ##vso[task.complete]';
+    const p = project();
+    const doc = mixedRun({ run: { ...RUN, environment: pwn } });
+    const dir = plant(p.runs, doc);
+    run(['report', RUN_ID, '--flows', p.flows]);
+    expect(reportOf(dir)).toContain('PWN');
+    expect(reportOf(dir)).not.toMatch(/##(\[|vso)/);
+
+    writeFindings(dir, doc);
+    const { results } = scenarioFiles(dir, MANIFEST.scenarios[0]);
+    fs.mkdirSync(path.dirname(results), { recursive: true });
+    fs.writeFileSync(results, JSON.stringify({ suites: [{ title: pwn }] }));
+    mergeResults(dir, MANIFEST.scenarios);
+    for (const file of ['findings.json', 'results.json']) {
+      const text = fs.readFileSync(path.join(dir, file), 'utf8');
+      expect(text, file).not.toMatch(/##(\[|vso)/);
+      expect(JSON.stringify(JSON.parse(text)), file).toContain(pwn);
+    }
+  });
+
   it('ranks corrupted, symptom, clean, abstain, and by score within each', () => {
     const p = project();
     const dir = plant(p.runs, mixedRun());

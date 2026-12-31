@@ -16,6 +16,7 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
   logNote,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
@@ -108,7 +109,7 @@ export function main(argv = []) {
         `${PREFIX} feed warning: ${logLine(`${w.path}: ${w.message}`, 4000)}`,
       ),
     );
-  const failed = writeJson(args.out, doc);
+  const failed = writeJson(args.out, logJson(JSON.stringify(doc, null, 2)));
   if (failed) {
     console.error(logNote(`${PREFIX} ${failed}`));
     return 1;

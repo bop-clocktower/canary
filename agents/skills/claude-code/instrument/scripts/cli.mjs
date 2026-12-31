@@ -21,6 +21,7 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
+  logJson,
   logNote,
 } from '../../../lib/parse-args.mjs';
 
@@ -68,14 +69,16 @@ const parseArgs = createParser(CLI_SPEC);
  * container ("[]"/"{}") forms, but leaves non-ASCII raw -- so escape every code
  * unit above 0x7F to a \uXXXX sequence (astral chars become their two UTF-16
  * surrogate escapes, exactly as Python emits them). No trailing newline,
- * matching cli.py's write_text.
+ * matching cli.py's write_text. A CI command in a value is escaped too
+ * (`logJson`), since a job may print the file.
  */
 function dumpsIndent2Ascii(obj) {
   const nonAscii = /[\u0080-\uffff]/g;
-  return JSON.stringify(obj, null, 2).replace(
+  const json = JSON.stringify(obj, null, 2).replace(
     nonAscii,
     (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
+  return logJson(json);
 }
 
 /**

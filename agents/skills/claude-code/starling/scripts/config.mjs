@@ -27,11 +27,11 @@ export function readJson(file, what) {
   }
 }
 
-/** Writes `doc` as JSON; returns why it could not, or null. */
-export function writeJson(out, doc) {
+/** Writes serialised JSON; returns why it could not, or null. */
+export function writeJson(out, json) {
   try {
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    fs.writeFileSync(out, JSON.stringify(doc, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(out, `${json}\n`, 'utf8');
     return null;
   } catch (exc) {
     return `cannot write ${out}: ${systemErrorReason(exc)}`;

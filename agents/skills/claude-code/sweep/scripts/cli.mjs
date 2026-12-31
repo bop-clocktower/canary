@@ -27,6 +27,7 @@ import {
   formatUsageError,
   EXIT_USAGE,
   logNote,
+  logJson,
   logText,
 } from '../../../lib/parse-args.mjs';
 import { ingest } from './ingest.mjs';
@@ -94,8 +95,10 @@ function emit(report, args) {
   const markdown = renderMarkdown(report);
   const failures = [];
 
-  if (args.markdownOut) failures.push(writeOut(args.markdownOut, markdown));
-  if (args.jsonOut) failures.push(writeOut(args.jsonOut, renderJson(report)));
+  if (args.markdownOut)
+    failures.push(writeOut(args.markdownOut, logText(markdown)));
+  if (args.jsonOut)
+    failures.push(writeOut(args.jsonOut, logJson(renderJson(report))));
   if (!args.markdownOut && !args.jsonOut)
     process.stdout.write(logText(markdown));
 
