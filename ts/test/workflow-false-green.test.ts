@@ -655,29 +655,37 @@ describe('workflow false-green invariants', () => {
     const queueTested =
       manifest.mergePolicy?.postMergeDetection?.queueTested?.checks ?? [];
 
-    /** Whether the job reporting `check` runs on `event`: trigger, then `if`. */
-    function runsOn(workflow: string, check: string, event: string): boolean {
-      const wf = allWorkflows().find(([n]) => n === workflow)![1];
+    /** Whether `event` starts the workflow for `main`. */
+    function triggersOnMain(wf: Workflow, event: string): boolean {
       const on = triggers(wf);
       if (!(event in on)) return false;
       const branches = (on[event] as Trigger | null)?.branches;
-      if (branches !== undefined && !branches.includes('main')) return false;
+      return branches === undefined || branches.includes('main');
+    }
+
+    /**
+     * Whether a job's `if` lets `event` through. Only `event_name == 'x' ||
+     * event_name == 'y'` is understood. Any other condition fails here instead
+     * of being guessed at.
+     */
+    function conditionAllows(condition: string, event: string): boolean {
+      const named = condition.split('||').map((part) => {
+        const m = /^\s*github\.event_name == '(\w+)'\s*$/.exec(part);
+        expect(m, `cannot read the job if: ${condition}`).not.toBeNull();
+        return m![1];
+      });
+      return named.includes(event);
+    }
+
+    /** Whether the job reporting `check` runs on `event`: trigger, then `if`. */
+    function runsOn(workflow: string, check: string, event: string): boolean {
+      const wf = allWorkflows().find(([n]) => n === workflow)![1];
       const job = jobsOf(wf).find(
         ([id, j]) => ((j as { name?: string }).name ?? id) === check,
       )?.[1] as { if?: string } | undefined;
       expect(job, `${workflow} has no job reporting ${check}`).toBeDefined();
-      if (job!.if === undefined) return true;
-      // Only `event_name == 'x' || event_name == 'y'` is understood. Any other
-      // condition fails here instead of being guessed at.
-      const named = job!.if.split('||').map((part) => {
-        const m = /^\s*github\.event_name == '(\w+)'\s*$/.exec(part);
-        expect(
-          m,
-          `${check}: cannot read the job if: ${job!.if}`,
-        ).not.toBeNull();
-        return m![1];
-      });
-      return named.includes(event);
+      if (!triggersOnMain(wf, event)) return false;
+      return job!.if === undefined || conditionAllows(job!.if, event);
     }
 
     it('runs every other required check on main so a stale green is caught there', () => {
