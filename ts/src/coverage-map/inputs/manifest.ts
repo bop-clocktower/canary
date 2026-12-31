@@ -3,14 +3,14 @@
  * manifest. It reads `extends`, `notApplicable`, `journeys`, `noUi` and
  * `ignore`.
  * P2 adds `waivers` and `window` (inputs/waivers.ts). `links` (P4) is
- * tolerated, not read. Every problem is returned, so the CLI can name
+ * tolerated, not read. `verify` and a journey's `critical` are carried as
+ * written for `canary verify`, which checks them. Every problem is returned, so the CLI can name
  * them all at once.
  */
-import { resolve } from 'node:path';
-
-import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
+import { parseJsonOrNull } from '../../core/fs-glob.js';
 import { globError } from '../glob.js';
 import { isObj, type Obj } from '../json.js';
+import { diskSource, type ConfigSource } from './source.js';
 import {
   readWaivers,
   readWindow,
@@ -27,6 +27,8 @@ export interface JourneyDecl {
   ui: boolean | null;
   deployables: string[];
   paths: string[];
+  /** As written; only `canary verify` reads it. */
+  critical?: unknown;
 }
 
 export interface NotApplicable {
@@ -56,6 +58,10 @@ export interface Manifest {
   waivers: Waiver[];
   /** Window overrides in days; see `windows()`. */
   window: WindowDays;
+  /** The file `journeys` points to, when it does. */
+  journeysFrom?: string;
+  /** As written; only `canary verify` reads it. */
+  verify?: unknown;
 }
 
 export interface ManifestResult {
@@ -76,9 +82,15 @@ const filled = (v: unknown): v is string =>
  * being absent means "no manifest"; a named one being absent is an error,
  * or a typo would print a believable empty report and exit 0.
  */
-export function loadManifest(root: string, config?: string): ManifestResult {
+export const loadManifest = (root: string, config?: string): ManifestResult =>
+  readManifest(diskSource(root), config);
+
+export function readManifest(
+  source: ConfigSource,
+  config?: string,
+): ManifestResult {
   const rel = config ?? DEFAULT_MANIFEST;
-  const text = readTextOrNull(resolve(root, rel));
+  const text = source.read(rel);
   if (text === null) {
     return config === undefined
       ? { manifest: null, errors: [] }
@@ -95,12 +107,15 @@ export function loadManifest(root: string, config?: string): ManifestResult {
     path: rel,
     extends: stringList(raw, 'extends', rel, errors),
     notApplicable: readNotApplicable(raw.notApplicable, rel, errors),
-    journeys: readJourneys(root, raw.journeys, rel, errors),
+    journeys: readJourneys(source, raw.journeys, rel, errors),
     noUi: stringList(raw, 'noUi', rel, errors),
     ignore: readIgnore(raw.ignore, rel, errors),
     waivers: readWaivers(raw.waivers, rel, errors),
     window: readWindow(raw.window, rel, errors),
   };
+  const from = pointsTo(raw.journeys);
+  if (from !== null) manifest.journeysFrom = from;
+  if (raw.verify !== undefined) manifest.verify = raw.verify;
   return errors.length > 0 ? { manifest: null, errors } : { manifest, errors };
 }
 
@@ -169,15 +184,19 @@ function readIgnore(v: unknown, rel: string, errors: string[]): IgnoreRule[] {
   return out;
 }
 
+/** The file in `"journeys": { "from": "<file>" }`, or null. */
+const pointsTo = (journeys: unknown): string | null =>
+  isObj(journeys) && typeof journeys.from === 'string' ? journeys.from : null;
+
 function readJourneys(
-  root: string,
+  source: ConfigSource,
   v: unknown,
   rel: string,
   errors: string[],
 ): JourneyDecl[] {
   if (v === undefined) return [];
-  if (isObj(v) && typeof v.from === 'string')
-    return fromFile(root, v.from, errors);
+  const from = pointsTo(v);
+  if (from !== null) return fromFile(source, from, errors);
   if (!Array.isArray(v)) {
     errors.push(`${rel}: "journeys" must be an array or { "from": "<file>" }`);
     return [];
@@ -185,8 +204,12 @@ function readJourneys(
   return decls(v, rel, errors);
 }
 
-function fromFile(root: string, from: string, errors: string[]): JourneyDecl[] {
-  const raw = parseJsonOrNull(readTextOrNull(resolve(root, from)));
+function fromFile(
+  source: ConfigSource,
+  from: string,
+  errors: string[],
+): JourneyDecl[] {
+  const raw = parseJsonOrNull(source.read(from));
   const list = Array.isArray(raw)
     ? raw
     : isObj(raw) && Array.isArray(raw.journeys)
@@ -241,5 +264,6 @@ function decl(e: unknown): JourneyDecl | null {
     ui: typeof ui === 'boolean' ? ui : null,
     deployables,
     paths,
+    ...(e.critical === undefined ? {} : { critical: e.critical }),
   };
 }

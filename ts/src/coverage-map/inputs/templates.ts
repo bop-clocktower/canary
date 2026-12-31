@@ -8,10 +8,7 @@
  * A template `depths` key is accepted and not applied in P1: every depth is
  * graded under the UI rule alone (see the P1 plan's uncertainties).
  */
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { parseJsonOrNull, readTextOrNull } from '../../core/fs-glob.js';
+import { parseJsonOrNull } from '../../core/fs-glob.js';
 import { globError, matchesAny } from '../glob.js';
 import { isObj, type Obj } from '../json.js';
 import {
@@ -19,6 +16,7 @@ import {
   type Deployable,
   type DeployableKind,
 } from '../types.js';
+import { diskSource, type ConfigSource } from './source.js';
 
 const TEMPLATE_SCHEMA = 'canary.coverage-template/1';
 const TEMPLATES_DIR = '.canary/coverage-templates';
@@ -42,19 +40,6 @@ export interface Suggestion {
   template: string;
 }
 
-function entries(dir: string, dirs: boolean): string[] {
-  try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter((e) =>
-        dirs ? e.isDirectory() : e.isFile() && e.name.endsWith('.json'),
-      )
-      .map((e) => e.name)
-      .sort();
-  } catch {
-    return [];
-  }
-}
-
 /**
  * A template that failed to load. `id` is the one its path implies
  * (`<ns>:<name>`), so a caller can ask "is this one extended?" without
@@ -65,18 +50,22 @@ export interface TemplateError {
   error: string;
 }
 
-export function loadTemplates(root: string): {
+export interface TemplatesRead {
   templates: Template[];
   errors: TemplateError[];
-} {
-  const base = join(root, TEMPLATES_DIR);
+}
+
+export const loadTemplates = (root: string): TemplatesRead =>
+  readTemplates(diskSource(root));
+
+export function readTemplates(from: ConfigSource): TemplatesRead {
   const templates: Template[] = [];
   const errors: TemplateError[] = [];
-  for (const ns of entries(base, true)) {
-    for (const file of entries(join(base, ns), false)) {
+  for (const ns of from.entries(TEMPLATES_DIR, 'folders')) {
+    for (const file of from.entries(`${TEMPLATES_DIR}/${ns}`, 'json')) {
       const source = `${TEMPLATES_DIR}/${ns}/${file}`;
       const id = `${ns}:${file.slice(0, -'.json'.length)}`;
-      const raw = parseJsonOrNull(readTextOrNull(join(base, ns, file)));
+      const raw = parseJsonOrNull(from.read(source));
       const t = parseTemplate(raw, id, source);
       if (typeof t === 'string') errors.push({ id, error: t });
       else templates.push(t);

@@ -117,6 +117,9 @@ What each part of the tree does. The short map is in
 - **PR check:** [ts/src/check/](../../ts/src/check/) runs the test detectors and
   fails only on findings in the files a change touched. Surfaced as
   `canary check`; see [the guide](./check.md).
+- **PR verify:** [ts/src/verify/](../../ts/src/verify/) picks the critical
+  journeys a change needs and finds their tests. It only lists them so far.
+  Surfaced as `canary verify`; see [the guide](./verify.md).
 - **Scanner baseline (#1322):**
   [ts/src/core/scan-baseline.ts](../../ts/src/core/scan-baseline.ts) (format,
   identity, comparison) and

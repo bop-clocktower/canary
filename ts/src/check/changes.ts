@@ -91,8 +91,9 @@ export function scopeOf(path: string): Scope {
 /** Tracked and untracked paths that differ from `start`, or null. */
 function changedPaths(top: string, start: string): string[] | null {
   const names = ['diff', '--name-only', '-z', '--no-renames'];
-  const plain = ['--no-ext-diff', '--no-relative', start, '--'];
-  const tracked = readGit(top, [...names, ...plain]);
+  // A repo can tell git to leave its submodules out of a diff.
+  const plain = ['--no-ext-diff', '--no-relative', '--ignore-submodules=none'];
+  const tracked = readGit(top, [...names, ...plain, start, '--']);
   const added = ['ls-files', '-z', '--others', '--exclude-standard'];
   const untracked = readGit(top, added);
   if (tracked === null || untracked === null) return null;
