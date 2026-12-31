@@ -243,10 +243,23 @@ declare function md(v: unknown): string;
 declare const pc: { bold(s: string): string };
 `;
 
+/**
+ * A plant needs the ES library only. Without `lib` and `types`, each one-line
+ * plant also loads the DOM and @types/node.
+ */
+const PLANT_OPTIONS: ts.CompilerOptions = {
+  ...OPTIONS,
+  lib: ['lib.es2022.d.ts'],
+  types: [],
+};
+
+/** The library files, parsed once: a guard scans dozens of plants. */
+const plantLibs = new Map<string, ts.SourceFile | undefined>();
+
 /** Every output sink in a planted source that may use PLANT_HEAD's names. */
 export function scanPlant(src: string): SinkScan {
   const file = '/plant.ts';
-  const host = ts.createCompilerHost(OPTIONS);
+  const host = ts.createCompilerHost(PLANT_OPTIONS);
   const { getSourceFile } = host;
   const planted = ts.createSourceFile(
     file,
@@ -254,10 +267,14 @@ export function scanPlant(src: string): SinkScan {
     ts.ScriptTarget.ES2022,
     true,
   );
-  host.getSourceFile = (path, ...rest) =>
-    path === file ? planted : getSourceFile.call(host, path, ...rest);
+  host.getSourceFile = (path, ...rest) => {
+    if (path === file) return planted;
+    if (!plantLibs.has(path))
+      plantLibs.set(path, getSourceFile.call(host, path, ...rest));
+    return plantLibs.get(path);
+  };
   host.fileExists = (path) => path === file || ts.sys.fileExists(path);
-  return scan(ts.createProgram([file], OPTIONS, host), [file]);
+  return scan(ts.createProgram([file], PLANT_OPTIONS, host), [file]);
 }
 
 /** Aliases of a sink, each printing its argument through it (#2089). */
