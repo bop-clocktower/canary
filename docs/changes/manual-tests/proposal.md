@@ -75,41 +75,55 @@ None of them stands in for another.
 
 ## Decisions
 
-| #   | Decision                                                                       | Why                                                                                                                                |
-| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | The repo owns the key. A catalog's code is stored beside it as `external`      | A catalog gives a code only after a case is sent, so a new case would have no key. The key also survives a change of catalog       |
-| M2  | A test links to a case with `@case:<KEY>`, and that tag is the only link       | The tag exists and already arrives in results. A renamed or moved test keeps its link                                              |
-| M3  | A case file doesn't list its automated tests                                   | Canary finds them by tag. A second list would drift                                                                                |
-| M4  | A key is never reused                                                          | Old results would point at the wrong case                                                                                          |
-| M5  | The eight levels are kept as their own field, beside the six depths            | Other tools read the depth ids (ADR 0056), so those don't change                                                                   |
-| M6  | Canary never guesses a level from the test runner                              | One runner can run unit, component, integration and contract tests. A guess would hide the gap this change is meant to show        |
-| M7  | A test that ran against a fake can't count as end to end or system integration | Same rule as ADR 0057: canary can lower a claim, never raise it                                                                    |
-| M8  | Every test has a case, even when a person can't do it by hand                  | "Can't be done by hand" becomes a reason on the case, so there is no separate list matched by file or title                        |
-| M9  | The engine reads and checks cases. The skill writes them                       | Checks must be repeatable. Skill scripts can't import engine code (ADR 0010, ADR 0051), and the checks need the engine's level map |
-| M10 | Names of areas, actors, member types and platforms come from the repo's config | Canary is public and has no company content                                                                                        |
+| #   | Decision                                                                                                     | Why                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | The repo owns the key, in a format it picks. A catalog's code can be the key, or sit beside it as `external` | Teams already have formats. The repo records and checks every key, so a key survives a change of catalog                           |
+| M2  | A test links to a case with `@case:<KEY>`, and that tag is the only link                                     | The tag exists, and a renamed or moved test keeps it. Canary's own readers drop tags today, so phase 1 changes them                |
+| M3  | A case file doesn't list its automated tests                                                                 | Canary finds them by tag. A second list would drift                                                                                |
+| M4  | A key is never reused                                                                                        | Old results would point at the wrong case                                                                                          |
+| M5  | The eight levels are kept as their own field, beside the six depths                                          | Other tools read the depth ids (ADR 0056), so those don't change                                                                   |
+| M6  | Canary never guesses a level from the test runner                                                            | One runner can run unit, component, integration and contract tests. A guess would hide the gap this change is meant to show        |
+| M7  | A test that only ever ran against a fake can't count as end to end or system integration                     | Extends ADR 0057, which marks a cell but never changes its state. Canary can still only lower a claim                              |
+| M8  | Every test has a case, even when a person can't do it by hand                                                | "Can't be done by hand" becomes a reason on the case, so there is no separate list matched by file or title                        |
+| M9  | The engine reads and checks cases. The skill writes them                                                     | Checks must be repeatable. Skill scripts can't import engine code (ADR 0010, ADR 0051), and the checks need the engine's level map |
+| M10 | Names of areas, actors, member types and platforms come from the repo's config                               | Canary is public and has no company content                                                                                        |
 
 ### Alternatives considered
 
-| Option                                   | Against                                                                                   |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Link by file and title                   | Breaks on a rename, and a partial title can match the wrong test                          |
-| Use the catalog's code as the key        | New cases have none, and the repo would depend on one catalog                             |
-| Random keys                              | No clashes between branches, but nobody can say or remember them                          |
-| Replace the six depths with eight levels | Breaks everything that reads `canary.coverage/1`, and drops performance and accessibility |
+| Option                                       | Against                                                                                      |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Link by file and title                       | Breaks on a rename, and a partial title can match the wrong test                             |
+| Make the catalog's code the key for everyone | New cases have none until the catalog issues it. A team can still choose this with `pattern` |
+| Random keys                                  | No clashes between branches, but nobody can say or remember them                             |
+| Replace the six depths with eight levels     | Breaks everything that reads `canary.coverage/1`, and drops performance and accessibility    |
 
 ## Phase 1: keys and levels
 
 ### The key
 
-`<PREFIX>-<number>`, for example `HAB-003`. Each area has one prefix, set in
-config. The pattern is `^[A-Z][A-Z0-9]{1,9}-[0-9]{3,}$`.
+The repo sets its own format in `.canary/cases.json`, one of two ways:
 
-- `canary cases new <area>` gives the next number: one more than the highest
-  ever used, counting retired keys.
-- A deleted case leaves its key in `retired` in the config, with a reason.
-- Two branches can pick the same number. The check fails on the duplicate when
-  the second one is brought up to date, and that branch takes the next number.
-  This costs a small edit now and then.
+| Setting   | Example        | Key       | Who gives the next key  |
+| --------- | -------------- | --------- | ----------------------- |
+| `format`  | `{area}-{n:3}` | `HAB-003` | `canary cases new`      |
+| `format`  | `TC-{n}`       | `TC-1042` | `canary cases new`      |
+| `pattern` | `^QA-[0-9]+$`  | `QA-5512` | The tool that owns them |
+
+`{area}` is the area's prefix and `{n:3}` is a number padded to three digits.
+With neither setting, the format is `{area}-{n:3}`. Setting both is a config
+error.
+
+Three rules hold for every format, because matching depends on them: a key is
+unique, is never reused, and has no spaces or commas.
+
+- With `format`, the config stores the last number used in each series.
+  `canary cases new` raises it, and `check` fails on a key above it. So deleting
+  the newest case never frees its number.
+- A deleted case leaves its key in `retired` in the config, with a reason. A
+  number with no case and no `retired` entry is reported.
+- Two branches can pick the same number. They conflict in the config or fail the
+  duplicate check, and the second one takes the next number. This costs a small
+  edit now and then.
 
 ### The tag in each runner
 
@@ -124,11 +138,15 @@ config. The pattern is `^[A-Z][A-Z0-9]{1,9}-[0-9]{3,}$`.
 Canary reads the tags from the source, so the check needs no test run. A tag
 built from a variable can't be read. It's counted and reported, never ignored.
 
-Reports that carry tags or titles also link results by key. Pytest comments and
-Maestro tags may not reach a JUnit report, so those results link through their
-test file, and only when every tag in that file names the same case. Otherwise
-the result is counted as unlinked. The plan for this phase must check what each
-runner's report really holds.
+**Linking results needs reader changes.** Tags reach `canary.run/1`, but the
+rows `coverage-map` builds from it drop titles and tags, and the Playwright
+report reader doesn't read tags. Phase 1 carries both through.
+
+A pytest comment never reaches a report, and a Maestro tag may not. Those
+results link through their test file, only when the report names that file and
+every tag in it names the same case. Anything else is counted as unlinked.
+Maestro results name the report instead of the flow, so they stay unlinked until
+a real report shows another way.
 
 ### The case file
 
@@ -162,10 +180,14 @@ needs_review: []
 ```
 
 - `no_manual: <reason>` replaces the steps when a person can't do the case.
-- `manual_only: <reason>` is required when no automated test has the key.
+- `manual_only: <reason>` is expected when no automated test has the key. A
+  missing one is reported, so a repo can adopt this one area at a time.
+- `accepts: true` says the manual steps are the acceptance check.
+- A `left_out` entry can name one `platform`. Without it, it covers them all.
 - `external` can hold one code per catalog.
 
-Phase 1 needs only `key`, `title`, `area` and `left_out`. The rest belongs to
+Phase 1 requires `key`, `title` and `area`, and reads `platforms`, `left_out`,
+`no_manual`, `manual_only`, `accepts` and `external`. The rest belongs to
 phase 2.
 
 ### The eight levels
@@ -186,10 +208,21 @@ on ISTQB will read it the other way.
 
 **Where a test's level comes from**, first match wins:
 
-1. `levels` in `.canary/coverage.json`, a list of globs, because it's the more
-   specific: `{ "paths": ["**/*.contract.test.ts"], "level": "contract" }`.
-2. The `level` its suite sends with results (ADR 0052).
-3. Nothing. The level is `unstated`, and the report counts it.
+1. Its own tag, `@level:contract`, written where its key goes. A file that mixes
+   levels needs this, because the next two cover whole files and runs.
+2. `levels` in `.canary/coverage.json`, a list of globs:
+   `{ "paths": ["**/*.contract.test.ts"], "level": "contract" }`. The first glob
+   that matches wins, and files matched by globs that disagree are counted.
+3. The `level` its suite sends with results (ADR 0052).
+4. Nothing. The level is `unstated`, and the report counts it.
+
+The globs belong to the repo that owns the tests, so they count as the suite's
+own map in ADR 0052, not a site's. When a tag or glob disagrees with what the
+suite sent, the report lists the file and both levels.
+
+**Where a test's platform comes from.** A glob can also carry `app` and
+`platform`. `platform` can be a list, for code the platforms share. A case with
+one platform or none doesn't need it.
 
 Accepted spellings: the ids above, with a hyphen or a space in place of `_`,
 plus `e2e`, `browser-e2e` and `ui_e2e` for `end_to_end`. `api` stays `unstated`,
@@ -197,60 +230,93 @@ because it could be integration, contract or system integration. `manual`,
 `perf` and `a11y` aren't levels, so they are `unstated` too.
 
 **Depths don't change.** `unit`, `component`, `integration`, `contract` and
-`e2e` keep the depth they have today. The three levels `coverage-map` doesn't
-recognize today take their depth from the runner's evidence, and so does the
-`end_to_end` spelling. Files with those levels move from `unplaced` to a cell,
-so a repo already sending them can see its numbers go up. The changelog must say
-so.
+`e2e` keep the depth they have today, and `end_to_end` gets the same depth as
+`e2e`. `system`, `system_integration` and `acceptance` aren't recognized today,
+so they take their depth from the runner's evidence. Files with a newly
+recognized level move from `unplaced` to a cell, so a repo already sending them
+can see its numbers go up. The changelog must say so.
 
 **What it ran against.** An `end_to_end` or `system_integration` result labeled
 `mocked` or `fake-backend` doesn't count at that level. The report lists it as
-"says end to end, ran against a fake". A result with no label counts, marked
-"not stated". A result canary disputes also counts, marked "disputed".
+"says end to end, ran against a fake". A result with no label, or one canary
+doesn't know, counts and is marked "not stated". A result canary disputes also
+counts, marked "disputed".
 
 ### The state of a level
 
-For each case and level:
+For each case and level, and for each platform when a case lists more than one,
+the first row that applies:
 
-| State      | When                                                                        |
-| ---------- | --------------------------------------------------------------------------- |
-| `tested`   | A test with the key exists at that level                                    |
-| `left out` | The case gives a reason                                                     |
-| `missing`  | Neither                                                                     |
-| `unknown`  | The key is on a test whose level is `unstated`, and nothing else settles it |
+| State      | When                                                                             |
+| ---------- | -------------------------------------------------------------------------------- |
+| `left out` | The case gives a reason                                                          |
+| `unknown`  | A test has the key but no stated level or platform, and no other test settles it |
+| `missing`  | No test there, or every result there ran against a fake                          |
+| `blocked`  | The newest result of every test there says its setup was missing                 |
+| `skipped`  | Every test there is skipped in the source, or has only skipped results           |
+| `tested`   | Anything else: a test with the key exists there                                  |
 
-`tested` means a test exists, not that it passed. A test whose newest result ran
-against a fake, as above, leaves its level `missing`, with that reason shown.
-With results, the report adds the last run, what it ran against, and pass, fail
-or blocked. **Blocked** means the setup was missing. It's never counted as a
-fail or a pass.
+`tested` means a test exists, not that it passed. Results count when they're
+inside the window `coverage-map` already uses. With results, the report adds the
+last run, what it ran against, and pass or fail.
 
-Acceptance is the one level a manual case can fill on its own. A case fills it
-with `accepts: true` when its steps are the acceptance check. Manual steps never
-fill any other level.
+A newer mocked run doesn't cancel an older live one, as in the ran-against spec.
+A level is lost to a fake only when every result there is `mocked` or
+`fake-backend`, and the reason is shown.
 
-`tested` and `left out` together are a contradiction, and fail the check.
+**Blocked** means the setup was missing, such as a seed account. It's shown in
+red, apart from failures, and never counted as a pass or a fail. `canary.run/1`
+has no such status, so phase 1 adds an optional `blocked` reason to a result
+whose status stays `skipped`. Older readers still see a skip. In Playwright the
+test skips itself with a `blocked` annotation that holds the reason, and
+canary's reporter and report reader carry it.
+
+Acceptance is the one level a manual case can fill on its own, with
+`accepts: true`. It fills every platform the case lists. Manual steps never fill
+any other level.
 
 ### Commands
 
 ```text
-canary cases check  [area] [--json]
-canary cases report [area] [--json]
+canary cases check  [area] [--runs|--results|--history <files>] [--json]
+canary cases report [area] [--runs|--results|--history <files>] [--json]
 canary cases new    <area>
 ```
 
+The three flags work as they do in `coverage-map`, except that neither command
+reads the default history file by itself. With none of them, the output says
+"results: not read". Every failing rule uses only files in the repo, so the same
+code always gives the same exit code. Results change the report only.
+
 All three are Tier-0. `report` prints cases by level, in critical path order
 when phase 3's plan exists. `check` exits 0 when clean, 1 on problems, 2 on a
-usage or config error, and 3 when it found no cases. It always prints how many
-cases, tagged tests and untagged tests it read.
+usage or config error, and 3 when it found no cases or read no test files. It
+always prints how many cases, test files, tagged tests and untagged tests it
+read.
 
-| `check` fails on                                   | `check` only reports                                                |
-| -------------------------------------------------- | ------------------------------------------------------------------- |
-| Two cases with the same key                        | `missing` and `unknown` levels                                      |
-| A tag naming a key that doesn't exist              | Tests with no key                                                   |
-| A tag naming a retired key                         | A test with two keys: split it                                      |
-| A `left_out` with no reason, or for a tested level | Two tests of one case at the same level, app and platform: keep one |
-| A key that doesn't fit its area                    | A tag it couldn't read                                              |
+`check` fails on:
+
+- two cases with the same key
+- a tag naming a key that doesn't exist, or a retired one
+- a key that doesn't fit the format, or its area when the format has `{area}`
+- a key above the last number used
+- a `left_out` with no reason, or for a level that has a test, skipped or not
+- `manual_only` when a test has the key
+- `no_manual` together with `manual_only` or `accepts`
+- `accepts` together with a `left_out` for acceptance
+
+`check` only reports:
+
+- `missing`, `skipped`, `blocked` and `unknown` levels
+- tests with no key, and tags it couldn't read
+- a test with two keys: split it
+- two tests of one case at the same level, app and platform: keep one. Tests
+  count as doubles only when both state their platform, or the case has one
+- a case with no test and no `manual_only`
+- a number with no case and no `retired` entry
+- a level that disagrees with what the suite sent
+- an area that isn't a journey `coverage-map` knows
+- results that link to no case
 
 If a tag holds an `external` code, the message names the right key. A repo with
 no `.canary/cases.json` is unaffected: its `@case:` tags pass through as they do
@@ -261,8 +327,7 @@ now.
 - `canary.coverage/1` gains an optional `levels` object on each journey, with
   the test file count and newest run at each level. Nothing is renamed or
   removed.
-- A waiver names a `depth` or a `level`, exactly one. It still needs a reason
-  and an issue.
+- Waivers still name a depth. A level's reason goes in the case's `left_out`.
 - The headline number stays the same.
 
 ### Config: `.canary/cases.json`
@@ -272,7 +337,8 @@ now.
   "schema": "canary.cases-config/1",
   "dir": "docs/testing/manual",
   "steps": "docs/testing/manual/steps",
-  "areas": [{ "id": "habits", "prefix": "HAB" }],
+  "key": { "format": "{area}-{n:3}" },
+  "areas": [{ "id": "habits", "prefix": "HAB", "last": 3 }],
   "retired": [{ "key": "HAB-002", "reason": "Merged into HAB-003" }],
   "actors": ["Member", "Agent"],
   "memberTypes": ["any", "new", "with history"],
@@ -281,8 +347,13 @@ now.
 }
 ```
 
-Each area id must be a journey `coverage-map` knows, or the check fails.
-`forbiddenWords` holds the environment and client names a case must not use.
+`prefix` is needed only when the format has `{area}`. A format without it keeps
+one `last` number, inside `key`. Each area id should be a journey `coverage-map`
+knows.
+
+`forbiddenWords` holds the environment and client names a case must not use. To
+keep client names out of the repo, `forbiddenWordsFile` names a file outside it.
+When the list is empty or can't be read, the output says "names: not checked".
 
 ## Phase 2: the `manual-tests` skill
 
@@ -380,32 +451,32 @@ Two limits hold whatever the plan says: a costly level moves to another moment
 and never leaves the full suite, and canary doesn't edit CI.
 
 A **test plan** for a ticket or release is a list of keys picked from the
-changed areas. `mission-briefing` already writes a charter for one PR and can
-list those keys. It doesn't need a new format.
+changed areas. `canary run-plan list <area...>` prints them. It doesn't need a
+new format.
 
 ## Every part of the process
 
-| Part                                                       | Where it's covered                          |
-| ---------------------------------------------------------- | ------------------------------------------- |
-| Test set, case, area, platform                             | Phase 1, config and case file               |
-| Match by key                                               | Phase 1                                     |
-| Eight levels, each with a test or a reason                 | Phase 1                                     |
-| Types kept apart from levels                               | Phase 1; `perf` and `a11y` stay as depths   |
-| One test, one case; no same-level doubles                  | Phase 1, `check`                            |
-| Missing setup is red, and apart from a broken app          | Phase 1, `blocked`; see Limits              |
-| A test never names an environment, client or member        | Phase 2 for cases; see Limits for test code |
-| Actor and member type                                      | Phase 2                                     |
-| Manual steps written from automated tests, in the same PR  | Phase 2                                     |
-| Handwritten manual cases only when they can't be automated | Phase 1, `manual_only`                      |
-| Whole tests kept apart from parts of tests                 | Phase 2                                     |
-| Walking an area                                            | Phase 2                                     |
-| Critical path first, and as reading order                  | Phase 3; phase 2 uses it                    |
-| Smoke, critical path and regression sets                   | Phase 3                                     |
-| What runs when, CI cost, environment, reuse                | Phase 3                                     |
-| Production is read-only                                    | Phase 3                                     |
-| Test plan for a ticket or release                          | Phase 3, through `mission-briefing`         |
-| Test execution                                             | Exists: `canary.run/1`                      |
-| Manual results                                             | `coverage-map` P6, by key                   |
+| Part                                                       | Where it's covered                              |
+| ---------------------------------------------------------- | ----------------------------------------------- |
+| Test set, case, area, platform                             | Phase 1, config and case file                   |
+| Match by key                                               | Phase 1                                         |
+| Eight levels, each with a test or a reason                 | Phase 1                                         |
+| Types kept apart from levels                               | Phase 1; `perf` and `a11y` stay as depths       |
+| One test, one case; no same-level doubles                  | Phase 1, `check`                                |
+| Missing setup is red, and apart from a broken app          | Phase 1 for Playwright; see Limits for the rest |
+| A test never names an environment, client or member        | Phase 2 for cases; see Limits for test code     |
+| Actor and member type                                      | Phase 2                                         |
+| Manual steps written from automated tests, in the same PR  | Phase 2                                         |
+| Handwritten manual cases only when they can't be automated | Phase 1, `manual_only`, reported when missing   |
+| Whole tests kept apart from parts of tests                 | Phase 2                                         |
+| Walking an area                                            | Phase 2                                         |
+| Critical path first, and as reading order                  | Phase 3; phase 2 uses it                        |
+| Smoke, critical path and regression sets                   | Phase 3                                         |
+| What runs when, CI cost, environment, reuse                | Phase 3                                         |
+| Production is read-only                                    | Phase 3                                         |
+| Test plan for a ticket or release                          | Phase 3, `canary run-plan list`                 |
+| Test execution                                             | Exists: `canary.run/1`                          |
+| Manual results                                             | `coverage-map` P6, by key                       |
 
 ## Limits
 
@@ -414,8 +485,15 @@ list those keys. It doesn't need a new format.
 - A level is what the team says it is. Canary only disputes it when the
   ran-against label disagrees.
 - Canary reads environment and client names in case files, not in test code.
-- `blocked` shows only where a runner or adapter reports it. Most runners report
-  missing setup as a fail or a skip.
+- `blocked` works only for Playwright tests that use the annotation. Other
+  runners report missing setup as a fail or a skip.
+- Pytest and Maestro results may not link to a case. They're counted as
+  unlinked, and the test's key still comes from its source.
+- Putting a key or level in a title can change the test's identity, so its flake
+  history starts again and its quarantine entries need updating. This affects
+  Vitest and Postman most. Playwright's `tag` option leaves the title alone.
+- With `pattern`, canary can't see that a deleted key was never retired, because
+  it doesn't know which keys were issued.
 - Adding keys to an existing suite is manual work, and it's the main cost of
   adopting this. `check` only reports untagged tests, so a repo can go one area
   at a time.
@@ -430,6 +508,11 @@ list those keys. It doesn't need a new format.
   the depths.
 - **Skill:** public id `manual-tests`. Claim it, and a codename, in
   `docs/naming-registry.md` before phase 2 starts.
+- **Readers:** result rows carry titles and tags, and the Playwright report
+  reader reads tags and the `blocked` annotation. `canary.run/1` gains the
+  optional `blocked` reason.
+- **Conformance registry:** rows for `cases check` and `run-plan check`, as ADR
+  0010 requires.
 - **ADR:** one new record, "Level is its own field beside depth", extending
   ADR 0056. Another for the repo-owned key.
 - **Docs:** a new `docs/guides/test-cases.md` with the words, the levels and the
@@ -443,17 +526,31 @@ list those keys. It doesn't need a new format.
 ### Phase 1
 
 1. Renaming or moving a tagged test keeps its link, with no edit to the case.
-2. Each row in the "fails on" column has a test that exits 1, and each in the
-   "only reports" column has one that exits 0 and prints it.
-3. No cases found exits 3 and says so.
+2. Each item under "fails on" has a test that exits 1, and each under "only
+   reports" has one that exits 0 and prints it.
+3. Finding no cases exits 3 and says so. So does reading no test files.
 4. A case with tests at three levels, reasons for two and nothing for three
    shows 3 tested, 2 left out and 3 missing.
 5. Every level id and accepted spelling is tested. An unknown one is counted,
    not dropped.
-6. A `mocked` end-to-end result doesn't count as end to end.
+6. A case with only `mocked` end-to-end results isn't tested end to end. A live
+   pass at 02:00 followed by a mocked run at 09:00 still is.
 7. Existing `coverage-map` tests pass unchanged, except those that expect a
    newly recognized level to be unplaced.
 8. A repo with no `.canary/cases.json` gets the same `@case:` output as before.
+9. For each runner, one real report either links its results to a key or counts
+   them as unlinked.
+10. A file with a tagged unit test for one case and a tagged contract test for
+    another shows each case at its own level only.
+11. A web and mobile case with only a web test shows mobile as `missing`. If
+    that test states no platform, it shows `unknown`.
+12. A case whose only end-to-end test is skipped shows `skipped`, not `tested`.
+13. A Playwright test with a `blocked` annotation shows as blocked with its
+    reason, not as a pass, fail or plain skip.
+14. Deleting the newest case and running `canary cases new` gives a new number.
+15. A `format` with an area, a `format` without one, and a `pattern` each accept
+    a good key and reject a bad one.
+16. `check` gives the same exit code with and without results.
 
 ### Phase 2
 
@@ -461,7 +558,8 @@ list those keys. It doesn't need a new format.
 2. Changing one shared file prints that file once, with every case that uses it.
 3. `expand` stops on a loop and names it.
 4. `export` makes no network call and leaves out parts.
-5. On one real area, someone who doesn't know the feature can follow a case
+5. An empty or unreadable list of forbidden names prints "names: not checked".
+6. On one real area, someone who doesn't know the feature can follow a case
    without asking for help.
 
 ### Phase 3
@@ -470,7 +568,8 @@ list those keys. It doesn't need a new format.
 2. A write case planned for a read-only environment is always listed.
 3. A pass with a different commit, environment, level or label is never offered
    for reuse.
-4. The first report on a real repo is checked by hand before anyone acts on it.
+4. `canary run-plan list` prints every key in the areas it's given.
+5. The first report on a real repo is checked by hand before anyone acts on it.
 
 ## Order of work
 
