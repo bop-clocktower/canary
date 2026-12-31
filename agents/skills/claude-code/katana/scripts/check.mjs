@@ -153,6 +153,7 @@ function jsonDoc(args, r, ledgerPath) {
     })),
     focused: r.scan.focused,
     unmatched: r.scan.unmatched,
+    nested_repos: r.scan.nestedRepos,
     recorded: r.recorded,
     abstained: abstained(r),
     ledger: String(ledgerPath),
@@ -218,6 +219,10 @@ function renderText(args, r) {
   if (r.scan.oversize.length)
     lines.push(
       `note: ${r.scan.oversize.length} file(s) in a quarantine folder skipped unread (over 5 MB): ${r.scan.oversize.join(', ')}`,
+    );
+  if (r.scan.nestedRepos.length)
+    lines.push(
+      `note: other git checkouts were not scanned: ${r.scan.nestedRepos.join(', ')}`,
     );
   for (const why of abstainReasons(r))
     lines.push(`\u{26A0} Abstained \u{2014} ${why}; this is not a pass.`);

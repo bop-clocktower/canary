@@ -1,6 +1,7 @@
 /** The shapes `canary check` passes between its detectors and its report. */
 
 import type { FindingIdentity } from '../core/scan-baseline.js';
+import type { Changes } from './changes.js';
 
 /** A baseline file matched to the tool that wrote it. */
 export interface OpenBaseline {
@@ -15,7 +16,11 @@ export interface DetectorFinding {
   file: string;
   line: number;
   rule: string;
-  test: string;
+  /**
+   * What the finding is on: the test's name, or the source line when it isn't
+   * about one test. A baseline knows a finding by its file, rule and anchor.
+   */
+  anchor: string;
   problem: string;
   why: string;
   fix: string;
@@ -28,21 +33,32 @@ export interface Unchecked {
 }
 
 export interface DetectorResult {
-  /** Tests scanned. Zero is never a pass. */
+  /** How many it read, in the detector's `unit`. Zero is never a pass. */
   checked: number;
   findings: DetectorFinding[];
   skipped: Unchecked[];
   /** Folders inside the path that are other git checkouts, left out. */
   notScanned: string[];
+  /** Why part of the work was not done. Never a pass, but findings count. */
+  error?: string | undefined;
+  /** What it does not look for in a run like this one. */
+  notes?: string[] | undefined;
 }
+
+/** What a detector counts. A file scan can't say how many tests it read. */
+export type Unit = 'test' | 'test file';
 
 export interface Detector {
   /** The name `--only` takes. */
   name: string;
-  /** The `tool` its baseline files carry. */
-  baselineTool: string;
-  /** Scan an absolute path. A throw is a crash, and `check` reports it. */
-  run(path: string): DetectorResult;
+  /** The `tool` its baseline files carry. Absent when it takes none. */
+  baselineTool?: string;
+  unit: Unit;
+  /**
+   * Scan an absolute path. A throw is a crash, and `check` reports it.
+   * `changes` is null when no `--base` was given.
+   */
+  run(path: string, changes: Changes | null): DetectorResult;
 }
 
 /**
@@ -58,9 +74,11 @@ export interface CheckedFinding extends DetectorFinding {
 
 export interface DetectorSummary {
   name: string;
+  unit: Unit;
   checked: number;
   skipped: Unchecked[];
-  /** Why it gave no result, or null when it ran. */
+  notes: string[];
+  /** Why it gave no result or only part of one, or null when it finished. */
   error: string | null;
 }
 

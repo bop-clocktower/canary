@@ -154,7 +154,9 @@ directories (`node_modules`, `vendor`, `.venv`, …) are never walked.
 A walk leaves out what git ignores, and any nested checkout: a directory below
 the root with its own `.git`, such as a worktree, clone or submodule (#1362).
 One that git does not ignore is listed in the JSON
-`summary.skipped_nested_repos`, so a narrowed scan is visible.
+`summary.skipped_nested_repos`, so a narrowed scan is visible. A test file it
+can't read is not counted as scanned, and is listed in
+`summary.unreadable_files`.
 
 ## Invocation
 
@@ -254,7 +256,8 @@ raw, so a comment on a scanned line cannot drive the terminal or CI log (#1959).
     "findings": 1,
     "by_severity": { "medium": 1 },
     "suppressed": 0,
-    "skipped_nested_repos": []
+    "skipped_nested_repos": [],
+    "unreadable_files": []
   }
 }
 ```

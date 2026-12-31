@@ -6,7 +6,8 @@
  *   - 0: no new finding. Older and baselined ones are counted.
  *   - 1: a new finding.
  *   - 2: a usage error, or a baseline file that can't be read.
- *   - 3 (EXIT_ABSTAINED): a detector crashed or read no tests. Never a pass.
+ *   - 3 (EXIT_ABSTAINED): a detector did not finish or read no tests. Never a
+ *     pass.
  */
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,8 +22,11 @@ import {
 } from '../cli-common.js';
 import type { MainDeps } from '../main-deps.js';
 import { openBaseline } from './baselines.js';
+import { isolation } from './isolation.js';
 import { checkJson, renderCheck } from './render.js';
+import { removedTests } from './removed-tests/detector.js';
 import { exitCodeOf, runCheck } from './run.js';
+import { timeDep } from './time-dep.js';
 import type { Detector, OpenBaseline } from './types.js';
 import { vacuity } from './vacuity.js';
 
@@ -35,7 +39,12 @@ interface CheckOpts {
   json?: boolean;
 }
 
-const DETECTORS: readonly Detector[] = [vacuity];
+const DETECTORS: readonly Detector[] = [
+  vacuity,
+  isolation,
+  timeDep,
+  removedTests,
+];
 const NAMES = DETECTORS.map((d) => d.name).join(', ');
 
 const EXIT_HELP =
@@ -61,7 +70,7 @@ function chosenDetectors(only: string | undefined, deps: Deps): Detector[] {
 }
 
 function openBaselines(files: string[], deps: Deps): OpenBaseline[] {
-  const tools = DETECTORS.map((d) => d.baselineTool);
+  const tools = DETECTORS.flatMap((d) => d.baselineTool ?? []);
   return files.map((file) => {
     if (file === '') usage(deps, '--baseline needs a file path, got none');
     const opened = openBaseline(resolve(deps.cwd(), file), tools);

@@ -26,17 +26,16 @@ import {
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import * as baseline from '../../../lib/scan-baseline-run.mjs';
+import { unreadableNote } from '../../../lib/source-walk.mjs';
 
 export const SCHEMA_VERSION = 1;
 
 // --- no-silent-abstention (#508 D2, skill-CLI convention half) ---------------
 //
-// Skill CLIs are deliberately self-contained -- no engine import, no shared
-// module -- so they cannot call `gateOutcome`. They honour the doctrine by
-// CONVENTION instead, emitting the same greppable line the engine helper does.
-// The skill-layer conformance registry (agents/skills/test/gate-conformance.
-// test.ts) is what holds them to it: a row whose fixture collapses the
-// denominator and asserts the loud outcome.
+// Skill CLIs never import the engine, so they cannot call `gateOutcome`. They
+// honour the doctrine by CONVENTION, emitting the same greppable line it does.
+// agents/skills/test/gate-conformance.test.ts holds them to it: a row whose
+// fixture collapses the denominator and asserts the loud outcome.
 //
 // U+26A0 / U+2014 are written as escapes so this source stays ASCII, matching
 // ts/src/core/gate-result.ts.
@@ -81,15 +80,15 @@ function summary(result) {
     by_severity: bySeverity,
     suppressed: result.suppressed ?? 0,
     skipped_nested_repos: result.nestedRepos ?? [],
+    unreadable_files: result.unreadable ?? [],
   };
 }
 
-// A trailing "N suppressed" note keeps inline-ignored lines visible but out of
-// the actionable total - the pattern canary-blackhawk (#393) and the
-// PR-guardian sticky comment use.
-function suppressedNote(result) {
+// What the total leaves out: inline-ignored lines, and files it can't read.
+function leftOutNote(result) {
   const n = result.suppressed ?? 0;
-  return n ? `\n${n} suppressed (inline savant-ignore).` : '';
+  const ignored = n ? `\n${n} suppressed (inline savant-ignore).` : '';
+  return ignored + unreadableNote(result);
 }
 
 function renderText(result) {
@@ -102,13 +101,14 @@ function renderText(result) {
     return (
       `${ABSTAINED_LINE} No file matched the given paths, so there is ` +
       'nothing to report. Point at a directory that holds test files, or ' +
-      'pass a file directly.'
+      'pass a file directly.' +
+      leftOutNote(result)
     );
   }
   if (!count) {
     return (
       `No order-dependence suspects (${files} file${fp} scanned).` +
-      suppressedNote(result)
+      leftOutNote(result)
     );
   }
   const sp = count === 1 ? '' : 's';
@@ -126,7 +126,7 @@ function renderText(result) {
   lines.push(
     'Advisory by default. Re-run with --strict to fail the step on findings.',
   );
-  return lines.join('\n') + suppressedNote(result);
+  return lines.join('\n') + leftOutNote(result);
 }
 
 /**

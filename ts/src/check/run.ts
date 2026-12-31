@@ -48,7 +48,7 @@ function heldFindings(
   const ids = result.findings.map((f) => ({
     file: f.file,
     rule: f.rule,
-    anchor: f.test,
+    anchor: f.anchor,
   }));
   const answers = baselines
     .filter((b) => b.tool === detector.baselineTool)
@@ -77,19 +77,20 @@ function runOne(
   request: CheckRequest,
   changes: Changes | null,
 ): Ran {
-  const { name } = detector;
+  const { name, unit } = detector;
   let result: DetectorResult;
   try {
-    result = detector.run(request.path);
+    result = detector.run(request.path, changes);
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
-    const summary = { name, checked: 0, skipped: [], error };
+    const none = { checked: 0, skipped: [], notes: [] };
+    const summary = { name, unit, ...none, error };
     return { summary, findings: [], notScanned: [] };
   }
-  const { checked, skipped, notScanned } = result;
+  const { checked, skipped, notScanned, notes = [], error = null } = result;
   const held = heldFindings(detector, result, request.baselines);
   return {
-    summary: { name, checked, skipped, error: null },
+    summary: { name, unit, checked, skipped, notes, error },
     findings: result.findings.map((f, i) => ({
       ...f,
       detector: name,
@@ -129,7 +130,7 @@ export const withStatus = (
 export const gaveAnswer = (d: DetectorSummary): boolean =>
   d.error === null && Number.isSafeInteger(d.checked) && d.checked > 0;
 
-/** The detectors that gave no answer: they crashed or read no test. */
+/** The detectors that did not finish, or read no test. */
 export const silentDetectors = (report: CheckReport): DetectorSummary[] =>
   report.detectors.filter((d) => !gaveAnswer(d));
 

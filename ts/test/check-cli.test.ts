@@ -64,7 +64,7 @@ interface Payload {
     status: string;
     file: string;
     line: number;
-    test: string;
+    anchor: string;
     rule: string;
   }[];
   counts: { new: number; older: number; baselined: number };
@@ -137,24 +137,23 @@ describe('canary check without a base', () => {
     const own = JSON.parse(
       (await invokeCanary(['vacuity-check', 'tests', '--json'], { cwd: root }))
         .stdout,
-    ) as Pick<Payload, 'checked' | 'findings'>;
+    ) as {
+      checked: number;
+      findings: { file: string; line: number; rule: string; test: string }[];
+    };
     const { body } = await json('tests', '--only', 'vacuity');
-    const pick = (f: Payload['findings'][number]) => [
-      f.file,
-      f.line,
-      f.rule,
-      f.test,
-    ];
     expect(own.findings).toHaveLength(1);
     expect(body.checked).toBe(own.checked);
-    expect(body.findings.map(pick)).toEqual(own.findings.map(pick));
+    expect(
+      body.findings.map((f) => [f.file, f.line, f.rule, f.anchor]),
+    ).toEqual(own.findings.map((f) => [f.file, f.line, f.rule, f.test]));
   });
 });
 
 describe('canary check --base', () => {
   it('passes on an older finding, and counts it', async () => {
     repo();
-    put('tests/fine.test.ts', sound('renamed'));
+    put('tests/fine.test.ts', `// Edited.\n${sound('fine')}`);
     commit();
     const r = await check('--base', 'main');
     expect(r.code).toBe(0);
@@ -190,7 +189,8 @@ describe('canary check --base', () => {
   ])('counts an %s file as changed', async (_how, change) => {
     repo();
     change();
-    expect((await json('--base', 'main')).body.counts.new).toBe(1);
+    const { body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(body.counts.new).toBe(1);
   });
 
   it('counts a file deleted since the base as changed', () => {

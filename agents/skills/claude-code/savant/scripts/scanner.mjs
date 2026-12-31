@@ -416,13 +416,6 @@ export function scanText(text, file = '<text>') {
   return scanTextFull(text, file).findings;
 }
 
-/** Scan one file. Unreadable files yield nothing. */
-function scanFileFull(filePath) {
-  const text = readSource(filePath);
-  if (text === null) return { findings: [], suppressed: [] };
-  return scanTextFull(text, filePath);
-}
-
 const WALK_RULES = {
   suffixes: SUPPORTED_SUFFIXES,
   skipDirs: SKIP_DIRS,
@@ -436,13 +429,19 @@ export function scanPaths(paths) {
   let scanned = 0;
   let suppressed = 0;
   const nestedRepos = [];
+  const unreadable = [];
   for (const entry of paths) {
     for (const filePath of iterSourceFiles(entry, WALK_RULES, nestedRepos)) {
       const resolved = path.resolve(filePath);
       if (seen.has(resolved)) continue;
       seen.add(resolved);
+      const text = readSource(filePath);
+      if (text === null) {
+        unreadable.push(filePath);
+        continue;
+      }
       scanned += 1;
-      const r = scanFileFull(filePath);
+      const r = scanTextFull(text, filePath);
       findings.push(...r.findings);
       suppressed += r.suppressed.length;
     }
@@ -453,5 +452,11 @@ export function scanPaths(paths) {
       a.line - b.line ||
       a.ruleId.localeCompare(b.ruleId),
   );
-  return { findings, filesScanned: scanned, suppressed, nestedRepos };
+  return {
+    findings,
+    filesScanned: scanned,
+    suppressed,
+    nestedRepos,
+    unreadable,
+  };
 }

@@ -1,9 +1,12 @@
 {
   "name": "canary-test-cli",
   "version": "12.0.0",
-  "description": "Canary \u2014 AI-powered test automation agent",
+  "description": "Open source AI agent for test automation and QA: generate, review and fix tests, track down flaky ones, and catch tests that prove nothing",
   "keywords": [
     "testing",
+    "ai-agent",
+    "ai-testing",
+    "qa",
     "test-automation",
     "test-intelligence",
     "test-generation",

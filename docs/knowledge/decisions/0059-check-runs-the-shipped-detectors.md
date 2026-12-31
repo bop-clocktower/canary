@@ -31,7 +31,10 @@ with options `check` doesn't have.
    repo. Otherwise a PR could replace the detector that checks it.
 3. **Existing baseline files work unchanged.** Each names the tool that wrote
    it, and `check` uses that to match it. A file no detector owns is exit 2.
-4. **Detectors are added one PR at a time,** starting with `vacuity`.
+   `removed-tests` takes none: its record is the ledger,
+   `.canary/quarantine.json`, and `check` never writes it.
+4. **Detectors are added one PR at a time:** `vacuity`, `isolation`, `time-dep`,
+   then `removed-tests`.
 
 ## Consequences
 
