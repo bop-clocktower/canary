@@ -61,13 +61,14 @@ PHP suite run `--only isolation,time-dep`, or the exit code is 3.
 
 ## Deleted and skipped tests
 
-`removed-tests` fails on three things:
+`removed-tests` fails on four things:
 
 | It finds                                       | A record excuses it |
 | ---------------------------------------------- | ------------------- |
 | A test that is switched off, such as `it.skip` | Yes                 |
 | A test the PR deleted                          | Yes, with `--base`  |
 | A marker that runs one test alone, `it.only`   | No                  |
+| A record whose date has passed                 | With a later date   |
 
 The record is `.canary/quarantine.json`, at the top of the repo. `check` reads
 it and never writes it. Each finding prints the command that adds the record.
@@ -85,6 +86,14 @@ BASE_REF=origin/main canary skills run canary-katana
 - **A renamed test counts as deleted,** and so does one moved to another file.
   When the body looks the same, the finding says what the test may be called
   now. Record it the same way. Renaming the whole file is fine.
+- **A date is optional.** It is the entry's `expiry`, written as `YYYY-MM-DD`,
+  and it counts until that day ends in UTC. After that, turn the test back on
+  and delete the entry, or give it a later date. If a test has several entries,
+  the latest date counts.
+- **With `--base`, a passed date fails the run only if the PR changed that test
+  file.** Run `check` without `--base` on a schedule to catch the rest.
+- **A date it can't read doesn't fail.** That test is counted as "Only partly
+  checked", and `--json` names it.
 
 ## With a base
 

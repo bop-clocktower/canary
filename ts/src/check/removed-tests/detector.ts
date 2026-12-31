@@ -1,5 +1,6 @@
 /**
- * The `removed-tests` detector: tests switched off or deleted with no record.
+ * The `removed-tests` detector: tests switched off or deleted with no record,
+ * or with one whose date has passed.
  *
  * The record is `.canary/quarantine.json`, and nothing here writes to it. A
  * deleted test is only visible in a diff, so that half needs `--base`.
@@ -15,6 +16,7 @@ import {
   type Changes,
   type Since,
 } from '../changes.js';
+import { expiredIn, RECORD, type Dated } from './expired.js';
 import {
   deletedIn,
   switchedOffIn,
@@ -97,6 +99,16 @@ const deleted = (t: Deleted, file: string, ref: string): DetectorFinding => ({
     `the top of the repo: BASE_REF=${quote(ref)} canary skills run canary-katana`,
 });
 
+const expired = (t: Dated, file: string): DetectorFinding => ({
+  file,
+  line: 1,
+  rule: 'expired-quarantine',
+  anchor: t.test,
+  problem: `The quarantine on this ran until ${t.expiry}, and that date has passed.`,
+  why: 'That was the day to look at it again. While it is off, it checks nothing.',
+  fix: `Turn it back on and delete its entry from ${RECORD}. If it has to stay off, give the entry a later date.`,
+});
+
 type Part = Pick<DetectorResult, 'findings' | 'error' | 'notes'>;
 
 function deletions(scope: Scope, since: Since, script?: string): Part {
@@ -146,15 +158,41 @@ function skipPart(report: SkipReport, scope: Scope): DetectorResult {
   };
 }
 
-/** Tests pass a broken script. */
-export const removedTestsDetector = (script?: string): Detector => ({
+/** Adds the entries in `scope` whose date has passed, or can't be read. */
+function withExpired(
+  skips: DetectorResult,
+  scope: Scope,
+  now: Date,
+): DetectorResult {
+  const dates = expiredIn(scope.top, now);
+  const past = dates.expired.filter((t) => scope.has(t.file));
+  const unread = dates.unreadable.filter((t) => scope.has(t.file));
+  return {
+    ...skips,
+    findings: [
+      ...skips.findings,
+      ...past.map((t) => expired(t, scope.full(t.file))),
+    ],
+    skipped: [
+      ...skips.skipped,
+      ...unread.map(({ name, reason }) => ({ name, reason })),
+    ],
+  };
+}
+
+/** Tests pass a broken script, or a clock. */
+export const removedTestsDetector = (
+  script?: string,
+  now = (): Date => new Date(),
+): Detector => ({
   name: 'removed-tests',
   unit: 'test file',
   run(path, changes): DetectorResult {
     const scope = scopeOf(path);
     const report = switchedOffIn(scope.inside || '.', scope.top, script);
-    const skips = skipPart(report, scope);
-    if (skips.error !== undefined) return skips;
+    const read = skipPart(report, scope);
+    if (read.error !== undefined) return read;
+    const skips = withExpired(read, scope, now());
     const gone = deletionPart(scope, changes, script);
     return {
       ...skips,
