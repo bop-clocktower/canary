@@ -227,6 +227,13 @@ under the project's former name) are documented in the
   and drops it. Read from `git log -p --format=`, that was recorded only as
   skipped, or not at all.
 
+### Security
+
+- **The product site's dependencies are patched.** Astro, `css-what` and
+  `domutils` move past the advisories published on 2026-12-31. They are used to
+  build the site only; the published npm package never included them. This repo
+  now builds and tests on Node 22.24.0, which the new Astro needs.
+
 ## [12.0.0] - 2026-12-28
 
 A major release about what a green result proves. Results can now say what they

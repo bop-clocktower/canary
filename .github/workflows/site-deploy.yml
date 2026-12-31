@@ -1,7 +1,7 @@
-name: QA site deploy
+name: Site deploy
 
-# The public QA showcase (#1151): canary's own results beside a labelled demo
-# shop, rebuilt daily. Spec: docs/changes/qa-site-showcase/proposal.md, "Canary's
+# The public site (#1151): the product pages, and canary's own results beside a
+# labelled demo shop, rebuilt daily. Spec: docs/changes/qa-site-showcase/proposal.md, "Canary's
 # own feed and the deploy" (S12, criteria 22-24).
 #
 # It runs canary's suites itself. A quiet week would otherwise turn the site
@@ -30,7 +30,7 @@ concurrency:
 jobs:
   # Runs repo and registry code, so it never sees the deploy token.
   build:
-    name: Build the QA site
+    name: Build the site
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -76,7 +76,7 @@ jobs:
           if [ -s "$HISTORY" ]; then
             echo "restored $(wc -l < "$HISTORY" | tr -d ' ') run(s) from $MATCHED"
           else
-            echo "::warning title=QA site: no history::starting from an empty store, so trends begin today."
+            echo "::warning title=Site: no history::starting from an empty store, so trends begin today."
           fi
 
       # Each suite's exit code is kept and not fatal (criterion 22): the page is
@@ -118,7 +118,7 @@ jobs:
             timeout 10m npx vitest run --coverage.enabled=false --reporter=json --outputFile="$REPORTS/skills-e2e.json" || code=$?
             echo "$code" > "$REPORTS/skills-e2e.exit"
           else
-            echo "::warning title=QA site::skills-e2e did not run: its browser could not be installed"
+            echo "::warning title=Site::skills-e2e did not run: its browser could not be installed"
           fi
 
       # A suite that broke is recorded as failed even when its report shows no
@@ -185,7 +185,7 @@ jobs:
   # the checked artifact and one exactly pinned CLI. With no checkout there is
   # also no git metadata for Vercel to hang a commit status on.
   deploy:
-    name: Deploy the QA site
+    name: Deploy the site
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

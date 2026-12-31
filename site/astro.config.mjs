@@ -29,7 +29,9 @@ export default defineConfig({
         label: title,
         items: groups.map(({ label, pages }) => ({
           label,
-          items: pages.map(({ slug, title: page }) => ({ slug, label: page })),
+          items: pages.map(({ slug, title: page, custom }) =>
+            custom ? { link: `/${slug}/`, label: page } : { slug, label: page },
+          ),
         })),
       })),
       routeMiddleware: './src/docs-sidebar.ts',

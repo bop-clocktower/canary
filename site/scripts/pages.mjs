@@ -6,6 +6,8 @@
  * of those goes to GitHub.
  */
 
+import { EXAMPLES, FEATURES } from './feature-pages.mjs';
+
 const wiki = (name, title, about) => ({
   src: `docs/wiki/${name}.md`,
   slug: `docs/${name.toLowerCase()}`,
@@ -24,7 +26,13 @@ const guide = (name, title, about, note) => ({
   note,
 });
 
+/**
+ * `custom` marks a page that is not made from a Markdown file. It is listed
+ * with the others, and a link to its `src`, if it has one, goes to it.
+ */
 export const SECTIONS = [
+  FEATURES,
+  EXAMPLES,
   {
     slug: 'docs',
     title: 'Docs',
@@ -242,4 +250,10 @@ export const SECTIONS = [
   },
 ];
 
-export const PAGES = SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.pages));
+const LISTED = SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.pages));
+export const PAGES = LISTED.filter(({ custom }) => !custom);
+
+/** Repo file to address on the site. */
+export const URLS = new Map(
+  LISTED.filter(({ src }) => src).map(({ src, slug }) => [src, `/${slug}/`]),
+);
