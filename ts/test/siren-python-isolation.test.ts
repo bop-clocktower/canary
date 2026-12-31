@@ -28,7 +28,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { reportAbstention } from './abstention-testkit.js';
-import { stubNotifiers } from './siren-notifier-testkit.js';
+import { stubNotifiers } from './support/siren-notifier-testkit.js';
 import { runCapture } from './subprocess-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');

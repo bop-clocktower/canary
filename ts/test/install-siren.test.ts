@@ -51,7 +51,7 @@ import { promisify } from 'node:util';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { stubNotifiers } from './siren-notifier-testkit.js';
+import { stubNotifiers } from './support/siren-notifier-testkit.js';
 import { runCapture } from './subprocess-testkit.js';
 
 interface Status {
