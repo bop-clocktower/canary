@@ -11,10 +11,17 @@ name: Site deploy
 # fix for a failure the page still shows. With no history to show, it runs them
 # anyway: --strict publishes nothing from an empty feed.
 #
-# WHAT FAILS THIS WORKFLOW, so a green run means the site was published:
+# WHAT FAILS THIS WORKFLOW, so a green run means the site was published and its
+# critical journeys work:
 #   - canary's feed is invalid or has no runs, or the demo feed is invalid;
 #   - the leak check matches, read no files, or had no denylist;
-#   - any VERCEL_* secret is missing: the deploy job says NOT DEPLOYED.
+#   - any VERCEL_* secret is missing: the deploy job says NOT DEPLOYED;
+#   - a critical journey isn't proved on the public site, which is already
+#     published by then. If `Run every critical journey` is the step that
+#     failed, the site is broken or can't be reached. If an earlier step failed,
+#     nothing was checked.
+# The journeys open the public address and can't tell which deploy answers. If
+# the address stops moving to new deploys, they pass on the old one.
 # A failing SUITE does not: it is recorded and published as failing. A suite
 # that writes no report is skipped, and its last run ages on the page.
 #
@@ -256,3 +263,45 @@ jobs:
           set -o pipefail
           "$RUNNER_TEMP/vercel/node_modules/.bin/vercel" deploy --prebuilt --prod --yes | tee url.txt
           echo "Deployed: $(tail -1 url.txt)" >> "$GITHUB_STEP_SUMMARY"
+
+  # The public site, not the build. No secret and no deploy token. Without
+  # `--base`, `canary verify` runs every critical journey in
+  # .canary/coverage.json. site-journeys.yml runs them on PRs.
+  journeys:
+    name: Check the public site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            site/package-lock.json
+            ts/package-lock.json
+
+      - name: Install and build
+        run: |
+          node scripts/retry-fetch.mjs -- npm ci --prefix ts --no-audit --no-fund
+          node scripts/retry-fetch.mjs -- npm ci --prefix site --no-audit --no-fund
+          node scripts/retry-fetch.mjs -- site/node_modules/.bin/playwright install --with-deps chromium
+          npm run build --prefix ts
+
+      - name: Run every critical journey
+        env:
+          SITE_URL: https://meet-canary.vercel.app
+        run: node ts/bin/canary.js verify
+
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-journeys
+          path: |
+            site/playwright-report
+            site/test-results
+          if-no-files-found: ignore
+          retention-days: 7

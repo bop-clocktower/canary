@@ -6,6 +6,10 @@ tests/generated/
 .canary/
 # coverage-map fixtures commit their .canary/ manifest and templates (wildcat).
 !ts/test/fixtures/coverage-map/**/.canary/
+# This repo's own critical journeys, which CI runs with `canary verify`.
+!/.canary/
+/.canary/*
+!/.canary/coverage.json
 
 # Harness tooling scratch
 temp_harness/
