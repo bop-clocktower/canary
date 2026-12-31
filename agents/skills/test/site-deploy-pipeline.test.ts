@@ -112,9 +112,18 @@ describe('site-deploy.yml, the build job', () => {
     expect(fs.existsSync(path.join(r.out, 'config.json'))).toBe(true);
     const page = (rel: string) =>
       fs.readFileSync(path.join(r.out, 'static', rel, 'index.html'), 'utf8');
-    // One site: the landing page at the root, and the reports it links to.
-    expect(page('')).toContain('https://meet-canary.vercel.app/reports/');
     expect(page('reports')).toContain('sites.json');
+    // Canary's own results are public and not advertised: built at their
+    // address, off the picker, and out of search results.
+    const listed = JSON.parse(
+      fs.readFileSync(path.join(r.out, 'static/reports/sites.json'), 'utf8'),
+    ).sites.map((s: any) => s.slug);
+    expect(listed).toEqual(['demo']);
+    expect(page('reports/canary')).toContain('content="noindex"');
+    expect(page('reports/demo')).not.toContain('content="noindex"');
+    // The logo leaves the reports for the product site's home page.
+    for (const rel of ['reports', 'reports/demo', 'reports/canary'])
+      expect(page(rel), rel).toContain('<a class="home" href="/"');
     expect(r.leaks.status, r.leaks.out).toBe(0);
     expect(r.summary).toMatch(/clean, \d+ file\(s\) checked/);
   });

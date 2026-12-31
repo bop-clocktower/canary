@@ -1,0 +1,41 @@
+/* Shared by the product pages and the docs, so both read as one site. */
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../../agents/skills/lib/site-kit/fonts/montserrat-700.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../../agents/skills/lib/site-kit/fonts/inter-400.woff2')
+    format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-weight: 600;
+  font-display: swap;
+  src: url('../../../agents/skills/lib/site-kit/fonts/inter-600.woff2')
+    format('woff2');
+}
+
+:root {
+  --canary: #f7c325;
+  --canary-deep: #dda00f;
+  --charcoal: #121214;
+  --charcoal-raised: #1c1c20;
+  --charcoal-line: #3a3a42;
+  --paper: #f6f3ea;
+  --paper-line: #d9d1b8;
+  --paper-muted: #5c5646;
+  --dark-muted: #b3ab92;
+  --pass: #2fd27a;
+  --alert: #e5484d;
+  --alert-text: #ff8a8d;
+  --display: 'Montserrat', 'Inter', system-ui, sans-serif;
+  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --gutter: clamp(16px, 4vw, 56px);
+}

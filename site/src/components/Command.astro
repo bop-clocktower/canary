@@ -1,0 +1,85 @@
+---
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+
+<div class="command">
+  <code>{text}</code>
+  <button type="button" aria-label={`Copy: ${text}`}>Copy</button>
+  <span role="status"></span>
+</div>
+
+<script>
+  for (const box of document.querySelectorAll('.command')) {
+    const button = box.querySelector('button')!;
+    const code = box.querySelector('code')!;
+    const status = box.querySelector('[role="status"]')!;
+    let timer: ReturnType<typeof setTimeout>;
+    // The button's name stays fixed, so the status says the result aloud.
+    const say = (label: string, spoken: string) => {
+      button.textContent = label;
+      status.textContent = spoken;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.textContent = 'Copy';
+        status.textContent = '';
+      }, 2000);
+    };
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent!);
+        say('Copied', 'Copied');
+      } catch {
+        // Blocked by the browser: select it, so one keypress copies it.
+        getSelection()!.selectAllChildren(code);
+        say('Selected', 'Selected. Press Ctrl+C or Command+C to copy.');
+      }
+    });
+  }
+</script>
+
+<style>
+  .command {
+    position: relative;
+    --focus: var(--canary-deep);
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    background: var(--charcoal);
+    color: var(--paper);
+    border-radius: 8px;
+  }
+  code {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 18px;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  /* For screen readers only. */
+  [role='status'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  button {
+    flex: none;
+    min-width: 92px;
+    border: 0;
+    border-left: 1px solid var(--charcoal-line);
+    border-radius: 0 8px 8px 0;
+    background: none;
+    font-weight: 600;
+    font-size: 0.9375rem;
+  }
+  button:active,
+  button:hover {
+    background: var(--charcoal-line);
+  }
+</style>

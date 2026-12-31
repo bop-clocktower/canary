@@ -119,6 +119,8 @@ describe('canary-barda --sites (criterion 17)', () => {
     ['a repeated slug', [two[0], two[0]], 'used twice'],
     ['no title', [{ ...two[0], title: ' ' }], 'title is missing'],
     ['no feed', [{ slug: 'a', title: 'A' }], 'feed is missing'],
+    ['a text flag', [{ ...two[0], unlisted: 'yes' }], 'unlisted must be'],
+    ['nothing listed', [{ ...two[0], unlisted: true }], 'only unlisted'],
     ['an absent feed', [{ ...two[0], feed: 'gone.json' }], 'cannot read'],
     ['an empty list', [], 'at least one site'],
     ['not a list', { web: 1 }, 'at least one site'],
@@ -136,6 +138,15 @@ describe('canary-barda --sites (criterion 17)', () => {
     expect(soft.code).toBe(0);
     expect(soft.stdout).toMatch(/ABSTAINED: built .* from demo with 0 runs/);
     expect(soft.stdout).toContain('Also built, with runs: web.');
+    expect(build(entries, ['--strict']).code).toBe(3);
+  });
+
+  // Nothing links to an unlisted site, so nobody would notice it was empty.
+  it('exits 3 under --strict when the empty site is unlisted', () => {
+    const entries = [
+      two[0],
+      { ...two[1], feed: feedOf('empty'), unlisted: true },
+    ];
     expect(build(entries, ['--strict']).code).toBe(3);
   });
 
@@ -181,6 +192,91 @@ describe('canary-barda --sites (criterion 17)', () => {
       { encoding: 'utf8', timeout: 20_000 },
     );
     expect(again.status, again.stderr.slice(0, 200)).toBe(0);
+  });
+});
+
+describe('an unlisted site', () => {
+  const mixed = [{ ...two[0], unlisted: true }, two[1]];
+  const robots = '<meta name="robots" content="noindex">';
+
+  it('is built, with no way to it from the picker', () => {
+    const { code, stderr, read } = build(mixed);
+    expect(code, stderr).toBe(0);
+    expect(JSON.parse(read('web/site.json'))).toEqual(two[0].feed);
+    const { sites } = JSON.parse(read('sites.json'));
+    expect(sites.map((s: any) => s.slug)).toEqual(['demo']);
+    expect(read('index.html')).not.toContain('web');
+  });
+
+  it('asks search engines to skip it, and only it', () => {
+    const { read } = build(mixed);
+    expect(read('web/index.html')).toContain(robots);
+    expect(read('web/index.html')).not.toContain('All sites');
+    expect(read('demo/index.html')).not.toContain(robots);
+    expect(read('demo/index.html')).toContain('All sites');
+    expect(read('index.html')).not.toContain(robots);
+  });
+});
+
+describe('--home', () => {
+  const logo = (html: string) => html.match(/<a class="home" href="([^"]*)"/);
+  const PAGES = ['', 'web/', 'demo/', 'case-review/'];
+
+  it('links the logo home from every page', () => {
+    const { code, stderr, read } = build(two, [
+      '--case-review',
+      '--home',
+      'https://example.com/?a=1&b="2"',
+    ]);
+    expect(code, stderr).toBe(0);
+    for (const p of PAGES)
+      expect(logo(read(`${p}index.html`))?.[1], p).toBe(
+        'https://example.com/?a=1&#38;b=&#34;2&#34;',
+      );
+  });
+
+  it('links it on a single-feed build too', () => {
+    const { out } = build([two[0]]);
+    const dir = path.join(out, '..', 'one');
+    const r = spawnSync(
+      process.execPath,
+      [
+        CLI,
+        '--feed',
+        path.join(out, 'web', 'site.json'),
+        '--home',
+        '/',
+        '--out',
+        dir,
+      ],
+      { encoding: 'utf8', timeout: 20_000 },
+    );
+    expect(r.status, r.stderr).toBe(0);
+    const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+    expect(logo(html)?.[1]).toBe('/');
+  });
+
+  it('leaves the logo as plain text when not given', () => {
+    const { read } = build(two, ['--case-review']);
+    for (const p of PAGES) {
+      expect(logo(read(`${p}index.html`)), p).toBeNull();
+      expect(read(`${p}index.html`), p).toContain('<span>Canary</span>');
+    }
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    '../',
+    '//example.com',
+    '/\\example.com',
+    '/\t/example.com',
+    '/\n/example.com',
+    '',
+  ])('refuses %j and builds nothing', (home) => {
+    const { code, stderr, out } = build(two, [`--home=${home}`]);
+    expect(code).toBe(2);
+    expect(stderr).toContain('--home');
+    expect(fs.existsSync(out)).toBe(false);
   });
 });
 

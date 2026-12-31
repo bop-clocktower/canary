@@ -29,12 +29,15 @@ const EXIT_ABSTAINED = 3;
 
 const USAGE =
   'usage: canary-barda [-h] (--feed PATH | --sites PATH) --out DIR\n' +
-  '                    [--title TEXT] [--strict] [--case-review]\n' +
+  '                    [--title TEXT] [--home URL] [--strict]\n' +
+  '                    [--case-review]\n' +
   '\n' +
   'Build a static QA site (index.html, site.json, kit/) from a canary.site/1\n' +
   'feed, or with --sites a picker page and one site per entry of a JSON list:\n' +
   '[{"slug": "web", "title": "Web shop", "feed": "web.site.json"}]\n' +
   'Feeds are validated first; one invalid feed builds nothing.\n' +
+  '--home makes the logo on every page a link to URL: a path from the top\n' +
+  'of the web site, like /, or an http(s) address.\n' +
   '--case-review adds case-review/, a page that reviews manual test cases\n' +
   'in the browser, and links every page to it.';
 
@@ -46,6 +49,7 @@ export const CLI_SPEC = {
     '--sites': { key: 'sites' },
     '--out': { key: 'out' },
     '--title': { key: 'title' },
+    '--home': { key: 'home' },
   },
   required: ['--out'],
 };
@@ -88,10 +92,18 @@ function run(args, job) {
   }
 }
 
-const usageError = ({ feed, sites }) =>
-  Boolean(feed) === Boolean(sites)
-    ? 'give exactly one of --feed and --sites'
-    : null;
+// Pages sit at different depths, so a relative path would name a different
+// place on each; and a link must not be able to run code. Browsers drop tabs and
+// line breaks from an address, so `/<tab>/host` would leave the site.
+const HOME = /^(\/(?![/\\])|https?:\/\/[^/\s])\S*$/i;
+
+function usageError({ feed, sites, home }) {
+  if (Boolean(feed) === Boolean(sites))
+    return 'give exactly one of --feed and --sites';
+  if (home != null && !HOME.test(home))
+    return '--home must start with /, http:// or https://';
+  return null;
+}
 
 export function main(argv = []) {
   const { opts: args, help, error } = parseArgs(argv);

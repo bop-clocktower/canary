@@ -1,0 +1,348 @@
+---
+import { Image } from 'astro:assets';
+
+import clear from '../../../docs/branding/mascot/canary-all-clear.png';
+import cry from '../../../docs/branding/mascot/canary-cry.png';
+import napping from '../../../docs/branding/mascot/canary-napping.png';
+import Command from '../components/Command.astro';
+import Demo from '../components/Demo.astro';
+import Site from '../layouts/Site.astro';
+
+// Output from canary-test-cli. "No findings in 1 test(s)" ships in the release
+// after 12.0.0; the other two are unchanged from 12.0.0.
+const ANSWERS = [
+  {
+    image: cry,
+    title: 'It found a problem',
+    text: 'You get the file, the line and a way to fix it.',
+    output:
+      '1 finding(s) across 1 checked\n[1 file(s) resolved, 1 test(s) scanned]',
+  },
+  {
+    image: clear,
+    title: 'It looked and found nothing',
+    text: 'The count shows what it read. Version 12.0.0 still says “passed” here; the next release says this.',
+    output:
+      'No findings in 1 test(s)\n[1 file(s) resolved, 1 test(s) scanned]',
+  },
+  {
+    image: napping,
+    title: 'It had nothing to look at',
+    text: 'A wrong path or an empty folder exits with code 3, so CI can’t mistake it for a pass.',
+    output:
+      '⚠ Abstained — verified zero items; this is not a pass.\n[0 file(s) resolved, 0 test(s) scanned]',
+  },
+];
+---
+
+<Site
+  title="Canary: find the tests that prove nothing"
+  description="Canary reads your test files and finds the ones that would still pass if your code broke. Open source, runs from the command line."
+>
+  <section class="hero" id="hero">
+    <div class="cry" aria-hidden="true"></div>
+    <div class="wrap">
+      <h1>
+        <span>Confidence in what you ship.</span>
+        <span>A cry when it isn’t earned.</span>
+      </h1>
+      <p class="lede">
+        Some tests would still pass if your code broke. Canary reads your test
+        files, finds those tests, and tells you which line to fix.
+      </p>
+      <p class="buttons">
+        <a class="button" href="#install">Install Canary</a>
+        <a class="button plain" href="/docs/getting-started/">Read the docs</a>
+      </p>
+      <Demo />
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Found nothing, or checked nothing?</h2>
+      <p class="intro">
+        A tool that checked nothing can look just like a tool that found
+        nothing. Canary tells you which one happened, and how many tests it
+        read.
+      </p>
+      <div class="answers">
+        {
+          ANSWERS.map(({ image, title, text, output }) => (
+            <div class="answer">
+              <Image src={image} alt="" width={96} height={96} densities={[1, 2]} />
+              <div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </div>
+              <pre>{output}</pre>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="own band dark">
+    <div class="wrap split">
+      <div>
+        <h2>It happened to us first</h2>
+        <p class="intro">
+          Three of Canary’s own tests passed against the bugs they were written
+          to catch. CI was green the whole time.
+        </p>
+        <p class="intro">
+          We fixed or replaced all three, then built checks for tests like these
+          into Canary. They run on our own tests in every pull request, and we
+          keep hardening them.
+        </p>
+        <p class="more">
+          <a href="https://github.com/bop-clocktower/canary/issues/486"
+            >Read the issue</a
+          >
+        </p>
+      </div>
+      <ul>
+        <li>
+          <h3>The command quit too early</h3>
+          <p>
+            The test checked that no file was written. The command had already
+            stopped before it could write one.
+          </p>
+        </li>
+        <li>
+          <h3>The code was never reached</h3>
+          <p>
+            The test’s input could never get to the branch it was named after.
+          </p>
+        </li>
+        <li>
+          <h3>The words matched either way</h3>
+          <p>
+            The test looked for a phrase that also appears when the step is
+            skipped.
+          </p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap split">
+      <div>
+        <h2>More questions it can answer</h2>
+        <p class="intro">
+          These run on fixed rules, so the same files give the same answer. No
+          AI model decides.
+        </p>
+        <p class="more"><a href="/features/">See all features</a></p>
+      </div>
+      <dl class="questions">
+        <div>
+          <dt>Will this test fail at random?</dt>
+          <dd>Looks for patterns that cause flaky tests, like fixed waits.</dd>
+          <dd><code>canary flake-check path/to/tests</code></dd>
+        </div>
+        <div>
+          <dt>What should we test first?</dt>
+          <dd>
+            Ranks files by how often they change, how much depends on them and
+            how well they’re covered.
+          </dd>
+          <dd><code>canary critical-areas</code></dd>
+        </div>
+        <div>
+          <dt>Is this suite ready for CI?</dt>
+          <dd>
+            Scores five checks. A check with no data is marked skipped, not
+            passed.
+          </dd>
+          <dd><code>canary ci-ready</code></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="install band" id="install">
+    <div class="wrap">
+      <h2>Install Canary</h2>
+      <p class="intro">
+        Needs Node 22 or newer. The checks need no API key and never run your
+        tests.
+      </p>
+      <dl>
+        <div>
+          <dt>Try it without installing</dt>
+          <dd>
+            <Command
+              text="npx -p canary-test-cli canary vacuity-check path/to/tests"
+            />
+          </dd>
+        </div>
+        <div>
+          <dt>Command line</dt>
+          <dd><Command text="npm install -g canary-test-cli@latest" /></dd>
+        </div>
+        <div>
+          <dt>Claude Code plugin, which can also write tests</dt>
+          <dd>
+            <Command
+              text="/plugin marketplace add https://github.com/bop-clocktower/canary#latest"
+            />
+            <Command text="/plugin install canary@bop-clocktower" />
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</Site>
+
+<style>
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--canary);
+  }
+  .hero > .cry {
+    --ring: var(--canary-deep);
+  }
+  .hero > .wrap {
+    position: relative;
+    padding-block: clamp(48px, 7vw, 88px) clamp(48px, 7vw, 96px);
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(2.2rem, 5.6vw, 4.75rem);
+    line-height: 1.04;
+  }
+  h1 span {
+    display: block;
+  }
+  .lede {
+    max-width: 34em;
+    margin: 24px auto 0;
+    font-size: 1.1875rem;
+    line-height: 1.5;
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin: 28px 0 clamp(36px, 5vw, 60px);
+  }
+
+  .answers {
+    margin-top: 48px;
+    border-top: 2px solid var(--charcoal);
+  }
+  .answer {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 12px clamp(20px, 3.5vw, 48px);
+    align-items: center;
+    padding-block: 24px;
+    border-bottom: 1px solid var(--paper-line);
+  }
+  .answer img {
+    width: 96px;
+    height: 96px;
+  }
+  .answer p {
+    margin-top: 4px;
+    color: var(--paper-muted);
+  }
+  .answer pre {
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 40px clamp(32px, 6vw, 96px);
+  }
+  .questions div + div {
+    margin-top: 28px;
+  }
+  .questions dt {
+    font-weight: 600;
+    font-size: 1.1875rem;
+    line-height: 1.35;
+  }
+  .questions dd {
+    margin-top: 4px;
+    max-width: 38em;
+    color: var(--paper-muted);
+  }
+  .questions code {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--charcoal);
+    font-size: 0.9375rem;
+  }
+
+  .own .intro,
+  .own li p {
+    color: var(--dark-muted);
+  }
+  .own li p {
+    max-width: 38em;
+  }
+  .own ul {
+    padding: 0;
+    list-style: none;
+  }
+  .own li + li {
+    margin-top: 28px;
+  }
+  .more {
+    margin-top: 28px;
+    font-weight: 600;
+  }
+
+  .install.band {
+    border-top: 1px solid var(--paper-line);
+  }
+  .install dl {
+    margin-top: 40px;
+  }
+  .install dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 8px clamp(32px, 6vw, 96px);
+    align-items: center;
+    padding-block: 24px;
+    border-top: 1px solid var(--paper-line);
+  }
+  .install dt {
+    font-weight: 600;
+    font-size: 1.1875rem;
+    line-height: 1.35;
+  }
+  .install dd {
+    display: grid;
+    gap: 10px;
+  }
+
+  @media (max-width: 960px) {
+    .install dl > div,
+    .split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 640px) {
+    .answer {
+      grid-template-columns: 64px minmax(0, 1fr);
+    }
+    .answer img {
+      width: 64px;
+      height: 64px;
+    }
+    .answer pre {
+      grid-column: 1 / -1;
+    }
+  }
+</style>
