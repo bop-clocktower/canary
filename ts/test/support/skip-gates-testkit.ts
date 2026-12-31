@@ -82,6 +82,7 @@ export const SILENT_GATES: Record<string, SilentGate> = {
   'ts/test/leak-gate-tree-mode.test.ts': windowsOnly,
   'ts/test/rewind-replay.test.ts': windowsOnly,
   'ts/test/scaling-curve-cli.test.ts': windowsOnly,
+  'ts/test/verify-run.test.ts': windowsOnly,
   'ts/test/workflow-discovery.test.ts': windowsOnly,
   'ts/test/write-symlink-escape.test.ts': windowsOnly,
   'ts/test/guardian-cli-default-deps.test.ts': {

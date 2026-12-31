@@ -83,7 +83,14 @@ export interface RecordContext {
   ranAgainst?: RanAgainst;
   /** Fallback clock for a report with no `startTime` (injected in tests). */
   nowMs: number;
+  /** Run on failure text first, while it is still whole. */
+  clean?: (text: string) => string;
 }
+
+/** What each row of a report needs. */
+export type RowContext = Pick<RecordContext, 'suite' | 'repo' | 'clean'> & {
+  runId: string;
+};
 
 /** `{suite}-{commit[:8]}-{epoch}` — identical to Python `make_run_id`. */
 export function makeRunId(

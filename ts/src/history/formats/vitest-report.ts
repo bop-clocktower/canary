@@ -14,6 +14,7 @@ import {
   FILE_FAILURE_SUFFIX,
   makeRunId,
   type RecordContext,
+  type RowContext,
   type RunInput,
   type TestResultInput,
 } from '../schema.js';
@@ -59,7 +60,7 @@ function toCanaryStatus(status: string | undefined): string {
 function toResultRow(
   assertion: VitestAssertion,
   file: VitestFile,
-  ids: { runId: string; suite: string; repo: string },
+  ids: RowContext,
 ): TestResultInput {
   const first = assertion.failureMessages?.[0];
   return {
@@ -75,7 +76,7 @@ function toResultRow(
     duration_ms: Math.round(assertion.duration ?? 0),
     ...(first === undefined
       ? {}
-      : { error_text: clipFailureText(String(first), 2000) }),
+      : { error_text: clipFailureText(String(first), 2000, ids.clean) }),
   };
 }
 
@@ -100,7 +101,7 @@ export function readVitestReport(
   const epochSeconds = Math.floor(startedMs / 1000);
   const runId = ctx.runId ?? makeRunId(ctx.suite, ctx.commitSha, epochSeconds);
 
-  const ids = { runId, suite: ctx.suite, repo: ctx.repo };
+  const ids = { ...ctx, runId };
   const results: TestResultInput[] = [];
   for (const file of report.testResults ?? []) {
     for (const row of fileRows(file)) results.push(toResultRow(row, file, ids));

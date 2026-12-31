@@ -117,6 +117,13 @@ describe('pytest-style report', () => {
 describe('surefire-style report', () => {
   const xml = fixture('surefire-style.xml');
 
+  it('keeps a failure when the same name is skipped later', () => {
+    const xml =
+      '<testsuite><testcase name="a"><failure/></testcase>' +
+      '<testcase name="a"><skipped/></testcase></testsuite>';
+    expect(byName(xml).get('a')?.['status']).toBe('failed');
+  });
+
   it('reads flakyFailure on a passing case as flaky', () => {
     const rows = byName(xml);
     expect(

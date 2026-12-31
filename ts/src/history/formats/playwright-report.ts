@@ -30,6 +30,7 @@ import {
 import {
   makeRunId,
   type RecordContext,
+  type RowContext,
   type RunInput,
   type TestResultInput,
 } from '../schema.js';
@@ -150,7 +151,10 @@ function testFile(entry: PwEntry): string {
   );
 }
 
-function errorText(attempts: PwAttempt[]): string | undefined {
+function errorText(
+  attempts: PwAttempt[],
+  clean: RowContext['clean'],
+): string | undefined {
   // The last attempt carrying one (G8): a flake's last failure, not its pass.
   const message = attempts
     .map((a) => a.error?.message ?? a.errors?.[0]?.message)
@@ -158,7 +162,7 @@ function errorText(attempts: PwAttempt[]): string | undefined {
     .pop();
   return message === undefined
     ? undefined
-    : clipFailureText(String(message), ERROR_TEXT_LIMIT);
+    : clipFailureText(String(message), ERROR_TEXT_LIMIT, clean);
 }
 
 function sumDurations(attempts: PwAttempt[]): number {
@@ -169,14 +173,11 @@ function sumDurations(attempts: PwAttempt[]): number {
   return Math.round(total);
 }
 
-function toResultRow(
-  entry: PwEntry,
-  ids: { runId: string; suite: string; repo: string },
-): TestResultInput {
+function toResultRow(entry: PwEntry, ids: RowContext): TestResultInput {
   const attempts = entry.test.results ?? [];
   const status = classify(entry.test, attempts);
   const failing = status === 'failed' || status === 'flaky';
-  const error = failing ? errorText(attempts) : undefined;
+  const error = failing ? errorText(attempts, ids.clean) : undefined;
   const own = ownLabel(
     (entry.test.annotations ?? [])
       .filter((a) => a.type === 'ran-against')
@@ -220,7 +221,7 @@ export function buildRunFromPlaywrightReport(
   const runId =
     ctx.runId ??
     makeRunId(ctx.suite, ctx.commitSha, Math.floor(started / 1000));
-  const ids = { runId, suite: ctx.suite, repo: ctx.repo };
+  const ids = { ...ctx, runId };
   const results = [
     ...collectEntries(parsed).map((e) => toResultRow(e, ids)),
     ...errorRows(parsed, ids),

@@ -190,6 +190,14 @@ const ROWS: GateRow[] = [
       invokeCanary(['verify', '--list'], { cwd: emptyTestDir(base) }),
   },
   {
+    command: 'verify (no journey marked critical)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['Not needed for this change', 'proved'],
+    run: (base) => invokeCanary(['verify'], { cwd: emptyTestDir(base) }),
+  },
+  {
     command: 'review-test (directory matching zero test files)',
     layer: 'engine',
     kind: 'gate',
