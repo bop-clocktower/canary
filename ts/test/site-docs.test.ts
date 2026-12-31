@@ -328,23 +328,22 @@ describe('when the site is checked', () => {
     );
   });
 
-  it('is on every PR that can change a page', () => {
+  // Required, so workflow-false-green.test.ts holds its triggers: every PR and
+  // every queue commit, with no path filter.
+  it('is a required check that builds the site', () => {
     const wf = loadYaml(
       readFileSync(join(REPO_ROOT, '.github/workflows/site-build.yml'), 'utf8'),
     ) as any;
-    expect(wf.on.pull_request.paths).toEqual(
-      expect.arrayContaining([
-        'site/**',
-        'docs/**',
-        'examples/**',
-        'agents/skills/lib/site-kit/fonts/**',
-      ]),
-    );
     expect(wf.jobs.build.steps.map((s: any) => s.run)).toContain(
       'npm run build --prefix site',
     );
-    // Every published page comes from a path that starts the workflow.
-    for (const { src } of PAGES) expect(src).toMatch(/^(docs|examples)\//);
+    const { required } = JSON.parse(
+      readFileSync(join(REPO_ROOT, '.github/required-checks.json'), 'utf8'),
+    );
+    expect(required).toContainEqual({
+      check: wf.jobs.build.name,
+      workflow: 'site-build.yml',
+    });
   });
 });
 

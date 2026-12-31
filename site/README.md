@@ -22,6 +22,6 @@ Canary helped and how it ended, and links to the pull request.
 
 `npm run build --prefix site` fails on a link to a page, file or heading that
 doesn't exist. [`site-build.yml`](../.github/workflows/site-build.yml) runs it
-on a PR, and [`site-deploy.yml`](../.github/workflows/site-deploy.yml) publishes
-the site every day. See [QA site](../docs/wiki/QA-Site.md) for the reports
-beside it.
+on every PR and has to pass before a merge, and
+[`site-deploy.yml`](../.github/workflows/site-deploy.yml) publishes the site
+every day. See [QA site](../docs/wiki/QA-Site.md) for the reports beside it.

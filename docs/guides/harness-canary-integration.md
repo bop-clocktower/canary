@@ -187,8 +187,9 @@ PR; everything else is advisory. In one breath: **`harness.yml`
 `harness-security.yml` (security scan + deps + validate), `guardian.yml` (the PR
 test-guardian: diff coverage and test-quality audit), `docs-lint.yml`
 (markdownlint, code fences, wiki diagrams), `leak-gate.yml` (the removed-symbol
-and proprietary-leak guard), and `validate-plugin.yml` (manifest/version
-consistency) — those workflows must be green to merge.** Canary's own
+and proprietary-leak guard), `validate-plugin.yml` (manifest/version
+consistency), and `site-build.yml` (the product site builds and its links
+resolve) — those workflows must be green to merge.** Canary's own
 `canary-ci-ready` / `canary-test-pipeline` and the harness `review-ci` /
 `pre-merge-brief` layers are **not** wired as required checks: they run in the
 developer's Claude Code session (or as a reviewer persona) and **inform** the

@@ -150,10 +150,14 @@ description: >
      a repo-local `.claude-plugin/schemas/plugin.schema.json`, so ship that
      schema too. It has nothing to check in a repo without a plugin.
 
-   Canary's own repo requires all eight in `.github/required-checks.json`: it is
-   public with a denylist, and it ships a plugin. Both add-ons protect facts
-   about canary's repo, not about every project that adopts canary, so a fork or
-   new project adds them only when the same fact is true of it.
+   - `site-build.yml` — only when the repo publishes a site from `site/`. It
+     builds the site and checks every link. It has nothing to build in a repo
+     without one.
+
+   Canary's own repo requires all nine in `.github/required-checks.json`: it is
+   public with a denylist, ships a plugin and has a site. The add-ons protect
+   facts about canary's repo, not about every project that adopts canary, so a
+   fork or new project adds them only when the same fact is true of it.
 
 3. **Wire up `guardian.yml`.** Canary's own `.github/workflows/guardian.yml` is
    the self-hosted version: it builds canary from `ts/`, runs canary's test
@@ -312,7 +316,8 @@ harness config yet.
 2. Review `harness.config.json` — layers match `llm`, `core`, `cli`. Entrypoints
    set to `agent`.
 3. Copy the six baseline CI workflow files from upstream. The fork is private
-   and ships no plugin, so it skips `leak-gate.yml` and `validate-plugin.yml`.
+   and has no plugin or site, so it skips `leak-gate.yml`, `validate-plugin.yml`
+   and `site-build.yml`.
 4. Run the security scan, generate the baseline ledger, commit.
 5. Open a PR. All six gates pass. Log to `CANARY_STATE.md`.
 

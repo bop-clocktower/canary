@@ -211,7 +211,8 @@
     {
       "check": "Validate plugin.json against schema",
       "workflow": "validate-plugin.yml"
-    }
+    },
+    { "check": "product site builds", "workflow": "site-build.yml" }
   ],
 
   "advisory": [
@@ -294,11 +295,6 @@
       "check": "browser-e2e (real Chromium)",
       "workflow": "browser-e2e.yml",
       "reason": "Path-filtered by design (#608 P3): it installs Playwright and a Chromium and drives canary-cry's fixture shop, which only means something when canary-cry, its fixture app or the e2e suite changed. Since #1884 (renamed from cry-e2e) it also drives the case-review page, so the site kit and canary-barda are in its paths too, for the same reason. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). It also depends on the npm registry and the Playwright browser CDN, and a download flake must not read as a code failure. The offline half of the same contract (verdicts, exit codes, the executor with Playwright stubbed) is in the required agents/skills suite."
-    },
-    {
-      "check": "product site builds",
-      "workflow": "site-build.yml",
-      "reason": "Path-filtered by design: it installs Astro and builds the product site, which only means something when the site, or the docs and examples it publishes, changed. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). The half that needs no install, converting every published guide and resolving its links, is in the required ts suite (site-docs.test.ts)."
     }
   ],
 
@@ -522,7 +518,7 @@
         "blocking": true,
         "parameters": {
           "strict_required_status_checks_policy": true,
-          "contexts": 13
+          "contexts": 14
         },
         "reason": [
           "The `required` list above IS this rule's context set, and unlike",
@@ -532,7 +528,7 @@
           "explained in `mergePolicy` above; it is an observation, not a",
           "declaration, which is how it drifted for three weeks.",
           "",
-          "`contexts` is a COUNT, not a list, so that the 13 strings live in",
+          "`contexts` is a COUNT, not a list, so that the 14 strings live in",
           "exactly one place in this file and cannot disagree with themselves."
         ]
       },
@@ -551,7 +547,7 @@
         "reason": [
           "Applied 2026-12-23, after #2090 made every required check report",
           "on `merge_group`. A PR merges only through the queue, as a commit",
-          "built on `main` plus every entry ahead of it, and only once all 13",
+          "built on `main` plus every entry ahead of it, and only once all 14",
           "required checks pass on that combined commit, so the absolute",
           "ratchets measure what actually lands (#660, #678). The parameters",
           "mirror `mergePolicy.mergeQueue`; the ruleset is authoritative.",
