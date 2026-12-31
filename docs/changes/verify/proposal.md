@@ -33,8 +33,17 @@ a PR or fails when one has no proof.
 2. One command runs them against a running app and fails when one isn't proved.
 3. On a PR, it runs only the journeys the change can affect. When it can't tell,
    it runs them all.
-4. A PR can't drop, unmark or relabel its way past a journey it breaks.
+4. A PR can't drop, unmark or relabel its way past a journey it breaks. What it
+   can still do is listed under [what this can't catch](#what-this-cant-catch).
 5. No result reads as proof when nothing was proved.
+6. No login value reaches the output.
+
+### Assumptions
+
+- The app is already running, and the team's tests know its address.
+- The checkout has enough git history to find where the PR left the base branch.
+  In CI that means a full fetch.
+- The test command accepts file paths at the end, as Playwright and Vitest do.
 
 ### Not in this change
 
@@ -119,10 +128,18 @@ canary verify [--base <ref>] [--list] [--json]
 - A journey from a template is marked by declaring its `id` with
   `"critical": true`. If `journeys` points to another file, that file is read
   from the base branch too.
+- "Base" means the commit where the PR left the base branch, the same one its
+  changes are measured from.
+- Everything else that shapes a journey also comes from the base: `extends`,
+  templates, `notApplicable`, `noUi` and `ignore`.
 - `coverage-map` ignores `verify` and `critical` when it grades. Its numbers
   don't change.
-- The first PR that adds this config has nothing on the base branch, so it exits
-  3 there. It takes effect once merged.
+- If the base has no critical journey or no `verify` block, the PR exits 3. So
+  the first PR that adds this config exits 3, and it takes effect once merged.
+  Make `verify` a required check only after that.
+- These are config errors and exit 2: a missing `command` or `report`, a
+  `minutes` that isn't above zero, and a journey that is both critical and
+  `notApplicable`.
 - When a PR changes any of these fields, the report says which.
 
 ### Which journeys run
@@ -130,11 +147,16 @@ canary verify [--base <ref>] [--list] [--json]
 First match wins, for the whole change:
 
 1. No `--base`: all critical journeys.
-2. A lockfile or test config changed: all of them. `canary check` already has
-   this list.
+2. A lockfile, test config or the coverage config changed: all of them. That
+   includes files and templates the coverage config points to. `canary check`
+   already has the list for the first two.
 3. A changed file matches no journey's `paths` and isn't in `unrelated`: all of
    them. The report names the file.
 4. Otherwise: the critical journeys whose `paths` match a changed file.
+
+A critical journey with no `paths` runs on every PR, because canary can't tell
+what affects it. Deleted files count as changed, and so do both names of a moved
+file.
 
 A file that matches only journeys that aren't critical runs nothing. The team
 said where that file belongs.
@@ -145,21 +167,31 @@ they passed.
 
 ### Which tests run
 
-The `api` and `ui_e2e` test files that belong to those journeys, as
-`coverage-map` places them. A critical journey with no such file is not proved.
-The report says it has no test to run.
+The `api` and `ui_e2e` test files that belong to those journeys. `coverage-map`
+places a file by the journeys named in past results, then by `paths`, then by
+its deployable. There are no results before the run, so `verify` uses only the
+last two. A critical journey with no such file is not proved. The report says it
+has no test to run.
 
 ### Running
 
 1. Check that every name in `env` is set and not empty. If one isn't, print the
    names, run nothing and exit 3.
-2. Run the command once, with all the files. Pass the environment through.
+2. Run the command once, with all the files. Pass the environment through. If it
+   can't be started, say so and exit 2.
 3. At the time limit, stop the command and everything it started.
-4. Read the report. If this run didn't write it, nothing is proved. An older
-   file at that path is never read as this run's result.
+4. Read the report. It counts only if it changed after the command started, so
+   an older file is never read as this run's result. If it is missing, old or
+   unreadable, nothing is proved.
+5. Match results to the files that were asked for. A file with no result is
+   named, and if the time limit was hit its journey is not proved. Results from
+   other files are listed and prove nothing.
 
-Output from the tests goes through the redaction canary already uses. Values of
-the variables in `env` are removed as well.
+Playwright reads each file argument as a pattern, so special characters in a
+path need escaping. If a path still doesn't match, step 5 names the file.
+
+Text copied from the tests goes through the redaction canary already uses.
+Values of the variables in `env` are removed as well, however short.
 
 ### Verdicts
 
@@ -170,7 +202,11 @@ the variables in `env` are removed as well.
 | Not proved | Anything else: only mocked, disputed or unknown results, all skipped, no tests, cut off |
 
 - Labels follow the "ran against" rules, including the check for mocks in the
-  test file. Canary can only lower a label.
+  test file. Canary can only lower a label. That check reads JavaScript,
+  TypeScript and Python. Files in other languages keep their label and are
+  listed as unchecked.
+- `verify.ranAgainst` labels the whole run. A test's own label still applies,
+  and the weaker one wins.
 - A mocked pass beside a live one doesn't block the journey. It is counted.
 - A test that passed on a retry counts as a pass, and the report says so.
 - Skipped tests are listed by name, so a journey can't go quiet unnoticed.
@@ -194,8 +230,11 @@ Ran all 3: src/lib/http.ts belongs to no journey
 | ---- | --------------------------------------------------------------------------------------------------------------- |
 | 0    | Every journey that had to run is proved, or none was needed for this change                                     |
 | 1    | At least one is failed or not proved                                                                            |
-| 2    | Usage error, or a config that can't be read                                                                     |
-| 3    | Nothing could be checked: no journey is marked critical, a variable isn't set, or the base branch can't be read |
+| 2    | Usage error, a config that can't be read or isn't valid, or a command that can't be started                     |
+| 3    | Nothing could be checked: no journey is marked critical, a variable isn't set, or the base has no usable config |
+
+CI has to treat 3 as a failure. Otherwise a PR can get past a journey by making
+the check impossible to run.
 
 `canary check` falls back to scanning everything when the base is missing.
 `verify` can't, because it would have to trust the PR's own list of journeys.
@@ -220,6 +259,9 @@ secrets.
   test file looks clean.
 - **A weakened test.** A PR can edit a journey's test so it checks less.
   `canary check` catches some of these.
+- **A faked run.** The command and report path come from the PR, so a PR can
+  point them at a script that writes a passing report. The report says when
+  either one changed, so a reviewer can look.
 - **Wrong `paths`.** If a file is listed under the wrong journey, the right one
   is skipped on the PR. The full run on `main` or nightly is the backstop.
 - **An old deployment.** Canary doesn't know which commit the app is running.
@@ -231,9 +273,11 @@ secrets.
 
 - **Reused:** change detection and the test-setup list from `canary check`, and
   config, test placement and labels from `coverage-map`.
-- **New:** reading the config from a commit, choosing journeys, running with a
-  time limit, and verdicts. The current test runner stops only the process it
-  started, so a dev server or browser could be left running.
+- **New:** reading the config and templates from a commit, a label for a whole
+  run, choosing journeys, running with a time limit, and verdicts. The current
+  test runner stops only the process it started, so a dev server or browser
+  could be left running. Stopping the rest works differently on Windows, so
+  phase 2 tests it there too.
 - **Registrations:** both `entropy.entryPoints` lists and the gate registry.
 - **Docs:** a guide for `verify`, the config table in the `coverage-map` guide,
   the README command table and `CHANGELOG.md`.
@@ -268,14 +312,23 @@ secrets.
     journeys without results are not proved. (Goal 5)
 12. If a variable in `env` isn't set, then `verify` names it, starts nothing and
     exits 3. (Goal 5)
-13. No value of a variable in `env` appears in the text or JSON output.
+13. No value of a variable in `env` appears in the text or JSON output. (Goal 6)
 14. A PR that moves a journey's tests and updates `paths` and `command` can
     pass. (Goal 4)
 15. `--list` starts no process and names the reason for each journey. (Goal 3)
 16. Adding `critical` and `verify` to a config doesn't change any `coverage-map`
-    number.
+    number. (Keeps today's behavior)
 17. A deliberate break in a critical journey of the canary site fails `verify`,
     and undoing it passes. (Goal 2)
+18. When a PR changes the coverage config, or a file or template it points to,
+    every critical journey runs. (Goal 4)
+19. When a PR unmarks a critical journey and makes it `notApplicable`, or
+    changes the template it comes from, `verify --base` doesn't use that change.
+    (Goal 4)
+20. A critical journey with no `paths` runs on every PR. (Goal 3)
+21. A chosen file with no result in the report is named, and a result from any
+    other file proves nothing. (Goal 5)
+22. When a PR changes `command` or `report`, the report says so. (Goal 4)
 
 ## Implementation order
 
@@ -292,8 +345,20 @@ We stop after each phase to look at the results.
 
 ## Open questions
 
-1. **Time limit:** is 10 minutes right for a PR? It's a guess. The canary site
+The first three came out of the review. The spec is written to the answer it
+recommends.
+
+1. **A PR can change the run command.** Taking it from the base would stop a
+   faked run, but a PR couldn't move or rename its tests in one step. This spec
+   keeps it on the PR and reports the change.
+2. **One command.** A journey tested by both Playwright and an API runner needs
+   two. This spec has one, and names the files it didn't run. Teams can wrap
+   both in a script. A list of commands can come when a real project needs it.
+3. **Which base commit.** Using the point where the PR left the base branch
+   means a journey marked critical since then isn't required until the PR is
+   updated. Using the newest one would fail PRs for tests they don't have yet.
+4. **Time limit:** is 10 minutes right for a PR? It's a guess. The canary site
    will give us a first real number.
-2. **Nothing needed:** should a PR that affects no critical journey exit 0? This
+5. **Nothing needed:** should a PR that affects no critical journey exit 0? This
    spec says yes. Exit 3 would block every docs PR wherever `verify` is a
    required check.
