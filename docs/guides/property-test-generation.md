@@ -1,5 +1,9 @@
 # canary-harley — property test generation
 
+A property test checks a rule that should always be true, using many random
+inputs instead of one example you picked.
+[Test types](test-types.md#property-tests) has an example.
+
 `canary-harley` proposes candidate invariants from the function signatures in
 one source file, and writes a seeded property test only for a candidate a human
 confirmed. The design is recorded in the

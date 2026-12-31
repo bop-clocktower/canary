@@ -80,9 +80,28 @@ export const SECTIONS = [
   {
     slug: 'guides',
     title: 'Guides',
-    about:
-      'One guide per job, with the commands to run and what they tell you.',
+    about: 'Testing basics, then one guide per job with the commands to run.',
     groups: [
+      {
+        label: 'Testing basics',
+        pages: [
+          guide(
+            'test-levels',
+            'Test levels',
+            'Unit, integration, API and end to end, and how to pick one.',
+          ),
+          guide(
+            'test-types',
+            'Test types',
+            'Smoke, regression, load, property and the rest, in plain words.',
+          ),
+          guide(
+            'choosing-test-cases',
+            'Choosing what to test',
+            'How to pick the inputs most likely to find a bug, and what each approach is called.',
+          ),
+        ],
+      },
       {
         label: 'Check your tests',
         pages: [
