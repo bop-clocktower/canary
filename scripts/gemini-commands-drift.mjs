@@ -24,7 +24,7 @@
 //
 // The claude-code half drifted the same way and was checked by nothing until
 // #1269: five commands missing, one hand-edited. It has one exception:
-// `canary-ship` is internal to this repo (INTERNAL_SKILLS in
+// `review-and-merge` is internal to this repo (INTERNAL_SKILLS in
 // ts/test/plugin-skills.test.ts), so its command is generated but must not be
 // committed. The exception is checked too: committing that file fails, and so
 // does an exception the generator no longer emits.
@@ -36,7 +36,7 @@
 //
 // Exit codes follow the repo's gate convention (#508):
 //   0 = on BOTH platforms, every generated command is committed, byte for
-//       byte, and nothing else (canary-ship aside)
+//       byte, and nothing else (review-and-merge aside)
 //   1 = DRIFT on either platform — changed, missing or stale files, or a broken
 //       exception; the message gives the regenerate command. Outranks 3.
 //   2 = usage error
@@ -72,7 +72,7 @@ const SKILLS_DIR = join('agents', 'skills', 'claude-code');
 /** `uncommitted`: generated, and must NOT be committed. See the header. */
 const PLATFORMS = [
   { name: 'gemini-cli', ext: '.toml', uncommitted: [] },
-  { name: 'claude-code', ext: '.md', uncommitted: ['canary-ship.md'] },
+  { name: 'claude-code', ext: '.md', uncommitted: ['review-and-merge.md'] },
 ];
 const outDir = (platform) =>
   join('agents', 'commands', platform.name, 'harness');

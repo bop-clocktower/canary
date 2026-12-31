@@ -118,13 +118,19 @@ describe('skill frontmatter', () => {
 
   // The folder is the bare slash name and `name:` keeps the canary- prefix,
   // so the plugin lists `/canary:ivy` with `canary-ivy` as its alias (#1773).
-  it('skill frontmatter name is canary-<directory>', () => {
+  // A skill named after that change has no old name to keep, so it is bare.
+  const BARE_NAMES = ['review-and-merge'];
+
+  it('skill frontmatter name is canary-<directory>, or bare if listed', () => {
     const mismatches: string[] = [];
     for (const skillMd of skillMds()) {
       const fm = frontmatter(skillMd) ?? {};
       const name = String(fm.name ?? '').trim();
       const dirName = relative(SKILLS_DIR, dirname(skillMd));
-      if (name && name !== `canary-${dirName}`) {
+      const expected = BARE_NAMES.includes(dirName)
+        ? dirName
+        : `canary-${dirName}`;
+      if (name && name !== expected) {
         mismatches.push(`${dirName} → declares name '${name}'`);
       }
     }

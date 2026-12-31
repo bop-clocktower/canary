@@ -100,14 +100,14 @@ function writeAt(rel: string, body: string | Buffer): void {
 
 /**
  * A repo whose committed commands match what the fake generator emits. The
- * internal canary-ship is generated for both and committed for gemini only.
+ * internal review-and-merge is generated for both and committed for gemini only.
  */
 function inSyncRepo(): void {
-  for (const name of ['canary-alpha', 'canary-beta', 'canary-ship']) {
+  for (const name of ['canary-alpha', 'canary-beta', 'review-and-merge']) {
     const body = `# ${name}\n`;
     writeAt(join('agents', 'skills', 'claude-code', name, 'SKILL.md'), body);
     writeAt(join(OUT_DIR, `${name}.toml`), `# generated\n${body}`);
-    if (name === 'canary-ship') continue;
+    if (name === 'review-and-merge') continue;
     writeAt(join(CLAUDE_DIR, `${name}.md`), `# generated\n${body}`);
   }
 }
@@ -125,7 +125,7 @@ describe('gemini-commands-drift — in sync', () => {
     expect(r.status, r.output).toBe(0);
     expect(r.output).toMatch(/3 of 3 gemini-cli commands match/);
     expect(r.output).toMatch(/2 of 2 claude-code commands match/);
-    expect(r.output).toMatch(/not committed on purpose: canary-ship\.md/);
+    expect(r.output).toMatch(/not committed on purpose: review-and-merge\.md/);
   });
 });
 
@@ -193,7 +193,7 @@ describe('gemini-commands-drift — drift is a failure', () => {
     expect(readdirSync(join(root, OUT_DIR)).sort()).toEqual([
       'canary-alpha.toml',
       'canary-beta.toml',
-      'canary-ship.toml',
+      'review-and-merge.toml',
     ]);
     expect(readdirSync(join(root, CLAUDE_DIR)).sort()).toEqual([
       'canary-alpha.md',
@@ -214,7 +214,10 @@ describe('gemini-commands-drift — files the generator did not write', () => {
     ['the other platform extension', join(CLAUDE_DIR, 'canary-x.toml')],
     ['the other platform extension', join(OUT_DIR, 'canary-x.md')],
     ['no extension', join(OUT_DIR, 'constructor')],
-    ['the exception in a subfolder', join(CLAUDE_DIR, 'sub', 'canary-ship.md')],
+    [
+      'the exception in a subfolder',
+      join(CLAUDE_DIR, 'sub', 'review-and-merge.md'),
+    ],
   ];
 
   it.each(strays)('%s is drift, and --write leaves it (%s)', (_why, rel) => {
@@ -327,35 +330,40 @@ describe('gemini-commands-drift — symlinks are never followed', () => {
   );
 });
 
-// #1269: canary-ship encodes this repo's own maintenance, so its claude-code
+// #1269: review-and-merge encodes this repo's own maintenance, so its claude-code
 // command stays out of the tree. The exception is itself checked: an allowance
 // nobody looks at would keep passing after it stopped being true.
-describe('gemini-commands-drift — the canary-ship exception', () => {
-  const shipSkill = join('agents', 'skills', 'claude-code', 'canary-ship');
+describe('gemini-commands-drift — the review-and-merge exception', () => {
+  const shipSkill = join('agents', 'skills', 'claude-code', 'review-and-merge');
 
-  it('a committed claude-code canary-ship exits 1, even byte-identical', () => {
+  it('a committed claude-code review-and-merge exits 1, even byte-identical', () => {
     inSyncRepo();
-    writeAt(join(CLAUDE_DIR, 'canary-ship.md'), '# generated\n# canary-ship\n');
+    writeAt(
+      join(CLAUDE_DIR, 'review-and-merge.md'),
+      '# generated\n# review-and-merge\n',
+    );
     const r = check();
     expect(r.status, r.output).toBe(1);
-    expect(r.output).toMatch(/internal: canary-ship\.md/);
+    expect(r.output).toMatch(/internal: review-and-merge\.md/);
   });
 
-  it('--write removes a committed claude-code canary-ship', () => {
+  it('--write removes a committed claude-code review-and-merge', () => {
     inSyncRepo();
-    writeAt(join(CLAUDE_DIR, 'canary-ship.md'), 'x\n');
+    writeAt(join(CLAUDE_DIR, 'review-and-merge.md'), 'x\n');
     expect(check(['--write']).status).toBe(0);
-    expect(readdirSync(join(root, CLAUDE_DIR))).not.toContain('canary-ship.md');
+    expect(readdirSync(join(root, CLAUDE_DIR))).not.toContain(
+      'review-and-merge.md',
+    );
   });
 
   it('an exception the generator no longer emits exits 1, also on --write', () => {
     inSyncRepo();
     rmSync(join(root, shipSkill), { recursive: true });
-    rmSync(join(root, OUT_DIR, 'canary-ship.toml'));
+    rmSync(join(root, OUT_DIR, 'review-and-merge.toml'));
     for (const args of [[], ['--write']]) {
       const r = check(args);
       expect(r.status, r.output).toBe(1);
-      expect(r.output).toMatch(/unused exception: canary-ship\.md/);
+      expect(r.output).toMatch(/unused exception: review-and-merge\.md/);
     }
   });
 

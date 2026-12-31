@@ -4,7 +4,7 @@
  * With no `agents` key, Claude Code scans `agents/` recursively and names each
  * nested file after its path, so every SKILL.md, generated command and
  * gemini-cli mirror under `agents/` registered as a fake agent type
- * (`canary:skills:claude-code:canary-ship:canary-ship`), a name that looks
+ * (`canary:skills:claude-code:canary-ivy:canary-ivy`), a name that looks
  * like a skill but cannot be invoked as one. Declaring `agents` replaces that
  * scan. This test keeps the declaration equal to the real agents: the
  * top-level `agents/*.md` files, no more (nothing nested), no fewer (a new

@@ -261,7 +261,7 @@ via slash commands.
   skill scan reads only a top-level `skills/`, so `plugin.json` **declares**
   `skills` as one path per adopter-facing skill folder (this key adds to the
   default scan; `agents` replaces it). Without it a plugin-only install got no
-  canary skills (#1210). Repo-internal skills (`canary-ship`,
+  canary skills (#1210). Repo-internal skills (`review-and-merge`,
   `canary-setup-harness`, `canary-add-framework`) are deliberately left out so
   they never reach plugin users; never register the parent directory. A new
   skill must be added to `skills` or to `INTERNAL_SKILLS` in

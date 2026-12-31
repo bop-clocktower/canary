@@ -46,6 +46,24 @@ one-line doc fix.
    on `main` itself.
 3. On a working branch, carry on.
 
+### Review before you push
+
+Passing gates are not a review. Before the first push of anything beyond docs,
+comments or copy, in this order:
+
+1. Pass the local gates, then commit without pushing.
+2. Run the review and resolve phases of the
+   [`review-and-merge` skill](agents/skills/claude-code/review-and-merge/SKILL.md)
+   (`/canary:review-and-merge` in Claude Code): a correctness review and an
+   adversarial one, canary's own checks when tests changed, and design-craft
+   when something people look at changed.
+3. Fix what they find, with regression tests, and rerun the gates.
+4. Commit the fixes, push and open the PR. Stop there unless you were asked to
+   merge.
+
+No harness installed? Get both reviews from any reviewer who didn't write the
+change, and say in the PR what you couldn't run.
+
 ### Branch Naming
 
 `<prefix>/<kebab-case-slug>`, with a slug of 60 characters or less. Prefixes:

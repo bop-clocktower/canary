@@ -151,7 +151,7 @@ if (o === -1) {
     const d = path.join('agents', 'commands', host, 'harness');
     fs.mkdirSync(d, { recursive: true });
     fs.writeFileSync(path.join(d, file), 'x\\n');
-    if (host === 'claude-code') fs.writeFileSync(path.join(d, 'canary-ship.md'), 'x');
+    if (host === 'claude-code') fs.writeFileSync(path.join(d, 'review-and-merge.md'), 'x');
   }
   process.exit(0);
 }

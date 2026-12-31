@@ -56,8 +56,9 @@ they are two doors into one room.
 > #1269). To bring both back in line, run
 > `node scripts/gemini-commands-drift.mjs --write` and commit the result. Run
 > the script without `--write` to check them. A command that needs more than
-> `Read` declares its `tools` in `skill.yaml`; `canary-ship` is internal, so its
-> Claude Code command is deliberately not committed.
+> `Read` declares its `tools` in `skill.yaml`; `review-and-merge` is internal,
+> so its generated Claude Code command is deliberately not committed. This repo
+> has a hand-written `/canary:review-and-merge` in `.claude/commands/` instead.
 
 ### Canonical capability names
 

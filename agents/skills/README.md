@@ -43,13 +43,13 @@ agents/skills/
 │   ├── canary-pr-guardian/
 │   ├── canary-promote-test/
 │   ├── canary-question/
+│   ├── review-and-merge/
 │   ├── canary-rewind/
 │   ├── canary-savant/
 │   ├── canary-screech/
 │   ├── canary-shiva/
 │   ├── canary-setup-harness/
 │   ├── canary-shadow/
-│   ├── canary-ship/
 │   ├── canary-signal/
 │   ├── canary-starling/
 │   ├── canary-strix/
@@ -280,8 +280,9 @@ slash-command entry points.
   posts fidelity-labeled findings (coverage-verified › graph-verified ›
   heuristic) on a sticky PR comment, with optional at-desk authoring of missing
   tests. Gate defaults to soft. Invoked by `/canary-pr-guardian`.
-- [`canary-ship`](./claude-code/ship/SKILL.md) — The ship gate for a
-  finished, locally-green change: parallel adversarial review of the diff,
+- [`review-and-merge`](./claude-code/review-and-merge/SKILL.md) — Reviews a
+  finished, locally-green change before the push: parallel adversarial review of
+  the diff, canary's own checks and design-craft where they fit,
   resolve confirmed findings with regression tests, then commit, PR, and
   squash-merge while watching CI to green. Bakes in this repo's conventions (no
   co-author trailer, squash, prettier, exclude local IDE churn, roadmap update).
