@@ -141,7 +141,7 @@ See `docs/guides/company-knowledge.md` for the `otel_exporter_endpoint` field.
 - name: Correlate tests to HTTP spans
   if: always()
   run: |
-    canary skills run canary-instrument -- \
+    canary skills run canary-instrument --allow-executable-skills -- \
       --spans test-results/trace --output test-results
 
 - name: Upload run.json

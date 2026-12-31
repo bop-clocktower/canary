@@ -112,8 +112,13 @@ so a failed test step does not suppress the siren:
 - name: Broken-main siren
   if: always()
   run: |
-    canary skills run canary-screech -- \
+    canary skills run canary-screech --allow-executable-skills -- \
       --history test-results/reports/history-v2.jsonl \
       --out test-results/reports/screech.md \
       --strict
 ```
+
+`--allow-executable-skills` is needed in CI: without a terminal, `canary` won't
+run a skill's script unless you opt in. Canary runs this on its own `main` in
+the `broken-main` job of
+[`dogfood.yml`](https://github.com/bop-clocktower/canary/blob/main/.github/workflows/dogfood.yml).

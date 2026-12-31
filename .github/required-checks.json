@@ -218,14 +218,19 @@
       "reason": "Advisory by design until the #486 exit criterion is met on measured evidence: 20 consecutive mutant-producing PRs at a false-survivor rate <= 10% with p90 runtime inside the 10-minute budget (spec D5). Today it can only abstain, and does so loudly: @stryker-mutator/vitest-runner 10.0.0 runs zero tests per mutant on vitest 5 (stryker-js#6210), so a run under it would report every covered mutant as survived. Note the job exits 0 on survivors BUT the command itself exits 1, and an abstention exits 3 rather than passing -- what is advisory is the blocking, never the denominator."
     },
     {
-      "check": "Test quality (canary on canary)",
+      "check": "Test lint (canary review-test)",
       "workflow": "dogfood.yml",
-      "reason": "Precision not yet known (ADR 0010). The dogfood jobs run canary against canary and currently report a 409-finding baseline that #544 has not triaged. Promoting before the triage would block every PR on findings nobody has confirmed are real."
+      "reason": "Advisory while its precision is unknown (ADR 0010, #544): it reported 57 findings on canary's own suites on 2026-12-31 and nobody has triaged them. It does fail when a path matches no tests or a count can't be read."
+    },
+    {
+      "check": "Flake lint (canary flake-check)",
+      "workflow": "dogfood.yml",
+      "reason": "Advisory while its precision is unknown (ADR 0010, #544): it reported 13 findings on canary's own suites on 2026-12-31 and nobody has triaged them. It does fail when a path matches no tests or a count can't be read."
     },
     {
       "check": "Doctor and Node floor (from a packed install)",
       "workflow": "dogfood.yml",
-      "reason": "Same dogfood baseline as above (#544). Also exercises a packed npm install, which depends on registry availability, so a network flake would read as a code failure."
+      "reason": "Exercises a packed npm install, which depends on registry availability, so a network flake would read as a code failure."
     },
     {
       "check": "Skill surface integrity",
@@ -238,9 +243,14 @@
       "reason": "Not a gate, and skipped on PRs. It reports on accumulated run history, so its verdict depends on prior runs rather than on one PR's diff. It runs on push to main, which is where that history is kept."
     },
     {
+      "check": "Broken-main alarm (canary-screech)",
+      "workflow": "dogfood.yml",
+      "reason": "Not a gate, and skipped on PRs. It runs on push to main after Fleet health and goes red when the run just recorded had failing tests, so its verdict is about main, not about one PR's diff."
+    },
+    {
       "check": "Deleted-test guard (canary-katana)",
       "workflow": "dogfood.yml",
-      "reason": "Advisory by design — canary-katana records deleted and skipped tests and alarms only when the deletion removes the last coverage of a high-risk symbol. Same dogfood baseline (#544)."
+      "reason": "Advisory by design — canary-katana records deleted and skipped tests and alarms only when the deletion removes the last coverage of a high-risk symbol. It has had a critical-areas map to alarm against only since 2026-12-31, so how often it is wrong is not known yet."
     },
     {
       "check": "measure",

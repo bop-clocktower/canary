@@ -23,7 +23,11 @@ canary critical-areas --coverage reports/lcov.info
 - `--coverage <file>`: a coverage report, default the first conventional one
   found. A relative path resolves against the current directory.
 
-Katana has no default path for this file, so pass it with `--critical-areas`.
+Katana reads `.canary/critical-areas.json` by default. If you wrote the map
+somewhere else, pass that path with `--critical-areas`. The file is git-ignored,
+so in CI write it in the same job, before katana. Canary does this in the
+`katana` job of [`dogfood.yml`](../../.github/workflows/dogfood.yml).
+
 Katana also reads the file's `generated` stamp: a map older than its
 `--max-age-days` (default 30) is reported as stale, and a map without a usable
 stamp as unverifiable. Under `--strict` either makes a run with no alarm exit

@@ -14,6 +14,15 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Fixed
+
+- **The CI examples for six skills work.** `blackhawk`, `fail-fast`,
+  `instrument`, `katana`, `screech` and `signal` were missing
+  `--allow-executable-skills`, so in CI they exited 3 without running. The
+  katana example now writes the critical-areas map first, because katana can't
+  alarm without it, and the critical-areas guide says katana reads
+  `.canary/critical-areas.json` by default.
+
 ## [12.1.0] - 2026-12-31
 
 A minor release about proving the tests that matter. `canary check` fails a PR
