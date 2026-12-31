@@ -477,10 +477,10 @@ Python from the plugin hooks and maintenance scripts. There is no longer a
   `start_index` where the report has start times; the reader accepts v2 and v3.
   Rows written before that keep their old values. Canary's own store persists
   between CI runs: the `fleet-health` job in `dogfood.yml` restores it from the
-  Actions cache (keyed per branch, falling back to `main`) before `record`,
-  saves it after, and annotates a warning while the store holds fewer runs than
-  the flake-verdict minimum. **Retention (#1024):** `record` stays append-only
-  and unbounded on write, so nothing a consumer records is dropped behind their
+  Actions cache before `record` (it runs on push to `main` only), saves it
+  after, and annotates a warning while the store holds fewer runs than the
+  flake-verdict minimum. **Retention (#1024):** `record` stays append-only and
+  unbounded on write, so nothing a consumer records is dropped behind their
   back; retention is a separate, explicit verb, `canary history trim --keep <n>`
   (local NDJSON stores only — it refuses rather than no-ops when a db-url is
   configured). A run with no readable timestamp is always kept, with a warning.

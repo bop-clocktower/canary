@@ -4,18 +4,18 @@ Canary's **dev-time CI gates** consume the harness CLI
 (`@harness-engineering/cli`). The runtime CLI shipped to users (`npm/`) stays
 cleanly decoupled and depends on none of this. The consumed subcommands are:
 
-| Subcommand         | Used by (workflow)                                 |
-| ------------------ | -------------------------------------------------- |
-| `ci check`         | `harness.yml`                                      |
-| `graph scan`       | `harness.yml`                                      |
-| `traceability`     | `harness.yml`                                      |
-| `validate`         | `harness-architecture.yml`, `harness-security.yml` |
-| `check-deps`       | `harness-architecture.yml`, `harness-security.yml` |
-| `check-security`   | `harness-security.yml`                             |
-| `check-docs`       | `harness-quality.yml`                              |
-| `cleanup`          | `harness-quality.yml`                              |
-| `check-arch`       | `refresh-arch-baseline.yml`, `harness.yml`         |
-| `snapshot capture` | `arch-snapshot.yml`                                |
+| Subcommand         | Used by (workflow)                         |
+| ------------------ | ------------------------------------------ |
+| `ci check`         | `harness.yml`                              |
+| `graph scan`       | `harness.yml`                              |
+| `traceability`     | `harness.yml`                              |
+| `validate`         | `harness-security.yml`                     |
+| `check-deps`       | `harness-security.yml`                     |
+| `check-security`   | `harness-security.yml`                     |
+| `check-docs`       | `harness-quality.yml`                      |
+| `cleanup`          | `harness-quality.yml`                      |
+| `check-arch`       | `refresh-arch-baseline.yml`, `harness.yml` |
+| `snapshot capture` | `arch-snapshot.yml`                        |
 
 `check-phase-gate` is deliberately **not** consumed (#1155): with no phase-gate
 configuration it prints "not enabled" and exits 0 over zero items, so it is
@@ -35,8 +35,8 @@ tarballs for a short while. Every step that only _fetches_ the CLI (the
 `npm install -g`, and each `Resolve harness CLI version` probe) runs through
 `scripts/retry-fetch.mjs`: 3 attempts, 10 s then 30 s apart, a `::warning::` for
 every failed attempt, and red after the last. A check is never retried.
-`harness-architecture.yml` resolves the version and warms the exact version
-first, so `check-deps` and `validate` each run once. The one exception is
+`harness-security.yml` resolves the version and warms the exact version first,
+so `check-deps` and `validate` each run once. The one exception is
 `refresh-arch-baseline.yml`, which retries inline with the same contract: its
 tree is the PR head, and a branch older than #1533 has no helper.
 `ts/test/harness-cli-fetch-retry.test.ts` enforces all of it.
@@ -61,9 +61,9 @@ Bumping the major is a **three-step sequence**, in this order (#545, #547):
    declaring one left `harness check-perf` green and `ci check`'s perf step
    warning `Could not resolve entry points` on zero files (#638). Check each
    caller, not the key.
-2. **Edit `HARNESS_CLI` in all six workflows** — `harness.yml`,
-   `harness-quality.yml`, `harness-architecture.yml`, `harness-security.yml`,
-   `arch-snapshot.yml`, `refresh-arch-baseline.yml`.
+2. **Edit `HARNESS_CLI` in all five workflows** — `harness.yml`,
+   `harness-quality.yml`, `harness-security.yml`, `arch-snapshot.yml`,
+   `refresh-arch-baseline.yml`.
 3. **Re-verify every subcommand in the table above on both majors**, comparing
    exit code _and_ output, not just exit code. The gates run the CLI on a bare
    checkout with no `npm ci`, so a local worktree reproduces CI exactly.
@@ -469,9 +469,11 @@ into `main` as of the last push to the **PR branch** — and base movement fires
 no check run, so nothing re-measured. #660's `harness` check passed, the
 identical commit failed `check-arch` on `main`, and #663 inherited the failure
 and read as its cause. The state and the reasoning are recorded in
-`.github/required-checks.json` under `mergePolicy`; every workflow behind a
-required check also runs on `push: main` (`guardian.yml` excepted, being a
-PR-diff reviewer), which stays as defence in depth.
+`.github/required-checks.json` under `mergePolicy`. Most required checks also
+run on `push: main` as defence in depth. The exceptions are `guardian`, a
+PR-diff reviewer, and the checks listed under `queueTested` in that file
+(`harness`, `validate`, `Skills (JS)`), which the merge queue already ran on the
+same commit.
 
 The practical consequence of `strict` alone is that **every open PR goes stale
 whenever `main` moves**, so PRs land one at a time, one CI cycle each. The fix
@@ -501,17 +503,13 @@ and must not read a pull-request-only value (`github.event.pull_request.*`,
 out or the check goes green over nothing. `ts/test/workflow-false-green.test.ts`
 fails on either.
 
-Related: `harness-architecture.yml` does not run the architecture ratchet. Its
-job runs `harness check-deps` and `harness validate`; neither reads
+Related: the `security` check does not run the architecture ratchet. It runs
+`harness check-deps` and `harness validate`, and neither reads
 `.harness/arch/baselines.json`. That is why it can be green while a local
-`harness check-arch` exits 1 — two different commands, not one gate disagreeing
-with itself. The workflow used to be called **Architecture Enforcer** and its
-job `enforce`, which is how that non-existent disagreement cost real hours in
-issue #678. Issue #698 renamed both, to **Dependency & project validation** and
-`deps-and-validate`. The ratchet itself lives in the `harness` check
+`harness check-arch` exits 1: two different commands, not one gate disagreeing
+with itself (#678). The ratchet itself lives in the `harness` check
 (`harness ci check` plus the `check-arch` detail report that
-`scripts/arch-verdict.mjs` classifies). Do not put "architecture" back in that
-job's name unless it actually runs `check-arch`.
+`scripts/arch-verdict.mjs` classifies).
 
 **The arch ratchet measures layers and cycles from harness 13 (#1164).** Through
 12.x three of its seven metrics were 0 by construction: `circular-deps` parsed
@@ -519,7 +517,7 @@ no file, and `layer-violations` and `forbidden-imports` ran with `layers: []`
 (Intense-Visions/harness-engineering#2235), so their `0` in `baselines.json` and
 `timeline.json` before the `@13` pin is an abstention. 13.0.0 fixed all three;
 on the bump `circular-deps` found two real `import type` cycles in `npm/src`
-that `harness check-deps` (the `deps-and-validate` job and the `deps` step of
+that `harness check-deps` (the `security` job and the `deps` step of
 `harness ci check`) had never reported. Layer direction and cycles are now gated
 by both. `check-deps` reads only files its layer patterns match, and until #1443
 no pattern matched `npm/src`, so a cycle planted there passed it and failed only
@@ -864,8 +862,8 @@ zeros through harness 12.x because nothing was measured (#1164); read the
 pre-`@13` points as missing data, not as a clean trend.
 
 **A missed cron run turns red.** A schedule that stops firing produces no failed
-run, so it makes no sound. `arch-snapshot.yml` and the weekly leg of
-`harness-architecture.yml` were dark from 2026-09-14 for four Mondays while both
+run, so it makes no sound. `arch-snapshot.yml` and the weekly leg of a
+since-deleted workflow were dark from 2026-09-14 for four Mondays while both
 reported `active`. The `:00` slots are the first ones GitHub drops under load,
 so every cron here sits off the top of the hour.
 [`scripts/schedule-staleness.mjs`](../../scripts/schedule-staleness.mjs) fails
@@ -877,13 +875,13 @@ scheduler. A new cron must be added to that workflow's list;
 
 **CI timings go to Honeycomb.** `ci-traces.yml` runs after each finished run of
 PR Guardian, PR Guardian (merge queue), Harness Checks and Quality & Integrity.
-[`scripts/ci-trace-export.mjs`](../../scripts/ci-trace-export.mjs) sends that run
-as one trace in the `canary-ci` dataset: the run, its jobs, and their steps, with
-names, timings, results, branch and SHA. It sends no commit messages, names or
-emails. Each watched run costs one extra short run. The workflow is not a
+[`scripts/ci-trace-export.mjs`](../../scripts/ci-trace-export.mjs) sends that
+run as one trace in the `canary-ci` dataset: the run, its jobs, and their steps,
+with names, timings, results, branch and SHA. It sends no commit messages, names
+or emails. Each watched run costs one extra short run. The workflow is not a
 required check, so a Honeycomb outage blocks no PR. It exits 3 when there was
-nothing it could send, and 1 when Honeycomb refused. To see exactly what would be
-sent, with no key:
+nothing it could send, and 1 when Honeycomb refused. To see exactly what would
+be sent, with no key:
 
 ```bash
 node scripts/ci-trace-export.mjs --repo bop-clocktower/canary --dry-run <run-id>

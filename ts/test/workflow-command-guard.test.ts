@@ -55,6 +55,7 @@ const TRUSTED: Record<string, string> = {
   'harness-security.yml:rc': 'an exit code',
   'harness-security.yml:HARNESS_CLI_EXACT': 'the pinned spec in the env',
   'harness-security.yml:node': '`$(node --version)`',
+  'branch-prune.yml:rc': 'an exit code',
   'dogfood.yml:cmd': 'loop over literal canary subcommands',
   'dogfood.yml:dir': 'loop over literal fixture dirs',
   'dogfood.yml:DOGFOOD_TOTAL': 'a count the step computes',

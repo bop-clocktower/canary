@@ -16,6 +16,11 @@ under the project's former name) are documented in the
 
 ### Changed
 
+- **`setup-harness` sets up five CI workflows, not six.** It no longer asks for
+  `harness-architecture.yml`. `harness-security.yml` runs the same two commands,
+  `check-deps` and `validate`. If you have both, you can delete the first one.
+  If its check is required in your branch rules, remove it there before you
+  merge the deletion, or no PR can merge.
 - **The QA site opens with the answer.** Each page starts with one line saying
   whether the tests passed, in yellow, red or gray, then what needs attention
   and one row per suite with its recent runs. Eleven panels became eight. The

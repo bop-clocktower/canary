@@ -4,8 +4,12 @@ name: Site deploy
 # labelled demo shop, rebuilt daily. Spec: docs/changes/qa-site-showcase/proposal.md, "Canary's
 # own feed and the deploy" (S12, criteria 22-24).
 #
-# It runs canary's suites itself. A quiet week would otherwise turn the site
-# dark, and reusing a PR's run would add time to PRs.
+# The daily run runs canary's suites itself. A quiet week would otherwise turn
+# the site dark, and reusing a PR's run would add time to PRs. A manual run is
+# for publishing a site change now, so it skips the suites and shows the last
+# recorded results. Tick `run_suites` to record new ones, for example after a
+# fix for a failure the page still shows. With no history to show, it runs them
+# anyway: --strict publishes nothing from an empty feed.
 #
 # WHAT FAILS THIS WORKFLOW, so a green run means the site was published:
 #   - canary's feed is invalid or has no runs, or the demo feed is invalid;
@@ -19,6 +23,11 @@ on:
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
+    inputs:
+      run_suites:
+        description: Run the test suites and record new results
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,7 +39,7 @@ concurrency:
 jobs:
   # Runs repo and registry code, so it never sees the deploy token.
   build:
-    name: Build the site
+    name: Test and build the QA site
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -70,18 +79,28 @@ jobs:
             site-history-
 
       - name: Say what history was restored
+        id: suites
         env:
           MATCHED: ${{ steps.history.outputs.cache-matched-key }}
+          EVENT: ${{ github.event_name }}
+          RUN_SUITES: ${{ inputs.run_suites }}
         run: |
+          run=true
           if [ -s "$HISTORY" ]; then
             echo "restored $(wc -l < "$HISTORY" | tr -d ' ') run(s) from $MATCHED"
+            if [ "$EVENT" = workflow_dispatch ] && [ "$RUN_SUITES" != true ]; then
+              run=false
+              echo "::notice title=Site: suites skipped::a manual run publishes the last recorded results. The daily run records new ones, or tick run_suites."
+            fi
           else
             echo "::warning title=Site: no history::starting from an empty store, so trends begin today."
           fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
 
       # Each suite's exit code is kept and not fatal (criterion 22): the page is
       # where a failure belongs. The coverage gates are CI's business.
       - name: Run ts-engine
+        if: steps.suites.outputs.run == 'true'
         working-directory: ts
         run: |
           code=0
@@ -89,6 +108,7 @@ jobs:
           echo "$code" > "$REPORTS/ts-engine.exit"
 
       - name: Run skills
+        if: steps.suites.outputs.run == 'true'
         working-directory: agents/skills
         run: |
           code=0
@@ -96,6 +116,7 @@ jobs:
           echo "$code" > "$REPORTS/skills.exit"
 
       - name: Run reporter
+        if: steps.suites.outputs.run == 'true'
         working-directory: npm
         run: |
           code=0
@@ -104,6 +125,7 @@ jobs:
 
       # Same target project as browser-e2e.yml, and the same pin.
       - name: Run skills-e2e
+        if: steps.suites.outputs.run == 'true'
         env:
           PLAYWRIGHT_VERSION: '1.65.0'
           CANARY_CRY_E2E: '1'
@@ -124,6 +146,7 @@ jobs:
       # A suite that broke is recorded as failed even when its report shows no
       # failure; see the script.
       - name: Record the runs
+        if: steps.suites.outputs.run == 'true'
         run: |
           for report in ts-engine.json skills.json reporter.xml skills-e2e.json; do
             node scripts/site-record.mjs "$REPORTS/$report" "$HISTORY"
@@ -131,12 +154,14 @@ jobs:
 
       # The page reads 30 runs per suite, and there are four suites.
       - name: Trim the history
+        if: steps.suites.outputs.run == 'true'
         run: |
           if [ -s "$HISTORY" ]; then
             node ts/bin/canary.js history trim --keep 120 --path "$HISTORY"
           fi
 
       - name: Save the history
+        if: steps.suites.outputs.run == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .site-history/history.jsonl

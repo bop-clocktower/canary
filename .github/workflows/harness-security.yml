@@ -17,6 +17,14 @@ on:
   push:
     branches:
       - main
+  # Weekly drift sweep, Saturdays 06:37 UTC: the CLI floats inside its major,
+  # so a quiet week can still go red. It moved here with check-deps when
+  # `harness-architecture.yml` was deleted. Keep it off :00, because GitHub
+  # drops top-of-hour schedules first (that one missed four Mondays).
+  # `schedule-watchdog.yml` turns a missed week red. The ledger upload and the
+  # `ledger` job are push-only, so this run writes nothing.
+  schedule:
+    - cron: '37 6 * * 6'
 
 # #1426 (CWE-250 / CWE-272): read-only by default. The scans below run a
 # floating `@harness-engineering/cli` through `npx`, and `actions/checkout`
@@ -118,6 +126,14 @@ jobs:
           path: harness-validate.json
           if-no-files-found: warn
 
+      # The layer, forbidden-import and cycle gate (#1164), and the only one.
+      # Since harness 12.10.1 the arch ratchet's `layer-violations`,
+      # `forbidden-imports` and `circular-deps` metrics are 0 by construction
+      # (Intense-Visions/harness-engineering#2235), so `check-arch` cannot
+      # stand in for it. The reverse holds too (#698): neither this nor
+      # `validate` above reads `.harness/arch/baselines.json`. The ratchet
+      # lives in the `harness` check. A separate `deps-and-validate` job ran
+      # these same two commands on every event until it was removed as a copy.
       - name: Check dependencies
         run: npx --yes -p "$HARNESS_CLI_EXACT" harness check-deps
 

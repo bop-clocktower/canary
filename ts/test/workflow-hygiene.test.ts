@@ -5,7 +5,7 @@
  * shipped. These tests pin the fix so that the next edit cannot silently undo
  * it:
  *
- * - #1236: `harness-architecture.yml` ran with the repository's default token
+ * - #1236: a since-deleted workflow ran with the repository's default token
  *   scope, because it declared no `permissions:` block.
  * - #1237: `batwoman.yml` drifted out of prettier format, because no check
  *   covered workflow YAML.
@@ -71,18 +71,21 @@ function workflow(file: string): Workflow {
   return loadYaml(readFileSync(join(WORKFLOW_DIR, file), 'utf-8')) as Workflow;
 }
 
-describe('#1236 harness-architecture.yml is least-privilege', () => {
-  const wf = workflow('harness-architecture.yml');
+describe('#1236 every workflow declares its token scope', () => {
+  const files = readdirSync(WORKFLOW_DIR).filter((f) => /\.ya?ml$/.test(f));
 
-  it('declares top-level permissions of exactly contents: read', () => {
-    expect(wf.permissions).toEqual({ contents: 'read' });
+  it('has workflows to check (zero denominator is an abstention)', () => {
+    expect(files.length).toBeGreaterThan(0);
   });
 
-  it('has no job that widens the token', () => {
-    const widened = Object.entries(wf.jobs ?? {})
-      .filter(([, job]) => job.permissions !== undefined)
-      .map(([id]) => id);
-    expect(widened).toEqual([]);
+  it('leaves no job on the repository default token', () => {
+    const undeclared = files.flatMap((file) => {
+      const wf = workflow(file);
+      return Object.entries(wf.jobs ?? {})
+        .filter(([, job]) => (job.permissions ?? wf.permissions) === undefined)
+        .map(([id]) => `${file} ${id}`);
+    });
+    expect(undeclared).toEqual([]);
   });
 });
 

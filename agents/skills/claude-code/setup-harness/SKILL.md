@@ -3,7 +3,7 @@ name: canary-setup-harness
 description: >
   Configure the Harness Engineering guardrails in a new Canary project (or a
   fork) — installs the harness CLI, initialises `harness.config.json`, wires up
-  the six baseline CI workflows, generates the initial security ledger, and
+  the five baseline CI workflows, generates the initial security ledger, and
   verifies all gates pass on a clean repository. Use for "set up harness for
   this project", "onboard this repo with harness", "install the harness CLI",
   "configure the CI gates", or when a fork has drifted from the harness config
@@ -101,14 +101,14 @@ description: >
    in `.github/workflows/`:
 
    - `harness.yml` — core checks (`harness ci check`)
-   - `harness-architecture.yml` — layer dependency validation
    - `harness-quality.yml` — quality and integrity checks
-   - `harness-security.yml` — security scan + ledger refresh
+   - `harness-security.yml` — layer dependency validation, security scan and
+     ledger refresh
    - `docs-lint.yml` — markdown formatting enforcement
    - `guardian.yml` — canary's PR test-guardian (diff coverage and test-quality
      audit); see step 3
 
-   If any of the first five are missing, copy them from an upstream Canary
+   If any of the first four are missing, copy them from an upstream Canary
    reference install or generate them:
 
    ```bash
@@ -154,7 +154,7 @@ description: >
      builds the site and checks every link. It has nothing to build in a repo
      without one.
 
-   Canary's own repo requires all nine in `.github/required-checks.json`: it is
+   Canary's own repo requires all eight in `.github/required-checks.json`: it is
    public with a denylist, ships a plugin and has a site. The add-ons protect
    facts about canary's repo, not about every project that adopts canary, so a
    fork or new project adds them only when the same fact is true of it.
@@ -255,7 +255,6 @@ description: >
 2. **Check each baseline workflow** (by its display name):
 
    - Harness Checks (`harness.yml`): green
-   - Dependency & project validation (`harness-architecture.yml`): green
    - Quality & Integrity (`harness-quality.yml`): green
    - Security Reviewer (`harness-security.yml`): green (ledger will be
      auto-refreshed by the workflow on first scan)
@@ -288,7 +287,7 @@ description: >
 ## Success Criteria
 
 - `harness validate` exits cleanly with no violations
-- All six baseline CI workflows exist and pass on a clean pull request, plus
+- All five baseline CI workflows exist and pass on a clean pull request, plus
   each conditional add-on whose condition holds
 - The security ledger (`docs/SECURITY_LEDGER.md`) exists and is not stale
 - `.harness/hooks/` is committed and present in the repo
@@ -315,11 +314,11 @@ harness config yet.
 1. Clone the fork and run `harness init`.
 2. Review `harness.config.json` — layers match `llm`, `core`, `cli`. Entrypoints
    set to `agent`.
-3. Copy the six baseline CI workflow files from upstream. The fork is private
+3. Copy the five baseline CI workflow files from upstream. The fork is private
    and has no plugin or site, so it skips `leak-gate.yml`, `validate-plugin.yml`
    and `site-build.yml`.
 4. Run the security scan, generate the baseline ledger, commit.
-5. Open a PR. All six gates pass. Log to `CANARY_STATE.md`.
+5. Open a PR. All five gates pass. Log to `CANARY_STATE.md`.
 
 ### Example: Re-aligning a drift after harness update
 

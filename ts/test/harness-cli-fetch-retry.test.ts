@@ -58,7 +58,6 @@ const FETCHES: Record<string, number> = {
   // (#1683 — the later steps ask npx for that exact spec, not the float).
   'harness-quality.yml': 2,
   'harness-security.yml': 2,
-  'harness-architecture.yml': 2,
   // checks out the PR HEAD, so it retries inline instead (see below).
   'refresh-arch-baseline.yml': 0,
 };
@@ -194,13 +193,9 @@ describe('every harness CLI fetch goes through the bounded retry (#1533)', () =>
 
   it('every workflow prewarms "$HARNESS_CLI_EXACT" through the retry before its first use (#1683)', () => {
     const users = workflowFiles().filter((f) => USES_EXACT.test(read(f)));
-    // denominator: architecture, quality and security all run the exact spec
+    // denominator: quality and security both run the exact spec
     expect(users).toEqual(
-      expect.arrayContaining([
-        'harness-architecture.yml',
-        'harness-quality.yml',
-        'harness-security.yml',
-      ]),
+      expect.arrayContaining(['harness-quality.yml', 'harness-security.yml']),
     );
     expect(users.flatMap((f) => unwarmedExactUses(load(read(f))))).toEqual([]);
   });
@@ -209,16 +204,14 @@ describe('every harness CLI fetch goes through the bounded retry (#1533)', () =>
     const checks = Object.keys(FETCHES).flatMap((file) =>
       lines(load(read(file))).filter(({ line }) => CHECK.test(line)),
     );
-    // check-deps + validate (architecture), check-deps/check-security/
-    // validate (security), ci/check-arch (harness), the quality scans...
+    // check-deps/check-security/validate (security), ci/check-arch
+    // (harness), the quality scans...
     expect(checks.length).toBeGreaterThan(10);
     expect(checks.filter(({ line }) => WRAPPED.test(line))).toEqual([]);
   });
 
   it('runs check-deps and validate once each, on the exact resolved version', () => {
-    const steps = load(read('harness-architecture.yml')).jobs[
-      'deps-and-validate'
-    ]!.steps!;
+    const steps = load(read('harness-security.yml')).jobs['security']!.steps!;
     const resolve = steps.findIndex((s) => s.id === 'harness-cli');
     const at = (sub: string) =>
       steps.findIndex((s) =>
@@ -231,14 +224,15 @@ describe('every harness CLI fetch goes through the bounded retry (#1533)', () =>
 
   describe('the checker catches a planted regression', () => {
     it('a prewarm of the exact spec removed (#1683)', () => {
-      const planted = read('harness-architecture.yml').replace(
+      const planted = read('harness-security.yml').replace(
         /^\s*node scripts\/retry-fetch\.mjs -- npx --yes -p "\$HARNESS_CLI_EXACT" harness --version >\/dev\/null\n/m,
         '',
       );
-      expect(planted).not.toBe(read('harness-architecture.yml'));
+      expect(planted).not.toBe(read('harness-security.yml'));
       expect(unwarmedExactUses(load(planted))).toEqual([
-        expect.stringMatching(/deps-and-validate .*check-deps/),
-        expect.stringMatching(/deps-and-validate .*validate/),
+        expect.stringMatching(/security .*validate/),
+        expect.stringMatching(/security .*check-deps/),
+        expect.stringMatching(/security .*check-security/),
       ]);
     });
 
@@ -253,7 +247,7 @@ describe('every harness CLI fetch goes through the bounded retry (#1533)', () =>
     });
 
     it('a check run on the float', () => {
-      const planted = read('harness-architecture.yml').replace(
+      const planted = read('harness-security.yml').replace(
         '"$HARNESS_CLI_EXACT" harness check-deps',
         '"$HARNESS_CLI" harness check-deps',
       );
@@ -263,11 +257,11 @@ describe('every harness CLI fetch goes through the bounded retry (#1533)', () =>
     });
 
     it('a check wrapped in the retry', () => {
-      const planted = read('harness-architecture.yml').replace(
+      const planted = read('harness-security.yml').replace(
         'run: npx --yes -p "$HARNESS_CLI_EXACT" harness check-deps',
         'run: node scripts/retry-fetch.mjs -- npx --yes -p "$HARNESS_CLI_EXACT" harness check-deps',
       );
-      expect(planted).not.toBe(read('harness-architecture.yml'));
+      expect(planted).not.toBe(read('harness-security.yml'));
       expect(violations(load(planted))).toEqual([
         expect.stringMatching(/retry wraps more than a fetch/),
       ]);
@@ -374,7 +368,6 @@ describe('scripts/retry-fetch.mjs (#1533)', () => {
 
 /** Each workflow's resolve step, by the job that holds it. */
 const RESOLVE_JOBS: [file: string, job: string][] = [
-  ['harness-architecture.yml', 'deps-and-validate'],
   ['harness-quality.yml', 'validate'],
   ['harness-security.yml', 'security'],
 ];

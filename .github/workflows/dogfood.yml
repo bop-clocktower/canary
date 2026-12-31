@@ -140,9 +140,10 @@ jobs:
           reported $DOGFOOD_TOTAL finding(s) across its own suites. Non-blocking
           while precision is triaged; see the grouped step logs."
 
-  # --- B: doctor, from a real consumer install ------------------------------
+  # --- B: doctor and the Node floor, from a real consumer install -----------
+  # One job, because both need the same packed tarball.
   doctor:
-    name: Doctor (from a packed install)
+    name: Doctor and Node floor (from a packed install)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -158,6 +159,7 @@ jobs:
       # shims, and `package.json#files` are all exercised. A regression that
       # only shows up in the published artifact is invisible from the checkout.
       - name: Pack and install the npm package
+        id: pack
         run: |
           npm --prefix npm ci
           npm --prefix npm run build
@@ -223,42 +225,24 @@ jobs:
           name: doctor-report
           path: doctor.json
 
-  # --- E: the declared Node floor is enforced, not just declared ------------
-  #
-  # `engines` is ADVISORY. Installing a package that declares
-  # `engines.node: ">=99"` on a newer Node exits 0 with only
-  # `npm warn EBADENGINE`; it errors only under `engine-strict=true`, which
-  # almost nobody sets. So `>=22` in the manifest stops nobody, and before #559
-  # a Node 20 user's first signal was whatever SyntaxError the engine happened
-  # to throw -- which reads as a canary bug, not as "wrong Node".
-  #
-  # This job installs the PACKED TARBALL on a deliberately unsupported Node and
-  # asserts the guard fires with a message a human can act on. It is the only
-  # place that combination is ever exercised: job D covers the supported floor,
-  # and no unit test can prove the guard survives being placed before the
-  # engine require in a real install.
-  node-floor:
-    name: Node floor is enforced (unsupported runtime)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Build on the supported version -- we are testing the RUNTIME guard, not
-      # whether the engine compiles on an old Node (it does not, by design).
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: npm/package-lock.json
-
-      - name: Pack the npm package
-        run: |
-          npm --prefix npm ci
-          npm --prefix npm run build
-          npm pack ./npm --pack-destination /tmp
-
+      # --- The declared Node floor is enforced, not just declared (#559) -----
+      #
+      # `engines` is ADVISORY. Installing a package that declares
+      # `engines.node: ">=99"` on a newer Node exits 0 with only
+      # `npm warn EBADENGINE`; it errors only under `engine-strict=true`, which
+      # almost nobody sets. So `>=22` in the manifest stops nobody, and before
+      # #559 a Node 20 user's first signal was whatever SyntaxError the engine
+      # threw, which reads as a canary bug, not as "wrong Node".
+      #
+      # These steps install the tarball packed above on a deliberately
+      # unsupported Node and assert the guard fires with a message a human can
+      # act on. No unit test can prove the guard survives being placed before
+      # the engine require in a real install. They run last because they swap
+      # the job's Node, and whenever packing worked, so a red doctor does not
+      # hide a broken guard. Each needs the one before it: without the old Node,
+      # the last step would run on a supported one and blame the guard.
       - name: Derive the unsupported version from the declared floor
+        if: ${{ !cancelled() && steps.pack.outcome == 'success' }}
         id: floor
         run: |
           floor=$(node -e "console.log(/^>=\s*(\d+)/.exec(require('./npm/package.json').engines.node)[1])")
@@ -266,17 +250,23 @@ jobs:
           echo "unsupported=$((floor - 2))" >> "$GITHUB_OUTPUT"
           echo "declared floor: $floor, testing against: $((floor - 2))"
 
-      # Switching Node AFTER packing: the tarball is already built.
+      # Switching Node AFTER packing: the tarball is already built. No `cache:`
+      # here, the first setup-node owns it.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        id: old-node
+        if: ${{ !cancelled() && steps.floor.outcome == 'success' }}
         with:
           node-version: ${{ steps.floor.outputs.unsupported }}
 
       - name: Install on the unsupported runtime
+        id: old-install
+        if: ${{ !cancelled() && steps.old-node.outcome == 'success' }}
         # The install itself must still SUCCEED -- that is the whole point.
         # npm warns and proceeds, so the guard is the only real protection.
         run: npm i -g /tmp/canary-test-cli-*.tgz
 
       - name: The guard fires with an actionable message
+        if: ${{ !cancelled() && steps.old-install.outcome == 'success' }}
         # FLOOR comes through env rather than being interpolated into the shell.
         # The regex above captures digits only, so injection is not reachable
         # today -- but a `${{ }}` inside `run:` is the pattern that goes wrong
@@ -350,8 +340,12 @@ jobs:
           path: surfaces.json
 
   # --- C: fleet health, on canary's own runs --------------------------------
+  # Main only. It reruns the whole ts suite to record one more run, and main's
+  # history is the one PR branches fell back to anyway. On a PR it was one more
+  # full run of the same tests that could not block anything.
   fleet-health:
     name: Fleet health (canary's own runs)
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -603,38 +597,3 @@ jobs:
             echo "::error title=Katana check is dead::the planted fixture suite exited $planted, expected 1"
             exit 1
           fi
-
-  # --- Branch prune, DRY-RUN only (#836, ADR 0022) ---------------------------
-  # Prints the remote deletion set scripts/branch-prune.mjs would propose. It
-  # never deletes anything: the script has no remote-deletion flag and this
-  # step passes no --apply-local. Real remote deletion is a human act. Exit 3
-  # (nothing but protected refs examined) means the checkout lost its remote
-  # refs, which is a misconfiguration, not a clean sweep.
-  branch-prune-dry-run:
-    name: Branch prune (dry-run)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-
-      - name: Compute the deletion set
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set +e
-          node scripts/branch-prune.mjs --repo .
-          rc=$?
-          set -e
-          case "$rc" in
-            0) echo "::notice title=Branch prune (dry-run)::deletion set printed above; nothing was deleted." ;;
-            3) echo "::error title=Branch prune abstained::no non-protected branch was examined - the checkout has no remote refs."; exit 3 ;;
-            *) echo "::error title=Branch prune failed::unexpected exit $rc"; exit "$rc" ;;
-          esac
