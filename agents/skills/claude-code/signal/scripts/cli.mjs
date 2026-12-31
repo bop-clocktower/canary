@@ -92,7 +92,7 @@ function usageError(message) {
 function emit(args, tally) {
   const { markdown } = renderDigest(tally);
   console.log(logText(markdown));
-  const failure = args.out ? writeArtifact(args.out, markdown) : null;
+  const failure = args.out ? writeArtifact(args.out, logText(markdown)) : null;
   if (failure) {
     console.error(logNote(`${PREFIX} ${failure}`));
     return 1;

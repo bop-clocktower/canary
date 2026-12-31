@@ -21,7 +21,7 @@
 // One small helper per decision (#906); every branch is pinned end to end in
 // `test/parse-args.test.ts`.
 
-import { logJson, logNote, logText } from './ci-log.mjs';
+import { logJson, logNote, logReport, logText } from './ci-log.mjs';
 import { visible } from './hardening/visible.mjs';
 
 /** @import { Config, Failed, Opts, Outcome, Parsed, ParserSpec, State, ValueFlag } from './parse-args.types.d.mts' */
@@ -36,7 +36,7 @@ import { visible } from './hardening/visible.mjs';
 const shown = (raw) => visible(raw, { quote: false });
 
 // Re-exported so a CLI takes them with its parser: one module edge, not two.
-export { logJson, logNote, logText };
+export { logJson, logNote, logReport, logText };
 
 /** Exit code argparse reserves for usage errors; the whole family follows it. */
 export const EXIT_USAGE = 2;

@@ -11,6 +11,7 @@
 
 import { writeFileSync } from 'node:fs';
 
+import { ensureAscii } from '../util/ensure-ascii.js';
 import { ApiDiff, classifyChanges } from './diff-extractor.js';
 
 /** The api-delta.json v1 contract shape. */
@@ -63,5 +64,9 @@ export function buildApiDelta(
 
 /** Python: `write_api_delta`. Write the delta to `path` as indented JSON. */
 export function writeApiDelta(delta: ApiDelta, path: string): void {
-  writeFileSync(path, `${JSON.stringify(delta, null, 2)}\n`, 'utf-8');
+  writeFileSync(
+    path,
+    `${ensureAscii(JSON.stringify(delta, null, 2))}\n`,
+    'utf-8',
+  );
 }

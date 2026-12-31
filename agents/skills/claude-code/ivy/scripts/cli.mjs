@@ -17,9 +17,8 @@ import {
   createParser,
   formatUsageError,
   EXIT_USAGE,
-  logJson,
+  logReport,
   logNote,
-  logText,
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import { DEFAULT_HISTORY, gather } from './inputs.mjs';
@@ -87,8 +86,10 @@ export function main(argv = []) {
   const { raw, error: readError } = gather(args, paths);
   if (readError) return fail(readError);
   const { abstained, text } = produce(raw, args.json);
-  console.log(args.json ? logJson(text) : logText(text));
-  const failure = args.out ? writeArtifact(args.out, text) : null;
+  console.log(logReport(text, args.json));
+  const failure = args.out
+    ? writeArtifact(args.out, logReport(text, args.json))
+    : null;
   if (failure) return fail(failure);
   return abstained ? EXIT_ABSTAINED : 0;
 }

@@ -112,7 +112,7 @@ export function main(argv = []) {
   for (const annotation of blast.annotations) console.log(annotation);
 
   if (args.out) {
-    const failure = writeArtifact(args.out, blast.markdown);
+    const failure = writeArtifact(args.out, logText(blast.markdown));
     if (failure) {
       console.error(logNote(`${PREFIX} ${failure}`));
       return 1;

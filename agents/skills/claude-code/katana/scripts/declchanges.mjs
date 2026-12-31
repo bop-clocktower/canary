@@ -61,37 +61,80 @@ function pairsOf({ before, after }) {
   return [...pairs.values()].filter((p) => p.flat().some((d) => d.extra));
 }
 
+/**
+ * The lines the hunks take away and add, each with the number of its run of
+ * changed lines: `[gone, came]`.
+ */
+function changedLines({ hunks }) {
+  const [gone, came] = [new Map(), new Map()];
+  let run = 0;
+  for (const h of hunks) {
+    let [was, now] = [h.oldStart, h.newStart];
+    run += 1;
+    for (const l of h.lines) {
+      if (l[0] === '-') gone.set(was++, run);
+      else if (l[0] === '+') came.set(now++, run);
+      else [was, now, run] = [was + 1, now + 1, run + 1];
+    }
+  }
+  return [gone, came];
+}
+
+/**
+ * Of `found`, declarations of one title, those the diff changed: on a changed
+ * line, in a run with more of the title on this side than on the other, since
+ * an edit has as many on both. The next best when there is none.
+ * @param {object[]} found
+ * @param {[object[], Map<number, number>]} side all of the title on this side,
+ *   and the changed lines there
+ * @param {[object[], Map<number, number>]} other the same of the other side
+ */
+function changedOf(found, [all, lines], [others, otherLines]) {
+  const on = found.filter((d) => lines.has(d.line));
+  const inRun = (list, at, run) =>
+    list.filter((d) => at.get(d.line) === run).length;
+  const more = on.filter((d) => {
+    const run = lines.get(d.line);
+    return inRun(all, lines, run) > inRun(others, otherLines, run);
+  });
+  return [more, on, found].find((list) => list.length) ?? [];
+}
+
 /** The declarations that carry a marker more often than before. */
-function newSkips([before, after]) {
-  const count = (list, marker) =>
-    list.filter((d) => d.marker === marker).length;
-  return after.filter(
-    (d) =>
-      d.marker &&
-      isExtra(d) &&
-      count(after, d.marker) > count(before, d.marker),
-  );
+function newSkips([before, after], [gone, came]) {
+  const having = (list, marker) => list.filter((d) => d.marker === marker);
+  const markers = new Set(after.filter(isExtra).map((d) => d.marker));
+  return [...markers].filter(Boolean).flatMap((marker) => {
+    const [had, has] = [having(before, marker), having(after, marker)];
+    if (has.length <= had.length) return [];
+    return changedOf(has.filter(isExtra), [has, came], [had, gone]);
+  });
 }
 
 /**
  * What one title went through, as `{state, decl, by}`: `by` is how many of its
  * declarations came or went, on one change only (see patchorder.mjs).
  */
-function changesOf([before, after]) {
+function changesOf([before, after], lines) {
   const extras = (list) => list.filter(isExtra).length;
   const by = extras(after) - extras(before);
-  return statesOf([before, after]).map((c, i) => ({ ...c, by: i ? 0 : by }));
+  return statesOf([before, after], lines).map((c, i) => ({
+    ...c,
+    by: i ? 0 : by,
+  }));
 }
 
-function statesOf([before, after]) {
-  const skipped = newSkips([before, after]).map((decl) => ({
+function statesOf([before, after], lines) {
+  const [gone, came] = lines;
+  const skipped = newSkips([before, after], lines).map((decl) => ({
     state: 'skipped',
     decl,
   }));
   const all = (list, state) => list.map((decl) => ({ state, decl }));
   if (after.length < before.length) {
-    const lost = before.filter(isExtra).slice(0, 1);
-    return [...all(lost, 'removed'), ...skipped];
+    const extras = before.filter(isExtra);
+    const lost = changedOf(extras, [before, gone], [after, came]);
+    return [...all(lost.slice(0, 1), 'removed'), ...skipped];
   }
   if (!before.length) return [...all(after, 'added'), ...skipped];
   // Both names: a new pair of quotes can change where a name ends.
@@ -107,9 +150,10 @@ function statesOf([before, after]) {
  */
 export function declChanges(section) {
   if (!readable(section)) return [];
+  const lines = changedLines(section);
   const named = viewsOf(section).flatMap((view, i) =>
     pairsOf(view)
-      .flatMap(changesOf)
+      .flatMap((pair) => changesOf(pair, lines))
       .map(({ state, by, decl: { name, line, marker } }) => ({
         state,
         name,

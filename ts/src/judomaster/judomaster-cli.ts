@@ -80,8 +80,8 @@ function runBrief(
     const tried = brief.frames.map((f) => `${f.file}:${f.line} (${f.status})`);
     abstain(deps, `no frame resolves inside ${root}: ${tried.join(', ')}`);
   }
-  const json = `${JSON.stringify(brief, null, 2)}\n`;
-  if (opts.jsonOut !== undefined) writeFileSync(opts.jsonOut, json);
+  if (opts.jsonOut !== undefined)
+    writeFileSync(opts.jsonOut, `${jsonIndent2(brief)}\n`);
   deps.out(
     opts.json ? jsonIndent2(brief) : block(renderBrief(brief).trimEnd()),
   );

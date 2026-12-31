@@ -46,3 +46,12 @@ export const logNote = (line) => logText(visible(line, { quote: false }));
  * @returns {string}
  */
 export const logJson = (json) => json.replace(/##(?=\[|vso)/g, '#\\u0023');
+
+/**
+ * A report in the format the caller asked for, ready to print or write.
+ *
+ * @param {string} text the rendered report
+ * @param {boolean} json whether `text` is a JSON document
+ * @returns {string}
+ */
+export const logReport = (text, json) => (json ? logJson(text) : logText(text));

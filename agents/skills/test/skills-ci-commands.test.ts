@@ -16,7 +16,7 @@ import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { visible } from '../claude-code/katana/scripts/verdict-text.mjs';
-import { logJson, logNote, logText } from '../lib/ci-log.mjs';
+import { logJson, logNote, logReport, logText } from '../lib/ci-log.mjs';
 
 const LIB = path.join(path.dirname(fileURLToPath(import.meta.url)), '../lib');
 const SKILLS = path.join(LIB, '../claude-code');
@@ -488,6 +488,77 @@ describe('planted repository text, through the real CLI', () => {
     expect(result.title).toContain(LEAD);
   });
 
+  // Under --json, `--out` holds the JSON; misfit's is Markdown either way.
+  const OUT: Record<string, string[]> = {
+    batgirl: ['--out'],
+    'dev-pipeline': ['--out'],
+    harley: ['--json-out'],
+    'hawk-dove': ['--out'],
+    ivy: ['--out'],
+    misfit: ['--out'],
+    question: ['--out'],
+    screech: ['--out'],
+    signal: ['--out'],
+    sweep: ['--markdown-out', '--json-out'],
+    'test-reporter': ['--markdown-out', '--json-out'],
+  };
+  const files = CASES.filter((c) => c.skill in OUT && !c.textOnly).flatMap(
+    (c) =>
+      OUT[c.skill].flatMap((flag) =>
+        json.includes(c) && flag === '--out'
+          ? [
+              { ...c, flag, more: [] },
+              { ...c, flag, more: ['--json'] },
+            ]
+          : [{ ...c, flag, more: [] }],
+      ),
+  );
+  it('has a case for every file a CLI reports to', () => {
+    expect([...new Set(files.map((f) => f.skill))].sort()).toEqual(
+      Object.keys(OUT).sort(),
+    );
+  });
+  it.each(files)(
+    '$skill $flag $more: a file a job may print later: $name',
+    ({ skill, make, flag, more }) => {
+      const { args, cwd, env } = make();
+      const to = path.join(cwd, 'report.out');
+      run(cliOf(skill), [...args, ...more, flag, to], cwd, env);
+      const text = fs.readFileSync(to, 'utf8');
+      expect(text).toContain('PWN');
+      expect(commands(text), text).toEqual([]);
+      if (flag !== '--json-out' && (!more.length || skill === 'misfit')) return;
+      const held = strings(JSON.parse(text)).join('\n');
+      expect(held).toContain('##[error]PWN');
+      expect(held).toContain('##vso[task.complete');
+    },
+  );
+
+  it('starling: the feed', () => {
+    const cwd = tree({
+      'c.json': {
+        scope: { id: 'x', env: 'ci' },
+        features: [{ slug: 'a', name: LEAD }],
+      },
+    });
+    const args = ['--config', 'c.json', '--out', 'feed.json'];
+    const r = run(cliOf('starling'), args, cwd);
+    expect(r.status, r.all).toBe(0);
+    const text = fs.readFileSync(path.join(cwd, 'feed.json'), 'utf8');
+    expect(commands(text)).toEqual([]);
+    expect(strings(JSON.parse(text))).toContain(LEAD);
+  });
+
+  it('instrument: run.json', () => {
+    const cwd = tree({ 'spans/keep.txt': '' });
+    const args = ['--spans', 'spans', '--output', 'o', '--suite-type', LEAD];
+    const r = run(cliOf('instrument'), args, cwd);
+    expect(r.status, r.all).toBe(0);
+    const text = fs.readFileSync(path.join(cwd, 'o/run.json'), 'utf8');
+    expect(commands(text)).toEqual([]);
+    expect(JSON.parse(text).suite_type).toBe(LEAD);
+  });
+
   it('katana escapes both forms itself, for lines it joins', () => {
     expect(visible(HASH)).toBe(HASH.replaceAll('##', '#\\x23'));
   });
@@ -526,6 +597,13 @@ describe('ci-log', () => {
     );
   });
 
+  it('logReport escapes either format', () => {
+    const json = JSON.stringify(value);
+    expect(logReport(json, true)).toBe(logJson(json));
+    expect(logReport(HASH, false)).toBe(logText(HASH));
+    expect(commands(logReport(HASH, false))).toEqual([]);
+  });
+
   it('logNote is one line, whatever it quotes', () => {
     expect(logNote('p: a\n::error::b \u001b[2J')).toBe(
       'p: a\\x0a::error::b \\x1b[2J',
@@ -539,6 +617,7 @@ const SAFE_CALLS = new Set([
   'logText',
   'logNote',
   'logJson',
+  'logReport',
   'formatUsageError',
 ]);
 const CONSTANT = /^[A-Z][A-Z0-9_]*$/;

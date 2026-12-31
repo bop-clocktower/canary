@@ -4,8 +4,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 
 import { errnoCode, gateOutcome } from '../../core/gate-result.js';
 import {
+  ensureAscii,
   md as policyMd,
   plain as policyPlain,
+  splitLineCommands,
 } from '../../core/hardening/index.js';
 import type { EvidencePack, Outcome } from './types.js';
 
@@ -86,7 +88,7 @@ export function renderMarkdown(pack: EvidencePack): string {
     '## Evidence by source\n',
     ...pack.sources.flatMap((s) => sourceSection(pack, s.id)),
   ];
-  return `${lines.join('\n').trimEnd()}\n`;
+  return splitLineCommands(`${lines.join('\n').trimEnd()}\n`);
 }
 
 /** Stdout: every control, every source that is not `read`, and a warning when nothing was found (D8). */
@@ -114,7 +116,7 @@ export function writePack(out: string, pack: EvidencePack): Outcome {
   const file = `${out}/evidence-pack.md`;
   try {
     mkdirSync(out, { recursive: true });
-    writeFileSync(json, `${JSON.stringify(pack, null, 2)}\n`);
+    writeFileSync(json, `${ensureAscii(JSON.stringify(pack, null, 2))}\n`);
     writeFileSync(file, renderMarkdown(pack));
   } catch (err) {
     const code = errnoCode(err);

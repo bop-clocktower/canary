@@ -16,14 +16,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { logJson } from '../../../lib/ci-log.mjs';
 import { fileStem, runFiles } from './codegen.mjs';
 
 // The env var the generated config reads for each scenario's report path.
 export { RESULTS_ENV } from './codegen.mjs';
-import { matrixJson } from './matrix.mjs';
 
 const RUNTIME = new URL('./runtime/', import.meta.url);
 const VERDICT = new URL('./verdict.mjs', import.meta.url);
+
+/** A document a person or CI may print, so no value in it can be a CI command. */
+const safeJson = (doc) => `${logJson(JSON.stringify(doc, null, 2))}\n`;
 
 function write(dir, rel, text) {
   const file = path.join(dir, rel);
@@ -33,7 +36,7 @@ function write(dir, rel, text) {
 }
 
 export const writeMatrix = (dir, matrix) =>
-  write(dir, 'matrix.json', `${matrixJson(matrix)}\n`);
+  write(dir, 'matrix.json', safeJson(matrix));
 
 /**
  * The generated config and specs, plus the runtime they import.
@@ -132,8 +135,8 @@ export function mergeResults(dir, scenarios) {
     errors: reports.flatMap((r) => r.errors ?? []),
     stats: mergeStats(reports),
   };
-  write(dir, 'results.json', `${JSON.stringify(doc, null, 2)}\n`);
+  write(dir, 'results.json', safeJson(doc));
 }
 
 export const writeFindings = (dir, doc) =>
-  write(dir, 'findings.json', `${JSON.stringify(doc, null, 2)}\n`);
+  write(dir, 'findings.json', safeJson(doc));
