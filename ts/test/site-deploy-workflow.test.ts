@@ -93,11 +93,13 @@ function runStep(
 }
 
 describe('site-deploy.yml triggers and secrets', () => {
-  it('runs daily and on dispatch, and on nothing else', () => {
+  it('runs daily, on dispatch and on a push to dev, and on nothing else', () => {
     expect(Object.keys(wf.on).sort()).toEqual([
+      'push',
       'schedule',
       'workflow_dispatch',
     ]);
+    expect(wf.on['push']).toEqual({ branches: ['dev'] });
   });
 
   it('keeps the deploy token away from the job that runs repo code', () => {
@@ -118,7 +120,10 @@ describe('site-deploy.yml triggers and secrets', () => {
     );
     // With `--base` it would run only what one change needs.
     expect(run?.run).toBe('node ts/bin/canary.js verify');
-    expect(run?.env).toEqual({ SITE_URL: 'https://meet-canary.vercel.app' });
+    expect(run?.env).toEqual({
+      SITE_URL:
+        "${{ github.ref_name == 'main' && 'https://meet-canary.vercel.app' || 'https://canary-is-testing.vercel.app' }}",
+    });
   });
 
   it('checks for leaks after building and before uploading', () => {
@@ -141,7 +146,7 @@ describe('site-deploy.yml triggers and secrets', () => {
       .filter((s) => JSON.stringify(s).includes('VERCEL_TOKEN }}'))
       .map((s) => s.name);
     expect(withToken).toEqual([
-      'Require main and the Vercel secrets',
+      'Require main or dev, and the Vercel secrets',
       'Deploy',
     ]);
     expect(JSON.stringify(deploy.env ?? {})).toBe('{}');
@@ -194,37 +199,45 @@ describe('site-deploy.yml triggers and secrets', () => {
     expect(site).toMatch(/\/barda\/\S* --strict/);
   });
 
-  // Only a manual run that has recorded results to show may skip the suites.
+  // On main, only a manual run that has recorded results to show may skip the
+  // suites. dev never runs them: its runs would land in main's store.
   it.each([
-    ['schedule', true, '', 'true'],
-    ['schedule', false, '', 'true'],
-    ['workflow_dispatch', true, 'false', 'false'],
-    ['workflow_dispatch', false, 'false', 'true'],
-    ['workflow_dispatch', true, 'true', 'true'],
-  ])('%s, history=%s, run_suites=%s: %s', (event, hasHistory, ask, run) => {
-    const dir = tmp();
-    const history = join(dir, 'history.jsonl');
-    const output = join(dir, 'output');
-    // A cache miss leaves no file; an empty one must read the same way.
-    writeFileSync(history, hasHistory ? '{}\n' : '');
-    const r = spawnSync(
-      'bash',
-      ['-e', '-c', bodyOf(build, 'Say what history was restored')],
-      {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          HISTORY: history,
-          MATCHED: 'site-history-1',
-          EVENT: event,
-          RUN_SUITES: ask,
-          GITHUB_OUTPUT: output,
+    ['main', 'schedule', true, '', 'true'],
+    ['main', 'schedule', false, '', 'true'],
+    ['main', 'workflow_dispatch', true, 'false', 'false'],
+    ['main', 'workflow_dispatch', false, 'false', 'true'],
+    ['main', 'workflow_dispatch', true, 'true', 'true'],
+    ['dev', 'push', true, '', 'false'],
+    ['dev', 'push', false, '', 'false'],
+    ['dev', 'workflow_dispatch', true, 'true', 'false'],
+  ])(
+    '%s, %s, history=%s, run_suites=%s: %s',
+    (branch, event, hasHistory, ask, run) => {
+      const dir = tmp();
+      const history = join(dir, 'history.jsonl');
+      const output = join(dir, 'output');
+      // A cache miss leaves no file; an empty one must read the same way.
+      writeFileSync(history, hasHistory ? '{}\n' : '');
+      const r = spawnSync(
+        'bash',
+        ['-e', '-c', bodyOf(build, 'Say what history was restored')],
+        {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            HISTORY: history,
+            MATCHED: 'site-history-1',
+            EVENT: event,
+            RUN_SUITES: ask,
+            BRANCH: branch,
+            GITHUB_OUTPUT: output,
+          },
         },
-      },
-    );
-    expect(r.status, r.stderr).toBe(0);
-    expect(readFileSync(output, 'utf8')).toBe(`run=${run}\n`);
-  });
+      );
+      expect(r.status, r.stderr).toBe(0);
+      expect(readFileSync(output, 'utf8')).toBe(`run=${run}\n`);
+    },
+  );
 
   it('skips the suites on a manual run unless asked', () => {
     const input = (wf.on as any).workflow_dispatch.inputs.run_suites;
@@ -246,7 +259,7 @@ describe('the deploy job (criterion 23)', () => {
     VERCEL_PROJECT_ID: 'p',
     GITHUB_REF: 'refs/heads/main',
   };
-  const body = bodyOf(deploy, 'Require main and the Vercel secrets');
+  const body = bodyOf(deploy, 'Require main or dev, and the Vercel secrets');
 
   it.each(['VERCEL_TOKEN', 'VERCEL_ORG_ID', 'VERCEL_PROJECT_ID'])(
     'says NOT DEPLOYED without %s',
@@ -260,33 +273,69 @@ describe('the deploy job (criterion 23)', () => {
   it('says NOT DEPLOYED for a run on another branch, rather than skip', () => {
     const r = runStep(body, { ...secrets, GITHUB_REF: 'refs/heads/x' });
     expect(r.status).toBe(1);
-    expect(r.summary).toContain('NOT DEPLOYED: refs/heads/x is not main.');
+    expect(r.summary).toContain(
+      'NOT DEPLOYED: refs/heads/x is not main or dev.',
+    );
   });
 
-  it('goes on when all three are there', () => {
-    const r = runStep(body, secrets);
-    expect([r.status, r.summary]).toEqual([0, '']);
-  });
+  it.each(['refs/heads/main', 'refs/heads/dev'])(
+    'goes on from %s when all three are there',
+    (ref) => {
+      const r = runStep(body, { ...secrets, GITHUB_REF: ref });
+      expect([r.status, r.summary]).toEqual([0, '']);
+    },
+  );
+
+  /** Runs the Deploy step with a stub CLI; returns its calls too. */
+  const deployWith = (ref: string, code = 0, aliasCode = 0) => {
+    const temp = tmp();
+    const bin = join(temp, 'vercel', 'node_modules', '.bin');
+    mkdirSync(bin, { recursive: true });
+    const calls = join(temp, 'calls');
+    writeFileSync(
+      join(bin, 'vercel'),
+      `#!/bin/bash\necho "$*" >> "${calls}"\n` +
+        `[ "$1" = alias ] && exit ${aliasCode}\n` +
+        `echo https://x.example; exit ${code}\n`,
+      { mode: 0o755 },
+    );
+    const r = runStep(
+      bodyOf(deploy, 'Deploy'),
+      { RUNNER_TEMP: temp, GITHUB_REF: ref },
+      {},
+      tmp(),
+    );
+    return {
+      ...r,
+      calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '',
+    };
+  };
 
   it('fails when the deploy itself fails', () => {
-    const run = (code: number) => {
-      const temp = tmp();
-      const bin = join(temp, 'vercel', 'node_modules', '.bin');
-      mkdirSync(bin, { recursive: true });
-      writeFileSync(
-        join(bin, 'vercel'),
-        `#!/bin/bash\necho https://x.example; exit ${code}\n`,
-        { mode: 0o755 },
-      );
-      return runStep(
-        bodyOf(deploy, 'Deploy'),
-        { RUNNER_TEMP: temp },
-        {},
-        tmp(),
-      );
-    };
-    expect(run(1).status).toBe(1);
-    expect(run(0).summary).toContain('Deployed: https://x.example');
+    expect(deployWith('refs/heads/main', 1).status).toBe(1);
+    expect(deployWith('refs/heads/dev', 1).status).toBe(1);
+    expect(deployWith('refs/heads/main').summary).toContain(
+      'Deployed: https://x.example',
+    );
+  });
+
+  it('publishes main to production and nothing else', () => {
+    expect(deployWith('refs/heads/main').calls).toBe(
+      'deploy --prebuilt --prod --yes\n',
+    );
+  });
+
+  it('publishes dev as a preview and moves the preview address to it', () => {
+    const r = deployWith('refs/heads/dev');
+    expect(r.status, r.out).toBe(0);
+    expect(r.calls).toBe(
+      'deploy --prebuilt --yes\n' +
+        'alias set https://x.example canary-is-testing.vercel.app\n',
+    );
+  });
+
+  it('fails when the preview address does not move', () => {
+    expect(deployWith('refs/heads/dev', 0, 1).status).toBe(1);
   });
 });
 

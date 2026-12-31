@@ -131,6 +131,12 @@ One deploy holds the whole site, because each deploy replaces the last:
 | `meet-canary.vercel.app/reports/`        | The demo                                  |
 | `meet-canary.vercel.app/reports/canary/` | Canary's own results                      |
 | `canary-reports.vercel.app/`             | Redirects to the same page in `/reports/` |
+| `canary-is-testing.vercel.app/`          | A preview of the `dev` branch             |
+
+A push to `dev` publishes the whole site as a preview at
+`canary-is-testing.vercel.app` and runs the same journeys there. It shows main's
+last recorded results and records none, so the history stays main's. Production
+moves only from `main`.
 
 Canary's own results are public, but nothing links to them. Their entry in
 [`sites.json`](../../.github/site/sites.json) has `"unlisted": true`, which
