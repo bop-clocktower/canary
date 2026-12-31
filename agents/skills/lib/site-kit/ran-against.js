@@ -4,7 +4,7 @@
 // The kit is copied verbatim into a built site, so it cannot import the
 // engine's rule (ts/src/core/ran-against.ts). A test holds the lists equal.
 
-/** @import { RunRecord, TestStatus } from '../contracts/records.d.mts' */
+/** @import { RunRecord, TestResult, TestStatus } from '../contracts/records.d.mts' */
 
 /** The weaker of a run's label and its test's wins. */
 export const STRONGEST_FIRST = ['live', 'fake-backend', 'mocked'];
@@ -14,6 +14,9 @@ const ORDER = [...STRONGEST_FIRST, UNKNOWN];
 
 /** @type {TestStatus[]} */
 const DID_NOT_RUN = ['skipped', 'interrupted'];
+
+/** @param {Pick<TestResult, 'status'>} test */
+export const didRun = (test) => !DID_NOT_RUN.includes(test.status);
 
 /**
  * @param {string | null | undefined} run
@@ -37,7 +40,7 @@ export const inOrder = (labels) => ORDER.filter((l) => labels.includes(l));
  * @param {RunRecord} record
  */
 export function labelsOf({ run, results }) {
-  const ran = (results ?? []).filter((t) => !DID_NOT_RUN.includes(t.status));
+  const ran = (results ?? []).filter(didRun);
   return ran.length
     ? inOrder(ran.map((t) => labelOf(run.ran_against, t.ran_against)))
     : [labelOf(run.ran_against, undefined)];

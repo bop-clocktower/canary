@@ -47,7 +47,6 @@ interface RunFacts {
 
 /** One suite: its latest run, if it has reported, and all of them. */
 export interface SuiteRow extends DeclaredSuite {
-  name: string;
   level: string | null;
   runs: LogicalRun[];
   latest: LogicalRun | undefined;
@@ -83,11 +82,19 @@ export interface Cell {
   ran: number;
 }
 
-/** A count for a tile; `why` says what it leaves out, or why it is absent. */
-export interface Tile {
-  value: string;
-  state?: SuiteState | 'degraded';
-  why?: string;
+/** A suite with its state in words, as verdict.js judges it. */
+export type JudgedSuite = SuiteRow & StateSaid;
+interface StateSaid {
+  state: SuiteState;
+  said: string;
+}
+
+/** The answer a page leads with, and every suite it cannot speak for. */
+export interface Verdict {
+  tone: 'pass' | 'fail' | 'unproven';
+  title: string;
+  lines: string[];
+  unproven: string[];
 }
 
 export type ItemState =
@@ -123,7 +130,7 @@ export interface SiteEntry {
   slug: string;
   title: string;
   sample: boolean;
-  /** Trimmed: each suite's latest run, without results. */
+  /** Trimmed: each suite's latest run, with only the tests its verdict reads. */
   latest: SiteFeed;
   has_results: boolean;
   standard: StandardRow[];

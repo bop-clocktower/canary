@@ -6,7 +6,7 @@
 // panel into blanking all six, interrupted tests counted as failures, clock
 // skew rendered as a negative age, a live region re-inserted on each render,
 // and panels added after the load that never got the feed.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 import { CanaryPanel, el, pageFeed } from '../lib/site-kit/panel.js';
 import {
   formatMeasure,
@@ -16,10 +16,7 @@ import {
   suiteKey,
   timeProblem,
 } from '../lib/site-kit/model.js';
-import { PipelineHealth } from '../lib/site-kit/panels/pipeline-health.js';
-import { PassRate } from '../lib/site-kit/panels/pass-rate.js';
-import { FailuresByArea } from '../lib/site-kit/panels/failures-by-area.js';
-import { Register } from '../lib/site-kit/panels/register.js';
+import { Suites } from '../lib/site-kit/panels/suites.js';
 import { loadFeed } from '../lib/site-kit/canary-site.js';
 import {
   DAY,
@@ -27,8 +24,6 @@ import {
   live,
   mount,
   NOW,
-  registerRow,
-  result,
   runRecord,
   SCOPE,
   siteFeed,
@@ -48,7 +43,9 @@ const undated = (over = {}): Run => {
   return r;
 };
 const states = (root: ShadowRoot) =>
-  [...root.querySelectorAll('li')].map((li) => li.getAttribute('data-state'));
+  [...root.querySelectorAll('li[data-state]')].map((li) =>
+    li.getAttribute('data-state'),
+  );
 const latestOf = (runs: Run[]) =>
   logicalRuns(runs).get(suiteKey(SCOPE, 'ts-engine'))![0];
 
@@ -64,31 +61,7 @@ describe('a run missing shards is incomplete, never passing (#1200)', () => {
     expect(run.incomplete).toBe(false);
   });
 
-  it('pipeline health says incomplete, not passing', () => {
-    const root = mount(
-      PipelineHealth,
-      siteFeed({ runs: [shard('r', 1, 3), shard('r', 2, 3)] }),
-    );
-    expect(states(root)).toEqual(['incomplete']);
-    expect(root.textContent).toContain('2 of 3 shards reported');
-  });
-
-  it('pass rate shows — for it and says why', () => {
-    const root = mount(PassRate, siteFeed({ runs: [shard('123-2', 2, 3)] }));
-    expect(root.querySelector('li strong')!.textContent).toBe('—');
-    expect(root.textContent).not.toContain('100.0%');
-    expect(live(root)).toContain('1 run(s) are missing shards');
-  });
-
-  it('failures by area treats it as blind', () => {
-    const run = shard('r', 1, 2, {
-      status: 'failed',
-      results: [result({ status: 'failed' })],
-    });
-    const root = mount(FailuresByArea, siteFeed({ runs: [run] }));
-    expect(root.querySelector('table')).toBeNull();
-    expect(live(root)).toContain('1 suite(s) have a latest run missing shards');
-  });
+  // How a page shows such a run: site-kit-suites and site-kit-verdict tests.
 });
 
 describe('an impossible timestamp is never a recent run', () => {
@@ -107,34 +80,21 @@ describe('an impossible timestamp is never a recent run', () => {
     expect(timeProblem(NOW - DAY, NOW)).toBeNull();
   });
 
-  it('pipeline health shows the dated failing run, not a false pass', () => {
+  it('shows the dated failing run, not a false pass', () => {
     const runs = [
       undated({ id: 'bad' }),
       runRecord({ id: 'good', status: 'failed' }),
     ];
-    expect(states(mount(PipelineHealth, siteFeed({ runs })))).toEqual([
-      'failing',
-    ]);
+    expect(states(mount(Suites, siteFeed({ runs })))).toEqual(['failing']);
   });
 
-  it('pipeline health says so when no run is dated', () => {
+  it('says so when no run is dated, or one is dated days ahead', () => {
+    const ahead = runRecord({ finished: iso(NOW + 3 * DAY) });
     expect(
-      states(mount(PipelineHealth, siteFeed({ runs: [undated()] }))),
-    ).toEqual(['undated']);
-  });
-
-  it('pipeline health flags a run dated more than a day ahead (clock skew)', () => {
-    const root = mount(
-      PipelineHealth,
-      siteFeed({ runs: [runRecord({ finished: iso(NOW + 3 * DAY) })] }),
-    );
-    expect(states(root)).toEqual(['future']);
-  });
-
-  it('pass rate renders an undated run instead of throwing', () => {
-    const root = mount(PassRate, siteFeed({ runs: [undated()] }));
-    expect(root.querySelector('li strong')!.textContent).toBe('100.0%');
-    expect(live(root)).toContain('1 run(s) have no real finish time');
+      [undated(), ahead].map((r) =>
+        states(mount(Suites, siteFeed({ runs: [r] }))),
+      ),
+    ).toEqual([['undated'], ['future']]);
   });
 });
 
@@ -150,34 +110,12 @@ describe('interrupted tests did not run', () => {
       total: 1000,
     };
     expect(passCounts(totals)).toEqual({ numerator: 100, denominator: 100 });
-    const root = mount(
-      PassRate,
-      siteFeed({ runs: [runRecord({ status: 'cancelled', totals })] }),
-    );
-    expect(root.querySelector('li')!.textContent).toContain(
-      '100.0% (100/100, 900 interrupted)',
-    );
-    expect(live(root)).toContain('1 run(s) were interrupted');
   });
 });
 
 describe('ratios never round up to 100%', () => {
   it('keeps 1 - 1e-13 below 100%', () => {
     expect(formatMeasure(1 - 1e-13, 'ratio')).toBe('99.9%');
-  });
-});
-
-describe('register clock skew', () => {
-  it('a future recorded_at is named, never a negative age', () => {
-    const root = mount(
-      Register,
-      siteFeed({
-        register: [registerRow({ recorded_at: iso(NOW + 2 * DAY) })],
-      }),
-    );
-    expect(root.textContent).not.toMatch(/-\d+ day/);
-    expect(root.textContent).toContain('recorded in the future (clock skew)');
-    expect(live(root)).toContain('1 row(s) have a date this page cannot age');
   });
 });
 
@@ -200,7 +138,7 @@ describe('panel base', () => {
   });
 
   it('never removes the live region across renders', () => {
-    const root = mount(PassRate, siteFeed({ runs: [runRecord()] }));
+    const root = mount(Suites, siteFeed({ runs: [runRecord()] }));
     const region = root.querySelector('[role="status"]')!;
     const seen = new MutationObserver(() => {});
     seen.observe(root, { childList: true, subtree: true });
@@ -219,18 +157,21 @@ describe('panel base', () => {
 describe('a panel added after the feed loaded', () => {
   it('adopts the loaded feed', async () => {
     document.head.innerHTML = '<meta name="canary-feed" content="site.json">';
+    // The panel reads the clock itself here, so the clock is frozen.
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
     const doc = siteFeed({ runs: [runRecord()] });
     await loadFeed(
       document,
       vi.fn(async () => ({ ok: true, status: 200, json: async () => doc })),
     );
-    const late = document.createElement('canary-pass-rate') as HTMLElement & {
+    const late = document.createElement('canary-suites') as HTMLElement & {
       feed: unknown;
     };
     document.body.append(late);
     expect(late.feed).toBe(doc);
-    expect(late.shadowRoot!.querySelector('li strong')!.textContent).toBe(
-      '100.0%',
+    expect(late.shadowRoot!.querySelector('.counts .state')!.textContent).toBe(
+      'Passed',
     );
   });
 
@@ -240,7 +181,7 @@ describe('a panel added after the feed loaded', () => {
       document,
       vi.fn(async () => ({ ok: false, status: 500, json: async () => null })),
     );
-    const late = document.createElement('canary-flaky');
+    const late = document.createElement('canary-flaky-skipped');
     document.body.append(late);
     expect(live(late.shadowRoot!)).toContain('HTTP 500');
     pageFeed.doc = null;

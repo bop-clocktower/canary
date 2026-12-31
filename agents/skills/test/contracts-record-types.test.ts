@@ -22,12 +22,11 @@ function siteKitErrors(planted: Planted[]): string[] {
   const parsed = ts.parseJsonConfigFileContent(raw.config, ts.sys, ROOT);
   const host = ts.createCompilerHost(parsed.options);
   const readFile = host.readFile.bind(host);
-  const edits = new Map(planted.map((p) => [path.join(ROOT, p.file), p]));
   host.getSourceFile = (fileName, languageVersion) => {
     let text = readFile(fileName);
     if (text === undefined) return undefined;
-    const edit = edits.get(path.resolve(fileName));
-    if (edit) {
+    for (const edit of planted) {
+      if (path.join(ROOT, edit.file) !== path.resolve(fileName)) continue;
       // A plant that changes nothing would test nothing.
       expect(text, edit.file).toContain(edit.from);
       text = text.replace(edit.from, edit.to);
@@ -52,9 +51,9 @@ interface Planted {
 /** One misspelled field per record, each read a different way from the feed. */
 const PLANTED: Planted[] = [
   {
-    file: 'lib/site-kit/panels/flaky.js',
-    from: 'f.flaky_runs}',
-    to: 'f.flaky_run}',
+    file: 'lib/site-kit/unreliable.js',
+    from: 'f.flaky_runs} of',
+    to: 'f.flaky_run} of',
     error: "Property 'flaky_run' does not exist on type 'FlakyTest'",
   },
   {
@@ -70,19 +69,19 @@ const PLANTED: Planted[] = [
     error: "Property 'descripton' does not exist on type 'TestResult'",
   },
   {
-    file: 'lib/site-kit/panels/summary.js',
-    from: 'r.totals.timed_out',
-    to: 'r.totals.timedOut',
+    file: 'lib/site-kit/suites.js',
+    from: 'totals.timed_out',
+    to: 'totals.timedOut',
     error: "Property 'timedOut' does not exist on type 'Totals'",
   },
   {
-    file: 'lib/site-kit/panels/register.js',
+    file: 'lib/site-kit/unreliable.js',
     from: 'r.recorded_at',
     to: 'r.recorded',
     error: "Property 'recorded' does not exist on type 'RegisterEntry'",
   },
   {
-    file: 'lib/site-kit/panels/pillars.js',
+    file: 'lib/site-kit/measures.js',
     from: 'a.metric',
     to: 'a.metrics',
     error: "Property 'metrics' does not exist on type 'Assessment'",

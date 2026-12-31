@@ -1,69 +1,49 @@
 // <canary-pillars> -- every assessment side by side, never a composite (#1151
-// phase 3, D6, ADR 0036, criterion 20). A not-assessed pillar shows its
-// reason as text and announces it; an absent value is "—", never 0.
+// phase 3, D6, ADR 0036, criterion 20). A not-assessed measure shows its
+// reason as text and announces it.
 
+import { limited, rowsList } from '../lists.js';
+import { measuresOf } from '../measures.js';
 import { CanaryPanel, el } from '../panel.js';
-import { ABSENT, formatMeasure, scopeLabel } from '../model.js';
+import { count } from '../words.js';
 
-/** @import { Assessment, SiteFeed } from '../../contracts/records.d.mts' */
+/** @import { SiteFeed } from '../../contracts/records.d.mts' */
 
-/** @param {Assessment['evidence']} e */
-const evidence = (e) =>
-  `evidence: ${e.tier ?? ABSENT}${e.denominator === null ? '' : ` over ${e.denominator}`}`;
-
-/**
- * @param {Assessment} a
- * @param {Assessment} b
- */
-const order = (a, b) =>
-  scopeLabel(a.scope).localeCompare(scopeLabel(b.scope)) ||
-  a.source.localeCompare(b.source) ||
-  a.metric.localeCompare(b.metric);
-
-/** @param {Assessment} a */
-function card(a) {
-  const detail =
-    a.status === 'not-assessed'
-      ? el('p', { class: 'abstain' }, a.reason)
-      : el(
-          'p',
-          {},
-          el('strong', {}, formatMeasure(a.value, a.unit)),
-          el('span', { class: 'muted' }, evidence(a.evidence)),
-        );
-  return el(
+/** @param {ReturnType<typeof measuresOf>[number]} measure */
+const row = ({ name, status, said, reason, value, from }) =>
+  el(
     'li',
-    { 'data-state': a.status, class: 'card' },
-    el('h3', {}, a.metric),
+    { 'data-state': status, class: 'pair' },
+    el('strong', {}, name),
     el(
-      'p',
-      { class: 'muted' },
-      `${a.source} · ${scopeLabel(a.scope)} · ${a.status}`,
+      'div',
+      {},
+      el('span', { class: 'state' }, said),
+      status === 'not-assessed'
+        ? `: ${reason}`
+        : el('span', { class: 'num' }, `, ${value}`),
+      el('p', { class: 'about' }, from),
     ),
-    detail,
   );
-}
 
 export class Pillars extends CanaryPanel {
-  get bodyClass() {
-    return '';
-  }
-
   get heading() {
-    return 'Pillars';
+    return 'Test quality';
   }
 
   /** @param {SiteFeed} doc */
   build(doc) {
-    if (doc.assessments.length === 0)
+    const measures = measuresOf(doc);
+    if (measures.length === 0)
       return { nodes: [], abstentions: ['No assessments in the feed.'] };
-    const sorted = [...doc.assessments].sort(order);
-    const abstentions = sorted
-      .filter((a) => a.status === 'not-assessed')
-      .map((a) => `${a.metric}: not assessed (${a.reason}).`);
+    const silent = measures.filter((m) => m.status === 'not-assessed').length;
     return {
-      nodes: [el('ul', { class: 'cards tiles' }, ...sorted.map(card))],
-      abstentions,
+      nodes: limited(measures.map(row), 'measures', rowsList),
+      abstentions: silent
+        ? [
+            `${count(silent, 'measure was', 'measures were')} not assessed; the reason is beside each.`,
+          ]
+        : [],
     };
   }
 }

@@ -109,9 +109,13 @@ describe('not read and empty never look the same', () => {
     runs: doc.runs.map((r: any) => ({ ...r, results: null })),
   });
   it.each([
-    ['ledger', drop('canary.katana'), ['register', 'summary', 'reporting']],
+    [
+      'ledger',
+      drop('canary.katana'),
+      ['flaky-skipped', 'attention', 'reporting'],
+    ],
     ['measures', measuredZero, ['pillars', 'reporting']],
-    ['test results', noFlakes, ['flaky', 'summary', 'failures-by-area']],
+    ['test results', noFlakes, ['flaky-skipped', 'attention']],
   ])('%s', (_what, change, names) => {
     const doc = feedOf('sparse');
     for (const n of names) {

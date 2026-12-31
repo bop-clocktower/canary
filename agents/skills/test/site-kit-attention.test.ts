@@ -87,9 +87,9 @@ describe('<canary-attention> (criterion 10)', () => {
       'flaky',
     ]);
     const text = items(root).map((i) => i.textContent);
-    expect(text[0]).toBe('canary/ci · red: latest run failed, 2 of 3 tests');
-    expect(text[3]).toContain('dark, last run 12d ago');
-    expect(text.slice(4, 6).join()).toMatch(/cancelled.*1 of 3 shards/);
+    expect(text[0]).toContain('red: latest run failed, 2 of 3 tests');
+    expect(text[3]).toContain('no run in 7 days, last run 12d ago');
+    expect(text.slice(4, 6).join()).toMatch(/cancelled.*1 of 3 parts/);
     expect(text[6]).toContain(`late: quarantine expired on ${day(-1)}`);
     expect(text.join()).toMatch(/good: 2 flaky tests.*red: 1 flaky test/);
   });
@@ -124,7 +124,7 @@ describe('<canary-attention> (criterion 10)', () => {
       }),
     ];
     expect(mount(Attention, siteFeed({ runs })).textContent).toContain(
-      '1 of 2 shards reported, 2 failed tests so far',
+      '1 of 2 parts reported, 2 failed tests so far',
     );
   });
 });
@@ -157,7 +157,7 @@ describe('<canary-attention> never calls a problem clear', () => {
       }),
     ];
     expect(text({ runs })[0]).toContain(
-      '1 of 2 shards reported, and it failed with no failing test recorded',
+      '1 of 2 parts reported, and it failed with no failing test recorded',
     );
   });
 
@@ -201,11 +201,13 @@ describe('<canary-attention> links', () => {
     [...root.querySelectorAll('a')].map((a) => a.getAttribute('href'));
 
   it('links to the CI run, and to a panel only when it is on the page', () => {
-    document.body.innerHTML = '<canary-flaky id="canary-flaky"></canary-flaky>';
+    document.body.innerHTML =
+      '<canary-flaky-skipped id="canary-flaky-skipped"></canary-flaky-skipped>';
     expect(links(mount(Attention, everything))).toEqual([
       CI,
-      '#canary-flaky',
-      '#canary-flaky',
+      '#canary-flaky-skipped',
+      '#canary-flaky-skipped',
+      '#canary-flaky-skipped',
     ]);
   });
 
@@ -259,9 +261,9 @@ describe('<canary-attention> with nothing to list (criterion 11)', () => {
       }),
     );
     expect(root.textContent).toContain(
-      'Nothing needs attention in 1 suite(s) measured.',
+      'Nothing needs attention in the 1 suite measured.',
     );
-    expect(live(root)).toContain('1 measure(s) were not assessed.');
+    expect(live(root)).toContain('1 measure was not assessed.');
   });
 
   it.each([
@@ -289,7 +291,7 @@ describe('<canary-attention> with nothing to list (criterion 11)', () => {
       siteFeed({ runs: [passing], assessments: [unread] }),
     );
     expect(live(root)).toContain('No quarantine ledger was read.');
-    expect(live(root)).not.toContain('were not assessed');
+    expect(live(root)).not.toMatch(/measures? (was|were) not assessed/);
     // Rows in the register mean a ledger was read after all.
     const rows = siteFeed({
       runs: [passing],
@@ -303,7 +305,7 @@ describe('<canary-attention> with nothing to list (criterion 11)', () => {
       live(
         mount(Attention, siteFeed({ runs: [passing], assessments: [other] })),
       ),
-    ).toContain('1 measure(s) were not assessed.');
+    ).toContain('1 measure was not assessed.');
   });
 
   it('says which of its questions the feed gave no answer to', () => {
@@ -330,7 +332,7 @@ describe('<canary-attention> with nothing to list (criterion 11)', () => {
     });
     const root = mount(Attention, siteFeed({ runs: [passing, none] }));
     expect(live(root)).toMatch(
-      /1 of 2 suites have no run that counts\. .*none: no tests counted\./,
+      /1 of 2 suites has no run that counts\. .*none: no tests counted\./,
     );
   });
 });

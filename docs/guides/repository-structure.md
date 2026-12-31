@@ -301,19 +301,20 @@ via slash commands.
     the tool's own prose through `plain`, and no Markdown escaping, since the
     agent writes the values back into code.
   - `agents/skills/lib/site-kit/` (#1151): the QA site kit. Framework-free
-    custom elements (needs attention, summary, feature matrix, tag groups,
-    pipeline health, pass rate, failures by area, pillars, flaky, register,
-    reporting) loaded by `canary-site.js` from a page's
-    `<meta name="canary-feed">`. Abstentions are text in a live region; styling
-    reads only `tokens.css`; no composite score (ADR 0036). Shared rules live
-    beside the panels: `suites.js` decides whether a suite's latest run counts,
+    custom elements (verdict, needs attention, suites, feature matrix, tag
+    groups, flaky and skipped, pillars, reporting) loaded by `canary-site.js`
+    from a page's `<meta name="canary-feed">`. Abstentions are text in a live
+    region; styling reads only `tokens.css`; no composite score (ADR 0036).
+    Shared rules live beside the panels: `verdict.js` answers whether the tests
+    passed, `suites.js` decides whether a suite's latest run counts,
     `attention.js` what needs a person, `standard.js` what a project reports,
-    `lists.js` the ten-row limit. Use them; do not re-decide. The kit and
-    `lib/contracts/` are typed in JSDoc under `strict` (#1593). Give a
-    `new Map()` or an empty list its type, or what is read from it is `any`. A
-    new contract field goes in the schema and in `lib/contracts/records.d.mts`;
-    a test holds the two equal. Shared types live in `lib/*.types.d.mts`,
-    outside the kit `canary-barda` copies.
+    `run-words.js`, `suite-facts.js`, `measures.js` and `unreliable.js` what the
+    panels say (no DOM; a panel only draws it), `lists.js` the ten-row limit.
+    Use them; do not re-decide. The kit and `lib/contracts/` are typed in JSDoc
+    under `strict` (#1593). Give a `new Map()` or an empty list its type, or
+    what is read from it is `any`. A new contract field goes in the schema and
+    in `lib/contracts/records.d.mts`; a test holds the two equal. Shared types
+    live in `lib/*.types.d.mts`, outside the kit `canary-barda` copies.
   - `agents/skills/lib/site-kit/case-review/` (#1884, ADR 0054): the rules for
     reviewing manual test cases, published as `canary-test-cli/case-review`.
     Advice only, ES builtins only. Judge any new way to find duplicates on
@@ -479,12 +480,12 @@ Python from the plugin hooks and maintenance scripts. There is no longer a
   back; retention is a separate, explicit verb, `canary history trim --keep <n>`
   (local NDJSON stores only — it refuses rather than no-ops when a db-url is
   configured). A run with no readable timestamp is always kept, with a warning.
-  `fleet-health` runs it with `--keep 50` between `record` and the
-  cache save, because cache entries are immutable and each run saves a fresh one
-  holding the whole store (~0.125 MB gzipped per recorded run), so an unbounded
-  store meant an unbounded entry. 50 sits above both read-side windows — the
-  flake minimum of 10 and the 30-run analyze window — so a trim can never starve
-  a reader into an abstention; `ts/test/workflow-false-green.test.ts` and
+  `fleet-health` runs it with `--keep 50` between `record` and the cache save,
+  because cache entries are immutable and each run saves a fresh one holding the
+  whole store (~0.125 MB gzipped per recorded run), so an unbounded store meant
+  an unbounded entry. 50 sits above both read-side windows — the flake minimum
+  of 10 and the 30-run analyze window — so a trim can never starve a reader into
+  an abstention; `ts/test/workflow-false-green.test.ts` and
   `ts/test/history-trim-windows.test.ts` hold that ordering. New history
   consumers take the async `AsyncHistoryStore` from `makeStore()`, never
   `NdjsonHistoryStore` directly; see

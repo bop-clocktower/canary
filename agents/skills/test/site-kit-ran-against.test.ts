@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { RAN_AGAINST } from '../../../ts/src/core/ran-against.js';
 import { STRONGEST_FIRST, labelsOf } from '../lib/site-kit/ran-against.js';
 import { logicalRuns } from '../lib/site-kit/model.js';
-import { PassRate } from '../lib/site-kit/panels/pass-rate.js';
-import { PipelineHealth } from '../lib/site-kit/panels/pipeline-health.js';
+import { Suites } from '../lib/site-kit/panels/suites.js';
 import {
   DAY,
   iso,
@@ -72,24 +71,26 @@ describe('on the page', () => {
     labelled(undefined, { id: 'old', finished: iso(NOW - 2 * DAY) }),
   ];
 
-  it('pipeline health says what the latest run ran against', () => {
-    const root = mount(PipelineHealth, siteFeed({ runs }));
-    expect(root.querySelector('.against')!.textContent).toBe(
-      'ran against: mocked',
+  it('a suite says what the latest run ran against', () => {
+    const root = mount(Suites, siteFeed({ runs }));
+    expect(root.querySelector('.against')!.textContent).toMatch(
+      /^Against mocks/,
     );
   });
 
-  it('pipeline health says nothing for a suite that never ran', () => {
+  it('a suite says nothing for a suite that never ran', () => {
     const suites = [{ scope: SCOPE, suite: 'e2e' }];
-    const root = mount(PipelineHealth, siteFeed({ suites }));
+    const root = mount(Suites, siteFeed({ suites }));
     expect(root.querySelector('li')).not.toBeNull();
     expect(root.querySelector('.against')).toBeNull();
   });
 
-  it('pass rate labels every run, and an older one without a label is unknown', () => {
-    const root = mount(PassRate, siteFeed({ runs }));
+  it('the run table labels every run, and an older one without a label is unknown', () => {
+    const root = mount(Suites, siteFeed({ runs }));
     expect(
-      [...root.querySelectorAll('li .against')].map((n) => n.textContent),
-    ).toEqual(['ran against: mocked', 'ran against: unknown']);
+      [...root.querySelectorAll('tbody td:last-child')].map(
+        (n) => n.textContent,
+      ),
+    ).toEqual(['mocks', 'unknown']);
   });
 });

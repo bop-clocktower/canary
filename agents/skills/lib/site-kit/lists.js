@@ -9,19 +9,23 @@ const ROWS_SHOWN = 10;
 
 /**
  * `render(items)` for the first ten, and again inside <details> for the rest.
- * Returns nodes. `noun` is plural: "Show 5 more of 15 features".
+ * Returns nodes. The second call gets ', continued' to add to a table's label,
+ * so two regions never share a name. `noun` is plural: "Show 5 more of 15 features".
  * @template T
  * @param {T[]} items
  * @param {string} noun
- * @param {(some: T[]) => Node} render
+ * @param {(some: T[], more: string) => Node} render
  * @returns {Node[]}
  */
 export function limited(items, noun, render) {
   const rest = items.slice(ROWS_SHOWN);
-  const first = render(items.slice(0, ROWS_SHOWN));
+  const first = render(items.slice(0, ROWS_SHOWN), '');
   if (rest.length === 0) return [first];
   const more = `Show ${rest.length} more of ${items.length} ${noun}`;
-  return [first, el('details', {}, el('summary', {}, more), render(rest))];
+  return [
+    first,
+    el('details', {}, el('summary', {}, more), render(rest, ', continued')),
+  ];
 }
 
 /** @param {Array<Node | string>} items */

@@ -16,8 +16,8 @@ describe('<canary-pillars> (criterion 20, D6)', () => {
     const root = mount(Pillars, siteFeed({ assessments: [notAssessed] }));
     const card = root.querySelector('li[data-state="not-assessed"]')!;
     expect(card.textContent).toContain('no coverage report was found');
-    expect(live(root)).toContain(
-      'coverage-depth: not assessed (no coverage report was found)',
+    expect(live(root)).toBe(
+      '1 measure was not assessed; the reason is beside each.',
     );
   });
 
@@ -29,7 +29,7 @@ describe('<canary-pillars> (criterion 20, D6)', () => {
     expect(live(root)).toBe('');
   });
 
-  it('renders an observed duration in ms and an unknown tier as —', () => {
+  it('renders an observed duration in ms and an unknown tier as not graded', () => {
     const a = assessment({
       metric: 'suite-runtime',
       status: 'observed',
@@ -41,7 +41,7 @@ describe('<canary-pillars> (criterion 20, D6)', () => {
       'li',
     )!;
     expect(card.textContent).toContain('1234 ms');
-    expect(card.textContent).toContain('evidence: —');
+    expect(card.textContent).toContain('evidence: not graded');
   });
 
   it('shows every pillar side by side and no composite (D6)', () => {
@@ -60,6 +60,39 @@ describe('<canary-pillars> (criterion 20, D6)', () => {
     );
     expect(root.querySelectorAll('li')).toHaveLength(5);
     expect(root.textContent).not.toMatch(/score|overall|average|\/\s*10\b/i);
+  });
+
+  it('lists the worst first, and what was not assessed last', () => {
+    const root = mount(
+      Pillars,
+      siteFeed({
+        assessments: [
+          notAssessed,
+          ...(['healthy', 'observed', 'critical', 'degraded'] as const).map(
+            (status) => assessment({ metric: status, status }),
+          ),
+        ],
+      }),
+    );
+    expect(
+      [...root.querySelectorAll('li')].map((li) =>
+        li.getAttribute('data-state'),
+      ),
+    ).toEqual(['critical', 'degraded', 'observed', 'healthy', 'not-assessed']);
+  });
+
+  it('leaves the quarantine marker to the panel that shows the list', () => {
+    const marker = {
+      ...notAssessed,
+      source: 'canary.katana',
+      metric: 'register',
+    };
+    const root = mount(
+      Pillars,
+      siteFeed({ assessments: [marker, assessment()] }),
+    );
+    expect(root.querySelectorAll('li')).toHaveLength(1);
+    expect(live(root)).toBe('');
   });
 
   it('abstains with no assessments', () => {

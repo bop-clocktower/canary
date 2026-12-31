@@ -57,9 +57,9 @@ export class TagGroups extends CanaryPanel {
     const section = (/** @type {TagGroup} */ { prefix, label }) => {
       const groups = byTag(prefix, suites, now).sort(failingFirst);
       const body = groups.length
-        ? limited(groups, 'tags', (some) =>
+        ? limited(groups, 'tags', (some, more) =>
             table(
-              label,
+              label + more,
               ['Tag', 'Passed', 'Suites', 'Last run'],
               some.map((g) => row(g)),
             ),

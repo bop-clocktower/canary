@@ -103,6 +103,11 @@ const CASES: Record<StandardItem, { all: Over; some?: Over; none: Over }> = {
 };
 
 describe('standardItems (criterion 27)', () => {
+  it('does not count the unread-register note as a quality measure', () => {
+    const doc = siteFeed({ assessments: [assessment(), unread] });
+    expect(item(doc, 'measures').detail).toBe('1 of 1 assessed');
+  });
+
   it('has exactly the contract’s items, in its order', () => {
     expect(STANDARD_ITEMS).toEqual(schema.$defs.standardItem.enum);
     expect(Object.keys(CASES)).toEqual(STANDARD_ITEMS);
@@ -123,7 +128,8 @@ describe('standardItems (criterion 27)', () => {
         });
       const missing = item(siteFeed(none), name);
       expect(missing).toMatchObject({ state: 'not-reported', detail: null });
-      expect(missing.why).not.toBe('');
+      // A sentence, not null or a stray word.
+      expect(missing.why).toMatch(/\S+ \S+ \S+/);
       expect(item(siteFeed({ ...none, not_applicable }), name)).toMatchObject({
         state: 'not-applicable',
         why: 'Not for us.',
@@ -212,11 +218,11 @@ describe('standardItems (criterion 27)', () => {
     expect(item(doc, 'descriptions')).toMatchObject({
       state: 'partly-reported',
       detail: '1 of 1 tests',
-      why: '1 suite is missing shards.',
+      why: '1 suite is missing parts.',
     });
     expect(item(doc, 'collected')).toMatchObject({
       state: 'not-reported',
-      why: expect.stringContaining('1 suite is missing shards.'),
+      why: expect.stringContaining('1 suite is missing parts.'),
     });
     expect(item(doc, 'level').state).toBe('reported');
   });
@@ -278,18 +284,22 @@ describe('standardItems (criterion 27)', () => {
 });
 
 describe('<canary-reporting>', () => {
-  it('shows one row per item, with its state in words', () => {
+  it('accounts for every item once, gaps first, with its state in words', () => {
     const root = mount(
       Reporting,
       projectShape('tag-driven', { now: NOW }).site,
     );
-    const rows = [...root.querySelectorAll('tbody tr')];
-    expect(rows.map((r) => r.getAttribute('data-item'))).toEqual(
-      STANDARD_ITEMS,
+    const named = [...root.querySelectorAll('[data-item]')];
+    expect(named.map((r) => r.getAttribute('data-item')).sort()).toEqual(
+      [...STANDARD_ITEMS].sort(),
     );
-    expect(rows[2].textContent).toContain('Does not apply');
-    expect(rows[2].textContent).toContain('Work is organized by campaign.');
-    expect(rows[4].textContent).toContain('Not reported');
+    const gaps = [...root.querySelectorAll('li[data-item]')];
+    expect(gaps.length).toBeGreaterThan(0);
+    for (const li of gaps)
+      expect(li.textContent).toMatch(/Not reported|Partly reported/);
+    expect(root.textContent).toMatch(
+      /Does not apply: .*Work is organized by campaign\./,
+    );
   });
 
   it('shows the count, the advice, and partly reported as that', () => {
@@ -297,7 +307,7 @@ describe('<canary-reporting>', () => {
     const text = (name: string) =>
       root.querySelector(`[data-item="${name}"]`)!.textContent;
     expect(text('features')).toMatch(
-      /Partly reported.*2000 of 3000 tests\. Add a featureMap/,
+      /Partly reported.*2000 of 3000 tests.*Add a featureMap/,
     );
     expect(text('descriptions')).toMatch(/Not reported.*Add description/);
   });

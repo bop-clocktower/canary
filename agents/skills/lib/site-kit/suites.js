@@ -1,12 +1,11 @@
 // suites -- each suite, its latest run, and whether that run counts (#1151).
 //
-// The panels that count tests by feature or tag ask `countable`, and summary
-// and attention ask `notCounted`, so a suite that is dark, cancelled or missing
-// shards is left out of all of them and named, rather than left out of one
-// number and folded into the next (S5). Old green is not current green.
+// The panels that count tests by feature or tag ask `countable`, and the
+// attention list and the picker ask `notCounted`. So a suite that is dark,
+// cancelled or missing parts is left out of every number and named, never left
+// out of one and folded into the next (S5). Old green is not current green.
 
 import {
-  ABSENT,
   DARK_AFTER_DAYS,
   ago,
   isDark,
@@ -17,8 +16,8 @@ import {
   timeProblem,
 } from './model.js';
 
-/** @import { DeclaredSuite, RunStatus, Scope, SiteFeed, TestRef } from '../contracts/records.d.mts' */
-/** @import { CountableSuite, LogicalRun, ReportedSuite, StateText, SuiteRow, SuiteState, Tile, TimeProblem } from '../site-kit.types.d.mts' */
+/** @import { DeclaredSuite, RunStatus, Scope, SiteFeed, TestRef, TestResult, TestStatus } from '../contracts/records.d.mts' */
+/** @import { CountableSuite, LogicalRun, ReportedSuite, StateText, SuiteRow, SuiteState, TimeProblem } from '../site-kit.types.d.mts' */
 
 /** @type {Record<RunStatus, SuiteState>} */
 const BY_STATUS = {
@@ -46,13 +45,13 @@ export function stateOf(latest, now) {
   if (isDark(latest.finished, now))
     return {
       state: 'dark',
-      text: `dark: no run in ${DARK_AFTER_DAYS} days`,
+      text: `no run in ${DARK_AFTER_DAYS} days`,
     };
   // A run missing shards measured part of the suite: never "passing" (#1200).
   if (latest.incomplete)
     return {
       state: 'incomplete',
-      text: `incomplete: ${latest.shards.reported} of ${latest.shards.total} shards reported`,
+      text: `only ${latest.shards.reported} of ${latest.shards.total} parts reported`,
     };
   const state = BY_STATUS[latest.status];
   return { state, text: state };
@@ -60,7 +59,8 @@ export function stateOf(latest, now) {
 
 /**
  * stateOf, except that a run which counted no tests (all skipped, or none) is
- * grey and says so: its `passed` status proves nothing (#2084).
+ * grey and says so: its `passed` status proves nothing (#2084). A failure in
+ * its test list is still a failure, so that run is left to `hasFailed`.
  * @param {LogicalRun | undefined} latest
  * @param {number} now
  * @returns {StateText}
@@ -68,14 +68,33 @@ export function stateOf(latest, now) {
 export function provenState(latest, now) {
   const found = stateOf(latest, now);
   const why =
-    found.state === 'passing'
+    found.state === 'passing' && !hasFailed({ latest }, found.state)
       ? rateProblem(/** @type {LogicalRun} */ (latest))
       : null;
   return why ? { state: 'dark', text: why } : found;
 }
 
-/** @param {LogicalRun} run */
-export const failedOf = (run) => run.totals.failed + run.totals.timed_out;
+/** @type {TestStatus[]} */
+const BROKE = ['failed', 'timed_out'];
+
+/** @param {Pick<TestResult, 'status'>} test */
+export const broke = (test) => BROKE.includes(test.status);
+
+/**
+ * How many tests failed. The contract does not hold the counts to the test
+ * list, so a listed failure counts even when the totals miss it.
+ * @param {LogicalRun} run
+ */
+export const failedOf = ({ totals, carried }) =>
+  Math.max(totals.failed + totals.timed_out, carried.filter(broke).length);
+
+/**
+ * True when the test list has failures the totals do not count. The counts are
+ * then wrong, so no pass rate may be made from them.
+ * @param {LogicalRun} run
+ */
+export const undercounted = (run) =>
+  failedOf(run) > run.totals.failed + run.totals.timed_out;
 
 /**
  * The contract lets a run say `passed` over failed tests; that still counts.
@@ -87,7 +106,7 @@ export const hasFailed = ({ latest }, state) =>
   (state === 'passing' && failedOf(/** @type {LogicalRun} */ (latest)) > 0);
 
 /**
- * One suite's row: its name, level, and runs newest first.
+ * One suite's row: its level, and runs newest first.
  * @param {Scope} scope
  * @param {string} suite
  * @param {DeclaredSuite | null} declared
@@ -99,7 +118,6 @@ function rowOf(scope, suite, declared, runs = []) {
   return {
     scope,
     suite,
-    name: `${scopeLabel(scope)} · ${suite}`,
     level: latest?.level ?? declared?.level ?? null,
     runs,
     latest,
@@ -108,7 +126,7 @@ function rowOf(scope, suite, declared, runs = []) {
 
 /**
  * Every suite: declared ones first, then any that reported undeclared, as
- * `{scope, suite, name, level, runs, latest}`. `level` is the run's, else the
+ * `{scope, suite, level, runs, latest}`. `level` is the run's, else the
  * declared one, else null (S2).
  * @param {SiteFeed} doc
  */
@@ -156,7 +174,7 @@ export const descriptionsOf = (doc) =>
 export function notCounted(s, now) {
   const { state, text } = stateOf(s.latest, now);
   if (state === 'dark')
-    return `dark, last run ${ago(/** @type {LogicalRun} */ (s.latest).finished, now)}`;
+    return `${text}, last run ${ago(/** @type {LogicalRun} */ (s.latest).finished, now)}`;
   if (state !== 'passing' && state !== 'failing') return text;
   return rateProblem(/** @type {LogicalRun} */ (s.latest));
 }
@@ -178,43 +196,54 @@ export function countable(doc, now) {
       (s.latest.results === null ? 'no per-test results' : null),
   }));
   const left = judged.filter((j) => j.why);
+  const prefix = prefixOf(doc);
   return {
     suites: /** @type {CountableSuite[]} */ (
       judged.filter((j) => !j.why).map((j) => j.s)
     ),
     left: left.length
-      ? `Not counted: ${left.map((j) => `${j.s.name} (${j.why})`).join(', ')}.`
+      ? `Not counted: ${left.map((j) => `${prefix(j.s.scope)}${j.s.suite} (${j.why})`).join(', ')}.`
       : null,
   };
 }
 
 /**
- * "n of m suite(s) passing" over the declared suites, or ABSENT with why. The
- * one source for pipeline health's line and <canary-summary>'s tile, so the
- * two can never disagree. With nothing declared (null or []) there is no
- * denominator to count against (D12). Red only when a suite is failing: a
- * dark or never-reported suite, or one whose run counted no tests, is unproven,
- * not failed, so it reads grey.
- * @param {SiteFeed} doc
- * @param {number} now
- * @returns {Tile}
+ * A test as the register names it.
+ * @param {Scope} scope
+ * @param {TestRef} test
  */
-export function suitesPassing(doc, now) {
-  if (!doc.suites?.length)
-    return {
-      value: ABSENT,
-      why: 'No expected suites are declared, so suites passing has no denominator.',
-    };
-  const states = suitesOf(doc).map((s) => {
-    const { state } = provenState(s.latest, now);
-    return hasFailed(s, state) ? 'failing' : state;
-  });
-  const passing = states.filter((s) => s === 'passing').length;
-  const state =
-    passing === states.length
-      ? 'passing'
-      : states.includes('failing')
-        ? 'failing'
-        : 'dark';
-  return { value: `${passing} of ${states.length}`, state };
+export const registerKey = (scope, { file, title }) =>
+  [scope.id, scope.env, file, title].join('\u0000');
+
+/**
+ * Tests in the register. The register does not name a suite, so neither does
+ * the key.
+ * @param {SiteFeed} doc
+ */
+export const quarantinedOf = (doc) =>
+  new Set(doc.register.map((r) => registerKey(r.scope, r)));
+
+/**
+ * The failed tests a suite's latest run lists, less the quarantined ones: a
+ * quarantine is never read as a failure.
+ * @param {SuiteRow} s
+ * @param {Set<string>} quarantined
+ */
+export const brokenIn = ({ scope, latest }, quarantined) =>
+  (latest?.results ?? []).filter(
+    (t) => broke(t) && !quarantined.has(registerKey(scope, t)),
+  );
+
+/**
+ * The scope as a prefix, only when the feed has more than one to tell apart.
+ * @param {SiteFeed} doc
+ * @returns {(scope: Scope) => string}
+ */
+export function prefixOf(doc) {
+  const scopes = new Set(
+    [...suitesOf(doc), ...doc.flaky, ...doc.register, ...doc.assessments].map(
+      (x) => scopeLabel(x.scope),
+    ),
+  );
+  return (scope) => (scopes.size > 1 ? `${scopeLabel(scope)} · ` : '');
 }

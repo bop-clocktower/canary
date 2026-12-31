@@ -6,11 +6,9 @@ import type {
   Scope,
   TestStatus,
 } from '../lib/contracts/records.d.mts';
-import { FailuresByArea } from '../lib/site-kit/panels/failures-by-area.js';
 import { FeatureMatrix } from '../lib/site-kit/panels/feature-matrix.js';
-import { Flaky } from '../lib/site-kit/panels/flaky.js';
-import { PassRate } from '../lib/site-kit/panels/pass-rate.js';
-import { Register } from '../lib/site-kit/panels/register.js';
+import { FlakySkipped } from '../lib/site-kit/panels/flaky-skipped.js';
+import { Suites } from '../lib/site-kit/panels/suites.js';
 import { TagGroups } from '../lib/site-kit/panels/tag-groups.js';
 import {
   DAY,
@@ -244,7 +242,7 @@ const LEFT_OUT: [string, RunRecord[], RegExp][] = [
   [
     'dark',
     [run('gone', 'unit', [test], { finished: iso(NOW - 12 * DAY) })],
-    /gone \(dark, last run 12d ago\)/,
+    /gone \(no run in 7 days, last run 12d ago\)/,
   ],
   [
     'cancelled',
@@ -259,7 +257,7 @@ const LEFT_OUT: [string, RunRecord[], RegExp][] = [
         shard: { index: 1, total: 2 },
       }),
     ],
-    /gone \(incomplete: 1 of 2 shards reported\)/,
+    /gone \(only 1 of 2 parts reported\)/,
   ],
   [
     'run without per-test results',
@@ -303,33 +301,33 @@ describe('a list of eleven or more (criterion 15)', () => {
   ][] = [
     [
       'register',
-      Register,
+      FlakySkipped,
       (c) => ({ register: n(c).map((i) => registerRow({ title: `t${i}` })) }),
-      'tests',
+      'skipped or removed tests',
     ],
     [
       'flaky',
-      Flaky,
+      FlakySkipped,
       (c) => ({ runs: [runRecord()], flaky: n(c).map(flakyRow) }),
-      'tests',
+      'flaky tests',
     ],
     [
-      'failures by area',
-      FailuresByArea,
+      'failed tests',
+      Suites,
       (c) => ({
         runs: [
           run(
             'a',
             null,
-            n(c).map((i) => result({ status: 'skipped', area: `area${i}` })),
+            n(c).map((i) => result({ status: 'failed', title: `t${i}` })),
           ),
         ],
       }),
-      'areas',
+      'failed tests',
     ],
     [
-      'pass rate',
-      PassRate,
+      'runs',
+      Suites,
       (c) => ({
         runs: n(c).map((i) =>
           runRecord({ id: `r${i}`, finished: iso(NOW - i * DAY) }),
@@ -354,101 +352,19 @@ describe('a list of eleven or more (criterion 15)', () => {
     ],
   ];
 
+  // A suite's own row is a <details> too.
+  const MORE = 'details > summary:not(.suite)';
   it.each(CASES)('%s: ten, then a native control', (_n, cls, feed, noun) => {
     const root = mount(cls, siteFeed(feed(13) as any));
     // <details>/<summary> is keyboard-operable with no script of ours.
-    const summary = root.querySelector('details > summary')!;
+    const summary = root.querySelector(MORE)!;
     expect(summary.textContent).toBe(`Show 3 more of 13 ${noun}`);
-    expect(root.querySelectorAll('details')).toHaveLength(1);
-    expect(root.querySelectorAll('details li, details tbody tr')).toHaveLength(
-      3,
-    );
+    expect(root.querySelectorAll(MORE)).toHaveLength(1);
     expect(
-      mount(cls, siteFeed(feed(10) as any)).querySelector('details'),
+      summary.parentElement!.querySelectorAll('li, tbody tr'),
+    ).toHaveLength(3);
+    expect(
+      mount(cls, siteFeed(feed(10) as any)).querySelector(MORE),
     ).toBeNull();
-  });
-});
-
-describe('what the existing panels now say', () => {
-  it('the register shows an expiry and marks a passed one', () => {
-    const day = (d: number) => iso(NOW + d * DAY).slice(0, 10);
-    const root = mount(
-      Register,
-      siteFeed({
-        register: [
-          registerRow({ title: 'late', expires_on: day(-2) }),
-          registerRow({ title: 'ok', expires_on: day(9) }),
-        ],
-      }),
-    );
-    const [late, ok] = [...root.querySelectorAll('li')];
-    expect(late.querySelector('.pill')!.textContent).toBe('expired');
-    expect(late.textContent).toContain(`revisit by ${day(-2)}`);
-    expect(ok.querySelector('.pill')).toBeNull();
-    expect(ok.textContent).toContain(`revisit by ${day(9)}`);
-  });
-
-  it('a failed test names its scope and age, and a quarantined one is not listed', () => {
-    const tests = [
-      result({ title: 'broken', status: 'failed' }),
-      result({ title: 'parked', status: 'failed' }),
-    ];
-    const root = mount(
-      FailuresByArea,
-      siteFeed({
-        runs: [run('a', 'unit', tests)],
-        register: [registerRow({ title: 'parked', file: tests[1].file })],
-      }),
-    );
-    const listed = [...root.querySelectorAll('li')].map((l) => l.textContent);
-    expect(listed).toHaveLength(1);
-    expect(listed[0]).toContain('broken');
-    expect(listed[0]).toContain(`${SCOPE.id}/${SCOPE.env} · a · 24h ago`);
-  });
-
-  it('a description belongs to one test of one suite in one scope', () => {
-    const described = [result({ title: 'y', description: 'Adds an item.' })];
-    const row = (scope: Scope, suite: string) => ({
-      scope,
-      suite,
-      title: 'y',
-      file: described[0].file,
-      flaky_runs: 1,
-      window_runs: 1,
-    });
-    const root = mount(
-      Flaky,
-      siteFeed({
-        runs: [run('a', 'unit', described)],
-        flaky: [
-          row(SCOPE, 'a'),
-          row(SCOPE, 'b'),
-          row({ ...SCOPE, env: 'night' }, 'a'),
-        ],
-      }),
-    );
-    expect(root.querySelectorAll('.about')).toHaveLength(1);
-  });
-
-  it('flaky and failed tests show what the test checks', () => {
-    const tests = [
-      result({ title: 'x', status: 'failed', description: 'Pays by card.' }),
-      result({ title: 'y', status: 'flaky', description: 'Adds an item.' }),
-    ];
-    const doc = siteFeed({
-      runs: [run('a', 'unit', tests)],
-      flaky: [
-        {
-          scope: SCOPE,
-          suite: 'a',
-          title: 'y',
-          file: 'test/a.test.ts',
-          flaky_runs: 1,
-          window_runs: 1,
-        },
-      ],
-    });
-    expect(mount(FailuresByArea, doc).textContent).toContain('Pays by card.');
-    expect(mount(Flaky, doc).textContent).toContain('Adds an item.');
   });
 });

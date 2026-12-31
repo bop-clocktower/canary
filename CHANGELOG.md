@@ -14,6 +14,16 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+### Changed
+
+- **The QA site opens with the answer.** Each page starts with one line saying
+  whether the tests passed, in yellow, red or gray, then what needs attention
+  and one row per suite with its recent runs. Eleven panels became eight. The
+  elements `canary-summary`, `canary-pipeline-health`, `canary-pass-rate`,
+  `canary-failures-by-area`, `canary-flaky` and `canary-register` are gone: use
+  `canary-verdict`, `canary-suites` and `canary-flaky-skipped`. The feed format
+  is unchanged.
+
 ### Added
 
 - **`canary trace-outline <trace.zip>` shows a trace's page structure without

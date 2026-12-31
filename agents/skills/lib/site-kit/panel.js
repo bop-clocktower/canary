@@ -10,7 +10,7 @@
 import { styles } from './styles.js';
 
 /** @import { SiteFeed } from '../contracts/records.d.mts' */
-/** @import { Built, LogicalRun } from '../site-kit.types.d.mts' */
+/** @import { Built } from '../site-kit.types.d.mts' */
 
 /**
  * el('li', {'data-state': 'dark'}, 'text', child): null children are skipped.
@@ -26,17 +26,6 @@ export function el(tag, attrs = {}, ...children) {
   node.append(...children.filter((c) => c !== null && c !== undefined));
   return node;
 }
-
-/**
- * What a run ran against, for beside its result; `unknown` is said, not hidden.
- * @param {LogicalRun} run
- */
-export const againstNode = (run) =>
-  el(
-    'div',
-    { class: 'muted against' },
-    `ran against: ${run.ranAgainst.join(', ')}`,
-  );
 
 /**
  * The page's feed, once canary-site.js has loaded it (or why it could not).
@@ -59,9 +48,9 @@ export class CanaryPanel extends HTMLElement {
   #heading;
   #body;
   #live;
-  /** 'card' wraps the body in one surface; a panel of cards sets ''. */
+  /** A class for the body, for a panel that is not a plain section. */
   get bodyClass() {
-    return 'card';
+    return '';
   }
   /** Overridden by every panel; the base renders an empty heading. */
   get heading() {

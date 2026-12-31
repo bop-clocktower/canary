@@ -2,53 +2,78 @@
 // canary-barda trims the feed with this file at build time, and the picker
 // reads the trimmed feed back with it in the browser.
 
-import { ABSENT, ago, registerUnread, timeProblem } from './model.js';
+import { isRegisterMarker, registerUnread, scopeLabel } from './model.js';
+import { didRun, labelsOf } from './ran-against.js';
 import {
-  failedOf,
-  hasFailed,
+  brokenIn,
+  broke,
   notCounted,
-  stateOf,
+  prefixOf,
+  registerKey,
   suitesOf,
-  suitesPassing,
 } from './suites.js';
+import { verdictOf } from './verdict.js';
 
-/** @import { SiteFeed } from '../contracts/records.d.mts' */
-/** @import { LogicalRun, SiteEntry, SuiteRow } from '../site-kit.types.d.mts' */
+/** @import { RunRecord, Scope, SiteFeed } from '../contracts/records.d.mts' */
+/** @import { SiteEntry } from '../site-kit.types.d.mts' */
 
 /**
- * `doc` with only each suite's latest run, without test lists, and without the
- * sections a card does not read. Still a valid canary.site/1 feed.
+ * The tests the verdict reads: each failed one, and one for each label a test
+ * in the run has, so the card says what the page says.
+ * @param {RunRecord} record
+ */
+function read(record) {
+  const { results } = record;
+  if (results === null) return null;
+  const seen = new Set();
+  return results.filter((t) => {
+    if (broke(t)) return true;
+    if (!didRun(t)) return false;
+    const [label] = labelsOf({ ...record, results: [t] });
+    return !seen.has(label) && Boolean(seen.add(label));
+  });
+}
+
+/**
+ * The first row of each scope: a suite's name shows its scope only when the
+ * feed has several, so none may go missing.
+ * @template {{ scope: Scope }} T
+ * @param {T[]} rows
+ */
+const oneEach = (rows) => [
+  ...new Map([...rows].reverse().map((r) => [scopeLabel(r.scope), r])).values(),
+];
+
+/**
+ * `doc` with only what a card reads: each suite's latest run, the tests its
+ * verdict names, and the quarantine rows for those tests. `verdictOf` gives the
+ * same answer for both. The totals still count the whole run, so a test list
+ * can be shorter than its total: this is for a card, not a feed to publish.
  * @param {SiteFeed} doc
  * @returns {SiteFeed}
  */
 export function trimFeed(doc) {
-  const latest = new Set(suitesOf(doc).flatMap((s) => s.latest?.records ?? []));
+  const suites = suitesOf(doc);
+  const failed = new Set(
+    suites.flatMap((s) =>
+      brokenIn(s, new Set()).map((t) => registerKey(s.scope, t)),
+    ),
+  );
+  const scopes = new Set(oneEach(doc.register));
   return {
     ...doc,
-    runs: doc.runs
-      .filter((r) => latest.has(r))
-      .map((r) => ({ ...r, results: null, collected: null })),
-    flaky: [],
-    register: [],
+    // In the page's suite order: a suite with no declared place is listed where
+    // it first reported, which may be a run this drops.
+    runs: suites
+      .flatMap((s) => s.latest?.records ?? [])
+      .map((r) => ({ ...r, results: read(r), collected: null })),
+    flaky: oneEach(doc.flaky),
+    register: doc.register.filter(
+      (r) => scopes.has(r) || failed.has(registerKey(r.scope, r)),
+    ),
     features: null,
     tag_groups: null,
   };
-}
-
-/**
- * A current run with failures in it, whether or not it finished.
- * @param {SuiteRow} s
- * @param {number} now
- */
-function failing(s, now) {
-  const { state } = stateOf(s.latest, now);
-  if (hasFailed(s, state)) return true;
-  // Either state is of a run, so there is one.
-  return (
-    ['cancelled', 'incomplete'].includes(state) &&
-    (failedOf(/** @type {LogicalRun} */ (s.latest)) > 0 ||
-      /** @type {LogicalRun} */ (s.latest).status === 'failed')
-  );
 }
 
 /**
@@ -56,12 +81,12 @@ function failing(s, now) {
  * @param {SiteFeed} doc
  */
 function unmeasured(doc) {
-  const measures = doc.assessments.filter((a) => a.source !== 'canary.katana');
+  const measures = doc.assessments.filter((a) => !isRegisterMarker(a));
   const silent = measures.filter((a) => a.status === 'not-assessed').length;
   return [
     !doc.suites?.length && 'no expected suites are declared',
     !measures.length && 'quality measures',
-    silent && `${silent} quality measure(s)`,
+    silent && `${silent} quality ${silent === 1 ? 'measure' : 'measures'}`,
     registerUnread(doc) && 'the quarantine list',
   ].filter(Boolean);
 }
@@ -74,31 +99,18 @@ function unmeasured(doc) {
 export const hasResults = (doc) => doc.runs.some((r) => r.results !== null);
 
 /**
- * What a card shows: `{passing, state, lastRun, failed, missing}`.
+ * What a card shows: the site's own verdict, and what it did not measure.
  * @param {Pick<SiteEntry, 'latest' | 'has_results'>} site
  * @param {number} now
  */
 export function cardFacts({ latest: doc, has_results }, now) {
-  const suites = suitesOf(doc);
-  const { value, state } = suitesPassing(doc, now);
-  // A suite with no run has no time, which timeProblem calls undated.
-  const times = /** @type {number[]} */ (
-    suites.map((s) => s.latest?.finished)
-  ).filter((t) => timeProblem(t, now) === null);
-  const scopes = new Set(suites.map((s) => `${s.scope.id}/${s.scope.env}`));
-  const nameOf = (/** @type {SuiteRow} */ s) =>
-    scopes.size > 1 ? s.name : s.suite;
-  const failed = suites.filter((s) => failing(s, now)).map(nameOf);
-  const missing = suites
-    .map((s) => [nameOf(s), notCounted(s, now)])
+  const prefix = prefixOf(doc);
+  const missing = suitesOf(doc)
+    .map((s) => [prefix(s.scope) + s.suite, notCounted(s, now)])
     .filter(([, problem]) => problem)
     .map(([suite, problem]) => `${suite} (${problem})`);
   return {
-    passing: value,
-    // Never `passing` without a denominator, and never quiet about a failure.
-    state: failed.length ? 'failing' : (state ?? 'dark'),
-    lastRun: times.length ? ago(Math.max(...times), now) : ABSENT,
-    failed,
+    ...verdictOf(doc, now),
     missing: [
       ...missing,
       ...(has_results ? [] : ['flaky tests']),
