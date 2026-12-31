@@ -67,9 +67,9 @@ describe('verify: every way a secret can be written', () => {
     const slashes = hider(['A'], {
       A: `${'\\a'.repeat(60)}${'\\'.repeat(60)}b`,
     });
-    const started = Date.now();
+    const started = performance.now();
     slashes('\\'.repeat(20_000), 300);
     slashes('\\a'.repeat(10_000), 300);
-    expect(Date.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 });

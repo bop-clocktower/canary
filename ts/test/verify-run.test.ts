@@ -55,6 +55,7 @@ if (fake.output) console.log(fake.output);
 const write = () => {
   fs.writeFileSync('results.json', JSON.stringify({
     config: { rootDir: process.cwd() },
+    // blackhawk-ignore BH001 -- canary compares this with the real clock
     stats: { startTime: fake.startTime ?? new Date().toISOString() },
     errors: (fake.errors ?? []).map((message) => ({ message })),
     suites: Object.entries(tests).map(([file, list]) => ({
@@ -65,8 +66,9 @@ const write = () => {
 if (fake.raw !== undefined) fs.writeFileSync('results.json', fake.raw);
 else if (!fake.noReport) write();
 if (fake.leftBehind) {
-  // It holds the output open after the command has ended.
-  const left = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'inherit', detached: true });
+  // It holds the output open after the command has ended. It runs elsewhere
+  // because Windows locks the folder a process runs in.
+  const left = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'inherit', detached: true, cwd: require('os').tmpdir() });
   fs.writeFileSync('left.pid', String(left.pid));
   left.unref();
 }
@@ -135,6 +137,12 @@ interface FakeTest {
   error?: string;
   tries?: { status: string }[];
 }
+// blackhawk-ignore BH001 -- canary compares report times with the real clock
+const fromNow = (ms: number) => new Date(Date.now() + ms).toISOString();
+const sleep = (ms: number): Promise<void> =>
+  // blackhawk-ignore BH002 -- waits on real processes, which no fake clock moves
+  new Promise((r) => setTimeout(r, ms));
+
 interface Fake {
   tests?: Record<string, FakeTest[]>;
   output?: string;
@@ -407,9 +415,9 @@ describe('verify: which report it believes', () => {
     ['2020-01-01T00:00:00Z', 'not-proved'],
     ['2020-01-01T00:00:00+02:00', 'not-proved'],
     ['2020-01-01T00:00:00', 'not-proved'],
-    [new Date(Date.now() + 60_000).toISOString(), 'proved'],
+    [fromNow(60_000), 'proved'],
     // No zone: a clock up to 14 hours away is still this run.
-    [new Date(Date.now() - 9 * 3_600_000).toISOString().slice(0, 19), 'proved'],
+    [fromNow(-9 * 3_600_000).slice(0, 19), 'proved'],
     [null, 'proved'],
   ])('reads a JUnit report that started at %s: %s', async (at, verdict) => {
     const when = at === null ? '' : ` timestamp="${at}"`;
@@ -425,7 +433,7 @@ describe('verify: which report it believes', () => {
       REPORT,
       JSON.stringify({
         config: { rootDir: root },
-        stats: { startTime: new Date().toISOString() },
+        stats: { startTime: fromNow(0) },
         suites: [],
       }),
     );
@@ -444,7 +452,7 @@ describe('verify: which report it believes', () => {
       'cached.json',
       JSON.stringify({
         config: { rootDir: root },
-        stats: { startTime: new Date(Date.now() + 60_000).toISOString() },
+        stats: { startTime: fromNow(60_000) },
         suites: [],
       }),
     );
@@ -578,10 +586,10 @@ describe('verify: the command', () => {
 
   it('does not wait for a process that keeps the output open', async () => {
     app({}, { leftBehind: true });
-    const started = Date.now();
+    const started = performance.now();
     try {
       await json(0);
-      expect(Date.now() - started).toBeLessThan(15_000);
+      expect(performance.now() - started).toBeLessThan(15_000);
     } finally {
       process.kill(Number(read('left.pid')), 'SIGKILL');
     }
@@ -761,7 +769,7 @@ describe('verify: the time limit', () => {
 
   const beating = async (name: string): Promise<boolean> => {
     const at = existsSync(join(root, name)) ? read(name) : '';
-    await new Promise((r) => setTimeout(r, 400));
+    await sleep(400);
     return (existsSync(join(root, name)) ? read(name) : '') !== at;
   };
 
@@ -857,7 +865,7 @@ describe('verify: the time limit', () => {
 
   const started = async (): Promise<void> => {
     while (!existsSync(join(root, 'detached.beat'))) {
-      await new Promise((r) => setTimeout(r, 50));
+      await sleep(50);
     }
   };
 
@@ -876,19 +884,19 @@ describe('verify: the time limit', () => {
     app({}, { hang: true, ignoreSignals: true });
     const running = verify();
     await started();
-    const told = Date.now();
+    const told = performance.now();
     process.emit('SIGTERM', 'SIGTERM');
-    await new Promise((r) => setTimeout(r, 200));
+    await sleep(200);
     process.emit('SIGTERM', 'SIGTERM');
     expect((await running).code).toBe(143);
-    expect(Date.now() - told).toBeLessThan(9000);
+    expect(performance.now() - told).toBeLessThan(9000);
   });
 
   it('stops the tests when canary itself is told to stop', async () => {
     app({}, { hang: true });
     const running = verify();
     while (!existsSync(join(root, 'detached.beat'))) {
-      await new Promise((r) => setTimeout(r, 50));
+      await sleep(50);
     }
     process.emit('SIGTERM', 'SIGTERM');
     expect((await running).code).toBe(143);
