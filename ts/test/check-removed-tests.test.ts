@@ -245,6 +245,111 @@ describe('a deleted test', () => {
   });
 });
 
+describe('a record with a date', () => {
+  const PAST = '2020-01-01';
+  const row = (test: string, expiry: unknown, more = {}) => ({
+    ...{ test, file: A, kind: 'skipped', marker: 'it.skip', expiry },
+    ...more,
+  });
+  const record = (...entries: unknown[]): void =>
+    put(LEDGER, JSON.stringify({ schema_version: 2, entries }));
+
+  /** What a check at `now` finds, and what it could not judge. */
+  function at(now: string) {
+    const detector = removedTestsDetector(undefined, () => new Date(now));
+    const { findings, skipped } = detector.run(join(root, 'tests'), null);
+    return { found: findings.map((f) => `${f.rule} ${f.anchor}`), skipped };
+  }
+  const EXPIRED = ['expired-quarantine off'];
+
+  beforeEach(() => put(A, source('on') + source('off', '.skip')));
+
+  it('fails once the date has passed, and names the test and date', async () => {
+    record(row('off', PAST));
+    const { code, body } = await check(['tests']);
+    expect(code).toBe(1);
+    expect(body.findings).toMatchObject([
+      { rule: 'expired-quarantine', file: A, anchor: 'off', status: 'new' },
+    ]);
+    expect(body.findings[0]!.problem).toContain(`ran until ${PAST}`);
+    expect((await text('tests')).stdout).toContain(PAST);
+  });
+
+  it('passes with a later date, or none', async () => {
+    record(row('off', '2999-01-01'));
+    expect((await check(['tests'])).code).toBe(0);
+    record(row('off', ''));
+    expect((await check(['tests'])).code).toBe(0);
+  });
+
+  it('lets the whole day go by, in UTC', () => {
+    record(row('off', '2027-01-15'));
+    expect(at('2027-01-15T23:59:59.999Z').found).toEqual([]);
+    expect(at('2027-01-16T00:00:00Z').found).toEqual(EXPIRED);
+  });
+
+  it('reads a date with a time to the moment', () => {
+    record(row('off', '2027-01-15T10:00:00Z'));
+    expect(at('2027-01-15T09:59:59Z').found).toEqual([]);
+    expect(at('2027-01-15T10:00:01Z').found).toEqual(EXPIRED);
+  });
+
+  it('goes by the latest date when a test has several entries', () => {
+    const later = row('off', '2027-06-01', { commit: 'b' });
+    for (const rows of [
+      [row('off', PAST), later],
+      [later, row('off', PAST)],
+    ]) {
+      record(...rows);
+      expect(at('2027-01-01T00:00:00Z').found).toEqual([]);
+      expect(at('2027-07-01T00:00:00Z').found).toEqual(EXPIRED);
+    }
+  });
+
+  it('keeps tests of the same name in two files apart', () => {
+    record(
+      row('off', PAST),
+      row('off', '2999-01-01', { file: 'tests/b.test.ts' }),
+    );
+    expect(at('2027-01-01T00:00:00Z').found).toEqual(EXPIRED);
+  });
+
+  it.each(['next sprint', '01/02/2020', '2020-02-31', '2020-13-01', 20200101])(
+    'says when it can not read the date %s',
+    (expiry) => {
+      record(row('off', expiry));
+      const { found, skipped } = at('2027-01-01T00:00:00Z');
+      expect(found).toEqual([]);
+      expect(skipped).toMatchObject([{ name: 'off' }]);
+      expect(skipped[0]!.reason).toContain(`"${expiry}"`);
+    },
+  );
+
+  it('is left out when its file is outside the path', () => {
+    const elsewhere = { file: 'e2e/x.test.ts' };
+    record(row('off', ''), row('x', PAST, elsewhere), row('y', '?', elsewhere));
+    expect(at('2027-01-01T00:00:00Z')).toEqual({ found: [], skipped: [] });
+  });
+
+  it('counts for a deleted test too', async () => {
+    record(row('off', ''), row('gone', PAST, { kind: 'removed' }));
+    const { seen } = await check(['tests']);
+    expect(seen).toEqual([`expired-quarantine ${A} gone`]);
+  });
+
+  it('only fails a change that touched the test file', async () => {
+    record(row('off', PAST));
+    commit();
+    git('checkout', '-qb', 'pr');
+    put('tests/other.test.ts', source('other'));
+    const untouched = await check(['tests', '--base', 'main']);
+    expect(untouched.code).toBe(0);
+    expect(untouched.body.findings).toMatchObject([{ status: 'older' }]);
+    put(A, source('on') + source('off', '.skip') + source('more'));
+    expect((await check(['tests', '--base', 'main'])).code).toBe(1);
+  });
+});
+
 describe('what it can not look at', () => {
   beforeEach(branch);
 

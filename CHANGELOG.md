@@ -34,10 +34,11 @@ under the project's former name) are documented in the
   `canary vacuity-check`, `isolation`, the static scan of `canary-savant`, and
   `time-dep`, the same scan as `canary-blackhawk`. The fourth, `removed-tests`,
   finds tests that were deleted or skipped with no row in
-  `.canary/quarantine.json`, and any left on `.only`. A renamed test counts as
-  deleted. Deleted tests need `--base`. It exits 3 if a check read no tests or
-  didn't finish. `vacuity-check` still works, and now names `canary check` on
-  stderr. See [the guide](docs/guides/check.md).
+  `.canary/quarantine.json`, any left on `.only`, and any whose `expiry` date in
+  that file has passed. A renamed test counts as deleted. Deleted tests need
+  `--base`. It exits 3 if a check read no tests or didn't finish.
+  `vacuity-check` still works, and now names `canary check` on stderr. See
+  [the guide](docs/guides/check.md).
 - **`canary-katana --json` says more.** Each row in `captured` has `ledgered`,
   which says if the ledger already recorded it, and `--check --json` lists the
   git checkouts it didn't scan in `nested_repos`.
