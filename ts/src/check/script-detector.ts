@@ -3,7 +3,7 @@
  * JSON (ADR 0059). An answer it can't read is a throw, which `check` reports.
  */
 
-import { TIMEOUT_MS, runScript, shippedScript } from './shipped-script.js';
+import { parseJson, runScript, shippedScript } from './shipped-script.js';
 import type { Detector, DetectorFinding, DetectorResult } from './types.js';
 
 const SCHEMA_VERSION = 1;
@@ -58,12 +58,7 @@ function isReport(value: unknown): value is ScriptReport {
 }
 
 function parseReport(stdout: string): ScriptReport {
-  let value: unknown;
-  try {
-    value = JSON.parse(stdout);
-  } catch {
-    throw new Error('its output is not complete JSON');
-  }
+  const value = parseJson(stdout);
   if (!isReport(value)) throw new Error('its output has an unknown format');
   return value;
 }
@@ -79,7 +74,7 @@ function toFinding(f: ScriptFinding, rules: RuleWords): DetectorFinding {
 export function scriptDetector(
   { name, skill, words }: ScriptScan,
   script = shippedScript(skill),
-  timeout = TIMEOUT_MS,
+  timeout?: number,
 ): Detector {
   return {
     name,
@@ -87,7 +82,7 @@ export function scriptDetector(
     unit: 'test file',
     run(path): DetectorResult {
       const { findings, summary } = parseReport(
-        runScript(script, path, timeout),
+        runScript(script, ['--json', '--', path], { timeout }),
       );
       const [unread] = summary.unreadable_files;
       if (unread !== undefined) throw new Error(`it can't read ${unread}`);

@@ -31,6 +31,7 @@ import * as ledger from './ledger.mjs';
 import { checkUsageError, runCheck } from './check.mjs';
 import { loadDiff } from './loaddiff.mjs';
 import { lossesOf } from './movedout.mjs';
+import { recordedIn } from './recorded.mjs';
 import { renameHints } from './renamehint.mjs';
 import { abstains, renderText } from './verdict-text.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
@@ -141,6 +142,7 @@ function jsonPayload(run, ledgerPath) {
     captured: deletions.map((d) => ({
       ...diffscan.deletionToDict(d),
       ...run.hints.get(d),
+      ...(run.recorded ? { ledgered: run.recorded(d) } : {}),
     })),
     findings: verdict.findings.map(alarm.findingToDict),
     ledger: String(ledgerPath),
@@ -209,6 +211,7 @@ export function main(argv = [], deps = {}) {
   const { sections: diff, base, scanned, malformed } = loaded;
   const deletions = diffscan.findDeletions(diff);
   const entries = toEntries(repo, base, deletions);
+  const recorded = recordedIn(ledgerPath); // before this run adds to it
 
   if (!args.noWrite) {
     try {
@@ -230,6 +233,7 @@ export function main(argv = [], deps = {}) {
     scanned,
     degraded: !areas.available,
     deletions,
+    recorded,
     verdict,
     freshness,
     malformed,

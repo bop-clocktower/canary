@@ -153,7 +153,7 @@ describe('canary check without a base', () => {
 describe('canary check --base', () => {
   it('passes on an older finding, and counts it', async () => {
     repo();
-    put('tests/fine.test.ts', sound('renamed'));
+    put('tests/fine.test.ts', `// Edited.\n${sound('fine')}`);
     commit();
     const r = await check('--base', 'main');
     expect(r.code).toBe(0);
@@ -189,7 +189,8 @@ describe('canary check --base', () => {
   ])('counts an %s file as changed', async (_how, change) => {
     repo();
     change();
-    expect((await json('--base', 'main')).body.counts.new).toBe(1);
+    const { body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(body.counts.new).toBe(1);
   });
 
   it('counts a file deleted since the base as changed', () => {

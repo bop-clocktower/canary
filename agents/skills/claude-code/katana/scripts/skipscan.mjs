@@ -13,9 +13,9 @@
 // an environment gate (#1638's `env-gated`). Triple-quoted bodies are fixture
 // text, not markers.
 
-import { PY_SKIP_DEC } from './diffscan.mjs';
 import { JS_EXT, jsSkips } from './jsskips.mjs';
-import { repoTestFiles } from './testindex.mjs';
+import { isTestFile, PY_SKIP_DEC } from './diffscan.mjs';
+import { walkRepo } from './testindex.mjs';
 import { DEFAULT_QUARANTINE_DIRS, readText, scanUnits } from './units.mjs';
 
 export { DEFAULT_QUARANTINE_DIRS };
@@ -26,7 +26,7 @@ const PY_EXT = /\.py$/;
  * @typedef {{file: string, line: number, test: string, marker: string}} Skip
  * @typedef {{file: string, test: string, unit: string, marker: string}} Unit
  * @typedef {{files: number, skips: Skip[], focused: Skip[], exempt: number,
- *            units: Unit[], unmatched: string[]}} Scan
+ *            units: Unit[], nestedRepos: string[], unmatched: string[]}} Scan
  */
 
 /**
@@ -112,7 +112,8 @@ function addFound(scan, found) {
 export function scanSkips(repo, paths = [], dirs = DEFAULT_QUARANTINE_DIRS) {
   const scan = { files: 0, skips: [], focused: [], exempt: 0, units: [] };
   const hits = new Set();
-  for (const [rel, abs] of repoTestFiles(repo)) {
+  const { files, nestedRepos } = walkRepo(repo, isTestFile);
+  for (const [rel, abs] of files) {
     const lang = PY_EXT.test(rel) ? pySkips : JS_EXT.test(rel) ? jsSkips : null;
     const by = lang ? selectors(rel, paths) : [];
     const text = by.length ? readText(abs) : null;
@@ -127,6 +128,7 @@ export function scanSkips(repo, paths = [], dirs = DEFAULT_QUARANTINE_DIRS) {
     by.forEach((p) => hits.add(p));
     if (by.length) scan.units.push(unit);
   }
+  scan.nestedRepos = nestedRepos.filter((r) => selectors(r, paths).length);
   scan.unmatched = paths.filter((p) => !hits.has(p));
   return scan;
 }

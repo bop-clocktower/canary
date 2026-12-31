@@ -280,7 +280,7 @@ describe('a script that gives no usable answer', () => {
 
   it('says so when the script is not there', () => {
     expect(() =>
-      scriptDetector(scan, join(root, 'gone.mjs')).run(root),
+      scriptDetector(scan, join(root, 'gone.mjs')).run(root, null),
     ).toThrow();
   });
 });
