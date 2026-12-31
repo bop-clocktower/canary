@@ -47,6 +47,13 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **Tests that import their target through a `tsconfig` path alias are checked in
+  full.** `canary check`, `canary vacuity-check` and `canary-cassandra` read only
+  relative imports, so `@/cart` left a test partly checked, or judged it on its
+  fixture import alone. `canary inventory` dropped those imports too, so
+  `ci-ready` called covered code untested. Both now follow `paths` and `baseUrl`
+  in the nearest `tsconfig.json` or `jsconfig.json`. A suite that uses aliases
+  can show new findings, because more of it is checked (#2134, #1915).
 - **`canary-katana --check` no longer scans what git ignores, or another git
   checkout inside the repo.** A path inside an ignored folder now matches
   nothing and exits 3. It used to be scanned.

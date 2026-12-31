@@ -1,20 +1,19 @@
 /**
- * The `removed-tests` detector: tests switched off or deleted with no record.
+ * The `removed-tests` detector: tests switched off or deleted with no record,
+ * or with one whose date has passed.
  *
  * The record is `.canary/quarantine.json`, and nothing here writes to it. A
  * deleted test is only visible in a diff, so that half needs `--base`.
  */
 
-import { join, relative, sep } from 'node:path';
-
 import {
-  checkoutOf,
   diffSince,
-  folderOf,
-  onDisk,
+  scopeOf,
   type Changes,
+  type Scope,
   type Since,
 } from '../changes.js';
+import { expiredIn, RECORD, type Dated } from './expired.js';
 import {
   deletedIn,
   switchedOffIn,
@@ -26,33 +25,6 @@ import type { Detector, DetectorFinding, DetectorResult } from '../types.js';
 
 const NO_BASE = 'Deleted tests were not checked: that needs --base.';
 const BASE_UNUSABLE = "it can't look for deleted tests without the base";
-
-/** The scanned path, and how paths from the top of the checkout map onto it. */
-interface Scope {
-  /** The top of the checkout, where the ledger is. */
-  top: string;
-  /** The scanned path from `top`, or '' when it is `top`. */
-  inside: string;
-  has(file: string): boolean;
-  /** Its absolute path, spelled the way the scanned path was given. */
-  full(file: string): string;
-}
-
-function scopeOf(path: string): Scope {
-  const top = checkoutOf(path) ?? folderOf(path);
-  const inside = relative(onDisk(top), onDisk(path)).split(sep).join('/');
-  const folder = inside === '' ? '' : `${inside}/`;
-  const name = (file: string): string => file.normalize('NFC');
-  return {
-    top,
-    inside,
-    has: (file) => name(file) === inside || name(file).startsWith(folder),
-    full: (file) =>
-      name(file) === inside
-        ? path
-        : join(path, name(file).slice(folder.length)),
-  };
-}
 
 const SAFE_WORD = /^[\w@%+=:,./-]+$/;
 const quote = (word: string): string =>
@@ -95,6 +67,16 @@ const deleted = (t: Deleted, file: string, ref: string): DetectorFinding => ({
   fix:
     'Put it back. If it was renamed or should go, commit, then record it from ' +
     `the top of the repo: BASE_REF=${quote(ref)} canary skills run canary-katana`,
+});
+
+const expired = (t: Dated, file: string): DetectorFinding => ({
+  file,
+  line: 1,
+  rule: 'expired-quarantine',
+  anchor: t.test,
+  problem: `The quarantine on this ran until ${t.expiry}, and that date has passed.`,
+  why: 'That was the day to look at it again. While it is off, it checks nothing.',
+  fix: `Turn it back on and delete its entry from ${RECORD}. If it has to stay off, give the entry a later date.`,
 });
 
 type Part = Pick<DetectorResult, 'findings' | 'error' | 'notes'>;
@@ -146,15 +128,41 @@ function skipPart(report: SkipReport, scope: Scope): DetectorResult {
   };
 }
 
-/** Tests pass a broken script. */
-export const removedTestsDetector = (script?: string): Detector => ({
+/** Adds the entries in `scope` whose date has passed, or can't be read. */
+function withExpired(
+  skips: DetectorResult,
+  scope: Scope,
+  now: Date,
+): DetectorResult {
+  const dates = expiredIn(scope.top, now);
+  const past = dates.expired.filter((t) => scope.has(t.file));
+  const unread = dates.unreadable.filter((t) => scope.has(t.file));
+  return {
+    ...skips,
+    findings: [
+      ...skips.findings,
+      ...past.map((t) => expired(t, scope.full(t.file))),
+    ],
+    skipped: [
+      ...skips.skipped,
+      ...unread.map(({ name, reason }) => ({ name, reason })),
+    ],
+  };
+}
+
+/** Tests pass a broken script, or a clock. */
+export const removedTestsDetector = (
+  script?: string,
+  now = (): Date => new Date(),
+): Detector => ({
   name: 'removed-tests',
   unit: 'test file',
   run(path, changes): DetectorResult {
     const scope = scopeOf(path);
     const report = switchedOffIn(scope.inside || '.', scope.top, script);
-    const skips = skipPart(report, scope);
-    if (skips.error !== undefined) return skips;
+    const read = skipPart(report, scope);
+    if (read.error !== undefined) return read;
+    const skips = withExpired(read, scope, now());
     const gone = deletionPart(scope, changes, script);
     return {
       ...skips,

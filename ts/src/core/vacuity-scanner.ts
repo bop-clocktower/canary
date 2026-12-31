@@ -62,8 +62,6 @@
  * joke telling itself.
  */
 
-import { readFileSync } from 'node:fs';
-
 import {
   declaresDriverFixture,
   divertE2EInferred,
@@ -100,7 +98,7 @@ import {
   ownTargets,
 } from './covers-target.js';
 import { hookWiredNames, type LocalDecl, localDecls } from './local-decls.js';
-import { blankStringContent } from './string-literals.js';
+import { readTestSource } from './test-source.js';
 import {
   bindAliases,
   closeOverLocals,
@@ -1309,30 +1307,6 @@ function unreadable(path: string, reason: string): GateResult<VacuityFinding> {
 }
 
 /**
- * The file's text, or the reason it could not be read.
- *
- * An unreadable path is a zero, and it was the worst-shaped one: left to throw,
- * `readFileSync` escaped the command handler, so the CLI printed a raw ENOENT
- * stack and exited **0**. A gate that could not open its input and reported
- * success is precisely the false green this module exists to detect.
- *
- * Deliberately a discriminated result rather than `null` plus a module-level
- * `lastError`: a module-level mutable that a function writes to is the first
- * thing `canary-savant` flags, and it would be an odd thing to ship inside the
- * repo's own test-quality tooling.
- */
-type ReadResult = { ok: true; source: string } | { ok: false; reason: string };
-
-function readSource(path: string): ReadResult {
-  try {
-    return { ok: true, source: readFileSync(path, 'utf-8') };
-  } catch (e) {
-    const code = (e as { code?: string }).code ?? 'unknown error';
-    return { ok: false, reason: `could not be read (${code})` };
-  }
-}
-
-/**
  * The target set for the `import-inferred` rung, or `null` when there is none.
  *
  * Imports are read from the ORIGINAL source, not the blanked copy: blanking
@@ -1733,13 +1707,9 @@ export function scanVacuity(path: string): VacuityResult {
     );
   }
   const python = framework === 'pytest';
-  const read = readSource(path);
+  const read = readTestSource(path, python);
   if (!read.ok) return unreadable(path, read.reason);
-  const { source } = read;
-  // Whole-source blanking, offset-preserving: a `expect(true).toBe(true)`
-  // carried as fixture DATA is not a vacuous test, and a `it(...)` inside a
-  // string must not be able to truncate a real test's body (#590).
-  const code = blankStringContent(source, { python, path });
+  const { source, code } = read;
   const blocks = enumerateTests(code, source, python);
   const inference = resolveTargets(source, code, python);
 
@@ -1882,7 +1852,7 @@ function scanAllBlocks(
         ),
         reason: outOfBand
           ? 'target reached out of band (subprocess or bare dynamic import), so VAC-002 is answered but no symbol exists for absence-only to observe'
-          : 'target unresolvable: no @covers annotation and no first-party relative import to infer from',
+          : 'target unresolvable: no @covers annotation and no first-party import to infer from',
       });
     }
     const blockFindings = divertTestkitInferred(
