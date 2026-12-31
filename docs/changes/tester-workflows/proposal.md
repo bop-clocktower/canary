@@ -1,5 +1,5 @@
 ---
-status: draft
+status: proposed
 date: 2026-12-31
 keywords:
   - workflows
@@ -13,7 +13,7 @@ inputs:
   - docs/changes/proof-first/proposal.md
   - docs/changes/wildcat/proposal.md
   - docs/changes/1913-feature-skill-map/report.md
-  - PR #2164, test cases with keys, eight levels, and what runs when
+  - docs/changes/manual-tests/proposal.md
 ---
 
 # Three workflows for a tester
@@ -104,7 +104,7 @@ It takes one gap at a time.
 | 3    | Pick the lowest level that can prove it. Set up the suite if none exists | Person       |
 | 4    | Write one test, with its `@case:` tag and level                          | AI           |
 | 5    | Run it. Then break what it checks, see it fail, and undo the break       | Command      |
-| 6    | Run `canary cases check` and `canary vacuity-check` on the new test      | Command      |
+| 6    | Run `canary cases check` and `canary check` on the new test              | Command      |
 | 7    | List the gaps again. The gap must be gone                                | Command      |
 | 8    | Open a PR. Never merge it                                                | Person       |
 
@@ -114,7 +114,7 @@ It takes one gap at a time.
 - If the test passes but the gap is still listed, the gap stays open and the
   workflow says why. A mocked test doesn't close a gap that needs a live one.
 - A case that can't be automated gets a manual case instead, from the skill in
-  phase 2 of PR #2164.
+  phase 2 of [the manual tests spec](../manual-tests/proposal.md).
 
 **Ends with:** a PR per gap, or per small group of gaps in one area.
 
@@ -150,11 +150,11 @@ be swapped.
 | ---------------------------------------- | --------------------------- | --------------------------------------------------------- |
 | `canary audit`                           | Built, part of the pivot    | Required                                                  |
 | `canary critical-areas`                  | Built                       | Optional. Without it, that ordering rule is skipped       |
-| `canary vacuity-check`                   | Built, moves into `check`   | Required. Switch to `canary check` when that ships        |
+| `canary check`                           | Built, part of the pivot    | Required. It includes the `vacuity-check` scan            |
 | `canary init`                            | Built                       | Required for a new suite                                  |
 | `canary coverage-map gaps`               | Specced, not built          | Required. See [What has to change](#what-has-to-change)   |
-| `canary cases`                           | PR #2164, not built         | Required for keys and levels                              |
-| `canary run-plan`                        | PR #2164, not built         | Required for steps 2, 5 and 6 of "Plan the runs"          |
+| `canary cases`                           | Specced, not built          | Required for keys and levels                              |
+| `canary run-plan`                        | Specced, not built          | Required for steps 2, 5 and 6 of "Plan the runs"          |
 | `canary verify`                          | Pivot, needs its own spec   | Not used yet                                              |
 | `canary-critical-areas` skill            | Undecided. Audit: merge it  | Not used. The command does this                           |
 | `canary-write-test` command              | Harness calls it by name    | The default test writer. Any writer works                 |
@@ -186,8 +186,8 @@ does the step in plain prompting.
 - **Extend `canary-test-pipeline`.** This was the first idea. It would tie the
   new workflows to five skills whose future isn't decided.
 - **One skill with three modes.** Fewer names, but a vague description, and the
-  agent has to guess the mode. We'd switch to this if slice 5 needs the count
-  lower.
+  agent has to guess the mode. We chose three skills on 2026-12-31. We'd only
+  look at this again if slice 5 needs the count lower.
 - **A guide and no skills.** Cheapest. But people would still run each step by
   hand, and nothing would carry a gap to its test.
 
@@ -232,17 +232,17 @@ Shown on a real repo, by a person:
 
 ## Order of work
 
-| Order | Build           | What you get                                     | Needs                                               |
-| ----- | --------------- | ------------------------------------------------ | --------------------------------------------------- |
-| 1     | Find the gaps   | A ranked list of what isn't tested               | Phase 1 of PR #2164, and `coverage-map gaps`        |
-| 2     | Build the suite | A PR that closes a gap, with proof that it does  | 1                                                   |
-| 3     | Plan the runs   | What never runs, and what runs twice for nothing | Phase 3 of PR #2164. `canary audit` is already here |
+| Order | Build           | What you get                                     | Needs                                                            |
+| ----- | --------------- | ------------------------------------------------ | ---------------------------------------------------------------- |
+| 1     | Find the gaps   | A ranked list of what isn't tested               | Phase 1 of the manual tests spec, and `coverage-map gaps`        |
+| 2     | Build the suite | A PR that closes a gap, with proof that it does  | 1                                                                |
+| 3     | Plan the runs   | What never runs, and what runs twice for nothing | Phase 3 of the manual tests spec. `canary audit` is already here |
 
 Stop after each one and look at the results. None of them is approved to build
 yet.
 
-This doesn't move ahead of `canary check` and `canary verify`. Which goes first
-is a separate choice.
+`canary check` is built. Whether these go before `canary verify` is a separate
+choice.
 
 ## Later
 
