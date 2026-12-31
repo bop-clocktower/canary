@@ -16,6 +16,17 @@ under the project's former name) are documented in the
 
 ### Fixed
 
+- **`review-test` and `flake-check` skip `fixtures/` folders.** Planted defects
+  in test data were reported as real. Folders named `fixtures` or `__fixtures__`
+  under the path you pass are left out and counted on stderr. If nothing else is
+  left, the run abstains. Name the folder or file to lint it (#2096).
+- **SOUND-002 fires only on computed values.** It now needs an arithmetic
+  operator in the actual, so `expect(facts.rank).toBe(0.9)` is quiet. The catch:
+  `expect(add(0.1, 0.2)).toBe(0.3)` and values computed on an earlier line are
+  no longer reported (#2096).
+- **`blackhawk` allows a baseline captured only for comparison.**
+  `const before = Date.now()` used only as one end of a bracket around a later
+  result is no longer BH001. A one-sided bound still reports (#2096).
 - **`vacuity-check` no longer flags tests about tracked files.** A test that
   reads a repository file or `git ls-files` and writes nothing was judged
   against whatever the rest of the file imports. VAC-002 and VAC-003 now skip

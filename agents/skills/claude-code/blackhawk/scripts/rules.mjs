@@ -18,6 +18,7 @@
 // the comment above them.
 
 import { localeCallIsPinned } from './locale-pin.mjs';
+import { isComparisonBaseline } from './baseline.mjs';
 
 export const SEVERITIES = ['high', 'medium', 'low'];
 
@@ -191,7 +192,8 @@ function phpNaiveDatetime(match) {
  * @typedef {{pattern: RegExp, keep: ((m: RegExpExecArray) => boolean)|null}} Variant
  * @typedef {{ruleId: string, severity: string, why: string, pattern: RegExp,
  *            clockDependent: boolean, keep: ((m: RegExpExecArray) => boolean)|null,
- *            php: Variant}} Rule
+ *            php: Variant,
+ *            exempt?: (lines: string[], i: number) => boolean}} Rule
  */
 
 /** @type {Rule[]} */
@@ -205,6 +207,8 @@ export const RULES = [
     pattern: WALL_CLOCK,
     clockDependent: true,
     keep: null,
+    // #2096: a clock read kept only to bracket a call depends on no date.
+    exempt: isComparisonBaseline,
     php: { pattern: PHP_WALL_CLOCK, keep: null },
   },
   {

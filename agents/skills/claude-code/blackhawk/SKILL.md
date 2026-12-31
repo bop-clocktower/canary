@@ -96,6 +96,13 @@ Two deliberate choices inside that:
   line-based: a call whose arguments continue onto a later line is not seen, so
   it stays flagged.
 
+`BH001` also stays quiet on a baseline captured only for comparison: a bare
+clock read (`const before = Date.now()`) whose every later use is one end of a
+bracket (#2096). The same value must be asserted at or after it and at or before
+a later clock read. A one-sided bound still reports, because
+`expect(FIXTURE.expiresAt).toBeGreaterThan(now)` is a calendar bomb of the same
+shape.
+
 ## Inline suppression (per-line escape hatch)
 
 File-wide frozen-clock suppression is too coarse when one intentional real wait

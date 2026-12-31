@@ -190,7 +190,7 @@ export function scanTextFull(text, file = '<text>') {
       const variant = php ? rule.php : rule;
       const match = execOutsideStrings(variant.pattern, code, ranges);
       if (!match) continue;
-      if (variant.keep && !variant.keep(match)) continue;
+      if (variant.keep?.(match) === false || rule.exempt?.(masks, i)) continue;
       const finding = {
         file,
         line: i + 1,

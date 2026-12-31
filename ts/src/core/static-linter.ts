@@ -536,6 +536,14 @@ const LEADING_FRACTION = /^\s*-?\d+\.\d+(?![\d.])/;
 const LEADING_INTEGER = /^\s*-?\d+(?![\d.])/;
 /** `total / count`, in non-code-blanked text: a regex ends in one too (#2096). */
 const DIVISION = /[\w)\]]\s*\/\s*[\w(]/;
+/** A binary operator, in non-code-blanked text: something computed here. */
+const ARITHMETIC = /[\w$)\]!]\s*(?:\*\*|\/\/|[-+*/%])\s*[\w$([.-]/;
+/** Words an operator can follow without being binary: `await -x`. */
+const OPERATOR_PREFIX = /\b(?:assert|await|return|yield|not)\b/g;
+/** How far back a wrapped `expect(` is looked for. */
+const WRAPPED_LINES = 10;
+/** An index picks an element; arithmetic inside it computes no value. */
+const INDEX = /(?<=[\w$)\]])\[[^[\]]*\]/g;
 
 /**
  * True iff a decimal literal has an exact binary-float representation.
@@ -577,6 +585,25 @@ function actualOf(line: string, python: boolean): string | null {
   const open = python ? PY_MATCHER_OPEN : JS_MATCHER_OPEN;
   const m = open.exec(line);
   return m === null ? null : line.slice(0, m.index);
+}
+
+/**
+ * Did the test compute the actual value? SOUND-002's gate (#2096): a property
+ * read, a parsed value or a `round()` result is exact by construction, and only
+ * arithmetic in the assertion shows a path that float error can travel.
+ */
+function computesActual(code: string[], idx: number, python: boolean): boolean {
+  let actual = actualOf(code[idx]!, python) ?? '';
+  // Prettier wraps a long actual onto the lines above `).toBe(`.
+  if (/^\s*[).]/.test(actual)) {
+    for (let i = idx - 1; i >= 0 && idx - i <= WRAPPED_LINES; i -= 1) {
+      actual = `${code[i]} ${actual}`;
+      if (code[i]!.includes('expect(')) break;
+    }
+  }
+  return ARITHMETIC.test(
+    actual.replace(OPERATOR_PREFIX, ',').replace(INDEX, '[]'),
+  );
 }
 
 function scanSoundness(
@@ -659,9 +686,14 @@ function scanSoundness(
       }
     }
 
-    // SOUND-002: exact equality against a fraction with no exact binary form.
+    // SOUND-002: exact equality between a computed value and a fraction with
+    // no exact binary form.
     const frac = LEADING_FRACTION.exec(expected);
-    if (frac && !isBinaryExact(frac[0].trim())) {
+    if (
+      frac &&
+      !isBinaryExact(frac[0].trim()) &&
+      computesActual(code, idx, python)
+    ) {
       out.push(
         mk(
           file,

@@ -12,7 +12,7 @@
  */
 
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, extname, join, resolve } from 'node:path';
+import { basename, extname, join, relative, resolve, sep } from 'node:path';
 
 import pc from 'picocolors';
 
@@ -820,6 +820,29 @@ function abstainOnUnlintableFile(
   );
 }
 
+/**
+ * The files the lint gates read. `fixtures/` below the scanned path is test
+ * data, often planted defects (#2096), so it is left out and counted aloud. A
+ * fixtures folder named as the path itself is still linted.
+ */
+function lintTargets(path: string, deps: MainDeps): string[] {
+  if (!isDir(path)) return [path];
+  const all = collectTestFiles(path);
+  const files = all.filter(
+    (f) =>
+      !relative(path, f)
+        .split(sep)
+        .slice(0, -1)
+        .some((part) => part === 'fixtures' || part === '__fixtures__'),
+  );
+  const left = all.length - files.length;
+  if (left > 0)
+    deps.err(
+      `${left} file(s) under fixtures/ not linted. Name one to lint it.`,
+    );
+  return files;
+}
+
 /** What a lint sweep actually managed to read, and what it could not (#704). */
 interface LintSweep {
   findings: LintFinding[];
@@ -900,7 +923,7 @@ export function reviewTestCmd(
   deps: MainDeps,
 ): void {
   const json = opts.json === true;
-  const files = isDir(path) ? collectTestFiles(path) : [path];
+  const files = lintTargets(path, deps);
   // #1748: the --json document is `{files, checked, findings}`, never a bare
   // array -- `[]` was the same bytes for "clean" and "read nothing".
   const empty = { files: files.length, checked: 0, findings: [] };
@@ -977,7 +1000,7 @@ export function flakeCheckCmd(
   deps: MainDeps,
 ): void {
   const json = opts.json === true;
-  const files = isDir(path) ? collectTestFiles(path) : [path];
+  const files = lintTargets(path, deps);
   abstainOnZeroFiles(files, path, deps, json);
   if (!isDir(path)) abstainOnUnlintableFile(path, deps, json);
   const linter = deps.makeLinter();
