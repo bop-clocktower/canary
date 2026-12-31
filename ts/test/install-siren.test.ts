@@ -51,6 +51,7 @@ import { promisify } from 'node:util';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { stubNotifiers } from './support/siren-notifier-testkit.js';
 import { runCapture } from './subprocess-testkit.js';
 
 interface Status {
@@ -539,7 +540,7 @@ describe('canary-deep-siren.sh — executed, not read', () => {
     const r = runCapture('bash', [SIREN], {
       env: {
         ...process.env,
-        PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+        PATH: `${stubNotifiers(dir).bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
         HOME: dir,
         CANARY_SIREN_LOG: log,
         CANARY_SIREN_FIX: join(dir, 'fix.sh'),
@@ -555,6 +556,14 @@ describe('canary-deep-siren.sh — executed, not read', () => {
     dir = mkdtempSync(join(tmpdir(), 'siren-run-'));
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('posts its banner to the stub notifiers, never a real one', () => {
+    // A real banner from a test run looks exactly like a real finding.
+    const notifiers = stubNotifiers(dir);
+    const r = runSiren();
+    expect(r.log).toContain('SIREN');
+    expect(notifiers.posted()).toContain('Canary deep siren');
+  });
 
   it('always writes a dated line, so an absent log means zero runs', () => {
     // The property every other check in this feature rests on.
