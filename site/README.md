@@ -11,8 +11,10 @@ npm run dev --prefix site
 Features, Guides, Docs and Examples are the Markdown files under
 [`docs/`](../docs/). Edit those, not the copies in `src/content/docs/`, which
 every build writes again and git ignores. To publish another file, add it to
-[`scripts/pages.mjs`](scripts/pages.mjs), which also makes the sidebar. A link
-to a file that isn't published goes to GitHub.
+[`scripts/pages.mjs`](scripts/pages.mjs), or to
+[`scripts/feature-pages.mjs`](scripts/feature-pages.mjs) for Features and
+Examples. The sidebar comes from there too. A link to a file that isn't
+published goes to GitHub.
 
 Command output on a page is copied from a real run. Leave lines out if you need
 to, but don't reword them. An example says what the app was, what was wrong, how
