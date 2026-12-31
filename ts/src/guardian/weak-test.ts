@@ -6,17 +6,20 @@
  * reads `pr-check`, never the reverse); `guardian/cli.ts` calls into here.
  */
 
-import { readFileSync } from 'node:fs';
-
 import { Fidelity, type ChangedUnit } from './coverage.js';
 import { Severity } from './impact-mapper.js';
 import {
   GuardianFinding,
   addedContentByPath,
   linesInRanges,
-  walkDiff,
 } from './pr-check.js';
 import { hasAssertion, isAssertionFreeTest } from '../core/quality-scorer.js';
+import {
+  fileAtRoot,
+  linesInStrings,
+  visibleLinesByPath,
+  type VisibleFile,
+} from './weak-test-source.js';
 
 // Test-file extension -> the quality scorer's framework. Unknown -> pytest.
 const TEST_FRAMEWORK_BY_EXT: Record<string, string> = {
@@ -82,52 +85,15 @@ function indentWidth(line: string): number {
 const JS_STRING_OR_COMMENT =
   /(['"`])(?:\\.|(?!\1).)*?\1|\/\/.*$|\/\*[\s\S]*?\*\/|(?<=(?:^|[=(,:;!&|?{}[]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[\n])+\/[a-z]*/g;
 
-/** New-side lines, the ADDED line numbers, and `eof` when the whole file is known. */
-interface VisibleFile {
-  text: Map<number, string>;
-  added: Set<number>;
-  eof: number | null;
-}
-
-const NEW_FILE_RE = /^--- \/dev\/null\r?\n\+\+\+ b\/(.+?)\r?$/gm;
-
-function visibleLinesByPath(diffText: string): Map<string, VisibleFile> {
-  const files = new Map<string, VisibleFile>();
-  walkDiff(diffText, (line) => {
-    let file = files.get(line.path);
-    if (!file) {
-      file = { text: new Map(), added: new Set(), eof: null };
-      files.set(line.path, file);
-    }
-    file.text.set(line.lineno, line.text);
-    if (line.added) file.added.add(line.lineno);
-  });
-  for (const m of diffText.matchAll(NEW_FILE_RE)) {
-    const file = files.get(m[1]!);
-    if (file) file.eof = Math.max(...file.text.keys());
-  }
-  return files;
-}
-
-/** The file's own text under `root`, or `null` when it cannot be read. */
-function fileAtRoot(root: string, path: string): VisibleFile | null {
-  try {
-    const lines = readFileSync(`${root}/${path}`, 'utf-8').split(/\r?\n/);
-    const text = new Map(lines.map((t, i): [number, string] => [i + 1, t]));
-    return { text, added: new Set(), eof: lines.length };
-  } catch {
-    return null;
-  }
-}
-
 /** The enclosing test's declaration line in the contiguous visible run, or null. */
 function enclosingTestDecl(
   file: VisibleFile,
   lineNo: number,
   declRe: RegExp,
+  inStrings: Set<number>,
 ): number | null {
   for (let n = lineNo; file.text.has(n); n--) {
-    if (declRe.test(file.text.get(n)!)) return n;
+    if (!inStrings.has(n) && declRe.test(file.text.get(n)!)) return n;
   }
   return null;
 }
@@ -231,12 +197,13 @@ function weakBlocksIn(
   unit: ChangedUnit,
   framework: string,
   helpers: string[],
+  inStrings: Set<number>,
 ): LineRange[] {
   const declRe = framework === 'pytest' ? TEST_DECL_PY : TEST_DECL_JS;
   const seen = new Set<number>();
   const weak: LineRange[] = [];
   for (const lineNo of linesInRanges(unit.added_ranges)) {
-    const start = enclosingTestDecl(file, lineNo, declRe);
+    const start = enclosingTestDecl(file, lineNo, declRe, inStrings);
     if (start === null || seen.has(start)) continue;
     seen.add(start);
     const end = blockEnd(file, start, framework === 'pytest');
@@ -276,7 +243,9 @@ export function buildWeakTestFindings(
     const framework = frameworkForTestPath(unit.path);
     const disk = fileAtRoot(repoRoot, unit.path);
     const helpers = assertingHelpers(disk ? [file, disk] : [file], framework);
-    for (const [start, end] of weakBlocksIn(file, unit, framework, helpers)) {
+    const inStrings = linesInStrings(file, disk, unit.path);
+    const blocks = weakBlocksIn(file, unit, framework, helpers, inStrings);
+    for (const [start, end] of blocks) {
       const title = testTitle(file.text.get(start)!);
       findings.push(
         new GuardianFinding({

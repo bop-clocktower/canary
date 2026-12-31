@@ -1085,6 +1085,42 @@ describe('VAC-002 — the comment model reads three code shapes correctly (#1704
       expect(pyTest(`    assert "{target(1)}" == '1'\n`)).toEqual(['test_t']);
     });
   });
+
+  // A `/` that opens a line was always read as a regex, so the regex could
+  // swallow a trailing comment and its call. The line above decides now.
+  describe('a line that starts with /', () => {
+    it('reads a division continuation as division', () => {
+      expect(
+        vac002Tests(
+          `  const a = 4\n  / 2 // makeStore()\n  expect(a).toBe(2);\n`,
+        ),
+      ).toEqual(['counts']);
+    });
+
+    it('reads a JSX self-closing line as code', () => {
+      expect(
+        vac002Tests(
+          `  const el = (<div\n  />); // makeStore()\n  expect(el).toBeTruthy();\n`,
+        ),
+      ).toEqual(['counts']);
+    });
+
+    it('still reads a regex after a block comment as a regex', () => {
+      expect(
+        vac002Tests(
+          `  expect(/* c */ /[//]/.test('x')).toBe(false); // makeStore()\n`,
+        ),
+      ).toEqual(['counts']);
+    });
+
+    it('still reads a regex that opens a line after an operator', () => {
+      expect(
+        vac002Tests(
+          `  const ok =\n  /[//]/.test('x'); // makeStore()\n  expect(ok).toBe(true);\n`,
+        ),
+      ).toEqual(['counts']);
+    });
+  });
 });
 
 describe('VAC-003 — every assertion asserts absence', () => {

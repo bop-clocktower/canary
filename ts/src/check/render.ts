@@ -45,9 +45,7 @@ function countLines(report: CheckReport): string[] {
   const known = withStatus(report, 'baselined').length;
   const lines: string[] = [];
   if (older > 0) {
-    lines.push(
-      `${count(older, 'older finding')} in files this PR didn't change.`,
-    );
+    lines.push(`${count(older, 'older finding')} from before this PR.`);
   }
   if (known > 0)
     lines.push(`${count(known, 'finding')} already in a baseline.`);

@@ -644,8 +644,9 @@ function commentSpans(
   line: string,
   python: boolean,
   inBlock: boolean,
+  before = '',
 ): LineComments {
-  if (!python) return jsCommentSpans(line, inBlock);
+  if (!python) return jsCommentSpans(line, inBlock, before);
   const spans: Span[] = [];
   for (const m of line.matchAll(PY_STRING_OR_COMMENT)) {
     if (m[0].startsWith('#')) spans.push([m.index, m.index + m[0].length]);
@@ -658,10 +659,17 @@ function commentSpans(
  * a `//` or `/*` in `/[//]/g` is regex content, not a comment that swallows
  * the rest of the line. Blanking leaves regex content intact, so this is the
  * only place that can tell them apart. `regexLiteralEnd` decides division vs
- * regex from the previous significant character ON THIS LINE, so `a / b // c`
- * still ends in a comment.
+ * regex from the previous significant character, so `a / b // c` still ends
+ * in a comment. `before` is the code line above: a line that opens with `/`
+ * (`/ 2 // c`, or JSX `/>); // c`) is judged by how that line ends (#1704).
  */
-function jsCommentSpans(line: string, inBlock: boolean): LineComments {
+function jsCommentSpans(
+  line: string,
+  inBlock: boolean,
+  before: string,
+): LineComments {
+  const context = before === '' ? '' : `${before}\n`;
+  const code = context + line;
   const spans: Span[] = [];
   let i = 0;
   if (inBlock) {
@@ -672,9 +680,9 @@ function jsCommentSpans(line: string, inBlock: boolean): LineComments {
   }
   let open = false;
   while (i < line.length) {
-    const regexEnd = regexLiteralEnd(line, i);
+    const regexEnd = regexLiteralEnd(code, context.length + i);
     if (regexEnd !== null) {
-      i = regexEnd;
+      i = regexEnd - context.length;
       continue;
     }
     STRING_OR_COMMENT.lastIndex = i;
@@ -730,12 +738,17 @@ function isComment(line: string, python: boolean): boolean {
  */
 function codeLines(lines: BodyLine[], python: boolean): BodyLine[] {
   let open = false;
+  let before = '';
   return lines.flatMap((l) => {
-    const c = commentSpans(l.text, python, open);
+    const c = commentSpans(l.text, python, open, before);
     open = c.open;
-    if (c.spans.length === 0) return [l];
+    if (c.spans.length === 0) {
+      if (l.text.trim() !== '') before = l.text;
+      return [l];
+    }
     const text = blankSpans(l.text, c.spans);
     if (text.trim() === '') return [];
+    before = text;
     return [{ ...l, text, raw: blankSpans(l.raw, c.spans) }];
   });
 }

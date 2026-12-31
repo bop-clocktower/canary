@@ -8,8 +8,15 @@
  * counts as changed.
  */
 
-import { realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 import { nulList, readGit } from '../core/safe-git.js';
 
@@ -20,12 +27,30 @@ export interface Since {
   start: string;
 }
 
+/** The lines a change added to a file: their numbers now, and their text. */
+export interface Added {
+  at: Set<number>;
+  texts: string[];
+}
+
 export interface Changes {
   /** Why the base could not be used, or null when it was. */
   problem: string | null;
   /** Changed paths, relative to the top of the checkout. */
   paths: string[];
   touches(file: string): boolean;
+  /** The file's path from the top of the checkout, or null outside it. */
+  fromTop(file: string): string | null;
+  /**
+   * Lay out the tree where the change starts in the empty folder `dir`: the
+   * alias configs with their text, every other file empty. False when git
+   * could not.
+   */
+  sketchBase(dir: string): boolean;
+  /** A file's text where the change starts, by its `fromTop` path, or null. */
+  baseText(path: string): string | null;
+  /** The lines the change added to `file`, or null if git can't say. */
+  addedLines(file: string): Added | null;
   /** Where the change starts, or null when the base could not be used. */
   since: Since | null;
 }
@@ -34,6 +59,10 @@ const unusable = (problem: string): Changes => ({
   problem,
   paths: [],
   touches: () => true,
+  fromTop: () => null,
+  sketchBase: () => false,
+  baseText: () => null,
+  addedLines: () => null,
   since: null,
 });
 
@@ -88,6 +117,18 @@ export function scopeOf(path: string): Scope {
   };
 }
 
+/** `path` as the reader would type it from `cwd`. */
+export function shown(path: string, cwd: string): string {
+  const rel = relative(cwd, path);
+  if (rel === '') return '.';
+  if (isAbsolute(rel) || rel.split(sep)[0] === '..') return path;
+  return rel.split(sep).join('/');
+}
+
+/** A new, empty folder under the system's temporary one, links resolved. */
+export const scratchDir = (prefix: string): string =>
+  realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+
 /** Tracked and untracked paths that differ from `start`, or null. */
 function changedPaths(top: string, start: string): string[] | null {
   const names = ['diff', '--name-only', '-z', '--no-renames'];
@@ -100,18 +141,28 @@ function changedPaths(top: string, start: string): string[] | null {
   return [...nulList(tracked), ...nulList(untracked)].sort();
 }
 
+/** Where the branch in `top` left `ref`, or why that can't be told. */
+function startOf(
+  top: string,
+  ref: string,
+): { start: string } | { problem: string } {
+  const verify = ['rev-parse', '--verify', '-q', `${ref}^{commit}`];
+  if (readGit(top, verify) === null) {
+    return { problem: 'that commit is not in this checkout' };
+  }
+  const start = readGit(top, ['merge-base', ref, 'HEAD'])?.trim();
+  return start
+    ? { start }
+    : { problem: 'this checkout holds no shared commit with it' };
+}
+
 /** What changed under the checkout holding `path` since it left `ref`. */
 export function changesSince(ref: string, path: string): Changes {
   const top = checkoutOf(path);
   if (!top) return unusable('this is not a git checkout');
-  const verify = ['rev-parse', '--verify', '-q', `${ref}^{commit}`];
-  if (readGit(top, verify) === null) {
-    return unusable('that commit is not in this checkout');
-  }
-  const start = readGit(top, ['merge-base', ref, 'HEAD'])?.trim();
-  if (!start) {
-    return unusable('this checkout holds no shared commit with it');
-  }
+  const found = startOf(top, ref);
+  if ('problem' in found) return unusable(found.problem);
+  const { start } = found;
   const paths = changedPaths(top, start);
   if (paths === null) return unusable('git could not list the changed files');
 
@@ -121,7 +172,98 @@ export function changesSince(ref: string, path: string): Changes {
   const touches = (file: string): boolean =>
     changed.has(onDisk(file)) ||
     changed.has(join(onDisk(dirname(file)), basename(file)).normalize('NFC'));
-  return { problem: null, paths, touches, since: { ref, start } };
+  const fromTop = (file: string): string | null => {
+    const path = relative(root, onDisk(file)).split(sep).join('/');
+    return path === '' || path.startsWith('../') || isAbsolute(path)
+      ? null
+      : path;
+  };
+  // `cat-file` hands back the stored bytes, so no smudge filter (git-lfs, say)
+  // runs, and nothing is fetched.
+  const baseText = (file: string): string | null =>
+    readGit(top, ['cat-file', 'blob', `${start}:${file}`]);
+  return {
+    problem: null,
+    paths,
+    touches,
+    fromTop,
+    sketchBase: (dir) => sketch(top, start, dir, baseText),
+    baseText,
+    addedLines: (file) => {
+      const path = fromTop(file);
+      return path === null ? null : addedLines(top, start, path);
+    },
+    since: { ref, start },
+  };
+}
+
+/** The configs a path alias is read from; see `path-aliases.ts`. */
+const ALIAS_CONFIG = /^(?:tsconfig|jsconfig)(?:\.[\w-]+)*\.json$/;
+
+/**
+ * The base tree as the detectors need it. Path aliases are read from the
+ * configs and only checked to exist elsewhere, so the rest are empty files:
+ * no file's text is copied that no one reads. A config that `extends` one
+ * by another name finds it empty, so its aliases are lost at the base.
+ */
+function sketch(
+  top: string,
+  start: string,
+  dir: string,
+  baseText: (file: string) => string | null,
+): boolean {
+  const out = readGit(top, ['ls-tree', '-r', '-z', '--full-tree', start]);
+  if (out === null) return false;
+  // The alias lookup stops at the top of a checkout, which it knows by this.
+  writeFileSync(join(dir, '.git'), '');
+  const made = new Set<string>([dir]);
+  for (const entry of nulList(out)) {
+    const tab = entry.indexOf('\t');
+    const [mode, type] = entry.slice(0, tab).split(' ');
+    const path = entry.slice(tab + 1);
+    // Links and submodules have no base copy. Neither does a path git would
+    // refuse to check out.
+    if (type !== 'blob' || mode === '120000') continue;
+    if (isAbsolute(path) || path.split('/').includes('..')) continue;
+    const file = join(dir, path);
+    const folder = dirname(file);
+    if (!made.has(folder)) mkdirSync(folder, { recursive: true });
+    made.add(folder);
+    const text = ALIAS_CONFIG.test(basename(path)) ? baseText(path) : '';
+    if (text === null) return false;
+    writeFileSync(file, text);
+  }
+  return true;
+}
+
+const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)/;
+
+/** The lines `path` gained since `start`, working tree included. */
+function addedLines(top: string, start: string, path: string): Added | null {
+  const diff = ['diff', '-U0', '--no-renames', '--no-ext-diff', '--no-color'];
+  // A file that only went from CRLF to LF gained nothing.
+  const plain = ['--no-textconv', '--ignore-cr-at-eol'];
+  const out = readGit(top, [
+    ...diff,
+    ...plain,
+    start,
+    '--',
+    `:(literal)${path}`,
+  ]);
+  if (out === null) return null;
+  const added: Added = { at: new Set(), texts: [] };
+  let next: number | null = null;
+  for (const line of out.split('\n')) {
+    const hunk = HUNK.exec(line);
+    if (hunk) next = Number(hunk[1]);
+    else if (line.startsWith('diff --git')) next = null;
+    else if (next !== null && line.startsWith('+')) {
+      added.at.add(next);
+      added.texts.push(line.slice(1));
+      next += 1;
+    }
+  }
+  return added;
 }
 
 const LOCKFILE =

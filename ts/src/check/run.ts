@@ -1,18 +1,18 @@
 /**
  * Runs the detectors and decides which findings fail the run: `baselined` when
- * a `--baseline` file holds it, `older` when it is in a file the change did not
- * touch, and `new` for anything else.
+ * a `--baseline` file holds it, `older` when it was there where the change
+ * starts, and `new` for anything else.
  */
 
-import { isAbsolute, relative, sep } from 'node:path';
-
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
-import { changesSince, isTestSetup, type Changes } from './changes.js';
+import { alreadyThere, baseTree, type BaseTree } from './at-base.js';
+import { changesSince, isTestSetup, shown, type Changes } from './changes.js';
 import type {
   BaseSummary,
   CheckedFinding,
   CheckReport,
   Detector,
+  DetectorFinding,
   DetectorResult,
   DetectorSummary,
   FindingStatus,
@@ -26,14 +26,6 @@ export interface CheckRequest {
   detectors: Detector[];
   baselines: OpenBaseline[];
   base: string | undefined;
-}
-
-/** `path` as the reader would type it from `cwd`. */
-function shown(path: string, cwd: string): string {
-  const rel = relative(cwd, path);
-  if (rel === '') return '.';
-  if (isAbsolute(rel) || rel.split(sep)[0] === '..') return path;
-  return rel.split(sep).join('/');
 }
 
 /**
@@ -71,31 +63,76 @@ interface Ran {
   notScanned: string[];
 }
 
+const message = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e);
+
+/**
+ * The status of each finding. One in a changed file is `older` when the base
+ * copy of that file has it too. A base it can't scan leaves it `new`, in a note.
+ */
+function statusesOf(
+  detector: Detector,
+  result: DetectorResult,
+  held: boolean[],
+  changes: Changes | null,
+  base: BaseTree | null,
+): { statuses: FindingStatus[]; note: string | null } {
+  const statuses = result.findings.map((f, i) =>
+    statusOf(f.file, held[i] === true, changes),
+  );
+  const fresh = statuses.flatMap((s, i) => (s === 'new' ? [i] : []));
+  if (base === null || detector.needsCheckout || fresh.length === 0) {
+    return { statuses, note: null };
+  }
+  try {
+    const found = fresh.map((i) => result.findings[i] as DetectorFinding);
+    const was = alreadyThere(detector, found, base);
+    fresh.forEach((i, k) => {
+      if (was[k]) statuses[i] = 'older';
+    });
+    return { statuses, note: null };
+  } catch (e) {
+    const note =
+      `It couldn't scan the files at the base (${message(e)}), so every ` +
+      'finding in a changed file counts as new.';
+    return { statuses, note };
+  }
+}
+
 /** One detector's part of the report. A crash becomes its `error`. */
 function runOne(
   detector: Detector,
   request: CheckRequest,
   changes: Changes | null,
+  base: BaseTree | null,
 ): Ran {
   const { name, unit } = detector;
   let result: DetectorResult;
   try {
     result = detector.run(request.path, changes);
   } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
+    const error = message(e);
     const none = { checked: 0, skipped: [], notes: [] };
     const summary = { name, unit, ...none, error };
     return { summary, findings: [], notScanned: [] };
   }
   const { checked, skipped, notScanned, notes = [], error = null } = result;
   const held = heldFindings(detector, result, request.baselines);
+  const { statuses, note } = statusesOf(detector, result, held, changes, base);
   return {
-    summary: { name, unit, checked, skipped, notes, error },
+    summary: {
+      name,
+      unit,
+      checked,
+      skipped,
+      notes: note === null ? notes : [...notes, note],
+      error,
+    },
     findings: result.findings.map((f, i) => ({
       ...f,
       detector: name,
       file: shown(f.file, request.cwd),
-      status: statusOf(f.file, held[i] === true, changes),
+      status: statuses[i] ?? 'new',
     })),
     notScanned: notScanned.map((dir) => shown(dir, request.cwd)),
   };
@@ -110,7 +147,13 @@ const baseSummary = (ref: string, { problem }: Changes): BaseSummary => ({
 export function runCheck(request: CheckRequest): CheckReport {
   const { path, cwd, base } = request;
   const changes = base === undefined ? null : changesSince(base, path);
-  const ran = request.detectors.map((d) => runOne(d, request, changes));
+  const tree = changes?.since ? baseTree(changes) : null;
+  let ran: Ran[];
+  try {
+    ran = request.detectors.map((d) => runOne(d, request, changes, tree));
+  } finally {
+    tree?.close();
+  }
   return {
     path: shown(path, cwd),
     base: base && changes ? baseSummary(base, changes) : null,

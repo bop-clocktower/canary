@@ -3,7 +3,13 @@
  * and what a run that can't give an answer says instead.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -157,9 +163,7 @@ describe('canary check --base', () => {
     commit();
     const r = await check('--base', 'main');
     expect(r.code).toBe(0);
-    expect(r.stdout).toContain(
-      "1 older finding in files this PR didn't change",
-    );
+    expect(r.stdout).toContain('1 older finding from before this PR');
     expect(r.stdout).not.toContain('old.test.ts');
   });
 
@@ -173,6 +177,152 @@ describe('canary check --base', () => {
       ['tests/new.test.ts', 'new'],
       ['tests/old.test.ts', 'older'],
     ]);
+  });
+
+  it('passes when a changed file only keeps a finding it already had', async () => {
+    repo();
+    put('tests/old.test.ts', `${vacuous('old')}${sound('added')}`);
+    commit();
+    const { code, body } = await json('--base', 'main');
+    expect(code).toBe(0);
+    expect(body.findings.map((f) => [f.file, f.status])).toEqual([
+      ['tests/old.test.ts', 'older'],
+    ]);
+  });
+
+  it('fails only on the finding a change adds to a file that had one', async () => {
+    repo();
+    put('tests/old.test.ts', `${vacuous('old')}${vacuous('added')}`);
+    commit();
+    const { code, body } = await json('--base', 'main');
+    expect(code).toBe(1);
+    expect(body.findings.map((f) => [f.anchor, f.status])).toEqual([
+      ['old', 'older'],
+      ['added', 'new'],
+    ]);
+  });
+
+  it('counts a second copy of an old finding as new', async () => {
+    repo();
+    put('tests/old.test.ts', `${vacuous('old')}${vacuous('old')}`);
+    commit();
+    const { body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(body.counts).toEqual({ new: 1, older: 1, baselined: 0 });
+  });
+
+  it('compares the base copy for the script detectors too', async () => {
+    repo();
+    const clock =
+      "it('ages', () => {\n  expect(new Date().getFullYear()).toBe(2026);\n});\n";
+    put('tests/old.test.ts', clock);
+    commit();
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--ff-only', 'pr');
+    git('checkout', '-q', 'pr');
+    put('tests/old.test.ts', `${clock}${sound('added')}`);
+    commit();
+    const { body } = await json('--base', 'main', '--only', 'time-dep');
+    expect(body.findings.length).toBeGreaterThan(0);
+    expect(body.findings.every((f) => f.status === 'older')).toBe(true);
+  });
+
+  // Same rule, same test name: the base finding must not answer for a new
+  // test that took the old one's name after the old one was fixed.
+  it('fails on a new test that reuses a fixed test’s name', async () => {
+    repo();
+    const group = (name: string, test: string) =>
+      `describe('${name}', () => {\n${test}});\n`;
+    git('checkout', '-q', 'main');
+    put('tests/old.test.ts', group('a', vacuous('works')));
+    commit();
+    git('checkout', '-q', 'pr');
+    git('merge', '-q', '--ff-only', 'main');
+    put(
+      'tests/old.test.ts',
+      `${group('a', sound('works'))}${group('b', vacuous('works'))}`,
+    );
+    commit();
+    const { code, body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(code).toBe(1);
+    expect(body.counts).toEqual({ new: 1, older: 0, baselined: 0 });
+  });
+
+  it('fails when a fix and a new finding share a test name', async () => {
+    repo();
+    const group = (name: string, test: string) =>
+      `describe('${name}', () => {\n${test}});\n`;
+    git('checkout', '-q', 'main');
+    put(
+      'tests/old.test.ts',
+      `${group('add', vacuous('works'))}${group('sub', sound('works'))}`,
+    );
+    commit();
+    git('checkout', '-q', 'pr');
+    git('merge', '-q', '--ff-only', 'main');
+    const broken = `it('works', () => {\n  expect(false).toBe(false);\n});\n`;
+    put(
+      'tests/old.test.ts',
+      `${group('add', sound('works'))}${group('sub', broken)}`,
+    );
+    commit();
+    const { code, body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(code).toBe(1);
+    expect(body.counts).toEqual({ new: 1, older: 0, baselined: 0 });
+  });
+
+  it('keeps an old finding older when only line endings changed', async () => {
+    repo();
+    git('checkout', '-q', 'main');
+    put('tests/old.test.ts', vacuous('old').replaceAll('\n', '\r\n'));
+    commit();
+    git('checkout', '-q', 'pr');
+    git('merge', '-q', '--ff-only', 'main');
+    put('tests/old.test.ts', vacuous('old'));
+    commit();
+    const { code, body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(code).toBe(0);
+    expect(body.counts.older).toBe(1);
+  });
+
+  it('resolves path aliases at the base the way it does now', async () => {
+    repo();
+    const nothing =
+      "it('proves nothing', () => {\n  expect(1 + 1).toBe(2);\n});\n";
+    const adds = (name: string) =>
+      `it('${name}', () => {\n  expect(add(1, 2)).toBe(3);\n});\n`;
+    const uses = `import { add } from '@/add';\n${adds('adds')}${nothing}`;
+    git('checkout', '-q', 'main');
+    put('tsconfig.json', '{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}');
+    put('src/add.ts', 'export const add = (a, b) => a + b;\n');
+    put('tests/alias.test.ts', uses);
+    commit();
+    git('checkout', '-q', 'pr');
+    git('merge', '-q', '--ff-only', 'main');
+    put('tests/alias.test.ts', `${uses}${adds('more')}`);
+    commit();
+    const { body } = await json('--base', 'main', '--only', 'vacuity');
+    const alias = body.findings.filter((f) => f.file === 'tests/alias.test.ts');
+    expect(alias.map((f) => [f.anchor, f.status])).toEqual([
+      ['proves nothing', 'older'],
+    ]);
+  });
+
+  it('runs no git filter to read the base', async () => {
+    repo();
+    const marker = join(root, '.git', 'smudged');
+    git('config', 'filter.probe.smudge', `touch '${marker}'; cat`);
+    put('.gitattributes', 'assets/* filter=probe\n');
+    put('assets/big.bin', 'data\n');
+    commit();
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--ff-only', 'pr');
+    git('checkout', '-q', 'pr');
+    put('tests/old.test.ts', `${vacuous('old')}${sound('added')}`);
+    commit();
+    rmSync(marker, { force: true });
+    const { body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(body.counts.older).toBe(1);
+    expect(existsSync(marker)).toBe(false);
   });
 
   it.each([
