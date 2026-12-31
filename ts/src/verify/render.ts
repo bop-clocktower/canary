@@ -8,13 +8,13 @@ import type { Plan, PlannedJourney } from './plan.js';
 /** Files named before the rest become a count. */
 const SHOWN = 3;
 
-function names(files: readonly string[]): string {
+export function names(files: readonly string[]): string {
   const more = files.length - SHOWN;
   const list = files.slice(0, SHOWN).map((f) => text(f));
   return list.join(', ') + (more > 0 ? ` and ${more} more` : '');
 }
 
-const REASON: Record<Why, (files: readonly string[]) => string> = {
+export const REASON: Record<Why, (files: readonly string[]) => string> = {
   'no-base': () => 'no --base was given, so every critical journey is needed',
   setup: (files) => `test setup or config changed: ${names(files)}`,
   unclaimed: (files) =>
@@ -31,11 +31,12 @@ const USED: Record<Used, string> = {
   weaker: 'the weaker of the two is used',
 };
 
+export const NOT_NEEDED =
+  'Not needed for this change: it touches no critical journey.';
+
 function headline(journeys: readonly PlannedJourney[]): string {
   const needed = journeys.filter((j) => j.needed).length;
-  if (needed === 0) {
-    return 'Not needed for this change: it touches no critical journey.';
-  }
+  if (needed === 0) return NOT_NEEDED;
   const noun = journeys.length === 1 ? 'journey' : 'journeys';
   return `${needed} of ${journeys.length} critical ${noun} would run.`;
 }
@@ -56,6 +57,12 @@ const section = (title: string, journeys: PlannedJourney[]): string[] =>
 const changedLine = ({ field, journey, used }: ChangedField): string =>
   `  ${journey === undefined ? '' : `${text(journey)}: `}${field} (${USED[used]})`;
 
+/** What the PR changes in its own bar, or nothing. */
+export const changedLines = (fields: readonly ChangedField[]): string[] =>
+  fields.length === 0
+    ? []
+    : ['', 'THIS PR CHANGES', ...fields.map(changedLine)];
+
 export function renderPlan({ journeys, changedFields }: Plan): string {
   return [
     headline(journeys),
@@ -67,9 +74,7 @@ export function renderPlan({ journeys, changedFields }: Plan): string {
       'NOT NEEDED',
       journeys.filter((j) => !j.needed),
     ),
-    ...(changedFields.length === 0
-      ? []
-      : ['', 'THIS PR CHANGES', ...changedFields.map(changedLine)]),
+    ...changedLines(changedFields),
     '',
     'Nothing was run.',
   ].join('\n');

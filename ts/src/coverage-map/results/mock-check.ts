@@ -25,10 +25,10 @@ type Verdict = 'live' | 'disputed' | 'unknown';
 const filesOf = (rows: readonly ResultRow[]): string[] =>
   [...new Set(rows.map((r) => r.file))].sort();
 
-export function checkLabels(
-  rows: readonly ResultRow[],
+export function checkLabels<R extends ResultRow>(
+  rows: readonly R[],
   read: Read,
-): { rows: ResultRow[]; labels: LabelCheck } {
+): { rows: R[]; labels: LabelCheck } {
   const bad = rows.filter((r) => r.badLabel);
   const labels: LabelCheck = {
     labelled: rows.filter((r) => r.ranAgainst).length + bad.length,
@@ -58,14 +58,15 @@ function checkFile(file: string, read: Read, out: LabelCheck): Verdict {
   return 'disputed';
 }
 
-function lowered(
-  r: ResultRow,
+function lowered<R extends ResultRow>(
+  r: R,
   verdicts: ReadonlyMap<string, Verdict>,
-): ResultRow {
+): R {
   if (r.ranAgainst !== 'live') return r;
   const verdict = verdicts.get(r.file);
   if (verdict === 'disputed') return { ...r, disputed: true };
   if (verdict !== 'unknown') return r;
-  const { ranAgainst: _dropped, ...rest } = r;
-  return rest;
+  const unknown = { ...r };
+  delete unknown.ranAgainst;
+  return unknown;
 }

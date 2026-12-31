@@ -140,5 +140,6 @@ export function mkTmp(): string {
 
 /** Recursively remove a temp directory (best-effort). */
 export function rmTmp(dir: string): void {
-  rmSync(dir, { recursive: true, force: true });
+  // Windows keeps a folder locked briefly after a process in it is killed.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

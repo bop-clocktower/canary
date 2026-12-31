@@ -171,11 +171,11 @@ codes and what it can't catch.
 
 ### [Verify Guide](./verify.md)
 
-`canary verify --list` shows which critical journeys a PR touches and which
-tests can prove they still work. It can't run them yet. Covers the config, what
-a PR can and can't change, and exit codes.
+`canary verify` runs the tests of the critical journeys a PR touches and says
+which are proved. Covers the config, what a PR can and can't change, verdicts,
+login and test data, and exit codes.
 
-**Best for:** Asking "which of the flows that matter does this PR touch?"
+**Best for:** Asking "do the flows that matter still work after this PR?"
 
 ### [Coverage Map Guide](./coverage-map.md)
 

@@ -118,8 +118,8 @@ export const SECTIONS = [
           ),
           guide(
             'verify',
-            'See which journeys a PR needs',
-            'List the critical user journeys a pull request touches, with canary verify --list.',
+            'Prove the journeys that matter',
+            'Run the tests of the critical user journeys a pull request touches, with canary verify.',
             'canary verify needs a version of Canary newer than 12.0.0.',
           ),
           guide(

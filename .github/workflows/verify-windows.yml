@@ -1,0 +1,81 @@
+# `canary verify` on Windows.
+#
+# Stopping a test command and everything it started works differently on
+# Windows (taskkill instead of a process group), and so does starting npx. No
+# other job runs there, so this one runs the suite that starts real processes.
+#
+# ADVISORY and PATH-FILTERED, so it is never a required check (#542, ADR 0011).
+# It is listed as advisory in .github/required-checks.json with that reason.
+name: verify-windows
+
+on:
+  pull_request:
+    paths:
+      - 'ts/src/verify/**'
+      - 'ts/src/coverage-map/**'
+      - 'ts/src/check/changes.ts'
+      - 'ts/src/core/**'
+      - 'ts/src/history/**'
+      - 'ts/src/util/**'
+      - 'ts/src/cli.ts'
+      - 'ts/src/cli-common.ts'
+      - 'ts/test/verify-run.test.ts'
+      - 'ts/test/canary-cli-testkit.ts'
+      - 'ts/test/git-fixture-testkit.ts'
+      - 'ts/vitest.config.ts'
+      - 'ts/tsconfig.json'
+      - 'ts/package.json'
+      - 'ts/package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/verify-windows.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'ts/src/verify/**'
+      - 'ts/src/coverage-map/**'
+      - 'ts/src/check/changes.ts'
+      - 'ts/src/core/**'
+      - 'ts/src/history/**'
+      - 'ts/src/util/**'
+      - 'ts/src/cli.ts'
+      - 'ts/src/cli-common.ts'
+      - 'ts/test/verify-run.test.ts'
+      - 'ts/test/canary-cli-testkit.ts'
+      - 'ts/test/git-fixture-testkit.ts'
+      - 'ts/vitest.config.ts'
+      - 'ts/tsconfig.json'
+      - 'ts/package.json'
+      - 'ts/package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/verify-windows.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group:
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  windows:
+    name: canary verify on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ts/package-lock.json
+
+      - name: Install
+        working-directory: ts
+        run: npm ci
+
+      - name: Tests that start and stop real commands
+        working-directory: ts
+        run: npx vitest run test/verify-run.test.ts

@@ -9,7 +9,11 @@
  * real Playwright 1.64.1 reports; see `test/history-record-file-errors.test.ts`.
  */
 import { clipFailureText } from '../../util/redact.js';
-import { FILE_FAILURE_SUFFIX, type TestResultInput } from '../schema.js';
+import {
+  FILE_FAILURE_SUFFIX,
+  type RowContext,
+  type TestResultInput,
+} from '../schema.js';
 
 /** A failure outside any test. A thrown non-Error carries only `value`. */
 interface PwTopLevelError {
@@ -76,10 +80,7 @@ export function countTopLevelErrors(parsed: unknown): number {
  * flake counters add one per row, so sharing it would count one history twice in
  * a run. Real reports repeat: a helper two specs import is reported once for each.
  */
-export function errorRows(
-  parsed: unknown,
-  ids: { runId: string; suite: string; repo: string },
-): TestResultInput[] {
+export function errorRows(parsed: unknown, ids: RowContext): TestResultInput[] {
   const seen = new Map<string, number>();
   return topLevelErrors(parsed).map((error) => {
     const file = error.location?.file ?? '';
@@ -97,7 +98,13 @@ export function errorRows(
       duration_ms: 0,
       ...(text === undefined
         ? {}
-        : { error_text: clipFailureText(String(text), ERROR_TEXT_LIMIT) }),
+        : {
+            error_text: clipFailureText(
+              String(text),
+              ERROR_TEXT_LIMIT,
+              ids.clean,
+            ),
+          }),
     };
   });
 }

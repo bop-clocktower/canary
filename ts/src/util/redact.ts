@@ -294,6 +294,10 @@ export function redactFailureText(
 }
 
 /** Redact, then cut to `limit`: the order every history reader needs. */
-export function clipFailureText(text: string, limit: number): string {
-  return redactFailureText(text).slice(0, limit);
+export function clipFailureText(
+  text: string,
+  limit: number,
+  clean = (whole: string): string => whole,
+): string {
+  return redactFailureText(clean(text)).slice(0, limit);
 }

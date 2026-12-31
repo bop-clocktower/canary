@@ -319,12 +319,13 @@ describe('verify usage and config errors', () => {
     expect((await verify('--list', `--base=${ref}`)).code).toBe(2);
   });
 
-  it('exits 2 without --list, because it cannot run tests yet', async () => {
+  it('runs the command only without --list', async () => {
     repo();
-    const res = await verify();
-    expect(res.code).toBe(2);
-    expect(res.stderr).toContain('--list');
+    config({ verify: { ...VERIFY, env: [] } });
+    await verify('--list');
     expect(existsSync(join(root, 'ran.txt'))).toBe(false);
+    await verify();
+    expect(existsSync(join(root, 'ran.txt'))).toBe(true);
   });
 });
 

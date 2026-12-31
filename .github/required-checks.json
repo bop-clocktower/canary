@@ -299,6 +299,11 @@
       "check": "product site builds",
       "workflow": "site-build.yml",
       "reason": "Path-filtered by design: it installs Astro and builds the product site, which only means something when the site, or the docs and examples it publishes, changed. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). The half that needs no install, converting every published guide and resolving its links, is in the required ts suite (site-docs.test.ts)."
+    },
+    {
+      "check": "canary verify on Windows",
+      "workflow": "verify-windows.yml",
+      "reason": "Path-filtered by design: it runs only the suite that starts and stops real commands, and the Windows half of that lives in ts/src/verify. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). The same suite runs on Linux in the required ts job."
     }
   ],
 

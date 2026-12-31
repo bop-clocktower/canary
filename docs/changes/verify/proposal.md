@@ -184,22 +184,24 @@ has no test to run.
    an older file is never read as this run's result. If it is missing, old or
    unreadable, nothing is proved.
 5. Match results to the files that were asked for. A file with no result is
-   named, and if the time limit was hit its journey is not proved. Results from
-   other files are listed and prove nothing.
+   named. Results from other files are listed and prove nothing. If the time
+   limit was hit, no journey is proved, because some reports leave out the tests
+   that were never reached.
 
 Playwright reads each file argument as a pattern, so special characters in a
 path need escaping. If a path still doesn't match, step 5 names the file.
 
 Text copied from the tests goes through the redaction canary already uses.
-Values of the variables in `env` are removed as well, however short.
+Values of the variables in `env` are removed as well, however short, and also
+when they are written for a URL, JSON, HTML or base64.
 
 ### Verdicts
 
-| Verdict    | When                                                                                    |
-| ---------- | --------------------------------------------------------------------------------------- |
-| Proved     | At least one test passed live, and none failed                                          |
-| Failed     | A test failed, whatever its label                                                       |
-| Not proved | Anything else: only mocked, disputed or unknown results, all skipped, no tests, cut off |
+| Verdict    | When                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| Proved     | At least one test passed live, and none failed                                                 |
+| Failed     | A test failed, whatever its label                                                              |
+| Not proved | Anything else: only mocked, disputed or unknown results, all skipped, no tests, time limit hit |
 
 - Labels follow the "ran against" rules, including the check for mocks in the
   test file. Canary can only lower a label. That check reads JavaScript,

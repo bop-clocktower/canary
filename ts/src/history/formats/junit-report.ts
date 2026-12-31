@@ -27,6 +27,7 @@ import { clipFailureText } from '../../util/redact.js';
 import {
   makeRunId,
   type RecordContext,
+  type RowContext,
   type RunInput,
   type TestResultInput,
 } from '../schema.js';
@@ -198,10 +199,7 @@ function toMs(time: string | undefined): number {
     : 0;
 }
 
-function toRow(
-  c: JunitCase,
-  ids: { runId: string; suite: string; repo: string },
-): TestResultInput {
+function toRow(c: JunitCase, ids: RowContext): TestResultInput {
   return {
     run_id: ids.runId,
     suite: ids.suite,
@@ -212,7 +210,9 @@ function toRow(
     duration_ms: toMs(c.attrs.get('time')),
     ...(c.errorText === undefined
       ? {}
-      : { error_text: clipFailureText(c.errorText, ERROR_TEXT_LIMIT) }),
+      : {
+          error_text: clipFailureText(c.errorText, ERROR_TEXT_LIMIT, ids.clean),
+        }),
   };
 }
 
@@ -220,8 +220,10 @@ function toRow(
 function mergeAttempt(prev: TestResultInput, next: TestResultInput): void {
   const earlierFailed = prev.status === 'failed' || prev.status === 'flaky';
   prev.duration_ms = (prev.duration_ms ?? 0) + (next.duration_ms ?? 0);
-  prev.status =
-    next.status === 'passed' && earlierFailed ? 'flaky' : next.status;
+  if (next.status === 'passed' && earlierFailed) prev.status = 'flaky';
+  else if (next.status !== 'skipped' || !earlierFailed) {
+    prev.status = next.status;
+  }
   if (next.error_text !== undefined) prev.error_text = next.error_text;
 }
 
@@ -241,10 +243,7 @@ function collapseAttempts(rows: TestResultInput[]): TestResultInput[] {
   return out;
 }
 
-function readRows(
-  xml: string,
-  ids: { runId: string; suite: string; repo: string },
-): TestResultInput[] {
+function readRows(xml: string, ids: RowContext): TestResultInput[] {
   return collapseAttempts(scanCases(xml).map((c) => toRow(c, ids)));
 }
 
@@ -273,7 +272,7 @@ export function readJunitReport(
   const runId =
     ctx.runId ??
     makeRunId(ctx.suite, ctx.commitSha, Math.floor(startedMs / 1000));
-  const results = readRows(xml, { runId, suite: ctx.suite, repo: ctx.repo });
+  const results = readRows(xml, { ...ctx, runId });
   const count = (status: string): number =>
     results.filter((r) => r.status === status).length;
 
