@@ -100,6 +100,11 @@ export const SECTIONS = [
             'Choosing what to test',
             'How to pick the inputs most likely to find a bug, and what each approach is called.',
           ),
+          guide(
+            'planning-and-tracking-tests',
+            'Planning and tracking tests',
+            'Test plans, runs, requirements and bug reports.',
+          ),
         ],
       },
       {

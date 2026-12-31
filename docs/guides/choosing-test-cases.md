@@ -72,6 +72,8 @@ called **error guessing**.
 
 ## Next
 
+- [Planning and tracking tests](planning-and-tracking-tests.md): plans, runs and
+  bug reports.
 - [Writing good prompts](../wiki/Writing-Good-Prompts.md): tell Canary which
   cases you want.
 - [Rank your riskiest files](critical-areas.md): decide where to start.
