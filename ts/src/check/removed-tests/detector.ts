@@ -157,6 +157,7 @@ export const removedTestsDetector = (
 ): Detector => ({
   name: 'removed-tests',
   unit: 'test file',
+  needsCheckout: true,
   run(path, changes): DetectorResult {
     const scope = scopeOf(path);
     const report = switchedOffIn(scope.inside || '.', scope.top, script);

@@ -55,6 +55,11 @@ export interface Detector {
   baselineTool?: string;
   unit: Unit;
   /**
+   * It reads the checkout itself, so the base copy of a file can't be scanned
+   * on its own. Every finding of its in a changed file counts as new.
+   */
+  needsCheckout?: boolean;
+  /**
    * Scan an absolute path. A throw is a crash, and `check` reports it.
    * `changes` is null when no `--base` was given.
    */
@@ -62,8 +67,9 @@ export interface Detector {
 }
 
 /**
- * `new` fails the run. `older` is in a file this change did not touch, and
- * `baselined` is held by a `--baseline` file.
+ * `new` fails the run. `older` was already there where the change starts: in a
+ * file it did not touch, or in the base copy of one it did. `baselined` is held
+ * by a `--baseline` file.
  */
 export type FindingStatus = 'new' | 'older' | 'baselined';
 

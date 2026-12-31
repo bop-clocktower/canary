@@ -157,9 +157,7 @@ describe('canary check --base', () => {
     commit();
     const r = await check('--base', 'main');
     expect(r.code).toBe(0);
-    expect(r.stdout).toContain(
-      "1 older finding in files this PR didn't change",
-    );
+    expect(r.stdout).toContain('1 older finding from before this PR');
     expect(r.stdout).not.toContain('old.test.ts');
   });
 
@@ -173,6 +171,53 @@ describe('canary check --base', () => {
       ['tests/new.test.ts', 'new'],
       ['tests/old.test.ts', 'older'],
     ]);
+  });
+
+  it('passes when a changed file only keeps a finding it already had', async () => {
+    repo();
+    put('tests/old.test.ts', `${vacuous('old')}${sound('added')}`);
+    commit();
+    const { code, body } = await json('--base', 'main');
+    expect(code).toBe(0);
+    expect(body.findings.map((f) => [f.file, f.status])).toEqual([
+      ['tests/old.test.ts', 'older'],
+    ]);
+  });
+
+  it('fails only on the finding a change adds to a file that had one', async () => {
+    repo();
+    put('tests/old.test.ts', `${vacuous('old')}${vacuous('added')}`);
+    commit();
+    const { code, body } = await json('--base', 'main');
+    expect(code).toBe(1);
+    expect(body.findings.map((f) => [f.anchor, f.status])).toEqual([
+      ['old', 'older'],
+      ['added', 'new'],
+    ]);
+  });
+
+  it('counts a second copy of an old finding as new', async () => {
+    repo();
+    put('tests/old.test.ts', `${vacuous('old')}${vacuous('old')}`);
+    commit();
+    const { body } = await json('--base', 'main', '--only', 'vacuity');
+    expect(body.counts).toEqual({ new: 1, older: 1, baselined: 0 });
+  });
+
+  it('compares the base copy for the script detectors too', async () => {
+    repo();
+    const clock =
+      "it('ages', () => {\n  expect(new Date().getFullYear()).toBe(2026);\n});\n";
+    put('tests/old.test.ts', clock);
+    commit();
+    git('checkout', '-q', 'main');
+    git('merge', '-q', '--ff-only', 'pr');
+    git('checkout', '-q', 'pr');
+    put('tests/old.test.ts', `${clock}${sound('added')}`);
+    commit();
+    const { body } = await json('--base', 'main', '--only', 'time-dep');
+    expect(body.findings.length).toBeGreaterThan(0);
+    expect(body.findings.every((f) => f.status === 'older')).toBe(true);
   });
 
   it.each([

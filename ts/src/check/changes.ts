@@ -8,8 +8,9 @@
  * counts as changed.
  */
 
-import { realpathSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 import { nulList, readGit } from '../core/safe-git.js';
 
@@ -26,6 +27,13 @@ export interface Changes {
   /** Changed paths, relative to the top of the checkout. */
   paths: string[];
   touches(file: string): boolean;
+  /** The file's path from the top of the checkout, or null outside it. */
+  fromTop(file: string): string | null;
+  /**
+   * Write the tree where the change starts into the empty folder `dir`.
+   * False when git or tar could not.
+   */
+  unpackBase(dir: string): boolean;
   /** Where the change starts, or null when the base could not be used. */
   since: Since | null;
 }
@@ -34,6 +42,8 @@ const unusable = (problem: string): Changes => ({
   problem,
   paths: [],
   touches: () => true,
+  fromTop: () => null,
+  unpackBase: () => false,
   since: null,
 });
 
@@ -121,7 +131,31 @@ export function changesSince(ref: string, path: string): Changes {
   const touches = (file: string): boolean =>
     changed.has(onDisk(file)) ||
     changed.has(join(onDisk(dirname(file)), basename(file)).normalize('NFC'));
-  return { problem: null, paths, touches, since: { ref, start } };
+  const fromTop = (file: string): string | null => {
+    const path = relative(root, onDisk(file)).split(sep).join('/');
+    return path === '' || path.startsWith('../') || isAbsolute(path)
+      ? null
+      : path;
+  };
+  const since = { ref, start };
+  const unpackBase = (dir: string): boolean => unpack(top, start, dir);
+  return { problem: null, paths, touches, fromTop, unpackBase, since };
+}
+
+/** `git archive` into a tar file beside the tree, then `tar` reads it back. */
+function unpack(top: string, start: string, dir: string): boolean {
+  const tar = join(dir, '.base.tar');
+  const tree = join(dir, 'tree');
+  if (readGit(top, ['archive', '--format=tar', '-o', tar, start]) === null) {
+    return false;
+  }
+  try {
+    mkdirSync(tree);
+    const run = spawnSync('tar', ['-xf', tar, '-C', tree], { stdio: 'ignore' });
+    return !run.error && run.status === 0;
+  } finally {
+    rmSync(tar, { force: true });
+  }
 }
 
 const LOCKFILE =

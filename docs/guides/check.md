@@ -101,7 +101,15 @@ BASE_REF=origin/main canary skills run canary-katana
   that landed on the base since then isn't counted as yours. Uncommitted and
   untracked files are.
 - It always scans the whole path. `--base` only decides what can fail.
-- A renamed or moved test file counts as changed.
+- **Only findings the PR added fail it.** In a changed file, it scans the file's
+  copy at the base too, and a finding that was already there is counted as
+  older. A finding is matched by its rule and its test, not its line, so moving
+  a test doesn't make it new. A second copy of an old finding is new.
+- A renamed or moved test file counts as changed, and all its findings as new.
+- `removed-tests` reads the checkout itself, so every skip it finds in a changed
+  file counts as new.
+- If it can't scan the files at the base, every finding in a changed file
+  counts, and it says why.
 - If a lockfile or a test config changed, it says so. That can affect tests in
   files the PR didn't change, but those findings still don't fail the run.
 - **If it can't use the base, every finding counts.** It says why. Without
@@ -163,6 +171,7 @@ exit 2, and the message names the file.
 | [`cli.ts`](../../ts/src/check/cli.ts)                                       | The command and its options                     |
 | [`run.ts`](../../ts/src/check/run.ts)                                       | Runs the checks, decides what is new            |
 | [`changes.ts`](../../ts/src/check/changes.ts)                               | What the change touched, from git               |
+| [`at-base.ts`](../../ts/src/check/at-base.ts)                               | Which findings the base already had             |
 | [`baselines.ts`](../../ts/src/check/baselines.ts)                           | Opens the `--baseline` files                    |
 | [`vacuity.ts`](../../ts/src/check/vacuity.ts)                               | Calls the scanner behind `vacuity-check`        |
 | [`isolation.ts`](../../ts/src/check/isolation.ts)                           | What each `canary-savant` rule tells the reader |
