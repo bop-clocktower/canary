@@ -27,7 +27,7 @@ const script = (name: string) => join(SITE, 'scripts', name);
 const load = (name: string) => import(pathToFileURL(script(name)).href);
 
 const { convertPage } = await load('convert.mjs');
-const { PAGES } = await load('pages.mjs');
+const { PAGES, SECTIONS, URLS } = await load('pages.mjs');
 const { readExamples } = await load('examples.mjs');
 
 const roots: string[] = [];
@@ -178,6 +178,22 @@ describe("the repo's own docs", () => {
       .filter((f) => f.endsWith('.md'))
       .map((f) => f.replaceAll('\\', '/').replace(/\.md$/, ''));
     expect(written.sort()).toEqual(PAGES.map((p: any) => p.slug).sort());
+  });
+
+  it('leave out a page built by hand, but link to it', () => {
+    const listed = SECTIONS.flatMap((s: any) =>
+      s.groups.flatMap((g: any) => g.pages),
+    );
+    const slug = 'examples/prompts';
+    expect(listed.map((p: any) => p.slug)).toContain(slug);
+    expect(PAGES.map((p: any) => p.slug)).not.toContain(slug);
+    expect(URLS.get('examples/README.md')).toBe(`/${slug}/`);
+
+    const out = tree();
+    expect(run('sync-docs.mjs', out).status).toBe(0);
+    expect(
+      readFileSync(join(out, 'features', 'write-tests.md'), 'utf8'),
+    ).toContain(`](/${slug}/)`);
   });
 
   it('replace the last build, so a page that was dropped is gone', () => {

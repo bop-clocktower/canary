@@ -188,19 +188,31 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
     inherits: false;
     initial-value: 1800px;
   }
+  /* How far the circles have drifted, up to the gap between two of them. */
+  @property --drift {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @keyframes drift {
+    to {
+      --drift: 56px;
+    }
+  }
 
   /* The cry: one set of circles, centred on the faulty line. The hero
-     draws it in deep yellow and the panel continues it in red. */
+     draws it in pale yellow and the panel continues it in red. */
   .cry {
     position: absolute;
     inset: 0;
     pointer-events: none;
     background: repeating-radial-gradient(
       circle at var(--x, 75%) var(--y, 45%),
-      transparent 0 51px,
-      var(--ring) 52px 55px,
-      transparent 56px
+      transparent var(--drift) calc(var(--drift) + 51px),
+      var(--ring) calc(var(--drift) + 52px) calc(var(--drift) + 55px),
+      transparent calc(var(--drift) + 56px)
     );
+    animation: drift 6s linear infinite;
     --reach: 1800px;
     -webkit-mask-image: radial-gradient(
       circle at var(--x, 75%) var(--y, 45%),
@@ -223,6 +235,7 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
     transition: none;
   }
   .cry.is-silent {
+    animation-play-state: paused;
     opacity: 0;
   }
 
@@ -236,7 +249,7 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
     color: var(--paper);
   }
   .demo > .cry {
-    --ring: rgb(229 72 77 / 0.38);
+    --ring: rgb(229 72 77 / 0.2);
   }
   .demo > :not(.cry) {
     position: relative;
@@ -363,6 +376,7 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
   }
   @media (prefers-reduced-motion: reduce) {
     .cry {
+      animation: none;
       transition: none;
     }
   }
