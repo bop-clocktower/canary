@@ -337,3 +337,18 @@ gh api repos/bop-clocktower/canary/rulesets/16189198 \
   --jq '.rules[] | select(.type=="merge_queue") | .parameters'
 gh api repos/bop-clocktower/canary/rulesets/16189198 --jq '.bypass_actors'
 ```
+
+## The site build is required (addendum, 2026-12-31)
+
+`product site builds` was advisory because it ran only on PRs that touched the
+site. PR #2186 updated Astro to a version that needs a newer Node than `.nvmrc`
+pins. The check failed on that PR, the PR merged anyway, and the next site
+deploy failed for the same reason.
+
+The check now runs on every PR and is the 14th required check. Before this, its
+last 12 runs took under 90 seconds each. The three that failed were all
+dependency updates, and we know of no false alarm.
+
+**Cost.** Every PR and every queue entry installs and builds the site, so an npm
+registry outage can now hold up a PR that doesn't touch it. The install retries
+through `scripts/retry-fetch.mjs`, like the other required jobs.
