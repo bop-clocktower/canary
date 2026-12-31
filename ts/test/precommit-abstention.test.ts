@@ -322,6 +322,22 @@ describe('pre-commit abstentions are legible (#650)', () => {
   });
 });
 
+/**
+ * Enough staged paths to overfill a pipe (64 KiB). `echo | grep -q` under
+ * `pipefail` reads as "no match" when grep exits before echo has finished, so
+ * the format gate went silent. A short list only loses that race now and then.
+ */
+describe('a large commit still reaches the prettier gate', () => {
+  it.each([['ts'], ['agents/skills']])('for %s/', (pkg) => {
+    const dir = makeRepo(false);
+    mkdirSync(join(dir, pkg, 'many'), { recursive: true });
+    for (let i = 0; i < 700; i++)
+      writeFileSync(join(dir, pkg, 'many', `${'x'.repeat(120)}${i}.txt`), '');
+    execFileSync('git', ['add', '-A'], { cwd: dir });
+    expect(runHook(dir)).toContain(`prettier: SKIPPED for ${pkg}/`);
+  });
+});
+
 describe('node_modules is ignored even when it is a symlink (#650)', () => {
   /**
    * `node_modules/` with a trailing slash matches a directory but not a symlink
