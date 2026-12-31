@@ -314,16 +314,26 @@ describe('a record with a date', () => {
     expect(at('2027-01-01T00:00:00Z').found).toEqual(EXPIRED);
   });
 
-  it.each(['next sprint', '01/02/2020', '2020-02-31', '2020-13-01', 20200101])(
-    'says when it can not read the date %s',
-    (expiry) => {
-      record(row('off', expiry));
-      const { found, skipped } = at('2027-01-01T00:00:00Z');
-      expect(found).toEqual([]);
-      expect(skipped).toMatchObject([{ name: 'off' }]);
-      expect(skipped[0]!.reason).toContain(`"${expiry}"`);
-    },
-  );
+  it.each([
+    'next sprint',
+    '01/02/2020',
+    '2020-02-31',
+    '2020-13-01',
+    // Date.parse reads this one, in local time.
+    '2020-01-01 10:00',
+    20200101,
+  ])('says when it can not read the date %s', (expiry) => {
+    record(row('off', expiry));
+    const { found, skipped } = at('2027-01-01T00:00:00Z');
+    expect(found).toEqual([]);
+    expect(skipped).toMatchObject([{ name: 'off' }]);
+    expect(skipped[0]!.reason).toContain(`"${expiry}"`);
+  });
+
+  it('ignores spaces around a date, and an empty entry', () => {
+    record(null, row('off', ` ${PAST} `));
+    expect(at('2027-01-01T00:00:00Z')).toEqual({ found: EXPIRED, skipped: [] });
+  });
 
   it('is left out when its file is outside the path', () => {
     const elsewhere = { file: 'e2e/x.test.ts' };
