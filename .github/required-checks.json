@@ -291,6 +291,11 @@
       "check": "site journeys",
       "workflow": "site-journeys.yml",
       "reason": "Path-filtered by design: it builds the site and opens it in a real Chromium, which only means something when the site, the pages it publishes or the reports changed. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). It also depends on the Playwright browser CDN, and it's new: we want to see how often it's wrong first. The required site build still fails on a broken page or link."
+    },
+    {
+      "check": "canary check",
+      "workflow": "canary-check.yml",
+      "reason": "Path-filtered by design: only a PR that changes a test, or canary check itself, has anything for it to say. A required check behind a `paths:` filter never reports on a PR outside those paths, so that PR could never merge (#542, ADR 0011). It's also new here, and we want to see how often it's wrong on our own tests first (ADR 0010)."
     }
   ],
 
