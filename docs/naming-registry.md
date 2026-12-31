@@ -104,13 +104,14 @@ stays descriptive. `—` means none is assigned.
 | `canary-pr-guardian`         | shipped  | —     | Per-diff test-guardian orchestrator                                        | —         |
 | `canary-promote-test`        | shipped  | 477   | Move a generated test into the committed suite                             | —         |
 | `canary-question`            | shipped  | 613   | Test-defect vs product-defect evidence brief (never a verdict)             | —         |
+| `canary-review-and-merge`    | shipped  | —     | Review before the push, then commit, PR and merge                          | —         |
 | `canary-rewind`              | shipped  | 461   | Time-travel run debugging                                                  | —         |
 | `canary-savant`              | shipped  | —     | Order-dependence and isolation detector                                    | —         |
 | `canary-screech`             | shipped  | 591   | Broken-main siren (cross-run, branch-level)                                | —         |
 | `canary-setup-harness`       | shipped  | —     | Configure the Harness Engineering guardrails in a project                  | —         |
 | `canary-shadow`              | shipped  | —     | Differential parity testing between a baseline and a candidate             | —         |
 | `canary-shiva`               | shipped  | 460   | Predictive test ordering                                                   | —         |
-| `canary-ship`                | shipped  | —     | The ship gate: adversarial review, commit, PR, merge                       | —         |
+| `canary-ship`                | retired  | —     | Renamed to `canary-review-and-merge`                                       | —         |
 | `canary-signal`              | shipped  | 609   | QA impact digest (emit-only; every metric carries its denominator)         | —         |
 | `canary-starling`            | shipped  | 1151  | QA site feed composer (validated canary.site/1; absences not-assessed)     | —         |
 | `canary-strix`               | shipped  | 799   | Company/consumer identifier leak scan (files + commit authorship)          | —         |

@@ -44,7 +44,7 @@ const SKILLS_ROOT = 'agents/skills/claude-code';
 const INTERNAL_SKILLS = [
   'add-framework', // edits canary's own framework registry + classifier
   'setup-harness', // wires canary's harness config and CI into a fork
-  'ship', // canary's own review/PR/merge conventions
+  'review-and-merge', // canary's own review/PR/merge conventions
 ];
 
 const readJson = (rel: string) =>

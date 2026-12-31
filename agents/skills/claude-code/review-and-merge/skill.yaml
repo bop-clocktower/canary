@@ -1,0 +1,17 @@
+name: review-and-merge
+version: '2.0.0'
+description: >-
+  Review a finished, locally-green change before it is pushed, then merge it -
+  run a correctness and an adversarial reviewer on the diff plus the checks that
+  fit it, resolve every confirmed finding with a regression test, then commit,
+  open a PR, and squash-merge while watching CI to green. Merges only when the
+  user asked for a merge. Bakes in this repo's conventions (no co-author
+  trailer, squash, prettier, exclude local IDE churn, update the roadmap).
+stability: static
+triggers:
+  - manual
+platforms:
+  - claude-code
+type: rigid
+tools: []
+tier: 2
