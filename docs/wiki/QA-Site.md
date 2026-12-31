@@ -120,8 +120,9 @@ browser, against a small shop its tests start themselves. The labels are in
 
 [`site-deploy.yml`](../../.github/workflows/site-deploy.yml) builds canary's
 results and the demo every day and publishes them. It also runs on demand, and
-never on a pull request. One deploy holds the whole site, because each deploy
-replaces the last:
+never on a pull request. A run on demand shows the last recorded results; tick
+`run_suites` to run the tests again first. One deploy holds the whole site,
+because each deploy replaces the last:
 
 | Address                                  | Shows                                     |
 | ---------------------------------------- | ----------------------------------------- |

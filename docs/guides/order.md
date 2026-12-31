@@ -163,7 +163,7 @@ until 20 measurable runs exist, then `lower` or `not-lower`. It is advisory and
 always exits 0.
 
 Canary's own `fleet-health` job runs its suite in plan order and prints this
-report on every run.
+report on every push to `main`.
 
 ## How files are scored
 

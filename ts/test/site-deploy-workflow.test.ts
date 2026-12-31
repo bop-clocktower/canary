@@ -141,15 +141,32 @@ describe('site-deploy.yml triggers and secrets', () => {
 
   // Any of these would let an unchecked or empty site through, or turn a run
   // that published nothing green.
+  /** The steps a manual run skips. Every other step always runs. */
+  const SUITE_STEPS = [
+    'Run ts-engine',
+    'Run skills',
+    'Run reporter',
+    'Run skills-e2e',
+    'Record the runs',
+    'Trim the history',
+    'Save the history',
+  ];
+
   it('lets nothing step around a failed check', () => {
     for (const job of [build, deploy]) {
       expect(job).not.toHaveProperty('continue-on-error');
       expect(job.if).toBeUndefined();
       for (const s of job.steps) {
         expect(s, s.name).not.toHaveProperty('continue-on-error');
-        expect(s.if, s.name).toBeUndefined();
+        expect(s.if, s.name).toBe(
+          job === build && SUITE_STEPS.includes(s.name ?? '')
+            ? "steps.suites.outputs.run == 'true'"
+            : undefined,
+        );
       }
     }
+    const names = build.steps.map((s) => s.name);
+    expect(names).toEqual(expect.arrayContaining(SUITE_STEPS));
     const step = (name: string) => build.steps.find((s) => s.name === name)!;
     expect(step('Leak check').env).toEqual({
       CANARY_PROPRIETARY_DENYLIST: '${{ secrets.CANARY_PROPRIETARY_DENYLIST }}',
@@ -162,6 +179,45 @@ describe('site-deploy.yml triggers and secrets', () => {
     const site = bodyOf(build, 'Build the site');
     expect(site).toMatch(/\/starling\/\S* --strict/);
     expect(site).toMatch(/\/barda\/\S* --strict/);
+  });
+
+  // Only a manual run that has recorded results to show may skip the suites.
+  it.each([
+    ['schedule', true, '', 'true'],
+    ['schedule', false, '', 'true'],
+    ['workflow_dispatch', true, 'false', 'false'],
+    ['workflow_dispatch', false, 'false', 'true'],
+    ['workflow_dispatch', true, 'true', 'true'],
+  ])('%s, history=%s, run_suites=%s: %s', (event, hasHistory, ask, run) => {
+    const dir = tmp();
+    const history = join(dir, 'history.jsonl');
+    const output = join(dir, 'output');
+    // A cache miss leaves no file; an empty one must read the same way.
+    writeFileSync(history, hasHistory ? '{}\n' : '');
+    const r = spawnSync(
+      'bash',
+      ['-e', '-c', bodyOf(build, 'Say what history was restored')],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          HISTORY: history,
+          MATCHED: 'site-history-1',
+          EVENT: event,
+          RUN_SUITES: ask,
+          GITHUB_OUTPUT: output,
+        },
+      },
+    );
+    expect(r.status, r.stderr).toBe(0);
+    expect(readFileSync(output, 'utf8')).toBe(`run=${run}\n`);
+  });
+
+  it('skips the suites on a manual run unless asked', () => {
+    const input = (wf.on as any).workflow_dispatch.inputs.run_suites;
+    expect(input).toMatchObject({ type: 'boolean', default: false });
+    const step = build.steps.find((s) => (s as any).id === 'suites')!;
+    expect(step.env).toMatchObject({ RUN_SUITES: '${{ inputs.run_suites }}' });
   });
 
   it('gives each attempt its own history entry, since entries never change', () => {

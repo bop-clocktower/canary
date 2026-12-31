@@ -230,9 +230,8 @@ jobs:
       # hard` this job exits non-zero on unaddressed critical/high findings. The
       # registered context is the bare job id `guardian` (this job sets no
       # `name:`), and it is already a required context in ruleset 16189198 — see
-      # `.github/required-checks.json`. The old note here named a
-      # "<workflow> / <job>" composite and a job that #698 renamed to
-      # `deps-and-validate`; neither string is live, and registering either
+      # `.github/required-checks.json`. Do not register a
+      # "<workflow> / <job>" composite: no check reports that string, so it
       # would block every PR forever (#1056).
 
   # Advisory mutation report (#486, spec D4). DELIBERATELY NOT a required

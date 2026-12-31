@@ -352,3 +352,22 @@ dependency updates, and we know of no false alarm.
 **Cost.** Every PR and every queue entry installs and builds the site, so an npm
 registry outage can now hold up a PR that doesn't touch it. The install retries
 through `scripts/retry-fetch.mjs`, like the other required jobs.
+
+## Fewer runs per change (addendum, 2026-12-31)
+
+CI repeated work without adding a signal. Three changes to the rules above:
+
+1. **`deps-and-validate` is gone.** `security` already ran the same two
+   commands, `harness check-deps` and `harness validate`, on every PR. The
+   required set is 13 checks. The weekly sweep moved to `harness-security.yml`.
+2. **`harness`, `validate` and `Skills (JS)` no longer run on push to `main`.**
+   The queue merges the exact commit it tested, so the push run repeated the
+   same check on the same SHA. They still run on every PR and every queue entry.
+   They are listed under `queueTested` in `.github/required-checks.json`.
+3. **`Fleet health` runs on push only, and the branch-prune dry run runs
+   weekly.** Neither gives a verdict about a PR's diff.
+
+**What we give up.** A push run was a second look at `main`. If someone adds a
+bypass actor to the ruleset, a commit can land that the queue never tested, and
+these three checks will not catch it afterwards. Put the push runs back before
+adding a bypass. No offline test can see `bypass_actors`.

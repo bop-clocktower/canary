@@ -614,17 +614,22 @@ describe('workflow false-green invariants', () => {
    * disagreement between them as the manifest being wrong.
    *
    * What is enforced here is that the state is RECORDED and that the
-   * post-merge mitigation stays in place: every workflow behind
-   * a required check also runs on `push: main`, so a stale green is caught on
-   * `main` within one run instead of surfacing as the next PR's failure. A
-   * required check that only ever runs on pull requests would put the repo back
-   * where #660 left it, and the exemption list makes that a deliberate edit.
+   * post-merge mitigation stays in place: a required check also runs on
+   * `push: main`, so a stale green is caught on `main` within one run instead
+   * of surfacing as the next PR's failure. Two lists make an exemption a
+   * deliberate edit: `prOnlyByNature` (the check reads a PR diff) and
+   * `queueTested` (the merge queue already ran it on the exact commit that
+   * lands, so a push run repeats it on the same SHA).
    */
   describe('#678 — the PR-time-vs-post-merge gap is recorded and bounded', () => {
     const raw = readRequiredChecksManifest<{
       mergePolicy?: {
         strict?: boolean;
-        postMergeDetection?: { prOnlyByNature?: string[] };
+        postMergeDetection?: {
+          prOnlyByNature?: string[];
+          queueTested?: { checks?: string[] };
+        };
+        mergeQueue?: { parameters?: { grouping_strategy?: string } };
       };
     }>();
     const manifest = {
@@ -647,22 +652,69 @@ describe('workflow false-green invariants', () => {
       ).toBe(true);
     });
 
-    it('runs every required workflow on main so a stale green is caught there', () => {
+    const queueTested =
+      manifest.mergePolicy?.postMergeDetection?.queueTested?.checks ?? [];
+
+    /** Whether the job reporting `check` runs on `event`: trigger, then `if`. */
+    function runsOn(workflow: string, check: string, event: string): boolean {
+      const wf = allWorkflows().find(([n]) => n === workflow)![1];
+      const on = triggers(wf);
+      if (!(event in on)) return false;
+      const branches = (on[event] as Trigger | null)?.branches;
+      if (branches !== undefined && !branches.includes('main')) return false;
+      const job = jobsOf(wf).find(
+        ([id, j]) => ((j as { name?: string }).name ?? id) === check,
+      )?.[1] as { if?: string } | undefined;
+      expect(job, `${workflow} has no job reporting ${check}`).toBeDefined();
+      if (job!.if === undefined) return true;
+      // Only `event_name == 'x' || event_name == 'y'` is understood. Any other
+      // condition fails here instead of being guessed at.
+      const named = job!.if.split('||').map((part) => {
+        const m = /^\s*github\.event_name == '(\w+)'\s*$/.exec(part);
+        expect(
+          m,
+          `${check}: cannot read the job if: ${job!.if}`,
+        ).not.toBeNull();
+        return m![1];
+      });
+      return named.includes(event);
+    }
+
+    it('runs every other required check on main so a stale green is caught there', () => {
       const exempt = new Set(
         manifest.mergePolicy?.postMergeDetection?.prOnlyByNature ?? [],
       );
-      const workflows = [...new Set(manifest.required.map((r) => r.workflow))];
-      // Zero denominator is an abstention: an empty required set would make
-      // the loop below vacuously true.
-      expect(workflows.length).toBeGreaterThan(0);
-      const missing: string[] = [];
-      for (const name of workflows) {
-        if (exempt.has(name)) continue;
-        const wf = allWorkflows().find(([n]) => n === name)?.[1];
-        const push = triggers(wf!)['push'] as Trigger | null;
-        if (!push?.branches?.includes('main')) missing.push(name);
+      const judged = manifest.required.filter(
+        (r) => !exempt.has(r.workflow) && !queueTested.includes(r.check),
+      );
+      // Zero denominator is an abstention: exempting everything would make
+      // the filter below vacuously empty.
+      expect(judged.length).toBeGreaterThan(0);
+      expect(
+        judged
+          .filter((r) => !runsOn(r.workflow, r.check, 'push'))
+          .map((r) => r.check),
+      ).toEqual([]);
+    });
+
+    it('lists as queueTested only required checks the queue really runs', () => {
+      expect(queueTested.length).toBeGreaterThan(0);
+      for (const check of queueTested) {
+        const entry = manifest.required.find((r) => r.check === check);
+        expect(entry, `${check} is not a required check`).toBeDefined();
+        const { workflow } = entry!;
+        expect(runsOn(workflow, check, 'pull_request'), check).toBe(true);
+        expect(runsOn(workflow, check, 'merge_group'), check).toBe(true);
+        // Listed but still on push is a stale entry.
+        expect(runsOn(workflow, check, 'push'), check).toBe(false);
       }
-      expect(missing).toEqual([]);
+    });
+
+    it('relies on the queue only while the queue tests what lands', () => {
+      expect(manifest.mergePolicy?.strict).toBe(true);
+      expect(
+        manifest.mergePolicy?.mergeQueue?.parameters?.grouping_strategy,
+      ).toBe('ALLGREEN');
     });
 
     it('keeps the exemption list to workflows that really are PR-only', () => {
@@ -676,20 +728,22 @@ describe('workflow false-green invariants', () => {
       expect(wrong).toEqual([]);
     });
 
-    it('does not let the Architecture Enforcer job claim the arch ratchet', () => {
-      // The secondary #678 symptom: CI's "Architecture Enforcer" passes while a
-      // local `harness check-arch` exits 1. Not one gate disagreeing with
-      // itself — the `enforce` job runs `check-deps` and `validate`, and never
-      // reads the baseline. The ratchet is gated by `harness.yml`. If someone
-      // ever moves `check-arch` into the enforcer, this test says so and the
-      // manifest comment has to be rewritten with it.
+    it('keeps the arch ratchet in the harness check, not in security', () => {
+      // The secondary #678 symptom: a check that runs `check-deps` and
+      // `validate` passes while a local `harness check-arch` exits 1. Not one
+      // gate disagreeing with itself — that check never reads the baseline.
+      // The ratchet is gated by `harness.yml`. If someone ever moves
+      // `check-arch` into `security`, this test says so and the manifest
+      // comment has to be rewritten with it.
       const arch = allWorkflows().find(
-        ([n]) => n === 'harness-architecture.yml',
+        ([n]) => n === 'harness-security.yml',
       )?.[1];
       expect(arch).toBeDefined();
       const commands = runBlocks(arch!).flatMap(logicalLines);
-      expect(commands.length).toBeGreaterThan(0);
-      expect(commands.some((c) => c.includes('check-arch'))).toBe(false);
+      expect(commands.some((c) => c.includes('harness check-deps'))).toBe(true);
+      expect(commands.some((c) => c.includes('harness check-arch'))).toBe(
+        false,
+      );
 
       const gating = allWorkflows().find(([n]) => n === 'harness.yml')?.[1];
       const gatingCommands = runBlocks(gating!).flatMap(logicalLines);
@@ -1748,6 +1802,13 @@ describe('workflow false-green invariants', () => {
    * restored, and a thin window that nobody is told about.
    */
   describe('#1021 — fleet-health keeps its history between runs', () => {
+    it('runs on push to main only, where that history is kept', () => {
+      const wf = allWorkflows().find(([n]) => n === 'dogfood.yml')![1];
+      const job = wf.jobs?.['fleet-health'] as { if?: string } | undefined;
+      expect(job?.if).toBe("github.event_name == 'push'");
+      expect((triggers(wf)['push'] as Trigger).branches).toEqual(['main']);
+    });
+
     const STORE = 'test-results/reports/history-v2.jsonl';
     const dogfood = allWorkflows().find(([name]) => name === 'dogfood.yml');
     const steps = dogfood?.[1].jobs?.['fleet-health']?.steps ?? [];
