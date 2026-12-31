@@ -256,18 +256,52 @@ describe('the suites (criterion 22)', () => {
 });
 
 describe('the Vercel output config', () => {
-  it('sends a site without its slash to the one with it, and no file', () => {
-    const { version, routes } = JSON.parse(
-      read('.github/site/vercel-output.json'),
+  const { version, routes } = JSON.parse(
+    read('.github/site/vercel-output.json'),
+  ) as {
+    version: number;
+    routes: {
+      src: string;
+      status: number;
+      headers: { Location: string };
+      has?: { type: string; value: string }[];
+    }[];
+  };
+  /** Where the first matching route sends a request, or null. */
+  const to = (path: string, host = 'meet-canary.vercel.app') => {
+    const route = routes.find(
+      (r) =>
+        new RegExp(r.src).test(path) &&
+        (r.has ?? []).every((h) => h.type === 'host' && h.value === host),
     );
+    return route
+      ? path.replace(new RegExp(route.src), route.headers.Location)
+      : null;
+  };
+
+  it('sends a site without its slash to the one with it, and no file', () => {
     expect(version).toBe(3);
-    const to = (path: string) =>
-      new RegExp(routes[0].src).test(path)
-        ? path.replace(new RegExp(routes[0].src), routes[0].headers.Location)
-        : null;
-    expect(to('/demo')).toBe('/demo/');
+    expect(to('/reports')).toBe('/reports/');
+    expect(to('/reports/demo')).toBe('/reports/demo/');
     // Relative links on a site's page need the slash; these must be left alone.
-    for (const p of ['/', '/demo/', '/kit/page.css', '/demo/site.json'])
+    for (const p of [
+      '/',
+      '/assets/canary-cry.png',
+      '/reports/',
+      '/reports/demo/',
+      '/reports/kit/page.css',
+      '/reports/demo/site.json',
+    ])
       expect(to(p), p).toBeNull();
+  });
+
+  // The reports used to be at the root of their own address.
+  it('sends the old reports address to the same page under /reports/', () => {
+    const old = 'canary-reports.vercel.app';
+    const now = 'https://meet-canary.vercel.app/reports/';
+    expect(to('/', old)).toBe(now);
+    expect(to('/demo/', old)).toBe(`${now}demo/`);
+    expect(to('/demo/site.json', old)).toBe(`${now}demo/site.json`);
+    expect(routes.every((r) => r.status === 308)).toBe(true);
   });
 });

@@ -80,7 +80,9 @@ describe('canary vacuity-check', () => {
         'vacuity-check',
         join(dir, 'a.test.ts'),
       ]);
-      expect(full.stdout).toContain('All 1 run test(s) passed');
+      // It reads tests and never runs them, so a clean scan is not "passed".
+      expect(full.stdout).toContain('No findings in 1 test(s)');
+      expect(full.stdout).not.toMatch(/passed|not every check ran/);
     } finally {
       rmTmp(home);
     }

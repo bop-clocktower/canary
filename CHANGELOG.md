@@ -44,11 +44,13 @@ under the project's former name) are documented in the
   `canary vacuity-check`, `isolation`, the static scan of `canary-savant`, and
   `time-dep`, the same scan as `canary-blackhawk`. The fourth, `removed-tests`,
   finds tests that were deleted or skipped with no row in
-  `.canary/quarantine.json`, any left on `.only`, and any whose `expiry` date in
-  that file has passed. A renamed test counts as deleted. Deleted tests need
-  `--base`. It exits 3 if a check read no tests or didn't finish.
-  `vacuity-check` still works, and now names `canary check` on stderr. See
-  [the guide](docs/guides/check.md).
+  `.canary/quarantine.json`, and any left on `.only`. A renamed test counts as
+  deleted. Deleted tests need `--base`. It exits 3 if a check read no tests or
+  didn't finish. `vacuity-check` still works, and now names `canary check` on
+  stderr. See [the guide](docs/guides/check.md).
+- **The landing page and the QA reports are one site.** The landing page is at
+  `meet-canary.vercel.app`, and the reports move to `/reports/` there. The old
+  `canary-reports.vercel.app` address redirects to them.
 - **`canary-katana --json` says more.** Each row in `captured` has `ledgered`,
   which says if the ledger already recorded it, and `--check --json` lists the
   git checkouts it didn't scan in `nested_repos`.
@@ -84,9 +86,9 @@ under the project's former name) are documented in the
   `await new Promise((r) => setTimeout(r, 5))` is reported only in files that
   drive a browser. A timer nothing awaits is still critical, and in a unit test
   the advice no longer names a Playwright call.
-- **`canary vacuity-check` no longer says every test passed when it skipped a
-  check on some.** With skips and no findings it now says
-  `No findings in N test(s), but not every check ran`.
+- **`canary vacuity-check` no longer says tests passed.** It reads tests and
+  never runs them, so a clean scan now says `No findings in N test(s)`. If it
+  skipped a check on some, it adds `, but not every check ran`.
 - **Runs recorded in mixed time zones are ordered by when they happened
   (#2139).** `canary order`, its time-to-first-failure report, manhunter's
   latest run, and `--since` on `analyze spikes` and `analyze common-failures`

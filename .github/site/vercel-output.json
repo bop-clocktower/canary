@@ -2,9 +2,15 @@
   "version": 3,
   "routes": [
     {
+      "src": "^/(.*)$",
+      "has": [{ "type": "host", "value": "canary-reports.vercel.app" }],
+      "status": 308,
+      "headers": { "Location": "https://meet-canary.vercel.app/reports/$1" }
+    },
+    {
       "src": "^/((?:[^/]+/)*[^/\\.]+)$",
-      "headers": { "Location": "/$1/" },
-      "status": 308
+      "status": 308,
+      "headers": { "Location": "/$1/" }
     }
   ]
 }
