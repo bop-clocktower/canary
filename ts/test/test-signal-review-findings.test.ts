@@ -271,7 +271,7 @@ describe('false green: the gate must not pass a defective test', () => {
           `  page.locator('.btn');\n` +
           `  await page.waitForTimeout(3000);\n` +
           `  const retryDelay = 4500;\n` +
-          `  expect(save(retryDelay)).toBe(0.1);\n` +
+          `  expect(save(retryDelay) * 2).toBe(0.1);\n` +
           `});\n`,
       ),
     );
@@ -329,7 +329,7 @@ describe('false green: the gate must not pass a defective test', () => {
     const findings = lint(
       'a.test.ts',
       HEAD +
-        `it('rate', () => { expect(save(1)).toBe(0.10000000000000000000000000000001); });\n`,
+        `it('rate', () => { expect(save(1) * 2).toBe(0.10000000000000000000000000000001); });\n`,
     );
     expect(findings.map((f) => f.rule)).toContain('SOUND-002');
   });

@@ -246,9 +246,13 @@ describe('SOUND-001 — non-deterministic value pinned into an assertion', () =>
 
 describe('SOUND-002 — exact equality against an inexact fractional literal', () => {
   it.each([
-    'expect(rate).toBe(0.1);',
-    'expect(rate).toEqual(1.1);',
-    'expect(rate).toStrictEqual(33.3);',
+    'expect(a + b).toBe(0.3);',
+    'expect(total - fee).toEqual(1.1);',
+    'expect(rate * 100).toStrictEqual(33.3);',
+    'expect(0.1 + 0.2).toBe(0.3);',
+    'expect(hits / all).toBe(0.3);',
+    'expect(n % 1).toBe(0.1);',
+    'expect(sum(a) * -1).toBe(-0.1);',
   ])('flags %s', (line) => {
     const findings = soundness(
       'a.test.ts',
@@ -260,10 +264,37 @@ describe('SOUND-002 — exact equality against an inexact fractional literal', (
   it('flags pytest exact equality on an inexact float', () => {
     const findings = soundness(
       'test_a.py',
-      `def test_rate():\n    assert rate == 0.3\n`,
+      `def test_rate():\n    assert hits / total == 0.3\n`,
     );
     expect(rules(findings)).toContain('SOUND-002');
   });
+
+  it('follows an actual that prettier wrapped onto earlier lines', () => {
+    const src = `it('r', () => {\n  expect(\n    first.rate * weight,\n  ).toBe(0.3);\n});\n`;
+    expect(rules(soundness('a.test.ts', src))).toContain('SOUND-002');
+  });
+
+  // #2096: a value nothing computed here is exact by construction.
+  it.each([
+    'expect(rate).toBe(0.1);',
+    'expect(facts.units[0].rank_score).toBe(0.9);',
+    'expect(round(x, 2)).toBe(0.59);',
+    'expect(JSON.parse(text).rate).toEqual(0.05);',
+    "expect(score('a-b', -1)).toBe(0.9);",
+    'expect(text.match(/a+b/g).at(-1)).toBe(0.1);',
+    'expect(await -x).toBe(0.1);',
+  ])('stays quiet on %s', (line) => {
+    const src = `it('r', async () => {\n  ${line}\n});\n`;
+    expect(rules(soundness('a.test.ts', src))).not.toContain('SOUND-002');
+  });
+
+  it.each(['assert rate == 0.3', 'assert -rate == 0.3'])(
+    'stays quiet on pytest `%s`',
+    (line) => {
+      const src = `def test_rate():\n    ${line}\n`;
+      expect(rules(soundness('test_a.py', src))).not.toContain('SOUND-002');
+    },
+  );
 
   // The discrimination that makes this rule usable rather than noise. A binary
   // float can represent 0.5 and 0.25 exactly, so `toBe(0.5)` is a legitimate
@@ -275,7 +306,7 @@ describe('SOUND-002 — exact equality against an inexact fractional literal', (
     (lit) => {
       const findings = soundness(
         'a.test.ts',
-        `import { it, expect } from 'vitest';\nit('rate', () => {\n  expect(rate).toBe(${lit});\n});\n`,
+        `import { it, expect } from 'vitest';\nit('rate', () => {\n  expect(a + b).toBe(${lit});\n});\n`,
       );
       expect(rules(findings)).not.toContain('SOUND-002');
     },
@@ -284,7 +315,7 @@ describe('SOUND-002 — exact equality against an inexact fractional literal', (
   it('exempts toBeCloseTo — the fix, not the defect', () => {
     const findings = soundness(
       'a.test.ts',
-      `import { it, expect } from 'vitest';\nit('rate', () => {\n  expect(rate).toBeCloseTo(0.1);\n});\n`,
+      `import { it, expect } from 'vitest';\nit('rate', () => {\n  expect(a + b).toBeCloseTo(0.1);\n});\n`,
     );
     expect(rules(findings)).not.toContain('SOUND-002');
   });
@@ -292,7 +323,7 @@ describe('SOUND-002 — exact equality against an inexact fractional literal', (
   it('exempts pytest.approx', () => {
     const findings = soundness(
       'test_a.py',
-      `def test_rate():\n    assert rate == pytest.approx(0.3)\n`,
+      `def test_rate():\n    assert a + b == pytest.approx(0.3)\n`,
     );
     expect(rules(findings)).not.toContain('SOUND-002');
   });
@@ -415,7 +446,7 @@ describe('soundness scanning cannot silently abstain', () => {
 
   it.each([
     ['SOUND-001', `it('a', () => { expect(x).toBe(crypto.randomUUID()); });`],
-    ['SOUND-002', `it('a', () => { expect(x).toBe(0.1); });`],
+    ['SOUND-002', `it('a', () => { expect(x + y).toBe(0.1); });`],
     ['SOUND-003', `it('a', () => { expect(a / b).toBe(2); });`],
   ])('plants a known %s offender and finds it', (rule, body) => {
     expect(rules(soundness('a.test.ts', `${body}\n`))).toContain(rule);
@@ -429,7 +460,7 @@ describe('soundness scanning cannot silently abstain', () => {
       'a.test.ts',
       [
         `it('a', () => { expect(x).toBe(crypto.randomUUID()); });`,
-        `it('b', () => { expect(y).toBe(0.1); });`,
+        `it('b', () => { expect(y * 2).toBe(0.1); });`,
         `it('c', () => { expect(a / b).toBe(2); });`,
         ``,
       ].join('\n'),

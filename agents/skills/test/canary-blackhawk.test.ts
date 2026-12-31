@@ -1234,3 +1234,94 @@ describe('quotes in comments and regex literals (#1192)', () => {
     expect(r.suppressed.map((f) => f.ruleId)).toEqual([BH1]);
   });
 });
+
+// #2096: a clock value kept only to bracket a call is not calendar-dependent.
+describe('BH001 on a baseline captured only for comparison', () => {
+  const body = (...lines: string[]) =>
+    `test('t', async () => {\n${lines.map((l) => `  ${l}\n`).join('')}});\n`;
+  const wall = (text: string, name = 'a.spec.ts') =>
+    scan(text, name)
+      .filter((f) => f.ruleId === 'BH001-wall-clock')
+      .map((f) => f.line);
+
+  it('allows a lower bound on a value produced after the baseline', () => {
+    const src = body(
+      'const before = Date.now();',
+      'const { payload } = await run();',
+      'assert.ok(Date.parse(payload.started_at) >= before - 1000);',
+    );
+    expect(wall(src)).toEqual([]);
+  });
+
+  it('allows both ends of a bracket', () => {
+    const src = body(
+      'const before = Date.now();',
+      'const row = save();',
+      'const after = Date.now();',
+      'expect(row.at).toBeGreaterThanOrEqual(before);',
+      'expect(row.at).toBeLessThanOrEqual(after);',
+    );
+    expect(wall(src)).toEqual([]);
+  });
+
+  it('reads a comparison prettier wrapped', () => {
+    const src = body(
+      'const before = Date.now();',
+      'const row = save();',
+      'expect(',
+      '  row.at,',
+      ').toBeGreaterThanOrEqual(before);',
+    );
+    expect(wall(src)).toEqual([]);
+  });
+
+  it('reads the pytest form', () => {
+    const src =
+      'def test_a():\n    before = time.time()\n    row = save()\n    assert row.at >= before\n';
+    expect(wall(src, 'test_a.py')).toEqual([]);
+  });
+
+  it.each([
+    [
+      'compared with a value that existed first',
+      [
+        'const now = Date.now();',
+        'expect(FIXTURE.expiresAt).toBeGreaterThan(now);',
+      ],
+    ],
+    [
+      'also used as an input',
+      [
+        'const before = Date.now();',
+        'const row = save(before);',
+        'expect(row.at).toBeGreaterThanOrEqual(before);',
+      ],
+    ],
+    [
+      'pinned with equality',
+      [
+        'const before = Date.now();',
+        'const row = save();',
+        'expect(row.at).toBe(before);',
+      ],
+    ],
+    ['never compared', ['const before = Date.now();', 'save();']],
+    [
+      'not a bare clock read',
+      [
+        'const before = Date.now() + 86400000;',
+        'const row = save();',
+        'expect(row.at).toBeLessThan(before);',
+      ],
+    ],
+  ])('still flags a clock value %s', (_name, lines) => {
+    expect(wall(body(...lines))).toEqual([2]);
+  });
+
+  it('does not borrow a comparison from the next test', () => {
+    const src =
+      body('const before = Date.now();', 'save();') +
+      body('const row = save();', 'expect(row.at).toBeGreaterThan(before);');
+    expect(wall(src)).toEqual([2]);
+  });
+});
