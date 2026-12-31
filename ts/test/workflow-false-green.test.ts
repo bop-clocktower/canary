@@ -44,8 +44,6 @@ import {
   advisoryEntries,
   readRequiredChecksManifest,
   requiredEntries,
-} from './required-checks-testkit.js';
-import {
   WORKFLOW_DIR,
   type Job,
   type Step,
@@ -54,7 +52,7 @@ import {
   loadWorkflow,
   logicalLines,
   runBlocks,
-} from './workflow-testkit.js';
+} from './required-checks-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 

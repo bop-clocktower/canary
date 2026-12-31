@@ -33,7 +33,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCapture } from './subprocess-testkit.js';
-import { commandLines, loadWorkflow, stepsOf } from './workflow-testkit.js';
+import {
+  commandLines,
+  loadWorkflow,
+  stepsOf,
+} from './required-checks-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VERDICT = join(REPO_ROOT, 'scripts', 'arch-verdict.mjs');

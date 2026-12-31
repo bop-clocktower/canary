@@ -16,11 +16,12 @@ describe('coverage.include', () => {
     .filter((dir) => existsSync(join(SKILLS, dir)));
   const include = config.test?.coverage?.include ?? [];
 
-  it('finds skill script dirs to check', () => {
+  it('lists every skill scripts dir', () => {
+    const unlisted = dirs.filter(
+      (dir) => !include.some((glob) => glob.startsWith(`${dir}/`)),
+    );
+    // Zero dirs found would be an abstention, not a pass.
     expect(dirs.length).toBeGreaterThan(0);
-  });
-
-  it.each(dirs)('lists %s', (dir) => {
-    expect(include.some((glob) => glob.startsWith(`${dir}/`))).toBe(true);
+    expect(unlisted).toEqual([]);
   });
 });

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { runCapture } from './subprocess-testkit.js';
-import { commandLines, loadWorkflow } from './workflow-testkit.js';
+import { commandLines, loadWorkflow } from './required-checks-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
