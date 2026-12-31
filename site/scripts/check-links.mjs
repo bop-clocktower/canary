@@ -5,13 +5,13 @@
  *   node check-links.mjs <dist>
  *
  * The QA reports are built separately and added at deploy time, so those
- * addresses are not in <dist>. The demo report is the only one we link to.
+ * addresses are not in <dist>.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const ANALYTICS = '/_vercel/insights/script.js';
-const ADDED_LATER = new Set(['/reports/demo/', ANALYTICS]);
+const ADDED_LATER = new Set(['/reports/demo/', '/reports/canary/', ANALYTICS]);
 const ORIGIN = 'https://meet-canary.vercel.app';
 
 const root = process.argv[2];

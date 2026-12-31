@@ -49,10 +49,8 @@ This is the no-silent-abstention doctrine (#508): doctor printed
 failure mode the exit-3 tier exists to end. A clean run now states its
 denominator instead — `All 7 run check(s) passed (2 skipped: smoke-test, …)`.
 
-The human report is one symbol per line, remedy indented under a failure. Its
-layout is _loosely_ modeled on `harness doctor`, but the two are **not** a
-shared contract and have diverged — see [`--json`](#--json) for the machine
-format and how it differs from `harness doctor --json`.
+The human report is one symbol per line, remedy indented under a failure. Use
+[`--json`](#--json) when a script needs to read it.
 
 ```text
 canary doctor
@@ -147,13 +145,10 @@ other overlay's checks, and never crashes `doctor`.
 `audience` list contains `<tag>` (case-insensitive), **plus** every check that
 has no `audience` field. With no flag, all checks run.
 
-> **Not harness personas.** `--audience` is a canary-local **check-grouping**
-> filter — an overlay tags its own doctor checks so a user can run a relevant
-> subset. It is **unrelated** to harness's persona system (`run_persona` /
-> `generate_persona_artifacts`, which generate agent artifacts). The flag was
-> named `--persona` before v5.11; that name still works as a **legacy alias**,
-> but `--audience` is canonical (issue #319). The manifest field is likewise
-> `audience:` with `persona:` accepted as a legacy alias.
+> An overlay tags its own doctor checks so you can run only the ones that apply
+> to you. The flag was named `--persona` before v5.11; that name still works as
+> a **legacy alias**, but `--audience` is canonical (issue #319). The manifest
+> field is likewise `audience:` with `persona:` accepted as a legacy alias.
 
 The engine ships **no audience vocabulary** — tags are free-form strings the
 overlay owns. An overlay might tag some checks `alpha` and others `beta`; what
@@ -220,14 +215,8 @@ on `allPassed` alone is already correct — it is `false` on an abstained run �
 but `abstained` lets you tell "nothing verified" apart from "something failed"
 without reading the exit code.
 
-**This is a canary-owned contract, not `harness doctor --json`.** Only the
-top-level `allPassed` boolean intentionally matches harness's shape. The
-per-check fields (`id` / `label` / `remedy` / `group`) and the `skip` status
-tier are canary's own — harness uses `name` / `message` / `fix`. Both have a
-`warn` tier; canary's (added for #1324) counts toward `checked`, carries a
-`remedy`, and leaves `allPassed` true and the exit code 0. Do not build a parser
-that assumes the two are interchangeable; branch on `version` if you consume
-both.
+A `warn` result (#1324) counts toward `checked`, carries a `remedy`, and leaves
+`allPassed` true and the exit code 0.
 
 ---
 
