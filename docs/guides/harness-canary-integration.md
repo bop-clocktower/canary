@@ -16,6 +16,47 @@ It resolves the routing/ownership ambiguity tracked in issues #308 and #311.
 
 ---
 
+## Get both
+
+Canary works on its own.
+[Harness](https://github.com/Intense-Visions/harness-engineering) is a separate,
+optional toolkit from Intense Visions. Add it if you also want help with
+planning, code review and architecture checks.
+
+In Claude Code, add Canary:
+
+```text
+/plugin marketplace add https://github.com/bop-clocktower/canary#latest
+/plugin install canary@bop-clocktower
+```
+
+Then add Harness:
+
+```text
+/plugin marketplace add Intense-Visions/harness-engineering
+/plugin install harness-claude@harness
+```
+
+To set up Harness in a project, open that project and run
+`/harness:initialize-project`.
+
+For your terminal or CI, install the command-line tools instead:
+
+```bash
+npm install -g canary-test-cli@latest
+npm install -g @harness-engineering/cli
+harness setup
+```
+
+`harness setup` also adds Harness commands to the AI tools it finds on your
+machine, so you don't need the Harness plugin as well.
+
+Harness sends anonymous usage data by default. To turn that off, set
+`DO_NOT_TRACK=1`. For Cursor, Gemini CLI and Codex, see the
+[Harness quick start](https://github.com/Intense-Visions/harness-engineering#quick-start).
+
+---
+
 ## 1. Skill routing and double-registration
 
 ### Why a skill shows up twice
