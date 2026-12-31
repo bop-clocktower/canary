@@ -134,7 +134,7 @@ export const SECTIONS = [
           ),
           guide(
             'coverage-map',
-            'Map journeys to tests',
+            'Map user journeys to tests',
             'See which user journeys are tested, and how deeply, with canary coverage-map.',
           ),
           guide(

@@ -161,7 +161,7 @@ three is written as `null`, which reads as unknown.
 
 The label goes in the [`canary.run/1` file](#the-canaryrun1-file) and never in
 the push. `canary coverage-map report --runs <file>` reads it to show
-[which journeys passed live](../guides/coverage-map.md#what-a-result-ran-against).
+[which user journeys passed live](../guides/coverage-map.md#what-a-result-ran-against).
 
 ### Links to manual test cases
 
@@ -236,9 +236,8 @@ On top of the test's own Playwright tags (sent once each, without the `@`):
 Set `quarantineLedger` (or `CANARY_INGEST_QUARANTINE_LEDGER`, or
 `--quarantine-ledger <path>` on
 [`canary testtracker push`](#other-runners-junit-xml)) to the
-[canary-katana](../../agents/skills/claude-code/katana/SKILL.md) ledger,
-usually `.canary/quarantine.json`, to publish which skips are quarantines
-(#1321):
+[canary-katana](../../agents/skills/claude-code/katana/SKILL.md) ledger, usually
+`.canary/quarantine.json`, to publish which skips are quarantines (#1321):
 
 - **What is tagged.** A **skipped** result that matches a ledger row gets the
   `quarantined` tag, plus `quarantine:<issue>` when the row names one. A match

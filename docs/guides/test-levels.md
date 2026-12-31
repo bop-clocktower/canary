@@ -47,7 +47,7 @@ real.
 ## How many of each
 
 A common starting point is the test pyramid: many unit tests, fewer integration
-and API tests, and a small number of end-to-end tests for the journeys that
+and API tests, and a small number of end-to-end tests for the user journeys that
 matter most.
 
 ```text
@@ -81,4 +81,5 @@ decides. It can be done by hand or with automated tests at any level above.
 
 - [Test types](test-types.md): what a test is trying to find out.
 - [Choosing what to test](choosing-test-cases.md): how to pick the inputs.
-- [Map journeys to tests](coverage-map.md): see which user journeys have tests.
+- [Map user journeys to tests](coverage-map.md): see which user journeys have
+  tests.

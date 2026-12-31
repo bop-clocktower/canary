@@ -56,8 +56,8 @@ ones when they're worth the wait.
 | Before a release      | Regression tests, and a person's look at what's new  |
 | After a release       | A short smoke test that doesn't change any real data |
 
-You may also hear **critical path**: the few journeys people can't do without,
-like signing in and paying. Run those often.
+You may also hear **critical path**: the few user journeys people can't do
+without, like signing in and paying. Run those often.
 
 ## Manual or automated
 
@@ -127,6 +127,7 @@ typo in the company name on the home page is low severity and high priority.
   cases you have into automated tests.
 - [Brief a manual tester](mission-briefing.md): turn a code change into a list
   of things to check.
-- [Map journeys to tests](coverage-map.md): see which user journeys have tests.
+- [Map user journeys to tests](coverage-map.md): see which user journeys have
+  tests.
 - [Build a release dossier](release-dossier.md): collect the results for a
   release.
