@@ -32,7 +32,8 @@ const pages = new Map(
     readFileSync(join(root, f), 'utf8'),
   ]),
 );
-const decode = (s) => s.replaceAll('&amp;', '&').replaceAll('&#38;', '&');
+// One pass, so text that spells out an entity is not decoded twice.
+const decode = (s) => s.replace(/&(?:amp|#38);/g, '&');
 const idsOf = new Map(
   [...pages].map(([url, html]) => [
     url,
