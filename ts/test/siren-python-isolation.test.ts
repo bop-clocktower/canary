@@ -28,6 +28,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { reportAbstention } from './abstention-testkit.js';
+import { stubNotifiers } from './siren-notifier-testkit.js';
 import { runCapture } from './subprocess-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -131,11 +132,12 @@ describeRunnable('sirens run python3 isolated from the session cwd', () => {
     const config = join(dir, 'siren.json');
     writeFileSync(config, JSON.stringify({ doctorRepos: [join(dir, 'gone')] }));
     const log = join(dir, 'deep.log');
+    const notifiers = stubNotifiers(dir);
     const r = runCapture('bash', [join(HOOKS, 'canary-deep-siren.sh')], {
       cwd: project,
       env: {
         ...process.env,
-        PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+        PATH: `${notifiers.bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
         HOME: home,
         CANARY_SIREN_LOG: log,
         CANARY_SIREN_FIX: join(dir, 'fix.sh'),
@@ -150,5 +152,6 @@ describeRunnable('sirens run python3 isolated from the session cwd', () => {
     const text = readFileSync(log, 'utf-8');
     expect(text).not.toContain('could not read');
     expect(text).toContain('configured doctorRepo gone does not exist');
+    expect(notifiers.posted()).toContain('Canary deep siren');
   });
 });
