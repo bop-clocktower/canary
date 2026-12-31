@@ -27,7 +27,6 @@ import {
 } from './rules.mjs';
 import { isStepNarration, namesARun, testBodyLines } from './test-body.mjs';
 import { linesInsideTemplates } from '../../../lib/js-literals.mjs';
-import { oneLine } from '../../../lib/scan-baseline-run.mjs';
 import { iterSourceFiles, readSource } from '../../../lib/source-walk.mjs';
 import {
   analyzeRestoration,
@@ -415,13 +414,6 @@ export function scanTextFull(text, file = '<text>') {
 /** Scan source text, returning kept findings (back-compat wrapper). */
 export function scanText(text, file = '<text>') {
   return scanTextFull(text, file).findings;
-}
-
-/** The files that could not be read, named: they were not scanned. */
-export function unreadableNote({ unreadable = [] }) {
-  if (!unreadable.length) return '';
-  const names = unreadable.map((f) => `\n  ${oneLine(f)}`).join('');
-  return `\nCould not read, so not scanned (${unreadable.length}):${names}`;
 }
 
 const WALK_RULES = {
