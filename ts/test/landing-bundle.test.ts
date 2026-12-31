@@ -70,6 +70,15 @@ describe('landing-bundle', () => {
     );
   });
 
+  // Vercel serves this path itself, so the bundle must leave it as it is.
+  it('keeps the Vercel analytics script on the real page', () => {
+    const out = join(tree({}), 'site');
+    expect(bundle('--out', out).status).toBe(0);
+    expect(readFileSync(join(out, 'index.html'), 'utf8')).toContain(
+      '<script defer src="/_vercel/insights/script.js"></script>',
+    );
+  });
+
   it('copies a file used twice once, and leaves other links alone', () => {
     const rest =
       '<a href="#top">t</a><a href="https://x.example/a.png">x</a>' +

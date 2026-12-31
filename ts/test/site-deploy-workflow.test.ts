@@ -291,6 +291,9 @@ describe('the Vercel output config', () => {
       '/reports/demo/',
       '/reports/kit/page.css',
       '/reports/demo/site.json',
+      // Vercel Web Analytics posts here, and a redirect could lose the visit.
+      '/_vercel/insights/view',
+      '/_vercel/insights/event',
     ])
       expect(to(p), p).toBeNull();
   });

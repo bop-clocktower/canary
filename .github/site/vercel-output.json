@@ -8,7 +8,7 @@
       "headers": { "Location": "https://meet-canary.vercel.app/reports/$1" }
     },
     {
-      "src": "^/((?:[^/]+/)*[^/\\.]+)$",
+      "src": "^/((?!_vercel/)(?:[^/]+/)*[^/\\.]+)$",
       "status": 308,
       "headers": { "Location": "/$1/" }
     }
