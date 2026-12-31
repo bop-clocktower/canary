@@ -256,22 +256,21 @@ describe('check-links', () => {
       }),
     );
 
-  it('passes links to a page, a heading, a file, the demo and other sites', () => {
+  it('passes links to a page, a heading, a file, the reports and other sites', () => {
     const r = check(
       '<a href="/guides/a/"></a><a href="guides/a/#one"></a>' +
         '<link href="/page.css"><a href="/reports/demo/"></a>' +
+        '<a href="/reports/canary/"></a>' +
         '<a href="https://github.com/x"></a>',
     );
     expect(r.status, r.out).toBe(0);
-    expect(r.out).toContain('6 links on 2 pages');
+    expect(r.out).toContain('7 links on 2 pages');
   });
 
   it.each([
     ['a missing page', '/guides/b/', 'is not on the site'],
     ['a missing heading', '/guides/a/#two', 'has no such heading'],
     ['a folder with no page', '/guides/', 'is not on the site'],
-    // Canary's own results are public, and the site does not advertise them.
-    ["canary's own report", '/reports/canary/', 'is not on the site'],
     ['the reports front page', '/reports/', 'is not on the site'],
   ])('fails on %s', (_what, href, message) => {
     const r = check(`<a href="${href}"></a>`);

@@ -62,15 +62,15 @@ Without `sharp` it writes nothing and exits 2.
 
 Seven moods that mirror what Canary is doing.
 
-| Mood      | Means                   | Ring colour | Source art               |
-| --------- | ----------------------- | ----------- | ------------------------ |
-| Watching  | tests running, the logo | Canary      | wings open, ready        |
-| All clear | tests passed            | Pass        | thumbs up, green shield  |
-| Cry       | tests failed            | Alert       | screeching at red alerts |
-| Uh oh     | flaky or unstable       | Flaky       | sweat drop, hourglass    |
-| Dashing   | running fast, parallel  | Working     | flying, speed trail      |
-| Locked on | targeting a test or fix | Working     | wing on a code target    |
-| Napping   | paused or idle          | Idle        | eyes closed, z's         |
+| Mood      | Means                        | Ring colour | Source art               |
+| --------- | ---------------------------- | ----------- | ------------------------ |
+| Watching  | tests running, the logo      | Canary      | wings open, ready        |
+| All clear | tests passed                 | Pass        | thumbs up, green shield  |
+| Cry       | tests failed                 | Alert       | screeching at red alerts |
+| Uh oh     | flaky, abstained or an error | Flaky       | sweat drop, hourglass    |
+| Dashing   | running fast, parallel       | Working     | flying, speed trail      |
+| Locked on | targeting a test or fix      | Working     | wing on a code target    |
+| Napping   | nothing to test, or idle     | Idle        | eyes closed, z's         |
 
 ![Dinah's seven moods](mascot/moods.png)
 
