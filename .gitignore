@@ -89,6 +89,7 @@ blob-report/
 # ── Environment & secrets ─────────────────────────────────────
 .env
 .env.*
+!.env.tpl
 .envrc
 
 # ── Editor & OS ───────────────────────────────────────────────
