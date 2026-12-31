@@ -114,10 +114,12 @@ fmt_gate() { # <package-dir> <label>
 }
 
 STAGED_ALL=$(git diff --cached --name-only --diff-filter=ACM || true)
-if echo "$STAGED_ALL" | grep -q '^ts/'; then
+# Here-strings, not `echo | grep -q`: grep exits at its first match, and under
+# pipefail the broken pipe reads as "no match" and skips the gate silently.
+if grep -q '^ts/' <<<"$STAGED_ALL"; then
   fmt_gate ts "ts/ (engine)"
 fi
-if echo "$STAGED_ALL" | grep -q '^agents/skills/'; then
+if grep -q '^agents/skills/' <<<"$STAGED_ALL"; then
   fmt_gate agents/skills "agents/skills/"
 fi
 
