@@ -74,11 +74,17 @@ export function readReport(o: Asked): ReportRead {
   }
   const since = zoned ? start : start - ZONES_MS;
   if (at !== null && Date.parse(at) < since) return old;
-  const rows = report.results.map(({ file, result }) =>
+  return { problem: null, ...rowsOf(report, o) };
+}
+
+function rowsOf(
+  { at, results }: OpenReport,
+  o: Asked,
+): { rows: TestRow[]; loose: TestRow[] } {
+  const rows = results.map(({ file, result }) =>
     toRow(file ?? '', result, at, o),
   );
   return {
-    problem: null,
     rows: rows.filter((r) => r.file !== ''),
     loose: rows.filter((r) => r.file === ''),
   };

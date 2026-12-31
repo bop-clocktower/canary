@@ -293,11 +293,7 @@ export function redactFailureText(
   return rewritePaths(redactCredentials(visible, env), root, env);
 }
 
-/** Redact, then cut to `limit`: the order every history reader needs. */
-export function clipFailureText(
-  text: string,
-  limit: number,
-  clean = (whole: string): string => whole,
-): string {
-  return redactFailureText(clean(text)).slice(0, limit);
-}
+type Clean = (text: string) => string;
+/** Clean, redact, then cut to `max`: the order every history reader needs. */
+export const clipFailureText = (text: string, max: number, clean?: Clean) =>
+  redactFailureText(clean?.(text) ?? text).slice(0, max);

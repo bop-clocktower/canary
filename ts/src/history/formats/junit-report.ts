@@ -20,6 +20,7 @@
  *   3. the same `classname::name` AND `file` repeated in one report (pytest-
  *      rerunfailures and similar): one row whose status is the LAST attempt's,
  *      promoted to flaky when an earlier attempt failed; durations are summed.
+ *      A skipped attempt never clears an earlier failure.
  * Any other encoding (e.g. retries written to separate report files) is
  * recorded per attempt, as whatever each file says.
  */
@@ -216,14 +217,18 @@ function toRow(c: JunitCase, ids: RowContext): TestResultInput {
   };
 }
 
+/** A skip says nothing about the failure before it, so it can't clear it. */
+type Status = TestResultInput['status'];
+function mergeStatus(prev: Status, next: Status): Status {
+  if (prev !== 'failed' && prev !== 'flaky') return next;
+  if (next === 'skipped') return prev;
+  return next === 'passed' ? 'flaky' : next;
+}
+
 /** Fold a repeated name into its earlier row (encoding 3 above). */
 function mergeAttempt(prev: TestResultInput, next: TestResultInput): void {
-  const earlierFailed = prev.status === 'failed' || prev.status === 'flaky';
   prev.duration_ms = (prev.duration_ms ?? 0) + (next.duration_ms ?? 0);
-  if (next.status === 'passed' && earlierFailed) prev.status = 'flaky';
-  else if (next.status !== 'skipped' || !earlierFailed) {
-    prev.status = next.status;
-  }
+  prev.status = mergeStatus(prev.status, next.status);
   if (next.error_text !== undefined) prev.error_text = next.error_text;
 }
 

@@ -70,6 +70,15 @@ function topLevelErrors(parsed: unknown): PwTopLevelError[] {
   return errors.filter(isErrorObject).filter((e) => !isRunnerNotice(e));
 }
 
+function errorText(
+  error: PwTopLevelError,
+  { clean }: RowContext,
+): Pick<TestResultInput, 'error_text'> {
+  const text = error.message ?? error.value;
+  if (text === undefined) return {};
+  return { error_text: clipFailureText(String(text), ERROR_TEXT_LIMIT, clean) };
+}
+
 /** How many rows `errorRows` will build: part of the report's denominator. */
 export function countTopLevelErrors(parsed: unknown): number {
   return topLevelErrors(parsed).length;
@@ -87,7 +96,6 @@ export function errorRows(parsed: unknown, ids: RowContext): TestResultInput[] {
     const name = file ? `${file}${FILE_FAILURE_SUFFIX}` : RUN_FAILURE_NAME;
     const nth = (seen.get(name) ?? 0) + 1;
     seen.set(name, nth);
-    const text = error.message ?? error.value;
     return {
       run_id: ids.runId,
       suite: ids.suite,
@@ -96,15 +104,7 @@ export function errorRows(parsed: unknown, ids: RowContext): TestResultInput[] {
       test_file: file,
       status: 'failed',
       duration_ms: 0,
-      ...(text === undefined
-        ? {}
-        : {
-            error_text: clipFailureText(
-              String(text),
-              ERROR_TEXT_LIMIT,
-              ids.clean,
-            ),
-          }),
+      ...errorText(error, ids),
     };
   });
 }

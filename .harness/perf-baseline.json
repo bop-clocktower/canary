@@ -121,13 +121,18 @@
     },
     {
       "rule": "coupling",
-      "path": "/ts/src/verify/plan.ts",
-      "why": "canary verify phase 1: the orchestrator behind `verify --list`. It reads both configs, the change and the tests, and hands them to choose, combine and settings, which each live in their own module. Only verify/cli.ts and verify/render.ts import it, so its ratio is 0.82 by shape, like guardian/mutation-run.ts. Written by the change author."
+      "path": "/ts/src/verify/tests.ts",
+      "why": "canary verify phase 1: finds each journey's tests by calling coverage-map's own discovery, placement and depth modules, so the two commands can't disagree. Only verify/plan.ts imports it, so its ratio is 0.86 by shape. The listing and discovery steps it shared with coverage-map/build.ts were moved to coverage-map/inputs/repo.ts first. Written by the change author."
     },
     {
       "rule": "coupling",
-      "path": "/ts/src/verify/tests.ts",
-      "why": "canary verify phase 1: finds each journey's tests by calling coverage-map's own discovery, placement and depth modules, so the two commands can't disagree. Only verify/plan.ts imports it, so its ratio is 0.86 by shape. The listing and discovery steps it shared with coverage-map/build.ts were moved to coverage-map/inputs/repo.ts first. Written by the change author."
+      "path": "/ts/src/verify/run.ts",
+      "why": "canary verify phase 2: the orchestrator that starts the command, reads its report and judges each journey. Spawning, reading, hiding secrets and judging each live in their own module, and only verify/cli.ts and verify/render-run.ts import it, so its ratio is 0.80 by shape, like verify/plan.ts. Written by the change author."
+    },
+    {
+      "rule": "coupling",
+      "path": "/ts/src/verify/render-run.ts",
+      "why": "canary verify phase 2: prints the verdicts. It imports the types of what it prints (plan, report, run, verdict) and the wording it shares with verify/render.ts. Only verify/cli.ts imports it, so its ratio is 0.86 by shape. Written by the change author."
     }
   ],
   "$remeasure7": "2026-10-21, the @12 -> @13 pin bump (12.10.1 -> 13.0.0): CLI-INDEPENDENT. Measured in a fresh worktree of origin/main 5d74d92c under both 12.10.1 and 13.0.0 with every consumed subcommand captured to a file: `harness check-perf` reports 211 violations on both, and 211 on the bump branch. Re-stamp only; maxViolations 220 stays.",
