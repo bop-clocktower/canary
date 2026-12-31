@@ -343,22 +343,18 @@ We stop after each phase to look at the results.
 4. **`anti-kragle`:** cloud backup, which its tests missed. This needs a test
    database and a login, so it gets its own approval.
 
-## Open questions
-
-The first three came out of the review. The spec is written to the answer it
-recommends.
+## Settled in review
 
 1. **A PR can change the run command.** Taking it from the base would stop a
-   faked run, but a PR couldn't move or rename its tests in one step. This spec
-   keeps it on the PR and reports the change.
+   faked run, but a PR couldn't move or rename its tests in one step. The report
+   says when the command changed.
 2. **One command.** A journey tested by both Playwright and an API runner needs
-   two. This spec has one, and names the files it didn't run. Teams can wrap
-   both in a script. A list of commands can come when a real project needs it.
-3. **Which base commit.** Using the point where the PR left the base branch
-   means a journey marked critical since then isn't required until the PR is
-   updated. Using the newest one would fail PRs for tests they don't have yet.
-4. **Time limit:** is 10 minutes right for a PR? It's a guess. The canary site
-   will give us a first real number.
-5. **Nothing needed:** should a PR that affects no critical journey exit 0? This
-   spec says yes. Exit 3 would block every docs PR wherever `verify` is a
-   required check.
+   two. `verify` names the files it didn't run, and teams can wrap both in a
+   script. A list of commands can come when a real project needs it.
+3. **The base is where the PR left the base branch.** A journey marked critical
+   since then isn't required until the PR is updated. Using the newest commit
+   would fail PRs for tests they don't have yet.
+4. **The time limit is 10 minutes.** It's a guess. We check it against the
+   canary site's real run time in phase 3.
+5. **A PR that affects no critical journey exits 0.** Exit 3 would block every
+   docs PR wherever `verify` is a required check.
