@@ -483,7 +483,13 @@
       "ts/src/core/fixture-scanner.ts",
       "ts/src/core/mcp-validator.ts",
       "ts/src/core/metadata-scanner.ts",
-      "ts/src/core/reporter.ts"
+      "ts/src/core/reporter.ts",
+      "site/astro.config.mjs",
+      "site/scripts/check-links.mjs",
+      "site/scripts/examples.mjs",
+      "site/scripts/sync-docs.mjs",
+      "site/src/content.config.ts",
+      "site/src/docs-sidebar.ts"
     ],
     "drift": {
       "checkApiSignatures": false,
@@ -766,7 +772,13 @@
       "ts/src/core/fixture-scanner.ts",
       "ts/src/core/mcp-validator.ts",
       "ts/src/core/metadata-scanner.ts",
-      "ts/src/core/reporter.ts"
+      "ts/src/core/reporter.ts",
+      "site/astro.config.mjs",
+      "site/scripts/check-links.mjs",
+      "site/scripts/examples.mjs",
+      "site/scripts/sync-docs.mjs",
+      "site/src/content.config.ts",
+      "site/src/docs-sidebar.ts"
     ]
   },
   "knowledge": {
