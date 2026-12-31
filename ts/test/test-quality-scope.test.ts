@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { runCapture } from './subprocess-testkit.js';
-import { commandLines, loadWorkflow } from './required-checks-testkit.js';
+import { loadWorkflow, stepsOf } from './required-checks-testkit.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -31,14 +31,23 @@ const under = (file: string, dirs: string[]) =>
   dirs.some((dir) => file.startsWith(`${dir}/`));
 
 describe('strict test-quality scan scope', () => {
-  const lines = commandLines(loadWorkflow('harness-quality.yml'));
+  const steps = stepsOf(loadWorkflow('harness-quality.yml'));
 
-  it.each(['blackhawk', 'savant'])('%s scans every listed dir', (tool) => {
-    const cli = `agents/skills/claude-code/${tool}/scripts/cli.mjs `;
-    const runs = lines.filter((l) => l.includes(cli) && l.includes('--strict'));
-    expect(runs).toHaveLength(1);
-    const args = runs[0]!.split(cli)[1]!.split(/\s+/);
-    expect(args.filter((a) => !a.startsWith('--'))).toEqual(SCANNED);
+  // The whole command and step, not a substring: `echo node …`, an added
+  // `--update-baseline` or an `if:` would all leave the gate unable to fail.
+  it.each(['blackhawk', 'savant'])('%s strictly scans every dir', (tool) => {
+    const cli = `agents/skills/claude-code/${tool}/scripts/cli.mjs`;
+    const gates = steps.filter(
+      (s) => s.run?.includes(cli) && s.run.includes('--strict'),
+    );
+    expect(gates).toHaveLength(1);
+    expect(gates[0]!.run!.trim().split(/\s+/)).toEqual([
+      'node',
+      cli,
+      ...SCANNED,
+      '--strict',
+    ]);
+    expect(gates[0]!.if).toBeUndefined();
   });
 
   it('leaves no tracked test file outside the scanned dirs', () => {
