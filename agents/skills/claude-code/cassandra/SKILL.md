@@ -107,7 +107,7 @@ resolve one. Three rungs, and the finding says which one it used:
 
 | Tier              | How the target was resolved                                                                   | Trust                                 |
 | ----------------- | --------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `annotated`       | The author wrote `// @covers <symbol>`. That exact symbol is checked.                         | High — the author stated the contract |
+| `annotated`       | The author wrote `// @covers <symbol>`. Every tag is checked.                                 | High — the author stated the contract |
 | `import-inferred` | The symbols imported from first-party (relative) modules, plus one level of same-file helper  | Medium — read the test before acting  |
 | _(skipped)_       | Neither available. Reported as a skip with its reason; the test is **not** reported as clean. | None — the check did not run          |
 
@@ -206,6 +206,13 @@ it('falls back to the tracked overlay', () => {
 That is also the fix for a false positive: if the target is reached several
 frames deep and the inference cannot see it, `@covers` tells the check what to
 look for instead of arguing with the heuristic.
+
+**A tag can name a member** (#1986). `// @covers list.GET` needs the test to use
+`GET` from `list`: written out, destructured, or called on an instance for
+`// @covers Store.save`. If the object is handed on whole, so the member can't
+be seen, `VAC-002` abstains. With several `@covers` lines, each one is checked.
+A tag is followed through one level of same-file helper, like an inferred target
+(#1982).
 
 **A setup hook can wire the target** (#1388). `let app;` with
 `beforeEach(async () => { app = Fastify(); await app.register(routes); })` makes

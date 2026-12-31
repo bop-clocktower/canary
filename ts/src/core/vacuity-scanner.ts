@@ -91,8 +91,28 @@ import {
 } from './static-linter.js';
 import { regexLiteralEnd, scanStructure } from './js-literals.js';
 import { siblingFinder, type SiblingFinder } from './sibling-proof.js';
+import {
+  type AnnotatedTarget,
+  type AnnotatedVerdict,
+  annotatedVerdict,
+  destructuredMember,
+  OPAQUE_MEMBER_REASON,
+  ownTargets,
+} from './covers-target.js';
 import { hookWiredNames, type LocalDecl, localDecls } from './local-decls.js';
 import { blankStringContent } from './string-literals.js';
+import {
+  bindAliases,
+  closeOverLocals,
+  HELPER_ABSTAIN_REASON,
+  helperVerdict,
+  type HelperVerdict,
+  identifierPattern,
+  mentionsAny,
+  oneLevelHelpers,
+  type TargetReach,
+  unresolvedNames,
+} from './target-reach.js';
 
 /** How the target under test was resolved. Mirrors the guardian's ladder. */
 export type VacuityFidelity = 'annotated' | 'import-inferred';
@@ -111,13 +131,13 @@ export interface VacuityFinding {
 }
 
 /**
- * `@covers <symbol>` -- the explicit rung of the ladder.
- *
- * Global, because {@link annotationFor} needs the LAST match in its window, not
- * the first: `exec` returns the match nearest the start, which is the FARTHEST
- * annotation above the declaration.
+ * `@covers <symbol>` or `@covers <object>.<member>` -- the explicit rung of the
+ * ladder. The whole path is read: stopping at the first name let `list.GET`
+ * pass on any use of `list` (#1986). A trailing file extension is not a member,
+ * so `@covers store.ts` still names `store`.
  */
-const COVERS_PRAGMA = /@covers\s+([A-Za-z_$][\w$]*)/g;
+const COVERS_PRAGMA =
+  /@covers\s+([A-Za-z_$][\w$]*(?:\.(?!(?:[cm]?[jt]sx?|py)\b)[A-Za-z_$][\w$]*)*)/g;
 
 /**
  * An import whose specifier is relative: the local code a test can target.
@@ -509,69 +529,6 @@ function importedTargets(code: string, python: boolean): Set<string> {
 }
 
 /**
- * Grow `targets` with local declarations that themselves reach a target, to a
- * fixpoint.
- *
- * This is the concession the issue asked for. Without it, a test that goes
- * through a helper defined in the same file -- `roundTrip()` calling
- * `load(save(v))` -- reads as never touching its target, and the rule
- * confidently reports a correct test as vacuous. One hop covers the common
- * case; the fixpoint covers a chain of them.
- *
- * VAC-003/VAC-005 read this closure. VAC-002 does not: since #1170 it credits
- * one helper level only and treats the rest of the chain as an abstention (see
- * `helperVerdict`).
- */
-function closeOverLocals(
-  decls: LocalDecl[],
-  targets: Set<string>,
-): Set<string> {
-  const reaching = new Set(targets);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const d of decls) {
-      if (d.names.every((n) => reaching.has(n))) continue;
-      if (!mentionsAny(d.body, reaching)) continue;
-      for (const n of d.names) reaching.add(n);
-      grew = true;
-    }
-  }
-  return reaching;
-}
-
-/** Local names whose OWN body names a direct target: one level, no further. */
-function oneLevelHelpers(decls: LocalDecl[], direct: Set<string>): Set<string> {
-  const names = new Set<string>();
-  for (const d of decls) {
-    if (!mentionsAny(d.body, direct)) continue;
-    for (const n of d.names) if (!direct.has(n)) names.add(n);
-  }
-  return names;
-}
-
-/**
- * `let parse;` / `let parse: Parser;` -- a module-scope name with no
- * initializer, typically assigned later (usually in a hook) by a plain
- * assignment. Unless
- * that assignment reaches the target (see `reachingHookAssigns`, #1672), its
- * body cannot be resolved, so a test that calls it abstains (#1170) rather
- * than being judged on a helper nobody read.
- */
-const JS_UNINITIALIZED_DECL =
-  /(?:^|\n)[^\S\n]*(?:let|var)\s+([A-Za-z_$][\w$]*)\s*(?::(?:[^=;\n]|=>)+)?;/g;
-
-function unresolvedNames(code: string, decls: LocalDecl[]): Set<string> {
-  const resolved = new Set(decls.flatMap((d) => d.names));
-  const names = new Set<string>();
-  JS_UNINITIALIZED_DECL.lastIndex = 0;
-  for (const m of code.matchAll(JS_UNINITIALIZED_DECL)) {
-    if (!resolved.has(m[1]!)) names.add(m[1]!);
-  }
-  return names;
-}
-
-/**
  * `mod = await import('../x')`, assigning a module-scope `let mod;` (#1672).
  * The match is a plain assignment ANYWHERE in the file -- a hook is the common
  * case, but a test body or a helper counts the same; it is not scoped to hooks
@@ -583,13 +540,7 @@ function unresolvedNames(code: string, decls: LocalDecl[]): Set<string> {
 const JS_PLAIN_ASSIGN =
   /(?<![\w$.])([A-Za-z_$][\w$]*)[^\S\n]*=(?![=>])[^\S\n]*([^;\n]+)/g;
 
-function reachingHookAssigns(
-  source: string,
-  code: string,
-  decls: LocalDecl[],
-  direct: Set<string>,
-  paths: Set<string>,
-): LocalDecl[] {
+function pendingAssigns(code: string, decls: LocalDecl[]): LocalDecl[] {
   const pending = unresolvedNames(code, decls);
   const assigns: LocalDecl[] = [];
   JS_PLAIN_ASSIGN.lastIndex = 0;
@@ -602,10 +553,44 @@ function reachingHookAssigns(
       start: m.index! + m[0].length - body.length,
     });
   }
-  for (const n of outOfBandHandles(source, assigns, paths)) direct.add(n);
+  return assigns;
+}
+
+/** The {@link pendingAssigns} that bind a target or a one-level helper. */
+function reachingAssigns(
+  assigns: LocalDecl[],
+  direct: Set<string>,
+): LocalDecl[] {
   return assigns.filter(
     (d) => direct.has(d.names[0]!) || mentionsAny(d.body, direct),
   );
+}
+
+/** Add the module-level `let`s a setup hook wires to a target (#1388). */
+function bindHookWired(
+  code: string,
+  decls: LocalDecl[],
+  direct: Set<string>,
+): void {
+  const reach = new Set([...direct, ...oneLevelHelpers(decls, direct)]);
+  const pending = unresolvedNames(code, decls);
+  for (const n of hookWiredNames(code, pending, (s) => mentionsAny(s, reach)))
+    direct.add(n);
+}
+
+/** The reach of `direct` through `decls`, once both are final. */
+function reachOf(
+  code: string,
+  decls: LocalDecl[],
+  direct: Set<string>,
+  python: boolean,
+): TargetReach {
+  return {
+    direct,
+    reaching: closeOverLocals(decls, direct),
+    oneLevel: oneLevelHelpers(decls, direct),
+    unresolved: python ? new Set() : unresolvedNames(code, decls),
+  };
 }
 
 /** One body line: blanked `text`, the same offsets unblanked as `raw`. */
@@ -928,46 +913,105 @@ function pyTautology(line: string, raw: string): boolean {
 function scanBlock(
   ctx: ScanContext,
   block: TestBlock,
-  annotated: string | null,
+  covers: string[],
   skipped: SkipEntry[],
   outOfBand: boolean,
 ): VacuityFinding[] {
   const { code, source, path: file, python } = ctx;
   const inference = inferenceAt(ctx.inference, block.bodyStart);
   const lines = codeLines(bodyLines(code, source, block), python);
-  const reaching = inference?.reaching ?? null;
-  const targets = annotated !== null ? new Set([annotated]) : reaching;
   // The verdict reads the comment-stripped lines, not `block.body`: a body
   // runs to the next declaration, so the raw text also owns the comment above
   // the NEXT test, and prose naming a target is not an invocation (#1681).
   const body = lines.map((l) => l.text).join('\n');
-  let invoked =
-    annotated === null && !outOfBand
-      ? helperVerdict(body, inference)
-      : 'invoked';
-  if (invoked === 'never' && isTypeLevel(body, inference)) {
-    skipped.push({
-      name: skipLabel('VAC-002', file, block),
-      reason: TYPE_LEVEL_REASON,
-    });
-    invoked = 'invoked';
-  }
-  if (invoked === 'deeper' || invoked === 'unresolved') {
-    // Abstain, counted: the helper chain is too deep or too opaque to judge,
-    // and #1170's contract is that such a test is neither passed in silence
-    // nor accused. `helperAbstained` on the result is this list's length.
-    ctx.helperAbstentions.push({
-      name: skipLabel('VAC-002', file, block),
-      reason: HELPER_ABSTAIN_REASON[invoked],
-    });
-  }
+  const { targets, findings } =
+    covers.length > 0
+      ? judgeAnnotated(ctx, block, body, covers)
+      : judgeInferred(ctx, block, body, inference, outOfBand, skipped);
   return [
     ...tautologies(lines, block, file, python),
-    ...targetNeverInvoked(block, lines, file, invoked, annotated),
+    ...findings,
     ...absenceOnly(ctx, lines, block, targets, skipped),
     ...presenceOnBystander(lines, block, file, python, targets),
   ];
 }
+
+/** VAC-002's answer, and the names the later rules accept as the target. */
+interface TargetJudgment {
+  targets: Set<string> | null;
+  findings: VacuityFinding[];
+}
+
+function judgeInferred(
+  ctx: ScanContext,
+  block: TestBlock,
+  body: string,
+  inference: TargetInference | null,
+  outOfBand: boolean,
+  skipped: SkipEntry[],
+): TargetJudgment {
+  const targets = inference?.reaching ?? null;
+  const verdict = outOfBand ? 'invoked' : helperVerdict(body, inference);
+  if (verdict === 'never' && isTypeLevel(body, inference)) {
+    skipped.push({
+      name: skipLabel('VAC-002', ctx.path, block),
+      reason: TYPE_LEVEL_REASON,
+    });
+    return { targets, findings: [] };
+  }
+  noteHelperAbstention(ctx, block, [verdict]);
+  const findings =
+    verdict === 'never' ? [inferredNeverInvoked(ctx.path, block)] : [];
+  return { targets, findings };
+}
+
+/**
+ * Every tag is judged on its own (#1986): reading only the nearest one let a
+ * wrong `@covers` above a right one go unchecked.
+ */
+function judgeAnnotated(
+  ctx: ScanContext,
+  block: TestBlock,
+  body: string,
+  covers: string[],
+): TargetJudgment {
+  const targets = new Set<string>();
+  const verdicts: AnnotatedVerdict[] = [];
+  const findings: VacuityFinding[] = [];
+  for (const symbol of covers) {
+    const target = ctx.annotated(symbol, block);
+    for (const n of ownTargets(target)) targets.add(n);
+    const verdict = annotatedVerdict(body, target);
+    verdicts.push(verdict);
+    if (verdict === 'never')
+      findings.push(annotatedNeverInvoked(ctx.path, block, symbol));
+  }
+  noteHelperAbstention(ctx, block, verdicts);
+  return { targets, findings };
+}
+
+/**
+ * Abstain, counted: the way to the target is too deep or too opaque to judge,
+ * and #1170's contract is that such a test is neither passed in silence nor
+ * accused. One entry per test, because `helperAbstained` counts tests.
+ */
+function noteHelperAbstention(
+  ctx: ScanContext,
+  block: TestBlock,
+  verdicts: AnnotatedVerdict[],
+): void {
+  const opaque = verdicts.find((v) => v !== 'invoked' && v !== 'never');
+  if (opaque === undefined) return;
+  ctx.helperAbstentions.push({
+    name: skipLabel('VAC-002', ctx.path, block),
+    reason: ABSTAIN_REASON[opaque as keyof typeof ABSTAIN_REASON],
+  });
+}
+
+const ABSTAIN_REASON = {
+  ...HELPER_ABSTAIN_REASON,
+  opaque: OPAQUE_MEMBER_REASON,
+} as const;
 
 const TYPE_LEVEL_REASON =
   'type-level test: it checks an imported type, so tsc proves it rather than the runner; make sure test files are typechecked';
@@ -982,71 +1026,6 @@ function isTypeLevel(body: string, inference: TargetInference | null): boolean {
     inference !== null &&
     /\b(?:satisfies|expectTypeOf|assertType)\b/.test(body) &&
     mentionsAny(body, inference.types)
-  );
-}
-
-/** How a test reaches its import-inferred target, if it does (#1170). */
-type HelperVerdict = 'invoked' | 'deeper' | 'unresolved' | 'never';
-
-const HELPER_ABSTAIN_REASON = {
-  deeper:
-    'target reached only through more than one level of same-file helpers, so VAC-002 abstains rather than guess',
-  unresolved:
-    'test calls a same-file helper whose body could not be resolved, so VAC-002 abstains rather than guess',
-} as const;
-
-/**
- * The approved contract for #1170, in order:
- *
- * 1. the body names an imported target -- invoked;
- * 2. it names a same-file helper whose OWN body names one -- invoked, exactly
- *    one level deep;
- * 3. it names a helper that reaches only through further helpers -- `deeper`;
- * 4. it CALLS a same-file name whose body could not be read -- `unresolved`;
- * 5. otherwise `never`, which is the real VAC-002 and still reported.
- *
- * 3 and 4 abstain rather than pass: the fixpoint closure used to answer them
- * silently, and a helper chain the scanner cannot see the end of is not proof
- * the target ran.
- */
-function helperVerdict(
-  body: string,
-  inference: TargetInference | null,
-): HelperVerdict {
-  if (inference === null) return 'invoked';
-  if (mentionsAny(body, inference.direct)) return 'invoked';
-  if (mentionsAny(body, inference.oneLevel)) return 'invoked';
-  if (mentionsAny(body, inference.reaching)) return 'deeper';
-  const calls = [...inference.unresolved].some((n) =>
-    new RegExp(`${identifierPattern(n).source}\\s*\\(`).test(body),
-  );
-  return calls ? 'unresolved' : 'never';
-}
-
-/**
- * A pattern matching `name` as a whole identifier.
- *
- * NOT `\b${name}\b`, which is wrong for the `$` that JS identifiers allow and
- * `\w` does not. `\b` sits between a `\w` and a non-`\w`, so `\b$fetch\b` can
- * only match after a word character -- a `$`-prefixed import never matched at
- * all, and `\bfoo$bar\b` can never match. That silently shrank the target set,
- * producing a `VAC-002` false positive on a test invoking its target on the only
- * line it had. Lookarounds over `[\w$]` give the boundary JS actually has.
- *
- * `name` is escaped as well: every call site filters to `[A-Za-z_$][\w$]*`
- * today, so nothing can currently smuggle a metacharacter through, but the
- * escape means a widened filter cannot turn into a silent semantic change.
- */
-function identifierPattern(name: string): RegExp {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`);
-}
-
-/** Does `text` name any symbol in `targets`? */
-function mentionsAny(text: string, targets: Set<string> | null): boolean {
-  return (
-    targets !== null &&
-    [...targets].some((t) => identifierPattern(t).test(text))
   );
 }
 
@@ -1085,44 +1064,34 @@ function tautologies(
  * `// @covers` comment; read as a reference, the same annotation repeated above
  * consecutive tests cleared every one of them but the last (#1232).
  */
-function targetNeverInvoked(
-  block: TestBlock,
-  lines: BodyLine[],
+function annotatedNeverInvoked(
   file: string,
-  invoked: HelperVerdict,
-  annotated: string | null,
-): VacuityFinding[] {
-  if (annotated !== null) {
-    const code = lines.map((l) => l.text).join('\n');
-    if (mentionsAny(code, new Set([annotated]))) return [];
-    return [
-      mk(
-        file,
-        block.line,
-        'VAC-002',
-        'warning',
-        block.name,
-        `Declared target \`${annotated}\` is never referenced in this test.`,
-        'Invoke the target, or correct the @covers annotation to name what the test actually exercises.',
-        'annotated',
-      ),
-    ];
-  }
-  // `invoked` already folds in the out-of-band shapes (#705), an unresolvable
-  // target set (skipped elsewhere), and the helper abstentions (#1170).
-  if (invoked !== 'never') return [];
-  return [
-    mk(
-      file,
-      block.line,
-      'VAC-002',
-      'warning',
-      block.name,
-      'This test references none of the symbols the file imports from first-party modules.',
-      'If the target is reached indirectly, add `// @covers <symbol>` so the check verifies the real target instead of inferring one.',
-      'import-inferred',
-    ),
-  ];
+  block: TestBlock,
+  symbol: string,
+): VacuityFinding {
+  return mk(
+    file,
+    block.line,
+    'VAC-002',
+    'warning',
+    block.name,
+    `Declared target \`${symbol}\` is never referenced in this test.`,
+    'Invoke the target, or correct the @covers annotation to name what the test actually exercises.',
+    'annotated',
+  );
+}
+
+function inferredNeverInvoked(file: string, block: TestBlock): VacuityFinding {
+  return mk(
+    file,
+    block.line,
+    'VAC-002',
+    'warning',
+    block.name,
+    'This test references none of the symbols the file imports from first-party modules.',
+    'If the target is reached indirectly, add `// @covers <symbol>` so the check verifies the real target instead of inferring one.',
+    'import-inferred',
+  );
 }
 
 /**
@@ -1390,24 +1359,125 @@ function resolveTargets(
     for (const n of outOfBandHandles(source, decls, paths)) direct.add(n);
     if (readEach) callbacks = eachParameterHandles(code, decls, direct);
     bindAliases(decls, direct);
-    decls.push(...reachingHookAssigns(source, code, decls, direct, paths));
-    const reach = new Set([...direct, ...oneLevelHelpers(decls, direct)]);
-    const pending = unresolvedNames(code, decls);
-    for (const n of hookWiredNames(code, pending, (s) => mentionsAny(s, reach)))
-      direct.add(n);
+    const assigns = pendingAssigns(code, decls);
+    for (const n of outOfBandHandles(source, assigns, paths)) direct.add(n);
+    decls.push(...reachingAssigns(assigns, direct));
+    bindHookWired(code, decls, direct);
   }
   if (direct.size === 0) return null;
   return {
     decls,
     types: python ? new Set() : inlineTypeNames(source),
-    direct,
-    reaching: closeOverLocals(decls, direct),
-    oneLevel: oneLevelHelpers(decls, direct),
-    unresolved: python ? new Set() : unresolvedNames(code, decls),
+    ...reachOf(code, decls, direct, python),
     callbacks,
     outside:
       callbacks.length > 0 ? resolveTargets(source, code, python, false) : null,
   };
+}
+
+/** What a `@covers` symbol means to one test: see {@link annotatedTargets}. */
+type AnnotatedLookup = (symbol: string, block: TestBlock) => AnnotatedTarget;
+
+/**
+ * A lookup from a `@covers` symbol to the names that stand for it.
+ *
+ * Only declarations OUTSIDE every test are followed for the file-wide part. A
+ * `const res = POST()` inside one test would otherwise make `res` a stand-in for
+ * `POST` in all of them, and this rung may block a promotion on its answer. A
+ * test's own declarations are added for that test alone.
+ *
+ * No import is needed: the author named the target, so a file that imports it
+ * through a path alias is read like any other.
+ */
+function annotatedTargets(
+  code: string,
+  blocks: TestBlock[],
+  python: boolean,
+): AnnotatedLookup {
+  let file: { spans: Map<TestBlock, Span>; decls: LocalDecl[] } | null = null;
+  const read = () => {
+    const spans = new Map<TestBlock, Span>();
+    const { parens } = python ? { parens: new Map() } : scanStructure(code);
+    for (const b of blocks) spans.set(b, [b.bodyStart, testEnd(b, parens)]);
+    return { spans, decls: localDecls(code, python) };
+  };
+  const cache = new Map<string, FileReach>();
+
+  return (symbol, block) => {
+    const { spans, decls } = (file ??= read());
+    const inTest = (at: number) =>
+      [...spans.values()].some(([from, to]) => at >= from && at < to);
+    let reach = cache.get(symbol);
+    if (reach === undefined) {
+      const shared = python ? decls : decls.filter((d) => !inTest(d.start));
+      reach = readFileReach(symbol, code, shared, python, inTest);
+      cache.set(symbol, reach);
+    }
+    const [from, to] = spans.get(block) ?? [block.bodyStart, block.bodyStart];
+    const inEach = reach.callbacks.some(([a, b]) => a < from && from < b);
+    return {
+      symbol,
+      shared: reach.shared,
+      own: python ? [] : decls.filter((d) => d.start >= from && d.start < to),
+      reach: inEach ? reach.each : reach.plain,
+      root: reach.root,
+    };
+  };
+}
+
+/** One symbol's reach through the file; `each` holds inside a bound `.each`. */
+interface FileReach {
+  shared: LocalDecl[];
+  plain: TargetReach;
+  root: Set<string>;
+  each: TargetReach;
+  callbacks: Span[];
+}
+
+function readFileReach(
+  symbol: string,
+  code: string,
+  declared: LocalDecl[],
+  python: boolean,
+  inTest: (at: number) => boolean,
+): FileReach {
+  const root = symbol.split('.')[0]!;
+  const assigns = python ? [] : pendingAssigns(code, declared);
+  const reachFrom = (direct: Set<string>): TargetReach => {
+    const decls = [...declared];
+    if (!python) {
+      bindAliases(decls, direct);
+      decls.push(...reachingAssigns(assigns, direct));
+      bindHookWired(code, decls, direct);
+    }
+    return reachOf(code, decls, direct, python);
+  };
+  const names = () =>
+    new Set([symbol, ...destructuredMember(code, symbol, inTest)]);
+  const plain = reachFrom(names());
+  const rootReach = root === symbol ? plain : reachFrom(new Set([root]));
+  const out: FileReach = {
+    shared: [...declared, ...assigns],
+    plain,
+    root: rootReach.reaching,
+    each: plain,
+    callbacks: [],
+  };
+  if (python) return out;
+  const eachNames = names();
+  out.callbacks = eachParameterHandles(code, declared, eachNames);
+  if (out.callbacks.length > 0) out.each = reachFrom(eachNames);
+  return out;
+}
+
+/** One past the test's own closing `)`; its `body` runs on to the next test. */
+function testEnd(block: TestBlock, parens: Map<number, number>): number {
+  let end = block.bodyStart + block.body.length;
+  for (const [open, close] of parens) {
+    if (open < block.declStart || open >= block.bodyStart) continue;
+    if (close >= block.bodyStart && close < end) end = close;
+  }
+  return end;
 }
 
 /** An `.each` parameter is a target only inside its own callback (#1231). */
@@ -1543,30 +1613,6 @@ function parameterNames(param: string): string[] {
 }
 
 /**
- * `const { a, b } = mod as T` -- a rebinding of a direct target is itself
- * direct, not a helper level (#1751). Without this the describe.each module
- * above sat one level down, so every helper over its destructured functions
- * was two levels down and abstained (#1170).
- */
-function bindAliases(decls: LocalDecl[], direct: Set<string>): void {
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const d of decls) {
-      const root = ALIAS_RHS.exec(d.body)?.[1];
-      if (root === undefined || !direct.has(root)) continue;
-      if (d.names.every((n) => direct.has(n))) continue;
-      for (const n of d.names) direct.add(n);
-      grew = true;
-    }
-  }
-}
-
-/** `mod`, `(mod)`, `mod.default`, `mod as T`, `mod satisfies T`. */
-const ALIAS_RHS =
-  /^\s*\(?\s*([A-Za-z_$][\w$]*)\s*\)?(?:\s*\.\s*[A-Za-z_$][\w$]*)*\s*(?:(?:as|satisfies)\b[\s\S]*)?$/;
-
-/**
  * The `import-inferred` target, at the grains its two consumers need.
  *
  * VAC-003/VAC-005 ask "does this assertion observe anything reaching the
@@ -1575,21 +1621,17 @@ const ALIAS_RHS =
  * reads `direct` and `oneLevel` and treats the rest of `reaching` -- and any
  * `unresolved` helper -- as an abstention.
  */
-interface TargetInference {
+interface TargetInference extends TargetReach {
   decls: LocalDecl[];
   /** Names imported inline as types (#1366); never a runtime target. */
   types: Set<string>;
-  direct: Set<string>;
-  reaching: Set<string>;
-  oneLevel: Set<string>;
-  unresolved: Set<string>;
   /** `.each` callbacks binding a target; `outside` is the reading without them. */
   callbacks: Span[];
   outside: TargetInference | null;
 }
 
 /**
- * The `@covers` symbol declared above `block`, or `null`.
+ * The `@covers` symbols declared above `block`, in order, each once.
  *
  * The annotation is read from the run of comment lines ATTACHED to the
  * declaration -- the lines directly above it that are comments, blanks, or (in
@@ -1609,18 +1651,18 @@ interface TargetInference {
  *   first was dropped (#1232) -- a FALSE GREEN, because a wrong `@covers` went
  *   unchecked. Body boundaries are shared with LINT-006 and the test inventory,
  *   so the window changed rather than the boundary.
- * - `exec` returns the match nearest the START of the window, i.e. the FARTHEST
- *   annotation above the declaration. It takes the last, which is the nearest.
+ * - Only the match nearest the declaration was kept, so a wrong tag above a
+ *   right one went unchecked (#1986). Every tag in the run is returned.
  *
  * A multi-line decorator (`@pytest.mark.parametrize(` over several lines) ends
  * the run early, so an annotation above one is not read: the test falls back to
  * import inference, which is the pre-annotation behaviour, not a false block.
  */
-function annotationFor(
+function annotationsFor(
   code: string,
   block: TestBlock,
   python: boolean,
-): string | null {
+): string[] {
   // Not `bodyStart`: a wrapped title or an `.each` table puts that lines below
   // the keyword, and the walk would stop there as code (#1703).
   let from = code.lastIndexOf('\n', block.declStart - 1) + 1;
@@ -1634,8 +1676,7 @@ function annotationFor(
     from = above;
   }
   const window = code.slice(from, block.bodyStart);
-  const matches = [...window.matchAll(COVERS_PRAGMA)];
-  return matches.at(-1)?.[1] ?? null;
+  return [...new Set([...window.matchAll(COVERS_PRAGMA)].map((m) => m[1]!))];
 }
 
 /** Can `line` sit between a test's annotation and its declaration? */
@@ -1694,8 +1735,7 @@ export function scanVacuity(path: string): VacuityResult {
   const python = framework === 'pytest';
   const read = readSource(path);
   if (!read.ok) return unreadable(path, read.reason);
-  const source = read.source;
-
+  const { source } = read;
   // Whole-source blanking, offset-preserving: a `expect(true).toBe(true)`
   // carried as fixture DATA is not a vacuous test, and a `it(...)` inside a
   // string must not be able to truncate a real test's body (#590).
@@ -1717,6 +1757,7 @@ export function scanVacuity(path: string): VacuityResult {
       onlyTestkitTargets(source, inference.direct),
     sourceLines: source.split('\n'),
     helperAbstentions: [],
+    annotated: annotatedTargets(code, blocks, python),
     siblings: () => false, // Python is not covered by the sibling rule
   };
   const runnable = runnableBlocks(blocks, path, skipped);
@@ -1783,6 +1824,8 @@ interface ScanContext {
   path: string;
   python: boolean;
   inference: TargetInference | null;
+  /** What a `@covers` symbol means to one test (#1982, #1986). */
+  annotated: AnnotatedLookup;
   /** Does another test in the same describe prove the target runs (#1363)? */
   siblings: SiblingFinder;
   /** VAC-002 helper abstentions, merged into `skipped` and counted (#1170). */
@@ -1810,14 +1853,15 @@ function scanAllBlocks(
 ): VacuityFinding[] {
   const findings: VacuityFinding[] = [];
   for (const block of blocks) {
-    const annotated = annotationFor(ctx.code, block, ctx.python);
+    const covers = annotationsFor(ctx.code, block, ctx.python);
+    const inferred = covers.length === 0;
     const outOfBand =
       !ctx.python &&
-      annotated === null &&
+      inferred &&
       reachesOutOfBandTarget(
         ctx.source.slice(block.bodyStart, block.bodyStart + block.body.length),
       );
-    if (annotated === null && ctx.inference === null) {
+    if (inferred && ctx.inference === null) {
       // Both target-dependent rules go dark together, and both say so. VAC-003
       // asks "does any assertion observe the target", which is unanswerable
       // without a target -- so it abstains rather than falling back to the
@@ -1841,8 +1885,8 @@ function scanAllBlocks(
       });
     }
     const blockFindings = divertTestkitInferred(
-      scanBlock(ctx, block, annotated, skipped, outOfBand),
-      ctx.testkitOnly && annotated === null,
+      scanBlock(ctx, block, covers, skipped, outOfBand),
+      ctx.testkitOnly && inferred,
       skipLabel('VAC-002/VAC-003', ctx.path, block),
       skipped,
     );

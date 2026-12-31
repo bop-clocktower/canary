@@ -282,6 +282,7 @@ Use, process, escalation) lives in
 | `/canary-review-test <file\|description>` | Claude Code — `canary-test-reviewer`; brittleness, anti-patterns, coverage gaps.                                                                 |
 | `canary review-test <path>`               | CLI, deterministic — static lint only, no LLM.                                                                                                   |
 | `canary vacuity-check <path>`             | CLI, deterministic — passing tests that prove nothing; `--baseline` ratchets.                                                                    |
+| `canary check [path] --base <ref>`        | CLI, deterministic — fails a PR on new test problems in the files it changed; older ones are only counted.                                       |
 | `canary ci-ready`                         | CLI, deterministic — five CI-readiness checks; missing inputs skip, never pass.                                                                  |
 | `canary inventory [testDir]`              | CLI, deterministic — writes `.canary/test-inventory.json` for `ci-ready`.                                                                        |
 | `canary critical-areas`                   | CLI, deterministic — writes `.canary/critical-areas.json` for `canary-katana`.                                                                   |

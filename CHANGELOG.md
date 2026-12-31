@@ -27,9 +27,20 @@ under the project's former name) are documented in the
   and test time by "ran against" label. `--compare` sets two groups of CI runs
   side by side, with no verdict on fewer than five. It exits 3 if it read no
   test results. See [the guide](docs/guides/audit.md).
+- **`canary check` fails a PR only on new test problems.** With `--base <ref>`
+  it scans the whole path, fails on findings in files the change touched, and
+  gives older ones as one count. It runs one check so far, `vacuity`: the same
+  scan as `canary vacuity-check`, with the same baseline files. It exits 3 if it
+  checked no tests. `vacuity-check` still works, and now names `canary check` on
+  stderr. See [the guide](docs/guides/check.md).
 
 ### Fixed
 
+- **`canary vacuity-check` checks what a `@covers` tag says (#1982, #1986).** A
+  test that reaches the named code through a helper in the same file is no
+  longer reported. `// @covers list.GET` now checks `GET`, not just `list`, and
+  every `@covers` line above a test is checked, not only the last. This can
+  report a tag that was wrong all along.
 - **`canary ci-ready` no longer passes `critical-paths` on an old risk list.** A
   list more than 30 days old, or with no readable `generated` date, now gives
   `warn` with the reason, so the verdict is `incomplete` instead of `ready`. The

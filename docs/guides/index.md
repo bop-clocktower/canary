@@ -161,6 +161,14 @@ it from GitHub, comparing before and after, and what it can't catch.
 
 **Best for:** Asking "what is our CI time buying, and what runs twice?"
 
+### [PR Check Guide](./check.md)
+
+`canary check` finds tests that pass without proving anything, and fails a PR
+only on the ones in files it changed. Covers the base in CI, baselines, exit
+codes and what it can't catch.
+
+**Best for:** Stopping new weak tests without fixing every old one first.
+
 ### [Coverage Map Guide](./coverage-map.md)
 
 `canary coverage-map report` lists every deployable in the tree from framework

@@ -1,0 +1,11 @@
+{
+  "reason": "canary check (slice 3 of docs/changes/proof-first/proposal.md): module-size 76539->77541 (+1002) and coupling 71->72 (+1), measured with `harness check-arch --json` (CLI 14.2.0) by summing the scopes, once in a clean detached worktree on merge base c0d89baa and once on this branch. The growth is the feature: ts/src/check/ (detector list, changed files, baselines, report and render) and the @covers member check in ts/src/core/covers-target.ts. target-reach.ts and safe-git.ts are code moved out of vacuity-scanner.ts and ignored-paths.ts. The one violation id is ts/src/check/cli.ts at 0.91, a CLI wiring module, the shape .harness/perf-baseline.json already allows for ts/src/**/cli.ts. The coupling finding in run.ts and the long function in vacuity-scanner.ts were fixed in code. Written by the change author; not an owner approval.",
+  "categories": {
+    "coupling": 72,
+    "module-size": 77541
+  },
+  "violationIds": [
+    "bbe7fdd3b56f0fb00aeec542d4c1d9fe861f302686ed80e920fb64ec1394393c"
+  ],
+  "createdFrom": "c0d89baa"
+}

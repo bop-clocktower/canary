@@ -87,23 +87,29 @@ export function baselineFlagError(opts: BaselineOpts): string | null {
   return null;
 }
 
-function loadBaseline(
+/** The file's text, or an error that names the file. */
+export function readBaselineFile(
   file: string,
-  tool: string,
-  optional: boolean,
-): { baseline?: Baseline; error?: string } {
-  if (!existsSync(file)) {
-    return optional ? {} : { error: `baseline file not found: ${file}` };
-  }
-  let text: string;
+): { text: string } | { text?: undefined; error: string } {
+  if (!existsSync(file)) return { error: `baseline file not found: ${file}` };
   try {
-    text = readFileSync(file, 'utf8');
+    return { text: readFileSync(file, 'utf8') };
   } catch (e) {
     return {
       error: `baseline file ${file} is unreadable (${(e as Error).message})`,
     };
   }
-  const parsed = parseBaseline(text, tool);
+}
+
+function loadBaseline(
+  file: string,
+  tool: string,
+  optional: boolean,
+): { baseline?: Baseline; error?: string } {
+  if (optional && !existsSync(file)) return {};
+  const read = readBaselineFile(file);
+  if (read.text === undefined) return { error: read.error };
+  const parsed = parseBaseline(read.text, tool);
   if (parsed.error) return { error: `baseline file ${file} ${parsed.error}` };
   return parsed;
 }
@@ -123,7 +129,7 @@ function real(path: string): string {
  * worktree or submodule), else the baseline file's own directory. Core-local
  * on purpose: core must not import the history module's helpers.
  */
-function keyRoot(file: string): string {
+export function keyRoot(file: string): string {
   const dir = dirname(resolve(file));
   for (let d = dir; ; d = dirname(d)) {
     if (existsSync(join(d, '.git'))) return d;
@@ -139,7 +145,7 @@ function isInside(root: string, abs: string): boolean {
 }
 
 /** Key each raw finding against `root`; remember how each file was reported. */
-function keyFindings(
+export function keyFindings(
   findings: FindingIdentity[],
   root: string,
 ): { identities: FindingIdentity[]; shown: Map<string, string> } {

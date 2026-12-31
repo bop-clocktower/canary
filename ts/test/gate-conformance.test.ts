@@ -173,6 +173,14 @@ const ROWS: GateRow[] = [
 
   // --- Wave 4a: the engine long tail ---------------------------------------
   {
+    command: 'check (directory matching zero test files)',
+    layer: 'engine',
+    kind: 'gate',
+    expect: 'exit3',
+    forbid: ['No new findings'],
+    run: (base) => invokeCanary(['check', emptyTestDir(base)]),
+  },
+  {
     command: 'review-test (directory matching zero test files)',
     layer: 'engine',
     kind: 'gate',
