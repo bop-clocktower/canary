@@ -24,6 +24,7 @@ import { openBaseline } from './baselines.js';
 import { isolation } from './isolation.js';
 import { checkJson, renderCheck } from './render.js';
 import { exitCodeOf, runCheck } from './run.js';
+import { timeDep } from './time-dep.js';
 import type { Detector, OpenBaseline } from './types.js';
 import { vacuity } from './vacuity.js';
 
@@ -36,7 +37,7 @@ interface CheckOpts {
   json?: boolean;
 }
 
-const DETECTORS: readonly Detector[] = [vacuity, isolation];
+const DETECTORS: readonly Detector[] = [vacuity, isolation, timeDep];
 const NAMES = DETECTORS.map((d) => d.name).join(', ');
 
 const EXIT_HELP =

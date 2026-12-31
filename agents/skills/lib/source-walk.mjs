@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { visible } from './hardening/visible.mjs';
 
 /**
  * Ignored files and directories under `root`, as `path.join(root, ...)` paths.
@@ -127,4 +128,13 @@ export function readSource(file) {
   } catch {
     return null;
   }
+}
+
+/** The files that could not be read, named: they were not scanned. */
+export function unreadableNote({ unreadable = [] }) {
+  if (!unreadable.length) return '';
+  const names = unreadable
+    .map((f) => `\n  ${visible(f, { quote: false })}`)
+    .join('');
+  return `\nCould not read, so not scanned (${unreadable.length}):${names}`;
 }
