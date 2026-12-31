@@ -29,14 +29,24 @@ under the project's former name) are documented in the
   test results. See [the guide](docs/guides/audit.md).
 - **`canary check` fails a PR only on new test problems.** With `--base <ref>`
   it scans the whole path, fails on findings in files the change touched, and
-  gives older ones as one count. It runs three checks so far, and takes the
+  gives older ones as one count. It runs four checks. Three take the
   baseline files you already have: `vacuity`, the same scan as
   `canary vacuity-check`, `isolation`, the static scan of `canary-savant`, and
-  `time-dep`, the same scan as `canary-blackhawk`. It exits 3 if a check read no
-  tests. `vacuity-check` still works, and now names `canary check` on stderr.
-  See [the guide](docs/guides/check.md).
+  `time-dep`, the same scan as `canary-blackhawk`. The fourth, `removed-tests`,
+  finds tests that were deleted or skipped with no row in
+  `.canary/quarantine.json`, and any left on `.only`. A renamed test counts as
+  deleted. Deleted tests need `--base`. It exits 3 if a check read no tests or
+  didn't finish. `vacuity-check` still works, and now names `canary check` on
+  stderr. See [the guide](docs/guides/check.md).
+- **`canary-katana --json` says more.** Each row in `captured` has `ledgered`,
+  which says if the ledger already recorded it, and `--check --json` lists the
+  git checkouts it didn't scan in `nested_repos`.
 
 ### Fixed
+
+- **`canary-katana --check` no longer scans what git ignores, or another git
+  checkout inside the repo.** A path inside an ignored folder now matches
+  nothing and exits 3. It used to be scanned.
 
 - **`canary-savant` and `canary-blackhawk` no longer count a test file they
   can't read as scanned.** They used to report such a file as clean. It is now

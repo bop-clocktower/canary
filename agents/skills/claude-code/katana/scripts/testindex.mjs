@@ -1,7 +1,9 @@
 // testindex -- every test file in the repo, read once: titles and imports.
 
 import fs from 'node:fs';
+import path from 'node:path';
 
+import { walkSourceFiles } from '../../../lib/source-walk.mjs';
 import { parseDiff } from './diffparse.mjs';
 import { isTestFile } from './diffscan.mjs';
 import { importsOf, mocksOf } from './imports.mjs';
@@ -33,38 +35,21 @@ export function repoTestFiles(repo) {
 }
 
 /**
- * Every file `keep(rel)` accepts, walked as `repoTestFiles` walks: the same
- * pruned dirs, the same order. units.mjs reads quarantined suites with it.
+ * Every file `keep(rel)` accepts, minus the pruned dirs, what git ignores and
+ * nested checkouts. units.mjs reads quarantined suites with it.
  * @returns {[string, string][]} [relPosixPath, absolutePath] pairs.
  */
-export function repoFiles(repo, keep) {
-  const results = [];
-  const walk = (absDir, relDir) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(absDir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    const dirs = [];
-    const files = [];
-    for (const e of entries) {
-      if (e.isDirectory()) {
-        if (!SKIP_DIRS.has(e.name)) dirs.push(e.name);
-      } else if (e.isFile()) {
-        files.push(e.name);
-      }
-    }
-    for (const name of files.sort()) {
-      const rel = relDir ? `${relDir}/${name}` : name;
-      if (keep(rel)) results.push([rel, `${absDir}/${name}`]);
-    }
-    for (const name of dirs.sort()) {
-      walk(`${absDir}/${name}`, relDir ? `${relDir}/${name}` : name);
-    }
+export const repoFiles = (repo, keep) => walkRepo(repo, keep).files;
+
+/** `repoFiles`, and the nested checkouts it left out, repo-relative. */
+export function walkRepo(repo, keep) {
+  const root = String(repo);
+  const relOf = (abs) => path.relative(root, abs).split(path.sep).join('/');
+  const { files, nestedRepos } = walkSourceFiles(root, SKIP_DIRS);
+  return {
+    files: files.map((abs) => [relOf(abs), abs]).filter(([rel]) => keep(rel)),
+    nestedRepos: nestedRepos.map(relOf),
   };
-  walk(String(repo), '');
-  return results;
 }
 
 const PY_TEST_DEF = /^\s*(?:async\s+)?def\s+(test\w*)\s*\(/gm;

@@ -24,13 +24,29 @@ function reasonIn(stderr: string): string {
   return lines.find((l) => /^\w*Error\b.*:/.test(l)) ?? lines.at(-1) ?? '';
 }
 
-/** The script's stdout. Its findings never set the exit code without a flag. */
+/** A hook's `GIT_DIR` must not make the script read another repository. */
+const envWithoutGit = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+  );
+
+export interface ScriptOptions {
+  timeout?: number | undefined;
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+  /** Exit codes other than 0 that are an answer when it printed one. */
+  answers?: number[];
+}
+
+/** The script's stdout. Any exit code that is not an answer is a throw. */
 export function runScript(
   script: string,
-  path: string,
-  timeout: number,
+  args: string[],
+  { timeout = TIMEOUT_MS, cwd, env, answers = [] }: ScriptOptions = {},
 ): string {
-  const res = spawnSync(process.execPath, [script, '--json', '--', path], {
+  const res = spawnSync(process.execPath, [script, ...args], {
+    cwd,
+    env: { ...envWithoutGit(), ...env },
     encoding: 'utf-8',
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: Infinity,
@@ -41,9 +57,18 @@ export function runScript(
     throw new Error(`it took longer than ${timeout / 1000} seconds`);
   }
   if (res.error) throw res.error;
-  if (res.status !== 0) {
+  const answered = answers.includes(res.status ?? -1) && res.stdout !== '';
+  if (res.status !== 0 && !answered) {
     const how = res.signal ?? `exit code ${res.status}`;
     throw new Error(`it stopped with ${how}. ${reasonIn(res.stderr)}`.trim());
   }
   return res.stdout;
+}
+
+export function parseJson(stdout: string): unknown {
+  try {
+    return JSON.parse(stdout);
+  } catch {
+    throw new Error('its output is not complete JSON');
+  }
 }

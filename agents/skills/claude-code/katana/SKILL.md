@@ -627,6 +627,7 @@ mode alike.
   ],
   "focused": [],
   "unmatched": [],
+  "nested_repos": [],
   "recorded": 0,
   "abstained": false,
   "ledger": ".canary/quarantine.json"
@@ -637,11 +638,13 @@ mode alike.
 units, and `ledgered` counts both skips and units.
 
 `focused` entries have the same shape as `unledgered` ones, without `fix`.
-`unmatched` lists the PATHs that selected no test file. An abstained run adds
-`"error"` when the ledger could not be read. Limits: a module-level `pytestmark`
-and titles built at run time are not seen, and the title must be a string
-literal on a single line. The enclosing test of an untitled skip is the nearest
-declaration before it, which is a heuristic and not a parse.
+`unmatched` lists the PATHs that selected no test file. The scan leaves out what
+git ignores and any other git checkout inside the repo, and `nested_repos` lists
+those checkouts. An abstained run adds `"error"` when the ledger could not be
+read. Limits: a module-level `pytestmark` and titles built at run time are not
+seen, and the title must be a string literal on a single line. The enclosing
+test of an untitled skip is the nearest declaration before it, which is a
+heuristic and not a parse.
 
 ### Parked units: collections and flows (#1323)
 
@@ -783,7 +786,14 @@ a usage request or a typo never mutates the working tree.
 {
   "schema_version": 2,
   "captured": [
-    { "name": "…", "file": "…", "kind": "removed", "line": 3, "marker": "" }
+    {
+      "name": "…",
+      "file": "…",
+      "kind": "removed",
+      "line": 3,
+      "marker": "",
+      "ledgered": false
+    }
   ],
   "findings": [
     {
@@ -819,6 +829,11 @@ a usage request or a typo never mutates the working tree.
   }
 }
 ```
+
+`ledgered` says whether the ledger accounted for the deletion before this run: a
+`removed` row for the same test, or any row with a `cause`. It is absent when
+the ledger could not be read. `canary check` fails a pull request on the
+removals that are not ledgered.
 
 A removal with a [likely new title](#what-it-captures) has that title in an
 optional `possible_rename` on its `captured` entry. It is absent when there is

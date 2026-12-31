@@ -13,27 +13,52 @@ import { basename, dirname, join } from 'node:path';
 
 import { nulList, readGit } from '../core/safe-git.js';
 
+export interface Since {
+  /** What `--base` was given. */
+  ref: string;
+  /** The commit the branch left the base at. */
+  start: string;
+}
+
 export interface Changes {
   /** Why the base could not be used, or null when it was. */
   problem: string | null;
   /** Changed paths, relative to the top of the checkout. */
   paths: string[];
   touches(file: string): boolean;
+  /** Where the change starts, or null when the base could not be used. */
+  since: Since | null;
 }
 
 const unusable = (problem: string): Changes => ({
   problem,
   paths: [],
   touches: () => true,
+  since: null,
 });
 
-/** The name on disk: links resolved, letter case and accents as stored. */
-function onDisk(path: string): string {
+/**
+ * The name on disk: links resolved, letter case and accents as stored. A path
+ * that is gone is named from the nearest folder that is still there.
+ */
+export function onDisk(path: string): string {
   try {
     return realpathSync.native(path).normalize('NFC');
   } catch {
-    return path.normalize('NFC');
+    const parent = dirname(path);
+    if (parent === path) return path;
+    return join(onDisk(parent), basename(path)).normalize('NFC');
   }
+}
+
+/** The folder git is asked about `path` from. */
+export const folderOf = (path: string): string =>
+  statSync(path).isFile() ? dirname(path) : path;
+
+/** The top of the checkout holding `path`, or null outside one. */
+export function checkoutOf(path: string): string | null {
+  const shown = readGit(folderOf(path), ['rev-parse', '--show-toplevel']);
+  return shown?.replace(/\r?\n$/, '') || null;
 }
 
 /** Tracked and untracked paths that differ from `start`, or null. */
@@ -49,9 +74,7 @@ function changedPaths(top: string, start: string): string[] | null {
 
 /** What changed under the checkout holding `path` since it left `ref`. */
 export function changesSince(ref: string, path: string): Changes {
-  const from = statSync(path).isFile() ? dirname(path) : path;
-  const shown = readGit(from, ['rev-parse', '--show-toplevel']);
-  const top = shown?.replace(/\r?\n$/, '');
+  const top = checkoutOf(path);
   if (!top) return unusable('this is not a git checkout');
   const verify = ['rev-parse', '--verify', '-q', `${ref}^{commit}`];
   if (readGit(top, verify) === null) {
@@ -70,7 +93,7 @@ export function changesSince(ref: string, path: string): Changes {
   const touches = (file: string): boolean =>
     changed.has(onDisk(file)) ||
     changed.has(join(onDisk(dirname(file)), basename(file)).normalize('NFC'));
-  return { problem: null, paths, touches };
+  return { problem: null, paths, touches, since: { ref, start } };
 }
 
 const LOCKFILE =
@@ -86,4 +109,18 @@ export function isTestSetup(path: string): boolean {
   return [LOCKFILE, JS_TEST_CONFIG, OTHER_TEST_CONFIG].some((re) =>
     re.test(name),
   );
+}
+
+/** Every setting of the user's own that changes a diff is turned off. */
+const DIFF = [
+  ...['diff', '--no-ext-diff', '--no-textconv', '--no-color'],
+  ...['--no-relative', '--submodule=short', '-U3', '-M'],
+  ...['--src-prefix=a/', '--dst-prefix=b/'],
+];
+
+/** The text of the change, uncommitted work included. Throws, never ''. */
+export function diffSince(since: Since, top: string): string {
+  const diff = readGit(top, [...DIFF, since.start, '--']);
+  if (diff === null) throw new Error('git could not give the diff');
+  return diff;
 }

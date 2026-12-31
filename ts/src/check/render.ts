@@ -69,10 +69,11 @@ function leftOutLines({ detectors, notScanned, path }: CheckReport): string[] {
       ? [`Only partly checked: ${partly} (--json says which and why).`]
       : []),
     ...(nested > 0 ? [`Not scanned: ${where}.`] : []),
+    ...detectors.flatMap((d) => d.notes.map((note) => text(note))),
   ];
 }
 
-/** Why a detector gave no answer. */
+/** Why a detector gave no answer, or not a whole one. */
 function silentLines(d: DetectorSummary): string[] {
   if (d.error !== null) {
     return [`${text(d.name)} did not finish: ${text(d.error)}`];
