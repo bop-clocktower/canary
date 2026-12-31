@@ -841,6 +841,30 @@ describe('cli', () => {
       by_severity: {},
       suppressed: 0,
       skipped_nested_repos: [],
+      unreadable_files: [],
+    });
+  });
+
+  // A named pipe would block and chmod does not stop root, so the read itself
+  // is made to fail.
+  it('names a file it cannot read and never counts it as scanned', () => {
+    const file = path.join(tmp(), 'test_a.py');
+    fs.writeFileSync(file, 'def test_a():\n    assert add(1, 1) == 2\n');
+    const denied = vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
+      throw new Error('EACCES');
+    });
+    capture();
+    try {
+      expect(main([file, '--strict'])).toBe(3);
+      expect(out.join('\n')).toContain('Could not read, so not scanned (1)');
+      out.length = 0;
+      main([file, '--json']);
+    } finally {
+      denied.mockRestore();
+    }
+    expect(JSON.parse(out.join('\n')).summary).toMatchObject({
+      files_scanned: 0,
+      unreadable_files: [file],
     });
   });
 

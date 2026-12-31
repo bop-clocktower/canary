@@ -1,9 +1,9 @@
 # canary check
 
-Did this PR add a test that proves nothing? `canary check` scans your tests and
-fails only on problems in files the PR changed. Older ones are one count, so a
-suite with a backlog can turn it on today. It makes no network calls and calls
-no model.
+Did this PR add a test that proves nothing, or one that only passes in a certain
+order? `canary check` scans your tests and fails only on problems in files the
+PR changed. Older ones are one count, so a suite with a backlog can turn it on
+today. It makes no network calls and calls no model.
 
 ## Run it
 
@@ -25,17 +25,33 @@ the exit code is 1 and the crash is still named.
 
 ## What it checks
 
-| Name      | Finds                                    | Same scan as                                        |
-| --------- | ---------------------------------------- | --------------------------------------------------- |
-| `vacuity` | Tests that pass without proving anything | [`canary vacuity-check`](./repository-structure.md) |
+| Name        | Finds                                          | Same scan as                                                       |
+| ----------- | ---------------------------------------------- | ------------------------------------------------------------------ |
+| `vacuity`   | Tests that pass without proving anything       | [`canary vacuity-check`](./repository-structure.md)                |
+| `isolation` | Tests that depend on each other or their order | [`canary-savant`](../../agents/skills/claude-code/savant/SKILL.md) |
 
-`--only vacuity` picks checks by name, separated by commas. There is one today,
-and more are planned in the
+Both run unless `--only` picks some by name, separated by commas. More are
+planned in the
 [proof-first spec](../changes/proof-first/proposal.md#canary-check).
 
 Each finding says what is wrong, why it matters and what to do. A test it could
 read but not fully judge is counted as "Only partly checked", and `--json` says
 which and why.
+
+An `isolation` finding is a suspect: it reads the test files and never runs
+them. If the code is right as it is, put a comment with a reason on the line or
+just above it, and it is no longer reported:
+
+```ts
+// savant-ignore SV003 -- the runner starts a new process for each file
+process.env.MODE = 'x';
+```
+
+`--json` gives the rule name to use. To confirm a suspect by shuffling the
+suite, run `canary skills run canary-savant -- tests --confirm`.
+
+`isolation` also reads PHP tests, and `vacuity` doesn't. On a PHP suite run
+`--only isolation`, or `vacuity` reads no test and the exit code is 3.
 
 ## With a base
 
@@ -68,8 +84,8 @@ set. `GITHUB_BASE_REF` is empty on a push, so run this on pull requests.
 
 A baseline is a file of findings you already know about. `--baseline <file>`
 lets those pass, even in a changed file. It takes the files
-`canary vacuity-check --update-baseline` writes, and can be given more than
-once. `check` reads a baseline and never writes one.
+`canary vacuity-check` and `canary-savant` write with `--update-baseline`, and
+can be given more than once. `check` reads a baseline and never writes one.
 
 A file that is missing, unreadable or written by a tool `check` doesn't run is
 exit 2, and the message names the file.
@@ -86,15 +102,17 @@ exit 2, and the message names the file.
 
 ## How it works
 
-| File                                              | What it does                             |
-| ------------------------------------------------- | ---------------------------------------- |
-| [`cli.ts`](../../ts/src/check/cli.ts)             | The command and its options              |
-| [`run.ts`](../../ts/src/check/run.ts)             | Runs the checks, decides what is new     |
-| [`changes.ts`](../../ts/src/check/changes.ts)     | What the change touched, from git        |
-| [`baselines.ts`](../../ts/src/check/baselines.ts) | Opens the `--baseline` files             |
-| [`vacuity.ts`](../../ts/src/check/vacuity.ts)     | Calls the scanner behind `vacuity-check` |
-| [`render.ts`](../../ts/src/check/render.ts)       | Prints the report, and builds the JSON   |
-| [`types.ts`](../../ts/src/check/types.ts)         | Shared shapes                            |
+| File                                                        | What it does                                 |
+| ----------------------------------------------------------- | -------------------------------------------- |
+| [`cli.ts`](../../ts/src/check/cli.ts)                       | The command and its options                  |
+| [`run.ts`](../../ts/src/check/run.ts)                       | Runs the checks, decides what is new         |
+| [`changes.ts`](../../ts/src/check/changes.ts)               | What the change touched, from git            |
+| [`baselines.ts`](../../ts/src/check/baselines.ts)           | Opens the `--baseline` files                 |
+| [`vacuity.ts`](../../ts/src/check/vacuity.ts)               | Calls the scanner behind `vacuity-check`     |
+| [`isolation.ts`](../../ts/src/check/isolation.ts)           | Starts `canary-savant` and reads its JSON    |
+| [`shipped-script.ts`](../../ts/src/check/shipped-script.ts) | Starts a skill script that ships with canary |
+| [`render.ts`](../../ts/src/check/render.ts)                 | Prints the report, and builds the JSON       |
+| [`types.ts`](../../ts/src/check/types.ts)                   | Shared shapes                                |
 
 The reasons behind it are in
 [ADR 0058](../knowledge/decisions/0058-check-fails-only-on-changed-files.md) and

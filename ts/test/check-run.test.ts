@@ -14,7 +14,7 @@ const FINDING: DetectorFinding = {
   file: '/repo/a.test.ts',
   line: 1,
   rule: 'R1',
-  test: 't',
+  anchor: 't',
   problem: 'p',
   why: 'w',
   fix: 'f',
@@ -23,6 +23,7 @@ const FINDING: DetectorFinding = {
 const detector = (name: string, run: Detector['run']): Detector => ({
   name,
   baselineTool: `tool ${name}`,
+  unit: 'test',
   run,
 });
 const finds = (n: number, checked = 1): Detector['run'] => {

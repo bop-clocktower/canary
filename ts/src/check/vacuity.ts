@@ -26,7 +26,7 @@ const toFinding = (f: VacuityFinding): DetectorFinding => ({
   file: f.file,
   line: f.line,
   rule: f.rule,
-  test: f.test,
+  anchor: f.test,
   problem: f.message,
   why: WHY[f.rule],
   fix: f.suggestion,
@@ -60,5 +60,6 @@ function run(path: string): DetectorResult {
 export const vacuity: Detector = {
   name: 'vacuity',
   baselineTool: 'canary vacuity-check',
+  unit: 'test',
   run,
 };

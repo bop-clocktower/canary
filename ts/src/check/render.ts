@@ -7,6 +7,7 @@ import type {
   CheckReport,
   DetectorSummary,
   FindingStatus,
+  Unit,
 } from './types.js';
 
 /** Setup files named before the rest become a count. */
@@ -16,7 +17,7 @@ const count = (n: number, noun: string): string =>
   `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 const findingLines = (f: CheckedFinding): string[] => [
-  `${text(f.file)}:${f.line}  ${text(f.test)}`,
+  `${text(f.file)}:${f.line}  ${text(f.anchor)}`,
   `  Problem: ${text(f.problem)}`,
   `  Why it matters: ${text(f.why)}`,
   `  What to do: ${text(f.fix)}`,
@@ -78,21 +79,31 @@ function silentLines(d: DetectorSummary): string[] {
   }
   const reasons = [...new Set(d.skipped.map((s) => s.reason))];
   return [
-    `${text(d.name)} checked no tests.`,
+    `${text(d.name)} checked no ${d.unit}s.`,
     ...reasons.map((reason) => `  ${text(reason)}`),
   ];
 }
 
-/** The largest count, because every detector reads the same tests. */
-const testsChecked = (report: CheckReport): number =>
-  Math.max(0, ...report.detectors.map((d) => d.checked || 0));
+/**
+ * How much was read, in tests when a detector counts them. The largest count,
+ * because every detector reads the same suite.
+ */
+function amountChecked({ detectors }: CheckReport): {
+  checked: number;
+  unit: Unit;
+} {
+  const unit = detectors.some((d) => d.unit === 'test') ? 'test' : 'test file';
+  const counts = detectors.filter((d) => d.unit === unit);
+  return { checked: Math.max(0, ...counts.map((d) => d.checked || 0)), unit };
+}
 
 function verdict(report: CheckReport): string {
-  const tests = count(testsChecked(report), 'test');
+  const { checked, unit } = amountChecked(report);
+  const amount = count(checked, unit);
   const fresh = withStatus(report, 'new').length;
-  if (fresh > 0) return `${count(fresh, 'new finding')} in ${tests}.`;
+  if (fresh > 0) return `${count(fresh, 'new finding')} in ${amount}.`;
   return exitCodeOf(report) === 0
-    ? `No new findings in ${tests}.`
+    ? `No new findings in ${amount}.`
     : 'Abstained: not every check gave an answer, so this is not a pass.';
 }
 
@@ -111,7 +122,7 @@ export function checkJson(report: CheckReport): Record<string, unknown> {
     withStatus(report, status).length;
   return {
     ...report,
-    checked: testsChecked(report),
+    ...amountChecked(report),
     abstained: silentDetectors(report).length > 0,
     counts: { new: n('new'), older: n('older'), baselined: n('baselined') },
   };

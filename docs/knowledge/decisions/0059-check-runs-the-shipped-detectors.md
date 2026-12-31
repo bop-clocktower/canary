@@ -31,7 +31,7 @@ with options `check` doesn't have.
    repo. Otherwise a PR could replace the detector that checks it.
 3. **Existing baseline files work unchanged.** Each names the tool that wrote
    it, and `check` uses that to match it. A file no detector owns is exit 2.
-4. **Detectors are added one PR at a time,** starting with `vacuity`.
+4. **Detectors are added one PR at a time:** `vacuity`, then `isolation`.
 
 ## Consequences
 

@@ -64,7 +64,7 @@ interface Payload {
     status: string;
     file: string;
     line: number;
-    test: string;
+    anchor: string;
     rule: string;
   }[];
   counts: { new: number; older: number; baselined: number };
@@ -137,17 +137,16 @@ describe('canary check without a base', () => {
     const own = JSON.parse(
       (await invokeCanary(['vacuity-check', 'tests', '--json'], { cwd: root }))
         .stdout,
-    ) as Pick<Payload, 'checked' | 'findings'>;
+    ) as {
+      checked: number;
+      findings: { file: string; line: number; rule: string; test: string }[];
+    };
     const { body } = await json('tests', '--only', 'vacuity');
-    const pick = (f: Payload['findings'][number]) => [
-      f.file,
-      f.line,
-      f.rule,
-      f.test,
-    ];
     expect(own.findings).toHaveLength(1);
     expect(body.checked).toBe(own.checked);
-    expect(body.findings.map(pick)).toEqual(own.findings.map(pick));
+    expect(
+      body.findings.map((f) => [f.file, f.line, f.rule, f.anchor]),
+    ).toEqual(own.findings.map((f) => [f.file, f.line, f.rule, f.test]));
   });
 });
 

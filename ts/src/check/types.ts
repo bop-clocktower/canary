@@ -15,7 +15,11 @@ export interface DetectorFinding {
   file: string;
   line: number;
   rule: string;
-  test: string;
+  /**
+   * What the finding is on: the test's name, or the source line when it isn't
+   * about one test. A baseline knows a finding by its file, rule and anchor.
+   */
+  anchor: string;
   problem: string;
   why: string;
   fix: string;
@@ -28,7 +32,7 @@ export interface Unchecked {
 }
 
 export interface DetectorResult {
-  /** Tests scanned. Zero is never a pass. */
+  /** How many it read, in the detector's `unit`. Zero is never a pass. */
   checked: number;
   findings: DetectorFinding[];
   skipped: Unchecked[];
@@ -36,11 +40,15 @@ export interface DetectorResult {
   notScanned: string[];
 }
 
+/** What a detector counts. A file scan can't say how many tests it read. */
+export type Unit = 'test' | 'test file';
+
 export interface Detector {
   /** The name `--only` takes. */
   name: string;
   /** The `tool` its baseline files carry. */
   baselineTool: string;
+  unit: Unit;
   /** Scan an absolute path. A throw is a crash, and `check` reports it. */
   run(path: string): DetectorResult;
 }
@@ -58,6 +66,7 @@ export interface CheckedFinding extends DetectorFinding {
 
 export interface DetectorSummary {
   name: string;
+  unit: Unit;
   checked: number;
   skipped: Unchecked[];
   /** Why it gave no result, or null when it ran. */
