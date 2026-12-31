@@ -36,6 +36,29 @@ A plan can be a few lines, as long as it answers these questions:
 Start with whatever is most likely to break and would hurt most if it did. This
 is called **risk-based testing**.
 
+## Write a good test case
+
+- **Check one thing.** If it fails, you know what broke.
+- **Say what should be true, not only what to click.** "An expired coupon
+  doesn't change the total" still makes sense after the page is redesigned.
+- **Keep the setup separate.** Leave out the environment and the account name,
+  so the same case works anywhere.
+
+## Decide what to run when
+
+You don't need to run everything every time. Run quick tests often, and slow
+ones when they're worth the wait.
+
+| When                  | What to run                                          |
+| --------------------- | ---------------------------------------------------- |
+| On every pull request | Quick tests, starting with the ones near the change  |
+| Every night           | Slow tests, and the ones that use real services      |
+| Before a release      | Regression tests, and a person's look at what's new  |
+| After a release       | A short smoke test that doesn't change any real data |
+
+You may also hear **critical path**: the few journeys people can't do without,
+like signing in and paying. Run those often.
+
 ## Manual or automated
 
 | Better by hand                   | Better automated                      |

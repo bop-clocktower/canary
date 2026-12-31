@@ -88,7 +88,7 @@ export const SECTIONS = [
           guide(
             'test-levels',
             'Test levels',
-            'Unit, integration, API and end to end, and how to pick one.',
+            'Unit, integration, API and end to end, how to pick one, and what a failure tells you.',
           ),
           guide(
             'test-types',
@@ -103,7 +103,7 @@ export const SECTIONS = [
           guide(
             'planning-and-tracking-tests',
             'Planning and tracking tests',
-            'Test plans, runs, requirements and bug reports.',
+            'Test plans, good test cases, what to run when, and bug reports.',
           ),
         ],
       },

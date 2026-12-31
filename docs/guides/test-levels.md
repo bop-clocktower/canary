@@ -27,6 +27,23 @@ Pick the smallest level that could catch the bug you're worried about.
 | A service accepts something it shouldn't    | API         |
 | A user can't finish something they came for | End to end  |
 
+## What's real and what's fake
+
+Tests often swap a real service for a stand-in, called a **mock** or a **fake**.
+That keeps them quick and steady, but a stand-in only knows what you told it.
+
+| The payment service is | You find out                      | You can miss                            |
+| ---------------------- | --------------------------------- | --------------------------------------- |
+| Faked                  | Whether your own app works        | The real service changed last week      |
+| Real                   | Whether you work with it as it is | Little, but it's slower and can be down |
+
+A **contract test** covers the gap. It checks that the real service still
+answers the way your stand-in does.
+
+You may also hear **system test** for running the whole app. Some teams fake the
+outside services at that level, and save "end to end" for when everything is
+real.
+
 ## How many of each
 
 A common starting point is the test pyramid: many unit tests, fewer integration
@@ -41,6 +58,18 @@ matter most.
 
 It's a guide, not a rule. An app that is mostly screens and services talking to
 each other may need more tests in the middle.
+
+## What a failure tells you
+
+When tests fail at several levels, start with the smallest one. It has the
+fewest places for the bug to hide.
+
+| What fails                       | Look here first                                      |
+| -------------------------------- | ---------------------------------------------------- |
+| A unit test                      | That function                                        |
+| Integration, but unit tests pass | How the parts connect                                |
+| Only a contract test             | The other service changed, so your stand-in is old   |
+| Only an end-to-end test          | Sign-in, test data, the environment, or slow loading |
 
 ## Acceptance testing
 
