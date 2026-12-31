@@ -14,6 +14,13 @@ under the project's former name) are documented in the
 
 ## [Unreleased]
 
+## [12.1.0] - 2026-12-31
+
+A minor release about proving the tests that matter. `canary check` fails a PR
+only on new test problems, `canary verify` proves the critical journeys a PR
+touches, and `canary audit` shows where CI time goes. Canary also has a product
+site. Nothing breaks.
+
 ### Changed
 
 - **`setup-harness` sets up five CI workflows, not six.** It no longer asks for
@@ -7639,7 +7646,8 @@ line (descends from v3.0.0); no prior release was modified.
 - Added an open-core proprietary guard and company-leak scrub, enforced by a CI
   guard (removed-symbol / proprietary-denylist checks).
 
-[Unreleased]: https://github.com/bop-clocktower/canary/compare/v12.0.0...HEAD
+[Unreleased]: https://github.com/bop-clocktower/canary/compare/v12.1.0...HEAD
+[12.1.0]: https://github.com/bop-clocktower/canary/compare/v12.0.0...v12.1.0
 [12.0.0]: https://github.com/bop-clocktower/canary/compare/v11.0.0...v12.0.0
 [11.0.0]: https://github.com/bop-clocktower/canary/compare/v10.2.0...v11.0.0
 [10.2.0]: https://github.com/bop-clocktower/canary/compare/v10.1.0...v10.2.0
