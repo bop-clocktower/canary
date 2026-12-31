@@ -15,9 +15,10 @@
  *   2 -- at least one shaped assertion
  */
 import { readFileSync } from 'node:fs';
-import { posix, relative, sep } from 'node:path';
+import { join, posix, relative, resolve, sep } from 'node:path';
 
 import { isAssertion, isWeakAssertion } from './assertion-vocabulary.js';
+import { aliasResolver } from './path-aliases.js';
 import { enumerateTests, frameworkForPath } from './static-linter.js';
 import { blankStringContent } from './string-literals.js';
 import { isPythonStdlibModule } from './vacuity-scanner.js';
@@ -62,7 +63,7 @@ export function assertionDepth(body: string, python: boolean): AssertionDepth {
 }
 
 const JS_SPECIFIER =
-  /(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(\s*)['"](\.[^'"]*)['"]/g;
+  /(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(\s*)['"]([^'"\n]+)['"]/g;
 const PY_FROM = /^[ \t]*from\s+([\w.]+)\s+import\b/gm;
 const SOURCE_EXT = /\.(?:[mc]?[jt]sx?|py)$/;
 
@@ -80,8 +81,26 @@ function pyModulePath(mod: string, fileDir: string): string | null {
   return posix.normalize(posix.join(fileDir, up, rest));
 }
 
+/** A relative path or a path alias, from the root. `null` for a package. */
+function jsModulePath(
+  specifier: string,
+  fileDir: string,
+  root: string,
+  resolveAlias: (specifier: string) => string | null,
+): string | null {
+  if (specifier.startsWith('.'))
+    return posix.normalize(posix.join(fileDir, specifier));
+  const target = resolveAlias(specifier);
+  return target && toPosix(relative(resolve(root), target));
+}
+
 /** First-party import targets, in source order, deduplicated. */
-function importTargets(source: string, rel: string, python: boolean): string[] {
+function importTargets(
+  source: string,
+  rel: string,
+  root: string,
+  python: boolean,
+): string[] {
   const fileDir = posix.dirname(rel);
   const out = new Set<string>();
   if (python) {
@@ -90,9 +109,10 @@ function importTargets(source: string, rel: string, python: boolean): string[] {
       if (p) out.add(p);
     }
   } else {
+    const resolveAlias = aliasResolver(join(root, rel));
     for (const m of source.matchAll(JS_SPECIFIER)) {
-      const p = posix.normalize(posix.join(fileDir, m[1]!));
-      out.add(p.replace(SOURCE_EXT, ''));
+      const p = jsModulePath(m[1]!, fileDir, root, resolveAlias);
+      if (p) out.add(p.replace(SOURCE_EXT, ''));
     }
   }
   return [...out];
@@ -120,7 +140,7 @@ function inventoryFile(
     line: t.line,
     depth: assertionDepth(t.body, python),
   }));
-  const targets = importTargets(source, rel, python);
+  const targets = importTargets(source, rel, root, python);
   return { path: rel, framework, targets, tests };
 }
 
