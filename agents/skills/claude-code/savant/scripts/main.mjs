@@ -153,43 +153,43 @@ export const CLI_SPEC = {
 
 const parseArgs = createParser(CLI_SPEC);
 
+const SKIPPED_STATUSES = ['no_plugin', 'baseline_red', 'unknown_framework'];
+
+function victimLines(v) {
+  const lines = [`  order-dependent: ${v.victim}`];
+  if (v.polluter) {
+    lines.push(`    polluted by: ${v.polluter}`);
+    if (v.reproduce) lines.push(`    reproduce: ${v.reproduce}`);
+  } else if (v.note) {
+    lines.push(`    ${v.note}`);
+  } else if (v.exhausted) {
+    lines.push(
+      `    no single culprit isolated; smallest reproducing prefix: ` +
+        `${v.minimalPrefix?.length ?? '?'} test(s)`,
+    );
+  }
+  return lines;
+}
+
+function victimsLines(dyn) {
+  if (!dyn.victims.length) {
+    return ['  No order-dependence confirmed under this seed.'];
+  }
+  const lines = dyn.victims.flatMap(victimLines);
+  if (dyn.reproduce && !dyn.victims.some((v) => v.polluter)) {
+    lines.push(`  reproduce: ${dyn.reproduce}`);
+  }
+  if (dyn.framework === 'vitest') {
+    lines.push('  (vitest: victims detected; polluter bisect is pytest-only)');
+  }
+  return lines;
+}
+
 export function renderConfirm(dyn) {
-  if (
-    dyn.status === 'no_plugin' ||
-    dyn.status === 'baseline_red' ||
-    dyn.status === 'unknown_framework'
-  ) {
+  if (SKIPPED_STATUSES.includes(dyn.status)) {
     return `\nTier 2 (dynamic): skipped - ${dyn.message}`;
   }
-  const lines = [`Tier 2 (dynamic): seed ${dyn.seed}`];
-  if (!dyn.victims.length) {
-    lines.push('  No order-dependence confirmed under this seed.');
-  } else {
-    let namedAny = false;
-    for (const v of dyn.victims) {
-      lines.push(`  order-dependent: ${v.victim}`);
-      if (v.polluter) {
-        lines.push(`    polluted by: ${v.polluter}`);
-        if (v.reproduce) lines.push(`    reproduce: ${v.reproduce}`);
-        namedAny = true;
-      } else if (v.note) {
-        lines.push(`    ${v.note}`);
-      } else if (v.exhausted) {
-        lines.push(
-          `    no single culprit isolated; smallest reproducing prefix: ` +
-            `${v.minimalPrefix?.length ?? '?'} test(s)`,
-        );
-      }
-    }
-    if (!namedAny && dyn.reproduce) {
-      lines.push(`  reproduce: ${dyn.reproduce}`);
-    }
-    if (dyn.framework === 'vitest') {
-      lines.push(
-        '  (vitest: victims detected; polluter bisect is pytest-only)',
-      );
-    }
-  }
+  const lines = [`Tier 2 (dynamic): seed ${dyn.seed}`, ...victimsLines(dyn)];
   if (dyn.nondeterministic.length) {
     lines.push(
       `  (${dyn.nondeterministic.length} nondeterministic flake(s) - not order, handed off)`,

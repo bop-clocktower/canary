@@ -118,22 +118,24 @@ const MASKS = {
 };
 const DEFAULT_MASKS = ['ansi', 'version', 'timestamp', 'tmppath', 'sha'];
 
+function builtInMask(name) {
+  if (!MASKS[name]) throw new Error(`unknown built-in mask: ${name}`);
+  return { name, ...MASKS[name] };
+}
+
+function customMask(m) {
+  return {
+    name: m.name ?? m.pattern,
+    re: new RegExp(m.pattern, m.flags ?? 'g'),
+    replace: m.replace ?? '',
+  };
+}
+
+/** `spec`: built-in names and/or `{pattern, name?, flags?, replace?}`. */
 function buildMasks(spec) {
-  // spec: array of built-in names and/or {name, pattern, flags?, replace}
-  const list = [];
-  for (const m of spec ?? DEFAULT_MASKS) {
-    if (typeof m === 'string') {
-      if (!MASKS[m]) throw new Error(`unknown built-in mask: ${m}`);
-      list.push({ name: m, ...MASKS[m] });
-    } else {
-      list.push({
-        name: m.name ?? m.pattern,
-        re: new RegExp(m.pattern, m.flags ?? 'g'),
-        replace: m.replace ?? '',
-      });
-    }
-  }
-  return list;
+  return (spec ?? DEFAULT_MASKS).map((m) =>
+    typeof m === 'string' ? builtInMask(m) : customMask(m),
+  );
 }
 
 function normalize(text, masks, fired) {

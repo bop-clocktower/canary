@@ -51,6 +51,11 @@
     },
     {
       "rule": "coupling",
+      "path": "agents/skills/claude-code/*/scripts/main.mjs",
+      "why": "The code that was in the cli.mjs entry above, moved in #2194 so that cli.mjs can start without the shared lib/ when a skill is installed on its own. It has the same imports and the same shape: many modules in, only its starter and its test out. The two complexity findings that moved with it (savant renderConfirm, shadow buildMasks) were fixed by splitting the functions, not allowanced."
+    },
+    {
+      "rule": "coupling",
       "path": "/agents/skills/lib/site-kit/canary-site.js",
       "why": "browser entry: registers the seven panels; imported by no module, only by a page"
     },
