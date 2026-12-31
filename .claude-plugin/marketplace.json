@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "canary",
-      "source": ".",
+      "source": "./",
       "description": "Canary plugin with eight agents (test-author, test-generator, test-reviewer, test-healer, flake-hunter, framework-advisor, initializer, migrator), the canary skills, slash commands, and the canary-mcp MCP server.",
       "version": "12.0.0",
       "author": {
