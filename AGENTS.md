@@ -144,6 +144,28 @@ git config core.hooksPath .githooks              # relative, so each worktree ru
 python3 -m pip install -r requirements-dev.txt   # pytest, for tests that spawn it
 ```
 
+### Secrets
+
+Never write a secret's value into a file, a log, a commit or a message. Names
+are fine; values are not.
+
+| Where                     | What                                                   |
+| ------------------------- | ------------------------------------------------------ |
+| GitHub repo secrets       | `CANARY_PROPRIETARY_DENYLIST`, `HONEYCOMB_API_KEY`     |
+| GitHub `Production` env   | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`   |
+| 1Password, `Canary` vault | the same values for local use, read through `.env.tpl` |
+| npm                       | none: releases use trusted publishing (`release.yml`)  |
+
+Locally, run a command with its secrets through the committed template. It holds
+`op://` references only, and nothing is written to disk:
+
+```bash
+op run --account my.1password.com --env-file=.env.tpl -- <command>
+```
+
+A new secret gets a line in `.env.tpl` and a row here. Don't keep a plain
+`.env`: it goes stale, and nothing lists what it holds.
+
 ### Quality gates
 
 There are four. Run them from `ts/`, one at a time, so a failure can't hide in a
