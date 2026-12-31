@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "0.43.4",
-    "astro": "7.4.1"
+    "astro": "7.5.3"
   },
   "overrides": {
     "@astrojs/markdown-satteri": "0.4.4"
