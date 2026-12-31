@@ -8,18 +8,10 @@
  * base text, and are scanned again by the same detector.
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Added, Changes } from './changes.js';
+import { scratchDir, type Added, type Changes } from './changes.js';
 import type { Detector, DetectorFinding } from './types.js';
 
 export interface BaseTree {
@@ -37,7 +29,7 @@ export function baseTree(changes: Changes): BaseTree {
   // Laid out once: a failure is kept, so later detectors don't try again.
   const open = (): string => {
     if (dir === null) {
-      dir = realpathSync(mkdtempSync(join(tmpdir(), 'canary-check-base-')));
+      dir = scratchDir('canary-check-base-');
       const folder = join(dir, 'tree');
       mkdirSync(folder);
       if (changes.sketchBase(folder)) tree = folder;
@@ -72,6 +64,32 @@ export function baseTree(changes: Changes): BaseTree {
 const key = (f: DetectorFinding): string => JSON.stringify([f.rule, f.anchor]);
 
 /**
+ * How many of each finding the base `copy` of a file can answer for. `written`
+ * holds the lines the change added, `here` the count the file has now.
+ */
+function answerable(
+  detector: Detector,
+  copy: string,
+  written: string[],
+  here: (key: string) => number,
+): Map<string, number> {
+  const result = detector.run(copy, null);
+  if (result.error) throw new Error(result.error);
+  const counts = new Map<string, number>();
+  const anchors = new Map<string, string>();
+  for (const f of result.findings) {
+    counts.set(key(f), (counts.get(key(f)) ?? 0) + 1);
+    anchors.set(key(f), f.anchor);
+  }
+  for (const [k, anchor] of anchors) {
+    const holding = written.filter((l) => l.includes(anchor)).length;
+    const untouched = here(k) - holding;
+    counts.set(k, Math.max(0, Math.min(counts.get(k) ?? 0, untouched)));
+  }
+  return counts;
+}
+
+/**
  * For each finding, whether the base copy of its file has the same one. A
  * finding is known there by its rule and anchor, never its line, and each
  * base finding answers for one finding only, so a second copy counts as new.
@@ -97,23 +115,17 @@ export function alreadyThere(
   const countsFor = (file: string): Map<string, number> => {
     const known = left.get(file);
     if (known) return known;
-    const counts = new Map<string, number>();
     const added = base.addedLines(file);
     const copy = added === null ? null : base.copyOf(file);
-    if (copy !== null && added !== null) {
-      const result = detector.run(copy, null);
-      if (result.error) throw new Error(result.error);
-      const anchors = new Map<string, string>();
-      for (const f of result.findings) {
-        counts.set(key(f), (counts.get(key(f)) ?? 0) + 1);
-        anchors.set(key(f), f.anchor);
-      }
-      for (const [k, anchor] of anchors) {
-        const written = added.texts.filter((l) => l.includes(anchor)).length;
-        const untouched = (here.get(`${file}\0${k}`) ?? 0) - written;
-        counts.set(k, Math.max(0, Math.min(counts.get(k) ?? 0, untouched)));
-      }
-    }
+    const counts =
+      copy === null || added === null
+        ? new Map<string, number>()
+        : answerable(
+            detector,
+            copy,
+            added.texts,
+            (k) => here.get(`${file}\0${k}`) ?? 0,
+          );
     lines.set(file, added);
     left.set(file, counts);
     return counts;

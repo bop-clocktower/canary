@@ -4,11 +4,9 @@
  * starts, and `new` for anything else.
  */
 
-import { isAbsolute, relative, sep } from 'node:path';
-
 import { EXIT_ABSTAINED } from '../core/gate-result.js';
 import { alreadyThere, baseTree, type BaseTree } from './at-base.js';
-import { changesSince, isTestSetup, type Changes } from './changes.js';
+import { changesSince, isTestSetup, shown, type Changes } from './changes.js';
 import type {
   BaseSummary,
   CheckedFinding,
@@ -28,14 +26,6 @@ export interface CheckRequest {
   detectors: Detector[];
   baselines: OpenBaseline[];
   base: string | undefined;
-}
-
-/** `path` as the reader would type it from `cwd`. */
-function shown(path: string, cwd: string): string {
-  const rel = relative(cwd, path);
-  if (rel === '') return '.';
-  if (isAbsolute(rel) || rel.split(sep)[0] === '..') return path;
-  return rel.split(sep).join('/');
 }
 
 /**

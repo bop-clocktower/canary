@@ -6,18 +6,20 @@
  * reads `pr-check`, never the reverse); `guardian/cli.ts` calls into here.
  */
 
-import { readFileSync } from 'node:fs';
-
 import { Fidelity, type ChangedUnit } from './coverage.js';
 import { Severity } from './impact-mapper.js';
 import {
   GuardianFinding,
   addedContentByPath,
   linesInRanges,
-  walkDiff,
 } from './pr-check.js';
 import { hasAssertion, isAssertionFreeTest } from '../core/quality-scorer.js';
-import { blankMultilineInteriors } from '../core/string-literals.js';
+import {
+  fileAtRoot,
+  linesInStrings,
+  visibleLinesByPath,
+  type VisibleFile,
+} from './weak-test-source.js';
 
 // Test-file extension -> the quality scorer's framework. Unknown -> pytest.
 const TEST_FRAMEWORK_BY_EXT: Record<string, string> = {
@@ -82,73 +84,6 @@ function indentWidth(line: string): number {
 // operand (`a[i] / (b / c)`), while `[` may open one (`[/x/]`).
 const JS_STRING_OR_COMMENT =
   /(['"`])(?:\\.|(?!\1).)*?\1|\/\/.*$|\/\*[\s\S]*?\*\/|(?<=(?:^|[=(,:;!&|?{}[]|\breturn)\s*)\/(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[\n])+\/[a-z]*/g;
-
-/** New-side lines, the ADDED line numbers, and `eof` when the whole file is known. */
-interface VisibleFile {
-  text: Map<number, string>;
-  added: Set<number>;
-  eof: number | null;
-}
-
-const NEW_FILE_RE = /^--- \/dev\/null\r?\n\+\+\+ b\/(.+?)\r?$/gm;
-
-function visibleLinesByPath(diffText: string): Map<string, VisibleFile> {
-  const files = new Map<string, VisibleFile>();
-  walkDiff(diffText, (line) => {
-    let file = files.get(line.path);
-    if (!file) {
-      file = { text: new Map(), added: new Set(), eof: null };
-      files.set(line.path, file);
-    }
-    file.text.set(line.lineno, line.text);
-    if (line.added) file.added.add(line.lineno);
-  });
-  for (const m of diffText.matchAll(NEW_FILE_RE)) {
-    const file = files.get(m[1]!);
-    if (file) file.eof = Math.max(...file.text.keys());
-  }
-  return files;
-}
-
-/** The file's own text under `root`, or `null` when it cannot be read. */
-function fileAtRoot(root: string, path: string): VisibleFile | null {
-  try {
-    const lines = readFileSync(`${root}/${path}`, 'utf-8').split(/\r?\n/);
-    const text = new Map(lines.map((t, i): [number, string] => [i + 1, t]));
-    return { text, added: new Set(), eof: lines.length };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The lines that sit wholly inside a multi-line string, so a `test(` there is
- * sample text (#2150). It needs the whole file: the diff when it adds the file,
- * else the file on disk when it agrees with every line the diff adds. Without
- * either, no line is skipped.
- */
-function linesInStrings(
-  file: VisibleFile,
-  disk: VisibleFile | null,
-  path: string,
-): Set<number> {
-  // Added lines only: the diff walk reads a phantom blank line past its end.
-  const agrees = (whole: VisibleFile): boolean =>
-    [...file.added].every((n) => whole.text.get(n) === file.text.get(n));
-  const whole = file.eof !== null ? file : disk && agrees(disk) ? disk : null;
-  if (whole?.eof == null) return new Set();
-  const lines = Array.from(
-    { length: whole.eof },
-    (_, i) => whole.text.get(i + 1) ?? '',
-  );
-  const python = path.endsWith('.py');
-  const code = blankMultilineInteriors(lines.join('\n'), { python, path });
-  const inside = new Set<number>();
-  code.split('\n').forEach((line, i) => {
-    if (line.trim() === '' && lines[i]!.trim() !== '') inside.add(i + 1);
-  });
-  return inside;
-}
 
 /** The enclosing test's declaration line in the contiguous visible run, or null. */
 function enclosingTestDecl(

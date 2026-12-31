@@ -8,7 +8,14 @@
  * counts as changed.
  */
 
-import { mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 import { nulList, readGit } from '../core/safe-git.js';
@@ -110,6 +117,18 @@ export function scopeOf(path: string): Scope {
   };
 }
 
+/** `path` as the reader would type it from `cwd`. */
+export function shown(path: string, cwd: string): string {
+  const rel = relative(cwd, path);
+  if (rel === '') return '.';
+  if (isAbsolute(rel) || rel.split(sep)[0] === '..') return path;
+  return rel.split(sep).join('/');
+}
+
+/** A new, empty folder under the system's temporary one, links resolved. */
+export const scratchDir = (prefix: string): string =>
+  realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+
 /** Tracked and untracked paths that differ from `start`, or null. */
 function changedPaths(top: string, start: string): string[] | null {
   const names = ['diff', '--name-only', '-z', '--no-renames'];
@@ -122,18 +141,28 @@ function changedPaths(top: string, start: string): string[] | null {
   return [...nulList(tracked), ...nulList(untracked)].sort();
 }
 
+/** Where the branch in `top` left `ref`, or why that can't be told. */
+function startOf(
+  top: string,
+  ref: string,
+): { start: string } | { problem: string } {
+  const verify = ['rev-parse', '--verify', '-q', `${ref}^{commit}`];
+  if (readGit(top, verify) === null) {
+    return { problem: 'that commit is not in this checkout' };
+  }
+  const start = readGit(top, ['merge-base', ref, 'HEAD'])?.trim();
+  return start
+    ? { start }
+    : { problem: 'this checkout holds no shared commit with it' };
+}
+
 /** What changed under the checkout holding `path` since it left `ref`. */
 export function changesSince(ref: string, path: string): Changes {
   const top = checkoutOf(path);
   if (!top) return unusable('this is not a git checkout');
-  const verify = ['rev-parse', '--verify', '-q', `${ref}^{commit}`];
-  if (readGit(top, verify) === null) {
-    return unusable('that commit is not in this checkout');
-  }
-  const start = readGit(top, ['merge-base', ref, 'HEAD'])?.trim();
-  if (!start) {
-    return unusable('this checkout holds no shared commit with it');
-  }
+  const found = startOf(top, ref);
+  if ('problem' in found) return unusable(found.problem);
+  const { start } = found;
   const paths = changedPaths(top, start);
   if (paths === null) return unusable('git could not list the changed files');
 
