@@ -1792,7 +1792,8 @@ export interface VacuityResult extends GateResult<VacuityFinding> {
 /**
  * The scan's outcome, for both of cassandra's CLIs. A skip is per RULE, so a
  * test can be counted in `checked` with a check it never got: "All 25 passed"
- * over 9 of those read as a full pass (the proof-first pilot).
+ * over 9 of those read as a full pass (the proof-first pilot). A clean scan is
+ * "no findings", never "passed": this reads tests and does not run them.
  *
  * `suffix` is how the caller renders the skips, when not one by one.
  */
@@ -1804,10 +1805,10 @@ export function vacuityOutcome(
   const outcome = gateOutcome({ checked, findings }, 'advisory', {
     noun: 'test(s)',
   });
-  const partial =
-    !outcome.abstained && findings.length === 0 && skipped.length > 0;
-  const headline = partial
-    ? `No findings in ${checked} test(s), but not every check ran`
+  const clean = !outcome.abstained && findings.length === 0;
+  const caveat = skipped.length > 0 ? ', but not every check ran' : '';
+  const headline = clean
+    ? `No findings in ${checked} test(s)${caveat}`
     : outcome.summaryLine;
   return { ...outcome, summaryLine: headline + suffix };
 }

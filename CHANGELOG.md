@@ -50,9 +50,9 @@ under the project's former name) are documented in the
   `await new Promise((r) => setTimeout(r, 5))` is reported only in files that
   drive a browser. A timer nothing awaits is still critical, and in a unit test
   the advice no longer names a Playwright call.
-- **`canary vacuity-check` no longer says every test passed when it skipped a
-  check on some.** With skips and no findings it now says
-  `No findings in N test(s), but not every check ran`.
+- **`canary vacuity-check` no longer says tests passed.** It reads tests and
+  never runs them, so a clean scan now says `No findings in N test(s)`. If it
+  skipped a check on some, it adds `, but not every check ran`.
 - **Runs recorded in mixed time zones are ordered by when they happened
   (#2139).** `canary order`, its time-to-first-failure report, manhunter's
   latest run, and `--since` on `analyze spikes` and `analyze common-failures`
