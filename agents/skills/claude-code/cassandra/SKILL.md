@@ -105,11 +105,11 @@ Exit codes:
 A test's "declared target" is declared nowhere, so `VAC-002`/`VAC-003` have to
 resolve one. Three rungs, and the finding says which one it used:
 
-| Tier              | How the target was resolved                                                                   | Trust                                 |
-| ----------------- | --------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `annotated`       | The author wrote `// @covers <symbol>`. Every tag is checked.                                 | High — the author stated the contract |
-| `import-inferred` | The symbols imported from first-party (relative) modules, plus one level of same-file helper  | Medium — read the test before acting  |
-| _(skipped)_       | Neither available. Reported as a skip with its reason; the test is **not** reported as clean. | None — the check did not run          |
+| Tier              | How the target was resolved                                                                                              | Trust                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `annotated`       | The author wrote `// @covers <symbol>`. Every tag is checked.                                                            | High — the author stated the contract |
+| `import-inferred` | The symbols imported from first-party modules (relative, or a `tsconfig` path alias), plus one level of same-file helper | Medium — read the test before acting  |
+| _(skipped)_       | Neither available. Reported as a skip with its reason; the test is **not** reported as clean.                            | None — the check did not run          |
 
 **E2E / browser-driver specs skip `import-inferred` VAC-002** (#971). A spec
 that drives `page`/`browser`/`driver` targets the application, not the symbols
