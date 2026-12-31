@@ -29,17 +29,19 @@ under the project's former name) are documented in the
   test results. See [the guide](docs/guides/audit.md).
 - **`canary check` fails a PR only on new test problems.** With `--base <ref>`
   it scans the whole path, fails on findings in files the change touched, and
-  gives older ones as one count. It runs two checks so far, and takes the
+  gives older ones as one count. It runs three checks so far, and takes the
   baseline files you already have: `vacuity`, the same scan as
-  `canary vacuity-check`, and `isolation`, the static scan of `canary-savant`.
-  It exits 3 if a check read no tests. `vacuity-check` still works, and now
-  names `canary check` on stderr. See [the guide](docs/guides/check.md).
+  `canary vacuity-check`, `isolation`, the static scan of `canary-savant`, and
+  `time-dep`, the same scan as `canary-blackhawk`. It exits 3 if a check read no
+  tests. `vacuity-check` still works, and now names `canary check` on stderr.
+  See [the guide](docs/guides/check.md).
 
 ### Fixed
 
-- **`canary-savant` no longer counts a test file it can't read as scanned.** It
-  used to report such a file as clean. It is now named in the report and in
-  `summary.unreadable_files`, and `--strict` exits 3 if nothing could be read.
+- **`canary-savant` and `canary-blackhawk` no longer count a test file they
+  can't read as scanned.** They used to report such a file as clean. It is now
+  named in the report and in `summary.unreadable_files`, and `--strict` exits 3
+  if nothing could be read.
 - **`canary vacuity-check` checks what a `@covers` tag says (#1982, #1986).** A
   test that reaches the named code through a helper in the same file is no
   longer reported. `// @covers list.GET` now checks `GET`, not just `list`, and

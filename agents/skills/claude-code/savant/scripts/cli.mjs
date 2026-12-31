@@ -13,7 +13,7 @@
 // Invoked via `canary skills run canary-savant -- [paths] [--json] [--strict]`.
 
 import fs from 'node:fs';
-import { scanPaths, toJson, unreadableNote } from './scanner.mjs';
+import { scanPaths, toJson } from './scanner.mjs';
 import { confirm, locatePolluters, realPolluterSeams } from './runner.mjs';
 import { RULES } from './rules.mjs';
 import {
@@ -26,6 +26,7 @@ import {
 } from '../../../lib/parse-args.mjs';
 import { isMain } from '../../../lib/is-main.mjs';
 import * as baseline from '../../../lib/scan-baseline-run.mjs';
+import { unreadableNote } from '../../../lib/source-walk.mjs';
 
 export const SCHEMA_VERSION = 1;
 
@@ -33,9 +34,8 @@ export const SCHEMA_VERSION = 1;
 //
 // Skill CLIs never import the engine, so they cannot call `gateOutcome`. They
 // honour the doctrine by CONVENTION, emitting the same greppable line it does.
-// The skill-layer conformance registry (agents/skills/test/gate-conformance.
-// test.ts) is what holds them to it: a row whose fixture collapses the
-// denominator and asserts the loud outcome.
+// agents/skills/test/gate-conformance.test.ts holds them to it: a row whose
+// fixture collapses the denominator and asserts the loud outcome.
 //
 // U+26A0 / U+2014 are written as escapes so this source stays ASCII, matching
 // ts/src/core/gate-result.ts.
