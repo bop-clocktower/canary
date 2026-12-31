@@ -80,9 +80,33 @@ export const SECTIONS = [
   {
     slug: 'guides',
     title: 'Guides',
-    about:
-      'One guide per job, with the commands to run and what they tell you.',
+    about: 'Testing basics, then one guide per job with the commands to run.',
     groups: [
+      {
+        label: 'Testing basics',
+        pages: [
+          guide(
+            'test-levels',
+            'Test levels',
+            'Unit, integration, API and end to end, how to pick one, and what a failure tells you.',
+          ),
+          guide(
+            'test-types',
+            'Test types',
+            'Smoke, regression, load, property and the rest, in plain words.',
+          ),
+          guide(
+            'choosing-test-cases',
+            'Choosing what to test',
+            'How to pick the inputs most likely to find a bug, and what each approach is called.',
+          ),
+          guide(
+            'planning-and-tracking-tests',
+            'Planning and tracking tests',
+            'Test plans, good test cases, what to run when, and bug reports.',
+          ),
+        ],
+      },
       {
         label: 'Check your tests',
         pages: [
@@ -110,7 +134,7 @@ export const SECTIONS = [
           ),
           guide(
             'coverage-map',
-            'Map journeys to tests',
+            'Map user journeys to tests',
             'See which user journeys are tested, and how deeply, with canary coverage-map.',
           ),
           guide(
@@ -205,11 +229,6 @@ export const SECTIONS = [
             'Share private skills',
             'Install your own skills from a git repo and keep them up to date.',
             'Exit code 2 for a deploy manifest that cannot be used needs a version of Canary newer than 12.0.0.',
-          ),
-          guide(
-            'harness-canary-integration',
-            'Use Canary with Harness',
-            'Which tool owns which setting when both are installed.',
           ),
         ],
       },

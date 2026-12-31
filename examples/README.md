@@ -52,6 +52,13 @@ design the test coverage — not from a URL or framework mechanic.
 See [realworld-functions/README.md](realworld-functions/README.md) for the
 rationale and how to add more.
 
+## Example test report
+
+Canary can turn your test results into a small website: what passed, what needs
+attention, and what nobody has tested yet.
+[Open the demo report](https://meet-canary.vercel.app/reports/demo/). It uses a
+made-up shop, so the numbers aren't real.
+
 ## Prerequisites
 
 Before running any example, install Canary as a Claude Code plugin. See

@@ -1,0 +1,64 @@
+name: CI traces
+
+# Sends each finished run of the four main checks to Honeycomb, so we can see
+# which job or step got slower, how long jobs wait for a runner, and what fails
+# most. `scripts/lib/ci-trace.mjs` names every field it sends; commit
+# messages, names and emails are not among them.
+#
+# WHY workflow_run: a run's timings are only complete once it has ended, and
+# this event is the one that fires then. It also runs with secrets even when a
+# fork's PR started the watched run. That is safe here only because this job
+# never touches that PR's code: the checkout has no `ref:`, so it is always
+# `main`, and the PR's branch name reaches the script as API data, never as
+# shell text. Keep it that way.
+#
+# The names below are the watched workflows' `name:` values, not file names.
+# ts/test/ci-trace-export.test.ts fails if one is renamed, because GitHub would
+# just stop firing. Not a required check: a Honeycomb outage blocks no PR.
+
+on:
+  workflow_run:
+    workflows:
+      - PR Guardian
+      - PR Guardian (merge queue)
+      - Harness Checks
+      - Quality & Integrity
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: read
+
+# One group per export: every finished run is its own data, so none may cancel
+# or queue behind another.
+concurrency:
+  group: ci-traces-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  export:
+    name: Send the run to Honeycomb
+    # A fork of this repo has no key, and nothing to send. A PR run waiting for
+    # approval counts as completed but has no jobs, so there is nothing yet.
+    if: >-
+      github.repository == 'bop-clocktower/canary' &&
+      github.event.workflow_run.conclusion != 'action_required'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Send the run's timings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          node scripts/ci-trace-export.mjs \
+            --repo "$GITHUB_REPOSITORY" --attempt "$RUN_ATTEMPT" "$RUN_ID"

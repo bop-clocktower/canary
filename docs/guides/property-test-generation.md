@@ -1,11 +1,15 @@
 # canary-harley — property test generation
 
+A property test checks a rule that should always be true, using many random
+inputs instead of one example you picked.
+[Test types](test-types.md#property-tests) has an example.
+
 `canary-harley` proposes candidate invariants from the function signatures in
 one source file, and writes a seeded property test only for a candidate a human
 confirmed. The design is recorded in the
-[canary-harley proposal](../changes/616-canary-harley/proposal.md). Authoring
-conventions, shrinking and arbitrary design belong to the
-`harness-property-test` skill and are not repeated here.
+[canary-harley proposal](../changes/616-canary-harley/proposal.md). This guide
+doesn't cover writing property tests by hand, shrinking, or designing input
+generators.
 
 ```text
 propose FILE  ->  ranked list (nothing generated)
@@ -187,46 +191,46 @@ Out of scope for this skill:
 
 The skill's scripts live in `agents/skills/claude-code/harley/scripts/`.
 
-- [cli.mjs](../../agents/skills/claude-code/harley/scripts/cli.mjs):
-  argument parsing, the `propose` and `emit` commands and exit codes.
+- [cli.mjs](../../agents/skills/claude-code/harley/scripts/cli.mjs): argument
+  parsing, the `propose` and `emit` commands and exit codes.
 - [engine.mjs](../../agents/skills/claude-code/harley/scripts/engine.mjs):
   locates the built engine and loads its function extractor.
-- [scan.mjs](../../agents/skills/claude-code/harley/scripts/scan.mjs):
-  bracket- and string-aware splitting and matching.
-- [types.mjs](../../agents/skills/claude-code/harley/scripts/types.mjs):
-  the type-node seam: picks a parser and gives a node its canonical key.
+- [scan.mjs](../../agents/skills/claude-code/harley/scripts/scan.mjs): bracket-
+  and string-aware splitting and matching.
+- [types.mjs](../../agents/skills/claude-code/harley/scripts/types.mjs): the
+  type-node seam: picks a parser and gives a node its canonical key.
 - [types-ts.mjs](../../agents/skills/claude-code/harley/scripts/types-ts.mjs):
   TypeScript type expressions to type nodes.
 - [types-py.mjs](../../agents/skills/claude-code/harley/scripts/types-py.mjs):
   Python annotations to type nodes.
 - [signatures.mjs](../../agents/skills/claude-code/harley/scripts/signatures.mjs):
   parameter and return types for the listed functions, with named skips.
-- [cues.mjs](../../agents/skills/claude-code/harley/scripts/cues.mjs):
-  name-cue tables and the CRUD/UI boundary check.
+- [cues.mjs](../../agents/skills/claude-code/harley/scripts/cues.mjs): name-cue
+  tables and the CRUD/UI boundary check.
 - [candidate.mjs](../../agents/skills/claude-code/harley/scripts/candidate.mjs):
   one candidate: score, tier, id, evidence and blocked reasons.
 - [invariants.mjs](../../agents/skills/claude-code/harley/scripts/invariants.mjs):
   derives the seven candidate kinds from signatures.
 - [proposal.mjs](../../agents/skills/claude-code/harley/scripts/proposal.mjs):
   proposal assembly, abstentions and the JSON and markdown renderers.
-- [safe.mjs](../../agents/skills/claude-code/harley/scripts/safe.mjs):
-  makes text from the analysed file inert before it is printed as markdown.
+- [safe.mjs](../../agents/skills/claude-code/harley/scripts/safe.mjs): makes
+  text from the analysed file inert before it is printed as markdown.
 - [arbitraries.mjs](../../agents/skills/claude-code/harley/scripts/arbitraries.mjs):
   type nodes to fast-check and Hypothesis expressions, and literal escaping.
 - [emit-fast-check.mjs](../../agents/skills/claude-code/harley/scripts/emit-fast-check.mjs):
   the text of a TypeScript fast-check test.
 - [emit-hypothesis.mjs](../../agents/skills/claude-code/harley/scripts/emit-hypothesis.mjs):
   the text of a Python Hypothesis test.
-- [derive.mjs](../../agents/skills/claude-code/harley/scripts/derive.mjs):
-  from a source text and its function names to signatures and candidates.
-- [emit.mjs](../../agents/skills/claude-code/harley/scripts/emit.mjs):
-  resolves confirmed ids into the plan of files to write, or a refusal.
-- [failure.mjs](../../agents/skills/claude-code/harley/scripts/failure.mjs):
-  a refusal: an exit code and one inert message line.
+- [derive.mjs](../../agents/skills/claude-code/harley/scripts/derive.mjs): from
+  a source text and its function names to signatures and candidates.
+- [emit.mjs](../../agents/skills/claude-code/harley/scripts/emit.mjs): resolves
+  confirmed ids into the plan of files to write, or a refusal.
+- [failure.mjs](../../agents/skills/claude-code/harley/scripts/failure.mjs): a
+  refusal: an exit code and one inert message line.
 - [out-dir.mjs](../../agents/skills/claude-code/harley/scripts/out-dir.mjs):
   output containment, the control-character check and the overwrite refusal.
-- [targets.mjs](../../agents/skills/claude-code/harley/scripts/targets.mjs):
-  the generated file's name and the import of the function under test.
+- [targets.mjs](../../agents/skills/claude-code/harley/scripts/targets.mjs): the
+  generated file's name and the import of the function under test.
 - [render-test.mjs](../../agents/skills/claude-code/harley/scripts/render-test.mjs):
   the text of one generated test, with its seed fixed.
 - [write-plan.mjs](../../agents/skills/claude-code/harley/scripts/write-plan.mjs):

@@ -231,12 +231,9 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
     position: relative;
     overflow: hidden;
     min-width: 0;
-    max-width: 1080px;
-    margin-inline: auto;
     border-radius: 20px;
     background: var(--charcoal);
     color: var(--paper);
-    text-align: left;
   }
   .demo > .cry {
     --ring: rgb(229 72 77 / 0.38);
@@ -345,29 +342,6 @@ const SOURCE = `<span class="line" data-n="4"><span class="text">test('applies t
     overflow-wrap: anywhere;
   }
 
-
-  /* Wide enough for the test and the verdict side by side. */
-  @media (min-width: 900px) {
-    .demo {
-      display: grid;
-      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-      grid-template-rows: auto 1fr;
-    }
-    .demo-head {
-      padding: 32px 32px 0;
-    }
-    .source {
-      align-self: center;
-      padding-inline: 32px;
-    }
-    .verdicts {
-      grid-column: 2;
-      grid-row: 1 / 3;
-      min-height: 320px;
-      align-content: center;
-      padding: 32px;
-    }
-  }
   @media (max-width: 640px) {
     .demo-head {
       padding: 18px 16px 0;

@@ -44,7 +44,7 @@ Framework: k6`,
   {
     id: 'fix',
     title: 'Fix the ones that break',
-    body: 'Canary replaces the patterns it can fix safely and shows you the change first. It leaves anything that needs a look at the page, like a selector, for you or Claude Code.',
+    body: 'Canary replaces the patterns it can fix safely and shows you the change first. Anything that needs a look at the page, like a selector, is left for you or Claude Code.',
     command: 'canary heal-test tests/checkout.spec.ts --dry-run',
     output: `line 5 (HEAL-002) Replaced page.waitForTimeout() with a TODO comment.
   - await page.waitForTimeout(3000);
@@ -64,13 +64,13 @@ Framework: k6`,
   {
     id: 'gaps',
     title: 'Find what nobody has tested',
-    body: 'Start with the files that change often and that everything else depends on. Then map the journeys your users take, and see which ones have no test at all.',
+    body: 'Start with the files that change often and that everything else depends on. Then map your user journeys, and see which ones have no test at all.',
     command: 'canary critical-areas',
     output: `ts/src/core/gate-result.ts
   4 commits in 90 days, 43 importers, coverage not measured
 ts/src/guardian/cli.ts
   23 commits in 90 days, 4 importers, coverage not measured`,
-    caption: 'From the map it writes, run on Canary’s own code.',
+    caption: 'From the map Canary writes, run on our own code.',
     links: [guide('critical-areas'), guide('coverage-map'), guide('mission-briefing')],
   },
   {
