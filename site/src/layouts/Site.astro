@@ -3,6 +3,7 @@ import '../styles/tokens.css';
 import '../styles/site.css';
 
 import favicon from '../../../docs/assets/favicon.png';
+import { SOCIAL_IMAGE } from '../../scripts/social.mjs';
 import Analytics from '../components/Analytics.astro';
 import SiteNav from '../components/SiteNav.astro';
 
@@ -11,6 +12,7 @@ interface Props {
   description: string;
 }
 const { title, description } = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site);
 ---
 
 <!doctype html>
@@ -22,16 +24,30 @@ const { title, description } = Astro.props;
     <meta name="description" content={description} />
     {
       !Astro.url.pathname.startsWith('/404') && (
-        <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+        <>
+          <link rel="canonical" href={url} />
+          <meta property="og:url" content={url} />
+        </>
       )
     }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Canary" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {
+      SOCIAL_IMAGE.map(([property, content]) => (
+        <meta property={property} content={content} />
+      ))
+    }
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href={favicon.src} />
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header class="bar dark">
       <div class="wrap"><SiteNav /></div>
     </header>
-    <main><slot /></main>
+    <main id="main"><slot /></main>
     <footer>
       <div class="wrap">
         <p>Canary is open source under the MIT license.</p>
@@ -50,6 +66,21 @@ const { title, description } = Astro.props;
 </html>
 
 <style>
+  /* Out of the grid, and out of sight until the keyboard reaches it. */
+  .skip {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 10;
+    padding: 10px 18px;
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--charcoal);
+    font-weight: 600;
+  }
+  .skip:not(:focus) {
+    transform: translateY(-200%);
+  }
   .bar {
     padding-block: 14px;
   }

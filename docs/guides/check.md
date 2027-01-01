@@ -28,7 +28,7 @@ something new, the exit code is 1 and the unfinished check is still named.
 
 | Name            | Finds                                          | Same scan as                                                             |
 | --------------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
-| `vacuity`       | Tests that pass without proving anything       | [`canary vacuity-check`](./repository-structure.md)                      |
+| `vacuity`       | Tests that pass without proving anything       | [`canary vacuity-check`](../features/empty-tests.md)                     |
 | `isolation`     | Tests that depend on each other or their order | [`canary-savant`](../../agents/skills/claude-code/savant/SKILL.md)       |
 | `time-dep`      | Tests that depend on the clock or the timezone | [`canary-blackhawk`](../../agents/skills/claude-code/blackhawk/SKILL.md) |
 | `removed-tests` | Tests deleted or skipped without a record      | [`canary-katana`](../../agents/skills/claude-code/katana/SKILL.md)       |
@@ -71,8 +71,9 @@ PHP suite run `--only isolation,time-dep`, or the exit code is 3.
 | A record whose date has passed                 | With a later date   |
 
 The record is `.canary/quarantine.json`, at the top of the repo. `check` reads
-it and never writes it. Each finding prints the command that adds the record.
-For a deleted test, commit the deletion first, run the command, then commit the
+it and never writes it. Each finding prints the command that adds the record. In
+12.1.0 that command leaves out `--allow-executable-skills`, which CI needs. For
+a deleted test, commit the deletion first, run the command, then commit the
 file:
 
 ```bash
@@ -105,7 +106,9 @@ BASE_REF=origin/main canary skills run canary-katana --allow-executable-skills
   copy at the base too, and a finding that was already there is counted as
   older. A finding is matched by its rule and what it's on, not its line number.
   For `vacuity` that is the test's name. For `isolation` and `time-dep` it is
-  the text of the line. A second copy of an old finding is new.
+  the text of the line. A second copy of an old finding is new. This needs a
+  version newer than 12.1.0. In 12.1.0, every finding in a changed file counts
+  as new.
 - A finding on a line the PR added or rewrote is new. Each added line that holds
   the finding's name or text also means one fewer can be older. So an old test
   fixed and a new one written under its name fails. An old test moved within its
@@ -137,7 +140,9 @@ history:
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- run: npx canary check tests --base "origin/$GITHUB_BASE_REF"
+- run:
+    npx -y -p canary-test-cli@12 canary check tests --base
+    "origin/$GITHUB_BASE_REF"
 ```
 
 This repo runs it on its own PRs, in
@@ -178,23 +183,8 @@ exit 2, and the message names the file.
 
 ## How it works
 
-| File                                                                        | What it does                                    |
-| --------------------------------------------------------------------------- | ----------------------------------------------- |
-| [`cli.ts`](../../ts/src/check/cli.ts)                                       | The command and its options                     |
-| [`run.ts`](../../ts/src/check/run.ts)                                       | Runs the checks, decides what is new            |
-| [`changes.ts`](../../ts/src/check/changes.ts)                               | What the change touched, from git               |
-| [`at-base.ts`](../../ts/src/check/at-base.ts)                               | Which findings the base already had             |
-| [`baselines.ts`](../../ts/src/check/baselines.ts)                           | Opens the `--baseline` files                    |
-| [`vacuity.ts`](../../ts/src/check/vacuity.ts)                               | Calls the scanner behind `vacuity-check`        |
-| [`isolation.ts`](../../ts/src/check/isolation.ts)                           | What each `canary-savant` rule tells the reader |
-| [`time-dep.ts`](../../ts/src/check/time-dep.ts)                             | The same for `canary-blackhawk`                 |
-| [`removed-tests/detector.ts`](../../ts/src/check/removed-tests/detector.ts) | Finds skipped and deleted tests with no record  |
-| [`removed-tests/katana.ts`](../../ts/src/check/removed-tests/katana.ts)     | Runs `canary-katana` and reads its JSON         |
-| [`script-detector.ts`](../../ts/src/check/script-detector.ts)               | Turns a skill script's JSON into findings       |
-| [`shipped-script.ts`](../../ts/src/check/shipped-script.ts)                 | Starts a skill script that ships with canary    |
-| [`render.ts`](../../ts/src/check/render.ts)                                 | Prints the report, and builds the JSON          |
-| [`types.ts`](../../ts/src/check/types.ts)                                   | Shared shapes                                   |
-
-The reasons behind it are in
+The files that run it are listed in
+[the repository structure](./repository-structure.md#canary-check-files). The
+reasons behind it are in
 [ADR 0058](../knowledge/decisions/0058-check-fails-only-on-changed-files.md) and
 [ADR 0059](../knowledge/decisions/0059-check-runs-the-shipped-detectors.md).

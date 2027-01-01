@@ -18,6 +18,57 @@ LLM-driven audit and authoring are additive tiers that engage only where a
 runtime lives. See ADR 0007 (capability boundary) and ADR 0008 (ownership) for
 the design rationale.
 
+## Quick setup
+
+Add this as `.github/workflows/guardian.yml`. Replace the two `npm` lines with
+your own install and test commands. The tests must write an lcov report, which
+Vitest does with `--coverage.reporter=lcov`. If yours isn't at
+`coverage/lcov.info`, change that path in both places:
+
+```yaml
+name: PR Guardian
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  guardian:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test -- --coverage
+      - name: Stop if there is no coverage report
+        run: test -s coverage/lcov.info
+      - name: Check the pull request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          npx -y -p canary-test-cli@12 canary guardian pr-check \
+            --coverage coverage/lcov.info --post-comment || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "::warning::PR Guardian checked nothing. This is not a pass."
+            exit 0
+          fi
+          exit "$code"
+```
+
+Findings go in one comment on the pull request and don't block it, unless you
+set the gate to `hard`. On a pull request from a fork the token can't comment,
+so they are printed in the job's log. Exit 3 means nothing was checked, for
+example when only docs changed. [PR check](#pr-check) has the details.
+
+The tests are the pull request's own code, and they run in a job that can write
+comments. If you don't trust everyone who can push a branch, run them in a
+separate job and pass the report on as an artifact.
+
 ## What it does
 
 - **Scopes the diff** (`git diff`), filtering out non-source paths via

@@ -175,7 +175,7 @@ know the edge cases, the expected outcomes, and the gotchas.
 Turn that knowledge into prompts:
 
 Think: "What would I write in the test case section of a
-test plan?" Then write that as an Canary prompt.
+test plan?" Then write that as a Canary prompt.
 
 Your manual testing expertise makes you better at writing
 Canary prompts than someone who has never used the feature.

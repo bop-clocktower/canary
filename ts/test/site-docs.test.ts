@@ -364,4 +364,10 @@ describe('what every page must carry', () => {
       readFileSync(join(SITE, `public/licenses/OFL-${font}.txt`), 'utf8'),
     ).toBe(readFileSync(join(kit, licence), 'utf8'));
   });
+
+  it('shows the same picture for a shared link as the repo does', () => {
+    const shared = readFileSync(join(SITE, 'public/social-preview.jpg'));
+    const repo = join(REPO_ROOT, 'docs/assets/social-preview.jpg');
+    expect(shared.equals(readFileSync(repo))).toBe(true);
+  });
 });

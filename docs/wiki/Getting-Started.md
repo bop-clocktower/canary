@@ -3,10 +3,6 @@
 This guide takes you from zero to your first generated test. It should take
 about five minutes.
 
-The install steps live in one place, the README, so this page links to them
-instead of copying them. A copy is how this page once ended up teaching an
-install path that no longer existed.
-
 ## Prerequisites
 
 You'll need:
@@ -21,24 +17,26 @@ has run on TypeScript since v6.0.0, and there is no `pip` or `pipx` package.
 
 ## Step 1: Install the CLI
 
-Install `canary-test-cli` from npm with Volta, mise, or npm. Pick one from the
-README's [Installation section][install]. The package provides the `canary` CLI
-and the `canary-mcp` server that the plugin starts.
-
-Check that it worked:
-
 ```bash
+npm install -g canary-test-cli@latest
 canary --version
 ```
+
+The package provides the `canary` CLI and the `canary-mcp` server that the
+plugin starts. To install with Volta or mise instead, see the README's
+[Installation section][install].
 
 If your shell says `canary: command not found`, see
 [Troubleshooting](Troubleshooting.md#canary-command-not-found).
 
 ## Step 2: Add the Claude Code plugin
 
-In Claude Code, add the `bop-clocktower` marketplace and install the `canary`
-plugin. The two commands are in the README's [Claude Code plugin
-section][plugin].
+In Claude Code, run:
+
+```text
+/plugin marketplace add https://github.com/bop-clocktower/canary#latest
+/plugin install canary@bop-clocktower
+```
 
 Claude Code's own session does the LLM work, so there is no key to configure.
 
@@ -99,6 +97,5 @@ canary recommend "load test the search endpoint"
 - [Troubleshooting](Troubleshooting.md): if something went wrong above
 
 [install]: https://github.com/bop-clocktower/canary#-installation
-[plugin]: https://github.com/bop-clocktower/canary#claude-code-plugin
 [promote-skill]:
   https://github.com/bop-clocktower/canary/blob/main/agents/skills/claude-code/promote-test/SKILL.md

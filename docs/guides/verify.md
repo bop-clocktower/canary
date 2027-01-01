@@ -195,7 +195,8 @@ In CI, fetch the history, or there is no commit to compare with:
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0
-- run: npx canary verify --base "origin/$GITHUB_BASE_REF"
+- run:
+    npx -y -p canary-test-cli@12 canary verify --base "origin/$GITHUB_BASE_REF"
 ```
 
 Any exit code but 0 fails that step, 3 included. Start it after the deploy it

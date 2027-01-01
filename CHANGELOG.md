@@ -19,9 +19,20 @@ under the project's former name) are documented in the
 - **The report pages on the canary site count visits too.** The deploy adds
   Vercel Web Analytics to them, as the product site already had. Barda's own
   output is unchanged, and the review page is left out.
+- **Links to the canary site show a picture when shared.** The home page also
+  has a link that skips the menu, and the site has a `robots.txt`.
+- **The PR Guardian guide starts with a workflow to copy.** It runs the
+  published package, so it works outside this repo.
 
 ### Fixed
 
+- **The CI examples for `canary check` and `canary verify` run Canary.** They
+  used `npx canary`, which is a different package on npm. They now use
+  `canary-test-cli`.
+- **The docs match 12.1.0.** Notes about commands that have since shipped are
+  gone, and the `check` guide says which part is not released yet. Getting
+  Started shows the install commands, and Troubleshooting no longer asks for
+  Python files.
 - **The command `check` prints to record a removed test now runs in CI.** It
   passes `--allow-executable-skills`, which `canary skills run` needs when there
   is no terminal. Before, pasting it into CI or an agent's shell was refused.

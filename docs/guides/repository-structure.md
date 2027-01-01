@@ -617,6 +617,27 @@ not narrowed to the diff.
   had to exclude. Details are in
   `docs/changes/486-diff-scoped-mutation-testing/`.
 
+## canary check files
+
+What each file behind [`canary check`](./check.md) does:
+
+| File                                                                        | What it does                                    |
+| --------------------------------------------------------------------------- | ----------------------------------------------- |
+| [`cli.ts`](../../ts/src/check/cli.ts)                                       | The command and its options                     |
+| [`run.ts`](../../ts/src/check/run.ts)                                       | Runs the checks, decides what is new            |
+| [`changes.ts`](../../ts/src/check/changes.ts)                               | What the change touched, from git               |
+| [`at-base.ts`](../../ts/src/check/at-base.ts)                               | Which findings the base already had             |
+| [`baselines.ts`](../../ts/src/check/baselines.ts)                           | Opens the `--baseline` files                    |
+| [`vacuity.ts`](../../ts/src/check/vacuity.ts)                               | Calls the scanner behind `vacuity-check`        |
+| [`isolation.ts`](../../ts/src/check/isolation.ts)                           | What each `canary-savant` rule tells the reader |
+| [`time-dep.ts`](../../ts/src/check/time-dep.ts)                             | The same for `canary-blackhawk`                 |
+| [`removed-tests/detector.ts`](../../ts/src/check/removed-tests/detector.ts) | Finds skipped and deleted tests with no record  |
+| [`removed-tests/katana.ts`](../../ts/src/check/removed-tests/katana.ts)     | Runs `canary-katana` and reads its JSON         |
+| [`script-detector.ts`](../../ts/src/check/script-detector.ts)               | Turns a skill script's JSON into findings       |
+| [`shipped-script.ts`](../../ts/src/check/shipped-script.ts)                 | Starts a skill script that ships with canary    |
+| [`render.ts`](../../ts/src/check/render.ts)                                 | Prints the report, and builds the JSON          |
+| [`types.ts`](../../ts/src/check/types.ts)                                   | Shared shapes                                   |
+
 [classifier]: ../../ts/src/core/classifier.ts
 [scaffolder]: ../../ts/src/core/scaffolder.ts
 [executor]: ../../ts/src/core/executor.ts
