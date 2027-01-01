@@ -9,10 +9,6 @@ keep.
 > (`canary-test-cli/reporter`) is unchanged. The old `TESTTRACKER_*` env vars
 > still work for one release and print a one-line deprecation notice; rename
 > them to the `CANARY_INGEST_*` names below.
->
-> **Interim.** This reporter is the precursor to the spec-pure `canary publish`
-> command (see [Convergence](#convergence)). Adopt it now; expect to migrate to
-> `canary publish` once `canary report` (unified-reporting Phase 2a) ships.
 
 ## Requirements
 
@@ -800,25 +796,3 @@ Validate a file with
 - [`npm/src/testtracker.ts`](../../npm/src/testtracker.ts) —
   `canary testtracker push` (`--features-map` reading in
   [`testtracker-features.ts`](../../npm/src/testtracker-features.ts)).
-
-## Convergence
-
-This reporter is the **interim** delivery. The canonical design (see the
-`unified-reporting.md` spec in `canary-internal`) is a `canary publish` command
-that binds to the frozen `test-report.json` envelope produced by `canary report`
-(unified-reporting **Phase 2a**). That "QA dashboard live integration" is a
-roadmap item **blocked on Phase 2a**, which has not shipped yet.
-
-Migration path once `canary publish` lands:
-
-1. Replace `["canary-test-cli/reporter", …]` in `playwright.config.ts` with a
-   post-run CI step: `canary report` → `canary publish`.
-2. This reporter is deprecated for one minor release (kept for migration), then
-   removed.
-
-**Impedance mismatch the successor must resolve:** the ingest API wants
-**per-test rows** (`full_title`, `test_file`, per-test status/tags/area); the
-frozen `test-report.json` is **aggregate-first** (summary + area_health +
-failures + quarantined). `canary publish` must either extend the envelope with a
-per-test array or push from raw Playwright JSON. This interim reporter sidesteps
-the issue by reading Playwright's own `onTestEnd` per-test data directly.

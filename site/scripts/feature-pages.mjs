@@ -53,7 +53,6 @@ export const FEATURES = {
           'pull-requests',
           'Check every pull request',
           'Fail on new test problems without cleaning up the old ones first.',
-          'canary check needs a version of Canary newer than 12.0.0.',
         ),
       ],
     },
@@ -88,7 +87,6 @@ export const EXAMPLES = {
           'new-year',
           'A bug that only shows up at New Year',
           'The same app accepted a set on one machine and skipped it on another.',
-          'canary check needs a version of Canary newer than 12.0.0.',
         ),
         example(
           'test-that-tested-itself',

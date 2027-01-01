@@ -78,10 +78,10 @@ unexpected guess. Try adding the test type explicitly:
 /canary-write-test  API test: GET /v1/users returns 200
 ```
 
-Or check the registry for the available categories:
+Or list the frameworks Canary knows, each with its category:
 
 ```bash
-cat ts/src/data/frameworks/registry.json
+canary frameworks
 ```
 
 If the category genuinely has no entry, a new registry entry is needed. See the
@@ -170,10 +170,10 @@ tests/generated/api/test_orders_post_201.py
 ```
 
 Note: `tests/generated/` is gitignored, so it won't show in `git status`. Use
-`ls` or `find` to locate files there:
+`ls` or `find` to locate files there. This lists the ones from the last hour:
 
 ```bash
-find tests/generated -name "*.py" -newer pyproject.toml
+find tests/generated -type f -mmin -60
 ```
 
 ## Plugin Install Fails: "source type not supported"
@@ -211,5 +211,5 @@ Open an issue on GitHub with:
 
 1. The exact command you ran
 2. The full error output
-3. Your Python version (`python --version`)
+3. Your Node version (`node --version`)
 4. Your Canary version (`canary version`)

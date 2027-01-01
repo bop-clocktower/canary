@@ -10,6 +10,7 @@
         "site/src/components/**",
         "site/src/layouts/**",
         "site/src/styles/**",
+        "site/scripts/social.mjs",
         "site/public/**",
         "site/astro.config.mjs",
         "docs/assets/**",
